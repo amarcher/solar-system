@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Conversation } from '@elevenlabs/client';
-import { FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, arSceneContext, bodyName, findBodyId } from './arVoice';
+import { FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, arSceneContext, bodyName, findBodyId, findMoonId } from './arVoice';
 
 /** What the scene lets the voice guide do. */
 export interface ArControls {
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
   flyTo: (id: string | null) => boolean;
+  /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
+  back: () => boolean;
   focusId: () => string | null;
 }
 
@@ -55,7 +57,11 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return id ? fly(id) : `No planet found matching "${String(params?.name ?? '')}".`;
           },
           navigate_to_sun: () => fly('sun'),
-          go_back: () => fly(null),
+          navigate_to_moon: (params: { name?: unknown }) => {
+            const id = findMoonId(params?.name);
+            return id ? fly(id) : `No moon found matching "${String(params?.name ?? '')}".`;
+          },
+          go_back: () => (controls.current?.back() ? 'Going back one step.' : 'The solar system is not ready yet. Try again in a moment.'),
         },
         onDisconnect: () => {
           conversation.current = null;

@@ -86,7 +86,8 @@ export default function ArApp() {
           ) : (
             <>
               <p className="ar-page__text">
-                Stand somewhere with a couple of steps of clear floor in front of you. Point at a planet and pinch, or pull the trigger, to fly to it.
+                Stand somewhere with a couple of steps of clear floor in front of you. Point at a planet and pinch, pull the trigger, or poke it with a finger, to fly to it.
+                Its moons appear when you arrive, and you can fly to those too.
                 Look down for the buttons: fly home, talk to Stella, leave.
               </p>
               <button type="button" className="ar-page__enter" onClick={enter} disabled={supported !== true}>

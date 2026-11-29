@@ -3,11 +3,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { XROrigin, useXR } from '@react-three/xr';
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Vector3,
-  type Group, type Mesh, type MeshBasicMaterial, type PointsMaterial, type Texture,
+  type Group, type Mesh, type MeshBasicMaterial, type PointsMaterial, type Texture, type WebGLRenderer,
 } from 'three';
 import { planets } from '../data/planets';
+import { getMoonsByPlanet, moons } from '../data/moons';
 import { sun } from '../data/sun';
-import { getPlanetPosition } from '../utils/planetPositions';
+import { getMoonPosition, getPlanetPosition } from '../utils/planetPositions';
+import { moonVisualRadius } from '../utils/moonFraming';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { GraphicsQualityContext, type GraphicsQuality } from '../performance/useGraphicsQuality';
 import { QUALITY_SETTINGS } from '../performance/qualityPolicy';
@@ -18,6 +20,7 @@ import {
   FOCUS_PLACEMENT, PREVIEW_FOCUS_PLACEMENT, PREVIEW_PLACEMENT, ROOM_PLACEMENT, UNITS_PER_METER,
 } from './arPlacement';
 import { LABEL_ASPECT, createGlowTexture, createLabelTexture } from './textSprite';
+import { FINGERTIP, POKE_JOINTS, TOUCH_HOVER_METERS, TOUCH_REACH_METERS, bodyInReach, isPoking } from './arTouch';
 import type { ArControls, StellaState } from './useArStella';
 
 /** Matches SUN_RADIUS in components/scene/Sun.tsx. */
@@ -56,15 +59,28 @@ interface Body {
   id: string;
   name: string;
   radius: number;
+  /** For a moon, the planet it circles. */
+  parentId?: string;
 }
 
 const BODIES: Body[] = [
   { id: 'sun', name: sun.name, radius: SUN_RADIUS },
   ...planets.map((planet) => ({ id: planet.id, name: planet.name, radius: planet.visualRadius })),
 ];
+/** Moons appear, and can be visited, once the viewer has flown to their planet. */
+const MOON_BODIES: Body[] = moons.map((moon) => ({
+  id: moon.id, name: moon.name, radius: moonVisualRadius(moon.diameter, moon.id), parentId: moon.parentPlanetId,
+}));
+const BODY_BY_ID = new Map([...BODIES, ...MOON_BODIES].map((body) => [body.id, body]));
 
 const SUN_POSITION = new Vector3();
-const bodyPosition = (id: string) => (id === 'sun' ? SUN_POSITION : getPlanetPosition(id)) ?? SUN_POSITION;
+/** Where a body is now, in scene units. A moon not yet drawn stands in at its planet. */
+const positionOf = (body: Body): Vector3 => {
+  if (body.id === 'sun') return SUN_POSITION;
+  if (body.parentId) return getMoonPosition(body.id) ?? getPlanetPosition(body.parentId) ?? SUN_POSITION;
+  return getPlanetPosition(body.id) ?? SUN_POSITION;
+};
+const bodyPosition = (id: string) => { const body = BODY_BY_ID.get(id); return body ? positionOf(body) : SUN_POSITION; };
 const ignoreRaycast = () => null;
 const keepInPlace = () => {};
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -74,9 +90,11 @@ const live = { scale: UNITS_PER_METER };
 
 /** Where a hand or controller is pointing right now, in scene units. */
 const aim = { point: new Vector3(), target: null as object | null };
+const setAim = (point: Vector3, target: object) => { aim.point.copy(point); aim.target = target; };
+const clearAim = (target: object) => { if (aim.target === target) aim.target = null; };
 const pointAt = (target: object) => ({
-  onPointerMove: (e: { point: Vector3 }) => { aim.point.copy(e.point); aim.target = target; },
-  onPointerOut: () => { if (aim.target === target) aim.target = null; },
+  onPointerMove: (e: { point: Vector3 }) => setAim(e.point, target),
+  onPointerOut: () => clearAim(target),
 });
 
 const UNIT_PLANE = new PlaneGeometry(1, 1);
@@ -220,6 +238,10 @@ function SunGlow() {
 }
 
 const forward = new Vector3();
+const fingertip = new Vector3();
+const fingerJoints = POKE_JOINTS.map(() => new Vector3());
+/** Stands for a fingertip in the aiming-dot bookkeeping, one per hand. */
+const FINGER_AIM = { left: {}, right: {}, none: {} };
 const barIdeal = new Vector3();
 const toBar = new Vector3();
 
@@ -241,12 +263,15 @@ const createFlight = () => ({
   toDarkness: 0,
   darkness: 0,
   elapsed: FLIGHT_SECONDS,
+  /** The body each hand's fingertip is on, so one poke gives one flight. */
+  touching: { left: null as string | null, right: null as string | null, none: null as string | null },
 });
 
 /**
  * The solar system at room scale. Tapping a body flies the viewer to it: the
  * room fades into a starry sky and the body grows to fill the view, while the
- * orbits carry on. Works in a headset session and, with the same layout, as an
+ * orbits carry on. A planet's moons appear once it is visited, and can be
+ * visited in turn. Works in a headset session and, with the same layout, as an
  * ordinary on-screen preview before a session starts.
  */
 interface ArSceneProps {
@@ -274,6 +299,8 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
   const [visit, setVisit] = useState<{ id: string; session: typeof session } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // The planet whose moons are drawn: the last one visited, so they do not vanish mid-flight on the way out.
+  const [moonsOf, setMoonsOf] = useState<string | null>(null);
 
   // The viewer moves with the origin, so scaling the origin scales the viewer.
   useEffect(() => {
@@ -315,6 +342,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
       flight.to.anchor.copy(flight.home);
       flight.toDarkness = 0;
     }
+    if (body) setMoonsOf(body.parentId ?? body.id);
     setVisit(body && { id: body.id, session });
     onFocusChange(body?.id ?? null);
     return true;
@@ -375,11 +403,50 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
       viewer.far = far;
       viewer.updateProjectionMatrix();
     }
-  }, -2);
+  }, -1);
 
-  const focused = focusId ? BODIES.find((b) => b.id === focusId) : undefined;
-  // Tapping the body being visited flies home; tapping any other flies there.
-  const tap = (id: string) => flyTo(id === focusId ? null : BODIES.find((b) => b.id === id) ?? null);
+  const focused = focusId ? BODY_BY_ID.get(focusId) : undefined;
+  // While visiting a planet or one of its moons, that planet's moons can be chosen too.
+  const family = focused ? focused.parentId ?? focused.id : null;
+  const tappable = family ? [...BODIES, ...MOON_BODIES.filter((moon) => moon.parentId === family)] : BODIES;
+  /** One step back: from a moon to its planet, from anything else to the room. */
+  const back = () => flyTo(focused?.parentId ? BODY_BY_ID.get(focused.parentId) ?? null : null);
+  // Tapping the body being visited steps back; tapping any other flies there.
+  const tap = (id: string) => (id === focusId ? back() : flyTo(BODY_BY_ID.get(id) ?? null));
+
+  /** A poke with an outstretched index finger chooses a body, the same as pointing and pinching. */
+  const touchWithFingers = (gl: WebGLRenderer, flight: ReturnType<typeof createFlight>, scale: number) => {
+    const frame = gl.xr.getFrame() as XRFrame | null;
+    const space = gl.xr.getReferenceSpace();
+    if (!session || !frame?.getJointPose || !space || !origin.current) return;
+    for (const source of session.inputSources) {
+      if (!source.hand) continue;
+      const hand = source.handedness;
+      const aimToken = FINGER_AIM[hand];
+      let touched: Body | null = null;
+      let near = false;
+      const tracked = POKE_JOINTS.every((name, i) => {
+        const joint = source.hand!.get(name);
+        const pose = joint && frame.getJointPose!(joint, space);
+        if (pose) fingerJoints[i].copy(pose.transform.position);
+        return pose != null;
+      });
+      // Nothing can be chosen mid-flight: the bodies are rushing past the viewer's hands.
+      if (tracked && isPoking(fingerJoints) && flight.elapsed >= FLIGHT_SECONDS) {
+        // Joints come in room metres; the scene is the room scaled about the viewer's origin.
+        fingertip.copy(fingerJoints[FINGERTIP]).multiplyScalar(scale).add(origin.current.position);
+        touched = bodyInReach(fingertip, tappable, positionOf, TOUCH_REACH_METERS * scale);
+        near = touched != null || bodyInReach(fingertip, tappable, positionOf, TOUCH_HOVER_METERS * scale) != null;
+      }
+      if (near) setAim(fingertip, aimToken);
+      else clearAim(aimToken);
+      const id = touched?.id ?? null;
+      if (id && id !== flight.touching[hand]) tap(id);
+      flight.touching[hand] = id;
+    }
+  };
+  // After the view has been worked out for this frame.
+  useFrame(({ gl }) => touchWithFingers(gl, flightRef.current, live.scale), -1);
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
   const buttons: Array<'home' | 'stella' | 'leave'> = [];
@@ -392,7 +459,8 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
   // The voice guide flies the viewer with the same moves as a tap.
   useEffect(() => {
     controlsRef.current = {
-      flyTo: (id) => flyTo(id ? BODIES.find((b) => b.id === id) ?? null : null),
+      flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
+      back,
       focusId: () => focusId,
     };
     return () => { controlsRef.current = null; };
@@ -431,13 +499,22 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
         <SunGlow />
         <SunMesh showLabel={false} paused={reducedMotion} />
         {planets.map((planet) => (
-          <PlanetOrbit key={planet.id} planet={planet} paused={reducedMotion} showLabel={false} />
+          <PlanetOrbit
+            key={planet.id}
+            planet={planet}
+            moons={planet.id === moonsOf ? getMoonsByPlanet(planet.id) : undefined}
+            showMoons={planet.id === moonsOf}
+            showMoonLabels={false}
+            moonsInteractive={false}
+            paused={reducedMotion}
+            showLabel={false}
+          />
         ))}
-        {BODIES.map((body) => (
+        {tappable.map((body) => (
           <TapTarget key={body.id} body={body} onTap={() => tap(body.id)} onHover={(over) => setHoveredId((current) => (over ? body.id : current === body.id ? null : current))} />
         ))}
         {/* The name grows when pointed at, so it is clear what a tap will choose. */}
-        {BODIES.map((body) => <BodyLabel key={body.id} body={body} large={body.id === focusId || body.id === hoveredId} />)}
+        {tappable.map((body) => <BodyLabel key={body.id} body={body} large={body.id === focusId || body.id === hoveredId} />)}
         <AimDot />
       </group>
     </GraphicsQualityContext.Provider>

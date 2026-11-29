@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arSceneContext, findBodyId } from './arVoice';
+import { arSceneContext, bodyName, findBodyId, findMoonId } from './arVoice';
 
 describe('findBodyId', () => {
   it('matches planets and the Sun however they are said', () => {
@@ -25,5 +25,22 @@ describe('arSceneContext', () => {
     expect(context).toContain('flew to Mars');
     expect(context).toContain('1. ');
     expect(arSceneContext('sun')).toContain('flew to the Sun');
+  });
+
+  it('lists a planet\'s moons and describes a moon being visited', () => {
+    expect(arSceneContext('saturn')).toContain('Titan');
+    const context = arSceneContext('titan');
+    expect(context).toContain('flew to Titan, a moon of Saturn');
+    expect(context).toContain('1. ');
+  });
+});
+
+describe('findMoonId', () => {
+  it('matches moons however they are said, and nothing else', () => {
+    expect(findMoonId('Titan')).toBe('titan');
+    expect(findMoonId('the Moon')).toBe('moon');
+    expect(findMoonId('Saturn')).toBeNull();
+    expect(findMoonId('')).toBeNull();
+    expect(bodyName('europa')).toBe('Europa');
   });
 });
