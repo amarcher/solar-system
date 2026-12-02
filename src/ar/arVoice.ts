@@ -43,6 +43,8 @@ const SETTING = [
   'go_back takes them one step back: from a moon to its planet, from a planet or the Sun to the room view.',
   'During a visit the room dims into a starry sky, the body is about as wide as a beach ball in front of them, and the other planets keep orbiting past.',
   'A planet\'s moons appear around it once they fly to that planet, and each moon can be visited too.',
+  'They can also pinch and move a hand to slide the whole model, or pinch with both hands to stretch it bigger or smaller and turn it.',
+  'A "Go to space" button below their view swaps the room for a full sky of real stars and the Milky Way. You cannot press it for them. If they step off their spot the room comes back, for safety.',
   'There are no detail panels, fact cards, time controls or other view modes here. Nothing is written on screen except name labels, so say facts aloud instead of pointing to text.',
 ].join('\n');
 

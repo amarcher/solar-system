@@ -15,10 +15,13 @@ import { GraphicsQualityContext, type GraphicsQuality } from '../performance/use
 import { QUALITY_SETTINGS } from '../performance/qualityPolicy';
 import { PlanetOrbit } from '../components/scene/PlanetOrbit';
 import { SunMesh } from '../components/scene/Sun';
+import { MilkyWay } from '../components/scene/CelestialLayers';
+import { RealisticStarField } from '../components/scene/RealisticStarField';
 import {
-  anchorInFront, blendViews, createView, focusScale, originForView,
-  FOCUS_PLACEMENT, PREVIEW_FOCUS_PLACEMENT, PREVIEW_PLACEMENT, ROOM_PLACEMENT, UNITS_PER_METER,
+  anchorInFront, blendViews, copyView, createGrab, createView, dragView, focusScale, measureGrab, originForView, roomReveal, scenePosition, shortTurn,
+  FOCUS_PLACEMENT, PREVIEW_FOCUS_PLACEMENT, PREVIEW_PLACEMENT, ROOM_PLACEMENT, SAFE_SPOT, UNITS_PER_METER,
 } from './arPlacement';
+import { SpaceHands } from './SpaceHands';
 import { LABEL_ASPECT, createGlowTexture, createLabelTexture } from './textSprite';
 import { FINGERTIP, POKE_JOINTS, TOUCH_HOVER_METERS, TOUCH_REACH_METERS, bodyInReach, isPoking } from './arTouch';
 import type { ArControls, StellaState } from './useArStella';
@@ -45,6 +48,12 @@ const SKY_RADIUS_METERS = 400;
 /** A dusk, not a blackout: the room stays clearly visible behind the stars. */
 const SKY_DARKNESS = 0.55;
 const FLIGHT_SECONDS = 2.8;
+/** How long the room takes to give way to full space, and to come back. */
+const SPACE_FADE_SECONDS = 1.5;
+/** The real sky is mapped with the celestial pole upwards; this tips it so the planets' paths lie flat. */
+const ECLIPTIC_TILT = -23.44 * Math.PI / 180;
+/** How far a pinching hand must travel, in metres, before the pinch is a drag and not a tap. */
+const DRAG_START_METERS = 0.025;
 
 /** Planets are seen close up after a flight, so the headset gets the sharper textures. */
 const HEADSET_QUALITY: GraphicsQuality = {
@@ -96,6 +105,15 @@ const pointAt = (target: object) => ({
   onPointerMove: (e: { point: Vector3 }) => setAim(e.point, target),
   onPointerOut: () => clearAim(target),
 });
+
+/**
+ * A pinch or trigger pull is a tap if the hand lets go without moving, and a
+ * drag of the whole scene if it moves first. A tap is held here until then.
+ */
+const pinch = { pendingTap: null as string | null, onButton: false };
+const holdTap = (id: string) => { pinch.pendingTap = id; };
+const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
+const pressedButton = (pressed: boolean) => { pinch.onButton = pressed; };
 
 const UNIT_PLANE = new PlaneGeometry(1, 1);
 const viewerPosition = new Vector3();
@@ -153,7 +171,8 @@ function Panel({ texture, meters = 0, aspect = 1, size, place, additive = false,
       // Panels without a tap action never take input, so they cannot swallow a tap aimed at a planet.
       raycast={onClick ? undefined : ignoreRaycast}
       // Acting on the press, not the release: a hand wobbles off a small target before letting go.
-      onPointerDown={onClick && ((e) => { e.stopPropagation(); onClick(); })}
+      // Holding a button is not taking hold of the scene.
+      onPointerDown={onClick && ((e) => { e.stopPropagation(); pressedButton(true); onClick(); })}
       {...(onClick ? aiming : null)}
     >
       <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} blending={additive ? AdditiveBlending : NormalBlending} />
@@ -180,7 +199,7 @@ const STELLA_TEXT: Record<StellaState, string> = {
   unavailable: '',
   off: 'Talk to Stella',
   connecting: 'Calling Stella…',
-  on: 'Stella is listening',
+  on: 'Stop Stella',
   error: 'Stella can’t talk now',
 };
 
@@ -247,6 +266,17 @@ const toBar = new Vector3();
 
 /** Everything the per-frame flight animation keeps between frames. */
 const createFlight = () => ({
+  /** How far the room has given way to full space, from 0 to 1, and where the viewer stood when they asked for it. */
+  space: 0,
+  spot: new Vector3(),
+  /** The hands or controllers pinching now, where each began, and whether they have moved enough to be dragging. */
+  grips: new Map<XRInputSource, { start: Vector3; now: Vector3; placed: boolean }>(),
+  dragging: false,
+  /** Set when the hands holding the scene change, so the drag carries on from where things are. */
+  regrip: true,
+  grabStart: createGrab(),
+  grabNow: createGrab(),
+  grabView: createView(),
   placed: false,
   frames: 0,
   /** Where the Sun rests in the room view, in metres. */
@@ -301,6 +331,16 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // The planet whose moons are drawn: the last one visited, so they do not vanish mid-flight on the way out.
   const [moonsOf, setMoonsOf] = useState<string | null>(null);
+  // Full space, like a visit, ends with the session it was switched on in.
+  const [space, setSpace] = useState<{ session: typeof session } | null>(null);
+  const spaceOn = space != null && session != null && space.session === session;
+  // The detailed sky is only fetched once somebody asks for it.
+  const [skyWanted, setSkyWanted] = useState(false);
+  const spaceDim = useRef(1);
+  const spot = useRef<Mesh>(null);
+  const spotMaterial = useRef<MeshBasicMaterial>(null);
+  // True once the viewer has dragged the room view somewhere, so there is a way to put it back.
+  const [moved, setMoved] = useState(false);
 
   // The viewer moves with the origin, so scaling the origin scales the viewer.
   useEffect(() => {
@@ -326,21 +366,24 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
   const flyTo = (body: Body | null) => {
     const flight = flightRef.current;
     if (!flight.placed) return false;
-    flight.from.scale = flight.now.scale;
-    flight.from.focus.copy(flight.now.focus);
-    flight.from.anchor.copy(flight.now.anchor);
+    copyView(flight.now, flight.from);
+    flight.from.yaw = shortTurn(flight.from.yaw);
+    flight.regrip = true;
     flight.fromDarkness = flight.darkness;
     flight.elapsed = 0;
     if (body) {
       flight.targetId = body.id;
       flight.to.scale = focusScale(body.radius);
+      flight.to.yaw = flight.from.yaw;
       anchorInFront(camera.position, heading(), session ? FOCUS_PLACEMENT : PREVIEW_FOCUS_PLACEMENT, flight.to.anchor);
       flight.toDarkness = SKY_DARKNESS;
     } else {
       flight.targetId = 'sun';
       flight.to.scale = UNITS_PER_METER;
+      flight.to.yaw = 0;
       flight.to.anchor.copy(flight.home);
       flight.toDarkness = 0;
+      setMoved(false);
     }
     if (body) setMoonsOf(body.parentId ?? body.id);
     setVisit(body && { id: body.id, session });
@@ -358,8 +401,10 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
       flight.bar.copy(anchorInFront(viewer.position, heading(), BAR, flight.barTarget));
       flight.targetId = 'sun';
       flight.to.scale = UNITS_PER_METER;
+      flight.to.yaw = 0;
       flight.to.anchor.copy(flight.home);
       flight.toDarkness = 0;
+      flight.space = 0;
       flight.elapsed = FLIGHT_SECONDS;
       flight.placed = true;
       system.current.visible = true;
@@ -371,6 +416,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     flight.to.focus.copy(bodyPosition(flight.targetId));
     const view = blendViews(flight.from, flight.to, progress, flight.now);
     originForView(view, origin.current.position);
+    origin.current.rotation.y = -view.yaw;
     origin.current.scale.setScalar(view.scale);
     live.scale = view.scale;
 
@@ -389,9 +435,22 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     flight.barRight.set(-toBar.z, 0, toBar.x);
 
     flight.darkness = flight.fromDarkness + (flight.toDarkness - flight.fromDarkness) * progress;
-    if (sky.current) sky.current.opacity = flight.darkness;
-    if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS;
-    if (skyGroup.current) skyGroup.current.visible = flight.darkness > 0.002;
+    // Full space only holds on the viewer's spot: step off it and the room comes back.
+    const fade = reducedMotion ? 1 : delta / SPACE_FADE_SECONDS;
+    flight.space = Math.min(Math.max(flight.space + Math.min(Math.max((spaceOn ? 1 : 0) - flight.space, -fade), fade), 0), 1);
+    const strayed = Math.hypot(viewer.position.x - flight.spot.x, viewer.position.z - flight.spot.z);
+    const immersion = flight.space * (1 - roomReveal(strayed));
+    const skyOpacity = flight.darkness + (1 - flight.darkness) * immersion;
+    if (sky.current) sky.current.opacity = skyOpacity;
+    if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
+    if (skyGroup.current) skyGroup.current.visible = skyOpacity > 0.002;
+    spaceDim.current = 1 - immersion;
+    // A ring on the floor marks the spot, and stays lit to show the way back to it.
+    if (spot.current && spotMaterial.current) {
+      spot.current.visible = flight.space > 0.002;
+      spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
+      spotMaterial.current.opacity = flight.space * 0.6;
+    }
 
     // A headset measures the clip range in metres. On a flat screen three.js
     // ignores the origin's scale for the view, so the range is in scene units.
@@ -418,7 +477,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
   const touchWithFingers = (gl: WebGLRenderer, flight: ReturnType<typeof createFlight>, scale: number) => {
     const frame = gl.xr.getFrame() as XRFrame | null;
     const space = gl.xr.getReferenceSpace();
-    if (!session || !frame?.getJointPose || !space || !origin.current) return;
+    if (!session || !frame?.getJointPose || !space) return;
     for (const source of session.inputSources) {
       if (!source.hand) continue;
       const hand = source.handedness;
@@ -432,9 +491,9 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
         return pose != null;
       });
       // Nothing can be chosen mid-flight: the bodies are rushing past the viewer's hands.
-      if (tracked && isPoking(fingerJoints) && flight.elapsed >= FLIGHT_SECONDS) {
-        // Joints come in room metres; the scene is the room scaled about the viewer's origin.
-        fingertip.copy(fingerJoints[FINGERTIP]).multiplyScalar(scale).add(origin.current.position);
+      if (tracked && isPoking(fingerJoints) && flight.elapsed >= FLIGHT_SECONDS && !flight.dragging) {
+        // Joints come in room metres.
+        scenePosition(flight.now, fingerJoints[FINGERTIP], fingertip);
         touched = bodyInReach(fingertip, tappable, positionOf, TOUCH_REACH_METERS * scale);
         near = touched != null || bodyInReach(fingertip, tappable, positionOf, TOUCH_HOVER_METERS * scale) != null;
       }
@@ -445,19 +504,100 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
       flight.touching[hand] = id;
     }
   };
+  /**
+   * Pinch and move to take hold of the scene: one hand slides it, two hands
+   * stretch it bigger or smaller and turn it. Works anywhere, not just on a body.
+   */
+  const dragWithHands = (gl: WebGLRenderer, flight: ReturnType<typeof createFlight>) => {
+    const frame = gl.xr.getFrame() as XRFrame | null;
+    const space = gl.xr.getReferenceSpace();
+    if (!frame || !space || flight.grips.size === 0) return;
+    // Nothing can be dragged mid-flight, or by a hand that is holding a button.
+    if (pinch.onButton || flight.elapsed < FLIGHT_SECONDS) { flight.regrip = true; return; }
+    let first: Vector3 | null = null;
+    let second: Vector3 | null = null;
+    for (const [source, grip] of flight.grips) {
+      const pose = frame.getPose(source.gripSpace ?? source.targetRaySpace, space);
+      if (!pose) { flight.regrip = true; return; }
+      grip.now.copy(pose.transform.position);
+      if (!grip.placed) { grip.start.copy(grip.now); grip.placed = true; }
+      if (!flight.dragging && grip.now.distanceTo(grip.start) > DRAG_START_METERS) {
+        flight.dragging = true;
+        flight.regrip = true;
+        takeTap();
+        if (!focused) setMoved(true);
+      }
+      if (!first) first = grip.now;
+      else if (!second) second = grip.now;
+    }
+    if (!flight.dragging || !first) return;
+    measureGrab(first, second, flight.grabNow);
+    if (flight.regrip) {
+      measureGrab(first, second, flight.grabStart);
+      copyView(flight.to, flight.grabView);
+      flight.regrip = false;
+      return;
+    }
+    dragView(flight.grabView, flight.grabStart, flight.grabNow, flight.to);
+  };
+
   // After the view has been worked out for this frame.
-  useFrame(({ gl }) => touchWithFingers(gl, flightRef.current, live.scale), -1);
+  useFrame(({ gl }) => {
+    dragWithHands(gl, flightRef.current);
+    touchWithFingers(gl, flightRef.current, live.scale);
+  }, -1);
+
+  // A pinch that ends without having moved is a tap on whatever it began on.
+  const tapRef = useRef(tap);
+  useEffect(() => {
+    if (!session) return;
+    const flight = flightRef.current;
+    const start = (event: XRInputSourceEvent) => {
+      if (flight.grips.size === 0) { takeTap(); pressedButton(false); flight.dragging = false; }
+      flight.grips.set(event.inputSource, { start: new Vector3(), now: new Vector3(), placed: false });
+      flight.regrip = true;
+    };
+    const end = (event: XRInputSourceEvent) => {
+      flight.grips.delete(event.inputSource);
+      flight.regrip = true;
+      if (flight.grips.size > 0) return;
+      const id = takeTap();
+      if (id && !flight.dragging) tapRef.current(id);
+      flight.dragging = false;
+      pressedButton(false);
+    };
+    session.addEventListener('selectstart', start);
+    session.addEventListener('selectend', end);
+    return () => {
+      session.removeEventListener('selectstart', start);
+      session.removeEventListener('selectend', end);
+      flight.grips.clear();
+      flight.dragging = false;
+      takeTap();
+      pressedButton(false);
+    };
+  }, [session]);
+
+  const toggleSpace = () => {
+    if (!spaceOn) {
+      flightRef.current.spot.copy(camera.position);
+      setSkyWanted(true);
+    }
+    setSpace(spaceOn ? null : { session });
+  };
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
-  const buttons: Array<'home' | 'stella' | 'leave'> = [];
-  if (focused) buttons.push('home');
+  const buttons: Array<'home' | 'space' | 'stella' | 'leave'> = [];
+  if (focused || moved) buttons.push('home');
+  if (session) buttons.push('space');
   if (session && stella !== 'unavailable') buttons.push('stella');
   if (session) buttons.push('leave');
-  const pressButton = { home: () => void flyTo(null), stella: onStellaTap, leave: onLeave };
-  const buttonText = { home: 'Fly home', stella: STELLA_TEXT[stella], leave: 'Leave' };
+  const pressButton = { home: () => void flyTo(null), space: toggleSpace, stella: onStellaTap, leave: onLeave };
+  const buttonText = { home: focused ? 'Fly home' : 'Put it back', space: spaceOn ? 'Back to my room' : 'Go to space', stella: STELLA_TEXT[stella], leave: 'Leave' };
 
   // The voice guide flies the viewer with the same moves as a tap.
   useEffect(() => {
+    tapRef.current = tap;
     controlsRef.current = {
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
       back,
@@ -471,14 +611,26 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}
         <group ref={skyGroup} visible={false}>
-          <mesh renderOrder={-10} raycast={ignoreRaycast}>
+          <mesh renderOrder={-110} raycast={ignoreRaycast}>
             <sphereGeometry args={[SKY_RADIUS_METERS, 24, 16]} />
             <meshBasicMaterial ref={sky} color="#02030a" side={BackSide} transparent opacity={0} depthWrite={false} toneMapped={false} />
           </mesh>
           <points renderOrder={-9} geometry={STAR_GEOMETRY} raycast={ignoreRaycast}>
             <pointsMaterial ref={stars} color="#dfe6ff" size={2} sizeAttenuation={false} transparent opacity={0} depthWrite={false} toneMapped={false} />
           </points>
+          {/* Full space: the real Milky Way and the real bright stars, where they are in the sky. */}
+          {skyWanted && (
+            <group rotation={[ECLIPTIC_TILT, 0, 0]}>
+              <MilkyWay dimRef={spaceDim} opacity={0.4} />
+              <RealisticStarField dimRef={spaceDim} />
+            </group>
+          )}
         </group>
+        <SpaceHands hiddenRef={spaceDim} />
+        <mesh ref={spot} visible={false} rotation={[-Math.PI / 2, 0, 0]} raycast={ignoreRaycast}>
+          <ringGeometry args={[SAFE_SPOT.radius - 0.02, SAFE_SPOT.radius, 64]} />
+          <meshBasicMaterial ref={spotMaterial} color="#7fb4ff" transparent opacity={0} depthWrite={false} toneMapped={false} />
+        </mesh>
         {buttons.map((button, index) => (
           <BarButton
             key={button}
@@ -511,7 +663,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
           />
         ))}
         {tappable.map((body) => (
-          <TapTarget key={body.id} body={body} onTap={() => tap(body.id)} onHover={(over) => setHoveredId((current) => (over ? body.id : current === body.id ? null : current))} />
+          <TapTarget key={body.id} body={body} onTap={() => (flightRef.current.grips.size > 0 ? holdTap(body.id) : void tap(body.id))} onHover={(over) => setHoveredId((current) => (over ? body.id : current === body.id ? null : current))} />
         ))}
         {/* The name grows when pointed at, so it is clear what a tap will choose. */}
         {tappable.map((body) => <BodyLabel key={body.id} body={body} large={body.id === focusId || body.id === hoveredId} />)}

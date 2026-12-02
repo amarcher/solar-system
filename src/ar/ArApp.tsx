@@ -88,7 +88,13 @@ export default function ArApp() {
               <p className="ar-page__text">
                 Stand somewhere with a couple of steps of clear floor in front of you. Point at a planet and pinch, pull the trigger, or poke it with a finger, to fly to it.
                 Its moons appear when you arrive, and you can fly to those too.
-                Look down for the buttons: fly home, talk to Stella, leave.
+              </p>
+              <p className="ar-page__text">
+                Pinch and move your hand to slide everything around. Pinch with both hands and pull them apart to make it bigger, or turn them like a steering wheel to spin it.
+                Look down for the buttons: go to space, talk to Stella, leave.
+              </p>
+              <p className="ar-page__text">
+                “Go to space” swaps your room for the stars. Stay inside the ring on the floor: step out of it and your room comes back, so you can see where you are going.
               </p>
               <button type="button" className="ar-page__enter" onClick={enter} disabled={supported !== true}>
                 Enter mixed reality
