@@ -1,0 +1,17 @@
+{
+  "id": "/ar",
+  "name": "Solar System in Your Room",
+  "short_name": "Solar System",
+  "description": "The Sun, planets and moons floating in your own room. Fly to any of them, turn them over in your hands, or swap your room for the stars.",
+  "lang": "en",
+  "start_url": "/ar?launch=app",
+  "scope": "/ar",
+  "display": "standalone",
+  "background_color": "#070813",
+  "theme_color": "#070813",
+  "categories": ["education", "kids"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
