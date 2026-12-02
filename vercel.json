@@ -1,11 +1,19 @@
 {
   "framework": "vite",
   "rewrites": [
+    { "source": "/ar", "destination": "/ar.html" },
+    { "source": "/ar/", "destination": "/ar.html" },
     { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
       "source": "/index.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/ar(/|\\.html)?",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
       ]
