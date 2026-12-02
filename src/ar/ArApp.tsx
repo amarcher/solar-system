@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import { ACESFilmicToneMapping } from 'three';
 import { ArScene } from './ArScene';
@@ -39,6 +39,24 @@ const store = createXRStore({
 
 const inSession = () => store.getState().session != null;
 
+/**
+ * True when the page was opened as the installed headset app rather than in
+ * the browser. The store's app shell provides a purchases service the browser
+ * lacks, which is the test Meta recommends; the app's start address is a second sign.
+ */
+const openedAsApp = 'getDigitalGoodsService' in window || new URLSearchParams(window.location.search).get('launch') === 'app';
+
+/** Reports the first drawn frame, by which time the headset session can be started from code. */
+function FirstFrame({ onFirstFrame }: { onFirstFrame: () => void }) {
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current) return;
+    done.current = true;
+    onFirstFrame();
+  });
+  return null;
+}
+
 /** `/ar`: the solar system floating in the viewer's own room, for mixed-reality headsets. */
 export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
@@ -63,6 +81,17 @@ export default function ArApp() {
     store.enterAR().catch(() => setError('The headset did not start mixed reality. Please try again.'));
   };
 
+  // An installed app goes straight into the room, as headset apps are expected
+  // to: opening it from the library counts as the viewer's go-ahead. If the
+  // headset says no, the page stays as it is, with its button.
+  const launched = useRef(false);
+  const [drawing, setDrawing] = useState(false);
+  useEffect(() => {
+    if (!openedAsApp || supported !== true || !drawing || launched.current) return;
+    launched.current = true;
+    store.enterAR().catch((reason: unknown) => console.warn('[ar] could not start on launch; the button is still there:', reason));
+  }, [supported, drawing]);
+
   return (
     <div className="ar-page">
       <Canvas
@@ -71,7 +100,11 @@ export default function ArApp() {
         onCreated={({ gl }) => gl.domElement.setAttribute('aria-hidden', 'true')}
       >
         <XR store={store}>
-          <ArScene controlsRef={controls} stella={stella.state} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={() => void store.getState().session?.end()} />
+          {openedAsApp && !drawing && <FirstFrame onFirstFrame={() => setDrawing(true)} />}
+          {/* The scene's pictures take a moment to load; the session need not wait for them. */}
+          <Suspense fallback={null}>
+            <ArScene controlsRef={controls} stella={stella.state} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={() => void store.getState().session?.end()} />
+          </Suspense>
         </XR>
       </Canvas>
 
