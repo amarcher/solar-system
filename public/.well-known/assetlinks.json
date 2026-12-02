@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "tech.spaceexplorer.room",
+      "sha256_cert_fingerprints": ["35:B4:03:67:B2:1E:A4:E7:6E:06:8C:5D:8F:EA:B8:B3:8F:40:7A:4A:0F:CC:F9:6F:F3:96:A4:DB:EC:20:F9:02"]
+    }
+  }
+]
