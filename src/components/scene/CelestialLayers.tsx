@@ -17,16 +17,16 @@ interface CelestialLayersProps {
   dimRef?: React.RefObject<number>;
 }
 
-function MilkyWay({ dimRef, horizon }: { dimRef?: React.RefObject<number>; horizon: boolean }) {
+export function MilkyWay({ dimRef, horizon = false, opacity = 0.3 }: { dimRef?: React.RefObject<number>; horizon?: boolean; opacity?: number }) {
   const { preference, settings } = useGraphicsQuality();
   const overview = useTexturePath('/textures/skybox/galaxy_milky_way_2k.jpg');
   const detail = useTexturePath(preference === 'detailed' && settings.skyWidth >= 4096
     ? '/textures/skybox/galaxy_milky_way_4k.jpg' : '');
   const texture = detail ?? overview;
   const material = useRef<ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ uMap: { value: texture }, uOpacity: { value: 0.3 }, uHorizon: { value: horizon } }), [texture, horizon]);
+  const uniforms = useMemo(() => ({ uMap: { value: texture }, uOpacity: { value: opacity }, uHorizon: { value: horizon } }), [texture, horizon, opacity]);
   useFrame(() => {
-    if (material.current) material.current.uniforms.uOpacity.value = 0.3 * (1 - (dimRef?.current ?? 0));
+    if (material.current) material.current.uniforms.uOpacity.value = opacity * (1 - (dimRef?.current ?? 0));
   });
   if (!texture) return null;
   return (

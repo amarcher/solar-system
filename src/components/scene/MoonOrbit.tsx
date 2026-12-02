@@ -118,9 +118,13 @@ interface MoonOrbitProps {
   showLabel?: boolean;
   paused?: boolean;
   selected?: boolean;
+  /** False where something else takes the taps for this moon, as the headset view does. */
+  interactive?: boolean;
 }
 
-export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, selected = false }: MoonOrbitProps) {
+const ignoreRaycast = () => null;
+
+export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
   const groupRef = useRef<Group>(null);
   const moonMeshRef = useRef<Mesh>(null);
   const angleRef = useRef((hashString(moon.id) / 4294967296) * Math.PI * 2);
@@ -229,6 +233,7 @@ export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, sel
         <mesh
           ref={moonMeshRef}
           geometry={irregularGeo ?? undefined}
+          raycast={interactive ? undefined : ignoreRaycast}
           onClick={(e) => { e.stopPropagation(); onClick?.(); }}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
           onPointerOut={() => { document.body.style.cursor = ''; }}
@@ -245,6 +250,7 @@ export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, sel
         {/* Enlarged invisible hit area */}
         <mesh
           visible={false}
+          raycast={interactive ? undefined : ignoreRaycast}
           onClick={(e) => { e.stopPropagation(); onClick?.(); }}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
           onPointerOut={() => { document.body.style.cursor = ''; }}

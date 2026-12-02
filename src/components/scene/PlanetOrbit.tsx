@@ -31,11 +31,13 @@ interface PlanetOrbitProps {
   showMoonLabels?: boolean;
   showMoons?: boolean;
   selectedMoonId?: string;
+  /** False where something else takes the taps for the moons, as the headset view does. */
+  moonsInteractive?: boolean;
   /** When false the whole orbit group is hidden (but stays mounted so the orbit angle persists). */
   visible?: boolean;
 }
 
-export function PlanetOrbit({ planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, visible = true }: PlanetOrbitProps) {
   const groupRef = useRef<Group>(null);
   const space = useFocusedSpace();
   const raw = useRef(new Vector3());
@@ -79,6 +81,7 @@ export function PlanetOrbit({ planet, moons = [], missions = [], onClick, onMoon
             showLabel={showMoonLabels}
             paused={paused}
             selected={moon.id === selectedMoonId}
+            interactive={moonsInteractive}
           />
         ))}
 
