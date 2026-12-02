@@ -325,6 +325,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
   const sky = useRef<MeshBasicMaterial>(null);
   const stars = useRef<PointsMaterial>(null);
   const skyGroup = useRef<Group>(null);
+  const realSky = useRef<Group>(null);
   const camera = useThree((state) => state.camera);
   const session = useXR((xr) => xr.session);
   const reducedMotion = useReducedMotion();
@@ -421,6 +422,8 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     originForView(view, origin.current.position);
     origin.current.quaternion.copy(view.turn).invert();
     live.up.set(0, 1, 0).applyQuaternion(origin.current.quaternion);
+    // The real sky keeps its place against the planets, so it turns and tips with them.
+    realSky.current?.quaternion.copy(view.turn);
     origin.current.scale.setScalar(view.scale);
     live.scale = view.scale;
 
@@ -636,9 +639,11 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
           </points>
           {/* Full space: the real Milky Way and the real bright stars, where they are in the sky. */}
           {skyWanted && (
-            <group rotation={[ECLIPTIC_TILT, 0, 0]}>
-              <MilkyWay dimRef={spaceDim} opacity={0.4} />
-              <RealisticStarField dimRef={spaceDim} />
+            <group ref={realSky}>
+              <group rotation={[ECLIPTIC_TILT, 0, 0]}>
+                <MilkyWay dimRef={spaceDim} opacity={0.4} />
+                <RealisticStarField dimRef={spaceDim} />
+              </group>
             </group>
           )}
         </group>
