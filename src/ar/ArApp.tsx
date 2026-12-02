@@ -90,7 +90,7 @@ export default function ArApp() {
                 Its moons appear when you arrive, and you can fly to those too.
               </p>
               <p className="ar-page__text">
-                Pinch and move your hand to slide everything around. Pinch with both hands and pull them apart to make it bigger, or turn them like a steering wheel to spin it.
+                Pinch and move your hand to slide everything around. Pinch with both hands and pull them apart to make it bigger. Turn them like a steering wheel to spin it, or roll both wrists forward to tip it over and look from above.
                 Look down for the buttons: go to space, talk to Stella, leave.
               </p>
               <p className="ar-page__text">

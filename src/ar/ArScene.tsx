@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { XROrigin, useXR } from '@react-three/xr';
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Vector3,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Quaternion, Vector3,
   type Group, type Mesh, type MeshBasicMaterial, type PointsMaterial, type Texture, type WebGLRenderer,
 } from 'three';
 import { planets } from '../data/planets';
@@ -18,7 +18,7 @@ import { SunMesh } from '../components/scene/Sun';
 import { MilkyWay } from '../components/scene/CelestialLayers';
 import { RealisticStarField } from '../components/scene/RealisticStarField';
 import {
-  anchorInFront, blendViews, copyView, createGrab, createView, dragView, focusScale, measureGrab, originForView, roomReveal, scenePosition, shortTurn,
+  anchorInFront, blendViews, copyView, createGrab, createView, dragView, focusScale, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
   FOCUS_PLACEMENT, PREVIEW_FOCUS_PLACEMENT, PREVIEW_PLACEMENT, ROOM_PLACEMENT, SAFE_SPOT, UNITS_PER_METER,
 } from './arPlacement';
 import { SpaceHands } from './SpaceHands';
@@ -54,6 +54,8 @@ const SPACE_FADE_SECONDS = 1.5;
 const ECLIPTIC_TILT = -23.44 * Math.PI / 180;
 /** How far a pinching hand must travel, in metres, before the pinch is a drag and not a tap. */
 const DRAG_START_METERS = 0.025;
+/** Or how far a wrist must turn, in radians, while both hands are pinching. */
+const DRAG_START_TURN = 0.2;
 
 /** Planets are seen close up after a flight, so the headset gets the sharper textures. */
 const HEADSET_QUALITY: GraphicsQuality = {
@@ -95,7 +97,7 @@ const keepInPlace = () => {};
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Scene units per metre right now. Written once a frame by the scene, read by every panel. */
-const live = { scale: UNITS_PER_METER };
+const live = { scale: UNITS_PER_METER, up: new Vector3(0, 1, 0) };
 
 /** Where a hand or controller is pointing right now, in scene units. */
 const aim = { point: new Vector3(), target: null as object | null };
@@ -162,6 +164,8 @@ function Panel({ texture, meters = 0, aspect = 1, size, place, additive = false,
     const height = size ?? meters * live.scale;
     panel.scale.set(height * aspect, height, 1);
     place(panel, height);
+    // Upright in the room, however the scene has been tipped.
+    panel.up.copy(live.up);
     panel.lookAt(camera.getWorldPosition(viewerPosition));
   });
   return (
@@ -189,7 +193,7 @@ function BodyLabel({ body, large }: { body: Body; large: boolean }) {
       aspect={LABEL_ASPECT}
       place={(panel, height) => {
         const position = bodyPosition(body.id);
-        panel.position.set(position.x, position.y - body.radius - height * 0.65, position.z);
+        panel.position.copy(position).addScaledVector(live.up, -(body.radius + height * 0.65));
       }}
     />
   );
@@ -270,7 +274,7 @@ const createFlight = () => ({
   space: 0,
   spot: new Vector3(),
   /** The hands or controllers pinching now, where each began, and whether they have moved enough to be dragging. */
-  grips: new Map<XRInputSource, { start: Vector3; now: Vector3; placed: boolean }>(),
+  grips: new Map<XRInputSource, { start: Vector3; now: Vector3; turnStart: Quaternion; turnNow: Quaternion; placed: boolean }>(),
   dragging: false,
   /** Set when the hands holding the scene change, so the drag carries on from where things are. */
   regrip: true,
@@ -367,20 +371,19 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     const flight = flightRef.current;
     if (!flight.placed) return false;
     copyView(flight.now, flight.from);
-    flight.from.yaw = shortTurn(flight.from.yaw);
     flight.regrip = true;
     flight.fromDarkness = flight.darkness;
     flight.elapsed = 0;
     if (body) {
       flight.targetId = body.id;
       flight.to.scale = focusScale(body.radius);
-      flight.to.yaw = flight.from.yaw;
+      flight.to.turn.copy(flight.from.turn);
       anchorInFront(camera.position, heading(), session ? FOCUS_PLACEMENT : PREVIEW_FOCUS_PLACEMENT, flight.to.anchor);
       flight.toDarkness = SKY_DARKNESS;
     } else {
       flight.targetId = 'sun';
       flight.to.scale = UNITS_PER_METER;
-      flight.to.yaw = 0;
+      flight.to.turn.identity();
       flight.to.anchor.copy(flight.home);
       flight.toDarkness = 0;
       setMoved(false);
@@ -401,7 +404,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
       flight.bar.copy(anchorInFront(viewer.position, heading(), BAR, flight.barTarget));
       flight.targetId = 'sun';
       flight.to.scale = UNITS_PER_METER;
-      flight.to.yaw = 0;
+      flight.to.turn.identity();
       flight.to.anchor.copy(flight.home);
       flight.toDarkness = 0;
       flight.space = 0;
@@ -416,7 +419,8 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     flight.to.focus.copy(bodyPosition(flight.targetId));
     const view = blendViews(flight.from, flight.to, progress, flight.now);
     originForView(view, origin.current.position);
-    origin.current.rotation.y = -view.yaw;
+    origin.current.quaternion.copy(view.turn).invert();
+    live.up.set(0, 1, 0).applyQuaternion(origin.current.quaternion);
     origin.current.scale.setScalar(view.scale);
     live.scale = view.scale;
 
@@ -514,29 +518,41 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     if (!frame || !space || flight.grips.size === 0) return;
     // Nothing can be dragged mid-flight, or by a hand that is holding a button.
     if (pinch.onButton || flight.elapsed < FLIGHT_SECONDS) { flight.regrip = true; return; }
-    let first: Vector3 | null = null;
-    let second: Vector3 | null = null;
+    type Grip = typeof flight.grips extends Map<XRInputSource, infer G> ? G : never;
+    let first: Grip | null = null;
+    let second: Grip | null = null;
     for (const [source, grip] of flight.grips) {
       const pose = frame.getPose(source.gripSpace ?? source.targetRaySpace, space);
       if (!pose) { flight.regrip = true; return; }
       grip.now.copy(pose.transform.position);
-      if (!grip.placed) { grip.start.copy(grip.now); grip.placed = true; }
-      if (!flight.dragging && grip.now.distanceTo(grip.start) > DRAG_START_METERS) {
+      grip.turnNow.copy(pose.transform.orientation);
+      if (!grip.placed) { grip.start.copy(grip.now); grip.turnStart.copy(grip.turnNow); grip.placed = true; }
+      const moving = grip.now.distanceTo(grip.start) > DRAG_START_METERS
+        || (flight.grips.size > 1 && grip.turnNow.angleTo(grip.turnStart) > DRAG_START_TURN);
+      if (!flight.dragging && moving) {
         flight.dragging = true;
         flight.regrip = true;
         takeTap();
         if (!focused) setMoved(true);
       }
-      if (!first) first = grip.now;
-      else if (!second) second = grip.now;
+      if (!first) first = grip;
+      else if (!second) second = grip;
     }
     if (!flight.dragging || !first) return;
-    measureGrab(first, second, flight.grabNow);
     if (flight.regrip) {
-      measureGrab(first, second, flight.grabStart);
+      // Start again from how the hands are now.
+      first.turnStart.copy(first.turnNow);
+      second?.turnStart.copy(second.turnNow);
+      measureGrab(first.now, second?.now ?? null, 0, flight.grabStart);
       copyView(flight.to, flight.grabView);
       flight.regrip = false;
       return;
+    }
+    // Rolling both wrists forward or back, about the line between the hands, tips the scene over.
+    measureGrab(first.now, second?.now ?? null, 0, flight.grabNow);
+    if (second) {
+      const axis = flight.grabNow.direction;
+      flight.grabNow.roll = sharedRoll(rollAbout(axis, first.turnStart, first.turnNow), rollAbout(axis, second.turnStart, second.turnNow));
     }
     dragView(flight.grabView, flight.grabStart, flight.grabNow, flight.to);
   };
@@ -554,7 +570,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     const flight = flightRef.current;
     const start = (event: XRInputSourceEvent) => {
       if (flight.grips.size === 0) { takeTap(); pressedButton(false); flight.dragging = false; }
-      flight.grips.set(event.inputSource, { start: new Vector3(), now: new Vector3(), placed: false });
+      flight.grips.set(event.inputSource, { start: new Vector3(), now: new Vector3(), turnStart: new Quaternion(), turnNow: new Quaternion(), placed: false });
       flight.regrip = true;
     };
     const end = (event: XRInputSourceEvent) => {
@@ -649,6 +665,9 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
         <ambientLight intensity={0.7} />
         <pointLight position={[0, 0, 0]} intensity={1.0} color="#fff8ee" decay={0} />
         <SunGlow />
+        {/* The bodies bring hit areas of their own from the flat-screen app, some larger than the
+            tap targets below and so in front of them. Here the tap targets alone take input. */}
+        <group pointerEvents="none">
         <SunMesh showLabel={false} paused={reducedMotion} />
         {planets.map((planet) => (
           <PlanetOrbit
@@ -662,6 +681,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
             showLabel={false}
           />
         ))}
+        </group>
         {tappable.map((body) => (
           <TapTarget key={body.id} body={body} onTap={() => (flightRef.current.grips.size > 0 ? holdTap(body.id) : void tap(body.id))} onHover={(over) => setHoveredId((current) => (over ? body.id : current === body.id ? null : current))} />
         ))}

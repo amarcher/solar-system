@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import {
-  anchorInFront, blendViews, createGrab, createView, dragView, focusScale, measureGrab, originForView, roomPosition, roomReveal, scenePosition, shortTurn,
+  anchorInFront, blendViews, createGrab, createView, dragView, focusScale, measureGrab, originForView, roomPosition, roomReveal, rollAbout, scenePosition, sharedRoll,
   FOCUS_RADIUS_METERS, SAFE_SPOT, SCALE_LIMITS, UNITS_PER_METER, type View,
 } from './arPlacement';
 
@@ -34,9 +34,9 @@ describe('anchorInFront', () => {
 });
 
 describe('views', () => {
-  const room: View = { scale: UNITS_PER_METER, focus: new Vector3(), anchor: new Vector3(0, 1.1, -1.4), yaw: 0 };
+  const room: View = { scale: UNITS_PER_METER, focus: new Vector3(), anchor: new Vector3(0, 1.1, -1.4), turn: new Quaternion() };
   const earth = new Vector3(10, 0, 0);
-  const atEarth: View = { scale: focusScale(0.32), focus: earth, anchor: new Vector3(0, 1.45, -1.6), yaw: 0 };
+  const atEarth: View = { scale: focusScale(0.32), focus: earth, anchor: new Vector3(0, 1.45, -1.6), turn: new Quaternion() };
 
   it('shows the focus at the anchor', () => {
     const origin = originForView(room);
@@ -75,7 +75,7 @@ describe('views', () => {
   });
 
   it('flies between two bodies of the same size without changing scale', () => {
-    const atTwin: View = { scale: atEarth.scale, focus: new Vector3(-7, 0, 3), anchor: atEarth.anchor, yaw: 0 };
+    const atTwin: View = { scale: atEarth.scale, focus: new Vector3(-7, 0, 3), anchor: atEarth.anchor, turn: new Quaternion() };
     const half = blendViews(atEarth, atTwin, 0.5, createView());
     expect(half.scale).toBeCloseTo(atEarth.scale);
     expect(half.focus.x).toBeCloseTo(1.5);
@@ -83,8 +83,9 @@ describe('views', () => {
 });
 
 describe('dragging the scene by hand', () => {
-  const start: View = { scale: UNITS_PER_METER, focus: new Vector3(3, 0, -2), anchor: new Vector3(0, 1.1, -1.4), yaw: 0.4 };
-  const grab = (first: Vector3, second: Vector3 | null = null) => measureGrab(first, second, createGrab());
+  const tipped = new Quaternion().setFromAxisAngle(new Vector3(0.3, 1, 0.2).normalize(), 0.4);
+  const start: View = { scale: UNITS_PER_METER, focus: new Vector3(3, 0, -2), anchor: new Vector3(0, 1.1, -1.4), turn: tipped };
+  const grab = (first: Vector3, second: Vector3 | null = null, roll = 0) => measureGrab(first, second, roll, createGrab());
   /** The scene point under a room point must still be under wherever that room point was carried to. */
   const held = (view: View, roomPoint: Vector3) => scenePosition(view, roomPoint);
 
@@ -92,9 +93,9 @@ describe('dragging the scene by hand', () => {
     const scenePoint = new Vector3(12, 1, -5);
     const inRoom = roomPosition(start, scenePoint);
     expect(scenePosition(start, inRoom).distanceTo(scenePoint)).toBeCloseTo(0);
-    // The viewer's origin agrees: origin + scale * turned room point = scene point.
+    // The viewer's origin agrees: origin + scale * (room point turned back) = scene point.
     const origin = originForView(start);
-    const viaOrigin = inRoom.clone().applyAxisAngle(new Vector3(0, 1, 0), -start.yaw).multiplyScalar(start.scale).add(origin);
+    const viaOrigin = inRoom.clone().applyQuaternion(start.turn.clone().invert()).multiplyScalar(start.scale).add(origin);
     expect(viaOrigin.distanceTo(scenePoint)).toBeCloseTo(0);
   });
 
@@ -103,21 +104,49 @@ describe('dragging the scene by hand', () => {
     const to = new Vector3(0.5, 1.0, -0.4);
     const view = dragView(start, grab(from), grab(to), createView());
     expect(view.scale).toBeCloseTo(start.scale);
-    expect(view.yaw).toBeCloseTo(start.yaw);
+    expect(view.turn.angleTo(start.turn)).toBeCloseTo(0);
     expect(view.anchor.distanceTo(start.anchor.clone().add(to).sub(from))).toBeCloseTo(0);
     expect(held(view, to).distanceTo(held(start, from))).toBeCloseTo(0);
   });
 
-  it('keeps hold of the same two points of the scene when two hands stretch and twist it', () => {
+  it('keeps hold of the same two points of the scene when two hands stretch and turn it any way', () => {
     const left = new Vector3(-0.2, 1.2, -0.5);
     const right = new Vector3(0.2, 1.2, -0.5);
-    const newLeft = new Vector3(-0.3, 1.3, -0.3);
-    const newRight = new Vector3(0.4, 1.3, -0.7);
+    // One hand up and forward, the other down and back: a turn and a tilt at once.
+    const newLeft = new Vector3(-0.3, 1.5, -0.3);
+    const newRight = new Vector3(0.4, 1.0, -0.7);
     const view = dragView(start, grab(left, right), grab(newLeft, newRight), createView());
     // Hands further apart: the scene is bigger, so fewer scene units fit in a metre.
     expect(view.scale).toBeCloseTo(start.scale * 0.4 / newLeft.distanceTo(newRight));
     expect(held(view, newLeft).distanceTo(held(start, left))).toBeCloseTo(0);
     expect(held(view, newRight).distanceTo(held(start, right))).toBeCloseTo(0);
+  });
+
+  it('tips the scene over when both wrists roll forward', () => {
+    const left = new Vector3(-0.2, 1.2, -0.5);
+    const right = new Vector3(0.2, 1.2, -0.5);
+    const view = dragView({ ...start, turn: new Quaternion() }, grab(left, right), grab(left, right, 0.5), createView());
+    // The hands have not moved, so what they hold has not either; the scene has turned about the line between them.
+    expect(held(view, left).distanceTo(held({ ...start, turn: new Quaternion() }, left))).toBeCloseTo(0);
+    const up = new Vector3(0, 1, 0).applyQuaternion(view.turn);
+    expect(up.x).toBeCloseTo(0);
+    expect(up.angleTo(new Vector3(0, 1, 0))).toBeCloseTo(0.5);
+  });
+
+  it('measures a wrist roll about the line between the hands', () => {
+    const axis = new Vector3(1, 0, 0);
+    const before = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.3);
+    const after = new Quaternion().setFromAxisAngle(axis, 0.6).multiply(before);
+    expect(rollAbout(axis, before, after)).toBeCloseTo(0.6);
+    expect(rollAbout(new Vector3(0, 0, 1), before, after)).toBeCloseTo(0);
+  });
+
+  it('only tips when both wrists roll the same way, and by more than a wobble', () => {
+    expect(sharedRoll(0.5, -0.5)).toBe(0);
+    expect(sharedRoll(0.5, 0)).toBe(0);
+    expect(sharedRoll(0.05, 0.08)).toBe(0);
+    expect(sharedRoll(0.62, 0.9)).toBeCloseTo(0.5);
+    expect(sharedRoll(-0.9, -0.62)).toBeCloseTo(-0.5);
   });
 
   it('stops growing and shrinking at the limits', () => {
@@ -128,11 +157,6 @@ describe('dragging the scene by hand', () => {
     expect(dragView({ ...start, scale: 150 }, hands(1.5), hands(0.1), createView()).scale).toBeCloseTo(SCALE_LIMITS[1]);
     // Hands almost touching give no reliable stretch: treat it as a slide.
     expect(dragView(start, near, wide, createView()).scale).toBeCloseTo(start.scale);
-  });
-
-  it('unwinds a turned view the short way', () => {
-    expect(shortTurn(Math.PI * 2 + 0.3)).toBeCloseTo(0.3);
-    expect(shortTurn(-Math.PI * 2 - 0.3)).toBeCloseTo(-0.3);
   });
 });
 
