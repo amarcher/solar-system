@@ -1001,7 +1001,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         deviceHeadingRef={deviceOrientation.headingRef}
         devicePitchRef={deviceOrientation.pitchRef}
         skyLook={skyLook}
-        skyTrip={trip}
+        skyTrip={nav.level === 'planet' && skyTarget === nav.planetId ? trip : undefined}
         orreryMission={orreryMissionActive ? getMissionById('artemis-2') : undefined}
         cinematicShot={tour.phase === 'idle' ? null : tourShot}
         rubin={showRubin ? { asteroids: rubinAsteroids, selectedId: rubinSelectedId, view: rubinView, onSelect: selectRubinFromScene } : null}

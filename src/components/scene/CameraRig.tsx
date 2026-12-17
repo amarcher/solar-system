@@ -1,3 +1,4 @@
+import { EarthDeparture } from './EarthDeparture';
 import { useSkyApproach } from './useSkyApproach';
 import { systemFraming } from '../../sceneLayout/systemFraming';
 import { PlanetPullback } from '../../features/visit/PlanetPullback';
@@ -512,6 +513,7 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
       maxPolarAngle={Math.PI * 0.85}
       draggingSmoothTime={0.1}
     />
+    {skyTrip && focus && !reducedMotion && <EarthDeparture key={focus.id} id={focus.id} progress={approach.departure} />}
     {focus && <PlanetPullback key={mode+focus.id} planet={focus} base={base} controls={controlsRef} approachSet={flyInDone} onWide={onWide}/>}
     </>
   );
