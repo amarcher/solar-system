@@ -10,8 +10,11 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 });
 try {
-  for (const world of rock ? ['Mercury', 'Venus', 'Mars'] : ['Saturn', 'Uranus', 'Neptune', 'Jupiter']) {
+  const worlds = rock ? ['Mercury', 'Venus', 'Mars'] : ['Saturn', 'Uranus', 'Neptune', 'Jupiter'];
+  if (process.env.WORLD) assert.ok(worlds.includes(process.env.WORLD), 'Unknown flight target');
+  for (const world of worlds) {
     const id = world.toLowerCase();
+    if (process.env.WORLD && process.env.WORLD !== world) continue;
     const touch = !!process.env.TOUCH;
     const page = await browser.newPage({
       baseURL,
@@ -68,6 +71,10 @@ try {
         const samples = [],
           shots = [];
         let prior,
+          priorSky,
+          skyJumps = 0,
+          skyMotion = 0,
+          peak = 0,
           movement = 0,
           jumps = 0,
           count = 0,
@@ -96,6 +103,20 @@ try {
               if (diff > 28) jumps++;
               count++;
             }
+          if (id === 'neptune') {
+            const sky = ctx.getImageData(40, 20, 720, 170).data;
+            if (priorSky) {
+              let changed = 0;
+              for (let j = 1; j < sky.length; j += 16) {
+                const delta = Math.abs(sky[j] - priorSky[j]);
+                skyMotion += delta;
+                if (delta > 28) changed++;
+              }
+              skyJumps += changed;
+              peak = Math.max(peak, (changed * 4) / (720 * 170));
+            }
+            priorSky = sky;
+          }
           prior = pixels;
           if (record) shots.push(c.toDataURL('image/jpeg', 0.94).split(',')[1]);
         }
@@ -103,7 +124,14 @@ try {
           samples,
           shots,
           metrics: count
-            ? { movement: movement / count, jumps: jumps / count, warmth: warmth / count }
+            ? {
+                movement: movement / count,
+                jumps: jumps / count,
+                warmth: warmth / count,
+                skyJumps: skyJumps / count,
+                skyMotion: skyMotion / count,
+                peak,
+              }
             : null,
         };
       };
@@ -153,6 +181,50 @@ try {
       }
       const { samples, shots, metrics } = await run(123, !!process.env.FRAMES);
       console.log(id, metrics);
+      if (id === 'neptune') {
+        assert.ok(
+          metrics.skyMotion > 1 && metrics.skyJumps < 0.08 && metrics.peak < 0.4,
+          'upper clouds missing or flashing',
+        );
+        // Hold time still and compare the deep deck with the upper bank's
+        // shadow disabled. The upper bank itself stays in both renders.
+        const checkShadow = () =>
+          page.evaluate(async () => {
+            const mat = deck.material;
+            const shader = mat.fragmentShader;
+            const sample = async () => {
+              for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+              const c = document.createElement('canvas');
+              c.width = 400;
+              c.height = 250;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(document.querySelector('[data-solar-canvas] canvas'), 0, 0, 400, 250);
+              return ctx.getImageData(10, 155, 380, 85).data;
+            };
+            const before = await sample();
+            mat.fragmentShader = shader.replace('lit*=1.-.86*shadow;', '');
+            mat.needsUpdate = true;
+            const after = await sample();
+            mat.fragmentShader = shader;
+            mat.needsUpdate = true;
+            let shaded = 0,
+              brighter = 0;
+            for (let i = 1; i < after.length; i += 4) {
+              if (after[i] - before[i] > 4) shaded++;
+              if (before[i] - after[i] > 4) brighter++;
+            }
+            return { shaded, brighter };
+          });
+        // A narrow portrait view may be entirely between shadows at
+        // this instant. Follow the same heading for up to four more seconds.
+        let shadow = await checkShadow();
+        for (let i = 0; i < 6 && shadow.shaded <= 50; i++) {
+          await run(20);
+          shadow = await checkShadow();
+        }
+        console.log('Upper cloud shadows', shadow);
+        assert.ok(shadow.shaded > 50 && shadow.brighter < 10);
+      }
       if (!rock) assert.ok(metrics.movement > 0.45 && metrics.jumps < 0.08, 'clouds frozen or flashing');
       if (!rock)
         assert.ok(

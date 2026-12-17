@@ -52,7 +52,7 @@ export const weather = {
     shear: 2.4,
     haze: 4.2,
     speed: 0.024,
-    brief: 'Bright cloud streaks above a blue deck. Color and contrast are enhanced to show the winds.',
+    brief: 'Voyager 2 saw high clouds casting shadows on a deeper cloud band. Look up for drifting streaks and down for shadows when sunlit. This scene exaggerates height, color and motion.',
   },
 };
 export type CloudWorld = keyof typeof weather;

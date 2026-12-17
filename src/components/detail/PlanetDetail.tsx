@@ -1,5 +1,6 @@
 import { ringFrames } from '../../data/ringBands';
 import { JupiterCredit } from './JupiterCredit';
+import { NeptuneCredit } from './NeptuneCredit';
 import { EarthCredit } from './EarthCredit';
 import { useLayoutEffect, useRef } from 'react';
 import type { Planet } from '../../types/celestialBody';
@@ -115,6 +116,7 @@ export function PlanetDetail({ planet, onClose, onMoonClick, onDiscoverCompanion
             </small>
           )}
           {planet.id === 'jupiter' && <small className="detail__content"><JupiterCredit /></small>}
+          {planet.id === 'neptune' && <small className="detail__content"><NeptuneCredit /></small>}
           {planet.id === 'earth' && <small className="detail__content"><EarthCredit /></small>}
           {planet.discoveredBy && (
             <div className="detail__meta detail__content">

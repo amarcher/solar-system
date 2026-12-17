@@ -31,6 +31,42 @@ vec3 wind(vec3 position){
  p.xz+=warp*vec2(curl,noise(p*.45+12.)-.5);
  return p;
 }
+#ifdef NEPTUNE
+// Voyager 2 saw elevated clouds casting shadows on deeper bands (PIA02220).
+// Sample a separate wind field on concentric shells. Both the view and
+// the light ray use the same moving field. Heights and shear are exaggerated.
+const float frostRadius=1.033;
+float ice(vec3 position){
+ vec3 p=normalize(position);
+ float angle=seconds*.0035*(1.+.28*sin(p.y*35.));
+ p.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p.xz;
+ vec3 q=p*vec3(43.,172.,43.);
+ q.y+=1.52*noise(p*34.)+.72*noise(p*96.)+.26*noise(p*260.);
+ float broad=noise(q*.44);
+ float folds=noise(q);
+ float fine=noise(q*2.18)+.46*noise(q*4.41);
+ float lace=noise(q*8.8)+.4*noise(q*17.);
+ float mass=smoothstep(.49,.75,.34*broad+.39*folds+.19*fine);
+ return mass*(.46+.64*lace);
+}
+float upperBank(vec3 origin,vec3 ray,float limit){
+ float b=dot(origin,ray);
+ float r2=dot(origin,origin);
+ float depth=0.;
+ for(int i=0;i<5;i++){
+  float offset=float(i)-2.;
+  float radius=frostRadius+.00014*offset;
+  float d=b*b+radius*radius-r2;
+  if(d<=0.)continue;
+  float root=sqrt(d);
+  float t=-b+(r2<radius*radius ? root : -root);
+  if(t<=0. || t>limit)continue;
+  float fade=smoothstep(0.,.016,t)*smoothstep(0.,.055,root)*(1.-smoothstep(.085,.206,t));
+  depth+=ice(origin+t*ray)*fade*(.29-.045*offset*offset);
+ }
+ return depth;
+}
+#endif
 void main(){
  vec3 dir=normalize(point-eye);
  vec3 vertical=normalize(eye);
@@ -45,6 +81,9 @@ void main(){
  vec3 haze=sky*exp(-max(-.11,h)*3.2);
  float alpha=clamp((.68+day*.32)*exp(-max(0.,h)*hazeRate),0.,1.);
  vec3 rgb=haze;
+ #ifdef NEPTUNE
+ float deckDistance=.22;
+ #endif
  float base=length(eye)-1.;
  if(h<-.025 || base<.018){
   vec3 beam=sun-vertical*solar;
@@ -87,7 +126,15 @@ void main(){
    float belt=noise(p*vec3(.054,.24,.054));
    float crest=smoothstep(.19,.82,belt*.38+height*.62);
    #ifdef NEPTUNE
-     // Narrow white streamers high above the darker main deck.
+     deckDistance=hi;
+     vec3 bank=eye+dir*hi;
+     float angle=dot(sun,normalize(bank));
+     if(angle>0.){
+       float b=dot(bank,sun);
+       float reach=-b+sqrt(b*b+frostRadius*frostRadius-dot(bank,bank));
+       float shadow=ice(bank+sun*reach)*smoothstep(.0,.18,angle);
+       lit*=1.-.86*shadow;
+     }
      crest=.32*crest+.68*smoothstep(.59,.8,.74*height+.26*belt);
    #endif
    vec3 baseColor=mix(deep,highCloud,crest);
@@ -125,6 +172,15 @@ void main(){
    alpha=total;
   }
  }
+ #ifdef NEPTUNE
+ float veil=upperBank(eye,dir,deckDistance)*smoothstep(.015,.175,abs(h));
+ vec3 frost=mix(vec3(.036,.058,.118),vec3(.69,.83,1.),day);
+ frost*=.62+.38*veil+.21*scatter;
+ float cover=1.-exp(-veil*2.3);
+ float total=cover+alpha*(1.-cover);
+ rgb=mix(rgb*alpha,frost,cover)/max(total,.001);
+ alpha=total;
+ #endif
  gl_FragColor=vec4(rgb,alpha*opacity);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>

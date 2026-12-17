@@ -14,6 +14,7 @@ import { ioPhoto } from './ioPhotos';
 import { JupiterPhoto } from './JupiterPhoto';
 import { useJupiterPhoto } from './useJupiterPhoto';
 import { JupiterCredit } from '../../components/detail/JupiterCredit';
+import { NeptuneCredit } from '../../components/detail/NeptuneCredit';
 import { advanceHop, planHop } from './moonHop';
 import { planReturn, advanceReturn, type DuneSite } from './dragonflyReturn';
 import { waypointSky, landingSky, horizonSite, siteGeometry } from './landingSky';
@@ -2449,6 +2450,7 @@ function Flight({ host, saved }: FlightProps) {
                   </small>
                 )}
                 {!lineup && place.planet === 'jupiter' && <small className="pilot-note"><JupiterCredit /></small>}
+                {!lineup && place.planet === 'neptune' && <small className="pilot-note"><NeptuneCredit /></small>}
                 </Notes>
                 {lineup ? <small>Voyager and Galileo mosaics · NASA/JPL/USGS</small> : <small>{info ? info.diameter.toLocaleString() + ' km across' : 'Our star'}</small>}
               </div>
