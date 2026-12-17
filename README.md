@@ -49,6 +49,14 @@ npm install
 npm run dev
 ```
 
+### Regression checks
+
+Use Node 24 and installed Google Chrome. Run `npm ci` in a clean checkout, then `npm test` and `npm run test:explorer`. Pull requests run these checks on Linux with read-only repository access.
+
+The explorer check type-checks the app and builds both browser and headset pages into a temporary directory. It starts a private loopback preview on a free port and verifies both HTML responses against that build. It leaves the normal preview running. The browser checks exercise mouse, keyboard, simulated touch, the Earth pin and Sky round trip, and installed headset launch and recovery using IWER. No ElevenLabs key or physical microphone is needed.
+
+For release review, also check on a physical phone and Quest with real input and live Stella. The automated run cannot assess headset comfort, microphone behavior or frame rate on those devices.
+
 ### Voice Agent Setup
 
 1. Create an agent at [ElevenLabs](https://elevenlabs.io) → Conversational AI

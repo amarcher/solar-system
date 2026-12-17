@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:explorer": "tsc -b && node scripts/check-explorer.mjs",
     "test:tycho": "node scripts/check-tycho.mjs"
   },
   "dependencies": {

@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 const base = new URL(process.env.BASE_URL || 'http://localhost:4318');
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
+  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 });
 try {
   for (const touch of [true, false]) {
