@@ -48,6 +48,36 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
+  if (process.env.LOCAL_SKY) {
+    await p.goto('/planets/earth');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
+    await p.waitForFunction(() => window.session);
+    const ask = (message, name, args = {}) =>
+      p.evaluate(([message, name, args]) => {
+        session.onMessage({ source: 'user', message });
+        return session.clientTools[name](args);
+      }, [message, name, args]);
+    await ask('Show me the sky', 'switch_view_mode', { mode: 'sky' });
+    const sky = p.getByRole('navigation', { name: 'In the sky now' });
+    await sky.waitFor();
+    for (const [name, tool, path] of [
+      ['Jupiter', 'navigate_to_planet', '/planets/jupiter'],
+      ['Moon', 'navigate_to_moon', '/planets/earth/moons/moon'],
+      ['Sun', 'navigate_to_sun', '/sun'],
+    ]) {
+      await ask('Fly to the ' + name, tool, { name });
+      await p.waitForURL('**' + path);
+      await sky.waitFor({ state: 'hidden' });
+      await p.waitForFunction(() => history.state?.fromLocalSky === location.pathname);
+      await ask('Go back', 'go_back');
+      await sky.waitFor();
+      assert.equal(new URL(p.url()).pathname, '/');
+    }
+    assert.deepEqual(errors, []);
+    console.log('Scripted Stella returned to local sky from Jupiter, Moon and Sun.');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.RING_LIGHT) {
     await p.goto('/planets/saturn');
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
