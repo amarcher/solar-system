@@ -11,6 +11,7 @@ import { usePlanetTexture } from '../../utils/textures';
 import { displayAltitude } from '../../features/moonLab/skyline';
 import { LocalHorizon } from '../../features/moonLab/LocalHorizon';
 import { HorizonCompass } from './HorizonCompass';
+import { EarthHorizon } from './EarthHorizon';
 import { setPlanetPosition } from '../../utils/planetPositions';
 import { skyBodyColor } from '../../astronomy/skyFinder';
 import './SceneLabels.css';
@@ -251,8 +252,8 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
       ))}
 
       {/* Horizon + compass */}
-      <LocalHorizon daylight={daylightRef} />
-      {!moonFrame && <HorizonCompass />}
+      {moonFrame ? <LocalHorizon daylight={daylightRef} /> : <EarthHorizon daylight={daylightRef} sun={sunRef} />}
+      {!moonFrame && showLabels && <HorizonCompass />}
 
       {/* Parallel sunlight follows the apparent Sun even below the horizon. */}
       <directionalLight ref={sunlight} intensity={moonFrame ? 7 : 4} />

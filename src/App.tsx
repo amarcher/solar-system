@@ -24,6 +24,7 @@ import { planetVisit, readVisit, writeVisit, type Visit } from './features/visit
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import { useSkyIdle } from './hooks/useSkyIdle';
 import { useSkyTrip } from './hooks/useSkyTrip';
 import { useNavigation } from './hooks/useNavigation';
 import { useGraphicsQuality } from './performance/useGraphicsQuality';
@@ -332,7 +333,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setRate(0);
     if (deviceOrientation.active) deviceOrientation.stop();
     const sun = getHorizontalPosition('sun', date, observer);
-    setSkyLook(previous => ({ azimuth: sun.azimuth, altitude: 15, key: (previous?.key ?? 0) + 1 }));
+    setSkyLook(previous => ({ azimuth: sun.azimuth, altitude: 8, horizon: true, key: (previous?.key ?? 0) + 1 }));
   }
   function enterSky() {
     setToolbarOpen(false);
@@ -772,6 +773,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     dismissNotice:voice.clearMicError,
     stella:voice.agentId && (voice.status!=='off'||stella.available)?voice.toggle:undefined,talking:voice.status!=='off'}:undefined,
     [expedition,openFlight,dragonfly.view,dragonfly.choose,news.open,news.follow,backFromFlight,voice.micError,voice.clearMicError,voice.agentId,stella.available,voice.toggle,voice.status]);
+  const skyIdle = useSkyIdle(mode === 'sky' && !toolbarOpen && lab === null && voice.status === 'off');
   const overview = canExplore && nav.level === 'system' && !expedition && !(mode === 'orrery' && showRubin);
   const dock = overview || !!worldDock;
   const heldWorld = useRef<string | null>(null);
@@ -881,7 +883,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     </button>
   );
   return (
-    <div data-overview={dock || undefined} data-world={worldDock ? world.id : undefined} data-visiting={!!visiting || undefined} data-moon-scene={lab !== null || undefined} className={`app${cinemaMode ? ' app--cinema' : ''}`} data-nav-level={nav.level}>
+    <div data-sky-idle={skyIdle || undefined} data-overview={dock || undefined} data-world={worldDock ? world.id : undefined} data-visiting={!!visiting || undefined} data-moon-scene={lab !== null || undefined} className={`app${cinemaMode ? ' app--cinema' : ''}`} data-nav-level={nav.level}>
       {opal.dialog && <JupiterPhoto {...opal.dialog} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined} />}
       {dragonfly.view && <DragonflyMap coastMemory={dragonfly.coastMemory} key={mapPlate(dragonfly.view)} flyover={dragonfly.flyover} report={dragonfly.report} view={dragonfly.view} choose={dragonfly.choose} back={dragonfly.back} land={dragonfly.land}
@@ -965,7 +967,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
               if (!openSelected(id)) handleSceneMoonClick(parent, id);
             }}
         onSunClick={mode === 'sky' ? () => selectSkyTarget('sun') : handleSunClick}
-        showLabels={!flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
+        showLabels={!skyIdle && !flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
         showBelts={showBelts}
         showConstellations={showConstellations}
         deviceOrientation={deviceOrientation.active}

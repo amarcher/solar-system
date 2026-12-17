@@ -8,7 +8,7 @@ const DIRECTIONS = [
   { label: 'W', angle: 3 * Math.PI / 2 },
 ] as const;
 
-// LocalHorizon now shades the ground in both Earth sky views.
+// Keep the cardinal directions on the astronomical horizon.
 export function HorizonCompass() {
   return (
     <group>

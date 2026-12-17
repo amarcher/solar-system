@@ -1,0 +1,39 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { expect, it } from 'vitest';
+import { coastIndex, skyCoast, bearings } from './skyCoast';
+
+const index = coastIndex(Uint8Array.from(gunzipSync(readFileSync('public/data/sky-coast.bin'))).buffer);
+
+const { land, roughness } = index;
+
+it('distinguishes continents, ocean and inland water in the shipped asset', () => {
+  expect(land(51.4769, -0.0005)).toBe(true);
+  expect(land(40.73, -73.95)).toBe(true);
+  expect(land(-23.55, -46.63)).toBe(true);
+  expect(land(44, -87)).toBe(false);
+  expect(land(0, -150)).toBe(false);
+  expect(land(-90, 0)).toBe(true);
+  expect(land(90, 0)).toBe(false);
+  expect(land(0, 180)).toBe(land(0, -180));
+});
+
+it('places the Pacific west of the San Francisco coast and the Atlantic east of Miami', () => {
+  const sf = skyCoast(index, { latitude: 37.76, longitude: -122.51, elevation: 0 });
+  const miami = skyCoast(index, { latitude: 25.79, longitude: -80.13, elevation: 0 });
+  expect(sf[bearings * 3 + 1]).toBe(0);
+  expect(sf[bearings + 1]).toBeGreaterThan(100);
+  expect(miami[bearings + 1]).toBe(0);
+  expect(miami[bearings * 3 + 1]).toBeGreaterThan(100);
+});
+
+it('keeps an open ocean horizon around the longitude seam', () => {
+  const ocean = skyCoast(index, { latitude: 0, longitude: 180, elevation: 0 });
+  expect(ocean.every((v) => v === 0)).toBe(true);
+});
+
+it('distinguishes the Himalaya from the Great Plains and the open ocean', () => {
+  expect(roughness(27.99, 86.925)).toBeGreaterThan(0.8);
+  expect(roughness(38.8, -98)).toBeLessThan(0.35);
+  expect(roughness(0, -150)).toBe(0);
+});

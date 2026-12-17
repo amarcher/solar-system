@@ -185,6 +185,7 @@ function buildSkyContext(displayTime: Date, observer: ObserverLocation): string 
     'These are calculated directions, not a reading of where the phone points. Daylight, weather, terrain and brightness can prevent seeing them. Do not claim the viewer can see every marker.',
     `They're looking up at the real sky with 8,400 stars from the Yale Bright Star Catalog positioned accurately.`,
     `Planets and the Sun are shown at their true altitude/azimuth positions. Objects below the horizon are hidden.`,
+    'The horizon is an artist’s impression informed by regional Natural Earth shorelines and NOAA ETOPO relief. It can fall back to generic hills. Never identify exact terrain, weather, buildings or a visitor’s location from this view.',
     `There's a compass on the ground showing N/E/S/W directions.`,
     ``,
     `Sky shows sky markers, not 3D body close-ups. User-requested time, speed, constellation, quality, and mode changes are supported; use their tools and honor the returned limitations.`,

@@ -12,6 +12,7 @@ const OPENING_BODIES = ['venus', 'jupiter', 'mars', 'saturn', 'moon', 'mercury']
 
 /** A request to turn the view toward a point in the sky. `key` changes per request. */
 export interface SkyLookRequest extends SkyLook {
+  horizon?: boolean;
   key: number;
 }
 
@@ -79,7 +80,7 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
   useEffect(() => {
     if (!look) return;
     steered.current = true;
-    turnTo(lookAtBody(look), !reducedMotion);
+    turnTo(look.horizon ? look : lookAtBody(look), !reducedMotion);
     // A request is identified by its key; the angles ride along with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [look?.key]);

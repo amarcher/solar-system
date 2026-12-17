@@ -1,0 +1,128 @@
+// Use the real Sky view and geolocation picker. Hold the camera bearing
+// during readback so east and west compare the same elevation on screen.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+const baseURL = process.env.BASE_URL || 'http://localhost:4318';
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+});
+try {
+  for (const offline of [false, true]) {
+    const page = await browser.newPage({
+      baseURL,
+      viewport: { width: 960, height: 600 },
+      permissions: ['geolocation'],
+    });
+    const errors = [],
+      requests = [];
+    page.setDefaultTimeout(6500);
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (e) => {
+      if (e.type() === 'error' && /shader|three\.|react/i.test(e.text())) errors.push(e.text());
+    });
+    await page.route('**/*', (r) => {
+      const url = new URL(r.request().url());
+      if (url.pathname.includes('sky-coast')) {
+        requests.push(url.href);
+        if (offline) return r.abort();
+      }
+      return url.origin === baseURL ? r.continue() : r.abort();
+    });
+    await page.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, options) {
+        return getContext.call(
+          this,
+          type,
+          type === 'webgl2' ? { ...options, preserveDrawingBuffer: true } : options,
+        );
+      };
+      window.__THREE_DEVTOOLS__ = new EventTarget();
+      window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: scene }) => {
+        if (!scene.isScene) return;
+        scene.onBeforeRender = (_, s, eye) => {
+          let u;
+          s.traverse((o) => {
+            if (o.material?.uniforms?.shores) u = o.material.uniforms;
+          });
+          if (!u) return;
+          window.site = u;
+          if (window.bearing == null) return;
+          const a = (bearing * Math.PI) / 180;
+          eye.lookAt(Math.sin(a), 0.047, -Math.cos(a));
+          eye.updateMatrixWorld();
+        };
+      });
+    });
+    await page.clock.setFixedTime(new Date('2026-03-20T01:55:00Z'));
+    await page.goto('/planets/earth', { waitUntil: 'networkidle' });
+    assert.equal(requests.length, 0);
+    const button = (name) => page.getByRole('button', { name });
+    await button('Explore scenes at Earth').click();
+    await button('Local sky').click();
+    await page.waitForFunction(() => window.site);
+    async function locate(latitude, longitude) {
+      await page.mouse.move(60, 380);
+      await page.context().setGeolocation({ latitude, longitude });
+      await page.locator('.observer-picker__toggle').click();
+      await button('Use my location').click();
+      await page.waitForFunction(
+        ([lat, lon]) =>
+          Math.abs(site.offset.value - (lat * 0.19 + Math.sin((lon * Math.PI) / 180) * 8)) < 0.0001,
+        [latitude, longitude],
+      );
+      await page.locator('.observer-picker__toggle').click();
+    }
+    async function sample(bearing, name) {
+      if (process.env.SHOTS) {
+        await page.mouse.move(50, 360);
+        await page.locator('.app[data-sky-idle]').waitFor();
+        await page.locator('.time-controls').waitFor({ state: 'hidden' });
+      }
+      const result = await page.evaluate(async (bearing) => {
+        window.bearing = bearing;
+        const canvas = document.createElement('canvas');
+        canvas.width = 960;
+        canvas.height = 600;
+        const ctx = canvas.getContext('2d');
+        for (let i = 0; i < 15; i++) await new Promise(requestAnimationFrame);
+        ctx.drawImage(document.querySelector('[data-solar-canvas] canvas'), 0, 0);
+        const pixels = ctx.getImageData(300, 361, 360, 100).data;
+        let brightness = 0,
+          detail = 0;
+        for (let i = 1; i < pixels.length; i += 4) {
+          brightness += pixels[i];
+          if (i >= 1440) detail += Math.abs(pixels[i] - pixels[i - 1440]);
+        }
+        return {
+          brightness: brightness / 36000,
+          detail: detail / 36000,
+          day: site.day.value,
+          altitude: (Math.asin(site.sun.value.y) * 180) / Math.PI,
+        };
+      }, bearing);
+      console.log(name, result);
+      if (process.env.SHOTS) await page.screenshot({ path: '/tmp/coast-' + name + '.jpg', quality: 95 });
+      return result;
+    }
+    await locate(37.76, -122.51);
+    if (!offline) await page.waitForFunction(() => site.shores.value.image.data[1537] === 0);
+    const west = await sample(270, offline ? 'fallback' : 'pacific');
+    if (!offline) {
+      const east = await sample(90, 'inland');
+      await locate(0, -150);
+      const ocean = await sample(270, 'ocean');
+      await locate(38.8, -98);
+      const night = await sample(270, 'night');
+      assert.ok(west.brightness > east.brightness + 4);
+      assert.ok(ocean.detail > 0.3);
+      assert.ok(night.day < 0.01 && night.brightness < east.brightness);
+    } else assert.ok(west.brightness > 1);
+    assert.deepEqual(requests, [baseURL + '/data/sky-coast.bin']);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

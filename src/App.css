@@ -557,3 +557,14 @@ body {
   text-align: left;
 }
 .moon-jump button:first-child { float: right; padding: 0 4px; font-size: 20px; }
+
+/* Sky stays pannable while idle. Keyboard focus, taps and motion wake it. */
+.app[data-sky-idle] > :is(.sky-finder, .time-controls, .observer-picker, .app__toolbar,
+  .mode-toggle, .app__device-orient-btn, .app__credits-link, .app__device-orient-denied) {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .45s ease, visibility 0s .45s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app[data-sky-idle] > * { transition: none; }
+}

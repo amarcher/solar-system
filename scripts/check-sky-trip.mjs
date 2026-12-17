@@ -88,6 +88,18 @@ try {
       await page.waitForTimeout(1200);
       await shot('dusk');
       assert.match(await clock.innerText(), /17:18 UTC/);
+      if (!touch) await page.mouse.move(180, 350);
+      await page.locator('.app[data-sky-idle]').waitFor();
+      await clock.waitFor({ state: 'hidden' });
+      await shot('idle');
+      assert.equal(await page.locator('.observer-picker').isVisible(), false);
+      assert.equal(await page.locator('.sky-marker').count(), 0);
+      if (touch) await page.touchscreen.tap(40, 440);
+      else await page.mouse.move(220, 350);
+      await clock.waitFor();
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(4200);
+      assert.ok(await clock.isVisible(), 'lost controls with keyboard focus');
       assert.deepEqual(errors, []);
       console.log({ touch, name, before });
     } catch (e) {
