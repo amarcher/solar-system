@@ -2,7 +2,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { getHorizontalPosition, loadedEngine, preload } from './AstronomyService';
 import { DEFAULT_OBSERVER } from './types';
-import { satellites, telescopeFrame } from './telescope';
+import { behindJupiter, skyDirection, satellites, telescopeFrame } from './telescope';
 
 beforeAll(async () => {
   await preload();
@@ -30,6 +30,9 @@ it('projects the light-time corrected satellites onto the same side as a separat
     const ofDate = A.EquatorFromVector(A.RotateVector(A.Rotation_EQJ_EQD(date), combined));
     const target = A.Horizon(date, observer, ofDate.ra, ofDate.dec, 'normal');
     const drawn = center.clone().addScaledVector(frame.offsets[i], frame.radius);
+    const selected = skyDirection(name, date, site);
+    expect(selected.hidden).toBe(false);
+    expect(drawn.angleTo(direction(selected.altitude, selected.azimuth))).toBeLessThan(1e-7);
     // Differential refraction is omitted across this small field.
     expect((drawn.angleTo(direction(target.altitude, target.azimuth)) / rad) * 3600).toBeLessThan(4);
     expect(frame.offsets[i].length() * A.JUPITER_EQUATORIAL_RADIUS_KM).toBeCloseTo(
@@ -52,4 +55,11 @@ it('preserves Saturn’s signed ring opening through observer rotation and atmos
     expect(-frame.pole.dot(center)).toBeCloseTo(expected, 9);
     expect(frame.offsets).toHaveLength(0);
   }
+});
+
+it('distinguishes a far-side moon behind the enlarged disc from one crossing the near side', () => {
+  const direction = new Vector3(0, 0, -1);
+  expect(behindJupiter(new Vector3(0.7, 0, -6), direction)).toBe(true);
+  expect(behindJupiter(new Vector3(0.7, 0, 6), direction)).toBe(false);
+  expect(behindJupiter(new Vector3(2, 0, -6), direction)).toBe(false);
 });

@@ -103,6 +103,7 @@ interface SolarSystemSceneProps {
   /** Sky mode: turn the view toward this point. */
   earthPicker?: EarthPicker;
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
+  skyTarget?: string | null;
   skyLook?: SkyLookRequest | null;
   orreryMission?: Mission;
   /** Rubin Observatory finds shown in the orrery; null hides the layer. */
@@ -150,11 +151,12 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const planetRotation = useRef(new Quaternion());
+  const satelliteZoom = useRef(96);
   const rubinSelection = rubin?.asteroids.find((a) => a.id === rubin.selectedId);
   const rubinFocus = rubinSelection && rubin
     ? { id: rubinSelection.id, view: rubin.view, fitRadius: rubinSceneExtent(rubinSelection) * 1.1, bodyRadius: rubinVisualRadius(rubinSelection.diameterKm) }
@@ -301,6 +303,7 @@ function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, vis
           />
         ) : (
           <SkyScene
+            selected={skyTarget}
             planets={planets}
             nav={nav}
             onPlanetClick={onPlanetClick}
@@ -321,6 +324,7 @@ function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, vis
           <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
         ) : mode === 'sky' ? (
           <TerrestrialRig
+            satelliteZoom={satelliteZoom}
             deviceOrientation={deviceOrientation}
             headingRef={deviceHeadingRef}
             pitchRef={devicePitchRef}

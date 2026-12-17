@@ -1,13 +1,20 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, RingGeometry, Vector3, type Group, type Mesh } from 'three';
-import { satellites, telescopeFrame, type SkyGiantId } from '../../astronomy/telescope';
+import {
+  behindJupiter,
+  jupiterDiscScale,
+  satellites,
+  telescopeFrame,
+  type SkyGiantId,
+  type SatelliteId,
+} from '../../astronomy/telescope';
+import { skyBodyColor } from '../../astronomy/skyFinder';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { usePlanetTexture, useRingTexture } from '../../utils/textures';
 import { ringFrames } from '../../data/ringBands';
 
 const up = new Vector3(0, 1, 0);
-const colors = ['#ffe3a0', '#f3e9d2', '#e1c8ab', '#b6a68e'];
 const frame = ringFrames.saturn;
 const outer = frame.outer / frame.radius;
 
@@ -38,13 +45,27 @@ function SkyRings() {
 // Textures and a soft limb replace the flat marker as magnification increases.
 // Group scale cancels SkyScene's fixed-size dot compensation. The moon
 // centers keep their ephemeris offsets even when the discs are enhanced.
-export function SkyGiant({ id, select }: { id: SkyGiantId; select: () => void }) {
+export function SkyGiant({
+  id,
+  focus,
+  select,
+  selectMoon,
+  moonGroup,
+}: {
+  id: SkyGiantId;
+  moonGroup?: React.RefObject<Group | null>;
+  focus?: string | null;
+  select: () => void;
+  selectMoon: (name: SatelliteId) => void;
+}) {
   const { timeRef, observer } = useAstronomy();
   const texture = usePlanetTexture(id, { maxWidth: 1024 });
   const system = useRef<Group>(null);
+  const sight = useMemo(() => new Vector3(), []);
   const axis = useRef<Group>(null);
   const globe = useRef<Mesh>(null);
-  const points = useRef<Group>(null);
+  const localPoints = useRef<Group>(null);
+  const points = moonGroup ?? localPoints;
   const sample = useRef<{
     time: number;
     site: typeof observer;
@@ -67,7 +88,7 @@ export function SkyGiant({ id, select }: { id: SkyGiantId; select: () => void })
     const zoom = camera.zoom;
     const blend = MathUtils.smoothstep(zoom, 14, 60);
     const base = parent.position.length() * data.radius * zoom;
-    const radius = MathUtils.lerp(saturn ? 0.8 : 1, base * (saturn ? 3 : 1.65), blend);
+    const radius = MathUtils.lerp(saturn ? 0.8 : 1, base * (saturn ? 3 : jupiterDiscScale), blend);
     root.scale.setScalar(radius);
     axis.current.quaternion.setFromUnitVectors(up, data.pole);
     globe.current.rotation.y = data.spin;
@@ -77,10 +98,24 @@ export function SkyGiant({ id, select }: { id: SkyGiantId; select: () => void })
     if (ring) ring.scale.setScalar(Math.max(0.001, blend));
     const pixels =
       (size.height * camera.projectionMatrix.elements[5]) / (2 * parent.position.length() * zoom);
+    sight.copy(parent.position).normalize();
     points.current.children.forEach((moon, index) => {
       moon.position.copy(data.offsets[index]).multiplyScalar(base / radius);
       moon.scale.setScalar((blend * Math.max(0.04 * base, 1.8 / pixels)) / radius);
       moon.visible = blend > 0;
+      // The shared scene event filter favors the nearest projected center
+      // when padded targets overlap. Keep the actual dot at its true offset.
+      const hit = moon.children[0];
+      const active = zoom >= 60 && !behindJupiter(data.offsets[index], sight);
+      moon.userData.pickable = active;
+      const dotPixels = moon.scale.x * radius * pixels;
+      hit.scale.setScalar(active ? 21 / dotPixels : 0);
+      const reticle = moon.children[1];
+      if (reticle) {
+        reticle.visible = active;
+        reticle.quaternion.copy(camera.quaternion);
+        reticle.scale.setScalar(active ? 1 / dotPixels : 0);
+      }
     });
   }, -0.5);
   return (
@@ -119,10 +154,28 @@ export function SkyGiant({ id, select }: { id: SkyGiantId; select: () => void })
       </group>
       <group ref={points}>
         {!saturn &&
-          satellites.map((name, index) => (
-            <mesh name={'Sky ' + name} key={name}>
+          satellites.map((name) => (
+            <mesh
+              name={'Sky ' + name}
+              key={name}
+              onClick={(event) => {
+                if (!event.eventObject.userData.pickable || !system.current?.parent?.visible) return;
+                event.stopPropagation();
+                selectMoon(name);
+              }}
+            >
               <sphereGeometry args={[1, 12, 10]} />
-              <meshBasicMaterial color={colors[index]} />
+              <meshBasicMaterial color={skyBodyColor(name)} />
+              <mesh userData={{ planetHitArea: true, overview: true }}>
+                <sphereGeometry args={[1, 16, 12]} />
+                <meshBasicMaterial visible={false} />
+              </mesh>
+              {focus === name && (
+                <mesh name="Sky moon focus" raycast={() => {}}>
+                  <ringGeometry args={[10, 11, 48]} />
+                  <meshBasicMaterial color="#ffda9c" depthTest={false} depthWrite={false} transparent />
+                </mesh>
+              )}
             </mesh>
           ))}
       </group>

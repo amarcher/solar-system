@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { ringFrames } from '../data/ringBands';
-import { loadedEngine } from './AstronomyService';
+import { getHorizontalPosition, loadedEngine } from './AstronomyService';
 import type { ObserverLocation } from './types';
 
 export type SkyGiantId = 'jupiter' | 'saturn';
@@ -40,5 +40,37 @@ export function telescopeFrame(id: SkyGiantId, date: Date, observer: ObserverLoc
             .multiplyScalar(radiiPerAu),
         )
       : [],
+  };
+}
+
+export type SatelliteId = (typeof satellites)[number];
+export function isSatellite(id: string): id is SatelliteId {
+  return satellites.some((name) => name === id);
+}
+
+export const jupiterDiscScale = 1.65;
+
+// Depth in the telescope's frame is positive away from Earth. Match the
+// illustrated disc for picking; this is not a prediction of contact times.
+export function behindJupiter(offset: Vector3, line: Vector3) {
+  const depth = offset.dot(line);
+  return depth > 0 && offset.lengthSq() - depth * depth < jupiterDiscScale ** 2;
+}
+
+export function skyDirection(id: string, date: Date, observer: ObserverLocation) {
+  if (!isSatellite(id)) return { ...getHorizontalPosition(id, date, observer), hidden: false };
+  const jupiter = getHorizontalPosition('jupiter', date, observer);
+  const rad = Math.PI / 180;
+  const alt = jupiter.altitude * rad,
+    az = jupiter.azimuth * rad;
+  const line = new Vector3(Math.cos(alt) * Math.sin(az), Math.sin(alt), -Math.cos(alt) * Math.cos(az));
+  const frame = telescopeFrame('jupiter', date, observer, line);
+  const offset = frame.offsets[satellites.indexOf(id)];
+  const hidden = jupiter.altitude <= 0 || behindJupiter(offset, line);
+  line.addScaledVector(offset, frame.radius).normalize();
+  return {
+    altitude: Math.asin(line.y) / rad,
+    azimuth: (Math.atan2(line.x, -line.z) / rad + 360) % 360,
+    hidden,
   };
 }

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Planet } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
+import { satellites, isSatellite, skyDirection } from '../../astronomy/telescope';
 import { compassPoint, skyBodyColor, sortForFinder, type SkyBody } from '../../astronomy/skyFinder';
 import './SkyFinder.css';
 
@@ -42,7 +43,9 @@ export function SkyFinder({
   const { up, down } = useMemo(() => {
     const bodies: SkyBody[] = [];
     if (engineReady && (open || selected)) {
+      const jovian = selected && (selected === 'jupiter' || isSatellite(selected));
       const candidates = [
+        ...(jovian ? satellites.map(id=>({id,name:id[0].toUpperCase()+id.slice(1)})):[]),
         { id: 'sun', name: 'Sun' },
         { id: 'moon', name: 'Moon' },
         ...planets
@@ -52,7 +55,8 @@ export function SkyFinder({
       for (const { id, name } of candidates) {
         if (!open && id !== selected) continue;
         try {
-          bodies.push({ id, name, ...AstronomyService.getHorizontalPosition(id, displayTime, observer) });
+          const position = skyDirection(id, displayTime, observer);
+          if (!position.hidden) bodies.push({ id, name, ...position });
         } catch {
           /* skip a body the engine cannot place */
         }

@@ -26,6 +26,7 @@ const SKY_COLORS: Record<string, string> = {
   mars: '#ff6644', jupiter: '#ffcc88', saturn: '#ffddaa',
   uranus: '#88ddff', neptune: '#4466ff', pluto: '#ccbbaa',
   ceres: '#999999',
+  io: '#ffe3a0', europa: '#f3e9d2', ganymede: '#e1c8ab', callisto: '#b6a68e',
 };
 
 export function skyBodyColor(id: string): string {

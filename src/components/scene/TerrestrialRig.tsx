@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
 
 import type { LensRequest } from '../../features/pilot/optics';
+import { isSatellite, skyDirection } from '../../astronomy/telescope';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
 import {
@@ -25,6 +26,7 @@ export type SkyLookRequest =
 const skyLenses = { wide: 1, natural: 2, telephoto: 10, telescope: 96 };
 
 interface TerrestrialRigProps {
+  satelliteZoom: React.RefObject<number>;
   /** When true, camera follows device orientation instead of manual drag */
   deviceOrientation?: boolean;
   /** Ref to compass heading in degrees (0=N). Read per-frame. */
@@ -39,7 +41,13 @@ interface TerrestrialRigProps {
  * Camera fixed at the origin (observer on Earth), looking up/around
  * in altitude-azimuth style. Supports device orientation for mobile.
  */
-export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }: TerrestrialRigProps) {
+export function TerrestrialRig({
+  satelliteZoom,
+  deviceOrientation,
+  headingRef,
+  pitchRef,
+  look,
+}: TerrestrialRigProps) {
   const controlsRef = useRef<CameraControlsImpl>(null);
   const { engineReady, observer, timeRef } = useAstronomy();
   const reducedMotion = useReducedMotion();
@@ -137,6 +145,12 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
       return;
     }
     aim.current = look.horizon ? null : look;
+    if (look.id && isSatellite(look.id) && lastZoom.current < 60) {
+      controlsRef.current?.zoomTo(
+        look.immediate ? satelliteZoom.current : skyLenses.telescope,
+        !look.immediate && !reducedMotion,
+      );
+    }
     if (look.horizon) controlsRef.current?.zoomTo(1, !reducedMotion);
     turnTo(look.horizon || lastZoom.current > 1 ? look : lookAtBody(look), !look.immediate && !reducedMotion);
     // A request is identified by its key; the angles ride along with it.
@@ -165,7 +179,8 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
     const controls = controlsRef.current;
     const target = aim.current;
     if (!controls || !target?.id || !engineReady || deviceOrientation || controls.camera.zoom < 10) return;
-    const direction = AstronomyService.getHorizontalPosition(target.id, new Date(timeRef.current), observer);
+    if (isSatellite(target.id) && controls.camera.zoom >= 60) satelliteZoom.current = controls.camera.zoom;
+    const direction = skyDirection(target.id, new Date(timeRef.current), observer);
     if (direction.altitude <= 0) {
       aim.current = null;
       return;

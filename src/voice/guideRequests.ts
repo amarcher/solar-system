@@ -32,7 +32,7 @@ export function skyRequest(message: string) {
   if (/^(?:fly|take|launch|go) (?:me |us )?(?:there|to it)$/.test(command)) return { kind: 'launch' } as const;
   if (/^(?:what(?:'s| is) (?:up|interesting|visible|worth seeing|in the sky)|what (?:can (?:i|we) see|should (?:i|we) look (?:for|at))) tonight$/.test(command)) return { kind: 'preview' } as const;
   if (/^show (?:me |us )?(?:tonight's (?:sky|highlight)|the (?:night )?sky tonight|what(?:'s| is) up tonight)$/.test(command)) return { kind: 'tonight' } as const;
-  const match = /^(find|locate|point(?: (?:me|us|the camera))? (?:at|to|towards?)|look at|show(?: me| us)?) (?:the )?(sun|moon|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|ceres)(?: (?:in (?:my|the|our) (?:night )?sky|right now|overhead))?$/.exec(command);
+  const match = /^(find|locate|point(?: (?:me|us|the camera))? (?:at|to|towards?)|look at|show(?: me| us)?) (?:the )?(sun|moon|io|europa|ganymede|callisto|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|ceres)(?: (?:in (?:my|the|our) (?:night )?sky|right now|overhead))?$/.exec(command);
   if (match) return { kind: 'find', id: match[2] } as const;
 }
 

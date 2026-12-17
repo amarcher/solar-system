@@ -47,6 +47,7 @@ import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
 import { guideSky } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
+import { isSatellite, skyDirection } from './astronomy/telescope';
 import type { SkyLookRequest } from './components/scene/TerrestrialRig';
 import { useDeviceOrientation } from './astronomy/useDeviceOrientation';
 import { trackModeSwitch, trackRubinFindView, trackRubinToggle, type RubinSource } from './utils/analytics';
@@ -315,19 +316,24 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const returning = lastSkyMode.current === 'orrery' && mode === 'sky';
     lastSkyMode.current = mode;
     if (!returning || !engineReady || !skyTarget || !history.state?.localSky) return;
-    const position = getHorizontalPosition(skyTarget, new Date(timeRef.current), observer);
-    if (position.altitude > 0) setSkyLook(previous => ({ id: skyTarget, ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
+    const position = skyDirection(skyTarget, new Date(timeRef.current), observer);
+    if (!position.hidden && position.altitude > 0) setSkyLook(previous => ({ id: skyTarget, ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
     else setSkyTarget(null);
   }, [mode, engineReady, skyTarget, timeRef, observer]);
 
   function selectSkyTarget(id: string) {
     if (!engineReady) return;
-    findInSky({ id, name: id, ...getHorizontalPosition(id, new Date(timeRef.current), observer) });
+    const position = skyDirection(id, new Date(timeRef.current), observer);
+    if (!position.hidden && position.altitude > 0) findInSky({ id, name: id, ...position });
   }
   function launchFromSky(id: string) {
     // Stella can launch directly, without a preceding tap on the finder.
     setSkyTarget(id === 'earth' || id === 'ceres' ? null : id);
     setToolbarOpen(false);
+    if (isSatellite(id)) {
+      launch({level:'moon',planetId:'jupiter',moonId:id});
+      return;
+    }
     launch(id === 'sun' ? { level: 'sun' } : id === 'moon'
       ? { level: 'moon', planetId: 'earth', moonId: 'moon' }
       : { level: 'planet', planetId: id });
@@ -720,7 +726,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     },
     onNavigateMoon: (planetId, moonId) => {
       if (mode === 'sky') {
-        setSkyTarget(moonId === 'moon' ? 'moon' : planetId);
+        setSkyTarget(moonId === 'moon' || isSatellite(moonId) ? moonId : planetId);
         return launch({ level: 'moon', planetId, moonId });
       }
       if(flight){flight.pilot.send('go',{kind:'moon',id:moonId,name:getMoonById(moonId)!.name});return}
@@ -1043,7 +1049,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         onPlanetClick={id => { if (mode === 'sky') return selectSkyTarget(id); if (!openSelected(id)) handlePlanetClick(id); }}
         onMoonClick={visiting && lab === null
           ? (_, moonId) => setVisit(current => current && {...current, view:'surface', moonId})
-          : mode === 'sky' ? () => selectSkyTarget('moon') : (parent, id) => {
+          : mode === 'sky' ? (_, id) => selectSkyTarget(id) : (parent, id) => {
               if (!openSelected(id)) handleSceneMoonClick(parent, id);
             }}
         onSunClick={mode === 'sky' ? () => selectSkyTarget('sun') : handleSunClick}
@@ -1057,6 +1063,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           site: earthSite,
           select: (site, x, y) => { if (showWorldScenes()) mark({view: nav, site, x, y}); },
         } : undefined}
+        skyTarget={skyTarget}
         skyLook={skyLook}
         skyTrip={nav.level === 'planet' && skyTarget === nav.planetId ? trip : undefined}
         orreryMission={orreryMissionActive ? getMissionById('artemis-2') : undefined}

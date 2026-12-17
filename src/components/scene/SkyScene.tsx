@@ -39,6 +39,7 @@ function applySkyBackground(scene: Scene, color: Color): () => void {
 }
 
 interface SkySceneProps {
+  selected?: string | null;
   planets: Planet[];
   nav: NavigationState;
   onPlanetClick: (planetId: string) => void;
@@ -77,7 +78,7 @@ function magToSize(name: string): number {
   return sizes[name] ?? 0.5;
 }
 
-export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
+export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
   const { timeRef, observer, engineReady, moonFrame } = useAstronomy();
   const { scene } = useThree();
   const lastComputedTime = useRef(NaN);
@@ -88,6 +89,7 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
   const sunRef = useRef<Group>(null);
   const sunlight = useRef<import("three").DirectionalLight>(null);
   const moonRef = useRef<Group>(null);
+  const jovianMoons = useRef<Group>(null);
 
   // 0 = night, 1 = full day. Drives sky color and star/figure fading.
   const daylightRef = useRef(0);
@@ -214,6 +216,16 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
     measure('moon',moonRef.current);
     bodyRefs.current.forEach((group,id)=>measure(id,group));
     if (!showLabels) return;
+    // Keep the planet labels out of the moons' tap areas, even when
+    // satellites are too close together to fit a caption of their own.
+    if (telescope && bodyRefs.current.get('jupiter')?.visible) {
+      jovianMoons.current?.children.forEach(moon => {
+        if (!moon.userData.pickable) return;
+        const p = moon.getWorldPosition(projected.current).project(camera);
+        if (p.z > 1 || p.z < -1) return;
+        visible.push({ id:moon.name, x:(p.x+1)*size.width/2, y:(1-p.y)*size.height/2, radius:10, unlabelled:true });
+      });
+    }
     const offsets = skyMarkers(visible, size.width, size.height);
     markers.current.forEach((button,id) => {
       const shift = offsets.get(id);
@@ -279,7 +291,13 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
       {planets.map((planet) => (
         <group key={planet.id} ref={setBodyRef(planet.id)}>
           {telescope && aboveHorizon.has(planet.id) && (planet.id === 'jupiter' || planet.id === 'saturn') ? (
-            <SkyGiant id={planet.id} select={()=>onPlanetClick(planet.id)} />
+            <SkyGiant
+              id={planet.id}
+              moonGroup={planet.id === 'jupiter' ? jovianMoons : undefined}
+              focus={showLabels ? selected : null}
+              select={() => onPlanetClick(planet.id)}
+              selectMoon={id => onMoonClick?.('jupiter', id)}
+            />
           ) : <mesh onClick={(e) => { e.stopPropagation(); onPlanetClick(planet.id); }}>
             <sphereGeometry args={[magToSize(planet.id), 12, 12]} />
             <meshBasicMaterial color={skyBodyColor(planet.id)} />

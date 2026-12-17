@@ -29,3 +29,16 @@ it('avoids sending labels off the left edge and drops leaders when the pair reso
   for (const p of [a, b]) expect(p.x + shifts.get(p.id)!.dx).toBeGreaterThanOrEqual(40);
   expect(skyMarkers([a, { ...b, x: 190 }], 390, 844).size).toBe(0);
 });
+
+it('routes a planet label away from unlabelled moons without adding labels', () => {
+  const labels = skyMarkers(
+    [
+      { id: 'jupiter', x: 195, y: 422, radius: 17 },
+      { id: 'io', x: 130, y: 422, radius: 10, unlabelled: true },
+    ],
+    390,
+    844,
+  );
+  expect(labels.size).toBe(1);
+  expect(labels.get('jupiter')?.dx).toBeGreaterThan(0);
+});

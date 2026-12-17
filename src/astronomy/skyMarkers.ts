@@ -4,6 +4,7 @@ export interface SkyPoint {
   x: number;
   y: number;
   radius: number;
+  unlabelled?: boolean;
 }
 
 const offsets = [
@@ -27,6 +28,7 @@ export function skyMarkers(points: SkyPoint[], width: number, height: number) {
     .filter((p) => p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height)
     .sort((a, b) => a.x - b.x);
   for (const p of visible) {
+    if (p.unlabelled) continue;
     if (
       p.radius < 16 &&
       !visible.some(

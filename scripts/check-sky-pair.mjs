@@ -162,6 +162,54 @@ try {
       });
     await page.waitForTimeout(1200);
     assert.ok((await targetError()) < 2, 'selected target drifted at high zoom');
+    if (process.env.SKY_MOONS) {
+      const point = (name) =>
+        page.evaluate((name) => {
+          const moon = window.skyScene.getObjectByName('Sky ' + name);
+          const p = moon.position.clone().setFromMatrixPosition(moon.matrixWorld).project(window.skyCamera);
+          return [((1 + p.x) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2];
+        }, name);
+      const center = async (name) => {
+        const [x, y] = await point(name.toLowerCase());
+        assert.ok(
+          Math.hypot(x - page.viewportSize().width / 2, y - page.viewportSize().height / 2) < 3,
+          JSON.stringify({ name, x, y }),
+        );
+      };
+      const rocket = (name) => button('Fly to ' + name + ' in the Orrery');
+      for (const name of ['Io', 'Ganymede', 'Europa']) {
+        const [x, y] = await point(name.toLowerCase());
+        console.log({ name, x, y });
+        if (touch) await page.touchscreen.tap(x, y);
+        else await page.mouse.click(x, y);
+        await rocket(name).waitFor();
+        assert.equal(new URL(page.url()).pathname, '/');
+        await page.waitForTimeout(450);
+        await center(name);
+      }
+      await page.screenshot({ path: '/tmp/sky-europa-' + touch + '.jpg', quality: 95 });
+      await press(button('Find in sky'));
+      await page.screenshot({ path: '/tmp/sky-moons-' + touch + '.jpg', quality: 95 });
+      await press(page.getByRole('button', { name: /^Find Callisto,/ }));
+      await rocket('Callisto').waitFor();
+      await page.waitForTimeout(450);
+      await center('Callisto');
+      await press(rocket('Callisto'));
+      await page.waitForURL('**/planets/jupiter/moons/callisto');
+      await page.waitForFunction(() => window.lens === 1);
+      await page.waitForTimeout(1600);
+      await page.screenshot({ path: '/tmp/sky-moon-away-' + touch + '.jpg', quality: 95 });
+      if (touch) await page.goBack();
+      else await press(button('Go back'));
+      await rocket('Callisto').waitFor();
+      await page.waitForTimeout(850);
+      assert.ok(Math.abs((await page.evaluate(() => window.lens)) - zoom) < 1);
+      await center('Callisto');
+      assert.deepEqual(errors, []);
+      console.log('Galilean moon round trip passed', touch);
+      await page.close();
+      continue;
+    }
     if (!touch) {
       await page.mouse.move(360, 400);
       await page.mouse.down();

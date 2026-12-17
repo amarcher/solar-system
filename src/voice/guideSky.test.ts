@@ -88,3 +88,16 @@ it('changes only the Sky lens on a deliberate zoom request', () => {
   expect(calls.lens).toHaveBeenCalledOnce();
   expect(calls.launch).not.toHaveBeenCalled();
 });
+
+it('finds a Galilean moon before launching, and rejects a below-horizon request', () => {
+  const calls = actions();
+  const at = new Date('2020-12-21T17:20:00Z');
+  expect(guideSky('Find Europa', at, site, null, calls)).toContain('telescope at Europa');
+  expect(calls.launch).not.toHaveBeenCalled();
+  guideSky('Fly there', at, site, 'europa', calls);
+  expect(calls.launch).toHaveBeenCalledWith('europa');
+  expect(
+    guideSky('Find Io', at, { ...site, latitude: -site.latitude, longitude: 180 }, null, calls),
+  ).toContain('below the horizon');
+  expect(calls.find).toHaveBeenCalledOnce();
+});

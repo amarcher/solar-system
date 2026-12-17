@@ -5,6 +5,7 @@ import {
   nextDarkSky,
   skyNightAltitude,
 } from '../astronomy/AstronomyService';
+import { isSatellite, skyDirection } from '../astronomy/telescope';
 import { compassPoint, type SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
 import type { LensRequest } from '../features/pilot/optics';
@@ -66,16 +67,29 @@ export function guideSky(
       actions.clear();
       return 'Ceres has no Sky marker. Stay here and offer the Orrery.';
     }
-    const body = place(id, now);
+    const body = { id, name: id[0].toUpperCase() + id.slice(1), ...skyDirection(id, now, observer) };
     if (body.altitude <= 0) {
       actions.clear();
       return body.name + ' is at or below the horizon at the selected site and time. Stay here. No launch.';
+    }
+    if (body.hidden) {
+      actions.clear();
+      return (
+        body.name +
+        ' is hidden by the illustrated Jupiter disc in Sky. Stay here and offer Jupiter. Do not infer an actual occultation.'
+      );
     }
     if (request.kind === 'launch') {
       actions.launch(id);
       return 'Leaving Sky for ' + body.name + ' in the Orrery. Wait for the scene update.';
     }
     actions.find(body);
+    if (isSatellite(id))
+      return (
+        'Aiming the telescope at ' +
+        body.name +
+        ', a moon of Jupiter, from Earth. Stay in Sky and offer “fly there”.'
+      );
     return 'Aiming the simulated sky toward ' + describe(body) + '. Stay on Earth. Offer “fly there”.';
   }
 

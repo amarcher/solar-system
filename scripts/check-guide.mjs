@@ -90,8 +90,8 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SKY_FIND) {
-    await p.clock.setFixedTime(new Date('2026-12-17T13:00:00Z'));
+  if (process.env.SKY_FIND || process.env.SKY_MOONS) {
+    await p.clock.setFixedTime(new Date(process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
     await button('Talk to Stella').first().click();
@@ -110,6 +110,24 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if(process.env.SKY_MOONS){
+      await check('Find Europa in the sky', /Aiming the telescope at Europa/);
+      const rocket=button('Fly to Europa in the Orrery');
+      await rocket.waitFor();
+      const duplicate=await p.evaluate(()=>session.clientTools.navigate_to_moon({name:'Europa'}));
+      assert.match(duplicate,/already handled/);
+      await p.waitForFunction(()=>window.scenes.some(scene=>scene.getObjectByName('Sky moon focus')?.visible));
+      await check('Fly there', /Leaving Sky for Europa/);
+      await p.waitForURL('**/planets/jupiter/moons/europa');
+      await say('Go back');
+      await p.evaluate(()=>session.clientTools.go_back({}));
+      await rocket.waitFor();
+      await p.waitForFunction(()=>window.scenes.some(scene=>scene.getObjectByName('Sky moon focus')?.visible));
+      assert.deepEqual(errors,[]);
+      console.log('Scripted Stella aimed, launched and returned to Europa.');
+      await browser.close();
+      process.exit(0);
+    }
     await check('Find the sun', /Aiming.*Sun/);
     await check("What's up tonight?", /next simulated dusk/);
     await button('Fly to Sun in the Orrery').waitFor();
