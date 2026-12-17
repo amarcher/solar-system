@@ -2815,6 +2815,15 @@ try {
       errors.push(response.status() + ' ' + response.url());
   });
   if (process.env.XR_BOOT) {
+    // Main's temporary Quest diagnostics (#116) are restricted to installed
+    // launches. Keep test logs local and catch any relay from browser visits.
+    const relay = [];
+    await page.route('**/api/ar-log**', route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      relay.push({origin: url.origin, method: request.method(), launch: url.searchParams.get('launch'), page: request.frame().url()});
+      return route.fulfill({json: {ok: true}});
+    });
     // An installed launch must acquire exactly one session before the
     // heavy scene graph is fetched. Keep the XR runtime and real renderer.
     await page.addInitScript(() => {
@@ -2890,7 +2899,13 @@ try {
         await page.getByRole('button',{name:'In space · VR'}).waitFor();
         assert.equal(await page.evaluate(()=>starts.length),0);
       }
-      assert.deepEqual(requests.filter(url=>/\/assets\/main-|posthog|analytics|googletag|\/api\/ar-log/.test(url)),[]);
+      for (const request of relay) {
+        assert.equal(request.origin, base.origin);
+        assert.equal(request.method, 'POST');
+        assert.match(request.launch, /^[\w-]{6,40}$/);
+        assert.equal(request.page, base.origin + '/ar?launch=app');
+      }
+      assert.deepEqual(requests.filter(url=>/\/assets\/main-|posthog|analytics|googletag/.test(url)),[]);
       assert.deepEqual(errors,[]);
       await page.goto('/ar?launch=app&refuse');
       await page.waitForFunction(()=>window.draws>20);
