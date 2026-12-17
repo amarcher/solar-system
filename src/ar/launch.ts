@@ -50,6 +50,23 @@ export function note(message: string) {
   } catch {
     // Storage can be unavailable; the launch carries on without its log.
   }
+  if (fromAppShell) sendSoon();
+}
+
+/**
+ * Temporary, while the app is being tested: the app's log is also sent to the
+ * site, so it can be read without the tester reading it aloud from the headset.
+ */
+const LAUNCH_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+let sending: ReturnType<typeof setTimeout> | null = null;
+
+function send() {
+  sending = null;
+  void fetch(`/api/ar-log?launch=${LAUNCH_ID}`, { method: 'POST', body: lines.join('\n'), keepalive: true }).catch(() => { /* the log is a courtesy */ });
+}
+
+function sendSoon() {
+  sending ??= setTimeout(send, 300);
 }
 
 export function readLaunchLog(): string {
