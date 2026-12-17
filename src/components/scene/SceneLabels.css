@@ -150,3 +150,36 @@
   opacity: 0;
 }
 .app--cinema .ring-caption { display: none; }
+
+/* Resolve conjunctions with independent touch targets. The line points
+   back to the original projected direction of each body. */
+.sky-marker[data-offset] {
+  width: 80px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: none;
+}
+.sky-marker[data-offset]::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--length);
+  height: 1px;
+  transform-origin: 0 50%;
+  transform: rotate(var(--angle));
+  background: var(--sky-marker-color);
+  opacity: .65;
+  pointer-events: none;
+}
+.sky-marker[data-offset] .sky-marker__name {
+  position: relative;
+  inset: auto;
+  transform: none;
+  padding: 5px 9px;
+  color: var(--sky-marker-color);
+  border-radius: 15px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  background: #080e19;
+}

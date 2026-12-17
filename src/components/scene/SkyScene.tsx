@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Color, type MeshStandardMaterial } from 'three';
+import { Color, Vector3, type MeshStandardMaterial } from 'three';
 import type { Group, Scene } from 'three';
 import { Html } from '@react-three/drei';
 import type { NavigationState, Planet } from '../../types/celestialBody';
@@ -13,6 +13,7 @@ import { LocalHorizon } from '../../features/moonLab/LocalHorizon';
 import { HorizonCompass } from './HorizonCompass';
 import { EarthHorizon } from './EarthHorizon';
 import { setPlanetPosition } from '../../utils/planetPositions';
+import { skyMarkers, type SkyPoint } from '../../astronomy/skyMarkers';
 import { skyBodyColor } from '../../astronomy/skyFinder';
 import './SceneLabels.css';
 
@@ -75,16 +76,6 @@ function magToSize(name: string): number {
   return sizes[name] ?? 0.5;
 }
 
-const labelStyle = (color: string): React.CSSProperties => ({
-  color,
-  fontSize: '10px',
-  fontFamily: "'Space Grotesk', sans-serif",
-  pointerEvents: 'none',
-  userSelect: 'none',
-  whiteSpace: 'nowrap',
-  textShadow: '0 1px 6px rgba(0,0,0,0.9)',
-});
-
 export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
   const { timeRef, observer, engineReady, moonFrame } = useAstronomy();
   const { scene } = useThree();
@@ -108,11 +99,11 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
   // Own the scene background while sky mode is mounted.
   useEffect(() => applySkyBackground(scene, skyColor.current), [scene]);
 
-  useFrame(() => {
+  useFrame(({ camera }) => {
     if (!engineReady) return;
 
     const now = timeRef.current;
-    const needsRecompute = !Number.isFinite(lastComputedTime.current) || Math.abs(now - lastComputedTime.current) > RECOMPUTE_THRESHOLD_MS || lastObserver.current !== observer;
+    const needsRecompute = !Number.isFinite(lastComputedTime.current) || Math.abs(now - lastComputedTime.current) > RECOMPUTE_THRESHOLD_MS / camera.zoom || lastObserver.current !== observer;
 
     // Update body positions in horizontal coords
     if (needsRecompute) {
@@ -188,6 +179,60 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
     }
   }, -2);
 
+  const markers = useRef(new Map<string, HTMLButtonElement>());
+  const projected = useRef(new Vector3());
+  useFrame(({ camera, size }) => {
+    if (moonFrame || !engineReady) return;
+    // Keep point markers legible as the field narrows. The enlarged Sun
+    // and Moon approach a roughly half-degree disc at high magnification.
+    const visible: SkyPoint[] = [];
+    camera.updateMatrixWorld();
+    const pixels = camera.projectionMatrix.elements[5] * size.height / 2;
+    const measure = (id: string, group: Group | null) => {
+      if (!group?.visible) return;
+      const disc = id === 'sun' || id === 'moon';
+      const radius = magToSize(id);
+      const distance = group.position.length();
+      const scale = Math.max(disc ? distance * Math.tan(0.25 * DEG2RAD) / radius : 0, 1 / camera.zoom);
+      group.scale.setScalar(scale);
+      if (!showLabels) return;
+      const pos = projected.current.copy(group.position).project(camera);
+      if (pos.z > 1 || pos.z < -1) return;
+      visible.push({id, x:(pos.x+1)*size.width/2, y:(1-pos.y)*size.height/2, radius:radius*scale*pixels/distance});
+    };
+    measure('sun',sunRef.current);
+    measure('moon',moonRef.current);
+    bodyRefs.current.forEach((group,id)=>measure(id,group));
+    if (!showLabels) return;
+    const offsets = skyMarkers(visible, size.width, size.height);
+    markers.current.forEach((button,id) => {
+      const shift = offsets.get(id);
+      const key = shift ? shift.dx+','+shift.dy : '';
+      if ((button.dataset.offset ?? '') === key) return;
+      if (!shift) {
+        delete button.dataset.offset;
+        button.style.transform = '';
+        return;
+      }
+      const {dx,dy}=shift;
+      button.dataset.offset = key;
+      button.style.transform = 'translate('+dx+'px,'+dy+'px)';
+      button.style.setProperty('--angle',Math.atan2(-dy,-dx)+'rad');
+      button.style.setProperty('--length',Math.max(0,Math.hypot(dx,dy)-12)+'px');
+    });
+  });
+
+  const marker = (id: string, name: string, choose: () => void) => (
+    <Html center style={{ pointerEvents:'none' }}>
+      <button type="button" ref={el=>{if(el) markers.current.set(id,el); else markers.current.delete(id);}}
+        className={'scene-label sky-marker' + (id === 'moon' || id === 'sun' ? '' : ' sky-marker--ring')}
+        aria-label={'Explore '+name} style={{'--sky-marker-color':skyBodyColor(id)} as React.CSSProperties}
+        onClick={e=>{e.stopPropagation(); choose();}}>
+        <span className="sky-marker__name">{name}</span>
+      </button>
+    </Html>
+  );
+
   const setBodyRef = (id: string) => (el: Group | null) => {
     if (el) bodyRefs.current.set(id, el);
     else bodyRefs.current.delete(id);
@@ -208,11 +253,7 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
           <sphereGeometry args={[5, 16, 16]} />
           <meshBasicMaterial color="#ffdd88" transparent opacity={0.15} depthWrite={false} />
         </mesh>
-        {showLabels && aboveHorizon.has('sun') && (
-          <Html center position={[0, -5, 0]} style={labelStyle('#ffdd88')}>
-            Sun
-          </Html>
-        )}
+        {showLabels && aboveHorizon.has('sun') && marker('sun','Sun',()=>onSunClick?.())}
       </group>
 
       {/* The Moon */}
@@ -220,14 +261,7 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
         <group onClick={moonFrame ? undefined : e => { e.stopPropagation(); onMoonClick?.('earth', 'moon'); }}>
           <LocalMoon sky={skyColor} radius={moonFrame ? 6 : magToSize('moon')} />
         </group>
-        {showLabels && aboveHorizon.has('moon') && (
-          <Html center style={{ pointerEvents: 'none' }}>
-            <button type="button" className="scene-label sky-marker" aria-label="Explore the Moon"
-              onClick={(e) => { e.stopPropagation(); onMoonClick?.('earth', 'moon'); }}>
-              <span className="sky-marker__name">The Moon</span>
-            </button>
-          </Html>
-        )}
+        {showLabels && aboveHorizon.has('moon') && marker('moon','the Moon',()=>onMoonClick?.('earth','moon'))}
       </group>
 
       {/* Planets as colored dots on the sky dome */}
@@ -239,15 +273,7 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
           </mesh>
           {/* A ring and a real <button>: a planet is a few pixels wide among
               thousands of stars, so the marker is what makes it findable and tappable. */}
-          {showLabels && aboveHorizon.has(planet.id) && (
-            <Html center style={{ pointerEvents: 'none' }}>
-              <button type="button" className="scene-label sky-marker sky-marker--ring" aria-label={`Explore ${planet.name}`}
-                style={{ '--sky-marker-color': skyBodyColor(planet.id) } as React.CSSProperties}
-                onClick={(e) => { e.stopPropagation(); onPlanetClick(planet.id); }}>
-                <span className="sky-marker__name">{planet.name}</span>
-              </button>
-            </Html>
-          )}
+          {showLabels && aboveHorizon.has(planet.id) && marker(planet.id,planet.name,()=>onPlanetClick(planet.id))}
         </group>
       ))}
 

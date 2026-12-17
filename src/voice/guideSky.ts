@@ -7,6 +7,7 @@ import {
 } from '../astronomy/AstronomyService';
 import { compassPoint, type SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
+import type { LensRequest } from '../features/pilot/optics';
 import { skyRequest } from './guideRequests';
 
 interface Actions {
@@ -14,6 +15,7 @@ interface Actions {
   dusk(date: Date): void;
   launch(id: string): void;
   clear(): void;
+  lens(request: LensRequest): void;
 }
 
 function describe(body: SkyBody) {
@@ -48,6 +50,10 @@ export function guideSky(
   const request = skyRequest(message);
   if (!request) return;
   if (!isReady()) return 'Sky positions are loading. Stay here and try again shortly.';
+  if (request.kind === 'lens') {
+    actions.lens(request.lens);
+    return 'Adjusting the simulated Sky lens. Stay on Earth. Planets are enlarged points. Offer “panoramic” for the wide view.';
+  }
   const place = (id: string, at: Date): SkyBody => ({
     id,
     name: id[0].toUpperCase() + id.slice(1),
@@ -92,7 +98,7 @@ export function guideSky(
   const pair = closestPair(candidates);
   const target = pair?.a ?? candidates[0];
   const highlight = pair
-    ? ` Highlight ${pair.a.name} and ${pair.b.name}, ${pair.degrees.toFixed(2)}° apart in the simulated sky. This is apparent separation only. Markers may overlap.`
+    ? ` Highlight ${pair.a.name} and ${pair.b.name}, ${pair.degrees.toFixed(2)}° apart in the simulated sky. This is apparent separation only. Offer “telescope” after aiming for a narrower view.`
     : '';
   const summary =
     (dark ? 'At the current simulation time ' : 'At the next simulated dusk ') +

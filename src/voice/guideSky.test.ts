@@ -8,7 +8,7 @@ beforeAll(async () => {
 });
 const site = { latitude: 51.48, longitude: 0, elevation: 0 };
 const day = new Date('2026-12-17T13:00:00Z');
-const actions = () => ({ find: vi.fn(), dusk: vi.fn(), launch: vi.fn(), clear: vi.fn() });
+const actions = () => ({ find: vi.fn(), dusk: vi.fn(), launch: vi.fn(), lens: vi.fn(), clear: vi.fn() });
 
 it('distinguishes a request to aim from questions, refusals and travel to a named world', () => {
   expect(skyRequest('Stella, could you please point me toward Jupiter in my sky?')).toEqual({
@@ -78,4 +78,13 @@ it('suppresses the second navigation tool for this transcript only', () => {
     expect(turn.duplicate(name)).toBe(true);
   turn.begin();
   expect(turn.duplicate('go_back')).toBe(false);
+});
+
+it('changes only the Sky lens on a deliberate zoom request', () => {
+  const calls = actions();
+  guideSky('Can we get closer?', day, site, 'sun', calls);
+  expect(calls.lens).toHaveBeenCalledWith('closer');
+  guideSky('What does a telescope do?', day, site, 'sun', calls);
+  expect(calls.lens).toHaveBeenCalledOnce();
+  expect(calls.launch).not.toHaveBeenCalled();
 });

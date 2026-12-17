@@ -134,6 +134,9 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
     const controls = controlsRef.current;
     if (!controls) return;
     const firstFrame = !framedView.current;
+    // The controls can be constructed before Sky restores the shared camera.
+    // Clear their cached lens too, or they reapply it on the first update.
+    if (firstFrame) controls.zoomTo(1, false);
     const viewChanged = framedView.current?.navKey !== navKey || framedView.current.mode !== mode;
     framedView.current = { navKey, mode };
     if (!viewChanged && focus && controls.distance > lastBase.current * 1.05) {

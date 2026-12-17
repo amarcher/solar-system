@@ -128,6 +128,15 @@ try {
     await p.mouse.move(80, 100);
     const marker = await button('Explore ' + name).boundingBox();
     assert.ok(marker && Math.abs(marker.x + marker.width/2 - 530)<35, JSON.stringify(marker));
+    await p.evaluate(() => {
+      for(const scene of window.scenes) scene.onBeforeRender=(_r,_s,camera)=>{
+        if(camera.isPerspectiveCamera) window.skyLens=camera.zoom;
+      };
+    });
+    await check('Telescope', /Sky lens/);
+    await p.waitForFunction(()=>window.skyLens>90);
+    await check('Panoramic', /Sky lens/);
+    await p.waitForFunction(()=>window.skyLens<1.1);
     await check('Fly there', /Leaving Sky/);
     await p.waitForURL('**/planets/'+name.toLowerCase());
     await say('Go back');

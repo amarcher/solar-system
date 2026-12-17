@@ -677,6 +677,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     scene: {
       skyAction: mode === 'sky' && !news.reader && !news.atlas && !flight && !opal.brief && !dragonfly.brief
         ? message => guideSky(message, new Date(timeRef.current), observer, skyTarget, {
+            lens: lens => {
+              if (deviceOrientation.active) deviceOrientation.stop();
+              setSkyLook(previous => ({ lens, key: (previous?.key ?? 0) + 1 }));
+            },
             find: findInSky, launch: launchFromSky, dusk: jumpToDusk, clear: () => setSkyTarget(null),
           }) : undefined,
       pointOrbit: !opal.brief && canExplore && !cinemaMode && !wideOrbit && !expedition && !news.reader && !news.atlas &&

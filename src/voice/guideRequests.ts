@@ -25,6 +25,8 @@ function globeCommand(message: string) {
 }
 
 export function skyRequest(message: string) {
+  const lens = lensCommand(message);
+  if (lens) return { kind: 'lens', lens } as const;
   const command = globeCommand(message);
   if (/^(?:jump|skip|go|fast forward) to (?:dusk|nightfall|dark)$/.test(command)) return { kind: 'dusk' } as const;
   if (/^(?:fly|take|launch|go) (?:me |us )?(?:there|to it)$/.test(command)) return { kind: 'launch' } as const;
