@@ -52,7 +52,7 @@ export function guideSky(
   if (!isReady()) return 'Sky positions are loading. Stay here and try again shortly.';
   if (request.kind === 'lens') {
     actions.lens(request.lens);
-    return 'Adjusting the simulated Sky lens. Stay on Earth. Planets are enlarged points. Offer “panoramic” for the wide view.';
+    return 'Adjusting the simulated Sky lens. Stay on Earth. At telescope zoom Jupiter and Saturn have illustrated discs. Their rings or moons may be out of frame or hidden. Other planets remain points. Offer “panoramic” for the wide view.';
   }
   const place = (id: string, at: Date): SkyBody => ({
     id,

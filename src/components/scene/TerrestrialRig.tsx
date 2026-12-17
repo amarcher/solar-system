@@ -19,7 +19,8 @@ const OPENING_BODIES = ['venus', 'jupiter', 'mars', 'saturn', 'moon', 'mercury']
 
 /** A request to turn the view toward a point in the sky. `key` changes per request. */
 export type SkyLookRequest =
-  (SkyLook & { horizon?: boolean; immediate?: boolean; key: number }) | { lens: LensRequest; key: number };
+  | (SkyLook & { id?: string; horizon?: boolean; immediate?: boolean; key: number })
+  | { lens: LensRequest; key: number };
 
 const skyLenses = { wide: 1, natural: 2, telephoto: 10, telescope: 96 };
 
@@ -45,7 +46,7 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
   // Once the user has steered (drag or finder), the opening view stops re-aiming.
   const steered = useRef(false);
   const opened = useRef(false);
-  const aim = useRef<SkyLook | null>(null);
+  const aim = useRef<(SkyLook & { id?: string }) | null>(null);
   const lastZoom = useRef(1);
 
   // This camera is shared with the Orrery and Moon lab. Never leak Sky's
@@ -55,6 +56,10 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
     if (!controls) return;
     const { camera } = controls;
     const initial = camera.zoom;
+    const near = camera.near;
+    // Keep enough depth precision for rings to pass behind a distant globe.
+    camera.near = 0.5;
+    camera.updateProjectionMatrix();
     const { ZOOM, TOUCH_ZOOM, NONE } = CameraControlsImpl.ACTION;
     controls.mouseButtons.wheel = ZOOM;
     controls.mouseButtons.right = NONE;
@@ -62,6 +67,7 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
     controls.touches.two = TOUCH_ZOOM;
     controls.touches.three = NONE;
     return () => {
+      camera.near = near;
       camera.zoom = initial;
       camera.updateProjectionMatrix();
     };
@@ -153,9 +159,28 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
     }
   }, [deviceOrientation]);
 
+  // A telescope aimed with the finder follows the selected body as Earth
+  // turns. Any manual pan releases it. Use the same time sample as SkyScene.
+  useFrame(() => {
+    const controls = controlsRef.current;
+    const target = aim.current;
+    if (!controls || !target?.id || !engineReady || deviceOrientation || controls.camera.zoom < 10) return;
+    const direction = AstronomyService.getHorizontalPosition(target.id, new Date(timeRef.current), observer);
+    if (direction.altitude <= 0) {
+      aim.current = null;
+      return;
+    }
+    aim.current = { ...direction, id: target.id };
+    turnTo(direction, false);
+  }, -1.5);
+
   useFrame(() => {
     const controls = controlsRef.current;
     if (!controls) return;
+    // CameraControls pivots around a nearby target. Center the optical
+    // projection on the observer so magnification cannot amplify parallax.
+    controls.camera.position.set(0, 0, 0);
+    controls.camera.updateMatrixWorld();
     const zoom = controls.camera.zoom;
     if (zoom !== lastZoom.current) {
       lastZoom.current = zoom;
@@ -182,7 +207,7 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
     <CameraControls
       ref={controlsRef}
       minZoom={1}
-      maxZoom={skyLenses.telescope}
+      maxZoom={144}
       minDistance={0.01}
       maxDistance={0.01}
       dragToOffset={false}

@@ -305,7 +305,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (deviceOrientation.active) deviceOrientation.stop();
     setMoonJump(null);
     setSkyTarget(body.id);
-    setSkyLook((previous) => ({ azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
+    setSkyLook((previous) => ({ id: body.id, azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
   }, [deviceOrientation]);
 
   const lastSkyMode = useRef(mode);
@@ -316,7 +316,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     lastSkyMode.current = mode;
     if (!returning || !engineReady || !skyTarget || !history.state?.localSky) return;
     const position = getHorizontalPosition(skyTarget, new Date(timeRef.current), observer);
-    if (position.altitude > 0) setSkyLook(previous => ({ ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
+    if (position.altitude > 0) setSkyLook(previous => ({ id: skyTarget, ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
     else setSkyTarget(null);
   }, [mode, engineReady, skyTarget, timeRef, observer]);
 

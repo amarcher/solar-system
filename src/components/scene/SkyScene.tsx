@@ -6,6 +6,7 @@ import { Html } from '@react-three/drei';
 import type { NavigationState, Planet } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
+import { SkyGiant } from './SkyGiant';
 import { CelestialLayers } from './CelestialLayers';
 import { usePlanetTexture } from '../../utils/textures';
 import { displayAltitude } from '../../features/moonLab/skyline';
@@ -179,10 +180,19 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
     }
   }, -2);
 
+  const [telescope, setTelescope] = useState(false);
   const markers = useRef(new Map<string, HTMLButtonElement>());
   const projected = useRef(new Vector3());
   useFrame(({ camera, size }) => {
-    if (moonFrame || !engineReady) return;
+    if (!engineReady) return;
+    if (moonFrame) {
+      if (telescope) setTelescope(false);
+      bodyRefs.current.forEach(group=>group.scale.setScalar(1));
+      moonRef.current?.scale.setScalar(1);
+      sunRef.current?.scale.setScalar(1);
+      return;
+    }
+    if (telescope !== (camera.zoom >= 14)) setTelescope(camera.zoom >= 14);
     // Keep point markers legible as the field narrows. The enlarged Sun
     // and Moon approach a roughly half-degree disc at high magnification.
     const visible: SkyPoint[] = [];
@@ -191,7 +201,7 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
     const measure = (id: string, group: Group | null) => {
       if (!group?.visible) return;
       const disc = id === 'sun' || id === 'moon';
-      const radius = magToSize(id);
+      const radius = (telescope && group.userData.labelRadius) || magToSize(id);
       const distance = group.position.length();
       const scale = Math.max(disc ? distance * Math.tan(0.25 * DEG2RAD) / radius : 0, 1 / camera.zoom);
       group.scale.setScalar(scale);
@@ -207,7 +217,8 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
     const offsets = skyMarkers(visible, size.width, size.height);
     markers.current.forEach((button,id) => {
       const shift = offsets.get(id);
-      const key = shift ? shift.dx+','+shift.dy : '';
+      const gap=shift?Math.max(12,Math.ceil(visible.find(point=>point.id===id)?.radius ?? 0)+3):0;
+      const key = shift ? shift.dx+','+shift.dy+','+gap : '';
       if ((button.dataset.offset ?? '') === key) return;
       if (!shift) {
         delete button.dataset.offset;
@@ -218,7 +229,7 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
       button.dataset.offset = key;
       button.style.transform = 'translate('+dx+'px,'+dy+'px)';
       button.style.setProperty('--angle',Math.atan2(-dy,-dx)+'rad');
-      button.style.setProperty('--length',Math.max(0,Math.hypot(dx,dy)-12)+'px');
+      button.style.setProperty('--length',Math.max(0,Math.hypot(dx,dy)-gap)+'px');
     });
   });
 
@@ -267,10 +278,12 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
       {/* Planets as colored dots on the sky dome */}
       {planets.map((planet) => (
         <group key={planet.id} ref={setBodyRef(planet.id)}>
-          <mesh onClick={(e) => { e.stopPropagation(); onPlanetClick(planet.id); }}>
+          {telescope && aboveHorizon.has(planet.id) && (planet.id === 'jupiter' || planet.id === 'saturn') ? (
+            <SkyGiant id={planet.id} select={()=>onPlanetClick(planet.id)} />
+          ) : <mesh onClick={(e) => { e.stopPropagation(); onPlanetClick(planet.id); }}>
             <sphereGeometry args={[magToSize(planet.id), 12, 12]} />
             <meshBasicMaterial color={skyBodyColor(planet.id)} />
-          </mesh>
+          </mesh>}
           {/* A ring and a real <button>: a planet is a few pixels wide among
               thousands of stars, so the marker is what makes it findable and tappable. */}
           {showLabels && aboveHorizon.has(planet.id) && marker(planet.id,planet.name,()=>onPlanetClick(planet.id))}
