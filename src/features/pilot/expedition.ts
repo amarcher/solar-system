@@ -1,4 +1,4 @@
-import { rockyWorld, rocks } from './rockyWorld';
+import { rockyWorld, rocks, terrainSource } from './rockyWorld';
 import { cloudWorld, weather } from './cloudWorld';
 import { mistBrief } from './titanMist';
 import { partBrief } from '../dragonfly/parts';
@@ -149,8 +149,8 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
         : '');
   if (place.level === 'sky' && rockyWorld(place.planet)) {
     scene += (aim.cruise?.moving ? ' Flying over ' : ' Hovering above ') + rocks[place.planet].name +
-      '. Artist’s impression. Regional relief uses ' + rocks[place.planet].source +
-      ' if available, with synthetic fallback. Local rocks, textures and light are illustrative. Offer “start flying” or “hover”.';
+      '. ' + terrainSource(place.planet) + ' The ' + rocks[place.planet].detail +
+      ' are artistic details. Do not identify these as specific mapped features. Light and sky are illustrated. Offer “start flying” or “hover”.';
   }
   if (place.level === 'sky' && cloudWorld(place.planet)) {
     scene += ' — ' + (aim.cruise?.moving ? 'Flying' : 'Hovering') +

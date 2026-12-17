@@ -245,13 +245,34 @@ try {
         console.log('range above mesh', Math.min(...gaps), Math.max(...gaps));
         assert.ok(gaps.every((g) => g > 0.00025 && g < 0.00095));
         assert.ok(samples.every((s) => s.height > 0.0005 && s.height < 0.015));
-        assert.ok(metrics.movement > 0.1 && metrics.jumps < 0.2);
+        assert.ok(metrics.movement > 0.1 && metrics.jumps < 0.05);
       } else assert.ok(Math.abs(end.height - 0.013) < 0.0002);
       const travel = (a, b) => Math.hypot(...a.normal.map((v, i) => v - b.normal[i]));
       assert.ok(travel(samples[0], end) > (rock ? 0.007 : 0.04));
       await dock('Hover');
       const { samples: still } = await run(26);
       assert.ok(travel(still[2], still.at(-1)) < 0.00005);
+      if (rock) {
+        // No clock advance. Repeated draws at the same pose must be stable.
+        const drift = await page.evaluate(async () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 400;
+          canvas.height = 250;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          const read = async () => {
+            for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+            ctx.drawImage(document.querySelector('[data-solar-canvas] canvas'), 0, 0, 400, 250);
+            return ctx.getImageData(20, 148, 360, 70).data;
+          };
+          const first = await read();
+          const last = await read();
+          let delta = 0;
+          for (let i = 1; i < first.length; i += 4) delta += Math.abs(first[i] - last[i]);
+          return delta * 4 / first.length;
+        });
+        console.log('Fixed-pose mean change', drift);
+        assert.ok(drift < 0.35);
+      }
       if (!touch && !rock) assert.ok(still.at(-1).clock > still[2].clock);
       await dock('Fly');
       await page.keyboard.press('e');

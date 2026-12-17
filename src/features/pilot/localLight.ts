@@ -1,3 +1,4 @@
+import { rockMaterial } from './rockMaterial';
 import { rockyWorld } from './rockyWorld';
 import { heights, datedShadow } from './datedLight';
 import { horizons, type DawnLight } from './sunrise';
@@ -202,6 +203,12 @@ export function localLight(planet: Planet) {
    ` : ''}
    `,
         );
+      if (layer === 'terrain' && rockyWorld(planet.id)) {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <normal_fragment_maps>',
+          '#include <normal_fragment_maps>\n' + rockMaterial(planet.id),
+        );
+      }
       if (layer === 'terrain' && planet.id === 'jupiter') {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <normal_fragment_maps>',

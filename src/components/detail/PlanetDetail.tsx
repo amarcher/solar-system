@@ -1,3 +1,5 @@
+import { rockyWorld } from '../../features/pilot/rockyWorld';
+import { RockyCredit } from './RockyCredit';
 import { ringFrames } from '../../data/ringBands';
 import { JupiterCredit } from './JupiterCredit';
 import { NeptuneCredit } from './NeptuneCredit';
@@ -115,6 +117,7 @@ export function PlanetDetail({ planet, onClose, onMoonClick, onDiscoverCompanion
               Colors, brightness and shadows are illustrated. {planet.id === 'uranus' && 'Narrow rings are widened for visibility.'}
             </small>
           )}
+          {rockyWorld(planet.id) && <small className="detail__content"><RockyCredit id={planet.id} /></small>}
           {planet.id === 'jupiter' && <small className="detail__content"><JupiterCredit /></small>}
           {planet.id === 'neptune' && <small className="detail__content"><NeptuneCredit /></small>}
           {planet.id === 'earth' && <small className="detail__content"><EarthCredit /></small>}

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it, vi } from 'vitest';
 import { terrainRequest } from '../../voice/guideRequests';
-import { terrainMeters, loadTerrain, terrainReady } from './rockyWorld';
+import { terrainSource, terrainMeters, loadTerrain, terrainReady } from './rockyWorld';
 
 it.each([
   ['mercury', 57.0625, 27.6875, -5380],
@@ -24,6 +24,7 @@ it('pins a stable fallback if the elevation request fails', async () => {
   try {
     await Promise.all([loadTerrain('mars'), loadTerrain('mars')]);
     expect(terrainReady('mars')).toBe(true);
+    expect(terrainSource('mars')).toContain('All terrain is simulated');
     expect(terrainMeters('mars', 0, 0)).toBe(0);
     expect(fetch).toHaveBeenCalledTimes(1);
   } finally {
@@ -35,4 +36,16 @@ it('only starts a flight on a direct request about the focused planet', () => {
   expect(terrainRequest('Fly over Mars', 'venus')).toBeUndefined();
   expect(terrainRequest('What if I fly over the terrain?', 'mercury')).toBeUndefined();
   expect(terrainRequest('Fly over the terrain', 'earth')).toBeUndefined();
+});
+
+it('only credits loaded regional data without a qualifier after the grid decodes', async () => {
+  expect(terrainSource('venus')).toContain('when available');
+  const data = readFileSync('public/terrain/venus.bin');
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(data)));
+  try {
+    await loadTerrain('venus');
+    expect(terrainSource('venus')).toBe('Regional elevations use Magellan.');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

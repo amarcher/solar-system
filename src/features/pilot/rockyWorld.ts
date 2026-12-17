@@ -2,6 +2,7 @@ import { cloudWorld } from './cloudWorld';
 export const rocks = {
   mercury: {
     name: 'Mercury',
+    detail: 'small impact bowls and raised rims',
     url: 'https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m',
     source: 'MESSENGER',
     base: -5500,
@@ -10,6 +11,7 @@ export const rocks = {
   },
   venus: {
     name: 'Venus',
+    detail: 'fractured rock slabs',
     url: 'https://astrogeology.usgs.gov/search/map/venus_magellan_global_topography_4641m',
     source: 'Magellan',
     base: -3100,
@@ -18,6 +20,7 @@ export const rocks = {
   },
   mars: {
     name: 'Mars',
+    detail: 'wind-shaped sand drifts',
     url: 'https://pds-geosciences.wustl.edu/missions/mgs/megdr.html',
     source: 'MOLA',
     base: -8400,
@@ -34,6 +37,13 @@ export function planetFlight(id: string) {
 }
 const maps = new Map<RockyWorld, Uint8Array | null>();
 const pending = new Map<RockyWorld, Promise<void>>();
+export function terrainSource(id: RockyWorld) {
+  const grid = maps.get(id);
+  if (grid === null) return 'The regional map was unavailable. All terrain is simulated.';
+  return grid
+    ? 'Regional elevations use ' + rocks[id].source + '.'
+    : 'Regional elevations use ' + rocks[id].source + ' when available.';
+}
 export function terrainReady(id: RockyWorld) {
   return maps.has(id);
 }

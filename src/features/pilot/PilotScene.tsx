@@ -1,4 +1,5 @@
-import { planetFlight, rockyWorld, rocks } from './rockyWorld';
+import { RockyCredit } from '../../components/detail/RockyCredit';
+import { planetFlight, rockyWorld } from './rockyWorld';
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
 import { source as grainSource } from '../curiosity/mars';
 import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
@@ -2331,11 +2332,7 @@ function Flight({ host, saved }: FlightProps) {
                 <Notes>
                 {profile && <summary className="pilot-sources">Model &amp; sources</summary>}
                 {place.level === 'sky' && rockyWorld(world) && (
-                  <small className="pilot-note">
-                    Artist’s impression · Regional elevation from{' '}
-                    <a href={rocks[world].url} target="_blank" rel="noreferrer">{rocks[world].source}</a>
-                    {' '}when available. Close terrain, colours and sky are illustrated.
-                  </small>
+                  <small className="pilot-note"><RockyCredit id={world} /></small>
                 )}
                 {place.ioOrigin && <small className="pilot-note">
                   Started at {place.ioOrigin.name} · {place.ioOrigin.code}. Juno measured infrared emission here.
