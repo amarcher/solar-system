@@ -54,16 +54,26 @@ try {
           if (!axis) return;
           window.globe = axis.children.find((o) => o.userData.destination?.id === 'earth');
           window.eye = camera;
+          window.framesSeen = (window.framesSeen || 0) + 1;
           const pin = scene.getObjectByName('earth-site-pin');
           if (pin && window.atPress) {
             const p = pin.position.clone().applyMatrix4(atPress.body).project(atPress.camera);
-            window.shift = pin.getWorldPosition(camera.position.clone()).project(camera).distanceTo(p);
+            const distance = pin.getWorldPosition(camera.position.clone()).project(camera).distanceTo(p);
+            window.shift = Math.max(window.shift || 0, distance);
             window.pin = { x: ((1 + p.x) * innerWidth) / 2, y: ((1 - p.y) * innerHeight) / 2 };
           } else window.pin = null;
         };
       });
     });
     await page.clock.setFixedTime(new Date('2026-12-17T05:30:00Z'));
+    // Software rendering can take longer than the idle timer to compile
+    // the next scene. Wake the dock by moving or tapping on empty space.
+    const wake = async () => {
+      if (!process.env.SOFTWARE_RENDERING) return;
+      if (touch) {
+        if (await page.locator('.overview[data-idle]').count()) await page.touchscreen.tap(30, height / 2);
+      } else await page.mouse.move(30, height / 2);
+    };
     const press = (b) => (touch ? b.tap() : b.click());
     const button = (name) => page.getByRole('button', { name });
     const shot = async (tag) => {
@@ -73,6 +83,7 @@ try {
     try {
       await page.goto('/planets/earth?shot=day', { waitUntil: 'networkidle' });
       const scene = button('Explore scenes at Earth');
+      await wake();
       await scene.waitFor();
       await page.waitForFunction(() => !!window.globe);
       await page.waitForTimeout(touch ? 400 : 2900);
@@ -82,9 +93,16 @@ try {
       else await page.mouse.click(x, y, { delay: 130 });
       const sky = button(/^Sky here/);
       await sky.waitFor();
-      await page.waitForFunction((touch) => window.pin && (touch || window.shift > 0.04), touch);
+      // The panel slides up 8px. Its scroll bounds only describe the
+      // settled layout after that transition. The globe keeps rotating.
+      await page
+        .locator('.world-scenes[open] > div')
+        .evaluate((panel) => Promise.all(panel.getAnimations().map((animation) => animation.finished)));
+      const snapshot = await page.waitForFunction((touch) => {
+        if (window.pin && (touch || window.shift > 0.04)) return { pin: window.pin, shift: window.shift };
+      }, touch);
+      const { pin, shift } = await snapshot.jsonValue();
       await shot('pin');
-      const { pin, shift } = await page.evaluate(() => ({ pin: window.pin, shift: window.shift }));
       if (!touch) assert.ok(shift > 0.04, 'expected a rotating globe');
       const coordinates = await page.locator('.world-scenes__coords').innerText();
       console.log({ width, x, y, pin, coordinates });
@@ -96,39 +114,57 @@ try {
       );
       await press(sky);
       const site = button(coordinates);
+      await wake();
       await site.waitFor();
       assert.equal(new URL(page.url()).search, '');
       const entry = await page.evaluate(() => history.state);
       assert.ok(entry.skySite && !('latitude' in entry) && !('longitude' in entry));
       await page.waitForTimeout(500);
       await shot('sky');
+      await wake();
       await press(button('Find in sky'));
       const candidate = button(/^Find (Jupiter|Venus|Mars|Mercury|Uranus|Neptune|Saturn),/).first();
       const name = (await candidate.getAttribute('aria-label')).split(',')[0].slice(5);
       await press(candidate);
       const fly = button('Fly to ' + name + ' in the Orrery');
+      await wake();
       await press(fly);
       await page.waitForURL('**/planets/' + name.toLowerCase());
       await page.waitForTimeout(touch ? 150 : 2150);
+      await wake();
       if (touch) {
         await press(button('Explore scenes at ' + name));
         const menu = page.locator('.world-scenes[open]');
         assert.ok(await menu.evaluate((d) => d.scrollWidth <= d.clientWidth), 'return icon overflow');
         await press(button('Return to my sky'));
       } else await press(button('Go back'));
+      await wake();
       await site.waitFor();
       await press(site);
       await press(button('Back to globe'));
+      await wake();
       await scene.waitFor();
       await page.goForward();
+      await wake();
       await site.waitFor();
       await page.goBack();
+      await wake();
       await scene.waitFor();
       await press(scene);
       await press(button('Local sky'));
       await button(/Greenwich/).waitFor();
       assert.deepEqual(errors, []);
     } catch (e) {
+      console.log(
+        await page.evaluate(() => ({
+          frames: window.framesSeen,
+          globe: !!window.globe,
+          press: !!window.atPress,
+          shift: window.shift,
+          pin: window.pin,
+          idle: !!document.querySelector('.overview[data-idle]'),
+        })),
+      );
       await shot('error');
       console.log(page.url(), await page.locator('body').innerText(), errors);
       throw e;
