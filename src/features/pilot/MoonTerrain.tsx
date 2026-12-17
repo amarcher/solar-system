@@ -82,7 +82,7 @@ export function MoonTerrain({
     point.copy(camera.position);
     camera.parent?.localToWorld(point);
     group.worldToLocal(point);
-    if (id === 'europa' || id === 'io') {
+    if (id === 'europa') {
       // The parent and its moons move even in a hover. Measure only
       // travel relative to the ground and ignore the initial camera cut.
       const previous = stream.previousEye;

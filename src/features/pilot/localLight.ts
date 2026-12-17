@@ -332,12 +332,15 @@ const plateEdges = `
 const surfaceRelief = `
  #if !defined(JOVIAN_ROCK) || defined(IO_FLOW)
  #ifdef IO_FLOW
- const float materialScale=171000.;
+ // Use the same minimum footprint in flight and on a paused shared
+ // view. Otherwise copying the scene changes the apparent lava heat.
+ const float materialScale=171000., minimumFootprint=.18;
  #else
  const float materialScale=360000.;
+ float minimumFootprint=.18*terrainTravel;
  #endif
  vec3 q=patchPoint*materialScale;
- float footprint=max(length(fwidth(q)),.18*terrainTravel);
+ float footprint=max(length(fwidth(q)),minimumFootprint);
  ${plateEdges}
  #ifdef IO_FLOW
  // Broken clinker ridges above a recessed seam. Preserve broad hills and
@@ -368,7 +371,7 @@ const surfaceRelief = `
  float area=dot(dxSurface,axisX);
  vec3 grad=(axisX*dFdx(depthDetail)+axisY*dFdy(depthDetail))*sign(area)/max(abs(area),1.e-9);
  #ifdef IO_FLOW
-   grad*=1.-.15*terrainTravel;
+   grad*=.85;
  #endif
  normal=normalize(normal-grad/(1.+length(grad)*1.7));
  #endif
@@ -423,7 +426,7 @@ const frost = `
      heat*=.064/(.061+coarseWidth);
      // Preserve a broad incandescent core when narrow gaps sweep
      // across the eye too fast to resolve individual hot pixels.
-     heat=mix(heat,.56*zone*channel*molten,.22*terrainTravel);
+     heat=mix(heat,.56*zone*channel*molten,.22);
      // Char the margins. Cooler fractured rafts are lit from below
      // and the exposed cores grade through orange to pale yellow.
      float cinder=clamp(zone*banks*(.68+.48*lid),0.,.94);
@@ -442,8 +445,8 @@ const frost = `
      float coverage=(1.-smoothstep(.009,.046,pixel))*
        smoothstep(-.03,.23,crustFront+.48*shards-.15*layer);
      float raft=smoothstep(.025,.19,edge)*broken*smoothstep(-.24,.18,clinker+.42*chip);
-     ember*=1.-(.82-.20*terrainTravel)*max(raft,coverage);
-     ember+=vec3(1.34,.38,.046)*fracture*activeFlow*(1.-.21*terrainTravel);
+     ember*=1.-.62*max(raft,coverage);
+     ember+=vec3(1.34,.38,.046)*fracture*activeFlow*.79;
      ember+=vec3(.28,.044,.009)*shoulder*activeFlow*(.7+clinker);
      totalEmissiveRadiance+=ember;
      rough*=max(.22,1.+.86*plates+.53*shards+.38*mottling);
@@ -459,7 +462,7 @@ const frost = `
    // edges in the foreground where the cracks cover several pixels.
    float rim=split*(1.-smoothstep(.12,.65,footprint));
    totalEmissiveRadiance*=.83+.17*(1.-detail)+rim*1.8;
-   grain=mix(grain,1.,.22*terrainTravel);
+   grain=mix(grain,1.,.22);
    float ledge=shoulder*(.65+.7*clinker);
    float pits=clamp(.5-.86*clinker-.64*scoria,0.,1.)*broken;
    vec3 plateTint=vec3((1.-.84*split)*(1.+.36*ledge-.37*pits+.21*scoria));
@@ -484,7 +487,7 @@ const frost = `
  #endif
  plateTint*=1.+.49*plates+.36*bend*detail;
  #ifdef IO_FLOW
-   plateTint=mix(plateTint,vec3(.87),.14*terrainTravel);
+   plateTint=mix(plateTint,vec3(.87),.14);
  #elif !defined(JOVIAN_ROCK)
    plateTint=mix(plateTint,vec3(1.),.21*terrainTravel*smoothstep(.08,.45,reflectedLight.directDiffuse.g));
  #endif
