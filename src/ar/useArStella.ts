@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Conversation } from '@elevenlabs/client';
+import { note } from './launch';
 import { FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, arSceneContext, bodyName, findBodyId, findMoonId } from './arVoice';
 
 /** What the scene lets the voice guide do. */
@@ -38,8 +39,11 @@ export function useArStella(controls: RefObject<ArControls | null>) {
     setState('connecting');
     try {
       // Ask for the microphone first so a refusal is reported plainly.
+      const permission = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((status) => status.state, () => 'unknown');
+      note(`Stella: asking for the microphone (permission ${permission ?? 'unknown'})`);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((track) => track.stop());
+      note('Stella: microphone allowed, connecting');
 
       const fly = (id: string | null) => {
         if (!controls.current?.flyTo(id)) return 'The solar system is not ready yet. Try again in a moment.';
@@ -71,9 +75,11 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       });
       conversation.current = live;
       setState('on');
+      note('Stella: connected');
       live.sendContextualUpdate(arSceneContext(controls.current?.focusId() ?? null));
     } catch (error) {
       console.error('[stella] could not start:', error);
+      note(`Stella: could not start: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
       setState('error');
     } finally {
       busy.current = false;
