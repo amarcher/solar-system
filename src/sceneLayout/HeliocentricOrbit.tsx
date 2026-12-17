@@ -17,9 +17,10 @@ export function HeliocentricOrbit({ id, points }: { id: string; points: Float32A
     const path = orbitReference(points); space.paths.set(id, path);
     return () => { if (space.paths.get(id) === path) space.paths.delete(id); };
   }, [space, id, points]);
-  useFrame(({size}) => {
+  useFrame(({size,camera}) => {
     if (line.current) { line.current.position.copy(space.offset); line.current.scale.setScalar(space.scale); }
     if (material.current) {
+      material.current.uniforms.guideOpacity.value = camera.userData.skyGuides ?? 1;
       material.current.uniforms.focusPosition.value.copy(space.focusPosition);
       material.current.uniforms.clearance.value = space.clearance;
       material.current.uniforms.viewport.value.set(size.width, size.height);

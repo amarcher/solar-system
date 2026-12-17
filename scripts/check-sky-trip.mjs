@@ -26,6 +26,23 @@ try {
     await page.route('**/*', (r) =>
       new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort(),
     );
+    // Observe the camera and world matrices used for each rendered frame.
+    await page.addInitScript(() => {
+      window.tripFrames = [];
+      window.__THREE_DEVTOOLS__ = new EventTarget();
+      window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
+        if (!detail.isScene) return;
+        detail.onBeforeRender = (_, scene, camera) => {
+          if (!window.tracking) return;
+          const axis = scene.getObjectByName('planet-axis-' + window.tracking);
+          if (!axis) return;
+          const p = axis.getWorldPosition(camera.position.clone());
+          const range = p.distanceTo(camera.position);
+          p.project(camera);
+          tripFrames.push({ error: Math.hypot(p.x, p.y), range, guides: camera.userData.skyGuides });
+        };
+      });
+    });
     await page.clock.setFixedTime(new Date('2026-12-17T05:30:00Z'));
     const press = (target) => (touch ? target.tap() : target.click());
     const button = (name) => page.getByRole('button', { name });
@@ -52,14 +69,32 @@ try {
       await shot('up');
       const clock = page.locator('.time-controls__display');
       const before = await clock.innerText();
+      await page.evaluate((id) => (window.tracking = id), name.toLowerCase());
       await press(launch);
       await page.waitForURL('**/planets/' + name.toLowerCase());
       await page.locator('[data-world="' + name.toLowerCase() + '"]').waitFor();
       await page.waitForTimeout(1600);
       await shot('space');
+      const samples = () => page.evaluate(() => tripFrames.splice(0));
+      const checkTrack = (frames, back = false) => {
+        const worst = Math.max(...frames.map((f) => f.error));
+        const ratio = frames[0].range / frames.at(-1).range;
+        console.log({ touch, back, frames: frames.length, worst, ratio });
+        assert.ok(frames.length > 4 && worst < 0.005, 'target left centre');
+        if (touch) assert.ok(Math.abs(ratio - 1) < 0.01, 'reduced motion launched a flight');
+        else {
+          assert.ok(back ? ratio < 0.4 : ratio > 2.5, 'expected substantial change of scale');
+          assert.ok(
+            frames.some((f) => f.guides > 0.05 && f.guides < 0.95),
+            'missing orbit fade',
+          );
+        }
+      };
+      checkTrack(await samples());
       if (touch) await page.goBack();
       else await press(button('Go back'));
       await launch.waitFor();
+      if (!touch) checkTrack(await samples(), true);
       await button(/40.7N/).waitFor();
       assert.equal(await clock.innerText(), before);
       await page.waitForTimeout(1300);

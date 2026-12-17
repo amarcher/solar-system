@@ -100,7 +100,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
   const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef } = useAstronomy();
-  const { launch, returnToSky } = useSkyTrip(nav, target => {
+  const { launch, returnToSky, trip } = useSkyTrip(nav, target => {
     if (target.level === 'planet') goToPlanet(target.planetId);
     if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
     if (target.level === 'sun') goToSun();
@@ -309,12 +309,15 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSkyLook((previous) => ({ azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
   }, [deviceOrientation]);
 
+  const lastSkyMode = useRef(mode);
   // Reacquire the selected object once on return. The clock may have
   // advanced enough during the visit for it to set below the horizon.
   useEffect(() => {
-    if (mode !== 'sky' || !engineReady || !skyTarget || !history.state?.localSky) return;
+    const returning = lastSkyMode.current === 'orrery' && mode === 'sky';
+    lastSkyMode.current = mode;
+    if (!returning || !engineReady || !skyTarget || !history.state?.localSky) return;
     const position = getHorizontalPosition(skyTarget, new Date(timeRef.current), observer);
-    if (position.altitude > 0) setSkyLook(previous => ({ ...position, key: (previous?.key ?? 0) + 1 }));
+    if (position.altitude > 0) setSkyLook(previous => ({ ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
     else setSkyTarget(null);
   }, [mode, engineReady, skyTarget, timeRef, observer]);
 
@@ -323,6 +326,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     findInSky({ id, name: id, ...getHorizontalPosition(id, new Date(timeRef.current), observer) });
   }
   function launchFromSky(id: string) {
+    // Stella can launch directly, without a preceding tap on the finder.
+    setSkyTarget(id === 'earth' || id === 'ceres' ? null : id);
     setToolbarOpen(false);
     launch(id === 'sun' ? { level: 'sun' } : id === 'moon'
       ? { level: 'moon', planetId: 'earth', moonId: 'moon' }
@@ -693,7 +698,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       handlePlanetClick(id);
     },
     onNavigateMoon: (planetId, moonId) => {
-      if (mode === 'sky') return launch({ level: 'moon', planetId, moonId });
+      if (mode === 'sky') {
+        setSkyTarget(moonId === 'moon' ? 'moon' : planetId);
+        return launch({ level: 'moon', planetId, moonId });
+      }
       if(flight){flight.pilot.send('go',{kind:'moon',id:moonId,name:getMoonById(moonId)!.name});return}
       closeTides(false);
       viewTransition(() => goToMoon(planetId, moonId), ['detail-open']);
@@ -993,6 +1001,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         deviceHeadingRef={deviceOrientation.headingRef}
         devicePitchRef={deviceOrientation.pitchRef}
         skyLook={skyLook}
+        skyTrip={trip}
         orreryMission={orreryMissionActive ? getMissionById('artemis-2') : undefined}
         cinematicShot={tour.phase === 'idle' ? null : tourShot}
         rubin={showRubin ? { asteroids: rubinAsteroids, selectedId: rubinSelectedId, view: rubinView, onSelect: selectRubinFromScene } : null}

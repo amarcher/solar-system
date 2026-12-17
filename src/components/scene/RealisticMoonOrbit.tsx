@@ -167,7 +167,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
   const fill = chart || (selected && moon.id === 'titan');
   const labelRef = useLabelBelow(visualRadius, { above: side === 'above', irregularMesh: irregularGeo ? moonMeshRef : undefined });
 
-  useFrame((_, delta) => {
+  useFrame(({camera}, delta) => {
     if (!groupRef.current) return;
 
     // Compute orbital position from simulation time
@@ -210,7 +210,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
     setMoonPosition(moon.id, worldPos.current.x, worldPos.current.y, worldPos.current.z);
 
     // Self-rotation — physically accurate, tied to sim time rate
-    if (pathMaterial.current) pathMaterial.current.opacity = teachingPhases
+    if (pathMaterial.current) pathMaterial.current.opacity = !isEarthMoon ? .12 * (camera.userData.skyGuides ?? 1) : teachingPhases
       ? .25 * (1 - MathUtils.smoothstep(shot, 1.1, 1.4)) * (1 - MathUtils.smoothstep(moonFrame?.current?.landing ?? 0, .12, .5)) : .06;
     if (moon.id === 'moon') moonMeshRef.current?.scale.setScalar(lunarSize(shot));
     if (moonMeshRef.current && teachingPhases && isEarthMoon) {
@@ -258,7 +258,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
         <bufferGeometry ref={pathGeometry}>
           <bufferAttribute attach="attributes-position" args={[pathPoints, 3]} />
         </bufferGeometry>
-        <lineBasicMaterial color="#ffffff" transparent opacity={0.12} depthWrite={false} />
+        <lineBasicMaterial color="#ffffff" transparent ref={pathMaterial} opacity={0.12} depthWrite={false} />
       </lineLoop>}
       <group ref={groupRef} visible={!isEarthMoon || engineReady}>
         {chart && <MoonMarker id={moon.id} radius={visualRadius} />}

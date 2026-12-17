@@ -25,7 +25,10 @@ export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActiv
     const planet = planets.find(p => p.id === id);
     const extent = planet ? localSystemExtent(planet, moonsByPlanet[planet.id] ?? [], mode) : 0;
     const scale = id ? requiredExpansion(id, extent, planets, space.raw, space.paths) : 1;
-    advanceFocusSpace(space, id, scale, extent, delta, reducedMotion || mode === 'sky' || missionActive || nav.level === 'mission');
+    // The first Orrery frame after a sky launch is already a close-up.
+    // Resolve spacing before drawing so the Sun doesn't sweep past the target.
+    const launch = mode === 'orrery' && camera.userData.skyGuides === 0;
+    advanceFocusSpace(space, id, scale, extent, delta, launch || reducedMotion || mode === 'sky' || missionActive || nav.level === 'mission');
     setPlanetPosition('sun', space.offset.x, space.offset.y, space.offset.z);
     if (camera instanceof PerspectiveCamera) {
       let radius = 40;

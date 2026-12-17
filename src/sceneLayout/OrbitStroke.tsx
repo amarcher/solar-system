@@ -7,6 +7,7 @@ function strokeUniforms(overlay: boolean, stereo: boolean) {
     focusPosition: { value: new Vector3() },
     clearance: { value: 0 },
     viewport: { value: new Vector2() },
+    guideOpacity: { value: 1 },
     emphasis: { value: stereo ? 1 : 0 },
     stereo: { value: stereo },
     overlay: { value: overlay },
@@ -30,6 +31,7 @@ const fragment = `
 uniform vec3 focusPosition;
 uniform float clearance;
 uniform bool overlay;
+uniform float guideOpacity;
 uniform float emphasis;
 varying vec3 worldPosition;
 varying float offset;
@@ -47,7 +49,7 @@ void main() {
  float d = offset * offset;
  vec3 idle = vec3(.042,.055,.074) * exp(-3.4*d);
  vec3 selected = vec3(1.,.64,.23) * (.72*exp(-2.1*d) + .045*exp(-.55*d));
- gl_FragColor = vec4(overlay ? selected : mix(idle, selected, emphasis) * fade, overlay ? emphasis : 1.);
+ gl_FragColor = vec4(overlay ? selected : mix(idle, selected, emphasis) * fade * guideOpacity, overlay ? emphasis : 1.);
  #include <colorspace_fragment>
 }`;
 

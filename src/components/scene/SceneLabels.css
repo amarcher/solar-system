@@ -20,6 +20,10 @@
   transition: color 0.15s, background 0.15s;
 }
 
+.scene-label:not(:focus-visible):not(.scene-label--hidden) {
+  opacity: var(--sky-guides, 1);
+}
+
 .scene-label:hover {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.12);

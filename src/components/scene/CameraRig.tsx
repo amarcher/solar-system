@@ -1,3 +1,4 @@
+import { useSkyApproach } from './useSkyApproach';
 import { systemFraming } from '../../sceneLayout/systemFraming';
 import { PlanetPullback } from '../../features/visit/PlanetPullback';
 import { orbitContextZoom, wholeOrbitZoom } from '../../features/pilot/model';
@@ -23,6 +24,7 @@ import { benchmarkMode } from '../../performance/benchmark';
 import type CameraControlsImpl from 'camera-controls';
 
 interface CameraRigProps {
+  skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
   onWide?: (wide:boolean)=>void;
   nav: NavigationState;
   planets: Planet[];
@@ -80,7 +82,7 @@ function frameTitan(controls: CameraControlsImpl, moon: Vector3, distance: numbe
   flyTo(controls, eye.toArray(), moon.toArray(), animate);
 }
 
-export function CameraRig({ onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
+export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
   const space = useFocusedSpace();
   const layoutScratch = useRef({ shift: new Vector3(), target: new Vector3(), end: new Vector3() });
   const controlsRef = useRef<CameraControlsImpl>(null);
@@ -95,6 +97,7 @@ export function CameraRig({ onWide, nav, planets, orreryMissionId, rubinFocus = 
   const framedView = useRef<{ navKey: string; mode: string } | null>(null);
   const reducedMotion = useReducedMotion();
   // With reduced motion, camera transitions snap instead of flying.
+  const approach = useSkyApproach(skyTrip, focus, controlsRef, reducedMotion, base, size.width < size.height);
   const flightSmoothTime = reducedMotion ? 0.05 : 1.0;
 
   const trackingPlanetId = useRef<string | null>(null);
@@ -240,6 +243,16 @@ export function CameraRig({ onWide, nav, planets, orreryMissionId, rubinFocus = 
   useFrame((_, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
+    if (focus) {
+      const center = getPlanetPosition(focus.id);
+      if (center && approach.advance(center,delta)) {
+        // Keep the pullback guide dormant while the range is scripted.
+        flyInDone.current = controls.distance <= base * 1.001;
+        settled.current = true;
+        initialShot.current = false;
+        return;
+      }
+    }
     if (shotDrift.current) void controls.rotate(delta * shotDrift.current, 0, true);
     const focusedRaw = (nav.level === 'planet' || nav.level === 'moon') ? space.raw.get(nav.planetId) : undefined;
     if (focusedRaw && !orreryMissionId) {
@@ -493,7 +506,7 @@ export function CameraRig({ onWide, nav, planets, orreryMissionId, rubinFocus = 
     <>
     <CameraControls
       ref={controlsRef}
-      onControl={() => { manualView.current = true; solarTrack.current = null; }}
+      onControl={() => { if (approach.cancel()) flyInDone.current = true; manualView.current = true; solarTrack.current = null; }}
       minDistance={minDist}
       maxDistance={maxDist}
       maxPolarAngle={Math.PI * 0.85}
