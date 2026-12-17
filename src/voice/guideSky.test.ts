@@ -1,0 +1,81 @@
+import { beforeAll, expect, it, vi } from 'vitest';
+import { getHorizontalPosition, preload } from '../astronomy/AstronomyService';
+import { createTurnGuard, skyRequest } from './guideRequests';
+import { guideSky } from './guideSky';
+
+beforeAll(async () => {
+  await preload();
+});
+const site = { latitude: 51.48, longitude: 0, elevation: 0 };
+const day = new Date('2026-12-17T13:00:00Z');
+const actions = () => ({ find: vi.fn(), dusk: vi.fn(), launch: vi.fn(), clear: vi.fn() });
+
+it('distinguishes a request to aim from questions, refusals and travel to a named world', () => {
+  expect(skyRequest('Stella, could you please point me toward Jupiter in my sky?')).toEqual({
+    kind: 'find',
+    id: 'jupiter',
+  });
+  expect(skyRequest('Show us the Moon.')).toEqual({ kind: 'find', id: 'moon' });
+  for (const message of [
+    "Don't fly there",
+    'What would it be like to fly there?',
+    'How can I find Saturn?',
+    'Find Jupiter news',
+    'Fly to Saturn',
+    'Show me the Moon phases',
+  ]) {
+    expect(skyRequest(message)).toBeUndefined();
+  }
+});
+
+it('previews a close pair without moving, then uses that site and date to guide the eye', () => {
+  const at = new Date('2020-12-21T13:00:00Z');
+  const island = { latitude: 28, longitude: -16, elevation: 0 };
+  const calls = actions();
+  const preview = guideSky('What should I look for tonight?', at, island, null, calls);
+  expect(preview).toMatch(/Jupiter and Saturn, 0\.1\d° apart/);
+  expect(preview).not.toContain('longitude');
+  for (const fn of Object.values(calls)) expect(fn).not.toHaveBeenCalled();
+  guideSky('Show me tonight’s sky', at, island, null, calls);
+  const dusk = calls.dusk.mock.calls[0][0];
+  expect(dusk.toISOString()).toContain('2020-12-21T19:');
+  // Match Sky's apparent solar altitude, including its refraction correction.
+  expect(getHorizontalPosition('sun', dusk, island).altitude).toBeCloseTo(-12, 2);
+  expect(calls.find).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'jupiter', altitude: expect.closeTo(14.5, 0) }),
+  );
+  expect(calls.launch).not.toHaveBeenCalled();
+});
+
+it('rechecks the local horizon before launch and drops a stale target', () => {
+  const calls = actions();
+  guideSky('Find the Sun', day, site, null, calls);
+  expect(calls.find).toHaveBeenCalledOnce();
+  const midnight = new Date('2026-12-18T00:00:00Z');
+  expect(guideSky('Fly there', midnight, site, 'sun', calls)).toContain('below the horizon');
+  expect(calls.clear).toHaveBeenCalledOnce();
+  expect(guideSky('Jump to dusk', midnight, site, null, calls)).toContain('already dark');
+  expect(calls.dusk).not.toHaveBeenCalled();
+  expect(calls.launch).not.toHaveBeenCalled();
+  guideSky('Fly there', day, site, 'sun', calls);
+  expect(calls.launch).toHaveBeenCalledWith('sun');
+});
+
+it('keeps the clock still during polar daylight and handles unplaced targets', () => {
+  const calls = actions();
+  expect(guideSky("Show me tonight's sky", day, { ...site, latitude: -85 }, null, calls)).toContain(
+    'next 24',
+  );
+  expect(calls.dusk).not.toHaveBeenCalled();
+  expect(guideSky('Find Ceres', day, site, null, calls)).toContain('no Sky marker');
+  expect(calls.find).not.toHaveBeenCalled();
+});
+
+it('suppresses the second navigation tool for this transcript only', () => {
+  const turn = createTurnGuard();
+  turn.begin('sky-action');
+  for (const name of ['navigate_to_planet', 'set_time', 'switch_view_mode', 'go_back'])
+    expect(turn.duplicate(name)).toBe(true);
+  turn.begin();
+  expect(turn.duplicate('go_back')).toBe(false);
+});

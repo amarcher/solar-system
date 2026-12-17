@@ -1,0 +1,113 @@
+import {
+  getHorizontalPosition,
+  getMoonIllumination,
+  isReady,
+  nextDarkSky,
+  skyNightAltitude,
+} from '../astronomy/AstronomyService';
+import { compassPoint, type SkyBody } from '../astronomy/skyFinder';
+import type { ObserverLocation } from '../astronomy/types';
+import { skyRequest } from './guideRequests';
+
+interface Actions {
+  find(body: SkyBody): void;
+  dusk(date: Date): void;
+  launch(id: string): void;
+  clear(): void;
+}
+
+function describe(body: SkyBody) {
+  return body.name + ' ' + Math.round(body.altitude) + '° up ' + compassPoint(body.azimuth);
+}
+
+// Use the same apparent horizontal coordinates as the rendered markers.
+// A close pair on the sky need not be close in space.
+function closestPair(bodies: SkyBody[]) {
+  const rad = Math.PI / 180;
+  const hav = (angle: number) => Math.sin((angle * rad) / 2) ** 2;
+  let best: { a: SkyBody; b: SkyBody; degrees: number } | undefined;
+  for (const [index, a] of bodies.entries()) {
+    for (const b of bodies.slice(index + 1)) {
+      const h =
+        hav(a.altitude - b.altitude) +
+        Math.cos(a.altitude * rad) * Math.cos(b.altitude * rad) * hav(a.azimuth - b.azimuth);
+      const degrees = (2 * Math.asin(Math.sqrt(Math.min(1, h)))) / rad;
+      if (degrees <= 5 && (!best || degrees < best.degrees)) best = { a, b, degrees };
+    }
+  }
+  return best;
+}
+
+export function guideSky(
+  message: string,
+  now: Date,
+  observer: ObserverLocation,
+  selected: string | null,
+  actions: Actions,
+) {
+  const request = skyRequest(message);
+  if (!request) return;
+  if (!isReady()) return 'Sky positions are loading. Stay here and try again shortly.';
+  const place = (id: string, at: Date): SkyBody => ({
+    id,
+    name: id[0].toUpperCase() + id.slice(1),
+    ...getHorizontalPosition(id, at, observer),
+  });
+  if (request.kind === 'launch' || request.kind === 'find') {
+    const id = request.kind === 'launch' ? selected : request.id;
+    if (!id) return 'No marker selected. Ask which object to find. Stay in Sky.';
+    if (id === 'ceres') {
+      actions.clear();
+      return 'Ceres has no Sky marker. Stay here and offer the Orrery.';
+    }
+    const body = place(id, now);
+    if (body.altitude <= 0) {
+      actions.clear();
+      return body.name + ' is at or below the horizon at the selected site and time. Stay here. No launch.';
+    }
+    if (request.kind === 'launch') {
+      actions.launch(id);
+      return 'Leaving Sky for ' + body.name + ' in the Orrery. Wait for the scene update.';
+    }
+    actions.find(body);
+    return 'Aiming the simulated sky toward ' + describe(body) + '. Stay on Earth. Offer “fly there”.';
+  }
+
+  const dark = place('sun', now).altitude <= skyNightAltitude + 0.001;
+  const at = dark ? now : nextDarkSky(now, observer);
+  if (!at)
+    return 'The Sun does not reach 12° below the horizon here in the next 24 simulated hours. Keep this time.';
+  if (request.kind === 'dusk') {
+    if (dark) return 'It is already dark here at the selected time. No clock change.';
+    actions.dusk(at);
+    return 'Paused at dusk, ' + at.toISOString() + '. Looking toward the evening horizon.';
+  }
+
+  // A short list for unaided viewing. Prefer a well-placed planet over a
+  // nearly new Moon or a marker grazing the simulated horizon.
+  const lit = getMoonIllumination(at);
+  const candidates = ['venus', 'jupiter', 'saturn', 'mars', 'mercury', 'moon']
+    .map((id) => place(id, at))
+    .filter((body) => body.altitude >= 10 && (body.id !== 'moon' || lit >= 0.08));
+  const pair = closestPair(candidates);
+  const target = pair?.a ?? candidates[0];
+  const highlight = pair
+    ? ` Highlight ${pair.a.name} and ${pair.b.name}, ${pair.degrees.toFixed(2)}° apart in the simulated sky. This is apparent separation only. Markers may overlap.`
+    : '';
+  const summary =
+    (dark ? 'At the current simulation time ' : 'At the next simulated dusk ') +
+    at.toISOString() +
+    (target
+      ? ', suggested targets at least 10° up: ' + candidates.map(describe).join(', ') + '.'
+      : ', no bright planet or substantially lit Moon in our shortlist is 10° up. Suggest exploring the stars.') +
+    highlight +
+    ' Actual visibility depends on local conditions.';
+  if (request.kind === 'preview') return summary + ' No view or time change. Offer “show me tonight’s sky”.';
+  if (!dark) actions.dusk(at);
+  if (!target) {
+    actions.clear();
+    return summary + ' Stay in Sky. No target selected.';
+  }
+  actions.find(target);
+  return summary + ' Aiming at ' + target.name + ' from Earth. Offer “fly there”.';
+}

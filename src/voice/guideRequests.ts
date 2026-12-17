@@ -24,6 +24,16 @@ function globeCommand(message: string) {
     .replace(/^please /, '').replace(/ please$/, '');
 }
 
+export function skyRequest(message: string) {
+  const command = globeCommand(message);
+  if (/^(?:jump|skip|go|fast forward) to (?:dusk|nightfall|dark)$/.test(command)) return { kind: 'dusk' } as const;
+  if (/^(?:fly|take|launch|go) (?:me |us )?(?:there|to it)$/.test(command)) return { kind: 'launch' } as const;
+  if (/^(?:what(?:'s| is) (?:up|interesting|visible|worth seeing|in the sky)|what (?:can (?:i|we) see|should (?:i|we) look (?:for|at))) tonight$/.test(command)) return { kind: 'preview' } as const;
+  if (/^show (?:me |us )?(?:tonight's (?:sky|highlight)|the (?:night )?sky tonight|what(?:'s| is) up tonight)$/.test(command)) return { kind: 'tonight' } as const;
+  const match = /^(find|locate|point(?: (?:me|us|the camera))? (?:at|to|towards?)|look at|show(?: me| us)?) (?:the )?(sun|moon|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|ceres)(?: (?:in (?:my|the|our) (?:night )?sky|right now|overhead))?$/.exec(command);
+  if (match) return { kind: 'find', id: match[2] } as const;
+}
+
 export function terrainRequest(message: string, world?: string) {
   if (!rockyWorld(world)) return;
   const request = /^(?:fly|take) (?:(?:me|us) )?over (?:the (?:surface|terrain)(?: of (mercury|venus|mars))?|(mercury|venus|mars))$/.exec(globeCommand(message));
@@ -228,7 +238,7 @@ export function keepView(message: string) {
 // One transcript can also cause the remote agent to call an older navigation
 // tool. A late fallback must not pull the visitor out of the requested scene.
 export function createTurnGuard() {
-  type Request = 'nearby' | GuideRequest | EarthRequest | TitanRequest | 'controls' | 'atlas' | 'stay';
+  type Request = 'sky-action' | 'nearby' | GuideRequest | EarthRequest | TitanRequest | 'controls' | 'atlas' | 'stay';
   let intercepted: Request | undefined;
   return {
     begin(request?: Request) {
@@ -237,6 +247,7 @@ export function createTurnGuard() {
     holding() { return intercepted === 'stay'; },
     duplicate(name: string) {
       if (!intercepted) return false;
+      if (intercepted === 'sky-action') return true;
       if (intercepted === 'earth-site' || intercepted === 'earth-night' || intercepted === 'earth-day') return true;
       if (intercepted === 'titan-infrared' || intercepted === 'titan-haze') return true;
       if (intercepted === 'nearby' || intercepted === 'discover') return true;

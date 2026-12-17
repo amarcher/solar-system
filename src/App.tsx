@@ -45,6 +45,7 @@ import { useAstronomy } from './astronomy/useAstronomy';
 import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
+import { guideSky } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
 import type { SkyLookRequest } from './components/scene/TerrestrialRig';
 import { useDeviceOrientation } from './astronomy/useDeviceOrientation';
@@ -674,6 +675,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return runFlightAction(flight.pilot, action);
     },
     scene: {
+      skyAction: mode === 'sky' && !news.reader && !news.atlas && !flight && !opal.brief && !dragonfly.brief
+        ? message => guideSky(message, new Date(timeRef.current), observer, skyTarget, {
+            find: findInSky, launch: launchFromSky, dusk: jumpToDusk, clear: () => setSkyTarget(null),
+          }) : undefined,
       pointOrbit: !opal.brief && canExplore && !cinemaMode && !wideOrbit && !expedition && !news.reader && !news.atlas &&
         !dragonfly.brief && (nav.level === 'planet' || (nav.level === 'system' && !(mode === 'orrery' && showRubin)))
         ? (message, session) => sceneChoices.current?.open || gallery.current?.open ? undefined : orbitGuide.current?.(message, session, inquireWorld) : undefined,

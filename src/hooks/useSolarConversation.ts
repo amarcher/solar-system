@@ -189,7 +189,7 @@ function buildSkyContext(displayTime: Date, observer: ObserverLocation): string 
     `There's a compass on the ground showing N/E/S/W directions. The fading dock has a magnifier for objects above the horizon, Dusk and Moon phases. Its pin opens location and phone compass controls when supported. Its clock opens the UTC date, time and speed. Tap the sky to wake controls. Tap a marker or pick a body in the finder to aim, then the rocket to travel.`,
     ``,
     `Sky shows sky markers, not 3D body close-ups. User-requested time, speed, constellation, quality, and mode changes are supported; use their tools and honor the returned limitations.`,
-    `- Answer questions about what they can see in the sky`,
+    'In Sky, offer “What’s up tonight?” for a forecast at the selected site, “Show me tonight’s sky” for a guided view, “Jump to dusk”, “Find Jupiter” to aim, and “Fly there” for the selected marker. These commands run locally. Follow the returned result and never launch just to point something out.',
     `- Point out bright stars, planets, or constellations that should be visible`,
     `- Explain what they're looking at if they ask`,
     `- Suggest they try different times or locations to see different skies`,
@@ -629,6 +629,12 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
               : terrainRequest(m.message, focus) ?? cloudRequest(m.message, focus) ?? earthRequest(m.message, focus === 'earth' && !state.expedition) ?? titanRequest(m.message, atTitan) ?? guideRequest(m.message, !!state.expedition, state.surfaceParent, state.transit);
             turn.begin(m.message && keepView(m.message) ? 'stay' : undefined);
             currentNews=undefined;
+            const sky = m.message && !lunarRef.current.active && state.skyAction?.(m.message);
+            if (sky) {
+              turn.begin('sky-action');
+              convRef.current?.sendContextualUpdate(sky);
+              return;
+            }
             const suggest = suggestions.reply(m.message ?? '', state.canExplore && !state.atlas &&
               !sceneHandlersRef.current.onCloseNews && !lunarRef.current.active && !state.missionActive
               ? {platform:'screen',world:focus,current:state.activeScene} : undefined);

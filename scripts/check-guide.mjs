@@ -90,6 +90,56 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.SKY_FIND) {
+    await p.clock.setFixedTime(new Date('2026-12-17T13:00:00Z'));
+    await p.goto('/planets/earth');
+    const button = name => p.getByRole('button', {name, exact:true});
+    await button('Talk to Stella').first().click();
+    await p.waitForFunction(() => window.session);
+    const say = message => p.evaluate(message => {
+      session.onMessage({source:'user', message});
+      return updates.at(-1);
+    }, message);
+    await say('Show me the sky');
+    await p.evaluate(() => session.clientTools.switch_view_mode({ mode:'sky' }));
+    const sky = button('Find in sky');
+    await sky.waitFor();
+    await p.waitForSelector('.sky-marker', { state: 'attached' });
+    const check = async (message, expected) => {
+      const answer = await say(message);
+      console.log(message, answer?.slice(0,260));
+      assert.match(answer,expected);
+    };
+    await check('Find the sun', /Aiming.*Sun/);
+    await check("What's up tonight?", /next simulated dusk/);
+    await button('Fly to Sun in the Orrery').waitFor();
+    await check('Jump to dusk', /Paused at dusk/);
+    await check('Point to the Sun', /below the horizon/);
+    await check('Fly there', /No marker selected/);
+    await check("Show me tonight's sky", /Aiming at/);
+    const rocket = p.locator('.sky-finder__launch');
+    const name = await rocket.innerText();
+    await p.mouse.move(60, 80);
+    await p.locator('.app[data-sky-idle]').waitFor();
+    await check('Find '+ name + ' in the sky', /Aiming the simulated sky/);
+    const duplicate = await p.evaluate(name=>session.clientTools.navigate_to_planet({name}), name);
+    assert.match(duplicate,/already handled/);
+    await p.waitForTimeout(1400);
+    await p.mouse.move(80, 100);
+    const marker = await button('Explore ' + name).boundingBox();
+    assert.ok(marker && Math.abs(marker.x + marker.width/2 - 530)<35, JSON.stringify(marker));
+    await check('Fly there', /Leaving Sky/);
+    await p.waitForURL('**/planets/'+name.toLowerCase());
+    await say('Go back');
+    await p.evaluate(()=>session.clientTools.go_back({}));
+    await sky.waitFor();
+    await rocket.waitFor();
+    assert.equal(await rocket.innerText(),name);
+    assert.deepEqual(errors,[]);
+    console.log('Scripted Stella aimed, launched and returned to',name);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.LOCAL_SKY) {
     await p.goto('/planets/earth');
     await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
