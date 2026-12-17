@@ -45,8 +45,6 @@ import { useAstronomy } from './astronomy/useAstronomy';
 import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
-import { ObserverPicker } from './components/ui/ObserverPicker';
-import { SkyFinder } from './components/ui/SkyFinder';
 import type { SkyBody } from './astronomy/skyFinder';
 import type { SkyLookRequest } from './components/scene/TerrestrialRig';
 import { useDeviceOrientation } from './astronomy/useDeviceOrientation';
@@ -814,11 +812,43 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     dismissNotice:voice.clearMicError,
     stella:voice.agentId && (voice.status!=='off'||stella.available)?voice.toggle:undefined,talking:voice.status!=='off'}:undefined,
     [expedition,openFlight,dragonfly.view,dragonfly.choose,news.open,news.follow,backFromFlight,voice.micError,voice.clearMicError,voice.agentId,stella.available,voice.toggle,voice.status]);
-  const skyIdle = useSkyIdle(mode === 'sky' && !toolbarOpen && lab === null && voice.status === 'off');
+  const skyIdle = useSkyIdle(mode === 'sky' && !toolbarOpen && lab === null);
   const overview = canExplore && nav.level === 'system' && !expedition && !(mode === 'orrery' && showRubin);
-  const dock = overview || !!worldDock;
+  const skyDock = mode === 'sky';
+  const dock = overview || !!worldDock || skyDock;
+  const skyControls = skyDock ? {
+    idle: skyIdle, tracking: deviceOrientation.active,
+    finder: {onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
+      onLab: canOpenLab ? openLab : undefined},
+    compass: <>
+          {deviceOrientation.supported && (
+            <button
+              className={`app__device-orient-btn${deviceOrientation.active ? ' app__device-orient-btn--active' : ''}`}
+              onClick={deviceOrientation.active ? deviceOrientation.stop : deviceOrientation.start}
+              type="button"
+              aria-pressed={deviceOrientation.active}
+              title={deviceOrientation.active ? 'Disable compass tracking' : 'Point phone at sky'}
+              aria-label={deviceOrientation.active ? 'Disable compass tracking' : 'Point phone at sky'}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill={deviceOrientation.active ? 'currentColor' : 'none'} />
+              </svg>
+              <span>{deviceOrientation.active ? deviceOrientation.heading === null ? 'Finding north…' : 'Tracking' : 'Compass'}</span>
+            </button>
+          )}
+          {deviceOrientation.unavailable && !deviceOrientation.denied && (
+            <div className="app__device-orient-denied" role="status">No compass reading. Drag to look around.</div>
+          )}
+          {deviceOrientation.denied && (
+            <div className="app__device-orient-denied">
+              Compass access denied. Enable in browser settings.
+            </div>
+          )}
+    </>,
+  } : undefined;
   const heldWorld = useRef<string | null>(null);
-  const holdScope = dock && !cinemaMode && !wideOrbit && !factsOpen && !news.reader && !news.atlas &&
+  const holdScope = dock && !skyDock && !cinemaMode && !wideOrbit && !factsOpen && !news.reader && !news.atlas &&
     !dragonfly.view && !opal.dialog && tour.phase === 'idle' ? mode + ':' + (world?.id ?? 'system') : undefined;
   useEffect(() => {
     const id = heldWorld.current;
@@ -1004,11 +1034,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         onPlanetClick={id => { if (mode === 'sky') return selectSkyTarget(id); if (!openSelected(id)) handlePlanetClick(id); }}
         onMoonClick={visiting && lab === null
           ? (_, moonId) => setVisit(current => current && {...current, view:'surface', moonId})
-          : mode === 'sky' && canOpenLab ? openLab : (parent, id) => {
+          : mode === 'sky' ? () => selectSkyTarget('moon') : (parent, id) => {
               if (!openSelected(id)) handleSceneMoonClick(parent, id);
             }}
         onSunClick={mode === 'sky' ? () => selectSkyTarget('sun') : handleSunClick}
-        showLabels={!skyIdle && !flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
+        showLabels={!(skyDock && cinemaMode) && !skyIdle && !flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
         showBelts={showBelts}
         showConstellations={showConstellations}
         deviceOrientation={deviceOrientation.active}
@@ -1047,7 +1077,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       )}
 
       <div className={`app__toolbar${toolbarOpen ? ' app__toolbar--open' : ''}`}>
-        {dock ? <OverviewDock key={mode + (world?.id ?? '')} scenes={worldScenes || scenes} stella={stellaButton}
+        {dock ? <OverviewDock key={mode + (world?.id ?? '')} sky={skyControls} scenes={skyDock ? null : worldScenes || scenes} stella={stellaButton}
           world={worldDock ? world.name : undefined}
           onBack={nav.level === 'moon' ? handleBack : handleClose}
           onFacts={() => { setToolbarOpen(false); setFactsFor(nav); }}
@@ -1075,7 +1105,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         </button>}
         <div className="app__toolbar-items">
           <GraphicsSettings />
-          {!overview && (!worldDock || worldScenes) && scenes}
+          {!skyDock && !overview && (!worldDock || worldScenes) && scenes}
           {mode !== 'sky' && (
             <button className={`app__toolbar-btn${showBelts ? ' app__toolbar-btn--active' : ''}`}
               type="button" aria-label={showBelts ? 'Hide asteroid and Kuiper belts' : 'Show asteroid and Kuiper belts'}
@@ -1367,7 +1397,6 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       )}
       {mode === 'sky' && (
         <>
-          <ObserverPicker />
           {!cinemaMode && moonJump && moonJump.site === observer && rate === 0 && displayTime.getTime() === moonJump.time && (
             <div className="moon-jump">
               <button aria-label="Dismiss Moon suggestion" onClick={() => setMoonJump(null)}>×</button>
@@ -1375,30 +1404,6 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
               {moonJump.next && <button onClick={() => seeMoon(moonJump.next!.getTime())}>
                 Jump to 10° above the horizon · {moonJump.next.toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC
               </button>}
-            </div>
-          )}
-          {!cinemaMode && <SkyFinder onDusk={jumpToDusk} selected={skyTarget} onLaunch={launchFromSky} planets={planets} onFind={findInSky} onLab={canOpenLab ? openLab : undefined} />}
-          {deviceOrientation.supported && (
-            <button
-              className={`app__device-orient-btn${deviceOrientation.active ? ' app__device-orient-btn--active' : ''}`}
-              onClick={deviceOrientation.active ? deviceOrientation.stop : deviceOrientation.start}
-              type="button"
-              title={deviceOrientation.active ? 'Disable compass tracking' : 'Point phone at sky'}
-              aria-label={deviceOrientation.active ? 'Disable compass tracking' : 'Point phone at sky'}
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill={deviceOrientation.active ? 'currentColor' : 'none'} />
-              </svg>
-              <span>{deviceOrientation.active ? deviceOrientation.heading === null ? 'Finding north…' : 'Tracking' : 'Compass'}</span>
-            </button>
-          )}
-          {deviceOrientation.unavailable && !deviceOrientation.denied && (
-            <div className="app__device-orient-denied" role="status">No compass reading. Drag to look around.</div>
-          )}
-          {deviceOrientation.denied && (
-            <div className="app__device-orient-denied">
-              Compass access denied. Enable in browser settings.
             </div>
           )}
         </>

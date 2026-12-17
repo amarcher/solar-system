@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { ModeToggle } from './ModeToggle';
+import { ObserverPicker } from './ObserverPicker';
+import { SkyFinder, type SkyFinderProps } from './SkyFinder';
 import { TimeControls } from './TimeControls';
 import { useDockHint, ShortcutHint } from './useDockHint';
 import './OverviewDock.css';
 
-type Panel = 'clock' | 'mode' | 'more';
+type Panel = 'finder' | 'site' | 'clock' | 'mode' | 'more';
 interface Props {
+  sky?: { idle: boolean; tracking: boolean; compass: ReactNode; finder: SkyFinderProps };
   world?: string;
   onFacts: () => void;
   onBack: () => void;
@@ -19,6 +22,7 @@ interface Props {
 }
 
 export function OverviewDock({
+  sky,
   world,
   onFacts,
   onBack,
@@ -35,6 +39,12 @@ export function OverviewDock({
   const dock = useRef<HTMLDivElement>(null);
   const {events, hint, selected, hide} = useDockHint();
   const active = more ? 'more' : panel;
+  const skyMode = !!sky;
+  function closeFinder() {
+    const trigger = dock.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]');
+    if (document.activeElement?.matches(':focus-visible')) trigger?.focus();
+    setPanel(null);
+  }
   const toggle = (id: Panel) => {
     setMore(id === 'more' && !more);
     setPanel(id === 'more' || active === id ? null : id);
@@ -59,7 +69,7 @@ export function OverviewDock({
     const wake = () => {
       window.clearTimeout(timer);
       setIdle(false);
-      if (!active) timer = window.setTimeout(rest, 3600);
+      if (!skyMode && !active) timer = window.setTimeout(rest, 3600);
     };
     const close = () => {
       if (active) root.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
@@ -119,12 +129,12 @@ export function OverviewDock({
       options,
     );
     window.addEventListener('keydown', key, { signal: listeners.signal });
-    if (!active && !cinema) timer = window.setTimeout(rest, 3600);
+    if (!skyMode && !active && !cinema) timer = window.setTimeout(rest, 3600);
     return () => {
       listeners.abort();
       window.clearTimeout(timer);
     };
-  }, [active, cinema, setCinema, setMore, world, onBack]);
+  }, [active, cinema, setCinema, setMore, world, onBack, skyMode]);
 
   function button(id: Panel, label: string, icon: ReactNode) {
     return (
@@ -153,7 +163,7 @@ export function OverviewDock({
   }
 
   return (
-    <div ref={dock} className="overview" data-idle={cinema || (idle && !active) || undefined}>
+    <div ref={dock} className="overview" data-sky={skyMode || undefined} data-idle={cinema || ((sky?.idle ?? idle) && !active) || undefined}>
       {world && (
         <div className="overview__world">
           <button type="button" aria-label="Go back" title="Go back" onClick={onBack}>
@@ -215,7 +225,17 @@ export function OverviewDock({
           ? {label: hint.getAttribute('aria-label') ?? '', selected} : null}>
           {scenes}
         </ShortcutHint.Provider>
-        {mode === 'orrery' &&
+        {sky && <>
+          {button('finder', 'Find in sky', <>
+            <circle cx="10" cy="10" r="7.5" />
+            <path d="M15.5 15.5 22 22M10 5.5 11.2 9 14.5 10 11.2 11 10 14.5 8.8 11 5.5 10 8.8 9Z" />
+          </>)}
+          {!cinema && <SkyFinder {...sky.finder} open={active === 'finder'} close={closeFinder} showLaunch={!active && !sky.idle} />}
+          <ObserverPicker expanded={active === 'site'} toggle={() => toggle('site')} tracking={sky.tracking}>
+            {sky.compass}
+          </ObserverPicker>
+        </>}
+        {(mode === 'orrery' || skyMode) &&
           button(
             'clock',
             'Time controls',
@@ -224,7 +244,7 @@ export function OverviewDock({
               <path d="M12 6v6l4 2" />
             </>,
           )}
-        {panel === 'clock' && <TimeControls />}
+        {panel === 'clock' && <TimeControls precise={skyMode} />}
         {button(
           'mode',
           'Change view',

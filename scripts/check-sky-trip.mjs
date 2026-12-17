@@ -87,9 +87,18 @@ try {
       await page.goto('/planets/earth', { waitUntil: 'networkidle' });
       await press(button('Explore scenes at Earth'));
       await press(button('Local sky'));
+      const finderButton=button('Find in sky');
+      const time=button('Time controls');
+      await finderButton.waitFor();
+      await page.waitForTimeout(450);
+      assert.equal(await page.locator('.time-controls,.mode-toggle,.sky-finder,.observer-picker').count(),0);
+      await shot('entry');
       await press(button(/Greenwich/));
+      await shot('site');
       await press(button('Use my location'));
       await press(button(/40.7N/));
+      await press(finderButton);
+      await shot('finder');
       const finder = page.getByRole('navigation', { name: 'In the sky now' });
       const find = finder
         .getByRole('button', { name: /^Find (Jupiter|Saturn|Venus|Mars|Mercury|Neptune|Uranus),/ })
@@ -101,7 +110,11 @@ try {
       await page.waitForTimeout(1300);
       await shot('up');
       const clock = page.locator('.time-controls__display');
+      assert.equal(await finder.count(),0);
+      await press(time);
+      await shot('time');
       const before = await clock.innerText();
+      await press(time);
       await page.evaluate((id) => (window.tracking = id), name.toLowerCase());
       await press(launch);
       await page.waitForURL('**/planets/' + name.toLowerCase());
@@ -150,7 +163,9 @@ try {
       await launch.waitFor();
       if (!touch) checkTrack(await samples(), true);
       await button(/40.7N/).waitFor();
+      await press(time);
       assert.equal(await clock.innerText(), before);
+      await press(time);
       await page.waitForTimeout(1300);
       await shot('return');
       const marker = await button('Explore ' + name).boundingBox();
@@ -171,24 +186,32 @@ try {
       await page.reload({ waitUntil: 'networkidle' });
       await press(button('Explore scenes at Earth'));
       await press(button('Local sky'));
+      await press(finderButton);
       const dusk = button('Jump to the next dark sky');
       await press(dusk);
       await dusk.waitFor({ state: 'hidden' });
       await page.waitForTimeout(1200);
       await shot('dusk');
+      await press(time);
       assert.match(await clock.innerText(), /17:18 UTC/);
+      await press(time);
       if (!touch) await page.mouse.move(180, 350);
       await page.locator('.app[data-sky-idle]').waitFor();
-      await clock.waitFor({ state: 'hidden' });
+      await finderButton.waitFor({state:'hidden'});
       await shot('idle');
       assert.equal(await page.locator('.observer-picker').isVisible(), false);
       assert.equal(await page.locator('.sky-marker').count(), 0);
       if (touch) await page.touchscreen.tap(40, 440);
       else await page.mouse.move(220, 350);
-      await clock.waitFor();
+      await finderButton.waitFor();
+      await time.focus();
+      await page.keyboard.press('Enter');
       await page.keyboard.press('Tab');
       await page.waitForTimeout(4200);
       assert.ok(await clock.isVisible(), 'lost controls with keyboard focus');
+      await page.keyboard.press('Escape');
+      assert.equal(await clock.isVisible(),false);
+      assert.ok(await time.evaluate(el=>el===document.activeElement));
       assert.deepEqual(errors, []);
       console.log({ touch, name, before });
     } catch (e) {

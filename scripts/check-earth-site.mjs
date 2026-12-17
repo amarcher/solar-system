@@ -95,6 +95,7 @@ try {
       assert.ok(entry.skySite && !('latitude' in entry) && !('longitude' in entry));
       await page.waitForTimeout(500);
       await shot('sky');
+      await press(button('Find in sky'));
       const candidate = button(/^Find (Jupiter|Venus|Mars|Mercury|Uranus|Neptune|Saturn),/).first();
       const name = (await candidate.getAttribute('aria-label')).split(',')[0].slice(5);
       await press(candidate);

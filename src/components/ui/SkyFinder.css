@@ -1,116 +1,120 @@
-/* "In the sky now" finder — sits under the time controls in sky mode. */
-.sky-finder {
+/* Contextual panels share the dock's baseline, including landscape phones. */
+.overview[data-sky] :is(.sky-finder, .observer-picker, .sky-finder__launch, .time-controls, .mode-toggle) {
   position: fixed;
-  top: 108px;
-  left: 50%;
+  inset: auto auto calc(max(20px, env(safe-area-inset-bottom)) + 64px) 50%;
   transform: translateX(-50%);
-  z-index: 125;
   max-width: calc(100vw - 24px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  pointer-events: none;
+  max-height: calc(100dvh - max(20px, env(safe-area-inset-bottom)) - 78px - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 130;
+  background: #09111df5;
+  color: #e8f2ff;
+  border: 1px solid #cbe0ff38;
+  box-shadow: 0 8px 32px #0006;
+  border-radius: 22px;
+  backdrop-filter: blur(18px);
 }
-
+.sky-finder {
+  width: 408px;
+  padding: 10px;
+  font: 500 14px 'Space Grotesk', sans-serif;
+}
 .sky-finder__list {
   list-style: none;
   margin: 0;
-  padding: 2px;
-  max-width: 100%;
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  pointer-events: auto;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px;
 }
-
-.sky-finder__list::-webkit-scrollbar {
-  display: none;
-}
-
 .sky-finder__chip {
   appearance: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 16px;
-  padding: 5px 12px;
-  color: rgba(255, 255, 255, 0.9);
-  font-family: 'Inter', sans-serif;
-  font-size: 0.75rem;
+  justify-content: center;
+  min-height: 44px;
+  gap: 8px;
+  border-radius: 12px;
+  background: #cbe0ff0b;
+  border: 1px solid transparent;
+  color: inherit;
+  font: inherit;
+  padding: 6px 10px;
   white-space: nowrap;
   cursor: pointer;
-  touch-action: manipulation;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: background 0.2s, border-color 0.2s;
 }
-
-.sky-finder__chip:hover,
-.sky-finder__chip:active {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.3);
+.sky-finder__list button {
+  justify-content: flex-start;
+  width: 100%;
 }
-
+.sky-finder__chip:hover, .sky-finder__chip:active {
+  background: #cbe0ff1c;
+}
 .sky-finder__chip:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.9);
-  outline-offset: 1px;
+  outline: 2px solid #ffdb9d;
 }
-
+.sky-finder__chip[aria-pressed=true] {
+  background: #ffda9c15;
+  border-color: #ffda9c77;
+}
 .sky-finder__dot {
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   flex-shrink: 0;
+  box-shadow: inset -3px -1px 4px #0007;
 }
-
-.sky-finder__name {
-  font-weight: 600;
-}
-
 .sky-finder__where {
-  color: rgba(255, 255, 255, 0.55);
-  font-family: 'Space Grotesk', monospace;
-  font-size: 0.7rem;
+  margin-left: auto;
+  color: #afc3dc;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-
-.sky-finder__empty,
-.sky-finder__below {
-  margin: 0;
-  max-width: 100%;
-  font-family: 'Inter', sans-serif;
-  font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.5);
+.sky-finder__below, .sky-finder__empty {
   text-align: center;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  margin: 10px 3px;
+  color: #adbed4;
+  font-size: 12px;
 }
-
-.sky-finder__empty {
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.7);
+.sky-finder__actions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  color: #ffda9c;
+  font-size: 13px;
 }
-
-@media (max-width: 899px) {
-  .sky-finder {
-    top: 100px;
-  }
+.sky-finder__actions:not(:empty) {
+  margin-top: 8px;
+  border-top: 1px solid #cbe0ff21;
+  padding-top: 8px;
 }
-
-/* Fingers get the comfortable target size; a mouse keeps the compact row. */
-@media (pointer: coarse) {
-  .sky-finder__chip {
-    min-height: 44px;
-    padding: 5px 14px;
-  }
+.sky-finder__actions button { flex: 1; }
+.overview[data-sky] .sky-finder__launch {
+  color: #ffda9c;
+  border-color: #ffd18b80;
+  padding: 0 17px;
+  font: 500 15px 'Space Grotesk', sans-serif;
 }
-.sky-finder > button { pointer-events: auto; color: #ffdb9d; }
-.sky-finder__chip[aria-pressed="true"], .sky-finder__launch {
-  border-color: #ffd18b99;
-  background: #151b29e6;
+.overview[data-sky] .sky-finder__launch:hover { background: #1a2637; }
+.overview[data-sky] .time-controls__date-input { min-width: 0; color: white; }
+.overview[data-sky] .time-controls__actions { max-width: 100%; }
+@media (max-width: 395px) {
+  .sky-finder__list button { padding: 5px 8px; gap: 5px; font-size: 13px; }
+  .sky-finder__where { font-size: 11px; }
+  .sky-finder__dot { width: 9px; height: 9px; }
+  .sky-finder__actions button { padding: 5px 6px; font-size: 12px; }
 }
-.sky-finder__launch { min-height: 44px; }
+@media (max-width: 350px) {
+  .sky-finder__list { grid-template-columns: 1fr; }
+  .sky-finder__actions { flex-wrap: wrap; }
+  .overview[data-sky] .overview__strip { gap: 1px; max-width: calc(100vw - 12px); }
+  .overview[data-sky] .time-controls__actions { flex-wrap: wrap; justify-content:center; }
+}
+@media (max-height: 480px) and (min-width: 600px) {
+  .sky-finder { width: 588px; }
+  .sky-finder__list { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+.overview[data-sky] .overview__strip:has(.sky-finder__launch) .overview__hint {
+  bottom: calc(100% + 64px);
+}

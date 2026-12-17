@@ -82,7 +82,7 @@
 .lunar__rates { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; margin: 10px 0; }
 .lunar__rates button { border-radius: 12px; background: #ffffff0b; font-size: 13px; }
 .lunar__rates button[aria-pressed=true] { background: #ffca7721; color: var(--gold); }
-#lunar-time .observer-picker, #lunar-time .observer-picker__panel { position: static; transform: none; }
+#lunar-time .observer-picker { width: 100%; padding: 8px 0; }
 #lunar-time .observer-picker__toggle { width: 100%; border-top: 1px solid #ffffff21; border-radius: 0; }
 .lunar__local { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(4dvh, env(safe-area-inset-bottom) + 8px) + 62px); }
 .lunar__local span { display: inline-flex; align-items: center; min-height: 40px; }

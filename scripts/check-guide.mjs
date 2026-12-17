@@ -100,7 +100,7 @@ try {
         return session.clientTools[name](args);
       }, [message, name, args]);
     await ask('Show me the sky', 'switch_view_mode', { mode: 'sky' });
-    const sky = p.getByRole('navigation', { name: 'In the sky now' });
+    const sky = p.getByRole('button', { name: 'Find in sky' });
     await sky.waitFor();
     for (const [name, tool, path] of [
       ['Jupiter', 'navigate_to_planet', '/planets/jupiter'],

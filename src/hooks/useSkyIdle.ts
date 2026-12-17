@@ -10,7 +10,7 @@ export function useSkyIdle(active: boolean) {
     const rest = () => {
       if (
         document.querySelector(
-          'dialog[open], .observer-picker__panel, .moon-jump, .app :focus-visible, .app input:focus',
+          'dialog[open], .overview__strip > [aria-expanded="true"], .overview__hint, .moon-jump, .app :focus-visible, .app input:focus',
         ) ||
         (matchMedia('(hover:hover)').matches && document.querySelector('.app button:hover'))
       ) {
