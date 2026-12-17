@@ -132,3 +132,15 @@ The test samples more frequently during ingress and egress. It flags
 a patch if correlation falls to 0.80 or below, or if a shift within three
 pixels improves correlation by more than 0.01. These thresholds detect
 visible drift and texture changes without requiring identical lighting.
+
+# Rocky planet flights
+
+Run `uv run scripts/build-rocky-terrain.py` to rebuild the three gzip files from the original elevation products. The script checks SHA-256 before conversion. Pass a directory of the original downloads to reuse them.
+
+| Asset | Regional relief | Metres from byte b |
+| --- | --- | --- |
+| mercury.bin | [MESSENGER, USGS global DEM](https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m) | 40b − 5500 |
+| venus.bin | [Magellan, USGS global topography](https://astrogeology.usgs.gov/search/map/venus_magellan_global_topography_4641m) | 60b − 3100 |
+| mars.bin | [Mars Global Surveyor, MOLA MEGDR](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) | 120b − 8400 |
+
+The 2880 × 1440 grids average each eighth of a degree, north first from 0° east, with samples at cell centres. Magellan gaps are interpolated along parallels and empty polar rows use the nearest populated latitude. The viewer interpolates heights, closes the poles and adds a constant lift above the base sphere. Close relief, rocks, colour, sky, light and flight speed are artistic. The spin phase and orbital imagery are illustrative. A synthetic landscape stands in if an elevation file cannot load.

@@ -48,23 +48,24 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
-  if (process.env.CLOUD_FLIGHT) {
-    await p.goto('/planets/neptune');
+  if (process.env.CLOUD_FLIGHT || process.env.ROCK_FLIGHT) {
+    const rocky=!!process.env.ROCK_FLIGHT;
+    await p.goto(rocky?'/planets/mars':'/planets/neptune');
     await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
     await p.waitForFunction(() => window.session);
     const say = message => p.evaluate(message => session.onMessage({source:'user',message}), message);
     const context = phrase => p.waitForFunction(phrase => updates.at(-1)?.includes(phrase), phrase);
-    await say('What makes the clouds on Neptune so bright?');
+    await say(rocky?'What would it be like to fly over Mars?':'What makes the clouds on Neptune so bright?');
     await p.waitForTimeout(300);
     assert.equal(new URL(p.url()).search, '');
-    await say('Fly through the clouds');
-    await context('Flying in an illustrated atmosphere');
+    await say(rocky?'Fly over Mars':'Fly through the clouds');
+    await context(rocky?'Flying over Mars':'Flying in an illustrated atmosphere');
     await say('Hover');
-    await context('Hovering in an illustrated atmosphere');
+    await context(rocky?'Hovering above Mars':'Hovering in an illustrated atmosphere');
     await say('Start flying');
-    await context('Flying in an illustrated atmosphere');
+    await context(rocky?'Flying over Mars':'Flying in an illustrated atmosphere');
     assert.deepEqual(errors, []);
-    console.log('Stella held for a question and flew, hovered and resumed on Neptune.');
+    console.log('Stella held for a question and flew, hovered and resumed on',rocky?'Mars':'Neptune');
     await browser.close();
     process.exit(0);
   }

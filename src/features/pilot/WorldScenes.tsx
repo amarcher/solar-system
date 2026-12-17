@@ -1,3 +1,4 @@
+import { rockyWorld } from './rockyWorld';
 import { cloudWorld } from './cloudWorld';
 import { SceneShortcuts } from '../../components/ui/SceneShortcuts';
 import { NewsIcon } from './NewsIcon';
@@ -15,6 +16,7 @@ export function WorldScenes({
   news,
   open,
   localSky,
+  terrain,
   clouds,
   earthView,
   phases,
@@ -33,6 +35,7 @@ export function WorldScenes({
   world: { id: string; name: string };
   open: (id: Expedition | 'orbit') => void;
   localSky: () => void;
+  terrain: () => void;
   clouds: () => void;
   earthView: (side: 'day' | 'night') => void;
   phases: () => void;
@@ -119,6 +122,15 @@ export function WorldScenes({
                 <path d="M12 11v6m0-11v2" />
               </svg>
             </button>
+            {rockyWorld(world.id) && (
+              <button type="button" className="world-scenes__sky" onClick={() => choose(terrain)}
+                aria-label={'Fly over ' + world.name}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="M2 19 9 5l4 8 3-5 6 11zM6 11l3 2 3-2"/>
+                </svg>
+                Terrain
+              </button>
+            )}
             {cloudWorld(world.id) && (
               <button type="button" className="world-scenes__sky" onClick={() => choose(clouds)}
                 aria-label={'Fly through ' + world.name + '’s clouds'}>

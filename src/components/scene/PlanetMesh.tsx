@@ -1,3 +1,6 @@
+import { MoonTerrain } from '../../features/pilot/MoonTerrain';
+import { RockySky } from '../../features/pilot/RockySky';
+import { rockyWorld } from '../../features/pilot/rockyWorld';
 import { WorldHold } from '../../features/pilot/worldHold';
 import { earthLight } from './earthLight';
 import { earthNightMap } from '../../data/textureManifest';
@@ -268,6 +271,8 @@ export function PlanetMesh({ stormGuide, skyFrame, lighting, rotationRef, backgr
             roughness={0.7}
             metalness={0}
           />
+          {lighting && rockyWorld(planet.id) && <MoonTerrain key={planet.id} id={planet.id} radius={planet.visualRadius} lighting={lighting}/>}
+          {lighting && (planet.id === 'venus' || planet.id === 'mars') && <RockySky id={planet.id} radius={planet.visualRadius} lighting={lighting}/>}
           {lighting && cloudWorld(planet.id) && <CloudDeck world={planet.id} radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
         </mesh>
 

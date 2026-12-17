@@ -136,12 +136,14 @@ export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pu
       // planet spin and the real solar system viewed from the north.
       // Keep the accelerated Explore year from sweeping the terminator
       // across Tycho during a single descent. Orbits continue to advance.
+      const slowRotatorVisit = visit?.pilot && visit.view === 'sky' &&
+        (visit.pilot.place.planet === 'mercury' || visit.pilot.place.planet === 'venus');
       const lunarVisit = visit?.pilot && visit.moonId === 'moon' &&
         (visit.view === 'orbit' || visit.pilot.place.feature === 'tycho');
       // The overview camera follows the Sun's bearing. Keep the plane
       // steady under the pointer while the visitor sets the moons' phase.
       if (!(resonance && clock?.scrubbing))
-        angleRef.current -= delta * planet.orbitSpeed * (lunarVisit ? 0.15 : 1);
+        angleRef.current -= delta * planet.orbitSpeed * (lunarVisit || slowRotatorVisit ? 0.15 : 1);
     }
     if (skyFrame) angleRef.current = skyFrame.angle(planet.id, angleRef.current);
     raw.current.set(Math.cos(angleRef.current) * planet.orbitRadius, 0, Math.sin(angleRef.current) * planet.orbitRadius);

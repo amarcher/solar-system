@@ -1,3 +1,4 @@
+import { rockyWorld, rocks } from './rockyWorld';
 import { cloudWorld, weather } from './cloudWorld';
 import { mistBrief } from './titanMist';
 import { partBrief } from '../dragonfly/parts';
@@ -143,6 +144,11 @@ export function describeFlight({ pilot, paused, eclipseStatus }: FlightSettings)
           'Say “back to the ice” to return. From the original observer: ' +
           (pilot.ioCrossing ?? 'wait for geometry.')
         : '');
+  if (place.level === 'sky' && rockyWorld(place.planet)) {
+    scene += (aim.cruise?.moving ? ' Flying over ' : ' Hovering above ') + rocks[place.planet].name +
+      '. Artist’s impression. Regional relief uses ' + rocks[place.planet].source +
+      ' if available, with synthetic fallback. Local rocks, textures and light are illustrative. Offer “start flying” or “hover”.';
+  }
   if (place.level === 'sky' && cloudWorld(place.planet)) {
     scene += ' — ' + (aim.cruise?.moving ? 'Flying' : 'Hovering') +
       ' in an illustrated atmosphere. No solid landing surface. ' + weather[place.planet].brief +

@@ -1,3 +1,4 @@
+import { rockyWorld, planetFlight } from './rockyWorld';
 import { cloudWorld, weather } from './cloudWorld';
 import { galilean } from './galileanSky';
 import { advanceHop } from './moonHop';
@@ -20,7 +21,7 @@ export function europaObserver(cruise?: Cruise) {
 
 export function canFly(place: Place) {
   return place.level === 'sky'
-    ? cloudWorld(place.planet)
+    ? planetFlight(place.planet)
     : place.level === 'surface' &&
         (place.moon === 'moon' || galilean(place.moon) || place.moon === 'titan');
 }
@@ -29,7 +30,7 @@ export function launch(id: string, mare = false) {
     east: 0,
     south: 0,
     climb: 0,
-    height: id === 'titan' ? titanFloor(0, 0, mare) + 1.65 : cloudWorld(id) ? 0.03 : eyeHeight(id) - 1,
+    height: id === 'titan' ? titanFloor(0, 0, mare) + 1.65 : cloudWorld(id) ? 0.03 : rockyWorld(id) ? 0.00078 : eyeHeight(id) - 1,
     clearance:
       id === 'titan' ? (mare ? 3.8 : 9) : cloudWorld(id) ? 0.013 : id === 'europa' ? 0.00068 : 0.00078,
     speed: 0,
@@ -137,12 +138,12 @@ export function advanceFlight(id: string, aim: Aim, seconds: number) {
   if (id === 'titan' && aim.descent) return descend(aim, dt);
   if (id === 'titan' && aim.shoreRun) return advanceShore(aim, dt);
   if (!f.moving) return;
-  const clouds = cloudWorld(id);
+  const planet = planetFlight(id);
   f.speed = MathUtils.damp(f.speed, f.throttle, 5, dt);
   if (f.tilt < 1) {
     const next = Math.min(1, f.tilt + dt / 1.1);
     const amount = MathUtils.smootherstep(next, 0, 1) - MathUtils.smootherstep(f.tilt, 0, 1);
-    aim.pitch -= amount * (surfacePitch(!clouds, 0, id) + (clouds ? 0.15 : 0.21));
+    aim.pitch -= amount * (surfacePitch(!planet, 0, id) + (planet ? 0.15 : 0.21));
     f.tilt = next;
   }
   // A floor visit starts below cruise clearance. Rise in place before
@@ -181,7 +182,7 @@ export function advanceFlight(id: string, aim: Aim, seconds: number) {
     .multiply(step.setFromAxisAngle(axis, travel * rate))
     .normalize()
     .toArray(f.orientation);
-  if (clouds) {
+  if (planet) {
     f.height = MathUtils.damp(f.height, f.clearance, 1.55, dt);
     return;
   }

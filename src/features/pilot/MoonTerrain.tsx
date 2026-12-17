@@ -1,3 +1,4 @@
+import { rockyWorld, rocks, terrainReady } from './rockyWorld';
 import { skyNames } from './galileanSky';
 import { peakStream } from './peakMesh';
 import { useLayoutEffect, useMemo, useRef } from 'react';
@@ -42,7 +43,7 @@ export function MoonTerrain({
         transparent: id === 'io',
         forceSinglePass: id === 'io',
         side: DoubleSide,
-        roughness: id === 'moon' ? 1 : 0.63,
+        roughness: id === 'moon' || rockyWorld(id) ? 1 : 0.63,
       }),
     }),
     [id],
@@ -54,7 +55,7 @@ export function MoonTerrain({
   }, [stream]);
   useLayoutEffect(() => {
     const group = root.current!;
-    if (id !== 'moon' && id !== 'europa') {
+    if (!rockyWorld(id) && id !== 'moon' && id !== 'europa') {
       for (const m of [stream.material, detail])
         m.defines = { ...m.defines, JOVIAN_ROCK: 1, ...(id === 'io' ? { IO_FLOW: 1 } : {}) };
     }
@@ -97,7 +98,7 @@ export function MoonTerrain({
       if (lighting.terrainTravel.value < 0.0001) lighting.terrainTravel.value = 0;
       previous.copy(point);
     }
-    group.visible = point.lengthSq() < (1.26 * radius) ** 2;
+    group.visible = (!rockyWorld(id) || terrainReady(id)) && point.lengthSq() < (1.26 * radius) ** 2;
     if (!group.visible) {
       stream.peak.clear();
       return;
@@ -146,7 +147,7 @@ export function MoonTerrain({
       let mesh = active.get(tile.key);
       if (!mesh) {
         mesh = new Mesh(buildTile(tile, radius, id), stream.material);
-        mesh.userData.destination = { kind: 'moon', id, name: id === 'moon' ? 'The Moon' : skyNames[id] };
+        mesh.userData.destination = rockyWorld(id) ? { kind: 'planet', id, name: rocks[id].name } : { kind: 'moon', id, name: id === 'moon' ? 'The Moon' : skyNames[id] };
         active.set(tile.key, mesh);
         group.add(mesh);
       }

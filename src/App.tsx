@@ -1,3 +1,4 @@
+import { rockyWorld } from './features/pilot/rockyWorld';
 import { cloudWorld } from './features/pilot/cloudWorld';
 import { nearby, titles } from './features/pilot/worldShortcuts';
 import { WorldPeek } from './features/pilot/WorldPeek';
@@ -431,6 +432,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       const url=new URL(location.href);
       url.searchParams.delete('scene');
       url.searchParams.delete('clouds');
+      url.searchParams.delete('terrain');
       url.searchParams.delete('reach');
       url.searchParams.delete('coast');
       url.searchParams.delete('jiram');
@@ -466,7 +468,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     return ()=>window.removeEventListener('popstate',restore);
   },[expedition]);
   const canExplore=canOpenLab && mode!=='sky' && !visiting;
-  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds', stop?: NamedStop, site?: IoSite, pair?: PullPair) => {
+  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain', stop?: NamedStop, site?: IoSite, pair?: PullPair) => {
     if (!canExplore) return;
     const url=new URL(location.href);
     url.searchParams.delete('viewpoint');
@@ -481,7 +483,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     url.searchParams.delete('coast');
     if (next === 'clouds') url.searchParams.set('clouds','1');
     else url.searchParams.delete('clouds');
-    const scene = next === 'clouds' ? 'orbit' : next;
+    if (next === 'terrain') url.searchParams.set('terrain','1');
+    else url.searchParams.delete('terrain');
+    const scene = next === 'clouds' || next === 'terrain' ? 'orbit' : next;
     url.searchParams.set('scene',scene);
     if (next === 'io-heat' && site) url.searchParams.set('jiram', site.code);
     else url.searchParams.delete('jiram');
@@ -635,6 +639,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     },
     onExpedition:startFlight,
     onFlightAction:action=>{
+      if (!flight && worldDock && rockyWorld(world.id) && action === 'fly') {
+        sceneChoices.current?.close();
+        openFlight('terrain');
+        return 'Opening the illustrated surface of ' + world.name + '. Wait for confirmation before describing motion.';
+      }
       if (!flight && worldDock && cloudWorld(world.id) && action === 'fly') {
         sceneChoices.current?.close();
         openFlight('clouds');
@@ -746,7 +755,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes clouds={() => openFlight('clouds')} localSky={enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    <WorldScenes terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'

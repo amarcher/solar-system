@@ -1,3 +1,4 @@
+import { rockyWorld } from './rockyWorld';
 import { cloudWorld } from './cloudWorld';
 import { galilean, isSkyTurn, skyTargets } from './galileanSky';
 import {nearLander} from './titan';
@@ -62,6 +63,10 @@ export function runFlightAction(pilot: Pilot, action: Exclude<GuideRequest, Expe
     return pilot.shore() ?? 'Requested a shoreline hover. Wait for the scene update.';
   }
   if (action === 'touchdown') {
+    if (place.level === 'orbit' && !place.moon && rockyWorld(place.planet) && pilot.landingTarget?.id === place.planet) {
+      pilot.send('land', pilot.landingTarget);
+      return 'Descending toward the selected terrain.';
+    }
     if (place.level === 'orbit' && !place.moon && cloudWorld(place.planet) && pilot.landingTarget?.id === place.planet) {
       pilot.send('land', pilot.landingTarget);
       return 'Descending to the cloud tops. There is no solid landing surface here.';
@@ -94,6 +99,11 @@ export function runFlightAction(pilot: Pilot, action: Exclude<GuideRequest, Expe
       : 'Restoring the exaggerated eccentric orbits and changing tidal bulges.';
   }
   if (action === 'fly' || action === 'hover') {
+    if (rockyWorld(place.planet) && (place.level === 'sky' ||
+        (action === 'fly' && place.level === 'orbit' && !place.moon && !place.feature))) {
+      pilot.send(action);
+      return action === 'fly' ? 'Requested terrain flight.' : 'Requested hover.';
+    }
     if (action === 'fly' && place.level === 'orbit' && !place.moon && !place.feature && cloudWorld(place.planet)) {
       pilot.send('fly');
       return 'Descending toward the illustrated cloud layer.';

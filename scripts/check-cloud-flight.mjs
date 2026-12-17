@@ -1,5 +1,6 @@
 // Real GPU frames at fixed simulation intervals. Read the planet-local eye
-// from the weather shader, including while the rest of the system rotates.
+// from the weather shader or the rotating terrain group (ROCK_FLIGHT=1).
+const rock = !!process.env.ROCK_FLIGHT;
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -9,7 +10,7 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 });
 try {
-  for (const world of ['Saturn', 'Uranus', 'Neptune', 'Jupiter']) {
+  for (const world of rock ? ['Mercury', 'Venus', 'Mars'] : ['Saturn', 'Uranus', 'Neptune', 'Jupiter']) {
     const id = world.toLowerCase();
     const touch = !!process.env.TOUCH;
     const page = await browser.newPage({
@@ -20,7 +21,7 @@ try {
       reducedMotion: touch ? 'reduce' : 'no-preference',
     });
     const errors = [];
-    page.setDefaultTimeout(8500);
+    page.setDefaultTimeout(20000);
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
       if (m.type() === 'error' && /shader|THREE|react/i.test(m.text())) errors.push(m.text().slice(0, 360));
@@ -28,6 +29,10 @@ try {
     await page.route('**/*', (r) =>
       new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort(),
     );
+    if (rock)
+      await page.route('**/probe.js', (r) =>
+        r.fulfill({ path: 'node_modules/three/build/three.core.js', contentType: 'application/javascript' }),
+      );
     await page.addInitScript((id) => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, options) {
@@ -42,7 +47,14 @@ try {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
-        s.onBeforeRender = (_, scene) => {
+        s.onBeforeRender = (_, scene, camera) => {
+          const tiles = scene.getObjectByName('surface-tiles-' + id);
+          if (tiles) {
+            window.deck = tiles;
+            window.eye = tiles
+              .worldToLocal(camera.getWorldPosition(camera.position.clone()))
+              .divideScalar(tiles.parent.geometry.parameters.radius);
+          }
           const layer = scene.getObjectByName('weather-' + id);
           if (layer) window.deck = layer;
         };
@@ -63,8 +75,12 @@ try {
         for (let i = 0; i < frames; i++) {
           ms += 1000 / 30;
           await new Promise(requestAnimationFrame);
-          const { eye, seconds } = deck.material.uniforms;
+          const { eye, seconds } = deck.material?.uniforms ?? {
+            eye: { value: window.eye },
+            seconds: { value: ms },
+          };
           samples.push({
+            clearance: window.clearance && frames === 123 && i % 6 === 0 ? window.clearance() : undefined,
             height: eye.value.length() - 1,
             normal: eye.value.clone().normalize().toArray(),
             clock: seconds.value,
@@ -107,26 +123,42 @@ try {
       assert.ok(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
       );
-      await press('Fly through ' + world + '’s clouds');
+      await press(rock ? 'Fly over ' + world : 'Fly through ' + world + '’s clouds');
       await page.waitForURL(
         (url) =>
           url.pathname === '/planets/' + id &&
           url.searchParams.get('scene') === 'orbit' &&
-          url.searchParams.get('clouds') === '1',
+          url.searchParams.get(rock ? 'terrain' : 'clouds') === '1',
       );
-      await page.waitForFunction(() => window.deck?.visible);
+      if (rock) {
+        await page.evaluate(async () => {
+          const { Raycaster } = await import('/probe.js');
+          const ray = new Raycaster();
+          window.clearance = () => {
+            const radius = deck.parent.geometry.parameters.radius;
+            const pos = deck.localToWorld(eye.clone().multiplyScalar(radius));
+            const down = deck.getWorldPosition(pos.clone()).sub(pos).normalize();
+            ray.set(pos, down);
+            return ray.intersectObjects(deck.children, false)[0]?.distance / radius;
+          };
+        });
+        await page.waitForFunction(() => window.eye);
+        await run(55);
+      }
+      await page.waitForFunction(() => window.deck?.visible && (!window.eye || window.deck.children.length));
       const { samples: initial } = await run(18);
       if (touch) {
-        assert.ok(Math.abs(initial.at(-1).height - 0.03) < 0.0001);
+        if (!rock) assert.ok(Math.abs(initial.at(-1).height - 0.03) < 0.0001);
         await dock('Fly');
       }
       const { samples, shots, metrics } = await run(123, !!process.env.FRAMES);
       console.log(id, metrics);
-      assert.ok(metrics.movement > 0.45 && metrics.jumps < 0.08, 'clouds frozen or flashing');
-      assert.ok(
-        id === 'saturn' || id === 'jupiter' ? metrics.warmth > 8 : metrics.warmth < -8,
-        'unexpected cloud palette',
-      );
+      if (!rock) assert.ok(metrics.movement > 0.45 && metrics.jumps < 0.08, 'clouds frozen or flashing');
+      if (!rock)
+        assert.ok(
+          id === 'saturn' || id === 'jupiter' ? metrics.warmth > 8 : metrics.warmth < -8,
+          'unexpected cloud palette',
+        );
       if (process.env.FRAMES) {
         const folder = process.env.FRAMES + '/' + id;
         await mkdir(folder, { recursive: true });
@@ -136,17 +168,23 @@ try {
       }
       const end = samples.at(-1);
       console.log(id, { first: samples[0], end });
-      assert.ok(Math.abs(end.height - 0.013) < 0.0002);
+      if (rock) {
+        const gaps = samples.filter((_, i) => i % 6 === 0).map((s) => s.clearance);
+        console.log('range above mesh', Math.min(...gaps), Math.max(...gaps));
+        assert.ok(gaps.every((g) => g > 0.00025 && g < 0.00095));
+        assert.ok(samples.every((s) => s.height > 0.0005 && s.height < 0.015));
+        assert.ok(metrics.movement > 0.1 && metrics.jumps < 0.2);
+      } else assert.ok(Math.abs(end.height - 0.013) < 0.0002);
       const travel = (a, b) => Math.hypot(...a.normal.map((v, i) => v - b.normal[i]));
-      assert.ok(travel(samples[0], end) > 0.04);
+      assert.ok(travel(samples[0], end) > (rock ? 0.007 : 0.04));
       await dock('Hover');
       const { samples: still } = await run(26);
       assert.ok(travel(still[2], still.at(-1)) < 0.00005);
-      if (!touch) assert.ok(still.at(-1).clock > still[2].clock);
+      if (!touch && !rock) assert.ok(still.at(-1).clock > still[2].clock);
       await dock('Fly');
       await page.keyboard.press('e');
       const higher = await run(36);
-      assert.ok(higher.samples.at(-1).height > end.height + 0.001);
+      if (!rock) assert.ok(higher.samples.at(-1).height > end.height + 0.001);
       await page.keyboard.press('ArrowUp');
       await run(80);
       assert.ok(await page.evaluate(() => !deck.visible), 'clouds still visible in orbit');

@@ -1,3 +1,4 @@
+import { rockyWorld } from './rockyWorld';
 import { heights, datedShadow } from './datedLight';
 import { horizons, type DawnLight } from './sunrise';
 import { tycho, east, lunarNorth } from './tycho';
@@ -84,7 +85,7 @@ export function localLight(planet: Planet) {
     }
   }
   function material(layer: 'planet' | 'satellite' | 'cloud' | 'terrain') {
-    const satellite = layer === 'satellite' || layer === 'terrain';
+    const satellite = layer === 'satellite' || (layer === 'terrain' && !rockyWorld(planet.id));
     const mutual = satellite && planet.id === 'jupiter';
     const receiver = mutual ? 'varying vec3 receiverCenter;\n' : '';
     const compile = (shader: Parameters<MeshStandardMaterial['onBeforeCompile']>[0]) => {
@@ -182,6 +183,23 @@ export function localLight(planet: Planet) {
    }
    ${layer === 'planet' ? haze : ''}
    ${layer === 'terrain' ? (planet.id === 'jupiter' ? frost : grain) : ''}
+   ${layer === 'terrain' && rockyWorld(planet.id) ? `
+    vec3 strata=normalize(patchPoint)*4200.;
+    float grit=crystals(strata)+.58*crystals(strata*3.4)+.24*crystals(strata*12.);
+    float textureGain=1.+.48*grit*(1.-smoothstep(.04,.33,length(fwidth(strata))));
+    reflectedLight.directDiffuse*=textureGain;
+    reflectedLight.indirectDiffuse*=textureGain;
+    reflectedLight.directSpecular*=.06;
+   ` : ''}
+   ${layer === 'terrain' && (planet.id === 'venus' || planet.id === 'mars') ? `
+    float path=length(cameraPosition-localPoint)/length(patchPoint);
+    float transmission=exp(-path*${planet.id === 'venus' ? '61.' : '22.'});
+    float daylight=smoothstep(-.19,.22,dot(normalize(localPoint-localParent.xyz),solarDirection));
+    reflectedLight.directDiffuse*=transmission;
+    reflectedLight.directSpecular*=transmission;
+    reflectedLight.indirectDiffuse*=transmission;
+    totalEmissiveRadiance+=(1.-transmission)*(.012+daylight)*${planet.id === 'venus' ? 'vec3(.99,.48,.094)' : 'vec3(.95,.52,.32)'};
+   ` : ''}
    `,
         );
       if (layer === 'terrain' && planet.id === 'jupiter') {
@@ -193,7 +211,7 @@ export function localLight(planet: Planet) {
     };
     return {
       onBeforeCompile: compile,
-      customProgramCacheKey: () => 'pilot-light-' + layer + (planet.id === 'jupiter' ? '-jovian' : ''),
+      customProgramCacheKey: () => 'pilot-light-' + layer + '-' + planet.id,
     };
   }
   return {

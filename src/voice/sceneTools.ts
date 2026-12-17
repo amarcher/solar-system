@@ -1,3 +1,4 @@
+import { rockyWorld } from '../features/pilot/rockyWorld';
 import { cloudWorld } from '../features/pilot/cloudWorld';
 import { ringHint } from '../components/scene/ringShadow';
 import { pullExplanation, type PullPair } from '../features/pilot/pullGuide';
@@ -192,6 +193,8 @@ export function buildSceneContext(state: SceneVoiceState): string {
   if (state.mode !== 'sky' && !state.missionActive && (state.nav.level === 'planet' || state.nav.level === 'moon')) lines.push('Focused view spreads heliocentric positions and orbit paths apart to keep the local moon system readable. Body sizes and local moon offsets stay unchanged. Distances and sizes are illustrative, not one physical scale; do not infer collisions or forces from screen spacing.');
   if (state.canExplore && state.nav.level === 'system' && !state.expedition && !state.atlas)
     lines.push('Offer “show me the scenes” to open the compass gallery and preview or open a choice by number.');
+  if (state.canExplore && !state.expedition && state.nav.level==='planet' && rockyWorld(state.nav.planetId))
+    lines.push('Offer “fly over the terrain” for an illustrated flight. Wait for an explicit request.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && cloudWorld(state.nav.planetId))
     lines.push('Offer “fly through the clouds” for a close atmospheric flight. It is an artist’s impression. Wait for an explicit request.');
   if(state.canExplore && (state.nav.level==='planet'||state.nav.level==='moon'))lines.push('Tap the focused globe again or say “show me nearby scenes” for choices. Tap empty space or move the mouse to reveal controls. Select the world name beside the info icon for facts, the chevron to go back, the compass for local scenes, and the clock in Orrery for time. For the selected world offer “explore this orbit”. It opens the illustrated orbit view. A tap focuses a body and landing is a separate choice.');

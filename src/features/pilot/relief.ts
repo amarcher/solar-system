@@ -1,3 +1,4 @@
+import { rockyWorld, rocks, terrainMeters, type RockyWorld } from './rockyWorld';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Companion } from './galileanSky';
 import { peakDistance, peakGround } from './peak';
@@ -139,7 +140,7 @@ function crater(u: number, v: number, scale: number) {
 function impacts(x: number, y: number) {
   return 0.009 * crater(x, y, 22) + 0.0045 * crater(x, y, 57) + 0.0019 * crater(x, y, 155);
 }
-export type TerrainId = 'moon' | Companion;
+export type TerrainId = 'moon' | Companion | RockyWorld;
 
 // Local illustrations, never registered geography. Work in body-fixed
 // coordinates so that the formations survive recrossing a cube face.
@@ -198,6 +199,28 @@ function jovianGround(p: Vector3, id: 'io' | 'callisto' | 'ganymede', color: Col
 const original = new Color();
 const body = new Vector3();
 function sample(p: Vector3, id: TerrainId, color: Color) {
+  if (rockyWorld(id)) {
+    const q = toBody(p, body);
+    const meters = terrainMeters(id, Math.atan2(-q.z, q.x), Math.asin(MathUtils.clamp(q.y, -1, 1)));
+    // Lift the entire datum above the base globe. Sub-grid relief and colours
+    // are illustrative and fixed to the same body frame as the altimetry.
+    const floor = .002 + (meters - rocks[id].base) / rocks[id].radius;
+    const plain = field(q, 96), bed = field(q, 370), dust = field(q, 1460);
+    const grain = (dust - .5) * .00017 + (bed - .5) * .0004;
+    if (id === 'mercury') {
+      const bowls = q.x*q.x*impacts(q.y,q.z)+q.y*q.y*impacts(q.z,q.x)+q.z*q.z*impacts(q.x,q.y);
+      color.setRGB(.074,.071,.069).multiplyScalar(.42 + plain*.48 + dust*.5 + bowls*190);
+      return floor + grain + bowls*.52;
+    }
+    if (id === 'venus') {
+      const ridge = Math.abs(plain-.48 + (bed-.5)*.32);
+      color.setRGB(.172,.085,.031).multiplyScalar(.24+ridge+bed*.47+dust*.48);
+      return floor + (.32-ridge)*.002 + grain;
+    }
+    const bluff = smooth(plain + .18*(bed-.5), .46, .64);
+    color.setRGB(.34,.112,.049).multiplyScalar(.63 + .55*dust + .36*bed - .48*bluff);
+    return floor + .00082*bluff + grain*.72;
+  }
   if (id !== 'moon' && id !== 'europa') return jovianGround(p, id, color);
   const europa = id === 'europa';
   if (!europa) {
@@ -382,7 +405,7 @@ let ioFineIndices: Uint16BufferAttribute | undefined;
 export function buildTile(tile: Tile, radius: number, id: TerrainId, coarse?: BufferGeometry) {
   const steps = coarse ? fineSegments : segments;
   const { face, u, v, key } = tile;
-  const volcanic = id === 'io';
+  const volcanic = id === 'io' || rockyWorld(id);
   const vertex = (volcanic ? clinker : block).attributes.position;
   const n = steps + 1,
     count = n * n;

@@ -1,3 +1,4 @@
+import { loadTerrain, rockyWorld, terrainReady } from '../pilot/rockyWorld';
 import { turnToSite } from '../pilot/ioHeat';
 import { EuropaSightline } from '../pilot/EuropaSightline';
 import { TitanLandscape, type TitanView } from '../pilot/TitanLandscape';
@@ -17,7 +18,7 @@ import { advanceFlight, orientFlight } from '../pilot/flight';
 import { solarFraming } from './solarFraming';
 import { SolarOrbitGuide } from './SolarOrbitGuide';
 import { canFrameOrbit, orbitContextZoom, wholeOrbitZoom, surfacePitch } from '../pilot/model';
-import { eyeHeight } from '../pilot/relief';
+import { eyeHeight, groundHeight, toSite } from '../pilot/relief';
 import { bindInput } from '../pilot/input';
 import { createPicker, type Destination } from './picking';
 import { useLayoutEffect, useMemo, useRef } from 'react';
@@ -163,7 +164,11 @@ export function VisitRig({
     fromNormal: new Vector3(),
   });
   const titan = useRef<TitanView>({ amount: 0, yaw: 0, pitch: 0, field: 80 });
-  const flight = useRef(Number(visit.view !== 'orbit'));
+  const rock = prototype && rockyWorld(planet.id) ? planet.id : undefined;
+  useLayoutEffect(() => {
+    if (rock && visit.view === 'sky') void loadTerrain(rock);
+  }, [rock, visit.view]);
+  const flight = useRef(Number(visit.view !== 'orbit' && !rock));
   const active = useRef({
     feature: visit.pilot?.place.feature,
     toHotSpot: !!visit.pilot?.place.ioOrigin,
@@ -393,7 +398,10 @@ export function VisitRig({
       stage.moonId = visit.moonId;
       Object.assign(skyAim.current, { yaw: 0, pitch: 0, zoom: 1 });
     }
-    const down = visit.view !== 'orbit' && stage.view === visit.view && stage.moonId === visit.moonId;
+    const terrain = stage.view === 'sky' && rock;
+    const waiting = terrain && !terrainReady(terrain);
+    if (waiting) flight.current = 0;
+    const down = !waiting && visit.view !== 'orbit' && stage.view === visit.view && stage.moonId === visit.moonId;
     const descending = stage.feature === 'tycho';
     const duration = eclipseSite ? 1.1 : stage.toHotSpot ? (down ? 2.55 : 1.8) : descending
       ? down
@@ -469,11 +477,16 @@ export function VisitRig({
       local.copy(rotationRef.current).invert();
       site
         .copy(side)
-        .addScaledVector(axis, 0.12)
+        // Begin on the morning side of slow rotators, with enough daylight
+        // left for a pass even at Explore's accelerated orbital speed.
+        .multiplyScalar(rock && rock !== 'mars' ? -1 : 1)
+        .addScaledVector(axis, rock ? .48 : 0.12)
         .addScaledVector(north, -0.32)
         .normalize()
         .applyQuaternion(local);
-      heading.copy(axis).applyQuaternion(local);
+      heading.copy(axis);
+      if (rock) heading.applyAxisAngle(radial.copy(site).applyQuaternion(rotationRef.current), 1.23);
+      heading.applyQuaternion(local);
     }
     eye.copy(center).addScaledVector(normal, radius).addScaledVector(axis, offset);
     if (crater.current) crater.current.visible = false;
@@ -691,7 +704,11 @@ export function VisitRig({
     }
     // Titan uses a separate metre-scale camera for its local terrain.
     // Keep its orbital handoff in globe units, even on high ridges.
-    const altitude = cruise && moon?.id !== 'titan'
+    // Sample the rendered triangle under the eye in the rotating planet frame.
+    const altitude = terrain && !waiting
+      ? r * (1 + groundHeight(toSite(up.copy(radial).applyQuaternion(local.copy(rotationRef.current).invert()), right), terrain)
+        + (cruise?.height ?? .00078))
+      : cruise && moon?.id !== 'titan'
       ? (landing ? moonVisualRadius(moon.diameter) : r) * (1 + cruise.height)
       : landing && moon
         ? (visit.pilot?.place.ioPass && moon.id === 'io' ? transitRadius : moonVisualRadius)(moon.diameter) *
@@ -702,7 +719,7 @@ export function VisitRig({
     right.normalize();
     // Keep the selected detection in view until the close terrain fills
     // the frame. Use the same path in reverse when leaving the site.
-    const align = descending || stage.toHotSpot ? MathUtils.smootherstep(t, 0, 0.39) : t;
+    const align = terrain || descending || stage.toHotSpot ? MathUtils.smootherstep(t, 0, 0.39) : t;
     rotation.setFromUnitVectors(right, radial).slerp(scratch.identity, 1 - align);
     // Ease through the last few kilometres above the floor instead of
     // spending most of the descent far outside the globe.
@@ -710,7 +727,7 @@ export function VisitRig({
     // resolve the mosaic and the local terrain before lifting our gaze.
     const approachRange = stage.toHotSpot
       ? altitude + (range - altitude) * (Math.exp(-7 * t) - Math.exp(-7)) / (1 - Math.exp(-7))
-      : descending
+      : terrain || descending
       ? altitude + (range - altitude) * (1 - t) ** 5
       : range * Math.pow(altitude / range, t);
     camera.position.copy(focus).addScaledVector(right.applyQuaternion(rotation), approachRange);
@@ -742,7 +759,7 @@ export function VisitRig({
       rotation,
       stage.toHotSpot ? MathUtils.smoothstep(t, 0.38, 0.94) : descending ? MathUtils.smoothstep(t, 0.57, 0.89) : landing ? MathUtils.smoothstep(t, 0.36, 1) : t,
     );
-    camera.near = landing ? mix(0.001, 0.00004, MathUtils.smoothstep(t, 0.72, 1)) : 0.001;
+    camera.near = landing || terrain ? mix(0.001, 0.00004, MathUtils.smoothstep(t, 0.72, 1)) : 0.001;
     const optical = visit.view === 'orbit' ? framing.current : 1;
     const surfaceZoom =
       !pose || pose.eclipse || visit.view === 'orbit' ? skyAim.current.zoom : framing.current;
@@ -986,7 +1003,7 @@ export function VisitRig({
       (distance * 0.056) / au,
       approach,
     );
-    sun.current.visible = !dawn && (system || reveal.current > 0.01 || t > 0.01);
+    sun.current.visible = !(terrain === 'venus' && t > .8) && !dawn && (system || reveal.current > 0.01 || t > 0.01);
     sun.current.position.copy(center).addScaledVector(axis, distance);
     // Parallel light reaches every moon along the same axis. At this
     // compressed range a planet-centered disk would drift off that ray

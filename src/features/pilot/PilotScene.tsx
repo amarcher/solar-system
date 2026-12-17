@@ -1,4 +1,4 @@
-import { cloudWorld } from './cloudWorld';
+import { planetFlight, rockyWorld, rocks } from './rockyWorld';
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
 import { source as grainSource } from '../curiosity/mars';
 import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
@@ -137,7 +137,7 @@ function initial(): Entry {
       moon: moon?.id,
     },
     aim:
-      fly && (moon ? (galilean(moon.id) || moon.id === 'moon' || moon.id === 'titan') : cloudWorld(planet))
+      fly && (moon ? (galilean(moon.id) || moon.id === 'moon' || moon.id === 'titan') : planetFlight(planet))
         ? { ...neutral(), cruise: launch(moon?.id ?? planet, mare) }
         : transit && !moon && !query.has('system')
           ? { yaw: 1.04, pitch: -0.13, zoom: 0.54 }
@@ -280,7 +280,7 @@ function Flight({ host, saved }: FlightProps) {
     switch (host.start) {
       case 'orbit': {
         const orbit = orbitAt(location.pathname)!;
-        if (!orbit.moon && cloudWorld(orbit.planet) && new URLSearchParams(location.search).get('clouds') === '1')
+        if (!orbit.moon && planetFlight(orbit.planet) && new URLSearchParams(location.search).get(rockyWorld(orbit.planet) ? 'terrain' : 'clouds') === '1')
           return { step: 0, place: { ...orbit, level: 'sky' },
             aim: reduced ? neutral() : { ...neutral(), cruise: launch(orbit.planet) } };
         return {step:0, place: saved ? {...orbit,level:'surface'} : orbit,aim:saved?.aim ?? neutral()};
@@ -865,7 +865,7 @@ function Flight({ host, saved }: FlightProps) {
       case 'slower':
       case 'higher':
       case 'lower': {
-        if (intent === 'fly' && place.level === 'orbit' && !place.moon && !place.feature && cloudWorld(place.planet)) {
+        if (intent === 'fly' && place.level === 'orbit' && !place.moon && !place.feature && planetFlight(place.planet)) {
           move(travel(place, landingTarget, true), { ...neutral(), cruise: launch(place.planet) });
           break;
         }
@@ -1967,7 +1967,7 @@ function Flight({ host, saved }: FlightProps) {
     canReturnToSite: entry.fromSite,
     reportHorizon: watchSky ? (band: string) => setReading({ place, band }) : undefined,
     landingTarget: place.level === 'orbit' &&
-      (place.moon ? landingTarget.site : cloudWorld(place.planet) && !place.feature)
+      (place.moon ? landingTarget.site : planetFlight(place.planet) && !place.feature)
       ? landingTarget : undefined,
     landingPreview: !readingSite && (panel === 'focus' || panel === 'voice') && place.level === 'orbit' && place.moon ? landingTarget.site : undefined,
     place,
@@ -2319,6 +2319,13 @@ function Flight({ host, saved }: FlightProps) {
                 {profile && <TideProfile id={profile} clock={clock} circular={circular} />}
                 <Notes>
                 {profile && <summary className="pilot-sources">Model &amp; sources</summary>}
+                {place.level === 'sky' && rockyWorld(world) && (
+                  <small className="pilot-note">
+                    Artist’s impression · Regional elevation from{' '}
+                    <a href={rocks[world].url} target="_blank" rel="noreferrer">{rocks[world].source}</a>
+                    {' '}when available. Close terrain, colours and sky are illustrated.
+                  </small>
+                )}
                 {place.ioOrigin && <small className="pilot-note">
                   Started at {place.ioOrigin.name} · {place.ioOrigin.code}. Juno measured infrared emission here.
                   Local terrain and lava are an artist’s impression.

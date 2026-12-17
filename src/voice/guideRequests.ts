@@ -1,3 +1,4 @@
+import { rockyWorld } from '../features/pilot/rockyWorld';
 import { cloudWorld } from '../features/pilot/cloudWorld';
 import { mutualPullRequest } from '../features/pilot/pullGuide';
 import { isSkyTurn, type SkyTurn } from '../features/pilot/galileanSky';
@@ -21,6 +22,12 @@ function globeCommand(message: string) {
     .replace(/\s+/g, ' ').trim().replace(/^(?:hey )?stella /, '')
     .replace(/^(?:please )?(?:can|could|will|would) (?:you|we|i) /, '')
     .replace(/^please /, '').replace(/ please$/, '');
+}
+
+export function terrainRequest(message: string, world?: string) {
+  if (!rockyWorld(world)) return;
+  const request = /^(?:fly|take) (?:(?:me|us) )?over (?:the (?:surface|terrain)(?: of (mercury|venus|mars))?|(mercury|venus|mars))$/.exec(globeCommand(message));
+  if (request && (!request[1] || request[1] === world) && (!request[2] || request[2] === world)) return 'fly';
 }
 
 export function cloudRequest(message: string, world?: string) {
