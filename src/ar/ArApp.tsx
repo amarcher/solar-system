@@ -138,7 +138,10 @@ export default function ArApp() {
     if (!openedAsApp || supported !== true || !drawing || launched.current || launchUnderWay()) return;
     launched.current = true;
     note('asking for the session after the first frame');
-    store.enterAR().catch((reason: unknown) => console.warn('[ar] could not start on launch; the button is still there:', reason));
+    store.enterAR().catch((reason: unknown) => {
+      note(`session refused after the first frame: ${String(reason)}`);
+      console.warn('[ar] could not start on launch; the button is still there:', reason);
+    });
   }, [supported, drawing]);
 
   // An installed app's page may never be shown on a screen, and the canvas only sets itself up when it
