@@ -41,6 +41,12 @@ const CURSOR_METERS = 0.03;
 const TAP_RADIUS_METERS = 0.045;
 /** Tracking needs a moment after a session starts before the head pose is trustworthy. */
 const SETTLE_FRAMES = 20;
+/**
+ * An app opened from the headset's library starts its session while the headset
+ * is still finding the viewer. Placing waits for a tracked head, but only this
+ * many frames (about five seconds), in case a headset never reports one.
+ */
+const TRACKING_PATIENCE_FRAMES = 360;
 /** Nearest and farthest distance drawn, in metres. Far planets seen from a small one are over 150 m away. */
 const CLIP_RANGE_METERS = [0.05, 500];
 /** The dark sky that hides the room while visiting a body, in metres. */
@@ -283,6 +289,8 @@ const createFlight = () => ({
   grabView: createView(),
   placed: false,
   frames: 0,
+  /** Frames spent waiting for the headset to find the viewer. */
+  waited: 0,
   /** Where the Sun rests in the room view, in metres. */
   home: new Vector3(),
   /** The middle of the row of buttons, in metres, where it is heading, and which way the row runs. */
@@ -362,6 +370,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     const flight = flightRef.current;
     flight.placed = false;
     flight.frames = 0;
+    flight.waited = 0;
     if (system.current) system.current.visible = false;
   }, [session]);
 
@@ -396,11 +405,19 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
   };
 
   // Runs after the planets have moved this frame and before the panels are laid out.
-  useFrame(({ gl, camera: viewer }, delta) => {
+  useFrame(({ gl, camera: viewer }, delta, frame: XRFrame | undefined) => {
     const flight = flightRef.current;
     if (!origin.current || !system.current) return;
     if (!flight.placed) {
-      if (session && (!gl.xr.isPresenting || ++flight.frames < SETTLE_FRAMES)) return;
+      if (session) {
+        if (!gl.xr.isPresenting) return;
+        const space = gl.xr.getReferenceSpace();
+        const pose = space ? frame?.getViewerPose(space) : null;
+        const tracked = pose != null && !pose.emulatedPosition && session.visibilityState !== 'hidden';
+        // Until the head is tracked its position is a guess, and the system would be left wherever that guess pointed.
+        if (!tracked && ++flight.waited < TRACKING_PATIENCE_FRAMES) { flight.frames = 0; return; }
+        if (++flight.frames < SETTLE_FRAMES) return;
+      }
       anchorInFront(viewer.position, heading(), session ? ROOM_PLACEMENT : PREVIEW_PLACEMENT, flight.home);
       flight.bar.copy(anchorInFront(viewer.position, heading(), BAR, flight.barTarget));
       flight.targetId = 'sun';
