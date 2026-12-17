@@ -82,3 +82,12 @@
   outline: 3px solid #fff;
   outline-offset: 3px;
 }
+
+.ar-page__log {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

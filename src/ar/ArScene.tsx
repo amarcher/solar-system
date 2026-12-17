@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { XROrigin, useXR } from '@react-three/xr';
+import { note } from './launch';
 import type { SceneStatus } from './sceneStatus';
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Quaternion, Vector3,
@@ -381,6 +382,7 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
   useEffect(() => {
     const status = statusRef.current;
     status.mounted = true;
+    note('scene loaded');
     return () => { status.mounted = false; };
   }, [statusRef]);
 
@@ -440,6 +442,7 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
       flight.elapsed = FLIGHT_SECONDS;
       flight.placed = true;
       statusRef.current.placed = true;
+      note(session ? 'solar system placed in the room' : 'solar system placed on the page');
       system.current.visible = true;
     }
 
