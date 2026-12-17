@@ -36,12 +36,14 @@ export function cloudRequest(message: string, world?: string) {
   if (request && (!request[1] || request[1] === world) && (!request[2] || request[2] === world)) return 'fly';
 }
 
-export type EarthRequest = 'earth-night' | 'earth-day';
+export type EarthRequest = 'earth-site' | 'earth-night' | 'earth-day';
 
 export function earthRequest(message: string, focused: boolean): EarthRequest | undefined {
   const command = globeCommand(message);
   if (!focused && !/\bearth\b/.test(command)) return;
   const view = command.replace(/^(?:show(?: me| us)?|see|switch (?:back )?to|look at|take (?:me|us) (?:back )?to|go (?:back )?to) /, '');
+  if (focused && /^(?:the )?(?:night )?sky (?:from|at|above|over) (?:here|there|that spot|the pin|the marked spot)$/.test(view))
+    return 'earth-site';
   if (/^(?:earth (?:at night|after dark|by night)|(?:earth's |the )?(?:night ?side|dark side|city lights|night lights)(?: (?:of|on) earth)?)$/.test(view))
     return 'earth-night';
   if (/^(?:earth (?:by day|in daylight)|(?:earth's |the )?(?:day ?side|sunlit side)(?: of earth)?)$/.test(view))
@@ -235,7 +237,7 @@ export function createTurnGuard() {
     holding() { return intercepted === 'stay'; },
     duplicate(name: string) {
       if (!intercepted) return false;
-      if (intercepted === 'earth-night' || intercepted === 'earth-day') return true;
+      if (intercepted === 'earth-site' || intercepted === 'earth-night' || intercepted === 'earth-day') return true;
       if (intercepted === 'titan-infrared' || intercepted === 'titan-haze') return true;
       if (intercepted === 'nearby' || intercepted === 'discover') return true;
       if (intercepted === 'stay') return name !== 'get_astronomy_news';

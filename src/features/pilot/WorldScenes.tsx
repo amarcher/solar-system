@@ -1,3 +1,5 @@
+import { formatObserver } from '../../astronomy/earthSite';
+import type { ObserverLocation } from '../../astronomy/types';
 import { rockyWorld } from './rockyWorld';
 import { cloudWorld } from './cloudWorld';
 import { SceneShortcuts } from '../../components/ui/SceneShortcuts';
@@ -15,7 +17,7 @@ export function WorldScenes({
   facts,
   news,
   open,
-  localSky,
+  site, tap, clearSite, localSky,
   terrain,
   clouds,
   earthView,
@@ -34,6 +36,9 @@ export function WorldScenes({
   news: (topic: string) => void;
   world: { id: string; name: string };
   open: (id: Expedition | 'orbit') => void;
+  site: ObserverLocation | null;
+  tap: {x: number; y: number} | null;
+  clearSite: () => void;
   localSky: () => void;
   terrain: () => void;
   clouds: () => void;
@@ -91,9 +96,11 @@ export function WorldScenes({
       </button>
       <SceneShortcuts choices={choices.slice(0,3).map(id => ({id, title: titles[id]}))} launch={launch} />
       <dialog
-        onClose={preview.stop}
+        onClose={() => { preview.stop(); clearSite(); }}
         ref={dialog}
         className="world-scenes"
+        data-pin-south={tap && tap.y > window.innerHeight/2 ? '' : undefined}
+        data-pin-east={tap && tap.x > window.innerWidth/2 ? '' : undefined}
         aria-label={world.name + ' scenes'}
         {...preview.navigation}
         onClick={(e) => {
@@ -145,7 +152,7 @@ export function WorldScenes({
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                   <path d="m12 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM2 21q10-4 20 0" />
                 </svg>
-                Local sky
+                {site ? <span>Sky here<small className="world-scenes__coords">{formatObserver(site)}</small></span> : 'Local sky'}
               </button>
             )}
             <button

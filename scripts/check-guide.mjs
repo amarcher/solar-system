@@ -69,6 +69,27 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.EARTH_SITE) {
+    await p.goto('/planets/earth?shot=day');
+    await p.getByRole('button', {name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    await p.waitForTimeout(2200);
+    await p.mouse.click(565,317);
+    const coords=await p.locator('.world-scenes__coords').innerText();
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    await say('Would the sky look different from there?');
+    await p.waitForTimeout(250);
+    assert.ok(await p.locator('dialog.world-scenes').isVisible());
+    await say('Show me the sky from there');
+    await p.getByRole('button',{name:coords}).waitFor();
+    await say('Go back');
+    await p.evaluate(()=>session.clientTools.go_back({}));
+    await p.waitForURL('**/planets/earth?shot=day');
+    assert.deepEqual(errors,[]);
+    console.log('Scripted Stella visited the marked site and returned to Earth.');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.LOCAL_SKY) {
     await p.goto('/planets/earth');
     await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();

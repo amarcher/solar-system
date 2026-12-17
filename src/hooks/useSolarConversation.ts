@@ -248,7 +248,7 @@ function buildContextForNav(nav: NavigationState, detailsVisible: boolean): stri
   }
 }
 
-export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality, currentNav, currentTides = null, currentMode, currentObserver, displayTime, currentRate, onNavigatePlanet, onNavigateMoon, onNavigateSun, onTrackMission, onGoBack, onPeelSunLayer, onSwitchMode, onSetDate, onSetRate, onUnavailable, onSessionRefused }: ConversationCallbacks) {
+export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthSite, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality, currentNav, currentTides = null, currentMode, currentObserver, displayTime, currentRate, onNavigatePlanet, onNavigateMoon, onNavigateSun, onTrackMission, onGoBack, onPeelSunLayer, onSwitchMode, onSetDate, onSetRate, onUnavailable, onSessionRefused }: ConversationCallbacks) {
   const agentId = import.meta.env.VITE_ELEVENLABS_AGENT_ID as string | undefined;
 
   // Live Conversation instance from @elevenlabs/client. We hold this in
@@ -274,11 +274,11 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
   const latestNavRef = useRef<NavigationState>(currentNav);
   const tidesRef = useRef(currentTides);
   const sceneRef = useRef<SceneVoiceState>({ ...scene, nav: currentNav, mode: currentMode, tides: !!currentTides });
-  const sceneHandlersRef = useRef({ onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality });
+  const sceneHandlersRef = useRef({ onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthSite, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality });
   useEffect(() => {
     sceneRef.current = { ...scene, nav: currentNav, mode: currentMode, tides: !!currentTides };
-    sceneHandlersRef.current = { onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality };
-  }, [scene, currentNav, currentMode, currentTides, onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality]);
+    sceneHandlersRef.current = { onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthSite, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality };
+  }, [scene, currentNav, currentMode, currentTides, onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthSite, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality]);
   const hadTidesContext = useRef(false);
 
   // Refs to navigation handlers so client tools always invoke the LATEST

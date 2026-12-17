@@ -1,10 +1,11 @@
+import { formatObserver } from '../../astronomy/earthSite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { DEFAULT_OBSERVER } from '../../astronomy/types';
 import './ObserverPicker.css';
 
 export function ObserverPicker() {
-  const { observer, setObserver } = useAstronomy();
+  const { observer, setObserver, visitingSite } = useAstronomy();
   const [expanded, setExpanded] = useState(false);
 
   const request = useRef(0);
@@ -36,12 +37,6 @@ export function ObserverPicker() {
     );
   }, [setObserver]);
 
-  const formatCoord = (lat: number, lng: number) => {
-    const latDir = lat >= 0 ? 'N' : 'S';
-    const lngDir = lng >= 0 ? 'E' : 'W';
-    return `${Math.abs(lat).toFixed(1)}${latDir}, ${Math.abs(lng).toFixed(1)}${lngDir}`;
-  };
-
   return (
     <div className="observer-picker">
       <button
@@ -54,7 +49,7 @@ export function ObserverPicker() {
           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
           <circle cx="12" cy="10" r="3" />
         </svg>
-        <span className="observer-picker__coords">{observer === DEFAULT_OBSERVER ? 'Greenwich · Change' : formatCoord(observer.latitude, observer.longitude)}</span>
+        <span className="observer-picker__coords">{observer === DEFAULT_OBSERVER ? 'Greenwich · Change' : formatObserver(observer)}</span>
       </button>
 
       {expanded && (
@@ -88,6 +83,9 @@ export function ObserverPicker() {
           >
             Use my location
           </button>
+          {visitingSite && <button className="observer-picker__geo-btn" type="button" onClick={() => history.back()}>
+            Back to globe
+          </button>}
           {message && <small role="status">{message}</small>}
         </div>
       )}

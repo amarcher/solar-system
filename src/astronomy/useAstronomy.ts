@@ -22,6 +22,8 @@ export interface AstronomyContextValue {
 
   // ── Observer ──
   observer: ObserverLocation;
+  visitingSite: boolean;
+  setSite: (loc: ObserverLocation | null) => void;
   setObserver: (loc: ObserverLocation) => void;
 
   // ── Engine state ──

@@ -12,7 +12,13 @@ const INITIAL_SIM_TIME_MS = benchmarkEnabled ? Date.parse(BENCHMARK_DATE) : Date
 export function AstronomyProvider({ children, initialExplore=false, suspended = false }: { children: ReactNode; initialExplore?: boolean; suspended?: boolean }) {
   const [mode, setModeRaw] = useState<ViewMode>(() => initialExplore || readVisit(globalThis.location?.search ?? '') ? 'artistic' : 'orrery');
   const [engineReady, setEngineReady] = useState(AstronomyService.isReady);
-  const [observer, setObserver] = useState<ObserverLocation>(DEFAULT_OBSERVER);
+  const [home, setHome] = useState<ObserverLocation>(DEFAULT_OBSERVER);
+  const [site, setSite] = useState<ObserverLocation | null>(null);
+  // A globe visit must never overwrite the user's chosen location.
+  const setObserver = useCallback((location: ObserverLocation) => {
+    setSite(null);
+    setHome(location);
+  }, []);
 
   // Time state: ref for per-frame reads, useState for 1Hz UI updates.
   const timeRef = useRef<number>(INITIAL_SIM_TIME_MS);
@@ -125,7 +131,9 @@ export function AstronomyProvider({ children, initialExplore=false, suspended = 
         saveClock,
         setDate,
         setRate,
-        observer,
+        observer: site ?? home,
+        visitingSite: site !== null,
+        setSite,
         setObserver,
         engineReady,
       }}

@@ -1,3 +1,4 @@
+import { EarthSiteContext, type EarthPicker } from './earthSiteContext';
 import {VoyagerLayer} from '../../features/voyager/VoyagerLayer';
 import { BennuLayer } from '../../features/bennu/BennuLayer';
 import { SystemLabels } from './SystemLabels';
@@ -100,6 +101,7 @@ interface SolarSystemSceneProps {
   deviceHeadingRef?: React.RefObject<number | null>;
   devicePitchRef?: React.RefObject<number | null>;
   /** Sky mode: turn the view toward this point. */
+  earthPicker?: EarthPicker;
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
   skyLook?: SkyLookRequest | null;
   orreryMission?: Mission;
@@ -148,7 +150,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, skyTrip, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -217,6 +219,7 @@ function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, vis
         {!visit?.settings.pilot?.aim.eclipse && <QualityMonitor />}
         {benchmarkEnabled && <SceneBenchmark key={`${mode}:${JSON.stringify(nav)}:${benchmarkRun}`} scenario={`${mode}:${JSON.stringify(nav)}`} onReport={setBenchmarkReport} />}
         {/* Planets and rings shade each other analytically without shadow maps. */}
+        <EarthSiteContext.Provider value={earthPicker}>
         <SystemLabels orbitGuide={orbitGuide} parent={moonChart} overview={overviewLighting && !visit && !moonFrame && mode!=='sky'} explore={mode === 'artistic'} planets={planets} enabled={showLabels && !visit && !moonFrame && mode !== 'sky' && (!isZoomedIn || !!moonChart)}>
         <group>
         {!visit && !moonFrame && mode !== 'sky' && (
@@ -310,6 +313,7 @@ function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, vis
 
         </group>
         </SystemLabels>
+        </EarthSiteContext.Provider>
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
 

@@ -1,3 +1,6 @@
+import { EarthSitePin } from './EarthSitePin';
+import { EarthSiteContext } from './earthSiteContext';
+import { earthSite } from '../../astronomy/earthSite';
 import { MoonTerrain } from '../../features/pilot/MoonTerrain';
 import { RockySky } from '../../features/pilot/RockySky';
 import { rockyWorld } from '../../features/pilot/rockyWorld';
@@ -63,9 +66,16 @@ export function PlanetMesh({ stormGuide, skyFrame, lighting, rotationRef, backgr
     sizing.indicate(planet.id, e.pointerType === 'touch' ? 700 : 900);
   } : undefined;
   const leave = () => sizing?.leave(planet.id);
+  const sitePicker = useContext(EarthSiteContext);
+  const picker = planet.id === 'earth' && showMoons ? sitePicker : undefined;
+  const pressed = useRef<ReturnType<typeof earthSite> | null>(null);
   const pick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    if (e.delta < 7) onClick?.();
+    const site = pressed.current;
+    pressed.current = null;
+    if (e.delta >= 7) return;
+    if (picker && site) picker.select(site, e.clientX, e.clientY);
+    else onClick?.();
   };
   const display = useRef<Group>(null);
   const padding = useRef<Mesh>(null);
@@ -259,9 +269,13 @@ export function PlanetMesh({ stormGuide, skyFrame, lighting, rotationRef, backgr
           onPointerOut={sizing ? leave : undefined}
           userData={{destination:{kind:'planet',id:planet.id,name:planet.name}}}
           onClick={pick}
-          onPointerDown={indicate}
+          onPointerDown={picker ? e => {
+            pressed.current = e.uv && e.button === 0 ? earthSite(e.uv) : null;
+            indicate?.(e);
+          } : indicate}
           onPointerMove={indicate}
         >
+          {picker?.site && <EarthSitePin site={picker.site} radius={planet.visualRadius} />}
           <sphereGeometry args={[planet.visualRadius, segments, segments]} />
           <meshStandardMaterial
             key={(closeEarth?.surface ?? material)?.customProgramCacheKey() ?? 'standard'}

@@ -1,20 +1,37 @@
-import { useCallback, useEffect, useRef } from 'react';
+import type { ObserverLocation } from '../astronomy/types';
+import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import type { NavigationState } from '../types/celestialBody';
 import { navToPath, pathToNav } from '../utils/routes';
 
 export type SkyTrip = React.RefObject<{ id: string; started?: boolean; retreat?: () => boolean } | null>;
 
-// History carries only the body id. Keep the observing site in the live
-// astronomy context so returning never puts coordinates in a shared URL.
+// Keep observer coordinates out of browser history and shared URLs.
 export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationState) => void) {
-  const { mode, setMode, timeRef, setDate } = useAstronomy();
+  const { mode, setMode, timeRef, setDate, setSite, visitingSite } = useAstronomy();
+  // Only opaque visit numbers enter browser history. The locations stay
+  // in this tab and the home observer is restored after leaving the trip.
+  const sites = useRef(new Map<number, ObserverLocation>());
+  const pendingSite = useRef<number | null>(null);
+  function visitSite(site: ObserverLocation) {
+    history.replaceState({ ...history.state, globeMode: mode }, '');
+    // A reload discards the table. Avoid reusing a key held by an older
+    // entry if the visitor marks a different place after reloading.
+    const key = crypto.getRandomValues(new Uint32Array(1))[0] + 1;
+    sites.current.set(key, site);
+    pendingSite.current = key;
+    setSite(site);
+  }
+
   const trip: SkyTrip = useRef(null);
   const pending = useRef<string | null>(null);
   const launch = (target: NavigationState) => {
     const path = navToPath(target);
     if (mode !== 'sky' || path === location.pathname) return;
-    history.replaceState({ ...history.state, localSky: path }, '');
+    const origin = { ...history.state, localSky: path };
+    // Choosing geolocation or editing the observer cancels the pin.
+    if (!visitingSite) delete origin.skySite;
+    history.replaceState(origin, '');
     pending.current = path;
     trip.current = target.level === 'planet' ? { id: target.planetId } : null;
     // Carry the sky clock through launch, including its speed. A normal
@@ -26,28 +43,43 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
 
   // useNavigation has created the destination entry by this point.
   useEffect(() => {
+    if (pendingSite.current && mode === 'sky') {
+      history.replaceState({ ...history.state, skySite: pendingSite.current }, '');
+      pendingSite.current = null;
+    }
     if (pending.current && pending.current === location.pathname) {
       history.replaceState({ ...history.state, fromLocalSky: pending.current }, '');
       pending.current = null;
     }
-  }, [nav]);
+    if (mode !== 'sky' && !(mode === 'orrery' && history.state?.fromLocalSky === location.pathname))
+      setSite(null);
+  }, [nav, mode, setSite]);
 
+  // Navigation and the observer can both change during popstate. Keep
+  // this listener attached until every handler has seen the same entry.
+  const restore = useEffectEvent((event: PopStateEvent) => {
+    const destination = event.state?.fromLocalSky ? pathToNav(location.pathname) : null;
+    trip.current = destination?.level === 'planet' ? { id: destination.planetId } : null;
+    const site = sites.current.get(event.state?.skySite);
+    if (site) setSite(site);
+    if (site || event.state?.localSky) setMode('sky');
+    else if (mode === 'sky' && event.state?.globeMode === 'artistic') setMode('artistic');
+    else if (event.state?.fromLocalSky || (mode === 'sky' && location.pathname !== '/')) setMode('orrery');
+  });
   useEffect(() => {
-    const restore = (event: PopStateEvent) => {
-      const destination = event.state?.fromLocalSky ? pathToNav(location.pathname) : null;
-      trip.current = destination?.level === 'planet' ? { id: destination.planetId } : null;
-      if (event.state?.localSky) setMode('sky');
-      else if (event.state?.fromLocalSky || (mode === 'sky' && location.pathname !== '/')) setMode('orrery');
-    };
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
-  }, [mode, setMode]);
+  }, []);
 
   const returnToSky = useCallback(() => {
+    if (mode === 'sky' && visitingSite && history.state?.skySite) {
+      history.back();
+      return true;
+    }
     if (mode !== 'orrery' || history.state?.fromLocalSky !== location.pathname) return false;
     if (!trip.current?.retreat?.()) history.back();
     return true;
-  }, [mode]);
+  }, [mode, visitingSite]);
 
-  return { launch, returnToSky, trip };
+  return { launch, returnToSky, trip, visitSite };
 }

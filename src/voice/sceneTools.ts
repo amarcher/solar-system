@@ -45,6 +45,7 @@ export interface SceneVoiceState {
 }
 export interface SceneToolHandlers {
   onWorldScenes?: () => string;
+  onEarthSite?: () => boolean;
   onEarthView?: (side: 'night' | 'day') => void;
   onTitanSpectrum?: (band: 'infrared' | 'haze') => void;
   onNews?:(topic?:string, period?:import('./newsTopic').PublicationWindow, headlines?:boolean)=>Promise<string>;
@@ -72,6 +73,11 @@ export function createSceneTools(read: () => SceneVoiceState, handlers: () => Sc
           if (open) return open();
         }
         return 'Focus a planet or moon in Explore or Orrery first.';
+      }
+      if (scene === 'earth-site') {
+        return handlers().onEarthSite?.()
+          ? 'Opening Sky from the marked point on Earth. Wait for the local horizon update.'
+          : 'Ask the visitor to tap a place on the focused Earth first.';
       }
       if (scene === 'earth-night' || scene === 'earth-day') {
         const state = read();
@@ -193,6 +199,8 @@ export function buildSceneContext(state: SceneVoiceState): string {
   if (state.mode !== 'sky' && !state.missionActive && (state.nav.level === 'planet' || state.nav.level === 'moon')) lines.push('Focused view spreads heliocentric positions and orbit paths apart to keep the local moon system readable. Body sizes and local moon offsets stay unchanged. Distances and sizes are illustrative, not one physical scale; do not infer collisions or forces from screen spacing.');
   if (state.canExplore && state.nav.level === 'system' && !state.expedition && !state.atlas)
     lines.push('Offer “show me the scenes” to open the compass gallery and preview or open a choice by number.');
+  if (state.canExplore && !state.expedition && state.nav.level==='planet' && state.nav.planetId==='earth')
+    lines.push('Tap a spot on Earth to mark it, then say “show me the sky from there” or choose Sky here. The compass opens Local sky for the usual observer.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && rockyWorld(state.nav.planetId))
     lines.push('Offer “fly over the terrain” for an illustrated flight. Wait for an explicit request.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && cloudWorld(state.nav.planetId))

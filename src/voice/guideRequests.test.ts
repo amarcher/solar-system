@@ -232,3 +232,13 @@ it('requires a focused giant and a deliberate request to fly through clouds', ()
   expect(cloudRequest('Do not fly through the clouds', 'jupiter')).toBeUndefined();
   expect(cloudRequest('What would it look like to fly through the clouds?', 'saturn')).toBeUndefined();
 });
+
+it('only interprets a direct marked-sky command on focused Earth',()=>{
+  expect(earthRequest('Stella, show me the sky from there.',true)).toBe('earth-site');
+  expect(earthRequest('Can we see the night sky from that spot?',true)).toBe('earth-site');
+  expect(earthRequest('What would we see in the sky from there?',true)).toBeUndefined();
+  expect(earthRequest('Show me the sky from there',false)).toBeUndefined();
+  const turn=createTurnGuard();
+  turn.begin('earth-site');
+  expect(turn.duplicate('switch_view_mode')).toBe(true);
+});

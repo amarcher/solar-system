@@ -246,6 +246,19 @@
 .world-peek img:first-child { border-radius: 13px 4px 4px 13px; }
 .world-peek img:last-child { border-radius: 4px 13px 13px 4px; }
 .world-peek img:only-child { border-radius: 13px; }
+/* Keep the mark clear of the open picker on large, zoomed globes. */
+@media (min-height: 700px) {
+  .world-scenes[data-pin-south] { inset: max(16px, env(safe-area-inset-top)) 0 auto; }
+}
+@media (max-height: 540px) and (min-width: 600px) {
+  .world-scenes[data-pin-east] { inset: 0 auto 0 max(10px, env(safe-area-inset-left)); }
+}
+.world-scenes__coords {
+  display: block;
+  font-size: 11px;
+  color: #c4d4ed;
+  font-variant-numeric: tabular-nums;
+}
 .world-scenes header .world-scenes__sky {
   color: #ffdc96;
   font: 500 14px 'Space Grotesk', sans-serif;
