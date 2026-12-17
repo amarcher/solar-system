@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, DataTexture, LinearFilter, RepeatWrapping, Vector3, type Group } from 'three';
-import { bearings, loadSkyCoast, skyCoast } from '../../astronomy/skyCoast';
+import { earthNightMap } from '../../data/textureManifest';
+import { usePlanetTexture, useTexturePath } from '../../utils/textures';
+import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
+import { skyBand, bearings, loadSkyCoast, skyCoast } from '../../astronomy/skyCoast';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { celestialVertex } from './celestialShaders';
 
@@ -30,7 +33,10 @@ const fragment = `
     vec3 d=normalize(vDirection);
     vec2 compass=d.xz/max(.0001,length(d.xz));
     float angle=atan(d.x,-d.z);
-    vec4 coast=texture2D(shores,vec2(angle/6.2831853+.5/${bearings}.,.5));
+    float bearing=angle/6.2831853+.5/${bearings}.;
+    vec4 coast=texture2D(shores,vec2(bearing,.25));
+    vec4 region=texture2D(shores,vec2(bearing,.75));
+    float city=smoothstep(.012,.65,region.a)*(1.-smoothstep(.015,.68,day));
     vec2 terrain=compass*5.+offset;
     float h=d.y;
     float aa=max(.0005,fwidth(h));
@@ -43,9 +49,13 @@ const fragment = `
     float glare=pow(max(0.,dot(d,sun)),48.);
     vec3 air=veil+vec3(1.,.62,.24)*(.33*glow*band+glare*.46*day);
     float opacity=min(.94,band*(.52+.32*day+.24*glow)+.31*glare*day);
+    // Broad skyglow follows the same azimuth as the lights below it.
+    vec3 amber=vec3(1.,.49,.19);
+    air+=amber*(.075*city*exp(-max(0.,h)*9.));
     vec2 water=d.xz/max(.017,-h);
     vec2 q=water*vec2(7.,21.);
     float footprint=length(fwidth(q));
+    float lampSize=max(340.*fwidth(h),326.*length(fwidth(compass)));
     if(h>aa){
       gl_FragColor=vec4(air,opacity);
       #include <colorspace_fragment>
@@ -80,9 +90,14 @@ const fragment = `
     float midMask=smoothstep(.08,.64,max(coast.g,coast.r))*(1.-smoothstep(midLine-aa,midLine+aa,h));
     float nearMask=smoothstep(.26,.85,coast.r)*(1.-smoothstep(nearLine-aa,nearLine+aa,h));
     vec3 shade=mix(vec3(.003,.007,.016),vec3(.059,.115,.128),day);
-    float slopeNoise=ridge(terrain*4.+vec2(6.,-9.)*h);
+    vec3 pigment=pow(region.rgb,vec3(1.75));
+    shade=mix(shade,pigment*vec3(.82,.91,1.)+vec3(.014,.022,.034),
+              .86*day*smoothstep(.02,.16,region.g));
+    // Compress detail toward the skyline and stretch it across contours.
+    vec2 plain=compass*(2.2/(.09-h))+offset;
+    float slopeNoise=ridge(terrain*1.3+plain*.72);
     float sunward=dot(compass,sun.xz);
-    float fold=noise(terrain*24.+vec2(h*49.,h*22.)+slopeNoise*3.);
+    float fold=ridge(plain*3.6+terrain*7.+slopeNoise*2.);
     float patchLight=.52+.68*slopeNoise+.19*fold-.15*sunward;
     shade*=patchLight;
     vec3 hill=mix(shade,veil,.33+.085*smoothstep(-.18,0.,h));
@@ -91,8 +106,27 @@ const fragment = `
     land=mix(land,shade*(.65+.53*smoothstep(nearLine-.11,nearLine,h)),nearMask);
     land=mix(land,veil,.21*exp(14.*h)*max(farMask,midMask));
     // Limit the foreground to the mapped side of a coast.
-    float foot=onLand*(1.-smoothstep(-.42,-.19,h));
-    land=mix(land,shade*.43,foot);
+    float foot=onLand*(1.-smoothstep(-.48,-.24,h));
+    land=mix(land,shade*(.42+.35*fold),foot);
+    // Stationary clusters in the valleys. The map informs density, never
+    // individual buildings. Wrap the longitude seam at an integer cell.
+    float town=city*midMask*(1.-nearMask)*smoothstep(-.11,-.04,h);
+    float arc=angle*(2048./6.2831853);
+    float row=(h+.012*noise(terrain*2.))*340.;
+    vec2 cell=vec2(arc,row);
+    vec2 id=floor(cell);
+    id.x=mod(id.x,2048.);
+    float seed=hash(id);
+    vec2 delta=fract(cell)-.5+.45*(vec2(seed,hash(id+6.))-.5);
+    float district=noise(terrain*3.5+vec2(2.,4.)*row*.08);
+    float density=smoothstep(.32,.85,district+.15*city);
+    float road=exp(-abs(row+15.+8.*noise(terrain*1.6)) * 1.7);
+    float lamp=smoothstep(.75,.98,seed+.25*road)*exp(-dot(delta,delta)*10.);
+    // Below pixel scale, trade individual lights for their area average.
+    lamp=mix(lamp,.052+.08*road,smoothstep(.43,1.1,lampSize));
+    lamp*=.04+density*density+road;
+    vec3 lamps=mix(amber,vec3(.81,.86,1.),smoothstep(.77,.96,hash(id+12.)));
+    land+=town*(lamps*lamp*.82+amber*(.002+.022*density*density+.095*road));
     float ground=1.-smoothstep(-aa,aa,h);
     gl_FragColor=vec4(mix(air,land,ground),mix(opacity,1.,ground));
     #include <colorspace_fragment>
@@ -107,6 +141,10 @@ export function EarthHorizon({
   sun: RefObject<Group | null>;
 }) {
   const { observer } = useAstronomy();
+  const { settings } = useGraphicsQuality();
+  const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const surface = usePlanetTexture('earth', { maxWidth: settings.bodyWidth });
+  const lights = useTexturePath(!save && settings.bodyWidth >= 2048 ? earthNightMap.variants[0].path : '');
   const [index, setIndex] = useState<Awaited<ReturnType<typeof loadSkyCoast>>>();
   useEffect(() => {
     let current = true;
@@ -123,9 +161,9 @@ export function EarthHorizon({
   }, []);
   const texture = useMemo(() => {
     // Inland fallback during loading and when offline.
-    const data = new Uint8Array(bearings * 4).fill(255);
-    for (let i = 3; i < data.length; i += 4) data[i] = 161;
-    const map = new DataTexture(data, bearings, 1);
+    const data = new Uint8Array(bearings * 8).fill(255, 0, bearings * 4);
+    for (let i = 3; i < bearings * 4; i += 4) data[i] = 161;
+    const map = new DataTexture(data, bearings, 2);
     map.wrapS = RepeatWrapping;
     map.minFilter = map.magFilter = LinearFilter;
     map.needsUpdate = true;
@@ -147,9 +185,14 @@ export function EarthHorizon({
   useEffect(() => {
     if (!index || !material.current) return;
     const map: DataTexture = material.current.uniforms.shores.value;
-    map.image.data!.set(skyCoast(index, observer));
+    map.image.data!.set(
+      skyCoast(index, observer, {
+        surface: skyBand(surface?.image, observer.latitude),
+        lights: skyBand(lights?.image, observer.latitude),
+      }),
+    );
     map.needsUpdate = true;
-  }, [index, observer]);
+  }, [index, observer, surface, lights]);
   useFrame(() => {
     if (!material.current || !sun.current) return;
     const u = material.current.uniforms;

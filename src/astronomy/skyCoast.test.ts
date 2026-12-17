@@ -37,3 +37,29 @@ it('distinguishes the Himalaya from the Great Plains and the open ocean', () => 
   expect(roughness(38.8, -98)).toBeLessThan(0.35);
   expect(roughness(0, -150)).toBe(0);
 });
+
+it('preserves the terrain strip and samples land colors and city glow by bearing', () => {
+  const place = { latitude: 37.76, longitude: -122.51, elevation: 0 };
+  const strip = skyCoast(index, place, {
+    surface: () => new Uint8ClampedArray([160, 110, 58]),
+    lights: () => new Uint8ClampedArray([255, 255, 255]),
+  });
+  expect(strip.slice(0, bearings * 4)).toEqual(skyCoast(index, place));
+  const east = bearings * 5;
+  const west = bearings * 7;
+  expect([...strip.slice(east, east + 3)]).toEqual([160, 110, 58]);
+  expect(strip[east + 3]).toBeGreaterThan(100);
+  expect([...strip.slice(west, west + 4)]).toEqual([0, 0, 0, 0]);
+});
+
+it('keeps unlit areas dark and rejects blue pixels on narrow coastlines', () => {
+  const strip = skyCoast(
+    index,
+    { latitude: 40.73, longitude: -73.95, elevation: 0 },
+    {
+      surface: () => new Uint8ClampedArray([5, 35, 135]),
+      lights: () => new Uint8ClampedArray([7, 7, 7]),
+    },
+  );
+  expect(strip.slice(bearings * 4).every((value) => value === 0)).toBe(true);
+});

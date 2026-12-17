@@ -8,9 +8,19 @@ export function EarthCredit() {
         NASA Earth Observatory, Black Marble 2016
       </a>
       . The lights combine Suomi NPP satellite observations from different nights. Color, brightness and
-      twilight are illustrated. The date controls the lighting in Orrery. Clouds and city lights use fixed maps.
-      Sky’s telescope illustrates Jupiter and Saturn with fixed cloud maps, enhanced moon dots and enlarged Saturn rings. Modeled moon shadows and replay times are approximate.
-      The simulation calculates the tilt of Saturn’s rings and the positions of Jupiter’s four largest moons.
+      twilight are illustrated. The date controls the lighting in Orrery. Clouds and city lights use fixed
+      maps. Local Sky uses Natural Earth shorelines and NOAA ETOPO relief. Regional colors adapt the{' '}
+      <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">
+        Solar System Scope day map
+      </a>{' '}
+      (
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+        CC BY 4.0
+      </a>
+      ). Black Marble guides the glow of populated areas when available. Individual lights and hills are
+      artistic impressions. Sky’s telescope illustrates Jupiter and Saturn with fixed cloud maps, enhanced
+      moon dots and enlarged Saturn rings. Modeled moon shadows and replay times are approximate. The
+      simulation calculates the tilt of Saturn’s rings and the positions of Jupiter’s four largest moons.
       Flights from Sky use an artist’s view of the horizon from your site, with compressed distances and time.
     </>
   );

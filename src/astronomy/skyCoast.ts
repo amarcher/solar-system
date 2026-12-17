@@ -55,15 +55,53 @@ const rings = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 32, 40, 50].map((km)
   cos: Math.cos(km / 6371),
 }));
 
-export function skyCoast({ land, roughness }: Index, { latitude, longitude }: ObserverLocation) {
+// Only read the latitude band within range of the outermost ring.
+// No site-specific requests, global canvas copies or permanent pixel cache.
+export function skyBand(image: unknown, latitude: number) {
+  if (!(image instanceof HTMLImageElement) || !image.naturalWidth) return;
+  const { naturalWidth: width, naturalHeight: height } = image;
+  const top = Math.max(0, Math.floor(((89.5 - latitude) * height) / 180));
+  const bottom = Math.min(height, Math.ceil(((90.5 - latitude) * height) / 180));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = bottom - top;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  try {
+    ctx.drawImage(image, 0, -top);
+    const pixels = ctx.getImageData(0, 0, width, canvas.height).data;
+    return (lat: number, lon: number) => {
+      const x = (Math.floor(((lon + 180) * width) / 360) + width) % width;
+      const y = Math.min(height - 1, Math.floor(((90 - lat) * height) / 180)) - top;
+      const i = 4 * (y * width + x);
+      return pixels.subarray(i, i + 3);
+    };
+  } catch {
+    // A CDN can allow texture display but restrict canvas readback.
+    return;
+  }
+}
+
+type Band = ReturnType<typeof skyBand>;
+export function skyCoast(
+  { land, roughness }: Index,
+  { latitude, longitude }: ObserverLocation,
+  maps?: { surface: Band; lights: Band },
+) {
   const sin = Math.sin(latitude * rad),
     cos = Math.cos(latitude * rad);
-  const values = new Uint8Array(bearings * 4);
+  const stride = bearings * 4;
+  const values = new Uint8Array(stride * (maps ? 2 : 1));
   const onLand = land(latitude, longitude);
   for (let i = 0; i < bearings; i++) {
     const a = (i * 2 * Math.PI) / bearings;
     const north = Math.cos(a),
       east = Math.sin(a);
+    let red = 0,
+      green = 0,
+      blue = 0,
+      samples = 0,
+      radiance = 0;
     let near = 0,
       middle = 0,
       far = 0,
@@ -74,9 +112,24 @@ export function skyCoast({ land, roughness }: Index, { latitude, longitude }: Ob
       const lon = longitude + Math.atan2(east * ring.sin, cos * ring.cos - sin * ring.sin * north) / rad;
       if (!land(lat, lon)) continue;
       relief += roughness(lat, lon);
+      // Reject blue ocean pixels straddling a narrow strip of coast.
+      const rgb = maps?.surface?.(lat, lon);
+      if (rgb && rgb[2] < rgb[1] + 12) {
+        red += rgb[0];
+        green += rgb[1];
+        blue += rgb[2];
+        samples++;
+      }
+      // Exclude the cell underfoot from most of the directional signal.
+      const light = maps?.lights?.(lat, lon);
+      if (light && j >= 6) radiance += Math.max(0, light[0] - 8) / 247;
       if (j < 4) near++;
       else if (j < 10) middle++;
       else far++;
+    }
+    if (maps) {
+      const color = samples ? [red / samples, green / samples, blue / samples] : [0, 0, 0];
+      values.set([...color, Math.round((255 * radiance) / 10)], stride + 4 * i);
     }
     values.set(
       [
@@ -93,7 +146,7 @@ export function skyCoast({ land, roughness }: Index, { latitude, longitude }: Ob
   for (let i = 0; i < values.length; i++) {
     let sum = 0;
     for (let j = -6; j <= 6; j++)
-      sum += (7 - Math.abs(j)) * values[(i + 4 * j + values.length) % values.length];
+      sum += (7 - Math.abs(j)) * values[(i >= stride ? stride : 0) + ((i + 4 * j + stride) % stride)];
     strip[i] = Math.round(sum / 49);
   }
   return strip;

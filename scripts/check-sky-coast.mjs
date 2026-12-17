@@ -52,6 +52,7 @@ try {
           const a = (bearing * Math.PI) / 180;
           eye.lookAt(Math.sin(a), 0.047, -Math.cos(a));
           eye.updateMatrixWorld();
+          window.renderedBearing = bearing;
         };
       });
     });
@@ -75,7 +76,7 @@ try {
       await page.locator('.observer-picker__toggle').click();
     }
     async function sample(bearing, name) {
-      if (process.env.SHOTS) {
+      if (process.env.SHOTS && !process.env.FAST) {
         await page.mouse.move(50, 360);
         await page.locator('.app[data-sky-idle]').waitFor();
         await page.locator('.time-controls').waitFor({ state: 'hidden' });
@@ -103,7 +104,15 @@ try {
         };
       }, bearing);
       console.log(name, result);
-      if (process.env.SHOTS) await page.screenshot({ path: '/tmp/coast-' + name + '.jpg', quality: 95 });
+      if (process.env.FAST) {
+        const data = await page.evaluate(() =>
+          document.querySelector('[data-solar-canvas] canvas').toDataURL(),
+        );
+        await (
+          await import('node:fs/promises')
+        ).writeFile('/tmp/site-' + name + '.png', Buffer.from(data.split(',')[1], 'base64'));
+      } else if (process.env.SHOTS)
+        await page.screenshot({ path: '/tmp/coast-' + name + '.jpg', quality: 95 });
       return result;
     }
     await locate(37.76, -122.51);
@@ -115,6 +124,43 @@ try {
       const ocean = await sample(270, 'ocean');
       await locate(38.8, -98);
       const night = await sample(270, 'night');
+      await locate(40.73, -73.95);
+      const urban = await sample(270, 'urban');
+      assert.ok(urban.day === 0 && urban.detail > night.detail * 2);
+      const pan = await page.evaluate(async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 480;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const source = document.querySelector('[data-solar-canvas] canvas');
+        const frames = [];
+        for (let i = 0; i <= 48; i++) {
+          window.bearing = 270 + Math.min(i, 48 - i) * 0.12;
+          for (let j = 0; window.renderedBearing !== bearing; j++) {
+            if (j > 15) throw Error('Camera did not reach the requested bearing');
+            await new Promise(requestAnimationFrame);
+          }
+          ctx.drawImage(source, -240, -330, 960, 600);
+          frames.push(ctx.getImageData(0, 0, 480, 180).data);
+        }
+        const diff = (a, b, y, height) => {
+          let changes = 0;
+          for (let k = y * 480 * 4; k < (y + height) * 480 * 4; k += 4) changes += Math.abs(a[k] - b[k]) > 30;
+          return changes / (height * 480);
+        };
+        return {
+          movement: diff(frames[1], frames[25], 0, 70),
+          foreground: diff(frames[1], frames[25], 85, 90),
+          repeat: Math.max(...frames.slice(0, 24).map((frame, i) => diff(frame, frames[48 - i], 0, 70))),
+        };
+      });
+      console.log('City pan', pan);
+      assert.ok(pan.movement > 0.015 && pan.foreground < 0.001 && pan.repeat < 0.001);
+      await locate(-24, 132);
+      const sand = await sample(90, 'desert');
+      await locate(-75, 123);
+      const ice = await sample(90, 'ice');
+      assert.ok(ice.day === 1 && sand.day === 1 && ice.brightness > sand.brightness + 25);
       assert.ok(west.brightness > east.brightness + 4);
       assert.ok(ocean.detail > 0.3);
       assert.ok(night.day < 0.01 && night.brightness < east.brightness);
