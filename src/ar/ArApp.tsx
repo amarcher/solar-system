@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import { ACESFilmicToneMapping } from 'three';
 import { ArScene } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
+import { launchUnderWay, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
 import { allowMicrophone, useArStella, type ArControls } from './useArStella';
 import './ArApp.css';
@@ -27,6 +28,8 @@ const ray = { minDistance: 0, cursorModel: false, rayModel: { maxLength: 1 } } a
 
 const store = createXRStore({
   offerSession: false,
+  // The launch code answers the headset's own offer of a session, once, for mixed reality only.
+  enterGrantedSession: false,
   // Passthrough already shows the viewer's real hands.
   hand: { model: false, grabPointer: false, touchPointer: false, teleportPointer: false, rayPointer: ray },
   controller: { grabPointer: false, teleportPointer: false, rayPointer: ray },
@@ -41,13 +44,6 @@ const store = createXRStore({
 
 const inSession = () => store.getState().session != null;
 
-/**
- * True when the page was opened as the installed headset app rather than in
- * the browser. The store's app shell provides a purchases service the browser
- * lacks, which is the test Meta recommends; the app's start address is a second sign.
- */
-const openedAsApp = 'getDigitalGoodsService' in window || new URLSearchParams(window.location.search).get('launch') === 'app';
-
 /** Reports the first drawn frame, by which time the headset session can be started from code. */
 function FirstFrame({ onFirstFrame }: { onFirstFrame: () => void }) {
   const done = useRef(false);
@@ -56,6 +52,22 @@ function FirstFrame({ onFirstFrame }: { onFirstFrame: () => void }) {
     done.current = true;
     onFirstFrame();
   });
+  return null;
+}
+
+/** Gives the session an installed app asked for on load to the renderer, once there is a renderer to give it to. */
+function LaunchSession() {
+  const gl = useThree((state) => state.gl);
+  useEffect(() => {
+    note('scene canvas ready');
+    return takeLaunchSession((session) => {
+      // After this component's siblings have connected to the renderer, so they hear the session start.
+      setTimeout(() => {
+        if (gl.xr.isPresenting) return;
+        gl.xr.setSession(session).then(() => note('session handed to the scene'), (reason: unknown) => note(`could not hand over the session: ${String(reason)}`));
+      }, 0);
+    });
+  }, [gl]);
   return null;
 }
 
@@ -104,10 +116,36 @@ export default function ArApp() {
   const launched = useRef(false);
   const [drawing, setDrawing] = useState(false);
   useEffect(() => {
-    if (!openedAsApp || supported !== true || !drawing || launched.current) return;
+    if (!openedAsApp || supported !== true || !drawing || launched.current || launchUnderWay()) return;
     launched.current = true;
+    note('asking for the session after the first frame');
     store.enterAR().catch((reason: unknown) => console.warn('[ar] could not start on launch; the button is still there:', reason));
   }, [supported, drawing]);
+
+  // An installed app's page may never be shown on a screen, and the canvas only sets itself up when it
+  // is measured, which a page that is not shown never is. A resize event makes it measure itself.
+  useEffect(() => {
+    if (!openedAsApp) return;
+    let nudges = 0;
+    const timer = setInterval(() => {
+      window.dispatchEvent(new Event('resize'));
+      if (++nudges >= 40 || inSession()) clearInterval(timer);
+    }, 250);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => { if (active) note('session running in the scene'); }, [active]);
+
+  if (showingLaunchLog) {
+    return (
+      <div className="ar-page">
+        <main className="ar-page__panel">
+          <h1 className="ar-page__title">Last app launch</h1>
+          <pre className="ar-page__log">{readLaunchLog()}</pre>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="ar-page">
@@ -117,7 +155,8 @@ export default function ArApp() {
         onCreated={({ gl }) => gl.domElement.setAttribute('aria-hidden', 'true')}
       >
         <XR store={store}>
-          {openedAsApp && !drawing && <FirstFrame onFirstFrame={() => setDrawing(true)} />}
+          {openedAsApp && <LaunchSession />}
+          {openedAsApp && !drawing && <FirstFrame onFirstFrame={() => { note('first frame drawn'); setDrawing(true); }} />}
           {/* The scene's pictures take a moment to load; the session need not wait for them. */}
           <SceneFailure statusRef={status}>
             <Suspense fallback={null}>
