@@ -68,12 +68,14 @@ try {
     await page.clock.setFixedTime(new Date('2026-12-17T05:30:00Z'));
     // Software rendering can take longer than the idle timer to compile
     // the next scene. Wake the dock by moving or tapping on empty space.
-    const wake = async () => {
-      if (!process.env.SOFTWARE_RENDERING) return;
-      if (touch) {
-        if (await page.locator('.overview[data-idle]').count()) await page.touchscreen.tap(30, height / 2);
-      } else await page.mouse.move(30, height / 2);
-    };
+    if (process.env.SOFTWARE_RENDERING) {
+      // Idle can start during any slow GPU upload. Respond to the
+      // actual hidden state at action time, including on browser Back.
+      await page.addLocatorHandler(page.locator('.overview[data-idle]'), async () => {
+        if (touch) await page.touchscreen.tap(30, height / 2);
+        else await page.mouse.move(30, height / 2);
+      });
+    }
     const press = (b) => (touch ? b.tap() : b.click());
     const button = (name) => page.getByRole('button', { name });
     const shot = async (tag) => {
@@ -83,7 +85,6 @@ try {
     try {
       await page.goto('/planets/earth?shot=day', { waitUntil: 'networkidle' });
       const scene = button('Explore scenes at Earth');
-      await wake();
       await scene.waitFor();
       await page.waitForFunction(() => !!window.globe);
       await page.waitForTimeout(touch ? 400 : 2900);
@@ -114,49 +115,50 @@ try {
       );
       await press(sky);
       const site = button(coordinates);
-      await wake();
-      await site.waitFor();
+      const verifySite = async () => {
+        const pin = page.locator('.overview[data-sky] .observer-picker__toggle');
+        await pin.waitFor({ state: 'attached' });
+        const label = await pin.getAttribute('aria-label');
+        assert.ok(label.includes(coordinates), 'Site changed to ' + label);
+        await site.click({ trial: true });
+      };
+      await verifySite();
       assert.equal(new URL(page.url()).search, '');
       const entry = await page.evaluate(() => history.state);
       assert.ok(entry.skySite && !('latitude' in entry) && !('longitude' in entry));
       await page.waitForTimeout(500);
       await shot('sky');
-      await wake();
       await press(button('Find in sky'));
       const candidate = button(/^Find (Jupiter|Venus|Mars|Mercury|Uranus|Neptune|Saturn),/).first();
       const name = (await candidate.getAttribute('aria-label')).split(',')[0].slice(5);
       await press(candidate);
       const fly = button('Fly to ' + name + ' in the Orrery');
-      await wake();
       await press(fly);
       await page.waitForURL('**/planets/' + name.toLowerCase());
       await page.waitForTimeout(touch ? 150 : 2150);
-      await wake();
       if (touch) {
         await press(button('Explore scenes at ' + name));
         const menu = page.locator('.world-scenes[open]');
         assert.ok(await menu.evaluate((d) => d.scrollWidth <= d.clientWidth), 'return icon overflow');
         await press(button('Return to my sky'));
       } else await press(button('Go back'));
-      await wake();
-      await site.waitFor();
+      await verifySite();
       await press(site);
       await press(button('Back to globe'));
-      await wake();
       await scene.waitFor();
       await page.goForward();
-      await wake();
-      await site.waitFor();
+      await verifySite();
       await page.goBack();
-      await wake();
       await scene.waitFor();
       await press(scene);
       await press(button('Local sky'));
-      await button(/Greenwich/).waitFor();
+      await button(/Greenwich/).click({ trial: true });
       assert.deepEqual(errors, []);
     } catch (e) {
       console.log(
         await page.evaluate(() => ({
+          observer: document.querySelector('.observer-picker__toggle')?.getAttribute('aria-label'),
+          marker: history.state?.skySite,
           frames: window.framesSeen,
           globe: !!window.globe,
           press: !!window.atPress,
