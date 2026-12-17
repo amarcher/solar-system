@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import { halfPass, nextIoShadow, nextLunarPass, shadowRate } from '../astronomy/skyShadow';
 import type { ObserverLocation } from '../astronomy/types';
@@ -21,19 +21,59 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
     useAstronomy();
   const reduced = useReducedMotion();
   const [pass, setPass] = useState<Pass | null>(null);
+  const [surface, setSurface] = useState(false);
+  const centerMs = pass?.kind === 'lunar' ? +pass.center : undefined;
+  const halfMs = pass?.half;
+  const lunar = useMemo(
+    () => (centerMs && halfMs ? { start: centerMs - halfMs, end: centerMs + halfMs } : undefined),
+    [centerMs, halfMs],
+  );
+  // Same-document entry only. The original site, running clock and restore
+  // callback stay in this tab while the surface loads.
+  const onHistory = useEffectEvent(() => {
+    const visiting = !!lunar && history.state?.tychoPass === centerMs;
+    if (surface && !visiting && lunar) aim(new Date(timeRef.current), 'moon');
+    setSurface(visiting);
+  });
+  useEffect(() => {
+    const pop = () => onHistory();
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, []);
+  function visitTycho() {
+    if (!lunar || surface) return;
+    history.pushState({ ...history.state, tychoPass: centerMs }, '');
+    setSurface(true);
+  }
 
   useEffect(() => {
     if (!pass) return;
     const end = +pass.center + pass.half;
     let frame: number;
     const tick = () => {
+      // A seek within the crater replay updates the same pass.
+      if (
+        surface &&
+        lunar &&
+        dateRevision !== pass.revision &&
+        mode === 'sky' &&
+        timeRef.current >= lunar.start &&
+        timeRef.current <= lunar.end
+      ) {
+        setPass({ ...pass, revision: dateRevision, playing: rate === shadowRate });
+        return;
+      }
       // Changes to the site or clock take precedence over the replay.
       if (mode !== 'sky' || dateRevision !== pass.revision || observer !== pass.site) {
         if (pass.playing && rate === shadowRate) setRate(0);
+        setSurface(false);
         setPass(null);
         return;
       }
-      if (!pass.playing) return;
+      if (!pass.playing) {
+        if (rate === shadowRate) setPass({ ...pass, playing: true });
+        return;
+      }
       if (rate !== shadowRate) {
         setPass({ ...pass, playing: false });
         return;
@@ -48,7 +88,7 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [pass, mode, rate, dateRevision, timeRef, setDate, setRate, observer]);
+  }, [pass, surface, lunar, mode, rate, dateRevision, timeRef, setDate, setRate, observer]);
 
   function command(action: ShadowCommand): ShadowResult {
     if (action === 'restore') {
@@ -88,7 +128,7 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
           (reduced ? 'Paused at' : 'Playing at 600× through') +
           ' a total lunar eclipse as seen from the selected Earth site. Peak near ' +
           center.toISOString() +
-          '. Earth blocks direct sunlight. The copper color illustrates sunlight bent through the atmosphere. Actual brightness varies. Stay in Sky. Offer “restore my sky”.',
+          '. Earth blocks direct sunlight. The copper color illustrates sunlight bent through the atmosphere. Actual brightness varies. Offer “show me this eclipse from Tycho” for the other side or “restore my sky” to leave.',
       };
     return {
       ok: true,
@@ -99,5 +139,5 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
         '. Earth telescope view. The small dark spot on Jupiter is the modeled shadow. Io itself can be elsewhere in the field. Timings and shading are approximate. Offer “restore my sky”.',
     };
   }
-  return { active: !!pass, kind: pass?.kind, command };
+  return { active: !!pass, kind: pass?.kind, command, visitTycho, surface: surface ? lunar : undefined };
 }

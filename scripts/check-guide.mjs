@@ -125,6 +125,14 @@ try {
       await button('Fly to Moon in the Orrery').waitFor();
       const duplicate=await p.evaluate(()=>session.clientTools.explore_scene({scene:'eclipse'}));
       assert.match(duplicate,/already handled/);
+      await check('Show me this eclipse from Tycho', /same eclipse on the crater floor/);
+      const range=p.getByRole('slider',{name:'Eclipse time'});
+      await range.waitFor({timeout:20000});
+      assert.match(await range.getAttribute('aria-valuetext'),/2029-12-20/);
+      await p.waitForFunction(()=>updates.some(u=>u.includes('2029-12-20 lunar eclipse replay')));
+      await check('Back to Earth', /original Earth site/);
+      await sky.waitFor();
+      await button('Fly to Moon in the Orrery').waitFor();
       await check('Restore my sky',/Restored the previous Sky time/);
       await button('Time controls').click();
       assert.match(await p.locator('.time-controls__display').innerText(),/13:00 UTC/);

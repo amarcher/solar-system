@@ -8,7 +8,9 @@ import { eclipseBearing, eclipseFragment, eclipseField, lenses } from '../pilot/
 import { tychoSky } from '../pilot/tychoSky';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { loadedEngine } from '../../astronomy/AstronomyService';
-import { usePlanetTexture } from '../../utils/textures';
+import { earthNightMap } from '../../data/textureManifest';
+import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
+import { usePlanetTexture, useTexturePath } from '../../utils/textures';
 import type { DawnLight } from '../pilot/sunrise';
 import { morningSun, advanceSunrise } from '../pilot/sunrise';
 import { tycho } from '../pilot/tycho';
@@ -132,8 +134,15 @@ export function VisitRig({
   const sun = useRef<Group>(null);
   const dawnDisc = useRef<Mesh>(null);
   const eclipseDisc = useRef<Mesh>(null);
+  const { settings } = useGraphicsQuality();
+  const saving = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
+  const night = useTexturePath(visit.pilot?.aim.dated && !saving && settings.bodyWidth >= 2048
+    ? earthNightMap.variants[0].path : '');
   const eclipseUniforms = useMemo(
     () => ({
+      earthFromDisc: { value: new Matrix4() },
+      nightMap: { value: null },
+      earthTan: { value: 0 },
       sunCenter: { value: new Vector2() },
       sunRadius: { value: 0 },
       sunlight: { value: 1 },
@@ -972,6 +981,11 @@ export function VisitRig({
           uniforms.sunCenter.value.set(up.x, up.y).divideScalar(-up.z * radius);
           uniforms.sunRadius.value = Math.tan(sky.sun.radius) / radius;
           uniforms.sunlight.value = sky.sunlight;
+          uniforms.nightMap.value = night;
+          uniforms.earthTan.value = radius;
+          uniforms.earthFromDisc.value.makeRotationFromQuaternion(
+            rotation.copy(globe.quaternion).invert().multiply(mask.quaternion),
+          );
         }
       } else if (clock) {
         angle = advanceSunrise(clock, visit.paused ? 0 : Math.min(0.25, dt));

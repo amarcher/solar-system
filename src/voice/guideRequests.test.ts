@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { returnSkyRequest, cloudRequest, createTurnGuard, earthRequest, guideRequest, keepView, nearbyRequest, titanRequest } from './guideRequests';
+import { eclipseSideRequest, returnSkyRequest, cloudRequest, createTurnGuard, earthRequest, guideRequest, keepView, nearbyRequest, titanRequest } from './guideRequests';
 it.each([
   ['Show me the eclipse from the Moon', 'eclipse'],
   ['Can we watch a lunar eclipse from Tycho crater?', 'eclipse'],
@@ -248,4 +248,12 @@ it('returns to the observing site only on a deliberate request', () => {
     expect(returnSkyRequest(phrase)).toBe(true);
   for (const phrase of ['Go back', 'How do I get back to my sky?', 'Do not take me home', 'Fly to Earth'])
     expect(returnSkyRequest(phrase)).toBe(false);
+});
+
+it('switches eclipse sides on request without claiming ordinary lunar navigation', () => {
+  for(const request of ['Show me this eclipse from Tycho','Can we see it from the Moon?', 'Take us to Tycho crater'])
+    expect(eclipseSideRequest(request,'tycho')).toBe(true);
+  for(const request of ['Fly to the Moon','Go back','Show me a lunar eclipse','Do not go to Tycho'])
+    expect(eclipseSideRequest(request,'tycho')).toBe(false);
+  expect(eclipseSideRequest('Back to Earth','earth')).toBe(true);
 });

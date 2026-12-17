@@ -65,7 +65,9 @@ export function eclipseBearing(aim: Aim, sun: { azimuth: number; altitude: numbe
 export const eclipseFragment = `
 varying vec2 tex;
 uniform vec2 sunCenter;
-uniform float sunRadius, sunlight;
+uniform float sunRadius, sunlight, earthTan;
+uniform mat4 earthFromDisc;
+uniform sampler2D nightMap;
 void main() {
   vec2 p=(tex-.5)*12.;
   float r=length(p), d=length(p-sunCenter);
@@ -87,5 +89,18 @@ void main() {
   // A faint backlit limb leads into the bright ring during ingress.
   ring += vec3(.35,.20,.095)*line*sunlight*max(0.,alignment)*.42;
   float fade=1.-smoothstep(4.,5.9,r);
-  gl_FragColor=vec4(sun*outside+ring,fade);
+  // Intersect a ray through the tangent plane with the near hemisphere.
+  // The Earth-fixed frame follows sidereal rotation. Keep derivatives
+  // continuous at the map seam so city lights don't streak across it.
+  vec3 ray=normalize(vec3(p*earthTan,-1.));
+  vec3 nearest=vec3(p,dot(p,p)*earthTan)*sqrt(1.+earthTan*earthTan)*ray.z*ray.z;
+  vec3 normal=normalize(nearest-ray*sqrt(max(0.,1.-dot(nearest,nearest))));
+  vec3 n=(earthFromDisc*vec4(normal,0.)).xyz;
+  vec2 uv=vec2(.5+atan(-n.z,n.x)*.159154943,.5+asin(clamp(n.y,-1.,1.))*.318309886);
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  dx.x-=floor(dx.x+.5);
+  dy.x-=floor(dy.x+.5);
+  float lights=textureGrad(nightMap,uv,dx,dy).r;
+  vec3 night=vec3(1.,.47,.17)*pow(lights,.62)*(1.-smoothstep(.88,1.,r))*(.025+.82*strength*(1.-sunlight));
+  gl_FragColor=vec4(sun*outside+ring+night,fade);
 }`;

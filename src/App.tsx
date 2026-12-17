@@ -46,7 +46,7 @@ import { useAstronomy } from './astronomy/useAstronomy';
 import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
-import { returnSkyRequest } from './voice/guideRequests';
+import { returnSkyRequest, eclipseSideRequest } from './voice/guideRequests';
 import { guideSky, lightReading } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
 import { isSatellite, skyDirection } from './astronomy/telescope';
@@ -452,8 +452,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else setLab(null);
   }
 
-  const [expedition,setExpedition]=useState<Expedition|'link'|'orbit'|null>(readExpedition() ?? (prototype ? 'link' : null));
-  const [flight,setFlight]=useState<FlightSettings|null>(null);
+  const [normalExpedition,setExpedition]=useState<Expedition|'link'|'orbit'|null>(readExpedition() ?? (prototype ? 'link' : null));
+  const expedition = shadow.surface ? 'eclipse' : normalExpedition;
+  const [published,setFlight]=useState<FlightSettings|null>(null);
+  const flight = published?.skyDate && !shadow.surface ? null : published;
   const exitFlight=useCallback(()=>{
     if(readExpedition()){
       const url=new URL(location.href);
@@ -481,9 +483,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setFlight(null);
   },[]);
   const backFromFlight=useCallback(()=>{
-    if(history.state?.fromExplorer && readExpedition()) history.back();
+    if(shadow.surface || (history.state?.fromExplorer && readExpedition())) history.back();
     else exitFlight();
-  },[exitFlight]);
+  },[exitFlight, shadow.surface]);
   useEffect(()=>{
     const restore=()=>{
       if (prototype && !readExpedition() && expedition === 'link') return;
@@ -702,14 +704,24 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return runFlightAction(flight.pilot, action);
     },
     scene: {
-      skyAction: mode === 'sky' && !news.reader && !news.atlas && !flight && !opal.brief && !dragonfly.brief
-        ? message => guideSky(message, new Date(timeRef.current), observer, skyTarget, {
+      skyAction: shadow.surface ? message => {
+        if (!eclipseSideRequest(message, 'earth')) return;
+        backFromFlight();
+        return 'Returning to the same eclipse from the original Earth site. Keep the current clock.';
+      } : mode === 'sky' && !news.reader && !news.atlas && !flight && !opal.brief && !dragonfly.brief
+        ? message => {
+          if (shadow.kind === 'lunar' && eclipseSideRequest(message,'tycho')) {
+            shadow.visitTycho();
+            return 'Opening the same eclipse on the crater floor at Tycho. Wait for the surface view. The clock is shared.';
+          }
+          return guideSky(message, new Date(timeRef.current), observer, skyTarget, {
             lens: lens => {
               if (deviceOrientation.active) deviceOrientation.stop();
               setSkyLook(previous => ({ lens, key: (previous?.key ?? 0) + 1 }));
             },
             shadow: shadow.command, find: findInSky, launch: launchFromSky, dusk: jumpToDusk, clear: () => setSkyTarget(null),
-          }) : returnToObserver && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !tides.state && !quasiOpen
+          });
+        } : returnToObserver && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !tides.state && !quasiOpen
             ? message => {
                 if (!returnSkyRequest(message) || !returnToObserver()) return;
                 sceneChoices.current?.close();
@@ -848,12 +860,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     // eslint-disable-next-line react-hooks/exhaustive-deps -- missionTick is intentional to force recompute
   }, [currentMission, missionTick]);
 
-  const host=useMemo(()=>expedition?{start:expedition,openFlight,mapOpen:!!dragonfly.view,dragonfly:dragonfly.choose,news:news.open,followNews:news.follow,exit:backFromFlight,publish:setFlight,
+  const host=useMemo(()=>expedition?{start:expedition,skyWindow:shadow.surface,openFlight,mapOpen:!!dragonfly.view,dragonfly:dragonfly.choose,news:news.open,followNews:news.follow,exit:backFromFlight,publish:setFlight,
     micNotice:voice.micError?(voice.micError==='not-allowed'?'Microphone permission denied. You can still type commands.':'Stella could not connect. You can still type commands.'):undefined,
     dismissNotice:voice.clearMicError,
     stella:voice.agentId && (voice.status!=='off'||stella.available)?voice.toggle:undefined,talking:voice.status!=='off'}:undefined,
-    [expedition,openFlight,dragonfly.view,dragonfly.choose,news.open,news.follow,backFromFlight,voice.micError,voice.clearMicError,voice.agentId,stella.available,voice.toggle,voice.status]);
-  const skyIdle = useSkyIdle(mode === 'sky' && !toolbarOpen && lab === null);
+    [expedition,shadow.surface,openFlight,dragonfly.view,dragonfly.choose,news.open,news.follow,backFromFlight,voice.micError,voice.clearMicError,voice.agentId,stella.available,voice.toggle,voice.status]);
+  const skyIdle = useSkyIdle(mode === 'sky' && !expedition && !toolbarOpen && lab === null);
   const overview = canExplore && nav.level === 'system' && !expedition && !(mode === 'orrery' && showRubin);
   const skyDock = mode === 'sky';
   const dock = overview || !!worldDock || skyDock;

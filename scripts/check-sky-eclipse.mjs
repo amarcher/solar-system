@@ -68,6 +68,85 @@ try {
     await press(finder);
     await press(button('Lunar eclipse'));
     await page.waitForFunction(() => window.camera?.zoom > 20);
+    if (process.env.TYCHO) {
+      const canvas = await page.locator('[data-solar-canvas] canvas').elementHandle();
+      const range = page.getByRole('slider', { name: 'Eclipse time' });
+      const view = async (name) => {
+        await page.waitForTimeout(550);
+        const data = await canvas.evaluate((c) => c.toDataURL());
+        await writeFile(
+          '/tmp/sides-' + name + '-' + phone + '.png',
+          Buffer.from(data.split(',')[1], 'base64'),
+        );
+        assert.ok(await canvas.evaluate((c) => c === document.querySelector('[data-solar-canvas] canvas')));
+      };
+      await view('sky');
+      await press(finder);
+      await press(button('Watch from Tycho'));
+      await range.waitFor({ timeout: 20000 });
+      await view('tycho');
+      const first = Number(await range.inputValue());
+      const stamp = await range.getAttribute('aria-valuetext');
+      console.log({ phone, first, stamp, errors });
+      assert.match(stamp, /2025-03-14/);
+      if (phone) {
+        assert.match(stamp, /Totality.*06:58 UTC/);
+        await button('Play').waitFor();
+      } else {
+        await page.waitForTimeout(600);
+        assert.ok(Number(await range.inputValue()) > first);
+        await press(button('Pause'));
+      }
+      await range.focus();
+      await page.keyboard.press('Home');
+      for (let i = 0; i < 5; i++) await page.keyboard.press('PageUp');
+      const peak = await range.getAttribute('aria-valuetext');
+      assert.match(peak, /Totality/);
+      await view('peak');
+      const globe = await page.evaluate(() => {
+        let globe;
+        root.traverse((o) => {
+          const u = o.material?.uniforms;
+          if (!o.visible || !u?.earthFromDisc) return;
+          const m = u.earthFromDisc.value.elements;
+          globe = {
+            lng: (Math.atan2(-m[10], m[8]) * 180) / Math.PI,
+            lat: (Math.asin(m[9]) * 180) / Math.PI,
+            width: u.nightMap.value?.image.width,
+          };
+        });
+        return globe;
+      });
+      console.log({ globe });
+      // JPL Horizons coord@301 Tycho, observer quantity 14. 07:00 UTC
+      // minus the fraction of a minute between the slider stop and 07:00.
+      assert.ok(Math.abs(globe.lng + 102.56) < 0.32 && Math.abs(globe.lat - 2.52) < 0.08);
+      if (!phone) assert.equal(globe.width, 3600);
+      if (phone) await page.goBack();
+      else await press(button('Back'));
+      await finder.waitFor();
+      await page.waitForFunction(() => window.camera?.zoom > 20 && root.getObjectByName('Sky Moon'));
+      await view('home');
+      await press(button('Time controls'));
+      assert.ok(
+        peak.includes((await page.locator('.time-controls__display').innerText()).split('\n').at(-1)),
+      );
+      await press(button('Time controls'));
+      await page.goForward();
+      await range.waitFor();
+      assert.equal(await range.getAttribute('aria-valuetext'), peak);
+      await press(button('Play'));
+      await page.waitForFunction(() => Number(document.querySelector('.tycho-eclipse input')?.value) > 130);
+      await press(button('Back'));
+      await press(finder);
+      await press(button('Restore time'));
+      await page.waitForFunction(() => camera.zoom === 1);
+      await press(button('Time controls'));
+      assert.match(await page.locator('.time-controls__display').innerText(), /02:00 UTC/);
+      assert.deepEqual(errors, []);
+      await page.close();
+      continue;
+    }
     const clip = !phone && process.env.CLIP;
     const trace = await page.evaluate(
       async ({ phone, record }) => {

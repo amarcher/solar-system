@@ -24,6 +24,13 @@ function globeCommand(message: string) {
     .replace(/^please /, '').replace(/ please$/, '');
 }
 
+export function eclipseSideRequest(message: string, destination: 'earth' | 'tycho') {
+  const command = globeCommand(message);
+  const target = /^(?:(?:show(?: me| us)?|watch|see) (?:(?:the|this|that|the same) (?:lunar )?eclipse|it|this) from|(?:fly|go|take me|take us|go back|back|return) to|look from) (?:the )?(earth|moon|tycho(?: crater)?)$/.exec(command)?.[1];
+  if (target === 'moon' && !command.includes('from')) return false;
+  return !!target && (target === 'earth') === (destination === 'earth');
+}
+
 export function returnSkyRequest(message: string) {
   const command = globeCommand(message);
   return /^(?:take|fly|bring) (?:me|us) (?:back )?home$/.test(command) ||

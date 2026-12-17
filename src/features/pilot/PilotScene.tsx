@@ -167,13 +167,15 @@ export default function PilotScene({ host }: { host: Host }) {
 // the renderer or Stella. Never show a placeholder planet while loading.
 function LunarReplay({ host, saved }: FlightProps) {
   const { saveClock, setDate, setRate, setMode } = useAstronomy();
-  const [restore] = useState(() => saveClock());
+  const shared = !!host.skyWindow;
+  const [restore] = useState(() => shared ? undefined : saveClock());
   const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading');
   useEffect(() => {
     let cancelled = false;
     Promise.all([loadTycho(), loadPeak(), preload(), loadHeights()])
       .then(() => {
         if (cancelled) return;
+        if (shared) { setState('ready'); return; }
         setMode('orrery');
         setDate(new Date(saved?.eclipseTime ?? eclipseStart));
         setRate(saved || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : eclipseRate);
@@ -184,9 +186,9 @@ function LunarReplay({ host, saved }: FlightProps) {
       });
     return () => {
       cancelled = true;
-      restore();
+      restore?.();
     };
-  }, [restore, saved, setMode, setDate, setRate]);
+  }, [shared, restore, saved, setMode, setDate, setRate]);
   useEffect(() => {
     if (state === 'ready') return;
     const leave = (event: KeyboardEvent) => {
@@ -291,7 +293,7 @@ function Flight({ host, saved }: FlightProps) {
         return {
           step: 0,
           place: { level: 'surface', planet: 'earth', moon: 'moon', feature: 'tycho' },
-          aim: saved?.aim ?? eclipseAim('telephoto'),
+          aim: host.skyWindow ? eclipseAim('telescope') : saved?.aim ?? eclipseAim('telephoto'),
         };
       case 'europa-eclipse':
         return {step:0, ...europaEclipse(), ...(saved && {aim:saved.aim})};
@@ -347,8 +349,9 @@ function Flight({ host, saved }: FlightProps) {
   const overDunes = world === 'titan' && place.level === 'surface' && !entry.aim.mare;
   const { setMode, setDate, setRate, rate, timeRef, displayTime } = useAstronomy();
   const eclipse = !!entry.aim.eclipse;
+  const shared = !!host.skyWindow;
   useEffect(() => {
-    if (!eclipse || !rate) return;
+    if (!eclipse || !rate || shared) return;
     const timer = window.setInterval(() => {
       if (timeRef.current >= eclipseEnd) {
         setRate(0);
@@ -356,7 +359,7 @@ function Flight({ host, saved }: FlightProps) {
       }
     }, 100);
     return () => clearInterval(timer);
-  }, [eclipse, rate, timeRef, setRate, setDate]);
+  }, [shared, eclipse, rate, timeRef, setRate, setDate]);
   const dated = !!entry.aim.dated;
   const sequence = useRef(1);
   const pass = place.feature === 'io-transit' && place.level === 'surface';
@@ -416,8 +419,8 @@ function Flight({ host, saved }: FlightProps) {
     : (mutual && reading?.place !== place) || scenePaused || holdPass || holdMoons || (inCycle && clock.held);
   const lastSpeed = useRef(3600);
   useEffect(() => {
-    if (direct || dated) setMode(dated ? 'orrery' : 'artistic');
-  }, [dated, setMode, direct]);
+    if (!shared && (direct || dated)) setMode(dated ? 'orrery' : 'artistic');
+  }, [shared, dated, setMode, direct]);
   useEffect(() => {
     if (dated && rate) lastSpeed.current = rate;
   }, [dated, rate]);
@@ -775,6 +778,10 @@ function Flight({ host, saved }: FlightProps) {
     return 'Pulling back to orbit around the current world.';
   }
   function send(intent: Intent, target?: Destination) {
+    if (shared && (intent === 'up' || intent === 'clock' || intent === 'back')) {
+      host.exit();
+      return;
+    }
     if (photo) {
       if (intent === 'back') opal.close();
       return;
@@ -988,7 +995,8 @@ function Flight({ host, saved }: FlightProps) {
         if (holdMoons) setPlayedMoons(true);
         if (inCycle && clock.held) clock.release();
         if (eclipse) {
-          if (timeRef.current >= eclipseEnd) setDate(new Date(eclipseStart));
+          if (timeRef.current >= (host.skyWindow?.end ?? eclipseEnd))
+            setDate(new Date(host.skyWindow?.start ?? eclipseStart));
           setRate(eclipseRate);
         } else if (dated) setRate(lastSpeed.current);
         else setPaused(false);
@@ -2012,6 +2020,7 @@ function Flight({ host, saved }: FlightProps) {
           sunlight: light,
           atEarthDistance: false,
           paused: dated || paused || !!host.mapOpen || !!photo,
+          skyDate: shared ? displayTime.toISOString().slice(0,10) : undefined,
           eclipseStatus:
             host.talking && entry.aim.eclipse
               ? eclipsePhase(displayTime.getTime(), entry.aim.eclipse) + (paused ? ' · paused at ' + displayTime.toISOString().slice(11, 19) + ' UTC' : ' · playing')
@@ -2050,6 +2059,7 @@ function Flight({ host, saved }: FlightProps) {
       )}
       {panel === 'clock' && entry.aim.eclipse && !cinema && (
         <EclipseControls
+          window={host.skyWindow}
           back={!direct ? () => send('back') : undefined}
           hangUp={host.talking ? host.stella : undefined}
           link={() => viewLink(location.origin, place, {

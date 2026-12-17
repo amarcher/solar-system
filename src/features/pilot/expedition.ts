@@ -44,8 +44,10 @@ export function orbitAt(path: string): Place | undefined {
   if (nav.level === 'planet') return { level: 'orbit', planet: nav.planetId };
   if (nav.level === 'moon') return { level: 'orbit', planet: nav.planetId, moon: nav.moonId };
 }
-export type FlightSettings = Visit & { pilot: Pilot; eclipseStatus?: string };
+export type FlightSettings = Visit & { pilot: Pilot; eclipseStatus?: string; skyDate?: string };
+export type EclipseWindow = { start: number; end: number };
 export type Host = {
+  skyWindow?: EclipseWindow;
   start: Expedition | 'link' | 'orbit';
   publish: (settings: FlightSettings) => void;
   exit: () => void;
@@ -67,7 +69,7 @@ export function horizonBand(height: number, radius: number) {
   return 'crossing';
 }
 
-export function describeFlight({ pilot, paused, eclipseStatus }: FlightSettings) {
+export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: FlightSettings) {
   if (pilot.photoBrief) return pilot.photoBrief;
   const { place, aim } = pilot;
   const name = place.moon ?? place.planet;
@@ -86,12 +88,13 @@ export function describeFlight({ pilot, paused, eclipseStatus }: FlightSettings)
     return (
       '[Lunar surface] Tycho crater. ' +
       (aim.eclipse
-        ? '14 March 2025 lunar eclipse replay. Earth crosses the Sun. The atmospheric glow is illustrative. ' +
+        ? (skyDate ?? '14 March 2025') + ' lunar eclipse replay. Earth crosses the Sun. The atmospheric glow is illustrative. City lights, when visible, use enhanced NASA Black Marble 2016 imagery. ' +
           (aim.eclipse === 'telephoto'
             ? 'Peak slope, telephoto.'
             : 'Crater floor, ' + aim.eclipse + ' lens.') +
           (eclipseStatus ? ' ' + eclipseStatus + '.' : '') +
-          ' The visitor can tap the link icon beside the lenses to share a paused view of this moment.'
+          (skyDate ? ' Same clock as the Earth view. Offer “back to Earth” to watch the Moon from the original site.'
+            : ' The visitor can tap the link icon beside the lenses to share a paused view of this moment.')
         : aim.sunrise
           ? 'Illustrative sunrise.'
           : 'Sky follows the selected time.') +
