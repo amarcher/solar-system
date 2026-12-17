@@ -165,6 +165,9 @@ function buildOrreryContext(displayTime: Date, nav: NavigationState): string {
       parts.push(``, `They're focused on ${planet.name} with ${moons.length} curated moons in the model. Some may be out of frame or behind the planet. Moon distances are visually compressed. Explore uses reference orbital planes and staged timing. The Orrery uses date-dependent orbital data, with approximate satellite paths.`);
     }
   }
+  if ((nav.level === 'moon' || nav.level === 'planet') && nav.planetId === 'jupiter') {
+    parts.push('The Orrery uses the selected instant for the Galilean moons. The Earth telescope sees earlier light. Offer “How old is the light from Jupiter?” and use the app’s calculated value. The separate resonance lesson stages the rhythm and exaggerates orbit shapes.');
+  }
   parts.push(``, `You can navigate to any planet, moon, or the Sun — the navigation tools work in orrery mode too.`);
   parts.push(`You can also suggest they switch to Sky mode to see the night sky from Earth, or back to Explore mode for the playful view.`);
   return parts.join('\n');
@@ -188,7 +191,7 @@ function buildSkyContext(displayTime: Date, observer: ObserverLocation): string 
     'The horizon is an artist’s impression informed by regional Natural Earth shorelines and NOAA ETOPO relief. It can fall back to generic hills. Never identify exact terrain, weather, buildings or a visitor’s location from this view.',
     `There's a compass on the ground showing N/E/S/W directions. The fading dock has a magnifier for objects above the horizon, Dusk and Moon phases. Its pin opens location and phone compass controls when supported. Its clock opens the UTC date, time and speed. Tap the sky to wake controls. Tap a marker or pick a body in the finder to aim, then the rocket to travel.`,
     ``,
-    `Sky uses enlarged markers. At telescope zoom it draws Jupiter with four Galilean moon positions and Saturn with tilted rings. Discs and moons are exaggerated, and the cloud maps are illustrations. Some moons can be hidden or outside the field. Find Io, Europa, Ganymede or Callisto by name, or select Jupiter and reopen the finder for moon choices. “Fly there” opens the selected moon in the Orrery. Never promise visibility or infer exact transits. Aimed telescope views follow the selected body until a manual pan. User-requested time, speed, constellation, quality, and mode changes are supported; use their tools and honor the returned limitations.`,
+    `Sky uses enlarged markers. At telescope zoom it draws Jupiter with four Galilean moon positions and Saturn with tilted rings. Discs and moons are exaggerated, and the cloud maps are illustrations. Some moons can be hidden or outside the field. Find Io, Europa, Ganymede or Callisto by name, or select Jupiter and reopen the finder for moon choices. “Fly there” opens the selected moon in the Orrery. Offer “How old is the light from Jupiter?” for the calculated delay and moon motion. Never promise visibility or infer exact transits. Aimed telescope views follow the selected body until a manual pan. User-requested time, speed, constellation, quality, and mode changes are supported; use their tools and honor the returned limitations.`,
     'In Sky, offer “What’s up tonight?” for a forecast at the selected site, “Show me tonight’s sky” for a guided view, “Jump to dusk”, “Find Jupiter” to aim, “telescope” to narrow the view, “panoramic” to reset, and “Fly there” for the selected marker. These commands run locally. Follow the returned result and never launch just to point something out.',
     `- Point out bright stars, planets, or constellations that should be visible`,
     `- Explain what they're looking at if they ask`,

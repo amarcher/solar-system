@@ -31,7 +31,7 @@ const RECOMPUTE_THRESHOLD_MS = 1000;
 export function RealisticPlanet({ stormGuide, teachingPhases, planet, moons = [], onClick, onMoonClick, showLabel = true, showMoons = false, showMoonLabels = true, selectedMoonId }: RealisticPlanetProps) {
   const groupRef = useRef<Group>(null);
   const { timeRef, engineReady, rate, moonFrame } = useAstronomy();
-  const lastComputedTime = useRef(0);
+  const lastComputedTime = useRef(-Infinity);
   const cachedPos = useRef(new Vector3());
   const space = useFocusedSpace();
   useEffect(() => () => { space.raw.delete(planet.id); }, [space, planet.id]);

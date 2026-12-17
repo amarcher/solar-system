@@ -5,7 +5,7 @@ import {
   nextDarkSky,
   skyNightAltitude,
 } from '../astronomy/AstronomyService';
-import { isSatellite, skyDirection } from '../astronomy/telescope';
+import { isSatellite, jovianLightTravel, skyDirection } from '../astronomy/telescope';
 import { compassPoint, type SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
 import type { LensRequest } from '../features/pilot/optics';
@@ -41,6 +41,38 @@ function closestPair(bodies: SkyBody[]) {
   return best;
 }
 
+export function lightReading(message: string, date: Date, observer: ObserverLocation, focus?: string | null) {
+  if (!isReady()) return;
+  const text = message
+    .toLowerCase()
+    .replace(/[.,?!]/g, ' ')
+    .replace(/’/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:hey )?stella /, '');
+  const named = /\b(jupiter|io|europa|ganymede|callisto)\b/.exec(text)?.[1];
+  const id = named ?? focus;
+  if (!id || (id !== 'jupiter' && !isSatellite(id))) return;
+  if (
+    !/^(?:how old is (?:this|that|the) light|how old is the light (?:from|of) (?:jupiter|io|europa|ganymede|callisto)|how long (?:does|did) (?:the )?light (?:from (?:jupiter|io|europa|ganymede|callisto) )?take to (?:reach (?:us|earth)|get here)|why did (?:it|io|europa|ganymede|callisto) (?:move|shift)(?: between views)?|how far did (?:it|io|europa|ganymede|callisto) move (?:while|as) (?:its |the )?light travel(?:l)?ed)$/.test(
+      text,
+    )
+  )
+    return;
+  const moon = id === 'jupiter' ? 'io' : id;
+  const { minutes, degrees } = jovianLightTravel(date, observer, moon);
+  const name = moon[0].toUpperCase() + moon.slice(1);
+  return (
+    'Stay in this view. At the selected time light from the Jupiter system takes about ' +
+    Math.round(minutes) +
+    ' minutes to reach Earth. In that time ' +
+    name +
+    ' moves about ' +
+    degrees.toFixed(1) +
+    ' degrees around Jupiter. Sky shows the earlier light. The Orrery shows the moons at the selected instant. This is orbital motion around Jupiter. Camera angle and compressed spacing also change between views.'
+  );
+}
+
 export function guideSky(
   message: string,
   now: Date,
@@ -48,6 +80,8 @@ export function guideSky(
   selected: string | null,
   actions: Actions,
 ) {
+  const reading = lightReading(message, now, observer, selected);
+  if (reading) return reading;
   const request = skyRequest(message);
   if (!request) return;
   if (!isReady()) return 'Sky positions are loading. Stay here and try again shortly.';

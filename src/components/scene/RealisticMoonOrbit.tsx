@@ -19,6 +19,8 @@ import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { useLabelBelow } from './useLabelBelow';
 import { weldSeamNormals } from '../../utils/weldSeamNormals';
 import { loadedEngine } from "../../astronomy/AstronomyService";
+import { sampleGalileanOrbit } from '../../astronomy/galileanOrbit';
+import { isSatellite } from '../../astronomy/telescope';
 import { loadElements, sampleElements, moonOrbitPath, moonOrbitPoint, moonOrbitShape, moonSpinHours } from '../../astronomy/moonOrbitShape';
 import { LUNAR_ORRERY_RADIUS, LUNAR_PATH_SEGMENTS, lunarOrreryPosition, nextLunarPathSample, sampleLunarOrreryPath, type LunarPathSample } from '../../astronomy/lunarOrrery';
 
@@ -129,7 +131,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
   const shape=useMemo(()=>moonOrbitShape(moon,'orrery'),[moon]);
   const pathPoints=useMemo(()=>moonOrbitPath(shape,radius),[shape,radius]);
   useEffect(()=>{
-    if(isEarthMoon)return;
+    if(isEarthMoon || isSatellite(moon.id))return;
     let alive=true;
     loadElements(moon.id).then(table=>{
       if(alive){elements.current=table;lastDate.current=undefined;}
@@ -192,9 +194,13 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
       }
     } else if(plane.current && engineReady && lastDate.current!==simTime){
       lastDate.current=simTime;
-      const { AstroTime } = loadedEngine();
-      const jd=2451545+new AstroTime(new Date(simTime)).tt;
-      sampleElements(shape,moon,jd,elements.current);
+      if (isSatellite(moon.id)) {
+        sampleGalileanOrbit(shape, moon.id, simTime);
+      } else {
+        const { AstroTime } = loadedEngine();
+        const jd=2451545+new AstroTime(new Date(simTime)).tt;
+        sampleElements(shape,moon,jd,elements.current);
+      }
       plane.current.quaternion.copy(shape.frame);
       const p=moonOrbitPoint(shape,radius,shape.mean,groupRef.current.position);
       if(moonMeshRef.current && !moon.chaoticRotation && !moon.rotationUnknown && moon.rotationPeriod===undefined)

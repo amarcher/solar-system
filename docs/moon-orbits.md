@@ -14,6 +14,16 @@ orbits. Rotating the parent texture never carries the orbits along.
   Astronomy Engine supplies the IAU planet poles and the existing lunar
   ephemeris. Uranus's IAU north is opposite its spin, while Pluto's positive
   pole already accounts for retrograde rotation.
+- Io, Europa, Ganymede and Callisto use one Astronomy Engine JupiterMoons
+  evaluation per simulation instant. The Orrery rotates the position and
+  velocity vectors from EQJ to the J2000 ecliptic. Each track is an
+  instantaneous two-body fit using Jupiter's gravitational parameter,
+  with the same display compression as the moon. These guides illustrate
+  the current orbit and do not predict future positions. The four Horizons
+  tables are retained for comparisons. The renderer no longer loads them.
+  Sky evaluates the same model earlier by the light travel time between
+  Jupiter and the observing site. The separate resonance lesson stages the
+  4:2:1 rhythm and exaggerates eccentricity.
 - Other moon orbits use interpolated geometric osculating elements from
   [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/manual.html) at 20-day
   intervals from 1999-11-01 to 2051-01-12 TDB. Phase unwrapping uses each

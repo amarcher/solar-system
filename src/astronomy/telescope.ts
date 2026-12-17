@@ -13,7 +13,7 @@ export function telescopeFrame(id: SkyGiantId, date: Date, observer: ObserverLoc
   const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
   const body = id === 'jupiter' ? A.Body.Jupiter : A.Body.Saturn;
   const eq = A.Equator(body, date, site, false, true);
-  const emitted = A.MakeTime(date).AddDays(-eq.dist / A.C_AUDAY);
+  const emitted = emissionTime(date, eq.dist);
   const pole = A.RotationAxis(body, emitted);
   const rot = A.Rotation_EQJ_HOR(date, site);
   const horizontal = (v: Parameters<typeof A.RotateVector>[1]) => {
@@ -73,4 +73,21 @@ export function skyDirection(id: string, date: Date, observer: ObserverLocation)
     azimuth: (Math.atan2(line.x, -line.z) / rad + 360) % 360,
     hidden,
   };
+}
+
+function emissionTime(date: Date, distanceAu: number) {
+  const A = loadedEngine();
+  return A.MakeTime(date).AddDays(-distanceAu / A.C_AUDAY);
+}
+
+// Compare directions around Jupiter independently of display compression.
+export function jovianLightTravel(date: Date, observer: ObserverLocation, moon: SatelliteId) {
+  const A = loadedEngine();
+  const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
+  const { dist } = A.Equator(A.Body.Jupiter, date, site, false, true);
+  const emitted = emissionTime(date, dist);
+  const ray = (s: import('astronomy-engine').StateVector) => new Vector3(s.x, s.y, s.z);
+  const earlier = ray(A.JupiterMoons(emitted)[moon]);
+  const current = ray(A.JupiterMoons(date)[moon]);
+  return { minutes: (1440 * dist) / A.C_AUDAY, degrees: (earlier.angleTo(current) * 180) / Math.PI };
 }

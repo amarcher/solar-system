@@ -45,7 +45,7 @@ import { useAstronomy } from './astronomy/useAstronomy';
 import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
-import { guideSky } from './voice/guideSky';
+import { guideSky, lightReading } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
 import { isSatellite, skyDirection } from './astronomy/telescope';
 import type { SkyLookRequest } from './components/scene/TerrestrialRig';
@@ -589,6 +589,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setToolbarOpen(false);
   });
   function readJupiter(message: string) {
+    if (mode === 'orrery' && !opal.brief && (nav.level === 'planet' || nav.level === 'moon') && nav.planetId === 'jupiter') {
+      const reading = lightReading(message, new Date(timeRef.current), observer, nav.level === 'moon' ? nav.moonId : 'jupiter');
+      if (reading) return reading;
+    }
     if (!storm || factsOpen || gallery.current?.open) return;
     const photo = opal.answer(message);
     if (photo) return photo;
@@ -695,7 +699,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       ioReading: flight?.pilot.lastSpot,
       choosePreview: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.choosePreview ??
         (message => galleryChoice.current?.(message) ?? localChoice.current?.(message)) : undefined,
-      sceneReading: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.sceneReading ?? (storm ? readJupiter : undefined) : undefined,
+      sceneReading: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.sceneReading ?? (storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
       activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },

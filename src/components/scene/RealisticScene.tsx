@@ -84,6 +84,7 @@ export function RealisticScene({
   paused = false,
   rubin = null,
 }: RealisticSceneProps) {
+  const { engineReady } = useAstronomy();
   const isZoomedIn = nav.level === 'planet' || nav.level === 'moon' || nav.level === 'sun';
   // Keep the real solar-system geometry visible around a focused planet or
   // moon. This lets the camera reveal the Sun and neighboring bodies in their
@@ -111,7 +112,9 @@ export function RealisticScene({
         ))}
       </group>
 
-      {planets.map((planet) => {
+      {/* Until the first ephemeris sample, every body's default transform
+          would stack it at the origin and expose incorrect tap targets. */}
+      {engineReady && planets.map((planet) => {
         const isFocused = focusedPlanetId === planet.id;
         // Hide Earth's moons when Artemis mission is active — it renders its own Moon
         const missionHidesMoons = activeMission?.frame.kind === 'planet-local'

@@ -117,8 +117,11 @@ try {
       const duplicate=await p.evaluate(()=>session.clientTools.navigate_to_moon({name:'Europa'}));
       assert.match(duplicate,/already handled/);
       await p.waitForFunction(()=>window.scenes.some(scene=>scene.getObjectByName('Sky moon focus')?.visible));
+      await check('How old is this light?', /49 minutes.*Europa moves about 3\.5 degrees/);
       await check('Fly there', /Leaving Sky for Europa/);
       await p.waitForURL('**/planets/jupiter/moons/europa');
+      await p.waitForFunction(()=>window.scenes.some(scene=>scene.getObjectByProperty('name','planet-axis-jupiter')));
+      await check('Why did Europa move?', /49 minutes.*Europa moves about 3\.5 degrees/);
       await say('Go back');
       await p.evaluate(()=>session.clientTools.go_back({}));
       await rocket.waitFor();
