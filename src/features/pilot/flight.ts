@@ -1,3 +1,4 @@
+import { cloudWorld, weather } from './cloudWorld';
 import { galilean } from './galileanSky';
 import { advanceHop } from './moonHop';
 import { advanceReturn, releaseReturn } from './dragonflyReturn';
@@ -19,7 +20,7 @@ export function europaObserver(cruise?: Cruise) {
 
 export function canFly(place: Place) {
   return place.level === 'sky'
-    ? place.planet === 'jupiter'
+    ? cloudWorld(place.planet)
     : place.level === 'surface' &&
         (place.moon === 'moon' || galilean(place.moon) || place.moon === 'titan');
 }
@@ -28,9 +29,9 @@ export function launch(id: string, mare = false) {
     east: 0,
     south: 0,
     climb: 0,
-    height: id === 'titan' ? titanFloor(0, 0, mare) + 1.65 : id === 'jupiter' ? 0.03 : eyeHeight(id) - 1,
+    height: id === 'titan' ? titanFloor(0, 0, mare) + 1.65 : cloudWorld(id) ? 0.03 : eyeHeight(id) - 1,
     clearance:
-      id === 'titan' ? (mare ? 3.8 : 9) : id === 'jupiter' ? 0.013 : id === 'europa' ? 0.00068 : 0.00078,
+      id === 'titan' ? (mare ? 3.8 : 9) : cloudWorld(id) ? 0.013 : id === 'europa' ? 0.00068 : 0.00078,
     speed: 0,
     throttle: 1,
     takeoff: 1,
@@ -110,7 +111,7 @@ export function adjustHeight(id: string, flight: Cruise, factor: number) {
     return;
   }
   flight.clearance =
-    id === 'jupiter'
+    cloudWorld(id)
       ? MathUtils.clamp(flight.clearance * factor, 0.006, 0.047)
       : MathUtils.clamp(
           flight.clearance * factor,
@@ -120,7 +121,7 @@ export function adjustHeight(id: string, flight: Cruise, factor: number) {
 }
 export const moonSpeed = 0.009;
 export function flightRate(id: string, clearance: number) {
-  if (id === 'jupiter') return 0.021;
+  if (cloudWorld(id)) return weather[id].speed;
   if (id === 'moon')
     return MathUtils.lerp(0.0026, moonSpeed, MathUtils.smoothstep(clearance, 0.0005, 0.0022));
   return MathUtils.lerp(0.0022, moonSpeed, MathUtils.smoothstep(clearance, 0.0004, 0.0022));
@@ -136,7 +137,7 @@ export function advanceFlight(id: string, aim: Aim, seconds: number) {
   if (id === 'titan' && aim.descent) return descend(aim, dt);
   if (id === 'titan' && aim.shoreRun) return advanceShore(aim, dt);
   if (!f.moving) return;
-  const clouds = id === 'jupiter';
+  const clouds = cloudWorld(id);
   f.speed = MathUtils.damp(f.speed, f.throttle, 5, dt);
   if (f.tilt < 1) {
     const next = Math.min(1, f.tilt + dt / 1.1);

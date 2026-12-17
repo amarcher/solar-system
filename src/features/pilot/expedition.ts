@@ -1,3 +1,4 @@
+import { cloudWorld, weather } from './cloudWorld';
 import { mistBrief } from './titanMist';
 import { partBrief } from '../dragonfly/parts';
 import { ganymedeMapNote } from '../../data/textureManifest';
@@ -100,6 +101,7 @@ export function describeFlight({ pilot, paused, eclipseStatus }: FlightSettings)
   if (place.level === 'orbit' && !pilot.resonance) {
     scene +=
       ' — Illustrated orbit with enlarged bodies and compressed distances. Selecting a moon focuses it. Landing is a separate action. Tap empty space for flight controls. The dated Orrery is separate.';
+    if (!place.moon && cloudWorld(place.planet)) scene += ' Offer “land here” to descend to the cloud tops and “start flying” there.';
     if (name === 'titan') scene += ' Offer “show me Kraken Mare” or “land on Titan”.';
     if (name === 'europa') scene += ' Offer “show me Jupiter from Europa”.';
     if (name === 'moon') scene += ' Offer “show me the eclipse from Tycho”.';
@@ -141,7 +143,11 @@ export function describeFlight({ pilot, paused, eclipseStatus }: FlightSettings)
           'Say “back to the ice” to return. From the original observer: ' +
           (pilot.ioCrossing ?? 'wait for geometry.')
         : '');
-  if (place.planet === 'jupiter') scene += ' Detailed views use Hubble’s June 2019 clouds with illustrated poles when available. Fine wisps at high magnification are artistic detail. Offer “where is the Great Red Spot?” for a temporary marker in the orbit and moon views, or “show me the original Hubble map” for the source image. Weather is fixed to the map. Moon shadows are simulated separately.';
+  if (place.level === 'sky' && cloudWorld(place.planet)) {
+    scene += ' — ' + (aim.cruise?.moving ? 'Flying' : 'Hovering') +
+      ' in an illustrated atmosphere. No solid landing surface. ' + weather[place.planet].brief +
+      ' Offer “start flying” or “hover”. Drag to steer, wheel or pinch to change height in flight. Winds, lighting and cloud formations are illustrative, not live weather.';
+  } else if (place.planet === 'jupiter') scene += ' Detailed views use Hubble’s June 2019 clouds with illustrated poles when available. Fine wisps at high magnification are artistic detail. Offer “where is the Great Red Spot?” for a temporary marker in the orbit and moon views, or “show me the original Hubble map” for the source image. Weather is fixed to the map. Moon shadows are simulated separately.';
   if (place.feature === 'europa-eclipse' && place.level === 'orbit')
     scene += ' Looking down on Europa during the staged eclipse. Enlarged moons and compressed distances. ' +
       (pilot.cinema ? '' : 'Gold marks the ice observer. The blue guide follows blocked sunlight behind Io during the crossing. ') +

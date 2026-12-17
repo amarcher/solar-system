@@ -1,28 +1,35 @@
 import { useMemo, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BackSide, DataTexture, LinearFilter, Mesh, RedFormat, RepeatWrapping, Vector3 } from 'three';
+import { BackSide, Data3DTexture, LinearFilter, Mesh, RedFormat, RepeatWrapping, Vector3 } from 'three';
+import { weather, type CloudWorld } from './cloudWorld';
 import type { LocalLight } from './localLight';
 
 // Ray march a shallow, curved layer in the rotating planet's coordinates.
 // The regular planet texture remains visible until the last part of descent.
 const fragment = `
-uniform sampler2D field;
-uniform vec3 eye, sun;
-uniform float seconds,opacity;
+uniform highp sampler3D field;
+uniform vec3 eye, sun, air, gold, deep, highCloud;
+uniform float seconds,opacity,bands,scale,warp,shear,hazeRate;
 varying vec3 point;
-float noise(vec2 p){return texture2D(field,(p+.5)/256.).r;}
-float billows(vec2 p){
- mat2 m=mat2(1.62,1.21,-1.21,1.62);
+float noise(vec3 p){return texture(field,p/64.).r;}
+float billows(vec3 p){
  float a=.53*noise(p);
- p=m*p;a+=.26*noise(p);
- p=m*p;a+=.13*noise(p);
- p=m*p;a+=.065*noise(p);
- return a+.032*noise(m*p);
+ p=p.yzx*2.04;a+=.26*noise(p);
+ p=p.zxy*2.09;a+=.13*noise(p);
+ p=p.yzx*2.03;a+=.065*noise(p);
+ return a+.032*noise(p*2.11);
 }
-vec2 wind(vec2 uv){
- uv.x+=seconds*(.044+.037*sin(uv.y*1.3));
- vec2 warp=vec2(noise(uv*.73),noise(uv*.91+8.))-.5;
- return (uv+warp*.84)*vec2(1.8,2.9);
+// Advect a Cartesian field around the spin axis. Sampling the sphere
+// directly avoids a longitude seam and a heading flip above either pole.
+vec3 wind(vec3 position){
+ vec3 p=normalize(position);
+ float angle=seconds*.00073*shear*(1.+.69*sin(p.y*46.));
+ p.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p.xz;
+ p*=scale;
+ float curl=noise(p*.34)-.5;
+ p.y=p.y*bands+warp*(curl+.35*(noise(p*.77)-.5));
+ p.xz+=warp*vec2(curl,noise(p*.45+12.)-.5);
+ return p;
 }
 void main(){
  vec3 dir=normalize(point-eye);
@@ -32,73 +39,82 @@ void main(){
  float day=smoothstep(-.23,.32,solar);
  float dusk=exp(-abs(solar)*6.);
  float scatter=pow(max(0.,dot(dir,sun)),9.);
- vec3 gold=vec3(1.,.39,.115);
- vec3 sky=mix(vec3(.02,.026,.068),vec3(.42,.31,.27),day)+gold*(.65*dusk+.32*scatter);
+
+ vec3 sky=mix(vec3(.02,.026,.068),air,day)+gold*(.65*dusk+.32*scatter);
  sky+=gold*pow(max(dot(dir,sun),0.),30.)*.66;
  vec3 haze=sky*exp(-max(-.11,h)*3.2);
- float alpha=clamp((.68+day*.32)*exp(-max(0.,h)*3.6),0.,1.);
+ float alpha=clamp((.68+day*.32)*exp(-max(0.,h)*hazeRate),0.,1.);
  vec3 rgb=haze;
  float base=length(eye)-1.;
- if(h<-.025 || base<.022){
-  vec3 east=normalize(cross(abs(vertical.y)>.98?vec3(1,0,0):vec3(0,1,0),vertical));
-  vec3 pole=cross(vertical,east);
-  vec2 flow=vec2(dot(dir,east),dot(dir,pole));
-  vec2 beam=vec2(dot(sun,east),dot(sun,pole));
-
+ if(h<-.025 || base<.018){
+  vec3 beam=sun-vertical*solar;
+  beam.y*=bands;
   sky=haze;
   float farT=min(.24,(base+.003)/max(-h,.01)*1.23);
-  float start=max(0.,(base-.022)/max(.01,-h));
-  vec2 offset=vec2(-atan(vertical.z,vertical.x),asin(clamp(vertical.y,-1.,1.)))*43.;
+  float start=min(farT,max(0.,(base-.016)/max(.01,-h)));
+
   if(h<-.025){
   // Find the first bank, then bisect its silhouette to avoid visible slices.
   float lo=start;
   float hi=farT;
   float hit=0.;
   for(int i=1;i<=20;i++){
-   float t=mix(start,farT,float(i)/20.);
+   float u=float(i)/20.;
+   float t=mix(start,farT,u*(.4+.6*u));
    float altitude=length(eye+dir*t)-1.;
-   float d=billows(wind(flow*t*43.+offset))-altitude*48.;
+   float d=billows(wind(eye+dir*t))-altitude*64.;
    if(d>0.){hi=t;hit=1.;break;}
    lo=t;
   }
   if(hit>.5){
    for(int i=0;i<6;i++){
     float t=(lo+hi)*.5;
-    float height=billows(wind(flow*t*43.+offset));
-    if(height>(length(eye+dir*t)-1.)*48.)hi=t;
+    float height=billows(wind(eye+dir*t));
+    if(height>(length(eye+dir*t)-1.)*64.)hi=t;
     else lo=t;
    }
-   vec2 uv=flow*hi*43.+offset;
-   vec2 p=wind(uv);
+   vec3 p=wind(eye+dir*hi);
    float height=billows(p);
+   // Deep banks scatter light into their shadow side. A fine, curved
+   // veil breaks up the smooth close slopes as we skim the tops.
+   float wisps=billows(3.4*p+vec3(4.,-7.,5.)*height);
+   height+=.15*(wisps-.5);
    float shade=.6*billows(p+.19*beam)+.4*billows(p+.53*beam);
-   float lit=smoothstep(-.22,.28,height-shade+.10*solar);
-   float belt=noise(vec2(uv.x*.14,uv.y*.6));
-   vec3 baseColor=mix(vec3(.21,.064,.024),vec3(1.,.85,.63),smoothstep(.14,.87,belt*.38+height*.62));
-   vec3 light=vec3(.075,.097,.18)+day*vec3(1.65,1.38,1.14)*(.13+lit)+gold*dusk*(.14+lit);
-   rgb=mix(sky,baseColor*light,exp(-hi*5.8)*smoothstep(.001,.007,hi)*smoothstep(.025,.12,-h));
+   float lit=smoothstep(-.16,.26,height-shade+.10*solar);
+   // Shadow from the next upstream bank, attenuated in thinner vapour.
+   float obstruction=billows(wind(eye+dir*hi+.007*sun))-height-.45*solar;
+   lit*=1.-.58*smoothstep(.03,.31,obstruction);
+   float belt=noise(p*vec3(.054,.24,.054));
+   float crest=smoothstep(.19,.82,belt*.38+height*.62);
+   #ifdef NEPTUNE
+     // Narrow white streamers high above the darker main deck.
+     crest=.32*crest+.68*smoothstep(.59,.8,.74*height+.26*belt);
+   #endif
+   vec3 baseColor=mix(deep,highCloud,crest);
+   vec3 light=vec3(.075,.097,.18)+day*mix(vec3(1.39,1.51,1.68),vec3(1.65,1.38,1.14),gold.r)*(.15+.87*lit)+gold*dusk*(.08+.63*lit);
+   rgb=mix(sky,baseColor*light*(.72+.42*wisps),exp(-hi*5.8)*smoothstep(.0003,.0025,hi)*smoothstep(.025,.12,-h));
   }
   alpha=mix(alpha,1.,smoothstep(.025,.09,-h));
   }
   // Inside the weather layer, integrate extinction along the entire
   // sightline so banks slide past the sides and overhead as well.
-  if(base<.022){
-   float weight=1.-smoothstep(.016,.022,base);
+  if(base<.018){
+   float weight=1.-smoothstep(.008,.018,base);
    float visibility=1.;
    vec3 scatterColor=vec3(0.);
    for(int i=0;i<18;i++){
     float t=(float(i)+.5)*.0024;
     vec3 samplePos=eye+dir*t;
     float z=length(samplePos)-1.;
-    if(z>.022 && h>0.)break;
-    vec2 q=wind(flow*t*43.+offset);
-    float a=billows(q+z*vec2(16.,-28.));
-    float density=smoothstep(-.09,.15,a-z*48.);
+    if(z>.016 && h>0.)break;
+    vec3 q=wind(eye+dir*t);
+    float a=billows(q+z*vec3(16.,-28.,15.));
+    float density=smoothstep(-.09,.15,a-z*64.);
     if(density>.002){
      float lit=smoothstep(-.2,.35,a-billows(q+.35*beam)+solar*.16);
-     vec3 tint=mix(vec3(.44,.22,.14),vec3(1.,.91,.74),smoothstep(.004,.016,z));
+     vec3 tint=mix(deep,highCloud,smoothstep(.002,.012,z));
      vec3 value=tint*(vec3(.09,.11,.21)+day*(.31+lit)+gold*dusk*(.27+lit));
-     float absorb=density*.19;
+     float absorb=density*.14;
      scatterColor+=visibility*absorb*value;
      visibility*=1.-absorb;
     }
@@ -115,34 +131,48 @@ void main(){
 }
 `;
 export function CloudDeck({
+  world,
   radius,
   lighting,
   paused,
 }: {
+  world: CloudWorld;
   radius: number;
   lighting: LocalLight;
   paused: boolean;
 }) {
   const mesh = useRef<Mesh>(null);
+  const defines = useMemo(() => (world === 'neptune' ? { NEPTUNE: 1 } : {}), [world]);
   const uniforms = useMemo(() => {
-    const pixels = new Uint8Array(256 * 256);
+    const profile = weather[world];
+    const pixels = new Uint8Array(64 ** 3);
     let seed = 934;
     for (let i = 0; i < pixels.length; i++) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       pixels[i] = seed >>> 24;
     }
-    const field = new DataTexture(pixels, 256, 256, RedFormat);
+    const field = new Data3DTexture(pixels, 64, 64, 64);
+    field.format = RedFormat;
     field.magFilter = field.minFilter = LinearFilter;
-    field.wrapS = field.wrapT = RepeatWrapping;
+    field.wrapS = field.wrapT = field.wrapR = RepeatWrapping;
     field.needsUpdate = true;
     return {
       field: { value: field },
+      air: { value: new Vector3().fromArray(profile.sky) },
+      gold: { value: new Vector3().fromArray(profile.dusk) },
+      deep: { value: new Vector3().fromArray(profile.deep) },
+      highCloud: { value: new Vector3().fromArray(profile.high) },
+      hazeRate: { value: profile.haze },
+      bands: { value: profile.bands },
+      scale: { value: profile.scale },
+      warp: { value: profile.warp },
+      shear: { value: profile.shear },
       eye: { value: new Vector3() },
       sun: { value: new Vector3() },
       seconds: { value: 0 },
       opacity: { value: 0 },
     };
-  }, []);
+  }, [world]);
   useEffect(() => () => uniforms.field.value.dispose(), [uniforms]);
   useFrame(({ camera }, dt) => {
     const m = mesh.current;
@@ -158,9 +188,10 @@ export function CloudDeck({
     if (!paused) material.uniforms.seconds.value += dt;
   });
   return (
-    <mesh ref={mesh} renderOrder={20}>
+    <mesh name={'weather-' + world} ref={mesh} renderOrder={20} raycast={() => {}}>
       <sphereGeometry args={[radius * 1.25, 48, 32]} />
       <shaderMaterial
+        defines={defines}
         side={BackSide}
         transparent
         depthWrite={false}

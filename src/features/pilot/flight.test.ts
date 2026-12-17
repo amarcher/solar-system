@@ -37,19 +37,20 @@ it('holds a manually changed heading across the old boundary', () => {
   expect(aim.yaw).toBe(1.2);
   expect(new Quaternion().fromArray(cruise.orientation).length()).toBeCloseTo(1, 10);
 });
-it('transports a level frame across the Jovian cloud layer and holds still on hover', () => {
-  const cruise = launch('jupiter'),
+it.each(['jupiter','saturn','uranus','neptune'])('transports a level frame across %s clouds and holds still on hover', (world) => {
+  const cruise = launch(world),
     aim = { ...neutral(), cruise };
-  for (let i = 0; i < 400; i++) advanceFlight('jupiter', aim, 0.05);
+  cruise.speed = 1;
+  for (let i = 0; i < 400; i++) advanceFlight(world, aim, 0.05);
   const up = new Vector3(0, 1, 0),
     forward = new Vector3(1, 0, 0);
   orientFlight(cruise, up, forward);
-  expect(up.x).toBeGreaterThan(0.35);
+  expect(up.x).toBeCloseTo(Math.sin(20 * flightRate(world, cruise.clearance)), 8);
   expect(up.dot(forward)).toBeCloseTo(0, 8);
   expect(cruise.height).toBeCloseTo(0.013);
   cruise.moving = false;
   const saved = structuredClone(aim);
-  advanceFlight('jupiter', aim, 0.05);
+  advanceFlight(world, aim, 0.05);
   expect(aim).toEqual(saved);
 });
 it('distinguishes flying over the current site from focusing on another moon', () => {

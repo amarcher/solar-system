@@ -1,3 +1,4 @@
+import { cloudWorld } from './cloudWorld';
 import { MathUtils } from 'three';
 import { planets } from '../../data/planets';
 import { moons } from '../../data/moons';
@@ -156,7 +157,7 @@ export function surfacePitch(moon: boolean, offset: number, id?: string) {
         ? 0.23
         : id === 'europa'
           ? 0.34
-          : id === 'jupiter'
+          : cloudWorld(id)
             ? 0.09
             : moon
               ? 0.47

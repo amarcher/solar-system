@@ -1,3 +1,4 @@
+import { cloudWorld } from './cloudWorld';
 import { galilean, isSkyTurn, skyTargets } from './galileanSky';
 import {nearLander} from './titan';
 import { isFlightControl } from './flightControls';
@@ -61,6 +62,10 @@ export function runFlightAction(pilot: Pilot, action: Exclude<GuideRequest, Expe
     return pilot.shore() ?? 'Requested a shoreline hover. Wait for the scene update.';
   }
   if (action === 'touchdown') {
+    if (place.level === 'orbit' && !place.moon && cloudWorld(place.planet) && pilot.landingTarget?.id === place.planet) {
+      pilot.send('land', pilot.landingTarget);
+      return 'Descending to the cloud tops. There is no solid landing surface here.';
+    }
     const { aim, landingTarget } = pilot;
     if (place.level === 'orbit' && (galilean(place.moon) || place.moon === 'moon')) {
       if (!landingTarget?.site || landingTarget.id !== place.moon)
@@ -89,6 +94,14 @@ export function runFlightAction(pilot: Pilot, action: Exclude<GuideRequest, Expe
       : 'Restoring the exaggerated eccentric orbits and changing tidal bulges.';
   }
   if (action === 'fly' || action === 'hover') {
+    if (action === 'fly' && place.level === 'orbit' && !place.moon && !place.feature && cloudWorld(place.planet)) {
+      pilot.send('fly');
+      return 'Descending toward the illustrated cloud layer.';
+    }
+    if (place.level === 'sky' && cloudWorld(place.planet)) {
+      pilot.send(action);
+      return action === 'fly' ? 'Flying through the illustrated clouds.' : 'Hovering in the atmosphere.';
+    }
     const lunar = place.moon === 'moon' && !pilot.aim.dated && !pilot.aim.sunrise;
     if (place.level !== 'surface' || (!lunar && place.moon !== 'titan' && !galilean(place.moon)))
       return 'Open a Galilean moon, Titan or the Moon’s free-flight surface first.';

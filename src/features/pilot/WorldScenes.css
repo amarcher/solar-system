@@ -255,3 +255,8 @@
   .world-scenes header .world-scenes__sky svg { display: none; }
   .world-scenes header .world-scenes__sky { padding: 0 2px; }
 }
+@media (max-height: 540px) and (min-width: 600px) {
+  .world-scenes:has(.world-scenes__sky) {
+    max-width: clamp(318px, 36vw, 360px);
+  }
+}

@@ -1,3 +1,4 @@
+import { cloudWorld } from './cloudWorld';
 import { SceneShortcuts } from '../../components/ui/SceneShortcuts';
 import { NewsIcon } from './NewsIcon';
 import { ScenePreview } from './ScenePreview';
@@ -14,6 +15,7 @@ export function WorldScenes({
   news,
   open,
   localSky,
+  clouds,
   earthView,
   phases,
   terra,
@@ -31,6 +33,7 @@ export function WorldScenes({
   world: { id: string; name: string };
   open: (id: Expedition | 'orbit') => void;
   localSky: () => void;
+  clouds: () => void;
   earthView: (side: 'day' | 'night') => void;
   phases: () => void;
   terra: () => void;
@@ -116,6 +119,15 @@ export function WorldScenes({
                 <path d="M12 11v6m0-11v2" />
               </svg>
             </button>
+            {cloudWorld(world.id) && (
+              <button type="button" className="world-scenes__sky" onClick={() => choose(clouds)}
+                aria-label={'Fly through ' + world.name + '’s clouds'}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="M9 17H6a4 4 0 0 1-.2-8 6 6 0 0 1 11.7-1A4.5 4.5 0 0 1 18 17h-3M8 13l4-4 4 4m-4-4v12"/>
+                </svg>
+                Clouds
+              </button>
+            )}
             {world.id === 'earth' && (
               <button type="button" className="world-scenes__sky" onClick={() => choose(localSky)}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">

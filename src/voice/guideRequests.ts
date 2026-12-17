@@ -1,3 +1,4 @@
+import { cloudWorld } from '../features/pilot/cloudWorld';
 import { mutualPullRequest } from '../features/pilot/pullGuide';
 import { isSkyTurn, type SkyTurn } from '../features/pilot/galileanSky';
 import { generalNews, newsTopic } from './newsTopic';
@@ -20,6 +21,12 @@ function globeCommand(message: string) {
     .replace(/\s+/g, ' ').trim().replace(/^(?:hey )?stella /, '')
     .replace(/^(?:please )?(?:can|could|will|would) (?:you|we|i) /, '')
     .replace(/^please /, '').replace(/ please$/, '');
+}
+
+export function cloudRequest(message: string, world?: string) {
+  if (!cloudWorld(world)) return;
+  const request = /^(?:fly|take) (?:(?:me|us) )?(?:through|over|into) (?:the )?(?:(jupiter|saturn|uranus|neptune)'s )?(?:clouds|cloud tops)(?: (?:of|on) (jupiter|saturn|uranus|neptune))?$/.exec(globeCommand(message));
+  if (request && (!request[1] || request[1] === world) && (!request[2] || request[2] === world)) return 'fly';
 }
 
 export type EarthRequest = 'earth-night' | 'earth-day';

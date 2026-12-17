@@ -5,6 +5,7 @@ import { bandAtRadius } from '../../data/ringBands';
 import { RingPointer, traceBand, ringLight, ringShadow, type RingLight } from './ringShadow';
 import { useJupiterClouds } from './useJupiterClouds';
 import { MoonSizing, GlobeSizing, LabelLayout, leaderStyle } from './labelLayout';
+import { cloudWorld } from '../../features/pilot/cloudWorld';
 import { CloudDeck } from '../../features/pilot/CloudDeck';
 import type {LocalLight} from '../../features/pilot/localLight';
 import { getPlanetPosition } from '../../utils/planetPositions';
@@ -267,7 +268,7 @@ export function PlanetMesh({ stormGuide, skyFrame, lighting, rotationRef, backgr
             roughness={0.7}
             metalness={0}
           />
-          {lighting && planet.id==='jupiter' && <CloudDeck radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
+          {lighting && cloudWorld(planet.id) && <CloudDeck world={planet.id} radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
         </mesh>
 
         {teachingPhases && !lighting && planet.id === 'earth' && (

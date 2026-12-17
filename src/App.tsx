@@ -1,3 +1,4 @@
+import { cloudWorld } from './features/pilot/cloudWorld';
 import { nearby, titles } from './features/pilot/worldShortcuts';
 import { WorldPeek } from './features/pilot/WorldPeek';
 import {VoyagerDialog} from './features/voyager/VoyagerDialog';
@@ -429,6 +430,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(readExpedition()){
       const url=new URL(location.href);
       url.searchParams.delete('scene');
+      url.searchParams.delete('clouds');
       url.searchParams.delete('reach');
       url.searchParams.delete('coast');
       url.searchParams.delete('jiram');
@@ -464,7 +466,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     return ()=>window.removeEventListener('popstate',restore);
   },[expedition]);
   const canExplore=canOpenLab && mode!=='sky' && !visiting;
-  const openFlight = useCallback((next: Expedition | 'orbit', stop?: NamedStop, site?: IoSite, pair?: PullPair) => {
+  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds', stop?: NamedStop, site?: IoSite, pair?: PullPair) => {
     if (!canExplore) return;
     const url=new URL(location.href);
     url.searchParams.delete('viewpoint');
@@ -477,7 +479,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     url.searchParams.delete('phases');
     url.searchParams.delete('reach');
     url.searchParams.delete('coast');
-    url.searchParams.set('scene',next);
+    if (next === 'clouds') url.searchParams.set('clouds','1');
+    else url.searchParams.delete('clouds');
+    const scene = next === 'clouds' ? 'orbit' : next;
+    url.searchParams.set('scene',scene);
     if (next === 'io-heat' && site) url.searchParams.set('jiram', site.code);
     else url.searchParams.delete('jiram');
     if (next === 'resonance' && pair) url.searchParams.set('pull', pair);
@@ -485,7 +490,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (stop) url.searchParams.set('alignment', stop);
     else url.searchParams.delete('alignment');
     history.pushState({...history.state,fromExplorer:true},'',url);
-    setFactsFor(null);setToolbarOpen(false);setFlight(null);setExpedition(next);
+    setFactsFor(null);setToolbarOpen(false);setFlight(null);setExpedition(scene);
   }, [canExplore]);
   const openIoSite = (message: string) => {
     const site = requestedSite(message, nav.level === 'moon' && nav.moonId === 'io');
@@ -596,7 +601,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       const dialog = showWorldScenes();
       if (!dialog) return 'Focus a planet or moon and close other dialogs first.';
       const tiles = Array.from(dialog.querySelectorAll<HTMLElement>('[data-scene-title]'), b => b.dataset.sceneTitle);
-      const actions = Array.from(dialog.querySelectorAll('button:not(header button, [data-scene-title]), header button[aria-label^="NASA news"]'),
+      const actions = Array.from(dialog.querySelectorAll('button:not(header button, [data-scene-title]), header button[aria-label^="NASA news"], header .world-scenes__sky'),
         b => b.getAttribute('aria-label') ?? b.textContent).join(', ');
       return 'Opened ' + dialog.getAttribute('aria-label') + '. ' +
         (tiles.length ? 'Scene previews in order: ' + tiles.join(', ') + '. Offer “preview the first one”. ' : '') +
@@ -630,6 +635,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     },
     onExpedition:startFlight,
     onFlightAction:action=>{
+      if (!flight && worldDock && cloudWorld(world.id) && action === 'fly') {
+        sceneChoices.current?.close();
+        openFlight('clouds');
+        return 'Opening the illustrated clouds of ' + world.name + '. Wait for confirmation before describing motion.';
+      }
       if (!flight && isNamedStop(action) && canExplore) {
         openFlight(stopScene(action), action);
         return openingStop(action);
@@ -736,7 +746,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes localSky={enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    <WorldScenes clouds={() => openFlight('clouds')} localSky={enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'

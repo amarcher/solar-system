@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createTurnGuard, earthRequest, guideRequest, keepView, nearbyRequest, titanRequest } from './guideRequests';
+import { cloudRequest, createTurnGuard, earthRequest, guideRequest, keepView, nearbyRequest, titanRequest } from './guideRequests';
 it.each([
   ['Show me the eclipse from the Moon', 'eclipse'],
   ['Can we watch a lunar eclipse from Tycho crater?', 'eclipse'],
@@ -221,4 +221,14 @@ it('turns to a hemisphere only for direct Earth requests', () => {
   expect(turn.duplicate('navigate_to_planet')).toBe(true);
   turn.begin();
   expect(turn.duplicate('navigate_to_planet')).toBe(false);
+});
+
+it('requires a focused giant and a deliberate request to fly through clouds', () => {
+  expect(cloudRequest('Can we fly through the clouds?', 'uranus')).toBe('fly');
+  expect(cloudRequest('Fly through Saturn’s clouds', 'saturn')).toBe('fly');
+  expect(cloudRequest('Take me over the clouds on Neptune', 'neptune')).toBe('fly');
+  expect(cloudRequest('Fly through the clouds', 'europa')).toBeUndefined();
+  expect(cloudRequest('Fly through the clouds on Neptune', 'jupiter')).toBeUndefined();
+  expect(cloudRequest('Do not fly through the clouds', 'jupiter')).toBeUndefined();
+  expect(cloudRequest('What would it look like to fly through the clouds?', 'saturn')).toBeUndefined();
 });

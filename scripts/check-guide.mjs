@@ -48,6 +48,26 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
+  if (process.env.CLOUD_FLIGHT) {
+    await p.goto('/planets/neptune');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
+    await p.waitForFunction(() => window.session);
+    const say = message => p.evaluate(message => session.onMessage({source:'user',message}), message);
+    const context = phrase => p.waitForFunction(phrase => updates.at(-1)?.includes(phrase), phrase);
+    await say('What makes the clouds on Neptune so bright?');
+    await p.waitForTimeout(300);
+    assert.equal(new URL(p.url()).search, '');
+    await say('Fly through the clouds');
+    await context('Flying in an illustrated atmosphere');
+    await say('Hover');
+    await context('Hovering in an illustrated atmosphere');
+    await say('Start flying');
+    await context('Flying in an illustrated atmosphere');
+    assert.deepEqual(errors, []);
+    console.log('Stella held for a question and flew, hovered and resumed on Neptune.');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.LOCAL_SKY) {
     await p.goto('/planets/earth');
     await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();

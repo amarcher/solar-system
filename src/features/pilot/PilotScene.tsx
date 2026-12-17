@@ -1,3 +1,4 @@
+import { cloudWorld } from './cloudWorld';
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
 import { source as grainSource } from '../curiosity/mars';
 import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
@@ -136,7 +137,7 @@ function initial(): Entry {
       moon: moon?.id,
     },
     aim:
-      fly && (moon ? (galilean(moon.id) || moon.id === 'moon' || moon.id === 'titan') : planet === 'jupiter')
+      fly && (moon ? (galilean(moon.id) || moon.id === 'moon' || moon.id === 'titan') : cloudWorld(planet))
         ? { ...neutral(), cruise: launch(moon?.id ?? planet, mare) }
         : transit && !moon && !query.has('system')
           ? { yaw: 1.04, pitch: -0.13, zoom: 0.54 }
@@ -277,8 +278,13 @@ function Flight({ host, saved }: FlightProps) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (isFlyover(host.start)) return startFlyover(host.start, reduced);
     switch (host.start) {
-      case 'orbit':
-        return {step:0, place: saved ? {...orbitAt(location.pathname)!,level:'surface'} : orbitAt(location.pathname)!,aim:saved?.aim ?? neutral()};
+      case 'orbit': {
+        const orbit = orbitAt(location.pathname)!;
+        if (!orbit.moon && cloudWorld(orbit.planet) && new URLSearchParams(location.search).get('clouds') === '1')
+          return { step: 0, place: { ...orbit, level: 'sky' },
+            aim: reduced ? neutral() : { ...neutral(), cruise: launch(orbit.planet) } };
+        return {step:0, place: saved ? {...orbit,level:'surface'} : orbit,aim:saved?.aim ?? neutral()};
+      }
       case 'link':
         return initial();
       case 'eclipse':
@@ -859,6 +865,10 @@ function Flight({ host, saved }: FlightProps) {
       case 'slower':
       case 'higher':
       case 'lower': {
+        if (intent === 'fly' && place.level === 'orbit' && !place.moon && !place.feature && cloudWorld(place.planet)) {
+          move(travel(place, landingTarget, true), { ...neutral(), cruise: launch(place.planet) });
+          break;
+        }
         if (!canFly(place)) break;
         if (world === 'titan') setTerrainStatus('');
         const cruise = entry.aim.cruise ? { ...entry.aim.cruise } : launch(world, entry.aim.mare);
@@ -1956,7 +1966,9 @@ function Flight({ host, saved }: FlightProps) {
     siteView,
     canReturnToSite: entry.fromSite,
     reportHorizon: watchSky ? (band: string) => setReading({ place, band }) : undefined,
-    landingTarget: place.level === 'orbit' && place.moon && landingTarget.site ? landingTarget : undefined,
+    landingTarget: place.level === 'orbit' &&
+      (place.moon ? landingTarget.site : cloudWorld(place.planet) && !place.feature)
+      ? landingTarget : undefined,
     landingPreview: !readingSite && (panel === 'focus' || panel === 'voice') && place.level === 'orbit' && place.moon ? landingTarget.site : undefined,
     place,
     aim: entry.aim,
