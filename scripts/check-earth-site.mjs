@@ -7,7 +7,7 @@ const baseURL = process.env.BASE_URL || 'http://localhost:4318';
 const browser = await chromium.launch({
   channel: 'chrome',
   args: process.env.SOFTWARE_RENDERING
-    ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    ? ['--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader', '--disable-gpu-compositing']
     : process.platform === 'darwin'
       ? ['--use-angle=metal']
       : ['--enable-unsafe-swiftshader'],
@@ -26,7 +26,7 @@ try {
       isMobile: touch,
       reducedMotion: touch ? 'reduce' : 'no-preference',
     });
-    page.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 30000 : 6500);
+    page.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 60000 : 6500);
     if (process.env.SOFTWARE_RENDERING)
       await page.addInitScript(() => localStorage.setItem('graphics-quality', 'smooth'));
     const errors = [];
@@ -66,18 +66,42 @@ try {
       });
     });
     await page.clock.setFixedTime(new Date('2026-12-17T05:30:00Z'));
-    // Software rendering can take longer than the idle timer to compile
-    // the next scene. Wake the dock by moving or tapping on empty space.
-    if (process.env.SOFTWARE_RENDERING) {
-      // Idle can start during any slow GPU upload. Respond to the
-      // actual hidden state at action time, including on browser Back.
-      await page.addLocatorHandler(page.locator('.overview[data-idle]'), async () => {
-        if (touch) await page.touchscreen.tap(30, height / 2);
-        else await page.mouse.move(30, height / 2);
-      });
-    }
-    const press = (b) => (touch ? b.tap() : b.click());
     const button = (name) => page.getByRole('button', { name });
+    const point = async (b) => {
+      // Software WebGL can miss the entire idle window while Playwright
+      // waits for consecutive animation frames. Poll the DOM in wall time
+      // and hit-test the center before issuing one real mouse or touch event.
+      const until = Date.now() + 45000;
+      let lastHit;
+      while (Date.now() < until) {
+        if (await page.locator('.overview[data-idle]').count()) {
+          if (touch) await page.touchscreen.tap(30, height / 2);
+          else await page.mouse.move(30, height / 2);
+        }
+        const target = await b.evaluateAll((nodes) => {
+          if (nodes.length !== 1) return;
+          const el = nodes[0];
+          if (el.disabled) return;
+          el.scrollIntoView({ block: 'nearest' });
+          const box = el.getBoundingClientRect();
+          const x = box.left + box.width / 2,
+            y = box.top + box.height / 2;
+          const hit = document.elementFromPoint(x, y);
+          return { x, y, ready: !!box.width && !!box.height && el.contains(hit), hit: hit?.tagName };
+        });
+        if (target?.ready) return target;
+        lastHit = target?.hit;
+        await page.waitForTimeout(100);
+      }
+      throw Error('Could not reach ' + b + ' at center. Last hit ' + lastHit);
+    };
+    const press = async (b) => {
+      if (!process.env.SOFTWARE_RENDERING) return touch ? b.tap() : b.click();
+      const { x, y } = await point(b);
+      if (touch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    };
+    const ready = (b) => (process.env.SOFTWARE_RENDERING ? point(b) : b.waitFor());
     const shot = async (tag) => {
       if (process.env.SHOTS)
         await page.screenshot({ path: '/tmp/site-' + width + tag + '.jpg', quality: 95 });
@@ -85,7 +109,7 @@ try {
     try {
       await page.goto('/planets/earth?shot=day', { waitUntil: 'networkidle' });
       const scene = button('Explore scenes at Earth');
-      await scene.waitFor();
+      await ready(scene);
       await page.waitForFunction(() => !!window.globe);
       await page.waitForTimeout(touch ? 400 : 2900);
       const x = Math.round(width * 0.55),
@@ -93,7 +117,7 @@ try {
       if (touch) await page.touchscreen.tap(x, y);
       else await page.mouse.click(x, y, { delay: 130 });
       const sky = button(/^Sky here/);
-      await sky.waitFor();
+      await ready(sky);
       // The panel slides up 8px. Its scroll bounds only describe the
       // settled layout after that transition. The globe keeps rotating.
       await page
@@ -120,7 +144,7 @@ try {
         await pin.waitFor({ state: 'attached' });
         const label = await pin.getAttribute('aria-label');
         assert.ok(label.includes(coordinates), 'Site changed to ' + label);
-        await site.click({ trial: true });
+        await ready(site);
       };
       await verifySite();
       assert.equal(new URL(page.url()).search, '');
@@ -145,14 +169,14 @@ try {
       await verifySite();
       await press(site);
       await press(button('Back to globe'));
-      await scene.waitFor();
+      await ready(scene);
       await page.goForward();
       await verifySite();
       await page.goBack();
-      await scene.waitFor();
+      await ready(scene);
       await press(scene);
       await press(button('Local sky'));
-      await button(/Greenwich/).click({ trial: true });
+      await ready(button(/Greenwich/));
       assert.deepEqual(errors, []);
     } catch (e) {
       console.log(
