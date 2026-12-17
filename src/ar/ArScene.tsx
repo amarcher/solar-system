@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { XROrigin, useXR } from '@react-three/xr';
+import type { SceneStatus } from './sceneStatus';
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Quaternion, Vector3,
   type Group, type Mesh, type MeshBasicMaterial, type PointsMaterial, type Texture, type WebGLRenderer,
@@ -320,6 +321,8 @@ interface ArSceneProps {
   /** Filled in by the scene so the voice guide can fly the viewer around. */
   controlsRef: RefObject<ArControls | null>;
   stella: StellaState;
+  /** Kept up to date so the page can say how far the scene has got. */
+  statusRef: RefObject<SceneStatus>;
   onStellaTap: () => void;
   /** Called when a visit begins or ends, with the body visited or null. */
   onFocusChange: (id: string | null) => void;
@@ -327,7 +330,7 @@ interface ArSceneProps {
   onLeave: () => void;
 }
 
-export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLeave }: ArSceneProps) {
+export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave }: ArSceneProps) {
   const origin = useRef<Group>(null);
   const system = useRef<Group>(null);
   const sky = useRef<MeshBasicMaterial>(null);
@@ -371,8 +374,15 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
     flight.placed = false;
     flight.frames = 0;
     flight.waited = 0;
+    statusRef.current.placed = false;
     if (system.current) system.current.visible = false;
-  }, [session]);
+  }, [session, statusRef]);
+
+  useEffect(() => {
+    const status = statusRef.current;
+    status.mounted = true;
+    return () => { status.mounted = false; };
+  }, [statusRef]);
 
   const heading = () => forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
 
@@ -414,6 +424,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
         const space = gl.xr.getReferenceSpace();
         const pose = space ? frame?.getViewerPose(space) : null;
         const tracked = pose != null && !pose.emulatedPosition && session.visibilityState !== 'hidden';
+        statusRef.current.tracked = tracked;
         // Until the head is tracked its position is a guess, and the system would be left wherever that guess pointed.
         if (!tracked && ++flight.waited < TRACKING_PATIENCE_FRAMES) { flight.frames = 0; return; }
         if (++flight.frames < SETTLE_FRAMES) return;
@@ -428,6 +439,7 @@ export function ArScene({ controlsRef, stella, onStellaTap, onFocusChange, onLea
       flight.space = 0;
       flight.elapsed = FLIGHT_SECONDS;
       flight.placed = true;
+      statusRef.current.placed = true;
       system.current.visible = true;
     }
 

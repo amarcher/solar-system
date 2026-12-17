@@ -3,6 +3,8 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import { ACESFilmicToneMapping } from 'three';
 import { ArScene } from './ArScene';
+import { Launching, SceneFailure } from './Launching';
+import { createSceneStatus } from './sceneStatus';
 import { allowMicrophone, useArStella, type ArControls } from './useArStella';
 import './ArApp.css';
 
@@ -63,6 +65,7 @@ export default function ArApp() {
   const active = useSyncExternalStore(store.subscribe, inSession);
   const [error, setError] = useState<string | null>(null);
   const controls = useRef<ArControls | null>(null);
+  const status = useRef(createSceneStatus());
   const stella = useArStella(controls);
   const [microphone, setMicrophone] = useState<'unasked' | 'ready' | 'refused'>('unasked');
 
@@ -75,6 +78,20 @@ export default function ArApp() {
     document.title = 'Solar System in Your Room';
     return () => { document.title = previous; };
   }, []);
+
+  // A failure anywhere while the scene is on its way is shown in the headset, where there is no other place to read it.
+  useEffect(() => {
+    const failed = (event: ErrorEvent) => { status.current.error ??= event.message; };
+    const rejected = (event: PromiseRejectionEvent) => { status.current.error ??= event.reason instanceof Error ? event.reason.message : String(event.reason); };
+    window.addEventListener('error', failed);
+    window.addEventListener('unhandledrejection', rejected);
+    return () => {
+      window.removeEventListener('error', failed);
+      window.removeEventListener('unhandledrejection', rejected);
+    };
+  }, []);
+
+  const leave = () => void store.getState().session?.end();
 
   const enter = () => {
     setError(null);
@@ -102,9 +119,12 @@ export default function ArApp() {
         <XR store={store}>
           {openedAsApp && !drawing && <FirstFrame onFirstFrame={() => setDrawing(true)} />}
           {/* The scene's pictures take a moment to load; the session need not wait for them. */}
-          <Suspense fallback={null}>
-            <ArScene controlsRef={controls} stella={stella.state} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={() => void store.getState().session?.end()} />
-          </Suspense>
+          <SceneFailure statusRef={status}>
+            <Suspense fallback={null}>
+              <ArScene controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
+            </Suspense>
+          </SceneFailure>
+          <Launching statusRef={status} onLeave={leave} />
         </XR>
       </Canvas>
 
