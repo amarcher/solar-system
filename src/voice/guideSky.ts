@@ -8,10 +8,12 @@ import {
 import { isSatellite, jovianLightTravel, skyDirection } from '../astronomy/telescope';
 import { compassPoint, type SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
+import type { ShadowCommand, ShadowResult } from '../hooks/useSkyShadow';
 import type { LensRequest } from '../features/pilot/optics';
 import { skyRequest } from './guideRequests';
 
 interface Actions {
+  shadow(command: ShadowCommand): ShadowResult;
   find(body: SkyBody): void;
   dusk(date: Date): void;
   launch(id: string): void;
@@ -85,6 +87,7 @@ export function guideSky(
   const request = skyRequest(message);
   if (!request) return;
   if (!isReady()) return 'Sky positions are loading. Stay here and try again shortly.';
+  if (request.kind === 'shadow' || request.kind === 'restore') return actions.shadow(request.kind).message;
   if (request.kind === 'lens') {
     actions.lens(request.lens);
     return 'Adjusting the simulated Sky lens. Stay on Earth. At telescope zoom Jupiter and Saturn have illustrated discs. Their rings or moons may be out of frame or hidden. Other planets remain points. Offer “panoramic” for the wide view.';
@@ -110,7 +113,7 @@ export function guideSky(
       actions.clear();
       return (
         body.name +
-        ' is hidden by the illustrated Jupiter disc in Sky. Stay here and offer Jupiter. Do not infer an actual occultation.'
+        ' is hidden by Jupiter’s modeled disc in Sky. Stay here and offer Jupiter. Do not infer an actual occultation.'
       );
     }
     if (request.kind === 'launch') {

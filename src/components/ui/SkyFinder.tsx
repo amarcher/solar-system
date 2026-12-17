@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import type { useSkyShadow } from '../../hooks/useSkyShadow';
 import type { Planet } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
@@ -7,6 +8,7 @@ import { compassPoint, skyBodyColor, sortForFinder, type SkyBody } from '../../a
 import './SkyFinder.css';
 
 export interface SkyFinderProps {
+  shadow: ReturnType<typeof useSkyShadow>;
   planets: Planet[];
   selected: string | null;
   onDusk: (date: Date) => void;
@@ -28,6 +30,7 @@ function describeHeight(altitude: number): string {
  * around a sky full of stars until a dot turns up.
  */
 export function SkyFinder({
+  shadow,
   planets,
   onLab,
   onFind,
@@ -38,6 +41,7 @@ export function SkyFinder({
   close,
   showLaunch,
 }: SkyFinderProps & { open: boolean; close: () => void; showLaunch: boolean }) {
+  const [notice, setNotice] = useState('');
   const { displayTime, observer, engineReady } = useAstronomy();
 
   const { up, down } = useMemo(() => {
@@ -45,7 +49,7 @@ export function SkyFinder({
     if (engineReady && (open || selected)) {
       const jovian = selected && (selected === 'jupiter' || isSatellite(selected));
       const candidates = [
-        ...(jovian ? satellites.map(id=>({id,name:id[0].toUpperCase()+id.slice(1)})):[]),
+        ...(jovian ? satellites.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) })) : []),
         { id: 'sun', name: 'Sun' },
         { id: 'moon', name: 'Moon' },
         ...planets
@@ -141,6 +145,51 @@ export function SkyFinder({
       )}
       {down.length > 0 && (
         <p className="sky-finder__below">Below the horizon: {down.map((body) => body.name).join(', ')}</p>
+      )}
+      {(shadow.active || (selected && (selected === 'jupiter' || isSatellite(selected)))) && (
+        <div className="sky-finder__actions">
+          <button
+            type="button"
+            className="sky-finder__chip"
+            onClick={() => {
+              const result = shadow.command('shadow');
+              setNotice(result.ok ? '' : result.message);
+              if (result.ok) close();
+            }}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              aria-hidden
+            >
+              <circle cx="11" cy="13" r="9" />
+              <circle cx="14" cy="12" r="2" fill="currentColor" />
+              <circle cx="21" cy="4" r="2" />
+            </svg>
+            {shadow.active ? 'Replay' : 'Io’s shadow'}
+          </button>
+          {shadow.active && (
+            <button
+              type="button"
+              className="sky-finder__chip"
+              onClick={() => {
+                shadow.command('restore');
+                close();
+              }}
+            >
+              Restore time
+            </button>
+          )}
+        </div>
+      )}
+      {notice && (
+        <p role="status" className="sky-finder__below">
+          {notice}
+        </p>
       )}
       <div className="sky-finder__actions">
         {dusk && (

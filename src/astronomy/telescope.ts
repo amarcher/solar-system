@@ -1,4 +1,5 @@
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { sun } from '../data/sun';
 import { ringFrames } from '../data/ringBands';
 import { getHorizontalPosition, loadedEngine } from './AstronomyService';
 import type { ObserverLocation } from './types';
@@ -29,8 +30,26 @@ export function telescopeFrame(id: SkyGiantId, date: Date, observer: ObserverLoc
   const radiusKm = id === 'jupiter' ? A.JUPITER_EQUATORIAL_RADIUS_KM : ringFrames.saturn.radius;
   const radiiPerAu = A.KM_PER_AU / radiusKm;
   const moons = id === 'jupiter' ? A.JupiterMoons(emitted) : null;
+  const solar = moons
+    ? horizontal(A.HelioVector(A.Body.Jupiter, emitted)).negate().applyQuaternion(bend)
+    : null;
+  // Carry the equator's node through the same rotations as the pole.
+  // Aligning north alone would add a false spin as the horizon turns.
+  const north = horizontal(pole.north).applyQuaternion(bend).normalize();
+  const node = horizontal(new A.Vector(-pole.north.y, pole.north.x, 0, emitted))
+    .applyQuaternion(bend)
+    .normalize();
+  const basis = new Matrix4().makeBasis(node, north, new Vector3().crossVectors(node, north));
   return {
-    pole: horizontal(pole.north).applyQuaternion(bend).normalize(),
+    solarRadius: solar ? sun.diameter / (2 * A.KM_PER_AU * solar.length()) : 0,
+    sunlight: solar?.normalize(),
+    moonRadii: moons
+      ? [A.IO_RADIUS_KM, A.EUROPA_RADIUS_KM, A.GANYMEDE_RADIUS_KM, A.CALLISTO_RADIUS_KM].map(
+          (r) => r / radiusKm,
+        )
+      : [],
+    pole: north,
+    orientation: new Quaternion().setFromRotationMatrix(basis),
     spin: ((pole.spin % 360) * Math.PI) / 180,
     radius: 1 / (eq.dist * radiiPerAu),
     offsets: moons
@@ -48,13 +67,15 @@ export function isSatellite(id: string): id is SatelliteId {
   return satellites.some((name) => name === id);
 }
 
-export const jupiterDiscScale = 1.65;
-
-// Depth in the telescope's frame is positive away from Earth. Match the
-// illustrated disc for picking; this is not a prediction of contact times.
-export function behindJupiter(offset: Vector3, line: Vector3) {
-  const depth = offset.dot(line);
-  return depth > 0 && offset.lengthSq() - depth * depth < jupiterDiscScale ** 2;
+// Intersect the line from a moon to Earth with the same oblate surface
+// as the rendered globe. Stretch the polar axis to reduce it to a sphere.
+export const polarRatio = 66854 / 71492;
+export function behindJupiter(offset: Vector3, line: Vector3, pole: Vector3) {
+  const stretch = 1 / (polarRatio * polarRatio) - 1;
+  const h = offset.dot(pole),
+    k = line.dot(pole);
+  const depth = offset.dot(line) + stretch * h * k;
+  return depth > 0 && offset.lengthSq() + stretch * h * h - (depth * depth) / (1 + stretch * k * k) < 1;
 }
 
 export function skyDirection(id: string, date: Date, observer: ObserverLocation) {
@@ -66,7 +87,7 @@ export function skyDirection(id: string, date: Date, observer: ObserverLocation)
   const line = new Vector3(Math.cos(alt) * Math.sin(az), Math.sin(alt), -Math.cos(alt) * Math.cos(az));
   const frame = telescopeFrame('jupiter', date, observer, line);
   const offset = frame.offsets[satellites.indexOf(id)];
-  const hidden = jupiter.altitude <= 0 || behindJupiter(offset, line);
+  const hidden = jupiter.altitude <= 0 || behindJupiter(offset, line, frame.pole);
   line.addScaledVector(offset, frame.radius).normalize();
   return {
     altitude: Math.asin(line.y) / rad,

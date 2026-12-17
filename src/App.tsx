@@ -26,6 +26,7 @@ import { planetVisit, readVisit, writeVisit, type Visit } from './features/visit
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import { useSkyShadow } from './hooks/useSkyShadow';
 import { useSkyIdle } from './hooks/useSkyIdle';
 import { useSkyTrip } from './hooks/useSkyTrip';
 import { useNavigation } from './hooks/useNavigation';
@@ -309,6 +310,21 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSkyLook((previous) => ({ id: body.id, azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
   }, [deviceOrientation]);
 
+  const shadow = useSkyShadow(date => {
+    if (deviceOrientation.active) deviceOrientation.stop();
+    setMoonJump(null);
+    setSkyTarget(date ? 'jupiter' : null);
+    const position = getHorizontalPosition('jupiter',date ?? new Date(timeRef.current),observer);
+    setSkyLook(previous => ({
+      ...position,
+      altitude:Math.max(0,position.altitude),
+      id:date?'jupiter':undefined,
+      shadow:!!date,
+      horizon:!date,
+      immediate:true,
+      key:(previous?.key ?? 0)+1,
+    }));
+  });
   const lastSkyMode = useRef(mode);
   // Reacquire the selected object once on return. The clock may have
   // advanced enough during the visit for it to set below the horizon.
@@ -691,7 +707,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
               if (deviceOrientation.active) deviceOrientation.stop();
               setSkyLook(previous => ({ lens, key: (previous?.key ?? 0) + 1 }));
             },
-            find: findInSky, launch: launchFromSky, dusk: jumpToDusk, clear: () => setSkyTarget(null),
+            shadow: shadow.command, find: findInSky, launch: launchFromSky, dusk: jumpToDusk, clear: () => setSkyTarget(null),
           }) : undefined,
       pointOrbit: !opal.brief && canExplore && !cinemaMode && !wideOrbit && !expedition && !news.reader && !news.atlas &&
         !dragonfly.brief && (nav.level === 'planet' || (nav.level === 'system' && !(mode === 'orrery' && showRubin)))
@@ -837,7 +853,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const dock = overview || !!worldDock || skyDock;
   const skyControls = skyDock ? {
     idle: skyIdle, tracking: deviceOrientation.active,
-    finder: {onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
+    finder: {shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
       onLab: canOpenLab ? openLab : undefined},
     compass: <>
           {deviceOrientation.supported && (

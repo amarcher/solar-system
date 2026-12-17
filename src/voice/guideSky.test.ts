@@ -8,7 +8,14 @@ beforeAll(async () => {
 });
 const site = { latitude: 51.48, longitude: 0, elevation: 0 };
 const day = new Date('2026-12-17T13:00:00Z');
-const actions = () => ({ find: vi.fn(), dusk: vi.fn(), launch: vi.fn(), lens: vi.fn(), clear: vi.fn() });
+const actions = () => ({
+  shadow: vi.fn(),
+  find: vi.fn(),
+  dusk: vi.fn(),
+  launch: vi.fn(),
+  lens: vi.fn(),
+  clear: vi.fn(),
+});
 
 it('distinguishes a request to aim from questions, refusals and travel to a named world', () => {
   expect(skyRequest('Stella, could you please point me toward Jupiter in my sky?')).toEqual({

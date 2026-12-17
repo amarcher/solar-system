@@ -90,7 +90,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SKY_FIND || process.env.SKY_MOONS) {
+  if (process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
     await p.clock.setFixedTime(new Date(process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
@@ -110,6 +110,19 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if(process.env.SKY_SHADOW){
+      await check("Show me Io's shadow on Jupiter", /100 simulated minutes/);
+      await button('Fly to Jupiter in the Orrery').waitFor();
+      const duplicate=await p.evaluate(()=>session.clientTools.explore_scene({scene:'io-transit'}));
+      assert.match(duplicate,/already handled/);
+      await p.waitForFunction(()=>window.scenes.some(scene=>scene.getObjectByName('Telescope jupiter')?.scale.x>10));
+      await check('Restore my sky', /Restored the previous Sky time/);
+      await button('Time controls').click();
+      assert.match(await p.locator('.time-controls__display').innerText(),/13:00 UTC/);
+      assert.deepEqual(errors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     if(process.env.SKY_MOONS){
       await check('Find Europa in the sky', /Aiming the telescope at Europa/);
       const rocket=button('Fly to Europa in the Orrery');

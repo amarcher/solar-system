@@ -20,7 +20,7 @@ const OPENING_BODIES = ['venus', 'jupiter', 'mars', 'saturn', 'moon', 'mercury']
 
 /** A request to turn the view toward a point in the sky. `key` changes per request. */
 export type SkyLookRequest =
-  | (SkyLook & { id?: string; horizon?: boolean; immediate?: boolean; key: number })
+  | (SkyLook & { id?: string; shadow?: boolean; horizon?: boolean; immediate?: boolean; key: number })
   | { lens: LensRequest; key: number };
 
 const skyLenses = { wide: 1, natural: 2, telephoto: 10, telescope: 96 };
@@ -151,7 +151,19 @@ export function TerrestrialRig({
         !look.immediate && !reducedMotion,
       );
     }
-    if (look.horizon) controlsRef.current?.zoomTo(1, !reducedMotion);
+    const controls = controlsRef.current;
+    if (look.shadow && controls) {
+      const A = AstronomyService.loadedEngine();
+      const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
+      const { dist } = A.Equator(A.Body.Jupiter, new Date(timeRef.current), site, false, true);
+      const radius = A.JUPITER_EQUATORIAL_RADIUS_KM / (dist * A.KM_PER_AU);
+      const camera = controls.camera;
+      if ('fov' in camera) {
+        const zoom = (0.56 * Math.min(1, camera.aspect) * Math.tan((camera.fov * Math.PI) / 360)) / radius;
+        controls.zoomTo(zoom, false);
+      }
+    } else if (look.horizon) controls?.zoomTo(1, !look.immediate && !reducedMotion);
+    else if (lastZoom.current > 144) controls?.zoomTo(96, !reducedMotion);
     turnTo(look.horizon || lastZoom.current > 1 ? look : lookAtBody(look), !look.immediate && !reducedMotion);
     // A request is identified by its key; the angles ride along with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -222,7 +234,7 @@ export function TerrestrialRig({
     <CameraControls
       ref={controlsRef}
       minZoom={1}
-      maxZoom={144}
+      maxZoom={look && 'shadow' in look && look.shadow ? 3400 : 144}
       minDistance={0.01}
       maxDistance={0.01}
       dragToOffset={false}

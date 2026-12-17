@@ -53,13 +53,18 @@ it('preserves Saturn’s signed ring opening through observer rotation and atmos
     const center = direction(sky.altitude, sky.azimuth);
     const frame = telescopeFrame('saturn', date, site, center);
     expect(-frame.pole.dot(center)).toBeCloseTo(expected, 9);
+    expect(new Vector3(0, 1, 0).applyQuaternion(frame.orientation).distanceTo(frame.pole)).toBeLessThan(1e-8);
     expect(frame.offsets).toHaveLength(0);
   }
 });
 
-it('distinguishes a far-side moon behind the enlarged disc from one crossing the near side', () => {
+it('distinguishes a far-side moon behind the oblate disc from one crossing the near side', () => {
   const direction = new Vector3(0, 0, -1);
-  expect(behindJupiter(new Vector3(0.7, 0, -6), direction)).toBe(true);
-  expect(behindJupiter(new Vector3(0.7, 0, 6), direction)).toBe(false);
-  expect(behindJupiter(new Vector3(2, 0, -6), direction)).toBe(false);
+  const pole = new Vector3(0, 1, 0);
+  expect(behindJupiter(new Vector3(0.7, 0, -6), direction, pole)).toBe(true);
+  expect(behindJupiter(new Vector3(0.7, 0, 6), direction, pole)).toBe(false);
+  expect(behindJupiter(new Vector3(0, 0.96, -6), direction, pole)).toBe(false);
+  expect(behindJupiter(new Vector3(0.96, 0, -6), direction, pole)).toBe(true);
+  expect(behindJupiter(new Vector3(1.2, 0, -6), direction, pole)).toBe(false);
+  expect(behindJupiter(new Vector3(2, 0, -6), direction, pole)).toBe(false);
 });
