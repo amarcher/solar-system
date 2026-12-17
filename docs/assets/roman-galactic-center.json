@@ -1,0 +1,29 @@
+{
+  "source_url": "https://assets.science.nasa.gov/content/dam/science/missions/rst/releases/2026/12/STScI-01M91239P2E7R443PXVB8R7Y3H.jpg/jcr:content/renditions/1809x2000.jpg",
+  "source_sha256": "37b9b4c0a1572eb816d829a5bec90e3a13c25def49bf4f7a25274bddf2c4faa1",
+  "source_size": [
+    1809,
+    2000
+  ],
+  "output": "public/textures/roman/galactic_center_2k.jpg",
+  "output_sha256": "baebe763a82eeece1e53e926dbd15278ddc1d3353cb6930ff01a2d919abeeb9c",
+  "output_bytes": 1427878,
+  "credit": "NASA, STScI, Caltech/IPAC",
+  "pillow": "13.0.0",
+  "affine": [
+    714.5372,
+    607.6421,
+    6.0555,
+    1247.2955,
+    -6.3588,
+    607.5992
+  ],
+  "affine_meaning": "x = a0 + a1*dl + a2*db; y = a3 + a4*dl + a5*db (pixels, y down; dl, db in degrees from Sgr A*)",
+  "sgr_a_galactic": [
+    -0.055752,
+    -0.046159
+  ],
+  "fit_catalogue": "2MASS PSC via IRSA TAP, K < 4.5, 3 deg radius",
+  "fit_matches": 90,
+  "fit_rms_px": 0.383
+}

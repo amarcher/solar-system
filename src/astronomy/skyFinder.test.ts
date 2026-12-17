@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compassPoint, lookAtBody, openingLook, shortestTurn, sortForFinder, type SkyBody } from './skyFinder';
+import { skyCameraAngles, compassPoint, lookAtBody, openingLook, shortestTurn, sortForFinder, type SkyBody } from './skyFinder';
 
 const body = (id: string, altitude: number, azimuth: number): SkyBody => ({ id, name: id, altitude, azimuth });
 
@@ -44,5 +44,14 @@ describe('sky finder', () => {
     expect(shortestTurn(10 * deg, 350 * deg)).toBeCloseTo(-20 * deg, 10);
     expect(shortestTurn(0, 3 * Math.PI)).toBeCloseTo(Math.PI, 10);
     expect(shortestTurn(5 * Math.PI, 5 * Math.PI + 0.5)).toBeCloseTo(0.5, 10);
+  });
+});
+
+describe('shared compass and finder angles', () => {
+  it.each([0, 45, 90, 180, 270, 359])('looks toward %d° in the horizon frame', azimuth => {
+    const [yaw, polar] = skyCameraAngles({ azimuth, altitude: 30 }, 0);
+    expect(-Math.sin(yaw)).toBeCloseTo(Math.sin(azimuth * Math.PI / 180));
+    expect(-Math.cos(yaw)).toBeCloseTo(-Math.cos(azimuth * Math.PI / 180));
+    expect(-Math.cos(polar)).toBeCloseTo(0.5);
   });
 });

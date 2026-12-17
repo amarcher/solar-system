@@ -1,0 +1,161 @@
+import { skyNames } from './galileanSky';
+import { peakStream } from './peakMesh';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import {
+  type BufferGeometry,
+  DoubleSide,
+  Group,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  Vector3,
+} from 'three';
+import type { LocalLight } from './localLight';
+import { buildTile, catalog, toSite, type Tile } from './relief';
+
+let tiles: Tile[] | undefined;
+export function MoonTerrain({
+  radius,
+  id,
+  lighting,
+}: {
+  radius: number;
+  id: import('./relief').TerrainId;
+  lighting: LocalLight;
+}) {
+  const root = useRef<Group>(null);
+  const stream = useMemo(
+    () => ({
+      peak: peakStream(),
+      coarse: new Map<number, BufferGeometry>(),
+      active: new Map<number, Mesh>(),
+      queue: [] as Tile[],
+      last: new Vector3(),
+      previousEye: new Vector3(),
+      point: new Vector3(),
+      direction: new Vector3(),
+      material: new MeshStandardMaterial({
+        vertexColors: true,
+        // Let the orbital mosaic show through the outer edge of Io's
+        // illustrated terrain while approaching or leaving a site.
+        transparent: id === 'io',
+        forceSinglePass: id === 'io',
+        side: DoubleSide,
+        roughness: id === 'moon' ? 1 : 0.63,
+      }),
+    }),
+    [id],
+  );
+  const detail = useMemo(() => {
+    const material = stream.material.clone();
+    material.defines = { ...material.defines, NEAR_TERRAIN: 1 };
+    return material;
+  }, [stream]);
+  useLayoutEffect(() => {
+    const group = root.current!;
+    if (id !== 'moon' && id !== 'europa') {
+      for (const m of [stream.material, detail])
+        m.defines = { ...m.defines, JOVIAN_ROCK: 1, ...(id === 'io' ? { IO_FLOW: 1 } : {}) };
+    }
+    Object.assign(stream.material, lighting.terrain);
+    Object.assign(detail, lighting.terrain);
+    stream.last.setScalar(0);
+    return () => {
+      for (const mesh of stream.active.values()) {
+        group.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      stream.peak.clear();
+      stream.active.clear();
+      stream.coarse.forEach((geometry) => geometry.dispose());
+      stream.coarse.clear();
+      detail.dispose();
+      stream.material.dispose();
+    };
+  }, [stream, lighting, detail, id]);
+  // Camera has already advanced (-1). Track it in the rotating moon's
+  // coordinates, so steering, hovering and restoring history use one cache.
+  useFrame(({ camera }, dt) => {
+    const group = root.current!;
+    const { active, coarse, point, direction, last } = stream;
+    point.copy(camera.position);
+    camera.parent?.localToWorld(point);
+    group.worldToLocal(point);
+    if (id === 'europa' || id === 'io') {
+      // The parent and its moons move even in a hover. Measure only
+      // travel relative to the ground and ignore the initial camera cut.
+      const previous = stream.previousEye;
+      const distance = previous.distanceTo(point) / radius;
+      const speed = distance > 0.01 || dt <= 0 ? 0 : distance / dt;
+      lighting.terrainTravel.value = MathUtils.damp(
+        lighting.terrainTravel.value,
+        MathUtils.smoothstep(speed, 0.00035, 0.0024),
+        12,
+        dt,
+      );
+      if (lighting.terrainTravel.value < 0.0001) lighting.terrainTravel.value = 0;
+      previous.copy(point);
+    }
+    group.visible = point.lengthSq() < (1.26 * radius) ** 2;
+    if (!group.visible) {
+      stream.peak.clear();
+      return;
+    }
+    toSite(point, direction);
+    if (id === 'moon')
+      stream.peak.update(
+        group,
+        stream.material,
+        point.normalize(),
+        radius,
+        camera.userData.terrainDetailMeters,
+      );
+    if (last.distanceToSquared(direction) > 0.008 ** 2) {
+      last.copy(direction);
+      tiles ??= catalog();
+      for (const [key, mesh] of active) {
+        const distance = tiles[key].center.distanceToSquared(direction);
+        const base = coarse.get(key);
+        if (base && distance > 0.061 ** 2) {
+          mesh.geometry.dispose();
+          mesh.geometry = base;
+          mesh.material = stream.material;
+          coarse.delete(key);
+        }
+        if (distance > 0.247 ** 2) {
+          group.remove(mesh);
+          mesh.geometry.dispose();
+          active.delete(key);
+        }
+      }
+      stream.queue = tiles
+        .filter((tile) => {
+          const d = tile.center.distanceToSquared(direction);
+          return (!active.has(tile.key) && d < 0.219 ** 2) || (d < 0.052 ** 2 && !coarse.has(tile.key));
+        })
+        .sort((a, b) => b.center.distanceToSquared(direction) - a.center.distanceToSquared(direction));
+    }
+    // Prioritize the footprint, amortize the rest over subsequent frames.
+    const start = performance.now();
+    while (stream.queue.length) {
+      const tile = stream.queue[stream.queue.length - 1];
+      const distance = tile.center.distanceToSquared(direction);
+      if (performance.now() - start > 3 && distance > 0.031 ** 2) break;
+      stream.queue.pop();
+      let mesh = active.get(tile.key);
+      if (!mesh) {
+        mesh = new Mesh(buildTile(tile, radius, id), stream.material);
+        mesh.userData.destination = { kind: 'moon', id, name: id === 'moon' ? 'The Moon' : skyNames[id] };
+        active.set(tile.key, mesh);
+        group.add(mesh);
+      }
+      if (distance < 0.052 ** 2) {
+        coarse.set(tile.key, mesh.geometry);
+        mesh.geometry = buildTile(tile, radius, id, mesh.geometry);
+        mesh.material = detail;
+      }
+    }
+  }, -0.75);
+  return <group ref={root} name={`surface-tiles-${id}`} />;
+}

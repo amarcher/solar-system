@@ -1,0 +1,25 @@
+.scene-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-preview[data-ready] {
+    opacity: 1;
+    transition: opacity 200ms ease;
+  }
+}
+
+/* Voice focus can arrive while the pointer rests on a different tile. */
+dialog:is(.scene-picker, .world-scenes) [data-scene-title]:focus {
+  outline: 2px solid #ffd18a;
+  outline-offset: 2px;
+}
+
+dialog:is(.scene-picker, .world-scenes) [data-scene-id] {
+  touch-action: pan-y pinch-zoom;
+}

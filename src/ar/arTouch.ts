@@ -44,11 +44,11 @@ export interface Touchable {
  * The body whose surface is nearest the fingertip and within `reach` of it,
  * or null. Everything is in scene units.
  */
-export function bodyInReach<T extends Touchable>(tip: Vector3, bodies: readonly T[], positionOf: (body: T) => Vector3, reach: number): T | null {
+export function bodyInReach<T extends Touchable>(tip: Vector3, bodies: readonly T[], positionOf: (body: T) => Vector3, reach: number, radius: (body:T)=>number = body=>body.radius): T | null {
   let nearest: T | null = null;
   let nearestGap = reach;
   for (const body of bodies) {
-    const gap = tip.distanceTo(positionOf(body)) - body.radius;
+    const gap = tip.distanceTo(positionOf(body)) - radius(body);
     if (gap <= nearestGap) {
       nearest = body;
       nearestGap = gap;

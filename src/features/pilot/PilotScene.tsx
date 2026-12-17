@@ -1,0 +1,2480 @@
+import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
+import { source as grainSource } from '../curiosity/mars';
+import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
+import { compareMist, fogSource, hazeSource } from './titanMist';
+import { TideProfile } from './TideProfile';
+import { craftReading, hardware, type CraftPart } from '../dragonfly/parts';
+import { Vector3 } from 'three';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { inspectFrom, showPart } from '../dragonfly/inspection';
+import { newsQuery, newsTopic } from '../../voice/newsTopic';
+import { StormGuide } from './stormGuide';
+import { ioPhoto } from './ioPhotos';
+import { JupiterPhoto } from './JupiterPhoto';
+import { useJupiterPhoto } from './useJupiterPhoto';
+import { JupiterCredit } from '../../components/detail/JupiterCredit';
+import { advanceHop, planHop } from './moonHop';
+import { planReturn, advanceReturn, type DuneSite } from './dragonflyReturn';
+import { waypointSky, landingSky, horizonSite, siteGeometry } from './landingSky';
+import { markedSkyQuestion, galilean, GalileanSky, skyNames, type Companion } from './galileanSky';
+import { TitanMeter, titanSurfaceAnswer, type TitanAnswer } from './titanReading';
+import { nearLander } from './titan';
+import {backToTitanMap, mapCommand, mapPlate, type MapView} from '../dragonfly/mission';
+import { TideGestures } from './TideGestures';
+import { resonant } from './resonance';
+import { IoOrbitGuide } from './IoOrbitGuide';
+import { nextDiscovery } from '../../voice/discovery';
+import { icons } from './icons';
+import { photographic } from './kraken';
+import { glance, isPassage, passages, type FlightControl } from './flightControls';
+import {portraitReading, type IoAnswer, ioObservation, ioSurfaceAnswer, ioNormal, brightest, brightnessRank, ioReadingAnswer, linkedSite,measurement,nextFainter,requestedSite,siteBrief,type IoSite} from './ioHeat';
+import { IoHeatCredit } from './IoHeatCredit';
+import { CopyView } from './CopyView';
+import { eclipseFrame, europaEclipse } from './europaEclipse';
+import { SkyFrame } from './skyFrame';
+import { readView, viewLink } from './viewpoint';
+import { NearbyScenes } from './NearbyScenes';
+import {tidePair,seekTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,type TideSource} from './tideSource';
+import { nextPullPair, pairLabel, mutualPullRequest, followsPull, tidalRequest, pullExplanation, pullComparison, type PullStop, pullRequest, readPull, type PullPair } from './pullGuide';
+import { relatedScenes, nearbyTitles, previewIndex, type Nearby } from './nearby';
+import { passageStops, passageName } from './flightControls';
+import { PassageStrip } from './PassageStrip';
+import { FlightPanel } from './FlightPanel';
+import { shoreline, coastContext } from './coastalGuide';
+import { guideRequest, nearbyRequest } from '../../voice/guideRequests';
+import { oneLapRequest, isNamedStop, openingStop, stopScene, isIoExtreme, ResonanceClock, type AlignmentRequest } from './alignment';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { commandShortcut, runFlightAction } from './flightAction';
+import { flexScenes, flexTarget, flyoverWorld, isFlyover, type Flyover, isExpedition, orbitAt, type Expedition, type Host, type FlightSettings } from './expedition';
+import { LensPicker } from './LensPicker';
+import {
+  takeAim,
+  lensName,
+  lensOrder,
+  optics,
+  opticalScale,
+  setOptics,
+  type LensRequest,
+  type Lens,
+} from './optics';
+import { EclipseControls } from './EclipseControls';
+import {
+  frameEclipse,
+  eclipsePhase,
+  readLens,
+  eclipseAim,
+  eclipseStart,
+  eclipseEnd,
+  eclipseRate,
+} from './eclipse';
+import { useAstronomy } from '../../astronomy/useAstronomy';
+import { TimeControls } from '../../components/ui/TimeControls';
+import { preload } from '../../astronomy/AstronomyService';
+import { datedAim, exampleTime } from './tychoSky';
+import { loadHeights } from './datedLight';
+import { TychoTargets } from './TychoTargets';
+import { loadHorizons, sunriseAim, advanceSunrise } from './sunrise';
+import { loadPeak } from './peak';
+import { loadTycho } from './tycho';
+import { tychoArrival } from './tychoFlight';
+import { siteCruise, europaObserver, adjustHeight, canFly, landingCruise, launch, duneApproach, landHere } from './flight';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getPlanetById } from '../../data/planets';
+import { getMoonById } from '../../data/moons';
+
+import type { Destination } from '../visit/picking';
+import {
+  canFrameOrbit,
+  nextOrbitZoom,
+  orbitContextZoom,
+  neutral,
+  parseCommand,
+  pullBack,
+  travel,
+  type Place,
+  type Intent,
+  type Aim,
+} from './model';
+import './pilot.css';
+
+type Speech = {
+  lang: string;
+  start: () => void;
+  abort: () => void;
+  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: () => void;
+  onend: () => void;
+};
+type SpeechCtor = new () => Speech;
+const browser = window as Window & { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
+const Recognizer = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+type MapOrigin = { view: MapView; paused: boolean; seconds: number };
+type Entry = { fromMap?: MapOrigin; fromSite?: boolean; place: Place; aim: Aim; step: number };
+// A staged Explore alignment, independent of the dated Orrery.
+const ringPlane = new URLSearchParams(location.search).get('shot') === 'ring-plane';
+const iceShot =
+  new URLSearchParams(location.search).get('shot') === 'ice' && location.pathname === '/planets/jupiter';
+const transit =
+  new URLSearchParams(location.search).get('shot') === 'transit' && location.pathname === '/planets/jupiter';
+function initial(): Entry {
+  const query = new URLSearchParams(location.search);
+  const fly = query.has('fly') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const moon = getMoonById(query.get('moon') ?? '');
+  const planet = moon?.parentPlanetId ?? getPlanetById(location.pathname.split('/')[2])?.id ?? 'jupiter';
+  const mare = moon?.id === 'titan' && query.get('shot') === 'kraken';
+  const entry: Entry = {
+    place: {
+      planet,
+      level:
+        mare || query.has('land') || query.has('fly')
+          ? moon
+            ? 'surface'
+            : 'sky'
+          : query.has('system') && !moon
+            ? 'system'
+            : 'orbit',
+      moon: moon?.id,
+    },
+    aim:
+      fly && (moon ? (galilean(moon.id) || moon.id === 'moon' || moon.id === 'titan') : planet === 'jupiter')
+        ? { ...neutral(), cruise: launch(moon?.id ?? planet, mare) }
+        : transit && !moon && !query.has('system')
+          ? { yaw: 1.04, pitch: -0.13, zoom: 0.54 }
+          : neutral(),
+    step: 0,
+  };
+  if (mare) entry.aim.mare = true;
+  else if (moon?.id === 'titan' && query.has('land') && !query.has('fly'))
+    entry.aim = duneApproach(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (canFrameOrbit(entry.place) && query.get('shot') === 'solar-orbit') entry.aim.zoom = orbitContextZoom;
+  const lens = lensName(query.get('lens'));
+  if (lens) setOptics(entry.aim, entry.place, optics[lens].scale);
+  return entry;
+}
+function Publish({ settings, host }: { settings: FlightSettings; host: Host }) {
+  useLayoutEffect(() => host.publish(settings), [settings, host]);
+  return null;
+}
+type FlightProps = { host: Host; saved: ReturnType<typeof readView> };
+
+export default function PilotScene({ host }: { host: Host }) {
+  const [saved] = useState(() => readView(host.start, location.search, host.start==='orbit'?orbitAt(location.pathname)?.moon:undefined));
+  return host.start === 'eclipse' ? <LunarReplay host={host} saved={saved} /> : <Flight host={host} saved={saved} />;
+}
+
+// Wait for the elevation and sky data before publishing a location to
+// the renderer or Stella. Never show a placeholder planet while loading.
+function LunarReplay({ host, saved }: FlightProps) {
+  const { saveClock, setDate, setRate, setMode } = useAstronomy();
+  const [restore] = useState(() => saveClock());
+  const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading');
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadTycho(), loadPeak(), preload(), loadHeights()])
+      .then(() => {
+        if (cancelled) return;
+        setMode('orrery');
+        setDate(new Date(saved?.eclipseTime ?? eclipseStart));
+        setRate(saved || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : eclipseRate);
+        setState('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setState('failed');
+      });
+    return () => {
+      cancelled = true;
+      restore();
+    };
+  }, [restore, saved, setMode, setDate, setRate]);
+  useEffect(() => {
+    if (state === 'ready') return;
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') host.exit();
+    };
+    window.addEventListener('keydown', leave);
+    return () => window.removeEventListener('keydown', leave);
+  }, [state, host]);
+  if (state === 'ready') return <Flight host={host} saved={saved} />;
+  return (
+    <div className="pilot-panel">
+      <button type="button" onClick={host.exit} aria-label="Back">
+        ←
+      </button>
+      <span role="status">{state === 'failed' ? 'Tycho unavailable' : 'Loading Tycho…'}</span>
+      {host.talking && (
+        <button type="button" onClick={host.stella} aria-label="End conversation">
+          ■
+        </button>
+      )}
+    </div>
+  );
+}
+
+// These are body-fixed directions on the illustrated terrain. The Io
+// viewpoint was picked on the globe to put Jupiter just over the lava.
+function startFlyover(flyover: Flyover, reduced: boolean): Entry {
+  const moon = flyoverWorld[flyover];
+  const cruise = moon === 'io'
+    ? siteCruise(moon, new Vector3(-.194662, .364677, .910559).normalize())
+    : launch(moon);
+  cruise.moving = !reduced;
+  cruise.tilt = 1;
+  // Look along the lava field, cross the grooves obliquely, and rise
+  // high enough above Callisto to see the far wall before descending.
+  const framing = {
+    io: { yaw: .19, pitch: -.48, clearance: .00078 },
+    ganymede: { yaw: .52, pitch: -.82, clearance: .0035 },
+    callisto: { yaw: -.12, pitch: -.85, clearance: .0038 },
+  }[moon];
+  cruise.clearance = framing.clearance;
+  return {
+    step: 0,
+    place: { planet: 'jupiter', moon, level: 'surface', flyover },
+    aim: { ...neutral(), pitch: framing.pitch, yaw: framing.yaw, cruise },
+  };
+}
+
+function transitEntry(ioPass = 1): Entry {
+  return {
+    step: 0,
+    place: { level: 'surface', planet: 'jupiter', moon: 'europa', feature: 'io-transit', ioPass },
+    aim: { ...neutral(), zoom: .81 },
+  };
+}
+
+// Frame the smaller illustrated deformations more closely while retaining Jupiter.
+function tideView(moon: string) {
+  return { ...neutral(), zoom: moon === 'ganymede' ? .64 : moon === 'europa' ? .72 : 1 };
+}
+
+function seaView(passage: string | null, moving: boolean): Aim {
+  const aim = { ...neutral(), mare: true };
+  if (!photographic || !isPassage(passage))
+    return { ...aim, cruise: moving ? launch('titan', true) : undefined };
+  const cruise = launch('titan', true);
+  cruise.south = -passages[passage];
+  cruise.height = cruise.clearance;
+  cruise.moving = moving;
+  return { ...aim, cruise, passage };
+}
+
+function Flight({ host, saved }: FlightProps) {
+  const headset = useHeadsetRoom();
+  const direct = host.start === 'link';
+  const stack = useRef<Array<{ entry: Entry; restore?: () => void }>>([]);
+  const [titanMeter] = useState(() => new TitanMeter());
+  const [skyFrame, setSkyFrame] = useState(() =>
+    host.start === 'europa-eclipse' && !saved ? eclipseFrame() : new SkyFrame(saved?.phases));
+  const [originalSea] = useState(() =>
+    host.start === 'kraken' && saved ? new URLSearchParams(location.search) : undefined,
+  );
+  const [seaClock] = useState(() => ({ value: saved?.seaTime ?? 0 }));
+  const [sharedSite] = useState(() =>
+    (host.start === 'io-heat' || host.start === 'io-flex') && saved?.heat !== false
+      ? linkedSite(location.search) : undefined,
+  );
+  const [entry, setEntry] = useState<Entry>(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (isFlyover(host.start)) return startFlyover(host.start, reduced);
+    switch (host.start) {
+      case 'orbit':
+        return {step:0, place: saved ? {...orbitAt(location.pathname)!,level:'surface'} : orbitAt(location.pathname)!,aim:saved?.aim ?? neutral()};
+      case 'link':
+        return initial();
+      case 'eclipse':
+        return {
+          step: 0,
+          place: { level: 'surface', planet: 'earth', moon: 'moon', feature: 'tycho' },
+          aim: saved?.aim ?? eclipseAim('telephoto'),
+        };
+      case 'europa-eclipse':
+        return {step:0, ...europaEclipse(), ...(saved && {aim:saved.aim})};
+      case 'io-transit':
+        return transitEntry();
+      case 'europa':
+        return { step: 0, place: { level: 'surface', planet: 'jupiter', moon: 'europa' }, aim: neutral() };
+      case 'europa-flex':
+      case 'ganymede-flex':
+        return { step: 0, place: { level: 'orbit', planet: 'jupiter', moon: flexTarget(host.start) }, aim: saved?.aim ?? tideView(flexTarget(host.start)!) };
+      case 'io-flex':
+      case 'io-heat': {
+        const aim = saved?.aim ?? neutral();
+        // Recenter using the recipient's viewport and the restored orbital phase.
+        if (sharedSite) aim.ioTurn = { site: sharedSite, elapsed: 1, yaw: aim.yaw, pitch: aim.pitch };
+        return { step: 0, place: { level: 'orbit', planet: 'jupiter', moon: 'io' }, aim };
+      }
+      case 'tide-lineup':
+        return {step:0, place:{level:'orbit',planet:'jupiter',feature:'tide-lineup'},aim:neutral()};
+      case 'resonance':
+        return { step: 0, place: { level: 'orbit', planet: 'jupiter', moon: saved?.follow }, aim: saved?.aim ?? neutral() };
+      case 'titan':
+      case 'kraken':
+        return {
+          step: 0,
+          place: { level: 'surface', planet: 'saturn', moon: 'titan' },
+          aim: saved?.aim ?? (host.start === 'titan'
+              ? duneApproach(reduced)
+              : seaView(new URLSearchParams(location.search).get('reach'), !reduced)),
+        };
+    }
+  });
+  const { place } = entry;
+  const world = place.moon ?? place.planet;
+  const galileanSky = useMemo(() => galilean(world) ? new GalileanSky(world) : undefined, [world]);
+  const flying = entry.aim.cruise?.moving;
+  // Keep the last observation scoped to this landing. The renderer
+  // reports a change only when a limb crosses the tangent plane.
+  const [reading, setReading] = useState<{ place: Place; band: string }>();
+  const watchSky = place.level === 'surface' &&
+    (!!galileanSky || world === 'moon') && !entry.aim.dated && !entry.aim.sunrise;
+  // The renderer mutates the camera at frame rate. Republish only when
+  // the guide's local observation changes, never on every frame.
+  useEffect(() => {
+    if (!host.talking || !entry.aim.mare) return;
+    const observation = coastContext(entry.aim);
+    const timer = setInterval(() => {
+      if (coastContext(entry.aim) !== observation) setEntry((prev) => (prev === entry ? { ...prev } : prev));
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [entry, host.talking]);
+  const [modelReady, setModelReady] = useState(false);
+  const overDunes = world === 'titan' && place.level === 'surface' && !entry.aim.mare;
+  const { setMode, setDate, setRate, rate, timeRef, displayTime } = useAstronomy();
+  const eclipse = !!entry.aim.eclipse;
+  useEffect(() => {
+    if (!eclipse || !rate) return;
+    const timer = window.setInterval(() => {
+      if (timeRef.current >= eclipseEnd) {
+        setRate(0);
+        setDate(new Date(eclipseEnd));
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [eclipse, rate, timeRef, setRate, setDate]);
+  const dated = !!entry.aim.dated;
+  const sequence = useRef(1);
+  const pass = place.feature === 'io-transit' && place.level === 'surface';
+  const abovePass = place.feature === 'io-transit' && place.level === 'orbit';
+  const [crossing, setCrossing] = useState<{ place: Place; status: string }>();
+  const europaPass = place.feature === 'europa-eclipse';
+  const mutual = europaPass && place.level === 'surface';
+  const sharedEclipse = mutual && host.start === 'europa-eclipse' && !!saved?.phases && !entry.step;
+  const aboveEclipse = europaPass && place.level === 'orbit';
+  const [scenePaused, setPaused] = useState(saved?.paused ??
+    (host.start === 'europa-eclipse' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+  const [playedPass, setPlayedPass] = useState<number>();
+  const holdPass = place.ioPass !== undefined && playedPass !== place.ioPass && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [clock] = useState(() => {
+    const value = new ResonanceClock(saved?.pace);
+    const stop = new URLSearchParams(location.search).get('alignment');
+    if (!saved && isNamedStop(stop) && host.start === stopScene(stop))
+      value.stage(stop, matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (saved?.phase !== undefined) {
+      if (saved.lapElapsed !== undefined) value.restoreLap(saved.phase, saved.lapElapsed);
+      else if (host.start === 'resonance' || (host.start === 'io-flex' && !saved.circular))
+        value.restore(saved.phase, host.start === 'io-flex');
+      else value.current = saved.phase;
+    }
+    return value;
+  });
+  useSyncExternalStore(clock.subscribe, clock.gesture);
+  const pace = useSyncExternalStore(clock.subscribe, clock.pace);
+  const alignment = useSyncExternalStore(clock.subscribe, clock.snapshot);
+  const reducedMotion = useReducedMotion();
+  const [playedMoons, setPlayedMoons] = useState(false);
+  const [resonanceEnabled, setResonance] = useState(() =>
+    !direct ? !!flexTarget(host.start) || host.start === 'resonance' || host.start === 'tide-lineup' || host.start === 'io-heat' || (host.start === 'orbit' && saved?.phase !== undefined) : new URLSearchParams(location.search).get('shot') === 'resonance',
+  );
+  const [field,setField] = useState<TideSource | undefined>(saved?.tideSource);
+  const [tides, setTides] = useState(() => new URLSearchParams(location.search).get('pull') === 'tides');
+  const [gravity, setGravity] = useState<PullPair | undefined>(() =>
+    saved?.fromPair ?? (host.start === 'resonance' ? readPull(new URLSearchParams(location.search).get('pull')) : undefined));
+  const lineup = place.feature === 'tide-lineup';
+  const resonance = lineup || resonanceEnabled;
+  const comparing = resonance && place.planet === 'jupiter' && place.level === 'orbit';
+  const overviewGravity = comparing && !place.moon && !lineup;
+  const countable = comparing && (!place.moon || resonant(place.moon));
+  useEffect(() => {
+    if (overviewGravity) return clock.followMeetings(pair => setGravity(active => active && pair));
+  }, [clock, overviewGravity]);
+  const pullPair = overviewGravity ? gravity : undefined;
+  const resonantSky = resonance && watchSky && resonant(world) && !place.ioPass;
+  const inCycle = comparing || resonantSky;
+  useEffect(() => {
+    if (!countable && !resonantSky) clock.clearLap();
+  }, [countable, resonantSky, clock]);
+  const holdMoons = inCycle && reducedMotion && !playedMoons;
+  const paused = dated
+    ? rate === 0
+    // Hold the starting alignment through the camera handoff.
+    : (mutual && reading?.place !== place) || scenePaused || holdPass || holdMoons || (inCycle && clock.held);
+  const lastSpeed = useRef(3600);
+  useEffect(() => {
+    if (direct || dated) setMode(dated ? 'orrery' : 'artistic');
+  }, [dated, setMode, direct]);
+  useEffect(() => {
+    if (dated && rate) lastSpeed.current = rate;
+  }, [dated, rate]);
+  const [reference, setReference] = useState(saved?.reference ?? !!flexTarget(host.start));
+  const [portraitHeat, setPortraitHeat] = useState(!!saved?.portraitHeat);
+  const [heat, setHeat] = useState(saved?.heat ?? (!!sharedSite || !flexTarget(host.start)));
+  const [circular, setCircular] = useState(saved?.circular ?? false);
+  if (playedMoons && (!inCycle || !reducedMotion)) setPlayedMoons(false);
+  useEffect(() => {
+    if (!inCycle) {
+      clock.release();
+      clock.setPace('normal-speed');
+    }
+  }, [inCycle, clock]);
+  useEffect(() => {
+    if (world !== 'io' && clock.ioExtreme) {
+      // Leaving a held close-up must not restart the moon system.
+      if (clock.held) clock.pause(true);
+      else clock.release();
+    }
+  }, [world, clock]);
+  const [light, setLight] = useState(saved?.light ?? false);
+  const [cinema, setCinema] = useState(false);
+  const [instant, setInstant] = useState(false);
+  const [stormGuide] = useState(() => new StormGuide());
+  const waypointPress = useRef<number | null>(null);
+  type Waypoint = { dune: DuneSite } | { moon: number[] };
+  const [waypoint, setWaypoint] = useState<{target: Waypoint; x: number; y: number}>();
+  const [panel, setPanel] = useState<'waypoint' | 'dock' | 'focus' | 'more' | 'nearby' | 'voice' | 'info' | 'clock' | 'lens' | null>(
+    host.start === 'eclipse' ? 'clock' : sharedSite ? 'focus' : null,
+  );
+  const [selected, select] = useState<Destination | undefined>(() => sharedSite
+    ? { kind: 'moon', id: 'io', name: 'Io', hotSpot: sharedSite } : undefined);
+  const [suggestions] = useState(sceneSuggestions);
+  const [message, setMessage] = useState<string | IoAnswer | TitanAnswer | {scene: Nearby; answer: string}>('');
+  const [listening, setListening] = useState(false);
+  const speech = useRef<Speech | null>(null);
+  const planet = getPlanetById(place.planet)!;
+  const current: Destination = place.moon
+    ? { kind: 'moon', id: place.moon, name: getMoonById(place.moon)!.name }
+    : { kind: 'planet', id: planet.id, name: planet.name };
+  const tidalView = comparing && resonant(world);
+  const tidalArrows = tidalView && tides;
+  const tideSource = tidalArrows && field?.target===world ? field : undefined;
+  const activeTidePair = tidePair(tideSource);
+  useEffect(() => clock.keepTidePair(activeTidePair), [clock, activeTidePair]);
+  const nextField = tidalView ? nextSource(world,tideSource) : undefined;
+  const outlined = comparing && resonant(world) && reference;
+  const flexing = outlined && world === 'io';
+  const showingHeat=comparing && world==='io' && heat;
+  // Replace the named destination only when switching scenes. A copied
+  // viewpoint is a separate, explicit snapshot; never write per-frame URLs.
+  const destination = place.flyover ?? (eclipse ? 'eclipse' : place.level === 'surface' && world === 'titan'
+    ? entry.aim.mare ? 'kraken' : 'titan'
+    : europaPass ? 'europa-eclipse'
+    : pass || abovePass ? 'io-transit'
+    : place.level === 'surface' && world === 'europa' && !(host.start==='orbit' && saved && entry.step===0) ? 'europa'
+    : lineup ? 'tide-lineup' : outlined ? (saved?.follow === world && entry.step === 0 ? 'resonance' : flexScenes[world]) : showingHeat ? 'io-heat'
+    : comparing && !place.moon ? 'resonance'
+    : entry.step === 0 ? host.start : undefined);
+  const related = relatedScenes(place, isExpedition(destination) ? destination : undefined, !!host.dragonfly);
+  const atSea = !!entry.aim.mare && photographic;
+  const choices = atSea ? passageStops.map(passageName) : related.map(id => nearbyTitles[id]);
+  function openNearby(id: Nearby) {
+    if (id === 'canyons' || id === 'huygens' || id === 'radar' || id === 'landingMap' || id === 'sunglint') {
+      close();
+      host.dragonfly?.(id === 'canyons' || id === 'huygens' ? id : id === 'radar' ? 'polar' : id === 'sunglint' ? 'vims' : 'titan');
+    } else if (id === 'titan') changeSite(false, true);
+    else explore(id);
+  }
+  function showNearby() {
+    if (!choices.length) return 'No local scene previews at this location. Offer “show me another scene”.';
+    clearCommand();
+    setCinema(false);
+    setPanel('nearby');
+    return 'Opened nearby scenes. Previews from left to right: ' + choices.join(', ') +
+      '. The view has not changed. Wait for the visitor to choose. Hold to identify or say “open the first one”.';
+  }
+  function choosePreview(message: string) {
+    const index = previewIndex(message, choices.length);
+    if (index === undefined) return;
+    if (atSea) return flightControl(passageStops[index]);
+    openNearby(related[index]);
+    return 'Opening ' + choices[index] + '. Wait for confirmation before describing it.';
+  }
+  const discovery = nextDiscovery('screen', isExpedition(destination) ? destination : undefined, world);
+  useEffect(() => {
+    if (direct || !destination) return;
+    const url = new URL(location.href);
+    if (!url.searchParams.has('scene')) return;
+    const passage = destination === 'kraken' ? entry.aim.passage : undefined;
+    const snapshot = destination === 'kraken' && entry.step === 0 ? originalSea : undefined;
+    if (url.searchParams.get('scene') === destination &&
+        url.searchParams.get('reach') === (passage ?? null) &&
+        (!snapshot || url.searchParams.get('viewpoint') === snapshot.get('viewpoint'))) return;
+    url.searchParams.set('scene', destination);
+    url.searchParams.delete('jiram');
+    url.searchParams.delete('part');
+    url.searchParams.delete('pull');
+    url.searchParams.delete('tideSource');
+    url.searchParams.delete('fromPair');
+    url.searchParams.delete('viewpoint');
+    url.searchParams.delete('lap');
+    url.searchParams.delete('coast');
+    url.searchParams.delete('reach');
+    if (passage) url.searchParams.set('reach', passage);
+    if (snapshot) {
+      for (const key of ['viewpoint', 'coast']) {
+        const value = snapshot.get(key);
+        if (value) url.searchParams.set(key, value);
+      }
+    }
+    url.searchParams.delete('phases');
+    url.searchParams.delete('pace');
+    url.searchParams.delete('follow');
+    url.searchParams.delete('outline');
+    url.searchParams.delete('alignment');
+    history.replaceState(history.state, '', url);
+  }, [destination, direct, entry.aim.passage, entry.step, originalSea]);
+  const profile = !lineup && comparing && !showingHeat && selected && resonant(selected.id) ? selected.id : undefined;
+  const Notes = profile ? 'details' : 'div';
+  const hotSpot=showingHeat && !cinema && (panel==='focus'||panel==='info'||panel==='voice') ? selected?.hotSpot : undefined;
+  const fainter = hotSpot && nextFainter(hotSpot);
+  const observationNote = hotSpot && ioObservation(hotSpot);
+  const readingSite = showingHeat ? selected?.hotSpot : undefined;
+  const spacecraft = ioPhoto(readingSite?.code);
+  const opal = useJupiterPhoto(place.level !== 'system' && place.planet === 'jupiter', false, close, spacecraft);
+  const photo = opal.dialog;
+  const landingTarget: Destination = readingSite
+    ? { ...current, hotSpot: readingSite, site: ioNormal(readingSite).toArray() }
+    : selected?.id === current.id && !selected.hotSpot ? selected : current;
+  const info =
+    selected?.kind === 'moon'
+      ? getMoonById(selected.id)
+      : selected?.kind === 'planet'
+        ? getPlanetById(selected.id)
+        : undefined;
+  const clearCommand = useCallback(() => {
+    suggestions.clear();
+    const mic = speech.current;
+    speech.current = null;
+    mic?.abort();
+    setListening(false);
+    setMessage('');
+  }, [suggestions]);
+  function close() {
+    clearCommand();
+    setPanel(null);
+  }
+  const flightRequest = useRef(0);
+  const [terrainStatus, setTerrainStatus] = useState('');
+  function changeSite(mare: boolean, landing=false) {
+    close();
+    const aim: Aim =
+      !mare && (!flying||landing)
+        ? duneApproach(instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        : { ...neutral(), mare };
+    if (landing && aim.descent) setPaused(false);
+    if (flying && !landing) aim.cruise = launch('titan', mare);
+    move({ level: 'surface', planet: 'saturn', moon: 'titan' }, aim);
+    setPanel(null);
+  }
+  function visitTitanMap(view: MapView) {
+    close();
+    const reduced = instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const aim = mapPlate(view) === 'landing' ? duneApproach(reduced) : seaView(null, !reduced);
+    move({ level: 'surface', planet: 'saturn', moon: 'titan' }, aim, false,
+      { view, paused: scenePaused, seconds: seaClock.value });
+    if (aim.descent || aim.cruise?.moving) setPaused(false);
+    setPanel(null);
+  }
+  const restoreMap = useCallback((origin: MapOrigin) => {
+    seaClock.value = origin.seconds;
+    setPaused(origin.paused);
+    host.dragonfly?.(origin.view);
+    setPanel(null);
+  }, [host, seaClock]);
+  function move(next: Place, arrival?: Aim, fromSite = false, fromMap?: MapOrigin) {
+    flightRequest.current++;
+    setTerrainStatus('');
+    const keepAngle = place.level === 'orbit' && next.level === 'orbit' && next.planet === place.planet;
+    const nextEntry = {
+      fromSite, fromMap,
+      step: entry.step + 1,
+      place: next,
+      aim:
+        arrival ??
+        (next.feature === 'tycho'
+          ? tychoArrival()
+          : keepAngle
+            ? { ...entry.aim, zoom: 1 }
+            : { ...neutral(), cruise: landingCruise(next) }),
+    };
+    if (!direct) {
+      // Keep playing through swaps between orbit and the portraits. A detour
+      // into a separate simulation can reset both the clock and the view.
+      if (comparing && !keepAngle && !next.ioOrigin) {
+        const resumeClock = clock.checkpoint();
+        stack.current.push({ entry, restore: () => {
+          resumeClock();
+          setResonance(true);
+          setCircular(circular);
+          setReference(reference);
+          setTides(tides);setField(field);
+          setHeat(heat);
+          setPaused(scenePaused);
+          setPlayedMoons(playedMoons);
+        } });
+      } else if (place.planet === 'jupiter' && next.planet === 'jupiter') {
+        // Back restores the presentation (including a hidden outline) while
+        // a shared orbital clock continues through the change of viewpoint.
+        stack.current.push({ entry, restore: () => {
+          if (next.ioOrigin && selected?.hotSpot) {
+            select(selected);
+            setPanel('focus');
+          }
+          setResonance(resonance);
+          setReference(reference);
+          setTides(tides);setField(field);
+          setHeat(heat);
+          if (!inCycle) {
+            setCircular(circular);
+            if (!(mutual && next.feature === 'europa-eclipse')) setPaused(scenePaused);
+          }
+        } });
+      } else stack.current.push({ entry });
+      // A staged eclipse resets orbital phases. Return to the exact sky
+      // left behind, including a paused snapshot or a previous eclipse.
+      if ((!mutual || sharedEclipse) && next.feature === 'europa-eclipse' && next.level === 'surface') {
+        const prior = stack.current.at(-1)!;
+        const restore = prior.restore;
+        const before = skyFrame.snapshot();
+        const previousLink = location.href;
+        prior.restore = () => {
+          restore?.();
+          setSkyFrame(before);
+          if (new URL(previousLink).searchParams.has('viewpoint'))
+            history.replaceState(history.state, '', previousLink);
+          setPaused(scenePaused);
+        };
+      }
+    } else {
+      history.replaceState({ pilot: entry }, '');
+      history.pushState({ pilot: nextEntry }, '');
+    }
+    select(undefined);
+    setEntry(nextEntry);
+    if (!cinema) setPanel('dock');
+  }
+  // A recipient has no navigation stack. Give Back, pullback and the
+  // inset the same parent without pushing the close-up onto a new stack.
+  function returnToPair() {
+    if (!saved?.fromPair || entry.step || !tidalView) return false;
+    const parent = pullBack(place);
+    const aim = neutral();
+    const link = viewLink(location.origin, parent, {
+      aim, paused, phase: clock.current, pace, lapElapsed: clock.lapElapsed,
+      circular, heat, reference, light, pullPair: gravity,
+    });
+    if (link) history.replaceState(history.state, '', link);
+    select(undefined);
+    setEntry({ step: 1, place: parent, aim });
+    return true;
+  }
+  function previousView() {
+    if (!direct) {
+      const previous = stack.current.pop();
+      if (previous) {
+        setEntry(previous.entry);
+        previous.restore?.();
+        if (entry.fromMap) restoreMap(entry.fromMap);
+      }
+      else if (!returnToPair()) host.exit();
+    } else if (entry.step) history.back();
+    else if (place.level !== 'system') send('up');
+  }
+  function returnToDunes() {
+    close();
+    setEntry({ ...entry, aim: { ...entry.aim, dragonfly: undefined } });
+    return 'Returning to the same view on Titan.';
+  }
+  function returnDragonfly() {
+    if (!overDunes) {
+      if (host.start === 'eclipse' || dated) host.openFlight('titan');
+      else changeSite(false, true);
+      return 'Opening the illustrated landing on Titan’s dunes.';
+    }
+    if (entry.aim.dragonfly) return 'Already inspecting Dragonfly.';
+    if (entry.aim.homeward?.toSite) return 'Flying to the marked spot. Hover to stop before returning to Dragonfly.';
+    if (entry.aim.homeward) return paused ? 'Resume to continue the return.' : 'Already approaching Dragonfly.';
+    if (entry.aim.descent) return 'Finish the descent or hover first.';
+    if (paused) return 'Resume time first to fly back to Dragonfly.';
+    return flyDunes();
+  }
+  function flyDunes(site?: DuneSite) {
+    const cruise = entry.aim.cruise ?? { ...launch('titan'), moving: false };
+    const homeward = planReturn({ ...entry.aim, cruise }, site);
+    const aim = {
+      ...entry.aim, homeward, grounded: false, course: undefined, glance: undefined,
+      cruise: { ...cruise, moving: true, speed: 0, climb: 0, tilt: 1 },
+    };
+    const skip = instant || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (skip) advanceReturn(aim, homeward.duration + homeward.turnTime);
+    if (site) {
+      move(place, aim, true);
+      close();
+      return skip ? 'Landed at the selected spot on Titan.' : 'Flying to the selected spot. Drag or say “hover” to stop.';
+    }
+    close();
+    setEntry({ ...entry, aim });
+    return skip ? 'Arrived beside the parked Dragonfly model.' :
+      'Flying back to the parked Dragonfly model. Wait for touchdown. Drag or say “hover” to stop.';
+  }
+  const [partHint, setPartHint] = useState<CraftPart>();
+  useEffect(() => {
+    if (!partHint) return;
+    const id = window.setTimeout(() => setPartHint(undefined), 2400);
+    return () => window.clearTimeout(id);
+  }, [partHint]);
+  function identifyPart(part?: CraftPart, frame = false) {
+    const view = entry.aim.dragonfly;
+    if (!view) return;
+    setEntry({ ...entry, aim: { ...entry.aim, dragonfly: frame && part ? showPart(view, part) : { ...view, part } } });
+  }
+  function enterInspection(part?: CraftPart) {
+    if (entry.aim.dragonfly) return 'Already inspecting Dragonfly.';
+    if (overDunes && entry.aim.descent) return 'Still descending. Ask again after touchdown.';
+    const inspection = overDunes && inspectFrom(entry.aim);
+    if (inspection && !modelReady) return 'Dragonfly is not visible yet.';
+    if (!inspection) return 'Land on Titan’s dunes or hover near the parked Dragonfly first.';
+    close();
+    setEntry({ ...entry, aim: { ...entry.aim, dragonfly: part ? showPart(inspection, part) : inspection } });
+  }
+  function inspectDragonfly() {
+    return enterInspection() ?? 'Inspecting Dragonfly. Drag to circle the parked rotorcraft. Say “back to my spot” to return.';
+  }
+  function siteView(action: 'orbit' | 'return-site') {
+    if (action === 'return-site') {
+      if (entry.aim.dragonfly) return returnToDunes();
+      if (!entry.fromSite) return 'No previous surface viewpoint here. Choose a site first.';
+      close();
+      select(undefined);
+      previousView();
+      return 'Returning to the previous surface viewpoint.';
+    }
+    if (lineup) {
+      explore('resonance');
+      return 'Returning to the three moons orbiting Jupiter.';
+    }
+    if (place.level === 'orbit') return 'Already in orbit around this world.';
+    if (place.level === 'system') return 'Select a world first.';
+    if (dated || entry.aim.sunrise) return 'Leave the timed lunar scene first.';
+    if (entry.aim.dragonfly) return returnToDunes();
+    send('up');
+    return 'Pulling back to orbit around the current world.';
+  }
+  function send(intent: Intent, target?: Destination) {
+    if (photo) {
+      if (intent === 'back') opal.close();
+      return;
+    }
+    if (target?.feature === 'dragonfly' && (intent === 'go' || intent === 'inspect')) {
+      if (entry.aim.dragonfly && (intent === 'inspect' || target.craftPart || entry.aim.dragonfly.part)) {
+        const part = target.craftPart === entry.aim.dragonfly.part ? undefined : target.craftPart;
+        identifyPart(part);
+        setPartHint(part);
+      } else if (entry.aim.dragonfly) returnToDunes();
+      else inspectDragonfly();
+      return;
+    }
+    if (entry.aim.dragonfly && (intent === 'back' || intent === 'up' || intent === 'land')) {
+      returnToDunes();
+      return;
+    }
+    if (intent === 'settled') {
+      // The flight loop mutates the live aim. Publish arrival so another
+      // site can be picked immediately, even with the clock paused.
+      setEntry(previous => ({ ...previous, aim: { ...previous.aim } }));
+      return;
+    }
+    if (intent === 'hide') {
+      if (panel) close();
+      return;
+    }
+    if (cinema && intent === 'inspect') return;
+    if (intent === 'menu') {
+      if (cinema) {
+        setCinema(false);
+        return;
+      }
+      clearCommand();
+      // A second tap can arrive before WebGL gets the new panel state.
+      setPanel((active) => active && active !== 'focus' ? null : eclipse ? 'clock' : 'dock');
+      return;
+    }
+    if (intent === 'clock' && dated) {
+      setCinema(false);
+      if (eclipse) {
+        setRate(0);
+        setEntry({ ...entry, aim: datedAim() });
+        setPanel('clock');
+      } else setPanel(panel === 'clock' ? null : 'clock');
+      return;
+    }
+    close();
+    const framingOrbit = canFrameOrbit(place);
+    switch (intent) {
+      case 'clock': {
+        if (place.feature !== 'tycho') break;
+        const token = ++flightRequest.current;
+        setTerrainStatus('Preparing lunar sky…');
+        Promise.all([preload(), loadHeights()])
+          .then(() => {
+            if (token !== flightRequest.current) return;
+            setTerrainStatus('');
+            setCinema(false);
+            setRate(0);
+            setEntry({ ...entry, aim: datedAim(window.innerWidth < window.innerHeight) });
+            setPanel('clock');
+          })
+          .catch(() => {
+            if (token === flightRequest.current) setTerrainStatus('Sky unavailable. Please retry.');
+          });
+        break;
+      }
+      case 'sunrise': {
+        if (place.feature !== 'tycho') break;
+        const token = ++flightRequest.current;
+        setTerrainStatus('Preparing sunrise…');
+        loadHorizons()
+          .then(() => {
+            if (token !== flightRequest.current) return;
+            setTerrainStatus('');
+            setEntry({ ...entry, aim: sunriseAim() });
+            setPaused(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+          })
+          .catch(() => {
+            if (token === flightRequest.current) setTerrainStatus('Sunrise unavailable. Try again.');
+          });
+        break;
+      }
+      case 'fly':
+      case 'hover':
+      case 'faster':
+      case 'slower':
+      case 'higher':
+      case 'lower': {
+        if (!canFly(place)) break;
+        if (world === 'titan') setTerrainStatus('');
+        const cruise = entry.aim.cruise ? { ...entry.aim.cruise } : launch(world, entry.aim.mare);
+        cruise.moving = intent !== 'hover';
+        if (world === 'titan' && cruise.moving) setPaused(false);
+        if (intent !== 'fly' && intent !== 'hover') adjustCruise(cruise, intent);
+        if (!cruise.moving) cruise.speed = 0;
+        const aim = { ...entry.aim };
+        takeAim(aim, place);
+        if (!cruise.moving) aim.course = undefined;
+        setEntry({
+          ...entry,
+          aim: {
+            ...aim,
+            dragonfly: undefined,
+            shoreRun: undefined,
+            homeward: undefined,
+            hop: undefined,
+            descent: undefined,
+            grounded: false,
+            sunrise: undefined,
+            dated: undefined,
+            eclipse: undefined,
+            cruise,
+          },
+        });
+        break;
+      }
+      case 'back':
+        if (framingOrbit && entry.aim.zoom > 1.1) setEntry({ ...entry, aim: neutral() });
+        else previousView();
+        break;
+      case 'up': {
+        if (returnToPair()) break;
+        if (lineup) { explore('resonance'); break; }
+        const zoom = framingOrbit && nextOrbitZoom(entry.aim.zoom);
+        if (zoom) setEntry({ ...entry, aim: { ...neutral(), zoom } });
+        else if (place.level === 'surface' || place.level === 'sky') {
+          const next = pullBack(place);
+          if (pass || mutual) next.observerOffset = europaObserver(entry.aim.cruise);
+          move(next, undefined, !dated && !entry.aim.sunrise);
+        } else if (place.level !== 'system') move(pullBack(place));
+        break;
+      }
+      case 'home':
+        move({ planet: place.planet, level: 'system' });
+        break;
+      case 'land':
+      case 'go':
+        if (!target) {
+          setPanel('dock');
+          break;
+        }
+        if (target.kind === 'sun') {
+          select(target);
+          setPanel('info');
+          break;
+        }
+        if (intent === 'land' && overDunes && target.id === 'titan' && entry.aim.cruise) {
+          if(nearLander(entry.aim.cruise.east,entry.aim.cruise.south))
+            setTerrainStatus('Hovering above Dragonfly. Fly clear to land.');
+          setEntry({
+            ...entry,
+            aim: landHere(
+              entry.aim,
+              instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            ),
+          });
+          setPaused(false);
+          break;
+        }
+        if (target.id === current.id && (place.level === 'surface' || place.level === 'sky')) {
+          setPanel('dock');
+          break;
+        }
+        if (target.feature === 'tycho' && place.level === 'orbit' && place.moon === 'moon') {
+          const token = ++flightRequest.current;
+          setTerrainStatus('Loading Tycho…');
+          Promise.all([loadTycho(), loadPeak()])
+            .then(() => {
+              if (token === flightRequest.current)
+                move({ level: 'surface', planet: 'earth', moon: 'moon', feature: 'tycho' });
+            })
+            .catch(() => {
+              if (token === flightRequest.current)
+                setTerrainStatus('Terrain unavailable. Tap Tycho to retry.');
+            });
+          break;
+        }
+        if (intent === 'go' && !cinema && resonant(target.id) && followsPull(pullPair, target.id)) {
+          explore(flexScenes[target.id]);
+          break;
+        }
+        if (intent === 'land') {
+          const arrival =
+            target.id === 'titan'
+              ? duneApproach(instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+              : undefined;
+          move(travel(place, target, true), arrival);
+        } else {
+          if (place.level !== 'orbit' || target.id !== current.id || (framingOrbit && entry.aim.zoom > 1.1))
+            move(travel(place, target));
+          select(target);
+          if (!cinema) setPanel('focus');
+        }
+        break;
+      case 'inspect':
+        select(target ?? (hotSpot ? selected : current));
+        setPanel('info');
+        break;
+      case 'pause':
+        if (dated) setRate(0);
+        else setPaused(true);
+        break;
+      case 'play':
+        if (place.ioPass) setPlayedPass(place.ioPass);
+        if (holdMoons) setPlayedMoons(true);
+        if (inCycle && clock.held) clock.release();
+        if (eclipse) {
+          if (timeRef.current >= eclipseEnd) setDate(new Date(eclipseStart));
+          setRate(eclipseRate);
+        } else if (dated) setRate(lastSpeed.current);
+        else setPaused(false);
+        break;
+      case 'light':
+        setLight((v) => !v);
+        break;
+      case 'cinema':
+        setCinema((v) => !v);
+        break;
+      case 'voice':
+        setMessage('');
+        select(target ?? landingTarget);
+        setPanel('voice');
+        break;
+    }
+  }
+  function chooseLens(lens: Lens) {
+    if (eclipse) {
+      setEntry({ ...entry, aim: eclipseAim(lens) });
+      if (panel === 'voice') close();
+      return;
+    }
+    const aim = { ...entry.aim };
+    setOptics(aim, place, optics[lens].scale);
+    setEntry({ ...entry, aim });
+    close();
+  }
+  function frame(request: LensRequest) {
+    if (lineup) return 'Choose a moon first to zoom in. The comparison keeps equal sizes.';
+    if (request !== 'closer' && request !== 'farther') {
+      chooseLens(request);
+      const site = eclipse
+        ? request === 'telephoto'
+          ? ' from the peak slope'
+          : ' from the crater floor'
+        : '';
+      return 'Selected ' + optics[request].name + ' framing' + site + '.';
+    }
+    const aim = { ...entry.aim };
+    const previous = opticalScale(aim, place);
+    if (aim.dragonfly && request === 'farther' && previous >= 1) return returnToDunes();
+    const next = Math.max(
+      aim.dragonfly ? 0.14 : 0.023,
+      Math.min(aim.dragonfly ? 1.34 : 1.62, previous * (request === 'closer' ? 0.65 : 1 / 0.65)),
+    );
+    if (next === previous) {
+      const result = 'Already at the lens limit.';
+      if (panel === 'voice') setMessage(result);
+      return result;
+    }
+    setOptics(aim, place, next);
+    frameEclipse(aim);
+    setEntry({ ...entry, aim });
+    if (panel === 'voice') close();
+    return (request === 'closer' ? 'Zoomed in' : 'Zoomed out') + ' at the current site. Playback unchanged.';
+  }
+  function explore(scene: Exclude<Expedition, 'eclipse'>, pair?: PullPair) {
+    if (scene === 'resonance' && pair) {
+      if (pair !== gravity) clock.clearPullStop();
+      setGravity(pair);
+      setCinema(false);
+    }
+    if (scene === 'kraken' || scene === 'titan') return changeSite(scene === 'kraken');
+    close();
+    if (isFlyover(scene)) {
+      const shot = startFlyover(scene, matchMedia('(prefers-reduced-motion: reduce)').matches);
+      setResonance(false);
+      setPaused(false);
+      move(shot.place, shot.aim);
+      setPanel(null);
+      return;
+    }
+    if (scene === 'tide-lineup') {
+      if (!comparing) {
+        setPaused(false);
+        setCircular(false);
+      }
+      setCinema(false);
+      setResonance(true);
+      if (!lineup) move({level:'orbit',planet:'jupiter',feature:'tide-lineup'},neutral());
+      close();
+      return;
+    }
+    // A layer change on the same globe keeps the visitor's composition.
+    // Copy the mutable aim so dragging the new view cannot alter Back.
+    const sameGlobe = (id: string) => comparing && place.level === 'orbit' && place.moon === id;
+    const framed = (): Aim => ({ ...entry.aim, ioTurn: undefined, siteTurn: undefined });
+    const target = flexTarget(scene);
+    if (target) {
+      setField(undefined);
+      setCinema(false);
+      if (!comparing) {
+        clock.release();
+        setPaused(matchMedia('(prefers-reduced-motion: reduce)').matches);
+        setCircular(false);
+      }
+      if (followsPull(pullPair, target)) setTides(true);
+      setReference(true);
+      setHeat(false);
+      setResonance(true);
+      select(undefined);
+      if (!sameGlobe(target) || !outlined || showingHeat)
+        move({ level: 'orbit', planet: 'jupiter', moon: target },
+          sameGlobe(target) ? framed() : tideView(target), place.level === 'surface' && world === target);
+      setPanel(null);
+      return;
+    }
+    if (scene === 'io-heat') {
+      setReference(false);
+      setHeat(true);
+      setResonance(true);
+      if (!comparing) setCircular(false);
+      if (!showingHeat || outlined)
+        move({ level: 'orbit', planet: 'jupiter', moon: 'io' },
+          sameGlobe('io') ? framed() : neutral(), place.level === 'surface' && world === 'io');
+      setPanel(null);
+      return;
+    }
+    if (scene === 'europa-eclipse') {
+      const shot = europaEclipse();
+      setSkyFrame(eclipseFrame());
+      setResonance(false);
+      setPaused(reducedMotion);
+      if (mutual && !sharedEclipse) setEntry({...entry, ...shot});
+      else {
+        move(shot.place, shot.aim, watchSky);
+        if (sharedEclipse) history.replaceState(history.state,'','/?scene=europa-eclipse');
+      }
+      close();
+      return;
+    }
+    if (scene === 'io-transit') {
+      const next = transitEntry(++sequence.current);
+      setResonance(false);
+      setPaused(false);
+      if (pass) setEntry({ ...next, step: entry.step });
+      else move(next.place, next.aim);
+      return;
+    }
+    if (scene === 'europa') {
+      move({ planet: 'jupiter', moon: 'europa', level: 'surface' });
+      setPanel(null);
+    } else {
+      if (!resonantSky && !comparing) setCircular(false);
+      setResonance(true);
+      move({ level: 'orbit', planet: 'jupiter' });
+    }
+  }
+  function shore() {
+    if (world !== 'titan' || !entry.aim.mare || place.level !== 'surface') return 'Open Kraken Mare first.';
+    if (paused) return 'Resume time first to fly toward the shore.';
+    const aim = shoreline(
+      { ...entry.aim, cruise: entry.aim.cruise ?? launch('titan', true) },
+      instant || matchMedia('(prefers-reduced-motion: reduce)').matches,
+    );
+    if (!aim) return 'No clear approach here. Fly over open water and try again.';
+    close();
+    setEntry({ ...entry, aim });
+    return undefined;
+  }
+  function compareShape(round: boolean) {
+    if (round !== circular) clock.clearPullStop();
+    // Keep the same longitude for a paused comparison. A circle has no
+    // nearest or farthest point, so clear the previous stop's description.
+    if (clock.ioExtreme) {
+      setPaused(clock.held || paused);
+      clock.release();
+    }
+    setCircular(round);
+  }
+  function align(request: AlignmentRequest) {
+    if (!comparing) {
+      if (!isNamedStop(request)) return 'Choose Io and Europa or Europa and Ganymede first.';
+      close();
+      if (host.start === 'eclipse' || dated) {
+        host.openFlight(stopScene(request), request);
+        return openingStop(request);
+      }
+      setCinema(false);
+      setResonance(true);
+      setCircular(false);
+      setReference(isIoExtreme(request));
+      setHeat(false);
+      move({level:'orbit',planet:'jupiter',moon:isIoExtreme(request)?'io':undefined}, neutral());
+      const previous = stack.current.at(-1);
+      if (previous) previous.restore = () => {
+        clock.release();
+        setPaused(scenePaused);
+        setCinema(cinema);
+        setResonance(resonance);
+        setCircular(circular);
+        setReference(reference);
+        setHeat(heat);
+      };
+      setPanel(null);
+      setPaused(false);
+      return clock.stage(request, instant || matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+    close();
+    if (isIoExtreme(request)) {
+      setCircular(false);
+      setReference(true);
+      if (place.moon !== 'io') move({ level: 'orbit', planet: 'jupiter', moon: 'io' }, neutral());
+      setPanel(null);
+    } else if (place.moon || lineup) move({ level: 'orbit', planet: 'jupiter' }, neutral());
+    setPaused(false);
+    return clock.seek(request, instant || matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  const horizon = watchSky && reading?.place === place ? reading.band : undefined;
+  function lookParent(target?:Companion) {
+    if(target && !galileanSky)return 'Choose a site on a Galilean moon first.';
+    const name = target ? skyNames[target] : galileanSky ? 'Jupiter' : 'Earth';
+    if (!horizon) return 'Wait for the descent to finish.';
+    if(target && galileanSky) {
+      const blocked=galileanSky.blocked(target);
+      if(blocked)return blocked;
+    } else if (horizon === 'entirely below')
+      return name + ' is below the local horizon. Fly around the moon to bring it into view.';
+    const aim = { ...entry.aim };
+    takeAim(aim, place);
+    if (aim.cruise?.moving) {
+      aim.course ??= aim.yaw;
+      aim.cruise = { ...aim.cruise, tilt: 1 };
+    }
+    const opening = !target && !aim.cruise?.moving ? galileanSky?.jupiterWindow() : undefined;
+    if (opening === null) return 'I could not find a clear view of Jupiter past the terrain. Staying here.';
+    aim.pan = { target, opening, elapsed: 0, yaw: aim.yaw, pitch: aim.pitch };
+    close();
+    setEntry({ ...entry, aim });
+    if (opening) return 'Turning toward Jupiter from here. Aiming at the exposed part above the horizon.';
+    return 'Turning toward ' + name + ' from here. Terrain may obscure the view.';
+  }
+  function locateHeat(text:string) {
+    const site = requestedSite(text, world === 'io', showingHeat ? selected?.hotSpot : undefined);
+    if (site) return visitReading(site);
+  }
+  function visitReading(site:IoSite) {
+    close();
+    if (host.start === 'eclipse' || dated) {
+      host.openFlight('io-heat', undefined, site);
+      return 'Opening Io. Wait for the selected measurement.';
+    }
+    setCinema(false);
+    const local = comparing && world === 'io';
+    const aim = local ? entry.aim : neutral();
+    aim.ioTurn = { site, elapsed: 0, yaw: aim.yaw, pitch: aim.pitch };
+    if (!local) {
+      setResonance(true);
+      setReference(false);
+      if (!comparing) setCircular(false);
+      move({ level: 'orbit', planet: 'jupiter', moon: 'io' }, aim);
+      const previous = stack.current.at(-1);
+      if (previous) previous.restore = () => {
+        setResonance(resonance);
+        setReference(reference);
+        setHeat(heat);
+        setCircular(circular);
+        setCinema(cinema);
+      };
+    }
+    setHeat(true);
+    select({kind:'moon',id:'io',name:'Io',hotSpot:site});
+    setPanel('focus');
+    return 'Turning toward the selected site. '+siteBrief(site);
+  }
+  function adjustCruise(cruise: ReturnType<typeof launch>, action: 'higher' | 'lower' | 'faster' | 'slower') {
+    const factor = action === 'faster' || action === 'higher' ? 1.4 : 1 / 1.4;
+    if (action === 'higher' || action === 'lower') adjustHeight(world, cruise, factor);
+    else cruise.throttle = Math.max(0.25, Math.min(2, cruise.throttle * factor));
+  }
+  function flightControl(action: FlightControl) {
+    const unavailable = (reason: string) => {
+      if (panel === 'voice') setMessage(reason);
+      return reason;
+    };
+    if (isPassage(action)) {
+      if (!entry.aim.mare || !photographic) return unavailable('Open the illustrated Kraken Mare flyover first.');
+      const aim = seaView(action, !!flying);
+      move({ ...place }, aim);
+      close();
+      return 'Jumped to the ' + action + ' in the illustrated sea. ' +
+        (flying ? 'Flight mode retained.' : 'Hovering.') + ' Time controls unchanged.';
+    }
+    const aim = { ...entry.aim };
+    if (action === 'look-glint') {
+      if (!aim.mare || !titan || aim.shoreRun) return unavailable('Look from open water on Kraken Mare first.');
+      aim.cruise = aim.cruise ? { ...aim.cruise } : { ...launch('titan', true), moving: false };
+      glance(aim, action);
+      if (!aim.cruise.moving) aim.course = undefined;
+      setEntry({ ...entry, aim });
+      close();
+      return 'Turning toward the modeled reflection. A bank may block the view. Course unchanged.';
+    }
+    if (!canFly(place) || !aim.cruise?.moving || aim.descent || aim.shoreRun || aim.homeward || aim.hop || dated || aim.sunrise)
+      return unavailable('Start a free flight first.');
+    if (action === 'higher' || action === 'lower' || action === 'faster' || action === 'slower') {
+      if (paused) return unavailable('Resume the flight first.');
+      const cruise = { ...aim.cruise };
+      adjustCruise(cruise, action);
+      if (cruise.throttle === aim.cruise.throttle && cruise.clearance === aim.cruise.clearance)
+        return unavailable('Already at the flight limit in that direction.');
+      aim.cruise = cruise;
+    } else {
+      glance(aim, action);
+    }
+    close();
+    setEntry({ ...entry, aim });
+    if (action === 'faster' || action === 'slower') return 'Flying ' + action + '. The simulation clock is unchanged.';
+    if (action === 'higher' || action === 'lower') return 'Requested ' + action + ' terrain clearance. Terrain following stays on.';
+    return 'Looking ' + action.slice(5) + ' relative to the flight path. Course unchanged.';
+  }
+  const choosingSite = place.level==='orbit' && !comparing && !place.ioPass && galilean(place.moon);
+  function markHorizon() {
+    if(!choosingSite || !galilean(place.moon))return 'Focus a Galilean moon in ordinary orbit view first.';
+    const geometry=siteGeometry(place.moon);
+    const normal=geometry && horizonSite(place.moon,geometry);
+    if(!normal)return 'Wait for the globe to appear.';
+    const site=normal.toArray();
+    const {yaw,pitch}=entry.aim;
+    const aim={...neutral(),yaw,pitch,siteTurn:{normal:site,yaw,pitch,elapsed:0}};
+    close();
+    setCinema(false);
+    setEntry({...entry,aim});
+    select({...current,site});
+    setPanel('focus');
+    return 'Marked a spot on '+current.name+' where Jupiter crosses the local horizon in the model. Wait for “land here”.';
+  }
+  function compareTide(stop: PullStop) {
+    if (!tideSource) return;
+    setCinema(false);
+    close();
+    setPaused(false);
+    return seekTide(clock, tideSource, stop, circular, instant || reducedMotion);
+  }
+  function comparePull(stop: PullStop, pair = pullPair) {
+    if (!pair) return;
+    setGravity(pair);
+    setCinema(false);
+    close();
+    setPaused(false);
+    return clock.seekPull(pair, stop, circular, instant || reducedMotion);
+  }
+  function surfaceAnswer(question: string) {
+    if (titan && host.dragonfly && !entry.aim.dragonfly) return titanSurfaceAnswer(question, !!entry.aim.mare);
+    if (world === 'io' && place.level === 'surface') return ioSurfaceAnswer(question);
+  }
+  function playLap(request = '') {
+    if (holdMoons) setPlayedMoons(true);
+    setPaused(false);
+    close();
+    return clock.playLap(request);
+  }
+  function sceneReading(question: string) {
+    if (europaPass && /^(?:please )?(?:replay|restart) (?:it|(?:the |this )?(?:solar )?eclipse)[.!?]?$/i.test(question.trim())) {
+      explore('europa-eclipse');
+      return reducedMotion ? 'Ready to replay. Say “resume” to move the moons.' : 'Replaying the staged eclipse from Europa.';
+    }
+    if ((panel === 'waypoint' || panel === 'voice') && waypoint && /^(?:please )?(?:fly there|fly to (?:the |that )?(?:spot|marker)|land there|take me there)[.!?]?$/i.test(question.trim()))
+      return flyToWaypoint(waypoint.target);
+    if (lineup) {
+      const answer = portraitReading(question, portraitHeat, setPortraitHeat);
+      if (answer) return answer;
+    }
+    if (countable && oneLapRequest(question)) return playLap(question);
+    const tally = countable && clock.lapReading(question);
+    if (tally) return tally;
+    if (place.level !== 'system' && place.planet === 'jupiter') {
+      const map = opal.answer(question);
+      if (map) return map;
+      if (!lineup && !cinema && place.level !== 'sky') {
+        const storm = stormGuide.answer(question);
+        if (storm) {
+          if (stormGuide.nearSide) close();
+          return storm;
+        }
+      }
+    }
+    if(comparing){
+      const change=sourceRequest(question,world);
+      if(change){
+        if(world!==change.target) explore(flexScenes[change.target]);
+        setField(change.field);
+        setTides(true);
+        setCinema(false);
+        close();
+        return fieldBrief(change.field);
+      }
+    }
+    if (tideSource && !cinema) {
+      const stop = tideStopRequest(question);
+      if (stop === 'compare') return tideRange(tideSource);
+      if (stop) return compareTide(stop);
+    }
+    if (tidalView) {
+      const request = tidalRequest(question);
+      if (request === 'explain') return tidalArrows && !cinema ? fieldBrief(tideSource) : undefined;
+      if (request) {
+        setField(undefined);
+        setTides(request === 'on');
+        if (request === 'on') setCinema(false);
+        close();
+        return request === 'on' ? fieldBrief() : 'Tidal arrows hidden.';
+      }
+    }
+    if (overviewGravity) {
+      const comparison = pullComparison(question, cinema ? undefined : pullPair ?? clock.heldPair);
+      if (comparison) return comparePull(comparison.stop, comparison.pair);
+      const request = pullRequest(question, cinema ? undefined : pullPair, clock.heldPair);
+      if (request === 'explain') return pullPair && !cinema ? pullExplanation(pullPair) : undefined;
+      if (request) {
+        if (request !== pullPair) clock.clearPullStop();
+        setGravity(request === 'off' ? undefined : request);
+        if (request !== 'off') setCinema(false);
+        close();
+        return request === 'off' ? 'Gravity guide hidden.' : pullExplanation(request);
+      }
+    }
+    if (overDunes) {
+      const answer = craftReading(question, entry.aim.dragonfly?.part, entry.aim.dragonfly ? identifyPart : undefined, part => entry.aim.dragonfly ? identifyPart(part, true) : enterInspection(part));
+      if (answer) return answer;
+    }
+    if((choosingSite || readingSite) && galilean(place.moon)) {
+      const query=markedSkyQuestion(question);
+      if(query)return landingTarget.site ? landingSky(place.moon,landingTarget.site,planet.visualRadius,query)
+        : 'Tap the moon to mark a spot first.';
+    }
+    if (aboveEclipse && /sun|shadow|eclipse|dark/i.test(question)) return galileanSky?.answer(question);
+    if (horizon && galileanSky) {
+      const query = markedSkyQuestion(question);
+      if (query) {
+        if (!waypoint || !('moon' in waypoint.target)) return 'Hold or right-click nearby terrain to mark a spot first.';
+        const arrival = moonDeparture(galileanSky.site, waypoint.target.moon);
+        advanceHop(arrival, arrival.hop.duration);
+        return waypointSky(galileanSky, arrival, query);
+      }
+      const local = galileanSky.answer(question);
+      if (local) return local;
+    }
+    if (inCycle) return clock.answer(question, world, paused, resonantSky ? 'surface' : 'orbit', cinema ? undefined : pullPair);
+    if (titan && !entry.aim.dragonfly) {
+      if(entry.aim.mare) {
+        const response = compareMist(question,seaClock,reducedMotion);
+        if(response) return response;
+      }
+      return titanMeter.answer(question, !!entry.aim.mare);
+    }
+  }
+  function command(text: string) {
+    const suggestion = suggestions.reply(text, {platform:'screen',world,current:isExpedition(destination)?destination:undefined});
+    if (suggestion && 'message' in suggestion) {
+      const preview = suggestion.preview === 'polar' ? 'radar' : suggestion.preview;
+      setMessage(preview && preview in nearbyTitles
+        ? {scene:preview as Nearby,answer:suggestion.message}
+        : suggestion.message);
+      return;
+    }
+    const accepted = suggestion?.open;
+    if (accepted === 'titan') {
+      returnDragonfly();
+      return;
+    }
+    if (accepted === 'curiosity' || accepted === 'polar' || accepted === 'clipper-earth')
+      text = observationCommand[accepted];
+    if (pilot.returnToMap && backToTitanMap(text)) {
+      close();
+      pilot.returnToMap();
+      return;
+    }
+    if (nearbyRequest(text)) {
+      setMessage(showNearby());
+      return;
+    }
+    const map=mapCommand(text);
+    if (host.dragonfly && map && map !== 'land' && map !== 'back' && map !== 'close' && map !== 'flyover') {
+      close();
+      host.dragonfly(map);
+      return;
+    }
+    if (host.followNews?.(text)) {
+      close();
+      return;
+    }
+    if (countable && oneLapRequest(text)) { playLap(text); return; }
+    if (titan && entry.aim.mare && !entry.aim.dragonfly && compareMist(text,seaClock,reducedMotion)) {
+      close();
+      return;
+    }
+    const answer=surfaceAnswer(text) ?? sceneReading(text) ?? ioReadingAnswer(text,world==='io',showingHeat?selected?.hotSpot:undefined);
+    if(answer){setMessage(answer);return;}
+    if(locateHeat(text))return;
+    const parsed = parseCommand(text);
+    const topic = newsTopic(text, place.level === 'system' ? undefined : place.moon ?? place.planet);
+    const request = topic ? 'news' : guideRequest(text, true, watchSky ? place.planet : undefined, pass || abovePass || europaPass)
+      ?? commandShortcut(text);
+    const guide = isExpedition(accepted) ? accepted : request === 'discover' ? discovery : request;
+    if (place.level === 'orbit' && landingTarget.site && parsed?.[0] === 'land' &&
+        (!parsed[1] || parsed[1].id === landingTarget.id)) return send('land', landingTarget);
+    if (guide === 'news') {
+      close();
+      host.news(topic, newsQuery(text).period, /\bheadlines\b/i.test(text));
+      return;
+    }
+    if (isExpedition(guide)) {
+      close();
+      const pair = guide === 'resonance' ? mutualPullRequest(text) : undefined;
+      if (guide === 'eclipse' && eclipse) send('play');
+      else if (guide === 'eclipse' || host.start === 'eclipse') host.openFlight(guide, undefined, undefined, pair);
+      else explore(guide, pair);
+      return;
+    }
+    if (guide) {
+      const result = runFlightAction(pilot, guide);
+      if (panel === 'voice') setMessage(result);
+      return;
+    }
+    if (
+      place.level === 'surface' &&
+      world === 'europa' &&
+      !entry.aim.cruise &&
+      /^(?:can we |please )?(?:zoom in on|show me|look at) jupiter[.!?]?$/i.test(text.trim())
+    ) {
+      setEntry({ ...entry, aim: { ...neutral(), zoom: optics.telephoto.scale } });
+      close();
+      return;
+    }
+    if (
+      place.moon === 'moon' &&
+      place.level === 'orbit' &&
+      /^(?:fly to |visit |land (?:on |in )?)?tycho(?: crater)?[.!]?$/i.test(text.trim())
+    ) {
+      send('go', { ...current, feature: 'tycho' });
+      return;
+    }
+    if (
+      place.feature === 'tycho' &&
+      /^(?:show |open )?(?:the )?(?:orrery time|clock|time controls)[.!]?$/i.test(text.trim())
+    ) {
+      send('clock');
+      return;
+    }
+    if (place.feature === 'tycho' && /^(?:show |replay )?(?:the )?sunrise[.!]?$/i.test(text.trim())) {
+      send('sunrise');
+      return;
+    }
+    if (!parsed || (parsed[0] === 'go' && !parsed[1] && !selected)) {
+      setMessage('Try “visit Europa”, “go back” or “pause”.');
+      return;
+    }
+    send(parsed[0], parsed[1] ?? selected ?? current);
+  }
+  function listen() {
+    if (!Recognizer || speech.current) return;
+    let mic;
+    try {
+      mic = new Recognizer();
+    } catch {
+      setMessage('Speech unavailable. Type a command.');
+      return;
+    }
+    speech.current = mic;
+    mic.lang = 'en-US';
+    setListening(true);
+    setMessage('');
+    mic.onresult = (e) => {
+      if (speech.current === mic) command(e.results[0][0].transcript);
+    };
+    mic.onerror = () => {
+      if (speech.current === mic) setMessage('Couldn’t hear a command. Try typing it below.');
+    };
+    mic.onend = () => {
+      if (speech.current === mic) {
+        speech.current = null;
+        setListening(false);
+      }
+    };
+    try {
+      mic.start();
+    } catch {
+      mic.onerror();
+      mic.onend();
+    }
+  }
+  useEffect(() => {
+    const cancelRequest = () => {
+      flightRequest.current++;
+    };
+    if (!direct)
+      return () => {
+        cancelRequest();
+        speech.current?.abort();
+      };
+    history.replaceState({ pilot: entry }, '');
+    const pop = (e: PopStateEvent) => {
+      if (e.state?.pilot) {
+        flightRequest.current++;
+        setTerrainStatus('');
+        clearCommand();
+        select(undefined);
+        setEntry(e.state.pilot);
+        if (entry.fromMap && e.state.pilot.step === entry.step - 1) restoreMap(entry.fromMap);
+        else setPanel('dock');
+      }
+    };
+    window.addEventListener('popstate', pop);
+    return () => {
+      cancelRequest();
+      window.removeEventListener('popstate', pop);
+      speech.current?.abort();
+    };
+  }, [entry, direct, restoreMap, clearCommand]);
+  useEffect(() => {
+    if (!direct) return;
+    const query = new URLSearchParams(location.search);
+    const shot = query.get('shot'),
+      replay = shot === 'tycho-eclipse',
+      timed = replay || shot === 'tycho-sky';
+    if ((!timed && shot !== 'tycho-sunrise') || location.pathname !== '/planets/earth') return;
+    const token = ++flightRequest.current;
+    Promise.all([loadTycho(), loadPeak(), timed ? Promise.all([preload(), loadHeights()]) : loadHorizons()])
+      .then(() => {
+        if (token !== flightRequest.current) return;
+        setEntry({
+          step: 0,
+          place: { level: 'surface', planet: 'earth', moon: 'moon', feature: 'tycho' },
+          aim: replay
+            ? eclipseAim(readLens(query))
+            : timed
+              ? datedAim(window.innerWidth < window.innerHeight)
+              : sunriseAim(),
+        });
+        if (replay) {
+          const utc = Date.parse(query.get('utc') ?? '');
+          const seek = utc >= eclipseStart && utc <= eclipseEnd;
+          setDate(new Date(seek ? utc : eclipseStart));
+          setRate(seek || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : eclipseRate);
+          setPanel(seek ? 'clock' : null);
+        } else if (timed) {
+          const time = new Date(query.get('utc') ?? Date.now());
+          setRate(0);
+          setDate(Number.isFinite(time.getTime()) ? time : new Date());
+          setPanel('clock');
+        } else {
+          setPaused(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+          setPanel(null);
+        }
+      })
+      .catch(() => {
+        if (token === flightRequest.current) setTerrainStatus('Tycho unavailable. Reload to retry.');
+      });
+  }, [direct, setDate, setRate]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        entry.aim.sunrise &&
+        !(e.target instanceof HTMLInputElement) &&
+        !e.altKey &&
+        !e.metaKey &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      ) {
+        e.preventDefault();
+        const clock = entry.aim.sunrise;
+        advanceSunrise(clock, e.key === 'ArrowLeft' ? -2 : 2);
+        return;
+      }
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (cinema) setCinema(false);
+        else if (panel && panel !== 'dock' && panel !== 'focus') close();
+        else if (flying || entry.aim.descent) send('hover');
+        else send('back');
+        return;
+      }
+      if (e.target instanceof HTMLInputElement) return;
+      if (panel === 'waypoint' && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        send('voice');
+        return;
+      }
+      if (lineup && ['1','2','3','4','z','l'].includes(e.key.toLowerCase())) return;
+      const lens = lensOrder[Number(e.key) - 1];
+      if (lens) {
+        e.preventDefault();
+        chooseLens(lens);
+        return;
+      }
+      if (e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        setCinema(false);
+        const picker = eclipse ? 'clock' : 'lens';
+        setPanel(panel === picker ? null : picker);
+        return;
+      }
+      // Dock actions like switching the gravity pair keep focus for repeat
+      // activation. Preserve native Space/Enter while allowing letter shortcuts.
+      if (e.target instanceof HTMLButtonElement && !e.target.closest('.tide-gestures') &&
+          !(e.target.closest('.pilot-panel[data-panel="dock"]') && /^[a-z]$/.test(e.key))) return;
+      if (lineup && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        clock.scrubPortrait(clock.portraitTime + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 2 : .25));
+        clock.endScrub();
+        return;
+      }
+      if (comparing && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        align(e.shiftKey ? 'replay-alignment' : 'alignment');
+        return;
+      }
+      if (comparing && (world === 'io' || lineup) && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        if (lineup) setPortraitHeat(value => !value);
+        else setHeat(!heat);
+        close();
+        return;
+      }
+      if (comparing && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        compareShape(!circular);
+        close();
+        return;
+      }
+      if (e.key === 'ArrowDown' && (abovePass || aboveEclipse)) {
+        e.preventDefault();
+        send('back');
+        return;
+      }
+      if (e.key === 'ArrowDown' && canFrameOrbit(place) && entry.aim.zoom > 1) {
+        e.preventDefault();
+        close();
+        const zoom = entry.aim.zoom > orbitContextZoom + 0.1 ? orbitContextZoom : 1;
+        setEntry({ ...entry, aim: { ...entry.aim, zoom } });
+        return;
+      }
+      if (e.key === 'ArrowDown' && entry.fromSite) {
+        e.preventDefault();
+        if (!e.repeat) siteView('return-site');
+        return;
+      }
+      if (inCycle && ['[', ']', '\\'].includes(e.key)) {
+        e.preventDefault();
+        if (!e.repeat) clock.setPace(e.key === '[' ? 'slower' : e.key === ']' ? 'faster' : 'normal-speed');
+        return;
+      }
+      const controls: Record<string, Intent> = {
+        t: 'clock',
+        r: 'sunrise',
+        f: flying ? 'hover' : 'fly',
+        q: 'lower',
+        e: 'higher',
+        w: 'faster',
+        s: 'slower',
+      };
+      const control = controls[e.key.toLowerCase()];
+      if (
+        canFly(place) &&
+        control &&
+        ((control !== 'sunrise' && control !== 'clock') || place.feature === 'tycho')
+      ) {
+        e.preventDefault();
+        send(control);
+        return;
+      }
+      const action: Record<string, Intent> = {
+        ' ': paused ? 'play' : 'pause',
+        ArrowUp: 'up',
+        m: 'menu',
+        l: 'land',
+        v: 'voice',
+        c: 'cinema',
+        i: 'inspect',
+        Home: 'home',
+      };
+      if (action[e.key]) {
+        e.preventDefault();
+        send(action[e.key], e.key === 'l' ? landingTarget : undefined);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+  useEffect(() => {
+    if (
+      panel !== 'dock' &&
+      panel !== 'focus' &&
+      panel !== 'lens' &&
+      !(panel === 'clock' && eclipse && !paused)
+    )
+      return;
+    let timeout = 0;
+    function fade() {
+      if (
+        document.querySelector(
+          '.pilot-panel:has(:focus-visible, .pilot-hint), .tycho-eclipse:is(:hover,:focus-visible), .tycho-eclipse :focus-visible',
+        )
+      )
+        timeout = window.setTimeout(fade, 600);
+      else setPanel(null);
+    }
+    timeout = window.setTimeout(fade, 3200);
+    return () => clearTimeout(timeout);
+  }, [panel, entry, selected, eclipse, paused]);
+  function snapshotLink() {
+    return viewLink(location.origin, place, {
+      aim: entry.aim, paused, skyFrame, site: readingSite, seaTime: seaClock.value, phase: inCycle ? clock.current : undefined, pace,
+      circular, heat, portraitHeat, reference, light, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
+    });
+  }
+  function openHeadset() {
+    const link = snapshotLink();
+    if (!link) return;
+    const url = new URL(link);
+    location.assign('/ar' + url.search);
+  }
+  function button(icon: keyof typeof icons, title: string, click: () => void, active = false) {
+    return (
+      <button
+        type="button"
+        aria-label={title}
+        aria-description={icon === 'back' && entry.fromSite && !(canFrameOrbit(place) && entry.aim.zoom > 1.1)
+          ? 'Return to your spot' : undefined}
+        onClick={click}
+        data-icon={icon}
+        data-on={active}
+        aria-pressed={['light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'tidal'].includes(icon) ? active : undefined}
+      >
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={icon === 'more' ? 3 : 1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d={icons[icon]} />
+        </svg>
+      </button>
+    );
+  }
+  const comparisonButton =
+    comparing &&
+    button(
+      circular ? 'oval' : 'circle',
+      circular ? 'Restore eccentric orbits' : 'Compare circular orbits',
+      () => {
+        compareShape(!circular);
+        close();
+      },
+      circular,
+    );
+  const pullOut = place.level !== 'system' && button('up', 'Pull back', () => send('up'));
+  const lensButton = button('lens', 'Lens', () => setPanel('lens'));
+  const flightButton =
+    canFly(place) &&
+    button(flying ? 'hover' : 'fly', flying ? 'Hover' : 'Fly', () => send(flying ? 'hover' : 'fly'));
+  const titan = world === 'titan' && place.level === 'surface';
+  const switchSite =
+    titan &&
+    button(entry.aim.mare ? 'dunes' : 'waves', entry.aim.mare ? 'Titan dunes' : 'Kraken Mare', () =>
+      changeSite(!entry.aim.mare),
+    );
+  const canLandHere = overDunes && !!entry.aim.cruise && !entry.aim.grounded && !entry.aim.descent;
+  function landing(target: Destination) {
+    const category = target.kind === 'planet' && getPlanetById(target.id)?.category;
+    const label = target.hotSpot ? 'Land at ' + target.hotSpot.name :
+      category === 'gas-giant' || category === 'ice-giant'
+        ? 'View from ' + target.name + '’s cloud tops'
+        : 'Land on ' + target.name;
+    return button('land', label, () => send('land', target));
+  }
+  const tycho = place.feature === 'tycho';
+  const nextAlignment = button('alignment', 'Next alignment', () => align('alignment'), !!alignment && !clock.ioExtreme);
+  const firstAction = tideSource
+    ? button('strongPull', 'Show strongest tide', () => compareTide('strongest'))
+    : pullPair
+    ? button('strongPull', 'Show strongest pull', () => comparePull('strongest'))
+    : flexing && !circular
+    ? clock.ioExtreme === 'io-near'
+      ? button('relax', 'Io farthest from Jupiter', () => align('io-far'))
+      : button('stretch', 'Io closest to Jupiter', () => align('io-near'))
+    : aboveEclipse ? button('land', 'Back to the ice', () => send('back'))
+    : mutual && !flying ? button('replay', 'Replay Europa eclipse', () => explore('europa-eclipse'))
+    : pass ? pullOut : comparing
+    ? nextAlignment
+    : flightButton || pullOut;
+  const heatButton = comparing && world === 'io' &&
+    button('heat', 'Juno infrared hot spots', () => { setHeat(!heat); close(); }, heat);
+  const secondAction = tideSource
+    ? button('weakPull', 'Show weakest tide', () => compareTide('weakest'))
+    : pullPair
+    ? button('weakPull', 'Show weakest pull', () => comparePull('weakest'))
+    : flexing && !circular ? heatButton : comparing
+    ? clock.held && !clock.ioExtreme && !clock.opposite
+      ? button('replay', 'Replay alignment', () => align('replay-alignment'))
+      : comparisonButton
+    : canLandHere
+      ? button('land', 'Land here', () => send('land', current))
+      : titan
+        ? switchSite
+        : tycho
+          ? button('clock', 'Orrery time', () => send('clock'), dated)
+          : lensButton;
+  const commandButton =
+    host.talking && host.stella
+      ? button('voice', 'End conversation', host.stella, true)
+      : button('voice', 'Voice or text command', () => send('voice'));
+  // Keep the marked site while opening the command field. Dismissing
+  // the action must also disarm a later, unrelated “fly there”.
+  if (waypoint && panel !== 'waypoint' && panel !== 'voice') setWaypoint(undefined);
+  function previewWaypoint() {
+    const answer = sceneReading('Where is Jupiter from there?');
+    if (!answer) return;
+    waypointPress.current = null;
+    setPanel('voice');
+    setMessage(answer);
+  }
+  function markGround(target: Waypoint, x: number, y: number) {
+    clearCommand();
+    waypointPress.current = null;
+    setWaypoint({target, x, y});
+    setPanel('waypoint');
+  }
+  function moonDeparture(world: Companion, site: number[]) {
+    const aim: Aim = { ...entry.aim, course: undefined };
+    takeAim(aim, place);
+    const cruise = entry.aim.cruise ?? launch(world);
+    aim.cruise = { ...cruise, orientation: [...cruise.orientation], moving: true, speed: 0 };
+    return { ...aim, hop: planHop(aim, world, site) };
+  }
+  function flyToWaypoint(target: Waypoint) {
+    if ('dune' in target) return flyDunes(target.dune);
+    if (!watchSky || !galilean(world)) return 'Choose a site on a Galilean moon first.';
+    const aim = moonDeparture(world, target.moon);
+    const skip = instant || reducedMotion;
+    if (skip) advanceHop(aim, aim.hop.duration);
+    move(place, aim, true);
+    close();
+    return skip ? 'Arrived at the selected site.' : 'Flying to the selected site. Drag or say “hover” to stop.';
+  }
+  const pilot = {
+    moonMarker: !!waypoint && 'moon' in waypoint.target,
+    markMoonSite: watchSky && galilean(world) && !cinema && !flying && !entry.aim.pan
+      ? (moon: number[], x: number, y: number) => markGround({moon}, x, y) : undefined,
+    markDune: overDunes && !cinema && !paused && !flying && !entry.aim.dragonfly && !entry.aim.descent
+      ? (dune: DuneSite, x: number, y: number) => markGround({dune}, x, y) : undefined,
+    activeScene: isExpedition(destination) ? destination : undefined,
+    discovery,
+    showNearby,
+    closeChoices: panel === 'more' || panel === 'nearby' ? close : undefined,
+    choosePreview: (panel === 'more' || panel === 'nearby') && choices.length ? choosePreview : undefined,
+    skyFrame: place.planet === 'jupiter' && !place.ioPass ? skyFrame : undefined,
+    resumeSky: (europaPass || (!!saved?.phases && watchSky)) && !!galileanSky && !place.ioPass && !paused,
+    stormGuide: cinema || photo || lineup ? undefined : stormGuide,
+    photoBrief: opal.brief,
+    sceneReading: (question: string) => surfaceAnswer(question)?.answer ?? sceneReading(question),
+    markHorizon: choosingSite ? markHorizon : undefined,
+    galileanSky: watchSky || aboveEclipse ? galileanSky : undefined,
+    titanMeter: titan ? titanMeter : undefined,
+    seaClock,
+    reportDragonfly: setModelReady,
+    returnDragonfly,
+    inspectDragonfly,
+    visitTitanMap,
+    returnToMap: entry.fromMap && !entry.aim.dragonfly ? previousView : undefined,
+    visitReportWorld(target: Destination, restore: () => void) {
+      const depth = stack.current.length;
+      send('go', target);
+      if (stack.current.length > depth) stack.current[depth].restore = restore;
+    },
+    horizon,
+    flightControl,
+    lookParent: watchSky ? lookParent : undefined,
+    siteView,
+    canReturnToSite: entry.fromSite,
+    reportHorizon: watchSky ? (band: string) => setReading({ place, band }) : undefined,
+    landingTarget: place.level === 'orbit' && place.moon && landingTarget.site ? landingTarget : undefined,
+    landingPreview: !readingSite && (panel === 'focus' || panel === 'voice') && place.level === 'orbit' && place.moon ? landingTarget.site : undefined,
+    place,
+    aim: entry.aim,
+    send,
+    explore,
+    frame,
+    shore,
+    compareShape: (round: boolean) => {
+      compareShape(round);
+      close();
+    },
+    cinema,
+    instant: instant || eclipse,
+    transit,
+    ioCrossing: (pass || abovePass) && crossing?.place === place ? crossing.status : undefined,
+    reportCrossing: (pass || abovePass) && host.talking ? (status: string) => setCrossing({ place, status }) : undefined,
+    iceShot: iceShot || host.start === 'europa',
+    ringPlane,
+    resonance,
+    surfaceClock: resonantSky ? clock : undefined,
+    pullPair,
+    alignmentClock: comparing ? clock : undefined,
+    align,
+    tidalArrows, tideSource,
+    tideReference: outlined,
+    portraitHeat: lineup && portraitHeat,
+    ioHeat: showingHeat,
+    hotSpot,
+    lastSpot:showingHeat ? selected?.hotSpot : undefined,
+    locateHeat,
+    circular: inCycle && circular,
+  };
+  return (
+    <div className="pilot" data-cinema={cinema} data-tycho={place.feature === 'tycho'}>
+      {photo && <JupiterPhoto {...photo} voice={host.stella} talking={host.talking} />}
+      <Publish
+        host={host}
+        settings={{
+          view: place.level === 'system' ? 'orbit' : place.level,
+          moonId: place.moon,
+          sunlight: light,
+          atEarthDistance: false,
+          paused: dated || paused || !!host.mapOpen || !!photo,
+          eclipseStatus:
+            host.talking && entry.aim.eclipse
+              ? eclipsePhase(displayTime.getTime(), entry.aim.eclipse) + (paused ? ' · paused at ' + displayTime.toISOString().slice(11, 19) + ' UTC' : ' · playing')
+              : undefined,
+          pilot,
+        }}
+      />
+      {lineup && <TideGestures clock={clock} focus={id=>explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id])} menu={()=>send('menu')} hide={close}/>}
+      {comparing && resonant(world) && !cinema && !hotSpot && (
+        <IoOrbitGuide source={tidalArrows ? tideSource?.source ?? 'jupiter' : undefined} clock={clock} focus={world}
+          compare={source => {
+            const active = tidalArrows && source === (tideSource?.source ?? 'jupiter');
+            setTides(!active);
+            setField(active || source === 'jupiter' ? undefined : { target: world, source });
+            close();
+          }}
+          follow={(id) => {
+          if (world === id) return;
+          if (!id && returnToPair()) { close(); return; }
+          move({ level: 'orbit', planet: 'jupiter', moon: id }, id && reference ? tideView(id) : neutral());
+          close();
+        }} />
+      )}
+      {host.micNotice && (
+        <button className="app__voice-error" type="button" onClick={host.dismissNotice}>
+          {host.micNotice}
+        </button>
+      )}
+      {!cinema && partHint && partHint === entry.aim.dragonfly?.part && (
+        <div className="pilot-terrain" role="status">{hardware[partHint].name}</div>
+      )}
+      {terrainStatus && (
+        <div className="pilot-terrain" role="status">
+          {terrainStatus}
+        </div>
+      )}
+      {panel === 'clock' && entry.aim.eclipse && !cinema && (
+        <EclipseControls
+          back={!direct ? () => send('back') : undefined}
+          hangUp={host.talking ? host.stella : undefined}
+          link={() => viewLink(location.origin, place, {
+            aim: entry.aim, paused, eclipseTime: timeRef.current,
+          })}
+          lens={entry.aim.eclipse}
+          choose={chooseLens}
+          voice={() => send('voice')}
+          exit={() => send('clock')}
+          hide={close}
+        />
+      )}
+      {panel === 'clock' && dated && !eclipse && !cinema && (
+        <div className="tycho-clock">
+          <TimeControls precise>
+            <TychoTargets
+              onLook={(yaw, pitch) => setEntry({ ...entry, aim: { ...entry.aim, yaw, pitch } })}
+            />
+            <div className="tycho-actions">
+              <button
+                onClick={() => {
+                  setDate(new Date(exampleTime));
+                  setRate(600);
+                  setEntry({ ...entry, aim: { ...datedAim(), yaw: -1.47, pitch: -0.16, zoom: 0.63 } });
+                }}
+              >
+                Tycho sunrise
+              </button>
+              <button
+                onClick={() => {
+                  setDate(new Date(eclipseStart));
+                  setRate(eclipseRate);
+                  setEntry({ ...entry, aim: eclipseAim() });
+                }}
+              >
+                Lunar eclipse
+              </button>
+              <button onClick={() => setPanel(null)}>Hide clock</button>
+            </div>
+          </TimeControls>
+        </div>
+      )}
+      {panel === 'waypoint' && waypoint && !cinema && (
+        <button type="button" className="pilot-waypoint" aria-label="Fly to this spot"
+          title={'moon' in waypoint.target ? 'Fly to this spot · Hold to check Jupiter’s position' : 'Fly to this spot'}
+          style={{left:waypoint.x, top:waypoint.y}}
+          onPointerDown={event => { waypointPress.current = event.timeStamp; }}
+          onContextMenu={event => {
+            event.preventDefault();
+            if ('moon' in waypoint.target && waypointPress.current !== null) previewWaypoint();
+          }}
+          onPointerCancel={() => { waypointPress.current = null; }}
+          onClick={event => {
+            // Some touch browsers retarget the original long-press click
+            // to the newly mounted button. Require a fresh tap or keyboard.
+            if (event.detail !== 0 && waypointPress.current === null) return;
+            if (event.detail && 'moon' in waypoint.target && event.timeStamp - waypointPress.current! >= 500)
+              previewWaypoint();
+            else flyToWaypoint(waypoint.target);
+          }}>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+            <path d="M3 10 21 3l-7 18-3-8zM11 13 21 3"/>
+          </svg>
+        </button>
+      )}
+      {panel && panel !== 'clock' && panel !== 'waypoint' && (
+        <FlightPanel key={panel} panel={panel}>
+          {panel === 'lens' && (
+            <>
+              <LensPicker
+                active={lensOrder.find((key) => optics[key].scale === opticalScale(entry.aim, place))}
+                choose={chooseLens}
+              />
+              {button('close', 'Close', close)}
+            </>
+          )}
+          {panel === 'focus' && selected && hotSpot && (
+            <>
+              <div className="pilot-source">
+                <strong>{hotSpot.name}</strong>
+                <small>{measurement(hotSpot)} · 4.8 μm</small>
+              </div>
+              {landing(landingTarget)}
+              <CopyView link={snapshotLink} />
+              {headset && button('headset', 'Open this view in headset', openHeadset)}
+              {button('info', 'Inspect hot spot', () => send('inspect',selected))}
+              {button('close','Close',close)}
+            </>
+          )}
+          {panel === 'focus' && selected && !hotSpot && (
+            <>
+              {button('back', 'Back', () => send('back'))}
+              {choosingSite && landingTarget.site && !host.talking ? commandButton : <strong>{selected.name}</strong>}
+              {landing(selected)}
+              {comparisonButton}
+              {button('info', 'Inspect', () => send('inspect', selected))}
+              {button('more', 'More', () => setPanel('more'))}
+            </>
+          )}
+          {panel === 'dock' && (
+            <>
+              {button('back', 'Back', () => send('back'))}
+              {pullPair && button('pair', pairLabel(pullPair), () => {
+                clock.clearPullStop();
+                setGravity(nextPullPair(pullPair));
+              })}
+              {lineup ? button('resonance','Orbital resonance',()=>explore('resonance')) : entry.aim.dragonfly ? lensButton : firstAction}
+              {lineup ? comparisonButton : !entry.aim.dragonfly && secondAction}
+              {button(paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause', () =>
+                send(paused ? 'play' : 'pause'),
+              )}
+              {commandButton}
+              {button('more', 'More', () => setPanel('more'))}
+            </>
+          )}
+          {(panel === 'nearby' || panel === 'more') && (
+            atSea ? <PassageStrip visit={flightControl} /> :
+              related.length > 0 && <NearbyScenes choices={related} open={openNearby} />
+          )}
+          {panel === 'nearby' && button('close', 'Close scenes', close)}
+          {panel === 'more' && (
+            <>
+              <div className="pilot-tools pilot-actions" role="group" aria-label="Scene actions">
+                {overDunes &&
+                  modelReady &&
+                  !entry.aim.dragonfly &&
+                  inspectFrom(entry.aim) &&
+                  button('lens', 'Inspect Dragonfly', inspectDragonfly)}
+                {overDunes && modelReady && !entry.aim.dragonfly && !entry.aim.homeward &&
+                  !entry.aim.descent && !paused && (flying || !inspectFrom(entry.aim)) &&
+                  button('rotor', 'Return to Dragonfly', returnDragonfly)}
+                {(pass || (mutual && !flying)) && flightButton}
+                {!lineup && !pass && (canFly(place) || comparing || place.level === 'orbit') && pullOut}
+                {!lineup && (comparing || titan || tycho || place.level === 'orbit') && lensButton}
+                {!lineup && place.level === 'orbit' && landing(landingTarget)}
+                {comparing && !lineup && !related.includes('tide-lineup') && button('lineup','Compare tides',()=>explore('tide-lineup'))}
+                {lineup && button('heat', 'Juno infrared hot spots', () => { setPortraitHeat(!portraitHeat); close(); }, portraitHeat)}
+                {(tideSource || !flexing || circular) && heatButton}
+                {showingHeat && button('brightest','Brightest hot spot on Io',()=>visitReading(brightest))}
+                {countable && (clock.counting
+                  ? button('replay', 'Replay this lap', () => playLap('replay'))
+                  : button('lap', 'Play one Ganymede lap', () => playLap()))}
+                {inCycle && button('slow', pace === 1 ? 'Half speed' : 'Normal speed', () => {
+                  clock.setPace(pace === 1 ? 'half-speed' : 'normal-speed');
+                  close();
+                }, pace !== 1)}
+                {tidalView && button('tidal', tidalArrows ? 'Hide tidal arrows' : 'Show tidal arrows',
+                  () => { setField(undefined);setTides(!tidalArrows); close(); }, tidalArrows)}
+                {tidalView && tidalArrows && button('pair', sourceLabel(world,nextField),
+                  () => { setField(nextField);close(); })}
+                {overviewGravity && button('gravity', pullPair ? 'Hide gravity arrows' : 'Show gravity arrows', () => {
+                  clock.clearPullStop();
+                  setGravity(pullPair ? undefined : clock.heldPair ?? 'io-europa');
+                  close();
+                }, !!pullPair)}
+                {pullPair && nextAlignment}
+                {comparing && !place.moon && !clock.opposite && !pullPair &&
+                  button('opposite', 'Io and Europa on opposite sides', () => align('opposite-sides'))}
+                {comparing && !outlined && !related.includes(resonant(world) ? flexScenes[world] : 'io-flex') && button('stretch', 'Watch ' + (resonant(world) ? current.name : 'Io') + ' flex',
+                  () => explore(resonant(world) ? flexScenes[world] : 'io-flex'))}
+                {(tideSource || (flexing && !circular)) && nextAlignment}
+                {outlined && button('stretch', 'Hide reference outline', () => { setReference(false); close(); })}
+                {(tideSource || pullPair || (flexing && !circular) || (comparing && clock.held && !clock.ioExtreme && !clock.opposite)) && comparisonButton}
+                {entry.aim.mare && !entry.aim.shoreRun && button('brightest', 'Look at the reflection', () => flightControl('look-glint'))}
+                {place.level !== 'system' && place.planet === 'jupiter' &&
+                  button('photo', 'Hubble map of Jupiter', () => opal.show('full'))}
+                {world==='titan' && host.dragonfly && !related.includes('radar') && button('radar','Cassini radar',()=>{close();host.dragonfly?.('polar')})}
+                {world==='titan' && host.dragonfly && !related.includes('radar') && button('photo','Dragonfly landing map',()=>{close();host.dragonfly?.('titan')})}
+                {canLandHere && !related.includes('kraken') && switchSite}
+                {entry.aim.mare &&
+                  !paused &&
+                  button('shore', 'Approach shoreline', () => {
+                    const error = shore();
+                    if (error) {
+                      setPanel('voice');
+                      setMessage(error);
+                    }
+                  })}
+                {tycho &&
+                  button(
+                    'sunrise',
+                    entry.aim.sunrise ? 'Replay sunrise' : 'Watch sunrise',
+                    () => send('sunrise'),
+                    !!entry.aim.sunrise,
+                  )}
+                {(entry.aim.sunrise || dated) &&
+                  button('photo', 'Photo view', () => {
+                    close();
+                    setEntry({ ...entry, aim: tychoArrival() });
+                  })}
+                {world === 'europa' && place.level === 'surface' && !related.includes('io-transit') &&
+                  button(pass ? 'replay' : 'alignment', pass ? 'Replay Io transit' : 'Watch Io cross Jupiter',
+                    () => explore('io-transit'))}
+                {resonant(world) && !related.includes('resonance') &&
+                  place.level === 'surface' &&
+                  button('resonance', 'Orbital resonance', () => explore('resonance'))}
+                {!lineup && place.planet === 'jupiter' && (resonance || !related.includes('resonance')) &&
+                  place.level === 'orbit' &&
+                  button(
+                    'resonance',
+                    related.includes('resonance') ? 'All Jupiter moons' : 'Orbital resonance',
+                    () => {
+                      setCircular(false);
+                      if (place.ioPass) return explore('resonance');
+                      setResonance(!resonance);
+                      close();
+                    },
+                    resonance,
+                  )}
+              </div>
+              <div className="pilot-tools" role="group" aria-label="View options">
+                {button('info', 'About this scene', () => send('inspect', current))}
+                {button('home', 'Solar system', () => send('home'))}
+                {!lineup && place.level === 'orbit' && button('light', 'Sunlight', () => send('light'), light)}
+                {button('cinema', 'Cinema', () => send('cinema'))}
+                {button('instant', 'Instant transitions', () => setInstant((v) => !v), instant)}
+              </div>
+              <div className="pilot-tools" role="group" aria-label="Navigation">
+                {button('back', 'Flight controls', () => setPanel('dock'))}
+                {host.stella &&
+                  button(
+                    'stella',
+                    host.talking ? 'End conversation' : 'Talk to Stella',
+                    host.stella,
+                    host.talking,
+                  )}
+                {(titan || (galileanSky && place.level==='surface' && !place.ioPass) || (comparing && (!place.moon || resonant(world)))) && (
+                  <CopyView link={snapshotLink} />
+                )}
+                {headset && (countable || titan || mutual) && button('headset', 'Open this view in headset', openHeadset)}
+                {!direct
+                  ? button('exit', 'Exit exploration', host.exit)
+                  : button('exit', 'Exit prototype', () =>
+                      location.assign('/planets/' + place.planet + '?explore=orbit'),
+                    )}
+                {button('close', 'Close', close)}
+              </div>
+            </>
+          )}
+          {panel === 'info' && selected && hotSpot && (
+            <>
+              <div className="pilot-reading">
+                <strong>{hotSpot.name}</strong>
+                <small>{hotSpot.code} · {Math.abs(hotSpot.lat)}°{hotSpot.lat<0?'S':'N'} · {hotSpot.west}°W</small>
+                <small className="pilot-note">
+                  <b>{measurement(hotSpot)}</b> · Juno average at 4.8 μm<br />
+                  This ranks {brightnessRank(hotSpot)} of 266 by infrared brightness.
+                  The reading alone can’t tell us the temperature or whether it’s erupting today.
+                </small>
+                {observationNote && <small className="pilot-note">
+                  {observationNote.fact}{' '}
+                  <a href={observationNote.source} target="_blank" rel="noreferrer">{observationNote.label}</a>
+                </small>}
+                <small className="pilot-note"><IoHeatCredit compact /></small>
+              </div>
+              {spacecraft && button('photo', 'Spacecraft image of ' + hotSpot.name, () => opal.show('full', spacecraft))}
+              {hotSpot!==brightest && button('brightest','Brightest hot spot on Io',()=>visitReading(brightest))}
+              {fainter && button('fainter','Next fainter hot spot',()=>visitReading(fainter))}
+              {button('voice','Ask about this hot spot',()=>send('voice',selected))}
+              {button('close','Close',close)}
+            </>
+          )}
+          {panel === 'info' && selected && !hotSpot && (
+            <>
+              <div>
+                <strong>{lineup ? 'Tidal comparison' : selected.name}</strong>
+                {profile && <TideProfile id={profile} clock={clock} circular={circular} />}
+                <Notes>
+                {profile && <summary className="pilot-sources">Model &amp; sources</summary>}
+                {place.ioOrigin && <small className="pilot-note">
+                  Started at {place.ioOrigin.name} · {place.ioOrigin.code}. Juno measured infrared emission here.
+                  Local terrain and lava are an artist’s impression.
+                </small>}
+                {(pass || abovePass) && (
+                  <small className="pilot-note">
+                    {abovePass
+                      ? 'Gold shows Jupiter’s disk as seen from Europa. Blue follows Io’s shadow when it reaches Jupiter.'
+                      : 'Watch for two crossings. Io passes in front of Jupiter, while its shadow follows the direction of sunlight.'}{' '}
+                    Staged alignment with enlarged moons, compressed distances and accelerated motion.
+                  </small>
+                )}
+                {lineup && portraitHeat && <small className="pilot-note"><IoHeatCredit /></small>}
+                {lineup && <small className="pilot-note">Io, Europa and Ganymede shown at equal size. Each dot tracks one orbit. Play one lap to fill a dot for each completed orbit. Drag sideways to rewind or advance. Shared links hold the count. The dashed circles show spheres of equal volume. Stretch is magnified separately for each moon. Lighting is illustrative.</small>}
+                {!lineup && resonance && place.planet === 'jupiter' && place.level === 'orbit' && (
+                  <small className="pilot-note">
+                    {!place.moon && 'Drag a moon along its orbit to move all three. Each bright arc covers the same time. '}
+                    {circular
+                      ? 'Circular comparison. The moons keep the same rhythm. Each stays the same distance from Jupiter, so its tidal bulge holds steady in this model.'
+                      : 'Io makes four circuits to Europa’s two and Ganymede’s one. Gold links mark alignments. Repeated tugs keep the orbits oval. Each moon stretches more as it nears Jupiter. Internal friction turns flexing into heat.'}{' '}
+                    {outlined && !flexing && 'The dashed circle shows a sphere of the same volume. Each moon’s shape change is magnified separately. Drag violet Ganymede through one lap to compare the rhythm. '}
+                    {flexing && 'Drag any moon in the inset. In one lap of violet Ganymede, blue Europa makes two and gold Io makes four. Orbit spacing is compressed. The dashed outline marks a sphere with the same volume as Io. Compare the limb nearest Jupiter with the top and bottom. On Io the solid surface can move by about 100 metres. '}
+                    {tidalArrows && <>{fieldBrief(tideSource)} <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL</a>{' '}</>}
+                    {pullPair && <>{pullExplanation(pullPair)} <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL</a>{' '}</>}
+                    Orbit shapes, pace and stretching are exaggerated. Shadows are brightened.{' '}
+                    <a
+                      href="https://science.nasa.gov/jupiter/jupiter-moons/io/facts/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      NASA
+                    </a>
+                  </small>
+                )}
+                {resonantSky && (
+                  <small className="pilot-note">
+                    The 4:2:1 orbital rhythm continues overhead. {circular ? 'Circular comparison.' : 'Orbit shapes are exaggerated.'} Pull back to see tidal stretching.
+                  </small>
+                )}
+                {selected.id === 'io' && comparing && (
+                  <small className="pilot-note">
+                    <IoHeatCredit />
+                  </small>
+                )}
+                {galilean(selected.id) && selected.id !== 'europa' && !comparing && (
+                  <small className="pilot-note">
+                    Artist’s impression of {skyNames[selected.id]}’s surface. Relief and lighting are illustrative.
+                    {selected.id==='io' && ' Glowing fissures are imagined, separate from Juno measurements.'}
+                    Jupiter and the moons are enlarged.{' '}
+                    <a href={'https://science.nasa.gov/jupiter/jupiter-moons/'+selected.id+'/facts/'}
+                      target="_blank" rel="noreferrer">NASA · {skyNames[selected.id]}</a>
+                  </small>
+                )}
+                {selected.id === 'europa' && (
+                  <small className="pilot-note">
+                    Artist’s impression of Europa’s ice. The ridges and fractures are generated. Jupiter and
+                    its moons are enlarged for visibility.{' '}
+                    {europaPass && 'Staged eclipse · Enlarged moons and compressed distances. Shadow lighting and ice are illustrative. '}
+                    {pass && 'The transit is staged with compressed distances and time. '}
+                    <a
+                      href="https://science.nasa.gov/jupiter/jupiter-moons/europa/facts/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      NASA · Europa
+                    </a>
+                  </small>
+                )}
+                {selected.id === 'titan' && entry.aim.mare && (
+                  <small className="pilot-note">
+                    Kraken Mare · Artist’s impression of a northern sea of methane and ethane. Shoreline, low mist and
+                    waves are illustrative. Evidence for waves is indirect. The simulated rock grain uses texture statistics from{' '}
+                    <a href={grainSource} target="_blank" rel="noreferrer">Curiosity on Mars · NASA/JPL-Caltech/MSSS</a>.{' '}
+                    <a
+                      href="https://science.nasa.gov/resource/titans-north-annotated-with-text/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Cassini radar
+                    </a>{' '}
+                    ·{' '}
+                    <a
+                      href="https://dspace.mit.edu/entities/publication/37eb57a7-a6aa-4bd4-888c-2729fcfe520b"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Wave research
+                    </a>{' · '}
+                    <a href={fogSource} target="_blank" rel="noreferrer">South polar fog study</a>{' · '}
+                    <a href={hazeSource} target="_blank" rel="noreferrer">NASA · Haze</a>
+                  </small>
+                )}
+                {selected.id === 'titan' && !entry.aim.mare && (
+                  <small className="pilot-note">
+                    {entry.aim.dragonfly?.part && (
+                      <>{hardware[entry.aim.dragonfly.part].fact}{' '}
+                        <a href={hardware[entry.aim.dragonfly.part].source} target="_blank" rel="noreferrer">NASA</a>{' · '}</>
+                    )}
+                    Artist’s impression inspired by Ahmakiq Undae, Dragonfly’s planned landing region south of Selk Crater. The icy stones recall
+                    Huygens at a different site. Terrain, spacecraft finish and placement are illustrative.{' '}
+                    <a href="https://science.nasa.gov/3d-resources/dragonfly/" target="_blank" rel="noreferrer">
+                      Dragonfly model adapted from Gary Allen Backus / Backus Creative Imaging via NASA
+                    </a>{' · '}
+                    <a href="https://science.nasa.gov/mission/dragonfly/" target="_blank" rel="noreferrer">
+                      NASA Dragonfly
+                    </a>{' '}
+                    ·{' '}
+                    <a href="https://science.nasa.gov/mission/cassini/" target="_blank" rel="noreferrer">
+                      Cassini–Huygens
+                    </a>
+                  </small>
+                )}
+                {!lineup && place.planet === 'jupiter' && <small className="pilot-note"><JupiterCredit /></small>}
+                </Notes>
+                {lineup ? <small>Voyager and Galileo mosaics · NASA/JPL/USGS</small> : <small>{info ? info.diameter.toLocaleString() + ' km across' : 'Our star'}</small>}
+              </div>
+              {selected.id !== current.id &&
+                selected.kind !== 'sun' &&
+                button('go', 'Focus', () => send('go', selected))}
+              {!lineup && (selected.id !== current.id || place.level === 'orbit') &&
+                selected.kind !== 'sun' &&
+                landing(selected)}
+              {button('voice', 'Ask about this object', () => send('voice', selected))}
+              {button('close', 'Close', close)}
+            </>
+          )}
+          {panel === 'voice' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const text = String(new FormData(e.currentTarget).get('command'));
+                command(text);
+                e.currentTarget.reset();
+              }}
+            >
+              {typeof message !== 'string' && <NearbyScenes choices={[message.scene]} open={openNearby} />}
+              <small role="status">
+                {typeof message !== 'string' ? message.answer : message ||
+                  (listening
+                    ? 'Listening…'
+                    : Recognizer
+                      ? 'One command. Your browser may send audio to its speech service.'
+                      : 'Speech unavailable here. Type a command.')}
+              </small>
+              <div>
+                {host.stella &&
+                  !host.talking &&
+                  button('stella', 'Talk to Stella', () => {
+                    if (waypoint) setPanel('waypoint');
+                    else close();
+                    host.stella?.();
+                  })}
+                {!host.talking && Recognizer && button('voice', 'Listen once', listen, listening)}
+                <input
+                  aria-label="Command"
+                  name="command"
+                  placeholder={waypoint ? 'Fly there' : typeof message !== 'string' ? 'Ask Stella' : entry.aim.dragonfly ? 'Show me the antenna' : choosingSite ? (landingTarget.site ? 'Can I see Jupiter from there?' : 'Find a spot with Jupiter on the horizon') : readingSite ? 'Why is this spot so bright?' : showingHeat ? 'Show me the brightest hot spot' : entry.aim.mare ? 'Is this water?' : titan ? 'Is this real?' : watchSky && world === 'io' ? 'Why lava?' : watchSky && galileanSky ? 'Which moons are up?' : comparing ? 'Which moons are lining up?' : 'Take me to Europa'}
+                  autoComplete="off"
+                />
+                <button type="submit" aria-label="Run command">
+                  ↵
+                </button>
+                {button('close', 'Close', close)}
+              </div>
+            </form>
+          )}
+        </FlightPanel>
+      )}
+    </div>
+  );
+}

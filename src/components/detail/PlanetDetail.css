@@ -427,3 +427,33 @@ html:active-view-transition-type(detail-close) {
     transform: none;
   }
 }
+
+/* Native modal keeps focus inside the facts until it is dismissed. */
+dialog:is(.detail, .moon-detail) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  background: transparent;
+}
+dialog:is(.detail, .moon-detail)::backdrop {
+  background: #02050a38;
+}
+@media (max-width: 899px) {
+  dialog:is(.detail, .moon-detail) {
+    display: flex;
+    flex-direction: column;
+  }
+  dialog :is(.detail__layout, .moon-detail__layout) {
+    justify-content: flex-start;
+    max-height: min(70dvh, calc(100dvh - 76px));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  dialog :is(.detail__panel, .moon-detail__panel) {
+    flex: none;
+  }
+}

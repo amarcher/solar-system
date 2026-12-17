@@ -7,6 +7,7 @@ import './SkyFinder.css';
 
 interface SkyFinderProps {
   planets: Planet[];
+  onLab?: () => void;
   /** Turn the sky view toward this body. */
   onFind: (body: SkyBody) => void;
 }
@@ -22,7 +23,7 @@ function describeHeight(altitude: number): string {
  * chip turns the view to it, so finding a planet never depends on dragging
  * around a sky full of stars until a dot turns up.
  */
-export function SkyFinder({ planets, onFind }: SkyFinderProps) {
+export function SkyFinder({ planets, onLab, onFind }: SkyFinderProps) {
   const { displayTime, observer, engineReady } = useAstronomy();
 
   const { up, down } = useMemo(() => {
@@ -77,6 +78,9 @@ export function SkyFinder({ planets, onFind }: SkyFinderProps) {
       {down.length > 0 && (
         <p className="sky-finder__below">Below the horizon: {down.map((body) => body.name).join(', ')}</p>
       )}
+      {onLab && <button className="sky-finder__chip" onClick={onLab}>
+        Moon phases · {Math.round(AstronomyService.getMoonIllumination(displayTime) * 100)}% lit →
+      </button>}
     </nav>
   );
 }

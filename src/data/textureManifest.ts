@@ -8,7 +8,7 @@ export interface TextureVariant {
 export interface TextureAsset {
   id: string;
   bodyId?: string;
-  kind: 'diffuse' | 'clouds' | 'sky' | 'rock';
+  kind: 'diffuse' | 'lights' | 'clouds' | 'sky' | 'rock';
   variants: readonly TextureVariant[];
   provenance: {
     status: 'verified' | 'pending';
@@ -45,6 +45,7 @@ const STOOKE_CREDIT = 'Phil Stooke, Stooke Small Bodies Maps V2.0, NASA Planetar
 const SCHENK_CREDIT = 'NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute (Paul Schenk)';
 const USGS_GALILEO_CREDIT = 'NASA/JPL/USGS Astrogeology Science Center (Voyager, Galileo)';
 const TONED_DOWN = 'Resized for display. NASA\'s enhanced colors were toned down toward natural color.';
+export const ganymedeMapNote = 'The globe uses a Voyager and Galileo mosaic. We adjusted brightness and tint where a monochrome strip meets color imagery in the north. Some polar areas lack images and appear gray.';
 const GRAY_FILL = 'Areas without imagery are plain gray; no terrain was invented.';
 
 // Byte-identical Solar System Scope downloads (CC BY 4.0), verified 2026-09-21/28.
@@ -87,7 +88,8 @@ const publicDomainMaps: Record<string, MapSource> = {
   ganymede: {
     credit: USGS_GALILEO_CREDIT, sourceUrl: 'https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km', licenseUrl: USGS_TERMS,
     notes: 'USGS 1.4 km color global mosaic, public domain. Polar no-data filled gray.',
-    displayNote: `Resized for display. ${GRAY_FILL}`,
+    coverage: ganymedeMapNote,
+    displayNote: 'Resized for display. The correction adds no terrain.',
   },
   callisto: {
     credit: USGS_GALILEO_CREDIT, sourceUrl: 'https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km', licenseUrl: USGS_TERMS,
@@ -95,10 +97,10 @@ const publicDomainMaps: Record<string, MapSource> = {
     displayNote: `Resized for display. The mosaic is black-and-white; the app adds a gentle overall tint. ${GRAY_FILL}`,
   },
   titan: {
-    credit: 'NASA/JPL-Caltech/Univ. Arizona', sourceUrl: 'https://photojournal.jpl.nasa.gov/catalog/PIA22770', licenseUrl: NASA_TERMS,
-    notes: 'PIA22770 Cassini near-infrared (938 nm) surface mosaic. Uniform warm tint added; the orange haze is not shown.',
-    coverage: 'This shows Titan\'s ground, seen in infrared through its thick orange haze.',
-    displayNote: 'Resized for display. The infrared mosaic is black-and-white; the app adds a warm tint.',
+    credit: 'NASA/JPL-Caltech/Univ. Arizona', sourceUrl: 'https://science.nasa.gov/resource/titan-mosaic-the-surface-under-the-haze/', licenseUrl: NASA_TERMS,
+    notes: 'PIA22770 Cassini near-infrared (938 nm) surface mosaic. Uniform warm tint added. Separate illustrated haze inspired by Cassini PIA06227.',
+    coverage: 'Zoom in to switch from an artist’s impression of Titan’s haze to Cassini’s infrared surface map. Zoom out to bring the haze back.',
+    displayNote: 'Cassini used near-infrared light at 938 nm to see through the haze. We added a warm tint to the grayscale map. Magnification alone would never reveal the ground.',
   },
   enceladus: { credit: SCHENK_CREDIT, sourceUrl: 'https://photojournal.jpl.nasa.gov/catalog/PIA18435', licenseUrl: NASA_TERMS, notes: 'PIA18435 Cassini/Voyager enhanced-color global map (2014); saturation reduced to 30%.', displayNote: TONED_DOWN },
   mimas: { credit: SCHENK_CREDIT, sourceUrl: 'https://photojournal.jpl.nasa.gov/catalog/PIA18437', licenseUrl: NASA_TERMS, notes: 'PIA18437 Cassini/Voyager enhanced-color global map (2014); saturation reduced to 30%.', displayNote: TONED_DOWN },
@@ -146,7 +148,33 @@ function solarSystemScopeAsset(bodyId: keyof typeof solarSystemScopeFiles): Text
 
 const uranianMoonIds = ['miranda', 'ariel', 'titania', 'oberon', 'umbriel'] as const;
 
+export const jupiterCloudMap: TextureAsset = {
+  id: 'jupiter-opal', bodyId: 'jupiter', kind: 'clouds',
+  variants: [{path: '/textures/hubble/jupiter-2019.png', width: 3600, height: 1800, detailOnly: true}],
+  provenance: {
+    status: 'verified',
+    credit: 'NASA, ESA, A. Simon (Goddard Space Flight Center), and M.H. Wong (University of California, Berkeley)',
+    sourceUrl: 'https://science.nasa.gov/asset/hubble/jupiter-global-map-2019/',
+    licenseUrl: CC_BY_4,
+    notes: 'Original full resolution PNG, Hubble OPAL mosaic heic1914b. Rendered with adapted contrast, saturation, rotation, illustrated fine wisps and polar fill. See README credits.',
+  },
+  coverage: 'Hubble observed these clouds in June 2019. The poles and fine wisps at high magnification are illustrated. Storms and longitudes do not follow the simulation date.',
+};
+
+export const earthNightMap: TextureAsset = {
+  id: 'earth-night', bodyId: 'earth', kind: 'lights',
+  variants: [{ path: '/textures/nasa/BlackMarble_2016_01deg_gray.jpg', width: 3600, height: 1800, detailOnly: true }],
+  provenance: {
+    status: 'verified', credit: 'NASA Earth Observatory · Suomi NPP VIIRS',
+    sourceUrl: 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/',
+    notes: 'Original 2016 grayscale JPEG at 0.1 degrees. Warm tint, twilight visibility and brightness are illustrative.',
+  },
+  coverage: 'Night lights use NASA’s 2016 Black Marble composite when available. Their color and brightness are enhanced. They do not track the simulation date.',
+};
+
 export const textureManifest: readonly TextureAsset[] = [
+  earthNightMap,
+  jupiterCloudMap,
   ...(Object.keys(solarSystemScopeFiles) as (keyof typeof solarSystemScopeFiles)[]).map(solarSystemScopeAsset),
   ...Object.entries(publicDomainMaps).map(([bodyId, map]): TextureAsset => ({
     id: `${bodyId}-diffuse`, bodyId, kind: 'diffuse',
@@ -273,6 +301,18 @@ export const textureManifest: readonly TextureAsset[] = [
       notes: 'NASA SVS public-domain reuse policy; source hash and exact display enhancement recipe in docs/assets/nasa-celestial-sky.md. J2000 celestial frame; Hipparcos/Tycho bright foreground omitted.',
     },
     coverage: 'Full celestial sphere in ICRF/J2000 RA/Dec. Display-enhanced faint-star catalogue background, not a naked-eye brightness simulation.',
+  },
+  {
+    id: 'roman-galactic-center', kind: 'sky',
+    variants: [{ path: '/textures/roman/galactic_center_2k.jpg', width: 1809, height: 2000 }],
+    provenance: {
+      status: 'verified',
+      credit: 'NASA, STScI, Caltech/IPAC',
+      sourceUrl: 'https://science.nasa.gov/asset/roman/galactic-center/',
+      licenseUrl: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+      notes: 'NASA 1809x2000 rendition of the Roman first-light Milky Way core mosaic, re-encoded only (no crop, colour or geometry change). Sky placement fitted to 2MASS; recipe and hashes in docs/assets/roman-galactic-center.md. App use still awaits confirmation from the NASA brand team.',
+    },
+    coverage: 'A 3 by 3.3 degree patch around Sagittarius A*, seen in infrared. Infrared light gets through much of the dust that hides the centre from our eyes, so this is not what the eye would see.',
   },
   ...['01', '02', '03'].map((number): TextureAsset => ({
     id: `asteroid-rock-${number}`, kind: 'rock',

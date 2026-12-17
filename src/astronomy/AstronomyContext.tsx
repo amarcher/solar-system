@@ -1,3 +1,4 @@
+import { readVisit } from '../features/visit/model';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ViewMode, ObserverLocation } from './types';
@@ -8,8 +9,8 @@ import { benchmarkEnabled, BENCHMARK_DATE } from '../performance/benchmark';
 
 const INITIAL_SIM_TIME_MS = benchmarkEnabled ? Date.parse(BENCHMARK_DATE) : Date.now();
 
-export function AstronomyProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeRaw] = useState<ViewMode>('orrery');
+export function AstronomyProvider({ children, initialExplore=false, suspended = false }: { children: ReactNode; initialExplore?: boolean; suspended?: boolean }) {
+  const [mode, setModeRaw] = useState<ViewMode>(() => initialExplore || readVisit(globalThis.location?.search ?? '') ? 'artistic' : 'orrery');
   const [engineReady, setEngineReady] = useState(AstronomyService.isReady);
   const [observer, setObserver] = useState<ObserverLocation>(DEFAULT_OBSERVER);
 
@@ -32,7 +33,7 @@ export function AstronomyProvider({ children }: { children: ReactNode }) {
 
   // Advance simulation time via requestAnimationFrame when in a realistic mode.
   useEffect(() => {
-    if (mode === 'artistic') return;
+    if (mode === 'artistic' || suspended) return;
     let prev = performance.now();
     let raf: number;
     function tick(now: number) {
@@ -43,36 +44,74 @@ export function AstronomyProvider({ children }: { children: ReactNode }) {
     }
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [mode]);
+  }, [mode, suspended]);
 
-  const setDate = useCallback((d: Date) => {
+  // An untouched Orrery starts in fast-forward. Offer live Sky on that first
+  // visit, but never overwrite a chosen date or speed. Editing Sky commits
+  // its clock to the shared simulation instead of restoring the prior one.
+  const customized = useRef(false);
+  const beforeSky = useRef<{ time: number; rate: number } | null>(null);
+  const applyDate = useCallback((d: Date) => {
     timeRef.current = d.getTime();
     setDisplayTime(d);
     setDateRevision(v => v + 1);
   }, []);
 
-  const setRate = useCallback((r: number) => {
+  const applyRate = useCallback((r: number) => {
+    if (r === 0) setDisplayTime(new Date(timeRef.current));
     rateRef.current = r;
     setRateState(r);
   }, []);
+
+  const setDate = useCallback((d: Date) => {
+    customized.current = true;
+    beforeSky.current = null;
+    applyDate(d);
+  }, [applyDate]);
+
+  const setRate = useCallback((r: number) => {
+    customized.current = true;
+    beforeSky.current = null;
+    applyRate(r);
+  }, [applyRate]);
+
+  const saveClock = useCallback(() => {
+    const time = timeRef.current, speed = rateRef.current, edited = customized.current, sky = beforeSky.current;
+    return () => {
+      customized.current = edited;
+      beforeSky.current = sky;
+      applyDate(new Date(time));
+      applyRate(speed);
+      setModeRaw(mode);
+    };
+  }, [mode, applyDate, applyRate]);
 
   const ensureEngineReady = useCallback(() => {
     AstronomyService.preload().then(() => setEngineReady(true));
   }, []);
 
   useEffect(() => {
-    if (mode !== 'artistic') {
+    if (suspended || mode !== 'artistic') {
       ensureEngineReady();
     }
-  }, [ensureEngineReady, mode]);
+  }, [ensureEngineReady, mode, suspended]);
 
   // Lazy-load the astronomy engine when switching away from artistic mode.
   const setMode = useCallback((m: ViewMode) => {
+    if (m === 'sky' && !benchmarkEnabled && !customized.current && !beforeSky.current) {
+      beforeSky.current = { time: timeRef.current, rate: rateRef.current };
+      applyDate(new Date());
+      applyRate(1);
+    } else if (m !== 'sky' && beforeSky.current) {
+      applyDate(new Date(beforeSky.current.time));
+      applyRate(beforeSky.current.rate);
+      beforeSky.current = null;
+    }
     setModeRaw(m);
     if (m !== 'artistic') {
       ensureEngineReady();
     }
-  }, [ensureEngineReady]);
+  }, [applyDate, applyRate, ensureEngineReady]);
 
   return (
     <AstronomyCtx.Provider
@@ -83,6 +122,7 @@ export function AstronomyProvider({ children }: { children: ReactNode }) {
         timeRef,
         rate,
         dateRevision,
+        saveClock,
         setDate,
         setRate,
         observer,

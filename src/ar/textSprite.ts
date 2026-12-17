@@ -7,7 +7,7 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-function finish(canvas: HTMLCanvasElement): CanvasTexture {
+export function finish(canvas: HTMLCanvasElement): CanvasTexture {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearFilter;
@@ -21,10 +21,10 @@ export const LABEL_ASPECT = 4;
  * A short line of text: a name tag, or with `button` a pill the viewer can tap.
  * Long text shrinks to fit.
  */
-export function createLabelTexture(text: string, { button = false } = {}): CanvasTexture {
+export function createLabelTexture(text: string, { button = false, wide = false } = {}): CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = canvas.width / LABEL_ASPECT;
+  canvas.width = wide ? 768 : 512;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
   const room = canvas.width - (button ? 72 : 24);
   let size = 64;

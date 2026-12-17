@@ -17,14 +17,14 @@ interface CelestialLayersProps {
   dimRef?: React.RefObject<number>;
 }
 
-export function MilkyWay({ dimRef, horizon = false, opacity = 0.3 }: { dimRef?: React.RefObject<number>; horizon?: boolean; opacity?: number }) {
+export function MilkyWay({ dimRef, horizon = false, opacity = 0.3, system = false }: { system?: boolean; dimRef?: React.RefObject<number>; horizon?: boolean; opacity?: number }) {
   const { preference, settings } = useGraphicsQuality();
   const overview = useTexturePath('/textures/skybox/galaxy_milky_way_2k.jpg');
   const detail = useTexturePath(preference === 'detailed' && settings.skyWidth >= 4096
     ? '/textures/skybox/galaxy_milky_way_4k.jpg' : '');
   const texture = detail ?? overview;
   const material = useRef<ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ uMap: { value: texture }, uOpacity: { value: opacity }, uHorizon: { value: horizon } }), [texture, horizon, opacity]);
+  const uniforms = useMemo(() => ({ uMap: { value: texture }, uSystem: { value: system }, uOpacity: { value: opacity }, uHorizon: { value: horizon } }), [texture, horizon, opacity, system]);
   useFrame(() => {
     if (material.current) material.current.uniforms.uOpacity.value = opacity * (1 - (dimRef?.current ?? 0));
   });
@@ -38,9 +38,31 @@ export function MilkyWay({ dimRef, horizon = false, opacity = 0.3 }: { dimRef?: 
   );
 }
 
+// Shared exposure for the two system views. The galaxy supplies the
+// unresolved light and the bright-star catalogue supplies the point sources.
+export function SystemSky() {
+  return (
+    <>
+      <MilkyWay system opacity={1} />
+      <RealisticStarField system />
+    </>
+  );
+}
+
+// Explore flights and tabletop models share fixed ecliptic axes. Keep
+// stars and galaxy registered even before the dated ephemeris loads.
+export function FlightSky({ dimRef, headset = false }: { dimRef?: React.RefObject<number>; headset?: boolean }) {
+  return (
+    <group name="Flight sky" rotation={[-23.44 * Math.PI / 180, 0, 0]}>
+      <MilkyWay dimRef={dimRef} opacity={headset ? 0.4 : 0.1} />
+      <RealisticStarField dimRef={dimRef} sizeScale={headset ? 1 : 1.7} />
+    </group>
+  );
+}
+
 /** A common J2000 frame prevents drift between the image, stars and teaching lines. */
 export function CelestialLayers({ frame, showConstellations, showNames, dimRef }: CelestialLayersProps) {
-  const { engineReady, timeRef, observer } = useAstronomy();
+  const { moonFrame, engineReady, timeRef, observer } = useAstronomy();
   const group = useRef<Group>(null);
   const matrix = useMemo(() => new Matrix4(), []);
   const last = useRef({ time: NaN, latitude: NaN, longitude: NaN, elevation: NaN });
@@ -59,8 +81,12 @@ export function CelestialLayers({ frame, showConstellations, showNames, dimRef }
   }, -1);
   return (
     <group ref={group} visible={engineReady}>
-      <MilkyWay dimRef={dimRef} horizon={frame === 'horizon'} />
-      <RealisticStarField dimRef={dimRef} horizon={frame === 'horizon'} />
+      {frame === 'ecliptic' && !moonFrame ? <SystemSky /> : (
+        <>
+          <MilkyWay opacity={moonFrame ? .055 : undefined} dimRef={dimRef} horizon={frame === 'horizon'} />
+          <RealisticStarField sizeScale={moonFrame ? 1.45 : 1} dimRef={dimRef} horizon={frame === 'horizon'} />
+        </>
+      )}
       {showConstellations && <ConstellationLines showNames={showNames} dimRef={dimRef} horizon={frame === 'horizon'} />}
     </group>
   );

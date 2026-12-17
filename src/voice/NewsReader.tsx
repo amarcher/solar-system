@@ -1,0 +1,322 @@
+import { romanViews } from './romanViews';
+import { reportImage } from '../features/atlas/targets';
+import { headlinePage, pageSize } from './headlines';
+import { Coronagraph } from './RomanClip';
+import { storyArchive } from './storyArchive';
+import { newsFilter } from './newsTopic';
+import { ScenePreview } from '../features/pilot/ScenePreview';
+import { useScenePreview } from '../features/pilot/useScenePreview';
+import { useStorySwipe } from './useStorySwipe';
+import { Terra } from './TerraComparison';
+import { Curiosity } from '../features/curiosity/Curiosity';
+import { ClipperEarth } from './ClipperEarth';
+import { clipperImage } from './clipper';
+import { mosaicFor } from '../features/atlas/mosaics';
+import { useEffect, useRef } from 'react';
+import type { useNewsReader } from './useNewsReader';
+import './NewsReader.css';
+
+function StoryModel({ id, open }: { id: 'voyager' | 'bennu'; open: () => void }) {
+  const preview = useScenePreview();
+  const action = id === 'voyager' ? 'Send a signal to Voyager' : 'Explore Bennu in 3D';
+  return (
+    <button
+      type="button"
+      className="news-reader__model"
+      aria-label={action}
+      {...preview.events(id)}
+      onClick={open}
+    >
+      <ScenePreview id={id} playing={preview.playing} />
+      <span>
+        {action} ↗
+        <small>{id === 'voyager' ? 'Model · NASA VTAD' : '3D shape · NASA SVS / OSIRIS-REx / CSA / York University'}</small>
+      </span>
+    </button>
+  );
+}
+
+export function NewsReader({
+  news,
+  talk,
+  hangUp,
+}: {
+  talk?: () => void;
+  hangUp?: () => void;
+  news: ReturnType<typeof useNewsReader>;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  const { reader, step, close } = news;
+  const multiple = (reader?.items?.length ?? 0) > 1;
+  const swipe = useStorySwipe(multiple ? String(reader?.headlines) + reader?.items?.[reader.index]?.link : undefined, step);
+  if (!reader) return null;
+  const { items, index } = reader;
+  const current = items?.[index];
+  const comparing = reader.split !== undefined;
+  const worlds = news.worlds;
+  const photo = news.release && mosaicFor(news.release.id);
+  return (
+    <dialog
+      ref={ref}
+      className={
+        reader.terra
+          ? 'news-reader news-reader--terra'
+          : reader.panorama
+            ? 'news-reader news-reader--mars'
+            : comparing
+              ? 'news-reader news-reader--clipper'
+              : 'news-reader'
+      }
+      aria-label="NASA news"
+      onCancel={(e) => {
+        e.preventDefault();
+        news.back();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (reader.clip || comparing || reader.terra || reader.panorama) return;
+        if (e.key === 'ArrowRight') step(1);
+        if (e.key === 'ArrowLeft') step(-1);
+      }}
+    >
+      {reader.clip ? (
+        <Coronagraph control={news.clipControl} report={news.clipStatus} talk={talk} hangUp={hangUp} back={news.back} />
+      ) : reader.terra ? (
+        <Terra
+          onFailure={news.terraUnavailable}
+          pose={reader.terra}
+          change={news.compareTerra}
+          back={news.back}
+          talk={talk}
+          hangUp={hangUp}
+        />
+      ) : reader.panorama ? (
+        <Curiosity talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
+      ) : reader.split !== undefined ? (
+        <ClipperEarth split={reader.split} compare={news.compare} back={news.back} hangUp={hangUp} />
+      ) : (
+        <section className="news-reader__stories">
+          <header>
+            <strong>{current?.archived ? 'NASA archive' : 'NASA'}</strong>
+            {current && reader.feed && reader.topic && !reader.period && (
+              <button type="button" className="news-reader__filter" aria-label="All stories"
+                title="All stories" onClick={news.allStories}>
+                {newsFilter(reader.topic, reader.period)} ×
+              </button>
+            )}
+            {current && !reader.headlines && (
+              <time dateTime={current.published}>
+                {new Date(current.published).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                })}
+              </time>
+            )}
+            {hangUp && (
+              <button
+                type="button"
+                className="news-reader__hangup"
+                aria-label="End conversation"
+                title="End conversation"
+                onClick={hangUp}
+              >
+                <svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M2 12Q12 2 22 12L20 16L15 14V11Q12 10 9 11V14L4 16Z" />
+                </svg>
+              </button>
+            )}
+            <button type="button" aria-label="Close news" onClick={close}>
+              ×
+            </button>
+          </header>
+          {current && reader.feed && reader.period && (
+            <button type="button" className="news-reader__period" aria-label="All stories"
+              title="All stories" onClick={news.allStories}>
+              {newsFilter(reader.topic, reader.period)}
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
+          <div className={multiple ? 'news-reader__deck' : undefined} aria-live="polite" aria-atomic="true" {...swipe}>
+            {reader.headlines && items ? (
+              <ol className="news-reader__headlines">
+                {items.slice(index, index + pageSize).map((item, i) => {
+                  const thumb = reportImage(item.link)?.preview;
+                  return <li key={item.link}>
+                    <button type="button" onClick={() => news.chooseHeadline(index+i)}>
+                      <span>{i+1}</span>
+                      {thumb && <img src={thumb} alt="" draggable={false} />}
+                      <span><time dateTime={item.published}>{item.published}</time>{item.title}</span>
+                    </button>
+                  </li>;
+                })}
+              </ol>
+            ) : current ? (
+              <>
+                {news.debut && (
+                  <div className="news-reader__roman" role="group" aria-label="Roman first images">
+                    {romanViews.map(view => {
+                      const video = view.id === 'beta-carinae';
+                      return <button key={view.id} type="button" onClick={()=>news.selectRoman(view.id)}
+                        aria-label={(video ? 'Play ' : 'Explore ')+view.label}>
+                        {video ? <video muted playsInline preload="metadata" src={view.src} aria-hidden="true"/>
+                          : <img src={view.src} alt="" draggable={false}/>}
+                        <span>{video ? '▶  '+view.label+' · 8 s' : view.label}</span>
+                      </button>;
+                    })}
+                  </div>
+                )}
+                {news.beta && (
+                  <button type="button" className="news-reader__sequence" aria-label="Play Roman coronagraph sequence" onClick={news.openClip}>
+                    <video className="roman-preview" muted playsInline preload="metadata" src="/scenes/beta-carinae.mp4#t=0.15" aria-hidden="true" />
+                    <span>▶ Roman · 8 s<small>NASA, JPL, Caltech/IPAC, STScI</small></span>
+                  </button>
+                )}
+                {news.isVoyager && <StoryModel id="voyager" open={news.openVoyager} />}
+                {news.isBennu && <StoryModel id="bennu" open={() => news.openBennu()} />}
+                {news.isTerra && (
+                  <button
+                    type="button"
+                    className="news-reader__comparison"
+                    aria-label="Compare Terra’s Gulf Coast images"
+                    onClick={() => news.compareTerra()}
+                  >
+                    <img src="/scenes/terra/preview.jpg" alt="Gulf Coast seen by Terra" />
+                    <span>2000 ↔ 2026 · NASA Earth Observatory / Lauren Dauphin</span>
+                  </button>
+                )}
+                {news.isCuriosity && (
+                  <button
+                    type="button"
+                    className="news-reader__photo"
+                    aria-label="Open Curiosity panorama"
+                    onClick={news.openCuriosity}
+                  >
+                    <img src="/scenes/curiosity.webp" alt="Mishe Mokwa on Mars" />
+                    <span>Curiosity · NASA/JPL-Caltech/MSSS ↗</span>
+                  </button>
+                )}
+                {news.clipper && (
+                  <button
+                    type="button"
+                    className="news-reader__comparison"
+                    aria-label="Compare infrared images of Earth"
+                    onClick={() => news.compare(50)}
+                  >
+                    <img src={clipperImage} alt="" />
+                    <span>NASA/JPL-Caltech/ASU</span>
+                  </button>
+                )}
+                {photo && news.release && (
+                  <button
+                    className="news-reader__photo"
+                    aria-label={'Open ' + photo.label}
+                    type="button"
+                    onClick={news.showRelease}
+                  >
+                    <img src={news.release.preview} alt="" />
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
+                      <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+                    </svg>
+                    <span>{photo.credit}</span>
+                  </button>
+                )}
+                <h2>
+                  <a target="_blank" rel="noreferrer" href={current.link}>
+                    {current.title}<span aria-hidden="true">&nbsp;↗</span>
+                  </a>
+                </h2>
+                {current.excerpt && <p>{current.excerpt}</p>}
+                {current.archived && (
+                  <button type="button" className="news-reader__visit" onClick={() => news.open()}>
+                    Check latest news
+                  </button>
+                )}
+                {reader.question && <p>{reader.question}</p>}
+                {news.field && (
+                  <button className="news-reader__map" type="button" onClick={news.locate}>
+                    ◎ Find {news.field.name}
+                  </button>
+                )}
+                {worlds.map((world) => (
+                  <button
+                    type="button"
+                    className="news-reader__visit"
+                    key={world.id}
+                    onClick={() => {
+                      news.explore(world);
+                    }}
+                  >
+                    Explore {world.name}
+                  </button>
+                ))}
+              </>
+            ) : reader.missing ? (
+              <>
+                <p>No match for {newsFilter(reader.topic, reader.period)} in the latest NASA reports.</p>
+                <button className="news-reader__visit" type="button" onClick={news.allStories}>
+                  All stories
+                </button>
+              </>
+            ) : items ? (
+              <>
+                <p>Recent reports are unavailable.</p>
+                <button className="news-reader__visit" type="button" onClick={() => news.open(reader.topic, reader.period)}>
+                  Try again
+                </button>
+              </>
+            ) : (
+              <p>Checking NASA reports…</p>
+            )}
+            {items && !items.length && storyArchive().length > 0 && (
+              <button type="button" className="news-reader__archive" onClick={news.browseStories}>
+                <span aria-hidden="true">
+                  <img src="/scenes/northern-coalsack.jpg" alt="" />
+                  <img src="/scenes/curiosity.webp" alt="" />
+                  <img src="/scenes/bennu.webp" alt="" />
+                </span>
+                NASA archive <span aria-hidden="true">→</span>
+              </button>
+            )}
+          </div>
+          {items && items.length > (reader.headlines ? pageSize : 1) && (
+            <footer>
+              <button type="button" aria-label={reader.headlines ? 'Previous headlines' : 'Previous story'} onClick={() => step(-1)}>
+                ←
+              </button>
+              {reader.headlines ? (
+                <span>{index+1}–{Math.min(items.length,index+pageSize)} / {items.length}</span>
+              ) : reader.feed ? (
+                <button type="button" className="news-reader__list" aria-label="Browse headlines"
+                  onClick={() => news.showHeadlines(headlinePage(index,items.length))}>
+                  <svg width="17" height="17" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                    <path d="M1 4h2m3 0h11M1 9h2m3 0h11M1 14h2m3 0h11"/>
+                  </svg>
+                  {index + 1} / {items.length}
+                </button>
+              ) : <span>{index + 1} / {items.length}</span>}
+              <button type="button" aria-label={reader.headlines ? 'Next headlines' : 'Next story'} onClick={() => step(1)}>
+                →
+              </button>
+            </footer>
+          )}
+        </section>
+      )}
+    </dialog>
+  );
+}

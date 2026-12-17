@@ -1,0 +1,159 @@
+.app:has(.atlas[open]) > :not(.atlas, [data-solar-canvas]),
+.app:has(.atlas[open]) [data-solar-canvas] :is(button, .scene-label) {
+  visibility: hidden;
+}
+.atlas[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  background: transparent;
+  color: #f7f9ff;
+  font:
+    500 16px 'Space Grotesk',
+    sans-serif;
+}
+.atlas::backdrop {
+  background: transparent;
+}
+.atlas__sky {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.atlas__sky:active {
+  cursor: grabbing;
+}
+.atlas__ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #ffda8f;
+  border-radius: 50%;
+  box-shadow:
+    0 0 12px #ffba5030,
+    inset 0 0 12px #ffba5030;
+  pointer-events: none;
+}
+.atlas__core {
+  position:absolute;
+  left:50%;
+  top:100%;
+  transform:translateX(-50%);
+  white-space:nowrap;
+  color:#ffda8f;
+  font-size:14px;
+  text-shadow:0 1px 4px #000;
+}
+.atlas header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px 20px;
+  gap: 6px;
+  background: linear-gradient(#050914bf, transparent);
+}
+.atlas header span {
+  margin-right: auto;
+}
+.atlas button {
+  border-radius: 50%;
+  background: #0b1221a8;
+  border: 1px solid #ffffff28;
+  color: inherit;
+  font: 22px system-ui;
+  cursor: pointer;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.atlas button:hover,
+.atlas button[aria-expanded='true'] {
+  background: #343e57;
+}
+.atlas aside {
+  position: absolute;
+  right: 14px;
+  top: max(72px, calc(env(safe-area-inset-top) + 58px));
+  width: min(270px, 78vw);
+  max-height: calc(100dvh - 138px);
+  overflow:auto;
+  padding: 16px;
+  color: #d7dfec;
+  background: #0c1424f5;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.atlas a {
+  color: #ffda8f;
+}
+.atlas[data-idle] header:not([data-pinned]):not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atlas header {
+    transition: opacity 180ms;
+  }
+}
+.atlas .atlas__ring button {
+  pointer-events: auto;
+  border: none;
+  color: #ffda8f;
+  background: transparent;
+  text-shadow: 0 0 4px black;
+}
+.atlas .atlas__ring button:hover {
+  background: #ffda8f20;
+}
+.atlas footer,
+.atlas [role='status'],
+.atlas [role='alert'] {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 32px 14px max(12px, env(safe-area-inset-bottom));
+  font: 13px/1.4 system-ui;
+  text-align: center;
+  background: linear-gradient(transparent, #030611d9 55%);
+}
+.atlas footer a {
+  color: white;
+  text-decoration: none;
+}
+.atlas footer a:hover {
+  text-decoration: underline;
+}
+.atlas aside button {
+  vertical-align: middle;
+  margin-left: 8px;
+}
+.atlas aside .pilot-copy {
+  position: static;
+  width: 100%;
+  transform: none;
+}
+.atlas__page {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: calc(50% - 22px);
+  left: max(12px, env(safe-area-inset-left));
+}
+.atlas__page + .atlas__page {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+}
+.atlas[data-idle] .atlas__page:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -1,3 +1,11 @@
+import { observationCommand, sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
+import { earthNightMap } from '../data/textureManifest';
+import { ioReadingAnswer } from '../features/pilot/ioHeat';
+import { newsQuery, newsTopic } from '../voice/newsTopic';
+import { subscribeSpectrum, titanViewBrief } from '../utils/titanSpectrum';
+import {nearbyRequest,earthRequest,titanRequest,keepView,guideRequest,guideBrief,createTurnGuard} from '../voice/guideRequests';
+import { asksAboutLunarPhases } from '../voice/lunarQuestion';
+import type { MoonFrame } from '../features/moonLab/scene';
 import { useCallback, useEffect, useRef, useState } from 'react';
 // We bypass @elevenlabs/react's ConversationProvider and use the underlying
 // @elevenlabs/client SDK directly. The React provider's state layer is
@@ -11,6 +19,8 @@ import { Conversation } from '@elevenlabs/client';
 import type { Planet, Moon, NavigationState } from '../types/celestialBody';
 import type { Mission } from '../types/mission';
 import type { ViewMode, ObserverLocation } from '../astronomy/types';
+import { getHorizontalPosition, getMoonIllumination, isReady } from '../astronomy/AstronomyService';
+import { compassPoint, SKY_FINDER_ORDER } from '../astronomy/skyFinder';
 import { planets } from '../data/planets';
 import { getMoonsByPlanet, getMoonById } from '../data/moons';
 import { missions, getMissionById } from '../data/missions';
@@ -18,9 +28,12 @@ import { trackVoiceAgentActivated, trackVoiceAgentFailed, trackVoiceSessionConne
 import { categoryLabels } from '../utils/colors';
 import { tidesVoiceContext, type TidesState } from '../lessons/tides/model';
 import { sun } from '../data/sun';
+import { mutualPullRequest } from '../features/pilot/pullGuide';
 import { buildSceneContext, createSceneTools, parseTimeRate, type SceneToolHandlers, type SceneVoiceState } from '../voice/sceneTools';
 
 interface ConversationCallbacks extends SceneToolHandlers {
+  newsBrief?:string;
+  lunar: { active: boolean; frame: React.RefObject<MoonFrame | null>; open: () => void };
   scene: Omit<SceneVoiceState, 'nav' | 'mode' | 'tides'>;
   currentNav: NavigationState;
   currentTides?: TidesState | null;
@@ -54,6 +67,7 @@ function buildPlanetContext(planet: Planet, detailsVisible: boolean): string {
   const parts = [
     `[PLANET CLICK] The child just clicked on ${planet.name}.`,
     `It is a ${categoryLabels[planet.category]}, #${planet.orderFromSun} from the Sun.`,
+    ...(planet.id === 'earth' ? [earthNightMap.coverage!, 'Offer “Show me Earth at night” or “Show me the day side” to turn the camera without changing the time.'] : []),
     `Diameter: ${planet.diameter.toLocaleString()} km. Mass: ${planet.mass}.`,
     `Gravity: ${planet.gravity} m/s². Mean temperature: ${planet.meanTemperature}°C.`,
     `Day length: ${Math.abs(planet.rotationPeriod)} hours${planet.rotationPeriod < 0 ? ' (retrograde rotation!)' : ''}.`,
@@ -65,6 +79,9 @@ function buildPlanetContext(planet: Planet, detailsVisible: boolean): string {
     `- ${planet.atmosphereComposition ? `Atmosphere: ${planet.atmosphereComposition}` : 'No significant atmosphere'}`,
   ];
 
+  if (moons.length) {
+    parts.push('Small moons are enlarged for visibility. Tap a visible moon to focus on it. Drag to change the viewing angle or zoom out to find more distant moons. Some names hide when crowded.');
+  }
   if (detailsVisible && moons.length > 0) {
     parts.push(`- A list of ${moons.length} notable moons they can click on:`);
     moons.forEach(m => parts.push(`  • ${m.name}: ${m.notableFeature}`));
@@ -89,11 +106,12 @@ function buildMoonContext(moon: Moon, planet: Planet, detailsVisible: boolean): 
     `Diameter: ${moon.diameter.toLocaleString()} km. Gravity: ${moon.gravity} m/s².`,
     `Temperature: ${moon.meanTemperature}°C. Orbital period: ${moon.orbitalPeriod} days.`,
     moon.orbitInclination !== undefined
-      ? `Its orbit is drawn tilted ${moon.orbitInclination}° and stretched into an oval${moon.retrograde ? ', and it travels backwards compared with the big moons' : ''}. The direction the oval points is illustrative.`
+      ? `Its mean orbital tilt is ${moon.orbitInclination}° and it follows an oval${moon.retrograde ? ', and it travels backwards compared with the big moons' : ''}. The displayed plane can differ from this mean value.`
       : '',
     moon.rotationUnknown ? 'Nobody has measured how fast it spins yet; the spin on screen is a guess.' : '',
     '',
     moon.summary,
+    moon.id === 'titan' ? 'Invite the visitor to zoom in to switch from illustrated orange haze to Cassini’s warm-tinted 938 nm infrared surface mosaic. Zoom out to restore the haze. The app changes wavelengths as a teaching aid. Magnification alone cannot see through the haze. Do not assume their zoom level.' : '',
     '',
     detailsVisible ? `[FUN FACTS on screen]` : '[REFERENCE FACTS — compact/cinema hides the detail panel]',
     ...moon.funFacts.map((f, i) => `${i + 1}. ${f}`),
@@ -144,7 +162,7 @@ function buildOrreryContext(displayTime: Date, nav: NavigationState): string {
     const planet = planets.find(p => p.id === nav.planetId);
     if (planet) {
       const moons = getMoonsByPlanet(planet.id);
-      parts.push(``, `They're focused on ${planet.name} and can see its ${moons.length} curated moons; the app uses a mix of ephemerides and illustrative moon orbits.`);
+      parts.push(``, `They're focused on ${planet.name} with ${moons.length} curated moons in the model. Some may be out of frame or behind the planet. Moon distances are visually compressed. Explore uses reference orbital planes and staged timing. The Orrery uses date-dependent orbital data, with approximate satellite paths.`);
     }
   }
   parts.push(``, `You can navigate to any planet, moon, or the Sun — the navigation tools work in orrery mode too.`);
@@ -153,14 +171,18 @@ function buildOrreryContext(displayTime: Date, nav: NavigationState): string {
 }
 
 function buildSkyContext(displayTime: Date, observer: ObserverLocation): string {
-  const dateStr = displayTime.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  const timeStr = displayTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-  const latDir = observer.latitude >= 0 ? 'N' : 'S';
-  const lngDir = observer.longitude >= 0 ? 'E' : 'W';
-  const locStr = `${Math.abs(observer.latitude).toFixed(1)}°${latDir}, ${Math.abs(observer.longitude).toFixed(1)}°${lngDir}`;
-
+  const up: string[] = [];
+  if (isReady()) {
+    for (const id of SKY_FINDER_ORDER) {
+      if (id === 'ceres') continue; // No horizontal ephemeris for Ceres.
+      const { altitude, azimuth } = getHorizontalPosition(id, displayTime, observer);
+      if (altitude > 0) up.push(`${id} ${Math.round(altitude)}° up ${compassPoint(azimuth)}`);
+    }
+  }
   return [
-    `[MODE: SKY] The user is viewing the night sky as it appears from ${locStr} on ${dateStr} at ${timeStr}.`,
+    `[MODE: SKY] View from the selected observing site at ${displayTime.toISOString()}.`,
+    isReady() ? `Above the horizon: ${up.join(', ') || 'no finder targets'}. The Moon is ${Math.round(getMoonIllumination(displayTime) * 100)}% illuminated.` : 'Sky positions are loading.',
+    'These are calculated directions, not a reading of where the phone points. Daylight, weather, terrain and brightness can prevent seeing them. Do not claim the viewer can see every marker.',
     `They're looking up at the real sky with 8,400 stars from the Yale Bright Star Catalog positioned accurately.`,
     `Planets and the Sun are shown at their true altitude/azimuth positions. Objects below the horizon are hidden.`,
     `There's a compass on the ground showing N/E/S/W directions.`,
@@ -175,25 +197,24 @@ function buildSkyContext(displayTime: Date, observer: ObserverLocation): string 
   ].join('\n');
 }
 
-function buildFirstMessage(nav: NavigationState): string | undefined {
+function buildFirstMessage(nav: NavigationState, canExplore = false): string | undefined {
   switch (nav.level) {
     case 'sun':
       return `Hi there! I'm Stella, your space guide! Wow, you're checking out the Sun — the biggest, most powerful thing in our whole solar system! Did you know you can peel back its layers to see what's inside? Try clicking on a layer, or ask me anything about our amazing star!`;
     case 'planet': {
       const planet = planets.find(p => p.id === nav.planetId);
       if (!planet) return undefined;
-      const moons = getMoonsByPlanet(planet.id);
-      const moonHint = moons.length > 0
-        ? ` You can also check out ${moons.length === 1 ? 'its moon' : `its ${moons.length} moons`}!`
-        : '';
-      return `Hi there! I'm Stella, your space guide! Oh cool, you're already exploring ${planet.name}! That's a ${categoryLabels[planet.category]} — one of the most fascinating worlds in our solar system.${moonHint} Ask me anything about ${planet.name}, or I can take you somewhere else!`;
+      return `Hi, I’m Stella. What would you like to know about ${planet.name}?` +
+        (canExplore ? ' Or say “surprise me” and I’ll pick a scene.' : '');
     }
     case 'moon': {
-      const planet = planets.find(p => p.id === nav.planetId);
       const moon = getMoonById(nav.moonId);
-      if (!planet || !moon) return undefined;
-      return `Hi there! I'm Stella, your space guide! Ooh, you found ${moon.name} — a moon of ${planet.name}! ${moon.notableFeature}. Ask me anything about this amazing moon, or I can take you to explore something else!`;
+      if (!moon) return undefined;
+      return `Hi, I’m Stella. What caught your eye on ${moon.name}?` +
+        (canExplore ? ' Say “surprise me” for a new view.' : '');
     }
+    case 'system':
+      return canExplore ? 'Hi, I’m Stella. Where shall we go? You can name a world or say “surprise me”.' : undefined;
     case 'mission': {
       const mission = getMissionById(nav.missionId);
       if (!mission) return undefined;
@@ -226,7 +247,7 @@ function buildContextForNav(nav: NavigationState, detailsVisible: boolean): stri
   }
 }
 
-export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality, currentNav, currentTides = null, currentMode, currentObserver, displayTime, currentRate, onNavigatePlanet, onNavigateMoon, onNavigateSun, onTrackMission, onGoBack, onPeelSunLayer, onSwitchMode, onSetDate, onSetRate, onUnavailable, onSessionRefused }: ConversationCallbacks) {
+export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality, currentNav, currentTides = null, currentMode, currentObserver, displayTime, currentRate, onNavigatePlanet, onNavigateMoon, onNavigateSun, onTrackMission, onGoBack, onPeelSunLayer, onSwitchMode, onSetDate, onSetRate, onUnavailable, onSessionRefused }: ConversationCallbacks) {
   const agentId = import.meta.env.VITE_ELEVENLABS_AGENT_ID as string | undefined;
 
   // Live Conversation instance from @elevenlabs/client. We hold this in
@@ -252,11 +273,11 @@ export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFoc
   const latestNavRef = useRef<NavigationState>(currentNav);
   const tidesRef = useRef(currentTides);
   const sceneRef = useRef<SceneVoiceState>({ ...scene, nav: currentNav, mode: currentMode, tides: !!currentTides });
-  const sceneHandlersRef = useRef({ onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality });
+  const sceneHandlersRef = useRef({ onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality });
   useEffect(() => {
     sceneRef.current = { ...scene, nav: currentNav, mode: currentMode, tides: !!currentTides };
-    sceneHandlersRef.current = { onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality };
-  }, [scene, currentNav, currentMode, currentTides, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality]);
+    sceneHandlersRef.current = { onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality };
+  }, [scene, currentNav, currentMode, currentTides, onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality]);
   const hadTidesContext = useRef(false);
 
   // Refs to navigation handlers so client tools always invoke the LATEST
@@ -271,12 +292,25 @@ export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFoc
   const displayTimeRef = useRef(displayTime);
   const rateRef = useRef(currentRate);
   useEffect(() => { rateRef.current = currentRate; }, [currentRate]);
-  const sceneContext = useCallback(() => [
+  const lunarRef = useRef(lunar);
+  useEffect(() => { lunarRef.current = lunar; }, [lunar]);
+  const sceneContext = useCallback(() => {
+    if (lunarRef.current.active) {
+      const frame = lunarRef.current.frame.current;
+      const view = !frame ? 'Opening' : frame.ground ? (frame.landing < 1 ? 'Descending to the rotating observer marker' : 'From Earth, fixed local heading') : frame.shot < .5 ? 'Earth' : frame.shot < 1.55 ? 'Above the orbit' : 'Moon locked';
+      const phase = frame ? new Date(frame.time).toISOString() + ' ' + frame.phase + ', ' + Math.round(frame.fraction * 100) + '% of the disk lit.' : '';
+      const clock = frame?.playing ? 'Playback speed ' + frame.rate + '×.' : 'Time is paused.';
+      return '[Moon phases] ' + view + '. ' + phase + ' ' + clock + ' The flight shows Earth, sunlight across the Moon’s orbit, then the same Moon from Earth. Distances are compressed. Explain what the viewer sees. They can select the marker to descend or Watch moonrise to run the next local rise. The clock changes site, date and speed. Only go_back is available.';
+    }
+    if(sceneRef.current.atlas)return sceneRef.current.atlas;
+    if(sceneRef.current.expedition)return sceneRef.current.expedition;
+    return [
     buildSceneContext(sceneRef.current),
     modeRef.current === 'sky' ? buildSkyContext(displayTimeRef.current, observerRef.current)
       : modeRef.current === 'orrery' ? buildOrreryContext(displayTimeRef.current, latestNavRef.current) : '',
     modeRef.current !== 'artistic' ? `Simulation snapshot: ${displayTimeRef.current.toISOString()}; rate ${rateRef.current} simulated seconds per real second. This snapshot advances while the rate is nonzero.` : '',
-  ].filter(Boolean).join('\n'), []);
+  ].filter(Boolean).join('\n');
+  }, []);
 
   useEffect(() => {
     latestNavRef.current = currentNav;
@@ -515,8 +549,13 @@ export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFoc
       return;
     }
 
+    const turn=createTurnGuard();
+    const suggestions=sceneSuggestions();
+    let currentNews:Promise<string>|undefined;
+    const scenes=createSceneTools(()=>sceneRef.current,()=>sceneHandlersRef.current);
+
     const navAtStart = latestNavRef.current;
-    const firstMessage = tidesRef.current ? 'Hi! We’re exploring why Earth has tides. Let’s look at how gravity pulls differently across our planet.' : navAtStart.level === 'sun' && !sceneRef.current.detailsVisible ? 'Hi! I’m Stella. You’re exploring the Sun. What would you like to know about our star?' : buildFirstMessage(navAtStart);
+    const firstMessage = sceneRef.current.atlas || sceneRef.current.expedition ? 'Hi, I’m Stella. What caught your eye here?' : tidesRef.current ? 'Hi! We’re exploring why Earth has tides. Let’s look at how gravity pulls differently across our planet.' : navAtStart.level === 'sun' && !sceneRef.current.detailsVisible ? 'Hi! I’m Stella. You’re exploring the Sun. What would you like to know about our star?' : buildFirstMessage(navAtStart, sceneRef.current.canExplore);
     if (navAtStart.level !== 'system') {
       pendingNavRef.current = navAtStart;
     }
@@ -525,7 +564,22 @@ export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFoc
       const conv = await Conversation.startSession({
         agentId,
         connectionType: 'websocket',
-        clientTools: buildClientTools(),
+        clientTools: Object.fromEntries(Object.entries(buildClientTools()).map(([name, tool]) => [
+          name, (params: Record<string, unknown>) => {
+            if(name==='get_astronomy_news' && currentNews)return currentNews;
+            if(turn.holding() && turn.duplicate(name))return 'No change made. Answer the question in place or acknowledge the visitor’s request to stay here. '+sceneContext();
+            if(turn.duplicate(name))return 'The app already handled this scene request. Keep the current view. '+sceneContext();
+            if(name==='go_back' && sceneHandlersRef.current.onCloseNews){
+              sceneHandlersRef.current.onCloseNews(true);
+              if (sceneRef.current.atlas) return 'Stepped back one level. Follow the updated scene context.';
+              return 'Closed the news reader.';
+            }
+            if (lunarRef.current.active && name !== 'go_back') return sceneContext();
+            if (sceneRef.current.expedition && !['get_astronomy_news','explore_scene','go_back','navigate_to_planet','navigate_to_moon','navigate_to_sun','switch_view_mode'].includes(name))return 'Leave immersive exploration first using go_back.';
+            if(name!=='get_astronomy_news')sceneHandlersRef.current.onCloseNews?.();
+            return tool(params);
+          },
+        ])),
         ...(firstMessage && {
           overrides: { agent: { firstMessage } },
         }),
@@ -562,9 +616,84 @@ export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFoc
         onError: (err: unknown) => {
           console.error('[voice] session error:', err);
         },
-        onMessage: (m: { source?: string }) => {
-          // Count turns for analytics; transcript content never leaves the SDK.
-          if (m.source === 'user') session.userTurns++;
+        onMessage: (m: { source?: string; message?: string }) => {
+          // Only turn counts go to analytics. Never persist message text.
+          if (m.source === 'user') {
+            session.userTurns++;
+            const state=sceneRef.current;
+            const atTitan = !state.expedition && state.nav.level === 'moon' && state.nav.moonId === 'titan';
+            const focus = state.expedition ? state.flightWorld : state.mode === 'sky' ? undefined
+              : state.nav.level === 'moon' ? state.nav.moonId
+              : state.nav.level === 'planet' ? state.nav.planetId : undefined;
+            const topic = m.message ? newsTopic(m.message, focus) : undefined;
+            const request = !m.message || lunarRef.current.active ? undefined
+              : topic ? 'news' : nearbyRequest(m.message) ? 'nearby'
+              : earthRequest(m.message, focus === 'earth' && !state.expedition) ?? titanRequest(m.message, atTitan) ?? guideRequest(m.message, !!state.expedition, state.surfaceParent, state.transit);
+            turn.begin(m.message && keepView(m.message) ? 'stay' : undefined);
+            currentNews=undefined;
+            const suggest = suggestions.reply(m.message ?? '', state.canExplore && !state.atlas &&
+              !sceneHandlersRef.current.onCloseNews && !lunarRef.current.active && !state.missionActive
+              ? {platform:'screen',world:focus,current:state.activeScene} : undefined);
+            if (suggest) {
+              turn.begin('discover');
+              if ('message' in suggest) {
+                convRef.current?.sendContextualUpdate(spokenSuggestion(suggest.message));
+                return;
+              }
+              const id = suggest.open;
+              const answer = id === 'curiosity' || id === 'polar' || id === 'clipper-earth'
+                ? sceneHandlersRef.current.onNewsTurn?.(observationCommand[id])
+                : id === 'titan' && state.activeScene === 'kraken'
+                  ? scenes.explore_scene({scene:'return-dragonfly'})
+                  : scenes.explore_scene({scene:id});
+              convRef.current?.sendContextualUpdate(answer ?? 'The suggested view is unavailable. Stay here.');
+              return;
+            }
+            const preview = m.message && state.choosePreview?.(m.message);
+            if (preview) {
+              turn.begin('nearby');
+              convRef.current?.sendContextualUpdate(preview);
+              return;
+            }
+            const cue = m.message && state.pointOrbit?.(m.message, turn);
+            if (cue && typeof cue !== 'string') {
+              if ('rhythm' in cue) {
+                turn.begin('resonance');
+                convRef.current?.sendContextualUpdate(scenes.explore_scene({scene:'resonance'}));
+              } else {
+                turn.begin('stay');
+                const body = cue.visit;
+                if ('parentPlanetId' in body) handlersRef.current.onNavigateMoon(body.parentPlanetId, body.id);
+                else handlersRef.current.onNavigatePlanet(body.id);
+                convRef.current?.sendContextualUpdate('Focusing ' + body.name + '. Wait for the scene update. No more navigation needed.');
+              }
+              return;
+            }
+            const reading=m.message && (cue ?? state.sceneReading?.(m.message) ?? ioReadingAnswer(m.message,focus==='io',state.ioReading));
+            if(reading){
+              turn.begin('stay');
+              convRef.current?.sendContextualUpdate('Answer in place. '+reading);
+              return;
+            }
+            const follow=m.message && sceneHandlersRef.current.onNewsTurn?.(m.message);
+            const heat=m.message && !follow && state.locateHeat?.(m.message);
+            if(heat){
+              turn.begin('io-heat');
+              convRef.current?.sendContextualUpdate(heat);
+            }else if(follow){
+              turn.begin(state.atlas || follow.startsWith('[Sky map]') ? 'atlas' : 'news');
+              currentNews=Promise.resolve(follow);
+              if(!follow.startsWith('NASA Science feed'))convRef.current?.sendContextualUpdate(follow);
+            }else if(request==='news'){
+              turn.begin('news');
+              currentNews=sceneHandlersRef.current.onNews?.(topic, newsQuery(m.message ?? '').period, /\bheadlines\b/i.test(m.message ?? '')) ?? scenes.get_astronomy_news();
+            }else if(request && state.canExplore){
+              sceneHandlersRef.current.onCloseNews?.();
+              turn.begin(request);
+              const result=scenes.explore_scene({scene:request}, request === 'resonance' && m.message ? mutualPullRequest(m.message) : undefined);
+              convRef.current?.sendContextualUpdate(result);
+            }else if(!state.expedition && m.message && asksAboutLunarPhases(m.message)) lunarRef.current.open();
+          }
           else if (m.source === 'ai') session.agentTurns++;
         },
         onStatusChange: (s: { status: string }) => {
@@ -595,13 +724,18 @@ export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFoc
         return;
       }
       convRef.current = conv;
-      try { conv.sendContextualUpdate(sceneContext()); }
+      try {
+        conv.sendContextualUpdate(sceneContext());
+        if(sceneRef.current.canExplore)conv.sendContextualUpdate(guideBrief);
+      }
       catch (error) { console.error('[voice] scene context failed:', error); }
 
       // Now that convRef is populated, flush any queued nav context.
       // This is necessary because onConnect fires INSIDE the await
       // above, before convRef.current = conv runs.
-      if (tidesRef.current) {
+      if(sceneRef.current.expedition){
+        pendingNavRef.current=null;
+      } else if (tidesRef.current) {
         pendingNavRef.current = null;
         try {
           conv.sendContextualUpdate(tidesVoiceContext(tidesRef.current));
@@ -652,16 +786,39 @@ export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFoc
     if (!convRef.current || rawStatus !== 'connected') return;
     try { convRef.current.sendContextualUpdate(sceneContext()); }
     catch (error) { console.error('[voice] scene context failed:', error); }
-  }, [currentNav, currentMode, currentTides, scene.quasiMoon, scene.constellations, scene.belts, scene.quality, scene.missionActive, scene.detailsVisible, scene.rubin.visible, scene.rubin.selectedId, currentRate, currentObserver, rawStatus, sceneContext]);
+  }, [scene.atlas, scene.expedition, lunar.active, currentNav, currentMode, currentTides, scene.quasiMoon, scene.constellations, scene.belts, scene.quality, scene.missionActive, scene.detailsVisible, scene.rubin.visible, scene.rubin.selectedId, currentRate, currentObserver, rawStatus, sceneContext]);
 
   useEffect(() => {
-    if (rawStatus !== 'connected' || currentMode === 'artistic') return;
+    if (rawStatus !== 'connected' || (!lunar.active && currentMode === 'artistic')) return;
+    let previous = sceneContext();
     const timer = window.setInterval(() => {
-      try { convRef.current?.sendContextualUpdate(sceneContext()); }
+      const next = sceneContext();
+      if (next === previous) return;
+      previous = next;
+      try { convRef.current?.sendContextualUpdate(next); }
       catch (error) { console.error('[voice] time context failed:', error); }
-    }, 10000);
+    }, lunar.active ? 1500 : 10000);
     return () => window.clearInterval(timer);
-  }, [rawStatus, currentMode, sceneContext]);
+  }, [lunar.active, rawStatus, currentMode, sceneContext]);
+
+  const viewingTitan = currentNav.level === 'moon' && currentNav.moonId === 'titan' &&
+    currentMode !== 'sky' && !scene.expedition && !scene.atlas && !lunar.active;
+  useEffect(() => {
+    if (!viewingTitan || rawStatus !== 'connected') return;
+    let timer: number;
+    const update = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const brief = titanViewBrief();
+        if (!brief) return;
+        try { convRef.current?.sendContextualUpdate(brief); }
+        catch (error) { console.error('[voice] Titan view update failed:', error); }
+      }, 320);
+    };
+    update();
+    const unsubscribe = subscribeSpectrum(update);
+    return () => { unsubscribe(); window.clearTimeout(timer); };
+  }, [viewingTitan, rawStatus, currentNav]);
 
   const clearMicError = useCallback(() => setMicError(null), []);
 
@@ -731,6 +888,13 @@ export function useSolarConversation({ scene, onOpenQuasiMoon, onSetRubin, onFoc
       console.error('[voice] sendContextualUpdate (mode) failed:', err);
     }
   }, [agentId, rawStatus]);
+
+  // The same story must be in context whether it was selected by touch, voice or keyboard.
+  useEffect(() => {
+    if (!newsBrief || scene.atlas || rawStatus !== 'connected') return;
+    try { convRef.current?.sendContextualUpdate(newsBrief); }
+    catch (error) { console.error('[voice] news context failed:', error); }
+  }, [newsBrief, rawStatus, scene.atlas]);
 
   // Cleanup on unmount
   useEffect(() => {

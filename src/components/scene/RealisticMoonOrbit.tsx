@@ -1,3 +1,9 @@
+import { ganymedeBalance } from './ganymedeBalance';
+import { TitanHaze } from './TitanHaze';
+import { MoonMarker, MoonTrack } from './MoonTrack';
+import { useMoonTarget } from './useMoonTarget';
+import { lunarDistance, lunarSize } from '../../features/moonLab/scene';
+import { MathUtils, type LineBasicMaterial } from 'three';
 import { orreryMoonOrbitRadius, orreryMoonHitRadius } from '../../astronomy/moonSpacing';
 import { moonVisualRadius } from '../../utils/moonFraming';
 import { useRef, useMemo, useEffect } from 'react';
@@ -12,7 +18,8 @@ import { setMoonPosition } from '../../utils/planetPositions';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { useLabelBelow } from './useLabelBelow';
 import { weldSeamNormals } from '../../utils/weldSeamNormals';
-import { moonOrbitPath, moonOrbitPoint, moonOrbitShape, moonSpinHours } from '../../astronomy/moonOrbitShape';
+import { loadedEngine } from "../../astronomy/AstronomyService";
+import { loadElements, sampleElements, moonOrbitPath, moonOrbitPoint, moonOrbitShape, moonSpinHours } from '../../astronomy/moonOrbitShape';
 import { LUNAR_ORRERY_RADIUS, LUNAR_PATH_SEGMENTS, lunarOrreryPosition, nextLunarPathSample, sampleLunarOrreryPath, type LunarPathSample } from '../../astronomy/lunarOrrery';
 
 const TWO_PI = Math.PI * 2;
@@ -94,18 +101,20 @@ function createIrregularGeometry(radius: number, moonId: string): SphereGeometry
 
 interface RealisticMoonOrbitProps {
   moon: Moon;
+  teachingPhases?: boolean;
   showLabel?: boolean;
   onClick?: () => void;
   selected?: boolean;
 }
 
-export function RealisticMoonOrbit({ moon, showLabel = true, onClick, selected = false }: RealisticMoonOrbitProps) {
+export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onClick, selected = false }: RealisticMoonOrbitProps) {
   const groupRef = useRef<Group>(null);
   const moonMeshRef = useRef<Mesh>(null);
   const worldPos = useRef(new Vector3());
-  const { timeRef, rate, engineReady } = useAstronomy();
+  const pathMaterial = useRef<LineBasicMaterial>(null);
+  const { timeRef, rate, engineReady, moonFrame } = useAstronomy();
   const isEarthMoon = moon.id === 'moon';
-  const lunarPathGeometry = useRef<BufferGeometry>(null);
+  const pathGeometry = useRef<BufferGeometry>(null);
   const lunarPathSample = useRef<LunarPathSample | null>(null);
   const lunarPositionTime = useRef<number | null>(null);
   const lunarPosition = useRef<[number, number, number]>([LUNAR_ORRERY_RADIUS, 0, 0]);
@@ -114,14 +123,22 @@ export function RealisticMoonOrbit({ moon, showLabel = true, onClick, selected =
   const radius = orreryMoonOrbitRadius(moon);
   const visualRadius = moonVisualRadius(moon.diameter, moon.id, 'orrery');
   const hitRadius = orreryMoonHitRadius(moon, visualRadius);
-  // Positive angle = clockwise from above (+X toward +Z), so prograde moons
-  // need a decreasing angle to match prograde planet spin (+rotation.y).
-  const orbitDirection = moon.retrograde ? 1 : -1;
-  const shape = useMemo(() => moonOrbitShape(moon), [moon]);
-  const pathPoints = useMemo(() => shape && moonOrbitPath(shape, radius), [shape, radius]);
+  const plane=useRef<Group>(null);
+  const elements=useRef<DataView | undefined>(undefined);
+  const lastDate=useRef<number | undefined>(undefined);
+  const shape=useMemo(()=>moonOrbitShape(moon,'orrery'),[moon]);
+  const pathPoints=useMemo(()=>moonOrbitPath(shape,radius),[shape,radius]);
+  useEffect(()=>{
+    if(isEarthMoon)return;
+    let alive=true;
+    loadElements(moon.id).then(table=>{
+      if(alive){elements.current=table;lastDate.current=undefined;}
+    }).catch(error=>console.warn('Using reference orbit',moon.id,error));
+    return ()=>{alive=false;elements.current=undefined};
+  },[isEarthMoon,moon.id]);
 
   const { settings } = useGraphicsQuality();
-  const diffuseMap = usePlanetTexture(moon.id, { detail: selected, maxWidth: settings.bodyWidth });
+  const diffuseMap = usePlanetTexture(moon.id, { detail: selected || teachingPhases, maxWidth: settings.bodyWidth });
   const moonColor = MOON_COLORS[moon.id] || '#aaaaaa';
 
   const tintColor = useMemo(() => {
@@ -145,44 +162,62 @@ export function RealisticMoonOrbit({ moon, showLabel = true, onClick, selected =
     () => moon.shape === 'irregular' ? createIrregularGeometry(visualRadius, moon.id) : null,
     [moon.shape, moon.id, visualRadius],
   );
-  const labelRef = useLabelBelow(visualRadius, { irregularMesh: irregularGeo ? moonMeshRef : undefined });
+  const { pad, side, active: chart, indicate, leave, labelEvents } = useMoonTarget(moon.id, groupRef, visualRadius);
+  const globe = useMemo(() => moon.id === 'ganymede' ? ganymedeBalance() : undefined, [moon.id]);
+  const fill = chart || (selected && moon.id === 'titan');
+  const labelRef = useLabelBelow(visualRadius, { above: side === 'above', irregularMesh: irregularGeo ? moonMeshRef : undefined });
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
 
     // Compute orbital position from simulation time
     const simTime = timeRef.current;
+    const shot = moonFrame?.current?.shot ?? 0;
     if (isEarthMoon) {
       if (!engineReady) return;
       if (lunarPositionTime.current === null || Math.abs(simTime - lunarPositionTime.current) >= 1000 || rate === 0 && simTime !== lunarPositionTime.current) {
         lunarPosition.current = lunarOrreryPosition(new Date(simTime));
         lunarPositionTime.current = simTime;
       }
-      groupRef.current.position.set(...lunarPosition.current);
-      if (!selected && lunarPathGeometry.current) {
+      groupRef.current.position.set(...lunarPosition.current).multiplyScalar(lunarDistance(shot));
+      if (!selected && pathGeometry.current) {
         const sample = nextLunarPathSample(lunarPathSample.current, simTime, performance.now(), rate === 0);
         if (sample) {
-          const attribute = lunarPathGeometry.current.attributes.position;
+          const attribute = pathGeometry.current.attributes.position;
           attribute.array.set(sampleLunarOrreryPath(sample.epochMs));
           attribute.needsUpdate = true;
-          lunarPathGeometry.current.computeBoundingSphere();
+          pathGeometry.current.computeBoundingSphere();
           lunarPathSample.current = sample;
         }
       }
-    } else {
-      const j2000Ms = 946728000000;
-      const elapsedDays = (simTime - j2000Ms) / 86_400_000;
-      const orbitsCompleted = elapsedDays / moon.orbitalPeriod;
-      const angle = (orbitsCompleted * TWO_PI * orbitDirection) % TWO_PI;
-      if (shape) moonOrbitPoint(shape, radius, angle, groupRef.current.position);
-      else groupRef.current.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+    } else if(plane.current && engineReady && lastDate.current!==simTime){
+      lastDate.current=simTime;
+      const { AstroTime } = loadedEngine();
+      const jd=2451545+new AstroTime(new Date(simTime)).tt;
+      sampleElements(shape,moon,jd,elements.current);
+      plane.current.quaternion.copy(shape.frame);
+      const p=moonOrbitPoint(shape,radius,shape.mean,groupRef.current.position);
+      if(moonMeshRef.current && !moon.chaoticRotation && !moon.rotationUnknown && moon.rotationPeriod===undefined)
+        moonMeshRef.current.rotation.y=Math.atan2(-p.z,p.x);
+      if(pathGeometry.current){
+        moonOrbitPath(shape,radius,pathPoints);
+        pathGeometry.current.attributes.position.needsUpdate=true;
+        pathGeometry.current.computeBoundingSphere();
+      }
     }
 
     groupRef.current.getWorldPosition(worldPos.current);
     setMoonPosition(moon.id, worldPos.current.x, worldPos.current.y, worldPos.current.z);
 
     // Self-rotation — physically accurate, tied to sim time rate
-    if (moonMeshRef.current && rate !== 0) {
+    if (pathMaterial.current) pathMaterial.current.opacity = teachingPhases
+      ? .25 * (1 - MathUtils.smoothstep(shot, 1.1, 1.4)) * (1 - MathUtils.smoothstep(moonFrame?.current?.landing ?? 0, .12, .5)) : .06;
+    if (moon.id === 'moon') moonMeshRef.current?.scale.setScalar(lunarSize(shot));
+    if (moonMeshRef.current && teachingPhases && isEarthMoon) {
+      // Keep the same face toward Earth, including while scrubbing backwards.
+      const p = groupRef.current.position;
+      moonMeshRef.current.rotation.set(0, Math.atan2(p.z, -p.x), -Math.asin(p.y / p.length()), 'YXZ');
+    } else if (moonMeshRef.current && rate !== 0 && (isEarthMoon || moon.chaoticRotation || moon.rotationUnknown || moon.rotationPeriod!==undefined)) {
       const simDelta = delta * rate; // sim-seconds this frame
       if (moon.chaoticRotation) {
         // Tumble about all three axes at the measured mean spin rate, in sim time.
@@ -209,57 +244,64 @@ export function RealisticMoonOrbit({ moon, showLabel = true, onClick, selected =
   }, -2);
 
   return (
-    <>
+    <group ref={plane} userData={{ satelliteId: moon.id }}>
       {/* Orbit ring */}
+      {chart && !selected && (!isEarthMoon || engineReady) && (
+        <MoonTrack id={moon.id} points={isEarthMoon ? lunarPathPositions : pathPoints} />
+      )}
       {isEarthMoon ? <lineLoop visible={!selected && engineReady}>
-        <bufferGeometry ref={lunarPathGeometry}>
+        <bufferGeometry ref={pathGeometry}>
           <bufferAttribute attach="attributes-position" args={[lunarPathPositions, 3]} />
         </bufferGeometry>
-        <lineBasicMaterial color="#ffffff" transparent opacity={0.06} depthWrite={false} />
-      </lineLoop> : pathPoints ? <lineLoop visible={!selected}>
-        <bufferGeometry>
+        <lineBasicMaterial color="#ffffff" transparent ref={pathMaterial} opacity={.06} depthWrite={false} />
+      </lineLoop> : <lineLoop visible={!selected}>
+        <bufferGeometry ref={pathGeometry}>
           <bufferAttribute attach="attributes-position" args={[pathPoints, 3]} />
         </bufferGeometry>
         <lineBasicMaterial color="#ffffff" transparent opacity={0.12} depthWrite={false} />
-      </lineLoop> : <mesh rotation-x={Math.PI / 2} visible={!selected}>
-        <ringGeometry args={[radius - 0.01, radius + 0.01, 64]} />
-        <meshBasicMaterial
-          color="#ffffff"
-          transparent
-          opacity={0.06}
-          depthWrite={false}
-        />
-      </mesh>}
-
+      </lineLoop>}
       <group ref={groupRef} visible={!isEarthMoon || engineReady}>
+        {chart && <MoonMarker id={moon.id} radius={visualRadius} />}
         <mesh
           ref={moonMeshRef}
           geometry={irregularGeo ?? undefined}
-          onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+          onClick={(e) => { e.stopPropagation(); if (e.delta < 5) onClick?.(); }}
+          onPointerDown={indicate}
+          onPointerMove={indicate}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
-          onPointerOut={() => { document.body.style.cursor = ''; }}
+          onPointerOut={() => { leave(); document.body.style.cursor = ''; }}
         >
-          {!irregularGeo && <sphereGeometry args={[visualRadius, 24, 24]} />}
+          {!irregularGeo && <sphereGeometry args={teachingPhases || selected ? [visualRadius, 128, 96] : [visualRadius, 24, 24]} />}
           <meshStandardMaterial
+            {...globe}
             map={diffuseMap}
+            emissive={fill ? tintColor : '#000000'}
+            emissiveMap={fill ? diffuseMap : null}
+            emissiveIntensity={fill ? .38 : 0}
             color={tintColor}
             roughness={0.75}
             metalness={0}
           />
         </mesh>
 
+        {moon.id === 'titan' && (selected || chart) && <TitanHaze mapped={!!diffuseMap} radius={visualRadius} selected={selected} />}
+
         {/* Enlarged invisible hit area */}
         <mesh
+          ref={pad}
+          userData={{ planetHitArea: chart, overview: chart }}
           visible={false}
-          onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+          onClick={(e) => { e.stopPropagation(); if (e.delta < 5) onClick?.(); }}
+          onPointerDown={indicate}
+          onPointerMove={indicate}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
-          onPointerOut={() => { document.body.style.cursor = ''; }}
+          onPointerOut={() => { leave(); document.body.style.cursor = ''; }}
         >
           <sphereGeometry args={[hitRadius, 16, 16]} />
           <meshBasicMaterial />
         </mesh>
 
-        {showLabel && (
+        {showLabel && side !== 'hidden' && (
           <group ref={labelRef}>
             <Html
               center
@@ -267,7 +309,8 @@ export function RealisticMoonOrbit({ moon, showLabel = true, onClick, selected =
             >
               <button
                 type="button"
-                className="scene-label scene-label--moon scene-label--below"
+                className={'scene-label scene-label--moon scene-label--' + (side ?? 'below')}
+                {...labelEvents}
                 aria-label={`Explore ${moon.name}`}
                 onClick={(e) => { e.stopPropagation(); onClick?.(); }}
               >
@@ -277,6 +320,6 @@ export function RealisticMoonOrbit({ moon, showLabel = true, onClick, selected =
           </group>
         )}
       </group>
-    </>
+    </group>
   );
 }

@@ -1,6 +1,17 @@
+import { HeadsetTrack } from '../../sceneLayout/HeadsetTrack';
+import { planetDisplayExtent } from '../../utils/planetExtent';
+import { exploreGlobeScale, distantGlobeScale } from '../../sceneLayout/systemFraming';
+import { resonanceGuides } from '../../features/pilot/resonanceGuides';
+import { PullGuide } from '../../features/pilot/GravityMarkers';
+import {Conjunctions} from '../../features/pilot/Conjunctions';
+import type { ResonanceClock } from '../../features/pilot/alignment';
+import {resonant,cycleSeconds} from '../../features/pilot/resonance';
+import { ringSystem } from '../../astronomy/moonSpacing';
+import {localLight} from '../../features/pilot/localLight';
+import type { Visit } from '../../features/visit/model';
 import { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Vector3, type Group } from 'three';
+import { MathUtils, Vector3, type Group } from 'three';
 import type { Moon, Planet } from '../../types/celestialBody';
 import type { Mission } from '../../types/mission';
 import { PlanetMesh } from './PlanetMesh';
@@ -20,7 +31,12 @@ function startingAngle(id: string): number {
 }
 
 interface PlanetOrbitProps {
+  stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
+  headsetSpectrum?: import('./TitanHaze').HeadsetSpectrum;
   planet: Planet;
+  overview?: boolean;
+  visit?: Visit;
+  rotationRef?: React.RefObject<import("three").Quaternion>;
   moons?: Moon[];
   missions?: Mission[];
   onClick?: () => void;
@@ -30,16 +46,73 @@ interface PlanetOrbitProps {
   showLabel?: boolean;
   showMoonLabels?: boolean;
   showMoons?: boolean;
+  tideSource?: import('../../features/pilot/tideSource').TideSource;
+  tidalArrows?: boolean;
+  pullPair?: import('../../features/pilot/pullGuide').PullPair;
+  showResonance?:boolean;
+  roomSite?: string;
+  roomFrame?: import('../../features/pilot/skyFrame').SkyFrame;
+  roomSun?: Vector3;
+  roomPass?: { id: number; bearing: Vector3; sunlight: Vector3 };
+  alignmentClock?:ResonanceClock;
+  circularOrbits?:boolean;
+  /** Tabletop visibility aid in scene units. Never scale the moon system. */
+  room?: {radiusBoost:number};
   selectedMoonId?: string;
+  pointedId?: string | null;
+  ioFlex?: boolean;
+  ioMap?: React.RefObject<import('three').Points | null>;
+  ioSpot?: number;
   /** False where something else takes the taps for the moons, as the headset view does. */
   moonsInteractive?: boolean;
   /** When false the whole orbit group is hidden (but stays mounted so the orbit angle persists). */
   visible?: boolean;
 }
 
-export function PlanetOrbit({ planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pullPair, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, visible = true }: PlanetOrbitProps) {
+  const globe = useRef<Group>(null);
+  const cameraSpace = useRef(new Vector3());
+  const inFlight = useRef(false);
+  const track = useRef<import('three').LineBasicMaterial>(null);
+  useFrame(({camera},dt) => {
+    if (!globe.current) return;
+    if (!room) {
+      let scale = overview ? exploreGlobeScale(camera.position.length()) : 1;
+      if (visit?.pilot && !rotationRef && groupRef.current) {
+        // The parent and all moon orbits retain their scale. Preserve
+        // surface optics so a telescope can still enlarge a distant planet.
+        const local = visit.view !== 'orbit' || !!visit.moonId;
+        const depth = -cameraSpace.current.copy(groupRef.current.position).applyMatrix4(camera.matrixWorldInverse).z;
+        scale = local ? 0.12 : distantGlobeScale(
+          depth, planetDisplayExtent(planet), camera.projectionMatrix.elements, camera.userData.solarReveal ?? 0,
+        );
+      }
+      const prev = globe.current.scale.x;
+      const immediate = !inFlight.current || !visit || visit.pilot?.instant || paused || Math.abs(prev - scale) < 0.001;
+      if (prev !== scale) globe.current.scale.setScalar(immediate ? scale : MathUtils.damp(prev, scale, 6, dt));
+      inFlight.current = !!visit?.pilot;
+      return;
+    }
+    if (!track.current) return;
+    globe.current.scale.setScalar(1 + room.radiusBoost / planet.visualRadius);
+    track.current.opacity = Math.min(.25, .5 * room.radiusBoost);
+    track.current.visible = track.current.opacity > .005;
+  });
   const groupRef = useRef<Group>(null);
   const space = useFocusedSpace();
+  const resonance = planet.id==='jupiter' && showMoons && (showResonance || (visit?.pilot?.resonance && visit.view==='orbit'));
+  // On descent keep the three orbital phases, without the diagram,
+  // stretched globes or filtering out the other moons in the local sky.
+  const surfaceClock = planet.id === 'jupiter' && showMoons
+    ? (roomSite ? alignmentClock : visit?.pilot?.surfaceClock)
+    : undefined;
+  const showingTides = room ? tidalArrows : visit?.pilot?.tidalArrows;
+  const countFocus = room ? selectedMoonId : visit?.moonId;
+  const attraction = pullPair ?? visit?.pilot?.pullPair;
+  const guides = useMemo(() => resonance ? resonanceGuides() : undefined, [resonance]);
+  useFrame(() => guides?.update(planet.visualRadius + (room?.radiusBoost ?? 0)), -1.5);
+  const phase = useRef(0);
+  const clock = alignmentClock ?? visit?.pilot?.alignmentClock;
   const raw = useRef(new Vector3());
   const points = useMemo(() => {
     const values = new Float32Array(128 * 3);
@@ -47,14 +120,30 @@ export function PlanetOrbit({ planet, moons = [], missions = [], onClick, onMoon
     return values;
   }, [planet.orbitRadius]);
   useEffect(() => () => { space.raw.delete(planet.id); }, [space, planet.id]);
+  const skyFrame = roomFrame ?? visit?.pilot?.skyFrame;
   const angleRef = useRef(startingAngle(planet.id));
 
   useFrame((_, delta) => {
+    // Under reduced motion the pilot holds the illustration until explicit
+    // Resume. Only the three resonant moons should start moving then.
+    if ((resonance || surfaceClock) && !(visit?.pilot ? visit.paused : paused)) {
+      if (surfaceClock) surfaceClock.advance(delta);
+      else if (clock) clock.advance(delta);
+      else phase.current = (phase.current + Math.min(delta, .1)) % cycleSeconds;
+    }
     if (!paused) {
       // Decreasing angle = counterclockwise from above, matching prograde
       // planet spin and the real solar system viewed from the north.
-      angleRef.current -= delta * planet.orbitSpeed;
+      // Keep the accelerated Explore year from sweeping the terminator
+      // across Tycho during a single descent. Orbits continue to advance.
+      const lunarVisit = visit?.pilot && visit.moonId === 'moon' &&
+        (visit.view === 'orbit' || visit.pilot.place.feature === 'tycho');
+      // The overview camera follows the Sun's bearing. Keep the plane
+      // steady under the pointer while the visitor sets the moons' phase.
+      if (!(resonance && clock?.scrubbing))
+        angleRef.current -= delta * planet.orbitSpeed * (lunarVisit ? 0.15 : 1);
     }
+    if (skyFrame) angleRef.current = skyFrame.angle(planet.id, angleRef.current);
     raw.current.set(Math.cos(angleRef.current) * planet.orbitRadius, 0, Math.sin(angleRef.current) * planet.orbitRadius);
     space.raw.set(planet.id, raw.current);
   }, -4);
@@ -64,23 +153,71 @@ export function PlanetOrbit({ planet, moons = [], missions = [], onClick, onMoon
     setPlanetPosition(planet.id, position.x, position.y, position.z);
   }, -3);
 
+  // Frame the four largest satellites. Keep smaller bodies in the scene
+  // without drawing a web of intersecting paths through the lesson.
+  const major = useMemo(() => [...moons].sort((a,b) => b.diameter-a.diameter).slice(0,4), [moons]);
+  const illuminated = (!!visit?.pilot || !!roomPass || !!roomSite || !!roomSun) && showMoons;
+  // Materials retain their compiled uniform references while the cast of moons changes.
+  const lighting = useMemo(() => illuminated ? localLight(planet) : undefined, [illuminated, planet]);
+  const casters = useMemo(() => resonance ? major.filter(m => resonant(m.id)) : major, [major, resonance]);
+  const pass = planet.id === 'jupiter' ? roomPass?.id ?? visit?.pilot?.place.ioPass : undefined;
+  useFrame(({camera})=>lighting?.update(casters, planet.id==='earth'?camera.userData.tychoDawn:undefined, !!pass, roomPass?.sunlight ?? roomSun, room?.radiusBoost),-.5);
+  const spacing = visit && !ringSystem(planet.id) && major.length ? Math.min(1, 3.6*planet.visualRadius/Math.max(...major.map(m => m.orbitRadius), 0)) : 1;
   return (
     <group visible={visible}>
-      <HeliocentricOrbit id={planet.id} points={points} ringRadius={planet.orbitRadius} />
+      {room && !showMoons && pointedId === planet.id && <HeadsetTrack id={planet.id} points={points} />}
+      {room ? <lineLoop visible={!roomSite}>
+        <bufferGeometry><bufferAttribute attach="attributes-position" args={[points, 3]} /></bufferGeometry>
+        <lineBasicMaterial ref={track} color="#cfe3ff" transparent depthWrite={false} toneMapped={false} />
+      </lineLoop> : !visit && <HeliocentricOrbit id={planet.id} points={points} />}
 
       {/* Planet group (orbiting) */}
       <group ref={groupRef}>
-        <PlanetMesh planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
+        <group ref={globe} visible={!visit?.pilot?.aim.dated}>
+        <PlanetMesh stormGuide={planet.id==='jupiter' ? stormGuide ?? visit?.pilot?.stormGuide : undefined} skyFrame={planet.id==='jupiter'?skyFrame:undefined} lighting={lighting} rotationRef={rotationRef} timeScale={rotationRef ? .68 : 1} teachingPhases={!!visit && showMoons} planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
 
+        </group>
         {/* Moons orbiting this planet */}
-        {showMoons && moons.map((moon) => (
+        {/* The conjunction beam can cover both gold arrows at the held stop. */}
+        {guides && !showingTides && !visit?.pilot?.cinema && <Conjunctions guides={guides} clock={!countFocus && !roomSite ? clock : undefined}/>}
+        {guides && attraction && !visit?.pilot?.cinema && <PullGuide pair={attraction} guides={guides} />}
+        {showMoons && moons.filter(m=>!resonance || resonant(m.id)).map((moon) => (
           <MoonOrbit
             key={moon.id}
             moon={moon}
+            pointed={pointedId === moon.id}
+            skyFrame={skyFrame}
+            headsetSpectrum={moon.id === 'titan' ? headsetSpectrum : undefined}
+            guides={guides}
+            countClock={resonance && !roomSite && !visit?.pilot?.cinema && !visit?.pilot?.hotSpot && (!countFocus || countFocus === moon.id) ? clock : undefined}
+            showSweep={resonance && !(room ? selectedMoonId : visit?.moonId)}
+            tideSource={room ? tideSource : !visit?.pilot?.cinema ? visit?.pilot?.tideSource : undefined}
+            tidalArrows={room ? tidalArrows && selectedMoonId === moon.id
+              : visit?.moonId === moon.id && visit?.pilot?.tidalArrows && !visit.pilot.cinema}
+            tideReference={room
+              ? !roomSite && selectedMoonId === moon.id && (moon.id !== 'io' || ioFlex || showingTides || !!clock?.ioExtreme)
+              : visit?.moonId === moon.id && visit?.pilot?.tideReference && !visit.pilot.cinema}
+            ioMap={ioMap}
+            hotSpot={ioSpot ?? visit?.pilot?.hotSpot?.index}
+            ioHeat={visit?.pilot?.ioHeat || (room && !roomSite && !ioFlex && selectedMoonId === 'io')}
+            cycle={resonance ? clock ?? phase : surfaceClock}
+            surfaceCycle={!!surfaceClock}
+            circular={circularOrbits ?? visit?.pilot?.circular}
+            tilt={planet.axialTilt}
+            lighting={lighting}
+            spacing={spacing}
+            landing={roomSite === moon.id || visit?.moonId === moon.id}
+            parentRadius={visit ? planet.visualRadius : undefined}
+            ioPass={pass}
+            passDirection={roomPass?.bearing}
+            startBearing={visit?.pilot?.iceShot && moon.id==='europa' ? -1.27 : visit?.pilot && moon.id==='moon' ? -2.36 : visit?.pilot?.transit && moon.id==='io' ? .43 :
+              visit ? [.55,-1.12,2.4,1.09][major.indexOf(moon)] : undefined}
             onClick={() => onMoonClick?.(moon.id)}
-            showLabel={showMoonLabels}
-            paused={paused}
-            selected={moon.id === selectedMoonId}
+            showLabel={showMoonLabels && (!visit || major.includes(moon))}
+            // The transit has its own reduced-motion hold until explicit Play.
+            paused={pass && visit ? visit.paused : paused}
+            hidePath={!!roomSite || visit && (visit.pilot?.cinema || (visit.pilot && !resonance && visit.pilot.place.feature !== 'io-transit' && visit.pilot.place.feature !== 'europa-eclipse' && visit.moonId===moon.id) || visit.view !== 'orbit' || (!ringSystem(planet.id) && !major.includes(moon)))}
+            selected={moon.id === selectedMoonId && !(resonance && visit?.pilot && !visit.moonId)}
             interactive={moonsInteractive}
           />
         ))}

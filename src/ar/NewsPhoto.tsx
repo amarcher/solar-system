@@ -1,0 +1,196 @@
+import { RoverArc } from './RoverArc';
+import { fornax, fornaxSpan } from '../features/atlas/fornax';
+import { huygens } from '../features/dragonfly/mission';
+import { KrakenRelief } from './KrakenRelief';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SRGBColorSpace, TextureLoader, type Texture, Vector2 } from 'three';
+import { abell } from '../features/atlas/abell';
+import { galaxyShader, useGalaxyDetails } from '../features/atlas/GalaxyDetails';
+import { clipperPair, terraPair, opal, detailSpan, landmarkOffset, type PhotoView } from './photoView';
+import { createLabelTexture, finish } from './textSprite';
+
+// At headset scale a single compressed credit line can be unreadable.
+// Wrap at word boundaries and size the panel from the measured lines.
+function creditTexture(text: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  const ctx = canvas.getContext('2d')!;
+  const font = '500 40px system-ui, sans-serif';
+  ctx.font = font;
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? line + ' ' + word : word;
+    if (ctx.measureText(next).width <= canvas.width - 80) line = next;
+    else { lines.push(line); line = word; }
+  }
+  lines.push(line);
+  canvas.height = lines.length * 56 + 60;
+  ctx.fillStyle = 'rgba(4,9,21,.94)';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 30);
+  ctx.fill();
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'white';
+  lines.forEach((row, i) => ctx.fillText(row, canvas.width / 2, 58 + i * 56));
+  return finish(canvas);
+}
+
+export function NewsPhoto({ view, report, select, drag, finishRoute }: {
+  view: PhotoView;
+  finishRoute: () => void;
+  report: (image: PhotoView['image'], status: PhotoView['status'], playback?:PhotoView['playback']) => void;
+  drag: (point: Vector2) => void;
+  select: (point: Vector2) => void;
+}) {
+  // Both controller rays can hover on a large photograph. Only the
+  // pointer that pressed it may drag, even when the other hand is still.
+  const owner = useRef<number | undefined>(undefined);
+  const pointer = {
+    onPointerDown(e: {pointerId:number; uv?:Vector2; stopPropagation:()=>void}) {
+      e.stopPropagation();
+      if (!e.uv) return;
+      owner.current = e.pointerId;
+      select(e.uv.clone());
+    },
+    onPointerMove(e: {pointerId:number; uv?:Vector2}) {
+      if (e.uv && e.pointerId === owner.current) drag(e.uv);
+    },
+  };
+  const [map, setMap] = useState<Texture>();
+  const [later, setLater] = useState<Texture>();
+  const split = useRef({value:.5});
+  const image = view.image;
+  const frame = image === huygens ? huygens.frame : undefined;
+  const details = useGalaxyDetails(image, view.status === 'ready');
+  const clipper = image === clipperPair;
+  const caption = clipper
+    ? view.divider?.value === 0 ? 'Longer wavelength' : view.divider?.value === 1 ? 'Two bands' : image.label
+    : view.divider?.value === 0 ? 'Terra · 2026' : view.divider?.value === 1 ? 'Terra · 2000' : image.label;
+  const text = view.status === 'failed' ? 'Image unavailable' : view.coast && view.coast.mode !== 'coast' ? 'Kraken · Imagined relief' : caption;
+  const attribution = useMemo(() => creditTexture(image.credit), [image]);
+  useEffect(() => () => attribution.dispose(), [attribution]);
+  const credit = useMemo(() => createLabelTexture(text, { wide: true }), [text]);
+  useEffect(() => () => credit.dispose(), [credit]);
+  const player=view.player;
+  useEffect(() => {
+    if(player) return player.attach(setMap, playback=>report(image,playback==='failed'?'failed':'ready',playback));
+    let live = true;
+    const loader = new TextureLoader();
+    if (image === terraPair) {
+      // Publish a comparison only after both registered layers arrive.
+      const first = loader.loadAsync(image.src);
+      const last = loader.loadAsync(image.later);
+      Promise.all([first, last]).then(([a,b]) => {
+        if (!live) return;
+        a.colorSpace = b.colorSpace = SRGBColorSpace;
+        setMap(a);
+        setLater(b);
+        report(image, 'ready');
+      }, () => { if (live) report(image, 'failed'); });
+      return () => {
+        live = false;
+        for (const layer of [first,last]) void layer.then(t => t.dispose(), () => {});
+      };
+    }
+    const texture = loader.load(image.src, () => {
+      if (!live) return;
+      texture.colorSpace = SRGBColorSpace;
+      setMap(texture);
+      report(image, 'ready');
+    }, undefined, () => { if (live) report(image, 'failed'); });
+    return () => { live = false; texture.dispose(); };
+  }, [image, player, report]);
+
+  // Magnify at the chosen UV without changing either eye's projection.
+  // Clamp the crop at the plate boundary so every pixel remains real.
+  useFrame(() => {
+    if (!map || view.rover) return;
+    if (view.divider) split.current.value = view.divider.value;
+    const span = detailSpan(view);
+    map.repeat.setScalar(span);
+    map.offset.set(0, 0);
+    if (view.detail) map.offset.copy(view.detail).subScalar(span / 2).clampScalar(0, 1 - span);
+    if (image === fornax) {
+      const margin=(1-fornaxSpan)/2;
+      map.repeat.setScalar(span*fornaxSpan);
+      map.offset.multiplyScalar(fornaxSpan).addScalar(margin);
+    }
+    if (frame) {
+      const sx=frame.width/frame.fullWidth, sy=frame.height/frame.fullHeight;
+      map.repeat.set(span*sx,span*sy);
+      map.offset.set(frame.x/frame.fullWidth+map.offset.x*sx,
+        1-(frame.y+frame.height)/frame.fullHeight+map.offset.y*sy);
+    }
+  });
+
+  const height = image === abell ? 1.16 : 1.51;
+  const width = clipper ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
+  return <group position={view.anchor} rotation-y={view.yaw}>
+    {map && view.coast && <KrakenRelief map={map} coast={view.coast} press={()=>select(new Vector2(.5,.5))} finish={finishRoute}/>}
+    {map && view.rover && <RoverArc view={view.rover} preview={map} pointer={pointer}/>}
+    {map && !view.rover && !view.coast && <mesh name="Telescope photograph" {...pointer}>
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial map={map} toneMapped={false}
+        customProgramCacheKey={() => clipper ? 'clipper-comparison' : later ? 'terra-comparison' : details ? image.src : 'photo'}
+        onBeforeCompile={shader => {
+          if (clipper || later) {
+            shader.uniforms.terraLater = {value:later ?? map};
+            shader.uniforms.terraSplit = split.current;
+            // Compare the same image UV on each side. The divider uses
+            // the plane coordinate so it stays fixed when panning a crop.
+            shader.vertexShader = 'varying float plateX;\n' + shader.vertexShader.replace(
+              '#include <uv_vertex>', '#include <uv_vertex>\nplateX = uv.x;'
+            );
+            shader.fragmentShader = 'varying float plateX; uniform sampler2D terraLater; uniform float terraSplit;\n' +
+              shader.fragmentShader.replace('#include <map_fragment>', `
+                ${clipper ? `
+                  // Match ClipperEarth.css. Register the two square crops
+                  // of PIA26821 about the lower limb of the right disk.
+                  // Leave the background visible outside the black margin.
+                  if (distance(vMapUv,vec2(.5,.505))>.45) discard;
+                  vec2 leftUV = vec2(vMapUv.x*.5, (vMapUv.y+.0625)/1.125);
+                  vec2 pivot = vec2(.75,.1167);
+                  vec2 rightUV = pivot+(leftUV+vec2(.5,0.)-pivot)/1.006;
+                  diffuseColor.rgb = texture2D(map,leftUV).rgb;
+                  vec3 recent = texture2D(map,rightUV).rgb;
+                ` : `
+                  #include <map_fragment>
+                  vec3 recent = texture2D(terraLater, vMapUv).rgb;
+                `}
+                float px = max(fwidth(plateX), .0005);
+                float line = 1.-smoothstep(px*.55, px*1.6, abs(plateX-terraSplit));
+                if (plateX > terraSplit) diffuseColor.rgb = recent;
+                if (terraSplit > 0. && terraSplit < 1.)
+                  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.,.74,.22), line);
+              `);
+            return;
+          }
+          if (!details) return;
+          Object.assign(shader.uniforms, details);
+          const sample = '#include <map_fragment>';
+          shader.fragmentShader = galaxyShader + '\n' + shader.fragmentShader.replace(
+            sample, sample + '\ndiffuseColor.rgb = cluster(diffuseColor.rgb, vMapUv);'
+          );
+        }} />
+    </mesh>}
+    {map && view.marker && view.detail && <mesh name="Telescope landmark" position={[
+      width * landmarkOffset(view.detail.x, detailSpan(view)),
+      height * landmarkOffset(view.detail.y, detailSpan(view)), .002,
+    ]} raycast={() => {}}>
+      <ringGeometry args={image === opal ? [.287, .294, 96] : [.057, .063, 64]} />
+      <meshBasicMaterial color="#ffcf75" toneMapped={false} />
+    </mesh>}
+    {view.credits && <mesh name="Photo attribution" position={view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
+      <planeGeometry args={[1.28, 1.28 * attribution.image.height / attribution.image.width]} />
+      <meshBasicMaterial map={attribution} transparent depthWrite={false} toneMapped={false} />
+    </mesh>}
+    {(!map || !view.rover) && <mesh position-y={map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
+      <planeGeometry args={[.88, .88 / 6]} />
+      <meshBasicMaterial map={credit} transparent depthWrite={false} toneMapped={false} />
+    </mesh>}
+  </group>;
+}

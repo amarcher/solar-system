@@ -1,0 +1,197 @@
+import { SceneShortcuts } from '../../components/ui/SceneShortcuts';
+import { NewsIcon } from './NewsIcon';
+import { ScenePreview } from './ScenePreview';
+import { useScenePreview, type GalleryChoice } from './useScenePreview';
+import { useImperativeHandle, type Ref, type RefObject, useState } from 'react';
+import { mosaicFor } from '../atlas/mosaics';
+import type { Expedition } from './expedition';
+import './ScenePicker.css';
+
+const featured = [
+  ['kraken', 'Titan', 'Fly over Kraken Mare'],
+  ['titan', 'Titan', 'Land beside Dragonfly'],
+  ['tide-lineup', 'Jupiter', 'Compare tides'],
+] as const;
+
+const scenes = [
+  ...featured,
+  ['resonance', 'Jupiter', 'Moons in resonance'],
+  ['io-heat', 'Juno', 'Io’s volcanoes'],
+  ['phases', 'Earth', 'Moon phases'],
+  ['eclipse', 'Moon · Tycho', 'Eclipse from the Moon'],
+  ['io-transit', 'Europa', 'Io crosses Jupiter'],
+  ['europa-eclipse', 'Europa', 'Io eclipses the Sun'],
+  ['europa', 'Europa', 'Jupiter over the ice'],
+  ['io-plains', 'Io', 'Volcanic plains'],
+  ['ganymede-grooves', 'Ganymede', 'Grooved ice'],
+  ['callisto-basin', 'Callisto', 'Impact basin'],
+  ['voyager','Voyager 1','One light-day'],
+  ['bennu', 'OSIRIS-REx', 'Explore Bennu'],
+  ['galactic-center', 'Roman', 'Galactic center'],
+  ['orion', 'Hubble', 'Orion Nebula'],
+] as const;
+
+export function ScenePicker({
+  dialog: ref, choice, show,
+  start,
+  voyager,
+  bennu,
+  image,
+  phases,
+  phaseLink,
+  news,
+  tour,
+}: {
+  dialog: RefObject<HTMLDialogElement | null>;
+  choice: Ref<GalleryChoice>;
+  show: Ref<() => string>;
+  voyager:()=>void;
+  bennu: () => void;
+  image: (id: 'galactic-center' | 'orion') => void;
+  news: () => void;
+  tour?: () => void;
+  start: (id: Expedition) => void;
+  phases: () => void;
+  phaseLink: () => string;
+}) {
+  const [moonUrl, setMoonUrl] = useState<string>();
+  const preview = useScenePreview(ref, choice);
+  function open() {
+    setMoonUrl(phaseLink());
+    ref.current?.showModal();
+    return 'Opened Explore scenes. In reading order: ' + scenes.map(([, world, title]) => world + ' · ' + title).join(', ') +
+      '. Offer just two choices. They can say “preview the second one” or “open scene two”. Wait for a choice.';
+  }
+  useImperativeHandle(show, () => open);
+  return (
+    <>
+      <button
+        className="app__toolbar-btn"
+        type="button"
+        aria-haspopup="dialog"
+        aria-label="Explore scenes"
+        data-previews={featured.map(([id]) => id).join(' ')}
+        onClick={open}
+      >
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M17 6.5 14 14 7 17.5 10 10Z" stroke="#ffd18a" fill="#ffd18a" />
+          <circle cx="12" cy="12" r="1.35" fill="#151922" stroke="none" />
+        </svg>
+      </button>
+      <SceneShortcuts choices={featured.map(([id,,title]) => ({id, title}))} launch={start} />
+      <dialog
+        onClose={preview.stop}
+        ref={ref}
+        aria-label="Explore scenes"
+        className="scene-picker"
+        {...preview.navigation}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) ref.current?.close();
+        }}
+      >
+        <div className="scene-picker__body">
+          <header>
+            <span>Explore scenes</span>
+            <button
+              className="scene-picker__news"
+              type="button"
+              aria-label="NASA news"
+              title="NASA news"
+              onClick={() => {
+                ref.current?.close();
+                news();
+              }}
+            >
+              <NewsIcon />
+            </button>
+            {tour && (
+              <button
+                type="button"
+                aria-label="Tour with Stella"
+                title="Tour with Stella"
+                onClick={() => {
+                  ref.current?.close();
+                  tour();
+                }}
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M10 8v8l6-4Z" fill="currentColor" strokeLinejoin="round" />
+                </svg>
+              </button>
+            )}
+            <button type="button" aria-label="Close scenes" onClick={() => ref.current?.close()}>
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              >
+                <path d="m4 4 12 12M16 4 4 16" />
+              </svg>
+            </button>
+          </header>
+          {moonUrl &&
+            scenes.map(([id, world, title]) => (
+              <a
+                href={
+                  id==='voyager'?'/?observation=voyager':id === 'bennu'
+                    ? '/?observation=bennu'
+                    : id === 'phases'
+                      ? moonUrl
+                      : id === 'galactic-center'
+                        ? '/?atlas=galactic-center&image=roman'
+                        : id === 'orion'
+                          ? '/?atlas=orion&image=hubble'
+                          : '/?scene=' + id
+                }
+                title={mosaicFor(id)?.credit}
+                className="scene-picker__shot"
+                data-scene-title={title}
+                data-scene-id={id}
+                key={id}
+                {...preview.events(id)}
+                onClick={(event) => {
+                  // Keep native copy-link, open-in-tab and touch callout gestures.
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+                    return;
+                  event.preventDefault();
+                  ref.current?.close();
+                  if (id === 'phases') phases();
+                  else if (id === 'galactic-center' || id === 'orion') image(id);
+                  else if(id==='voyager')voyager();
+                  else if (id === 'bennu') bennu();
+                  else start(id);
+                }}
+              >
+                <ScenePreview id={id} playing={preview.playing} />
+                <span>
+                  <small>{world}</small>
+                  {title}
+                </span>
+              </a>
+            ))}
+        </div>
+      </dialog>
+    </>
+  );
+}

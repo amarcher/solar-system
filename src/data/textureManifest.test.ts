@@ -147,3 +147,23 @@ describe('texture inventory', () => {
     expect(getBodyTexture('hydra', { detail: true })?.width).toBe(1024);
   });
 });
+
+it('preserves the full Hubble OPAL source separately from the default Jupiter texture', () => {
+  const opal = textureManifest.find(asset => asset.id === 'jupiter-opal')!;
+  const [map] = opal.variants;
+  expect(map).toMatchObject({ detailOnly: true, width: 3600, height: 1800 });
+  expect(opal.provenance.credit).toContain('M.H. Wong');
+  const png = readFileSync(join(publicRoot, map.path));
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([map.width,map.height]);
+  expect(createHash('sha256').update(png).digest('hex')).toBe('e79f89b68b4f1c73387b9871e82a31fb4f53e3885fb2f53dd074d8ac78cb38e3');
+  expect(getBodyTexture('jupiter')?.path).toBe('/textures/2k/jupiter_diffuse.jpg');
+});
+
+it('retains the original NASA 2016 night map separately from Earth’s daytime surface', () => {
+  const night = textureManifest.find(entry => entry.id === 'earth-night')!;
+  const [map] = night.variants;
+  expect(map).toMatchObject({ detailOnly: true, width: 3600, height: 1800 });
+  expect(getBodyTexture('earth', { detail: true })?.path).not.toBe(map.path);
+  expect(createHash('sha256').update(readFileSync(join(publicRoot,map.path))).digest('hex'))
+    .toBe('4d2158f59123dadf0696a1cf8909c45018a1de8d0daab40da04122a5aa7f27c6');
+});

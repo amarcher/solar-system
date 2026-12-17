@@ -1,0 +1,261 @@
+import { mistBrief } from './titanMist';
+import { partBrief } from '../dragonfly/parts';
+import { ganymedeMapNote } from '../../data/textureManifest';
+import { galilean, skyNames } from './galileanSky';
+import { photographic } from './kraken';
+import { pullBrief } from './moonReading';
+import {mission} from '../dragonfly/mission';
+import { portraitBrief, ioHeatBrief,siteBrief } from './ioHeat';
+import { pathToNav } from '../../utils/routes';
+import { fieldBrief } from './tideSource';
+import { pullExplanation } from './pullGuide';
+import { resonant, sweepBrief } from './resonance';
+import { alignmentBrief, pausedGeometry } from './alignment';
+import { titanReadingBrief } from './titanReading';
+import { coastContext } from './coastalGuide';
+import type { Place, Pilot } from './model';
+import type { Visit } from '../visit/model';
+
+export const flyoverIds = ['io-plains', 'ganymede-grooves', 'callisto-basin'] as const;
+export type Flyover = (typeof flyoverIds)[number];
+export const flyoverWorld = {
+  'io-plains': 'io',
+  'ganymede-grooves': 'ganymede',
+  'callisto-basin': 'callisto',
+} as const satisfies Record<Flyover, string>;
+export function isFlyover(scene: string): scene is Flyover {
+  return Object.hasOwn(flyoverWorld, scene);
+}
+export const flexScenes = { io: 'io-flex', europa: 'europa-flex', ganymede: 'ganymede-flex' } as const;
+export function flexTarget(scene: string) {
+  if (scene === 'io-flex') return 'io';
+  if (scene === 'europa-flex') return 'europa';
+  if (scene === 'ganymede-flex') return 'ganymede';
+}
+export const expeditions = [...flyoverIds, ...Object.values(flexScenes), 'tide-lineup', 'titan', 'kraken', 'resonance', 'io-heat', 'eclipse', 'europa', 'io-transit', 'europa-eclipse'] as const;
+export type Expedition = (typeof expeditions)[number];
+export function isExpedition(value: unknown): value is Expedition {
+  return expeditions.some((id) => id === value);
+}
+export function orbitAt(path: string): Place | undefined {
+  const nav = pathToNav(path);
+  if (nav.level === 'planet') return { level: 'orbit', planet: nav.planetId };
+  if (nav.level === 'moon') return { level: 'orbit', planet: nav.planetId, moon: nav.moonId };
+}
+export type FlightSettings = Visit & { pilot: Pilot; eclipseStatus?: string };
+export type Host = {
+  start: Expedition | 'link' | 'orbit';
+  publish: (settings: FlightSettings) => void;
+  exit: () => void;
+  openFlight: (scene: Expedition, stop?: import('./alignment').NamedStop, site?: import('./ioHeat').IoSite, pair?: import('./pullGuide').PullPair) => void;
+  news: (topic?: string, period?: import('../../voice/newsTopic').PublicationWindow, headlines?: boolean) => void;
+  mapOpen?:boolean;
+  dragonfly?:(view:import('../dragonfly/mission').MapView)=>void;
+  followNews?: (message: string) => string | undefined;
+  stella?: () => void;
+  talking: boolean;
+  micNotice?: string;
+  dismissNotice: () => void;
+};
+// Signed plane distance avoids guessing visibility from longitude. Both
+// quantities are in the illustrated scene's units, including enlarged disks.
+export function horizonBand(height: number, radius: number) {
+  if (height < -radius) return 'entirely below';
+  if (height > radius) return 'entirely above';
+  return 'crossing';
+}
+
+export function describeFlight({ pilot, paused, eclipseStatus }: FlightSettings) {
+  if (pilot.photoBrief) return pilot.photoBrief;
+  const { place, aim } = pilot;
+  const name = place.moon ?? place.planet;
+  if (place.feature === 'tide-lineup' && pilot.alignmentClock)
+    return '[Tidal comparison] Equal-sized portraits in order, across or down: Io, Europa, Ganymede. Fixed light and orientation. Shapes are exaggerated independently, so compare timing only. ' +
+      (pilot.cinema ? 'Guides hidden. ' : 'Dashes mark equal-volume spheres. Gold, blue and violet dots show orbital longitude around Jupiter. ') +
+      (pilot.circular ? 'Circular comparison. Shapes stay steady as the dots orbit.' : 'Oval orbits. In one violet lap Io stretches four times, Europa twice, Ganymede once. The moons help maintain eccentricity and Jupiter drives the flexing.') +
+      ' ' + portraitBrief(!!pilot.portraitHeat) + ' ' +
+      (pilot.alignmentClock.counting
+        ? ' ' + (paused && !pilot.alignmentClock.held ? 'Count paused. ' : pilot.alignmentClock.snapshot()) + ' Offer “how many laps so far?” or “replay this lap”. Drag within the counted lap to rewind. '
+        : ' Offer “play one lap” to stop after one Ganymede orbit. ') +
+      (pilot.cinema ? '' : 'Small dots below each moon fill once per completed orbit. ') +
+      ' Offer “Which moons are stretching right now?” Drag sideways through time, tap a moon to follow it, or say “show me orbital resonance”. ' +
+      (paused ? 'Paused. ' : 'Playing. ') + pilot.alignmentClock.paceBrief() + ' ' + pullBrief;
+  if (aim.dated || aim.sunrise)
+    return (
+      '[Lunar surface] Tycho crater. ' +
+      (aim.eclipse
+        ? '14 March 2025 lunar eclipse replay. Earth crosses the Sun. The atmospheric glow is illustrative. ' +
+          (aim.eclipse === 'telephoto'
+            ? 'Peak slope, telephoto.'
+            : 'Crater floor, ' + aim.eclipse + ' lens.') +
+          (eclipseStatus ? ' ' + eclipseStatus + '.' : '') +
+          ' The visitor can tap the link icon beside the lenses to share a paused view of this moment.'
+        : aim.sunrise
+          ? 'Illustrative sunrise.'
+          : 'Sky follows the selected time.') +
+      ' Leave via go_back.'
+    );
+  let scene = place.level === 'system' ? 'Solar system' : place.level + ' at ' + name;
+  if (place.level === 'orbit' && name === 'ganymede') scene += '. ' + ganymedeMapNote;
+  if (place.level === 'orbit' && !pilot.resonance) {
+    scene +=
+      ' — Illustrated orbit with enlarged bodies and compressed distances. Selecting a moon focuses it. Landing is a separate action. Tap empty space for flight controls. The dated Orrery is separate.';
+    if (name === 'titan') scene += ' Offer “show me Kraken Mare” or “land on Titan”.';
+    if (name === 'europa') scene += ' Offer “show me Jupiter from Europa”.';
+    if (name === 'moon') scene += ' Offer “show me the eclipse from Tycho”.';
+    if (name === 'io') scene += ' Offer “fly over Io” for an imagined lava field or “show me Io’s hot spots” for historical Juno measurements. These views do not correspond to the same site.';
+    if (name === 'ganymede' || name === 'callisto')
+      scene += ' Offer “fly over ' + skyNames[name] + '” for an illustrated landscape.';
+    if (place.planet === 'jupiter') scene += ' Offer “show me orbital resonance”.';
+  }
+  if (place.level === 'orbit' && (galilean(name) || name === 'moon'))
+    scene += pilot.landingTarget
+      ? ' A landing site is selected. Offer “land here” to descend to that point. Wait for an explicit request.'
+      : ' Tap the globe to mark a site, then say “land here”.';
+  if (place.level === 'orbit' || place.level === 'system')
+    scene += ' The flight sky uses brightness-enhanced catalog stars and the NASA/Gaia Milky Way. Planet positions and sizes are illustrative. Distant planets shrink for clarity near a moon system.';
+  if (pilot.markHorizon)
+    scene += pilot.landingTarget ? ' Offer “Can I see Jupiter from there?” for the marked sky without travelling.'
+      : ' Offer “find a spot with Jupiter on the horizon” to mark one without descending.';
+  if (pilot.returnToMap)
+    scene += ' Offer “back to the map” to restore the previous Titan image and zoom.';
+  if (pilot.canReturnToSite)
+    scene += ' The previous viewpoint is saved. Offer “take me back to my spot” to restore it.';
+  if (galilean(name) && name !== 'europa' && place.level === 'surface') {
+    if (place.ioOrigin) scene += ' Started at the coordinates of ' + place.ioOrigin.name + ' (' + place.ioOrigin.code + '). Juno measured infrared emission here. The visitor can move away from that position.';
+    const target = name === 'io' ? 'Europa' : 'Io';
+    scene += ' — '+(aim.cruise?.moving?'Flying over ':'Looking out from ')+skyNames[name]+
+      '. The local terrain and lighting are an artist’s impression. '+(name==='io'?'The glowing fissures are imagined and do not mark measured hot spots. For the cause, offer “show me Io flex” and wait for consent. Offer “show me Io’s hot spots” to compare with historical Juno measurements from orbit. ':'')+'Jupiter and the moons are enlarged. Motion is accelerated. Offer “start flying”, “hover”, “which moons are above the horizon?”, “look at '+target+'” or “look back at Jupiter”. A turn stays at this site and releases the camera.';
+  }
+  if (name === 'europa' && place.level === 'surface')
+    scene +=
+      ' — ' +
+      (aim.cruise?.moving ? 'flying over' : aim.cruise ? 'hovering above' : 'standing on') +
+      ' Europa’s ice. The reddish fractures and ridges are an artist’s impression. Jupiter and the moons are enlarged, their motion accelerated. Ask “Which moons are above the horizon?” or “Where is Io?” for a live reading. “Look at Io”, “look at Ganymede” and “look at Callisto” turn once from here without landing or locking on. Offer “start flying”, “hover” or “show me Jupiter’s tides”.';
+  if (place.ioPass && place.level === 'orbit')
+    scene +=
+      ' Same staged Io passage with compressed distances. Io travels on the inner orbit. ' +
+      (place.feature === 'io-transit'
+        ? 'The view pulled back from Europa. ' +
+          (pilot.cinema ? '' : 'The gold cone spans Jupiter’s disk from the observer on Europa. When the shadow center hits Jupiter, blue traces the path behind Io away from the Sun. ') +
+          'Say “back to the ice” to return. From the original observer: ' +
+          (pilot.ioCrossing ?? 'wait for geometry.')
+        : '');
+  if (place.planet === 'jupiter') scene += ' Detailed views use Hubble’s June 2019 clouds with illustrated poles when available. Fine wisps at high magnification are artistic detail. Offer “where is the Great Red Spot?” for a temporary marker in the orbit and moon views, or “show me the original Hubble map” for the source image. Weather is fixed to the map. Moon shadows are simulated separately.';
+  if (place.feature === 'europa-eclipse' && place.level === 'orbit')
+    scene += ' Looking down on Europa during the staged eclipse. Enlarged moons and compressed distances. ' +
+      (pilot.cinema ? '' : 'Gold marks the ice observer. The blue guide follows blocked sunlight behind Io during the crossing. ') +
+      'Ask “What is blocking the Sun?” to check at the saved spot. Say “back to the ice” to return without resetting time.';
+  if (place.feature === 'europa-eclipse' && place.level === 'surface')
+    scene += ' Staged solar eclipse on Europa. Io moves between the Sun and the ice. Enlarged moons, compressed distances and time. No historical date. Offer “show me the eclipse from above” to follow the shadow, “What’s blocking the Sun?” to check the current shadow or “replay the Europa eclipse” to start over. Do not assume Io is still covering the Sun.';
+  if (place.feature === 'io-transit' && place.level === 'surface')
+    scene +=
+      ' Staged Io transit from Europa, with compressed distances and enlarged disks. No date prediction. Io orbits closer to Jupiter and overtakes Europa. ' +
+      (pilot.ioCrossing ?? 'Wait for the viewing geometry.') +
+      ' The dark spot is cast by Io blocking sunlight when its shadow reaches Jupiter. The camera can turn away. Offer “show this from above” or “replay the Io transit”.';
+  if (name === 'moon' && place.level === 'surface')
+    scene +=
+      ' — ' +
+      (aim.cruise?.moving ? 'flying over' : 'looking out over') +
+      (place.feature === 'tycho' ? ' Tycho crater.' : ' illustrative lunar terrain.') +
+      ' Earth is enlarged. Offer “start flying” or “hover”.';
+  if (pilot.horizon && place.level === 'surface') {
+    const parent = galilean(name) ? 'Jupiter' : 'Earth';
+    scene +=
+      ' The illustrated disk of ' +
+      parent +
+      ' is ' +
+      pilot.horizon +
+      ' the local horizontal plane. This is a geometric estimate. Terrain and camera direction affect visibility. ' +
+      'Do not claim it is in frame. Synchronous rotation keeps the same side facing the parent in this model. ' +
+      'Flying around the moon changes the local horizon.' +
+      (galilean(name) ? ' Ask “What am I looking at?” to check the disk at the center of the view. Ask “What’s blocking the Sun?” to check for an eclipse at this site. Mutual shadows use enlarged disks and compressed distances.' : '') +
+      (pilot.horizon === 'entirely below' ? '' : ' Offer “look at ' + parent + '” to turn in place.');
+  }
+  if (name === 'titan' && aim.mare)
+    scene +=
+      ' — Kraken Mare, Titan’s largest northern sea. Methane and ethane are liquid here. The coastline, low mist and wave amplitudes are an artist’s impression. Evidence for waves is indirect. This is separate from the Dragonfly dune exploration. Offer “show me Cassini radar” to see the real seas, “show me Cassini’s glint” for near infrared, or “look at the reflection” to turn toward the simulated glint without steering. ' +
+      (aim.cruise?.moving ? 'Flying. ' : 'Hovering. ') +
+      (photographic ? 'More shows four coastal previews. Hold or hover to preview, tap to jump or ask “show me the narrows”. Headland, basin and islands also work. These are invented landmarks along a repeating 4.096 km route. ' : '') +
+      coastContext(aim);
+  else if (name === 'titan' && place.level === 'surface')
+    scene +=
+      ' — ' +
+      (aim.homeward
+        ? aim.homeward.toSite ? 'flying to a visitor-selected landing spot' : 'returning to Dragonfly for touchdown'
+        : aim.descent
+        ? 'descending to land'
+        : aim.cruise?.moving
+          ? 'flying'
+          : aim.cruise && !aim.grounded
+            ? 'hovering'
+            : 'landed') +
+      ' over an artist’s impression of organic dunes under dense amber haze. The stones recall Huygens. Offer “Show me the Huygens photo” for the real surface at a different site. A parked model of Dragonfly near the starting point is adapted from NASA’s printable model. Colors and placement are illustrative. Fly clear before landing. This is not a surveyed site or Dragonfly footage. Dragonfly will investigate prebiotic chemistry. The haze obscures Saturn. Drag to steer, F to fly or hover, wheel controls clearance in flight. Land here or L sets down at the current position.';
+  if (name === 'titan' && place.level === 'surface' && !aim.dragonfly)
+    scene += ' ' + titanReadingBrief + (aim.mare ? mistBrief+' Offer “How far to shore?”' : ' Offer “Where is Dragonfly?”');
+  if (galilean(name) && place.level === 'surface') {
+    if (aim.hop) scene += ' Flying to a selected site. Drag or say “hover” to stop.';
+    else if (pilot.moonMarker)
+      scene += ' Terrain marked. Offer “Can I see Jupiter from there?” or “Which moons are visible from there?” before “fly there”. Bearings assume the arrival heading. The sky keeps moving during flight.';
+    else if (!aim.cruise?.moving)
+      scene += ' Hold or right-click nearby terrain to mark it, then tap the arrow or say “fly there”.';
+  }
+  if (aim.homeward) scene += ' Guided flight. Wait for landing before suggesting inspection. Drag or hover cancels.';
+  else if (place.level === 'surface' && name === 'titan' && !aim.mare && !aim.dragonfly && !aim.descent)
+    scene += ' Offer “take me back to Dragonfly” to turn and land facing the parked model. While stationary, hold or right-click nearby sand, then tap the arrow or say “fly there” to land at the marked spot.';
+  if (aim.cruise?.moving && !aim.shoreRun && !aim.descent && !aim.homeward && !aim.hop)
+    scene += ' Free flight. Offer “look left”, “look right”, “look behind us” or “look ahead” to change the view without steering. “Fly lower”, “fly higher”, “fly faster” and “fly slower” adjust flight independently of time. Do not invent a speed or altitude.';
+  if(aim.dragonfly)scene+=' [Inspecting Dragonfly] The camera circles the parked model. The vehicle is stationary. Drag to rotate around it and use the lens to see details. Offer “back to my spot” to restore the same view. Tap a component to identify it and tap again to clear. “Show me the antenna” frames it. “Highlight the antenna” keeps the camera still. ' + partBrief(aim.dragonfly.part);
+  else if(name==='titan' && !aim.mare && place.level==='surface' && !aim.descent && !aim.cruise?.moving)scene+=' When near the parked model, tap it or say “inspect Dragonfly” to circle it. Offer “show me the skids” for a direct close-up.';
+  if(place.moon==='titan')scene+=' '+mission+'Offer “show me the Dragonfly landing map”. The illustrated dunes have no precise coordinates.';
+  if (pilot.resonance && place.planet === 'jupiter' && place.level === 'orbit')
+    scene +=
+      ' — Io (gold), Europa (blue) and Ganymede (violet) make 4, 2 and 1 circuits. ' +
+      (pilot.cinema ? '' : 'Gold links mark neighboring conjunctions. ' + (place.moon ? '' : sweepBrief)) +
+      'This is a staged illustration with exaggerated orbit shapes and deformation, and brightened shadows. ' +
+      (pilot.circular
+        ? 'Circular comparison. Same rhythm, constant distance for each moon, steady tidal bulge. Only eccentricity-driven flexing is modeled. Say “restore eccentric orbits” to compare.'
+        : 'Repeated moon-to-moon tugs maintain orbital eccentricity. Jupiter’s differential pull grows stronger on approach. Repeated flexing generates internal heat. Say “compare circular orbits” to see the difference.') +
+      ' ' +
+      (!place.moon && !pilot.cinema ? pilot.pullPair ? pullExplanation(pilot.pullPair) + ' ' : 'Offer “show me gravity arrows” for the held conjunction, otherwise Io and Europa. ' : '') +
+      pullBrief + (pilot.alignmentClock?.paceBrief() ?? '') + ' ' +
+      alignmentBrief(pilot.alignmentClock?.snapshot() ?? '') +
+      (paused && pilot.alignmentClock && !pilot.alignmentClock.scrubbing
+        ? ' ' + pausedGeometry(pilot.alignmentClock.current, !!pilot.circular) : '') +
+      (place.moon ? ' The camera follows the moon around Jupiter. Offer “play one lap” to count. During a count dots above this moon fill once per orbit. Ask “how many laps so far?”' : ' Drag a moon along its orbit to move all three through time. Tap Io for a close-up. Offer “compare the moons’ tides” for simultaneous portraits, “show me Europa’s tides” or “show me Ganymede flex”.');
+  if (pilot.alignmentClock && resonant(name) && !pilot.cinema && !pilot.hotSpot)
+    scene += ' In the inset, tap a moon to follow it, tap Jupiter to pull back, or drag along a ring to scrub all three. Gold is Io, blue is Europa and violet is Ganymede. The spoke identifies the followed moon.';
+  if (pilot.tideReference && !pilot.cinema && (name === 'europa' || name === 'ganymede'))
+    scene += ' The dashed outline is an equal-volume sphere for ' + (name === 'europa' ? 'Europa' : 'Ganymede') +
+      '. Drag violet Ganymede once around the inset. On oval tracks count four cycles of stretching on Io, two on Europa and one on Ganymede per Ganymede lap. On circular tracks the shapes stay steady. Each moon has its own exaggerated scale. Never compare real bulge heights or heating rates from this illustration.';
+  else if (pilot.tideReference && !pilot.cinema)
+    scene += ' The dashed outline is an equal-volume sphere for comparison. The overhead orbit spacing is compressed. Trace one violet lap to see four cycles of Io widening and narrowing on oval orbits. Gold links mark alignment, not sudden heating. The banded disk identifies Jupiter, with sizes exaggerated. On the oval orbit, watch Io widen toward and away from Jupiter and narrow at the poles. On the circular orbit its shape stays constant. NASA describes solid tides up to about 100 metres on Io. The shape change here is greatly exaggerated. Offer “show Io at its closest” or “show Io at its farthest” to compare stops on the oval orbit.';
+  else if (pilot.resonance && place.planet === 'jupiter' && place.level === 'orbit')
+    scene += ' Offer “show me why Io has volcanoes” for a close-up of tidal flexing.';
+  if (pilot.resonance && place.level === 'orbit' && place.planet === 'jupiter' && resonant(name) && !pilot.cinema)
+    scene += (pilot.hotSpot ? '' : ' Hold another moon or Jupiter on the orbit map to toggle its direct tide without changing the camera. A dashed teal link identifies a moon pair.') +
+      (pilot.tidalArrows ? ' ' + fieldBrief(pilot.tideSource) : ' Offer “show tidal arrows” to see how Jupiter stretches both sides.');
+  if (pilot.ioHeat) {
+    scene += ' ' + ioHeatBrief + ' Tap a glow or say “Show me Loki Patera” or “Find Pele”.';
+    if (pilot.landingTarget?.hotSpot) scene += ' Offer “Can I see Jupiter from there?” to preview this detection’s sky, then “land here” for the illustrated landscape at its coordinates.';
+    if (pilot.hotSpot) scene += ' The link icon beside a selected reading copies a paused view centered on that observation.';
+    if (pilot.lastSpot) scene += (pilot.hotSpot ? ' ' : ' Previous selection, marker hidden. ') + siteBrief(pilot.lastSpot);
+  }
+  else if (pilot.resonance && place.level === 'orbit' && place.planet === 'jupiter') scene += ' Offer “show me Io’s volcanoes”.';
+  if (pilot.surfaceClock)
+    scene += ' The 4:2:1 resonance model continues overhead at ' + pilot.surfaceClock.pace() +
+      '×. The three moons follow ' + (pilot.circular ? 'circular' : 'exaggerated oval') +
+      ' orbits. Tidal stretching is shown only in orbit. An alignment around Jupiter need not be visible from here. Offer “which moons are up?” or “which moons are lining up?”.';
+  if (pilot.skyFrame)
+    scene += ' Copy view link in More shares this site and the illustrated sky. It opens stationary with time paused. Resume advances the sky. Flight is separate.';
+  if ((place.level === 'surface' && name === 'titan') ||
+    (pilot.resonance && place.planet === 'jupiter' && place.level === 'orbit' && (!place.moon || resonant(name))))
+    scene += ' In More, the link icon copies this viewpoint. The visitor must copy it themselves. Titan opens stationary. The resonance model opens paused at the shared phase and resumes at the sender’s selected speed.';
+  return (
+    '[Immersive Explore] ' +
+    scene +
+    '. ' +
+    (paused ? 'Paused.' : 'Playing.') +
+    ' No detail cards. Start with what is visible. Offer one action or observation, then let the visitor explore.'
+  );
+}

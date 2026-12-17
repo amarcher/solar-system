@@ -4,10 +4,8 @@ import { CameraControls } from '@react-three/drei';
 import type CameraControlsImpl from 'camera-controls';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
-import { lookAtBody, openingLook, shortestTurn, type SkyBody, type SkyLook } from '../../astronomy/skyFinder';
+import { lookAtBody, openingLook, skyCameraAngles, type SkyBody, type SkyLook } from '../../astronomy/skyFinder';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-
-const DEG2RAD = Math.PI / 180;
 
 /** Bodies the opening view may face; see openingLook. */
 const OPENING_BODIES = ['venus', 'jupiter', 'mars', 'saturn', 'moon', 'mercury'];
@@ -22,7 +20,7 @@ interface TerrestrialRigProps {
   deviceOrientation?: boolean;
   /** Ref to compass heading in degrees (0=N). Read per-frame. */
   headingRef?: React.RefObject<number | null>;
-  /** Ref to phone pitch (beta) in degrees (0=flat, 90=upright). Read per-frame. */
+  /** Ref to camera altitude in degrees. Read per-frame. */
   pitchRef?: React.RefObject<number | null>;
   /** Turn toward this point (the finder's "show me Saturn"). */
   look?: SkyLookRequest | null;
@@ -45,8 +43,7 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
   const turnTo = useCallback((target: SkyLook, animate: boolean) => {
     const controls = controlsRef.current;
     if (!controls) return;
-    const azimuth = controls.azimuthAngle + shortestTurn(controls.azimuthAngle, -target.azimuth * DEG2RAD);
-    controls.rotateTo(azimuth, Math.PI / 2 + target.altitude * DEG2RAD, animate);
+    controls.rotateTo(...skyCameraAngles(target, controls.azimuthAngle), animate);
   }, []);
 
   useEffect(() => {
@@ -106,27 +103,10 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
     if (!controls || !deviceOrientation || !headingRef || !pitchRef) return;
 
     const heading = headingRef.current;
-    const beta = pitchRef.current;
-    if (heading === null || beta === null) return;
+    const altitude = pitchRef.current;
+    if (heading === null || altitude === null) return;
 
-    // Convert device orientation to camera look direction:
-    //
-    // Heading (alpha/compass): 0=N, 90=E, 180=S, 270=W
-    // In our scene: azimuth 0 = looking toward -Z (North)
-    // CameraControls azimuthAngle: 0 = looking toward +X, increases CCW
-    // So azimuth = -(heading - 90) in radians = (90 - heading) * DEG2RAD
-    const azimuth = (90 - heading) * DEG2RAD;
-
-    // Beta (phone tilt): 0=flat on table, 90=upright, >90=tilting toward ground
-    // CameraControls polarAngle: 0 = looking up (+Y), PI = looking down (-Y)
-    // Direct mapping: beta° → polar radians
-    //   flat (0°)   → polar=0   → zenith  ✓
-    //   upright (90°) → polar=π/2 → horizon ✓
-    //   tilted down (>90°) → polar>π/2 → below horizon ✓
-    const polar = Math.max(0, Math.min(Math.PI, beta * DEG2RAD));
-
-    // Apply smoothly — CameraControls will lerp
-    controls.rotateTo(azimuth, polar, false);
+    turnTo({ azimuth: heading, altitude }, false);
   });
 
   return (

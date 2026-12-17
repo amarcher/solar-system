@@ -6,6 +6,7 @@ import {
   getGeocentricPosition,
   getHorizontalPosition,
   getMoonPhase,
+  nextHighMoon,
   getSiderealTime,
 } from './AstronomyService';
 
@@ -105,4 +106,13 @@ describe('AstronomyService', () => {
       expect(gst).toBeLessThan(24);
     });
   });
+});
+
+it('offers a future time with the Moon clear of the horizon', () => {
+  const site = { latitude: 51.4769, longitude: -0.0005, elevation: 0 };
+  const date = new Date('2026-12-20T05:43:14Z');
+  expect(getHorizontalPosition('moon', date, site).altitude).toBeLessThan(0);
+  const next = nextHighMoon(date, site)!;
+  expect(next.getTime()).toBeGreaterThan(date.getTime());
+  expect(getHorizontalPosition('moon', next, site).altitude).toBeGreaterThanOrEqual(10);
 });

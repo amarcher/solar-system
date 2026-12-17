@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { ringFrames } from '../../data/ringBands';
+import { JupiterCredit } from './JupiterCredit';
+import { EarthCredit } from './EarthCredit';
+import { useLayoutEffect, useRef } from 'react';
 import type { Planet } from '../../types/celestialBody';
 import type { Moon } from '../../types/celestialBody';
 import { categoryColors, categoryLabels } from '../../utils/colors';
@@ -13,70 +16,27 @@ interface PlanetDetailProps {
 }
 
 export function PlanetDetail({ planet, onClose, onMoonClick, onDiscoverCompanion }: PlanetDetailProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  // Focus close button on mount
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
-
-  // Escape closes
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose]);
-
-  // Focus trap
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const handleTab = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
-      const focusable = container.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    container.addEventListener('keydown', handleTab);
-    return () => container.removeEventListener('keydown', handleTab);
-  }, []);
-
-  // Lock body scroll
-  useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
+  const containerRef = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = containerRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
   }, []);
 
   const catColor = categoryColors[planet.category];
   const moons: Moon[] = getMoonsByPlanet(planet.id);
 
   return (
-    <div
+    <dialog
       ref={containerRef}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className="detail"
-      role="dialog"
       aria-modal="true"
       aria-label={`Details for ${planet.name}`}
       style={{ '--cat-color': catColor } as React.CSSProperties}
     >
-      <button ref={closeRef} className="detail__close" onClick={onClose} aria-label="Close">
+      <button type="button" className="detail__close" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
           <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
         </svg>
@@ -148,6 +108,14 @@ export function PlanetDetail({ planet, onClose, onMoonClick, onDiscoverCompanion
             </div>
           )}
 
+          {(planet.id === 'saturn' || planet.id === 'uranus') && (
+            <small className="detail__content">
+              Selected rings use <a href={ringFrames[planet.id].source} target="_blank" rel="noreferrer">PDS ring radii</a>.
+              Colors, brightness and shadows are illustrated. {planet.id === 'uranus' && 'Narrow rings are widened for visibility.'}
+            </small>
+          )}
+          {planet.id === 'jupiter' && <small className="detail__content"><JupiterCredit /></small>}
+          {planet.id === 'earth' && <small className="detail__content"><EarthCredit /></small>}
           {planet.discoveredBy && (
             <div className="detail__meta detail__content">
               Discovered by {planet.discoveredBy} ({planet.yearDiscovered})
@@ -155,7 +123,7 @@ export function PlanetDetail({ planet, onClose, onMoonClick, onDiscoverCompanion
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

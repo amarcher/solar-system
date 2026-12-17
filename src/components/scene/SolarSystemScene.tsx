@@ -1,9 +1,20 @@
+import {VoyagerLayer} from '../../features/voyager/VoyagerLayer';
+import { BennuLayer } from '../../features/bennu/BennuLayer';
+import { SystemLabels } from './SystemLabels';
+import {AtlasLayer} from '../../features/atlas/AtlasLayer';
+import { MoonLens } from '../../features/visit/MoonLens';
+import type { Destination } from '../../features/visit/picking';
+import { TideLineup } from '../../features/pilot/TideLineup';
+import { VisitRig } from '../../features/visit/VisitRig';
+import type { Visit } from '../../features/visit/model';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
-import { Canvas, useThree, useFrame } from '@react-three/fiber';
-import { ACESFilmicToneMapping, DirectionalLight } from 'three';
+import type { MoonFrame } from '../../features/moonLab/scene';
+import { Canvas, events, useThree, useFrame } from '@react-three/fiber';
+import { Vector3, Quaternion, ACESFilmicToneMapping, DirectionalLight } from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import type { Moon, NavigationState, Planet } from '../../types/celestialBody';
 import type { Mission } from '../../types/mission';
+import { FlightSky, SystemSky } from './CelestialLayers';
 import { CelestialBackdrop } from './CelestialBackdrop';
 import { SunMesh } from './Sun';
 import { PlanetOrbit } from './PlanetOrbit';
@@ -13,7 +24,7 @@ import { RealisticScene } from './RealisticScene';
 import { rubinSceneExtent, rubinVisualRadius, type RubinAsteroid } from '../../data/rubinAsteroids';
 import { SkyScene } from './SkyScene';
 import { TerrestrialRig, type SkyLookRequest } from './TerrestrialRig';
-import { useAstronomy } from '../../astronomy/useAstronomy';
+import { AstronomyCtx, useAstronomy } from '../../astronomy/useAstronomy';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { benchmarkEnabled } from '../../performance/benchmark';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
@@ -66,11 +77,20 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 }
 
 interface SolarSystemSceneProps {
+  stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
+  orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
+  voyager?:import("../../features/voyager/model").Signal;
+  bennu?: import('../../features/bennu/model').Bennu;
+  atlas?: import('../../features/atlas/targets').Atlas | null;
+  onWide?: (wide:boolean)=>void;
   planets: Planet[];
   moonsByPlanet: Record<string, Moon[]>;
   missions?: Mission[];
   nav: NavigationState;
   onPlanetClick: (planetId: string) => void;
+  visit?: { planet: Planet; settings: Visit; navigate: (target: Destination) => void };
+  moonGround?: boolean;
+  moonFrame?: React.RefObject<MoonFrame | null>;
   onMoonClick: (planetId: string, moonId: string) => void;
   onSunClick: () => void;
   showLabels?: boolean;
@@ -89,7 +109,49 @@ interface SolarSystemSceneProps {
   cinematicShot?: CinematicShot | null;
 }
 
-export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+const LunarScene = lazy(() => import('../../features/moonLab/LunarScene'));
+
+const earthFocus: NavigationState = { level: 'planet', planetId: 'earth' };
+
+export function SolarSystemScene(props: SolarSystemSceneProps) {
+  const astronomy = useAstronomy();
+  const lessonTime = useRef(0);
+  // Keep the ordinary clock and navigation intact for Back. Only the scene
+  // follows the lesson clock, including the real Earth rotation and Moon.
+  // Tycho borrows the Orrery clock while keeping the surface scene mounted.
+  const value = props.visit?.settings.pilot ? {...astronomy,mode:'artistic' as const} : props.moonFrame ? { ...astronomy, mode: props.moonGround ? 'sky' as const : 'orrery' as const, moonFrame: props.moonFrame, timeRef: lessonTime, rate: 0 } : astronomy;
+  return <AstronomyCtx.Provider value={value}>
+    <SceneCanvas {...props} nav={props.moonFrame ? earthFocus : props.nav} showLabels={props.moonFrame ? false : props.showLabels} />
+  </AstronomyCtx.Provider>;
+}
+
+// Invisible tap padding must yield to an actual surface. Otherwise a
+// foreground giant can steal a tap on a small planet behind its padding.
+const sceneEvents: typeof events = (store) => {
+  const center = new Vector3();
+  return {
+    ...events(store),
+    filter: (hits,state) => {
+      // Choose the closest projected centre when invisible tap areas overlap.
+      // A visible globe still wins, including one behind a giant's padding.
+      const distance = (object: typeof hits[number]['object']) => {
+        object.getWorldPosition(center).project(state.camera);
+        return Math.hypot((center.x-state.pointer.x)*state.size.width,(center.y-state.pointer.y)*state.size.height);
+      };
+      return hits.sort(({object:a},{object:b})=>{
+        const priority=Number(!!a.userData.planetHitArea)-Number(!!b.userData.planetHitArea);
+        if(priority || !a.userData.overview || !b.userData.overview)return priority;
+        return distance(a)-distance(b);
+      });
+    },
+  };
+};
+
+function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+  // A drag that loops back to its origin still generates a browser click.
+  // Track the whole gesture before R3F dispatches that click to a globe.
+  const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const planetRotation = useRef(new Quaternion());
   const rubinSelection = rubin?.asteroids.find((a) => a.id === rubin.selectedId);
   const rubinFocus = rubinSelection && rubin
     ? { id: rubinSelection.id, view: rubin.view, fitRadius: rubinSceneExtent(rubinSelection) * 1.1, bodyRadius: rubinVisualRadius(rubinSelection.diameterKm) }
@@ -105,7 +167,11 @@ export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, o
   // Sun and mission views retain their purpose-built isolated framing.
   const hidesSystemContext = nav.level === 'sun' || nav.level === 'mission';
   const focusedPlanetId = (nav.level === 'planet' || nav.level === 'moon') ? nav.planetId : null;
-  const paused = nav.level === 'mission' || reducedMotion;
+  const moonChart = !visit && !moonFrame && !orreryMission && mode!=='sky' && nav.level==='planet'
+    ? planets.find(p=>p.id===nav.planetId) : undefined;
+  const overviewLighting = !isZoomedIn && !rubin && !quasiMoon && !orreryMission && !cinematicShot;
+  const lineup = visit?.settings.pilot?.place.feature === 'tide-lineup' ? visit.settings.pilot.alignmentClock : undefined;
+  const paused = visit?.settings.paused || nav.level === 'mission' || (reducedMotion && !visit?.settings.pilot?.resumeSky);
 
   // Group missions by their frame planet so each PlanetOrbit gets only its own.
   const missionsByPlanet = useMemo(() => {
@@ -119,8 +185,24 @@ export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, o
   }, [missions]);
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
+    <div data-solar-canvas style={{ position: 'fixed', inset: 0, zIndex: 0 }}
+      onPointerDownCapture={e => {
+        if (!(e.target instanceof HTMLCanvasElement)) return;
+        press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: !e.isPrimary };
+      }}
+      onPointerMoveCapture={e => {
+        const p = press.current;
+        if (p && e.buttons && (p.id !== e.pointerId || Math.hypot(e.clientX-p.x, e.clientY-p.y) > 7))
+          p.moved = true;
+      }}
+      onPointerCancelCapture={() => { if (press.current) press.current.moved = true; }}
+      onClickCapture={e => {
+        if (e.target instanceof HTMLCanvasElement && !visit && press.current?.moved) e.stopPropagation();
+        press.current = null;
+      }}
+    >
       <Canvas
+        events={sceneEvents}
         dpr={[1, settings.dpr]}
         camera={{ position: [0, 35, 50], fov: 50, near: 0.001, far: 600 }}
         gl={{ antialias: true, alpha: false, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.75 }}
@@ -129,18 +211,20 @@ export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, o
         onCreated={({ gl }) => gl.domElement.setAttribute('aria-hidden', 'true')}
       >
         <FocusedSpaceProvider nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
-        <QualityMonitor />
+        {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
+            change resamples the fine detail directly beneath the observer. */}
+        {!visit?.settings.pilot?.aim.eclipse && <QualityMonitor />}
         {benchmarkEnabled && <SceneBenchmark key={`${mode}:${JSON.stringify(nav)}:${benchmarkRun}`} scenario={`${mode}:${JSON.stringify(nav)}`} onReport={setBenchmarkReport} />}
-        {/* No shadow maps: the only shadow in the scene (planet → rings) is
-            computed analytically in the ring shader. See PlanetMesh.tsx. */}
+        {/* Planets and rings shade each other analytically without shadow maps. */}
+        <SystemLabels orbitGuide={orbitGuide} parent={moonChart} overview={overviewLighting && !visit && !moonFrame && mode!=='sky'} explore={mode === 'artistic'} planets={planets} enabled={showLabels && !visit && !moonFrame && mode !== 'sky' && (!isZoomedIn || !!moonChart)}>
         <group>
-        {mode !== 'sky' && (
+        {!visit && !moonFrame && mode !== 'sky' && (
           <>
-            <ambientLight intensity={isZoomedIn ? 0.2 : 0.1} />
-            <FillLight active={isZoomedIn} moonId={nav.level === 'moon' ? nav.moonId : undefined} planetId={focusedPlanetId ?? undefined} />
+            <ambientLight intensity={overviewLighting ? 0.48 : isZoomedIn ? 0.2 : 0.1} />
+            <FillLight active={isZoomedIn || overviewLighting} moonId={nav.level === 'moon' ? nav.moonId : undefined} planetId={focusedPlanetId ?? undefined} />
             <HeliocentricOrigin><pointLight
               position={[0, 0, 0]}
-              intensity={1.0}
+              intensity={overviewLighting ? 3.2 : 1.0}
               color="#fff8ee"
               decay={0}
             /></HeliocentricOrigin>
@@ -149,16 +233,19 @@ export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, o
 
         {mode === 'artistic' ? (
           <>
-            <CelestialBackdrop />
-            <group visible={!hidesSystemContext || nav.level === 'sun'}>
+            {!visit ? (
+              <group rotation-x={-23.4393 * Math.PI / 180}><SystemSky /></group>
+            ) : !visit.settings.pilot?.aim.dated && (visit.settings.pilot ? <FlightSky /> : <CelestialBackdrop />)}
+            <group visible={!visit && (!hidesSystemContext || nav.level === 'sun')}>
               <HeliocentricOrigin><SunMesh
+                overview={!isZoomedIn}
                 onClick={hidesSystemContext && nav.level !== 'sun' ? undefined : onSunClick}
                 showLabel={showLabels && !isZoomedIn}
                 paused={paused}
               /></HeliocentricOrigin>
             </group>
             <group visible={!hidesSystemContext}>
-              {showBelts && !hidesSystemContext && <DebrisBelts paused={paused} showLabels={showLabels && !isZoomedIn} />}
+              {!visit && showBelts && !hidesSystemContext && <DebrisBelts paused={paused} showLabels={showLabels && !isZoomedIn} />}
             </group>
 
             {planets.map((planet) => {
@@ -171,24 +258,30 @@ export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, o
               const isVisible = !hidesSystemContext || isFocused || !!planetHostsActiveMission;
               return (
                 <PlanetOrbit
+                  stormGuide={isFocused ? stormGuide : undefined}
+                  overview={!visit && !isZoomedIn}
                   key={planet.id}
                   planet={planet}
                   moons={moonsByPlanet[planet.id] || []}
                   missions={visibleMissions}
-                  onClick={isVisible ? () => onPlanetClick(planet.id) : undefined}
+                  visit={visit?.settings}
+                  rotationRef={visit && isFocused ? planetRotation : undefined}
+                  onClick={!visit && isVisible ? () => onPlanetClick(planet.id) : undefined}
                   onMoonClick={(moonId) => onMoonClick(planet.id, moonId)}
                   paused={paused}
-                  showLabel={showLabels && (!isZoomedIn || isFocused)}
-                  showMoonLabels={showLabels && isFocused}
+                  showLabel={!visit && showLabels && (!isZoomedIn || isFocused)}
+                  showMoonLabels={showLabels && isFocused && (!visit || visit.settings.view === 'orbit')}
                   showMoons={showThisPlanetMoons}
                   selectedMoonId={nav.level === 'moon' && isFocused ? nav.moonId : undefined}
-                  visible={isVisible}
+                  visible={!lineup && isVisible && (!(visit?.settings.pilot?.aim.sunrise || visit?.settings.pilot?.aim.dated) || isFocused)}
                 />
               );
             })}
           </>
         ) : mode === 'orrery' ? (
           <RealisticScene
+            stormGuide={stormGuide}
+            teachingPhases={!!moonFrame}
             planets={planets}
             moonsByPlanet={moonsByPlanet}
             nav={nav}
@@ -196,7 +289,7 @@ export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, o
             onMoonClick={onMoonClick}
             onSunClick={onSunClick}
             showLabels={showLabels}
-            showConstellations={showConstellations}
+            showConstellations={!moonFrame && showConstellations}
             showBelts={showBelts}
             activeMission={orreryMission}
             rubin={rubin}
@@ -210,15 +303,18 @@ export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, o
             onMoonClick={onMoonClick}
             onSunClick={onSunClick}
             showLabels={showLabels}
-            showConstellations={showConstellations}
+            showConstellations={!moonFrame && showConstellations}
           />
         )}
 
         </group>
+        </SystemLabels>
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
 
-        {mode === 'sky' ? (
+        {visit ? <VisitRig navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
+          <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
+        ) : mode === 'sky' ? (
           <TerrestrialRig
             deviceOrientation={deviceOrientation}
             headingRef={deviceHeadingRef}
@@ -226,19 +322,23 @@ export function SolarSystemScene({ planets, moonsByPlanet, missions = [], nav, o
             look={skyLook}
           />
         ) : (
-          <CameraRig nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
+          <CameraRig onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
         )}
 
-        {!reducedMotion && settings.bloom && (
-          <EffectComposer>
-            <Bloom
-              intensity={1.2}
-              luminanceThreshold={0.9}
-              luminanceSmoothing={0.3}
-              mipmapBlur
-            />
+        {(visit || (!reducedMotion && settings.bloom)) && (
+          <EffectComposer multisampling={settings.bloom && !reducedMotion ? 8 : 0}>
+            <>
+              {!reducedMotion && settings.bloom && (
+                <Bloom intensity={1.2} luminanceThreshold={0.9} luminanceSmoothing={0.3} mipmapBlur />
+              )}
+              {visit && <MoonLens />}
+            </>
           </EffectComposer>
         )}
+        {lineup && <TideLineup clock={lineup} heat={visit?.settings.pilot?.portraitHeat} cinema={!!visit?.settings.pilot?.cinema}/> }
+        {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
+        {bennu && !atlas && <BennuLayer view={bennu}/>}
+        {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>
       </Canvas>
       {benchmarkEnabled && (

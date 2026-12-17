@@ -108,3 +108,4 @@
     padding: 5px 14px;
   }
 }
+.sky-finder > button { pointer-events: auto; color: #ffdb9d; }

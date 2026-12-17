@@ -1,0 +1,248 @@
+.world-scenes {
+  position: fixed;
+  inset: auto 0 max(16px, env(safe-area-inset-bottom));
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid #cbe0ff38;
+  border-radius: 24px;
+  background: #08101de6;
+  backdrop-filter: blur(22px);
+  color: #f7f8ff;
+  pointer-events: auto;
+  font:
+    500 15px 'Space Grotesk',
+    sans-serif;
+  box-shadow: 0 12px 60px #0009;
+}
+.world-scenes:not(:has(.world-scenes__gallery)) {
+  width: min(360px, calc(100vw - 24px));
+}
+.world-scenes::backdrop {
+  background: linear-gradient(transparent 48%, #02060d99);
+}
+.world-scenes > div {
+  display: grid;
+  gap: 8px;
+  padding: 3px 12px 10px;
+}
+.world-scenes header,
+.world-scenes__links,
+.world-scenes__gallery {
+  display: flex;
+  gap: 8px;
+}
+.world-scenes header {
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: -6px;
+}
+.world-scenes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  padding: 0 7px;
+  font: inherit;
+  cursor: pointer;
+}
+.world-scenes header button {
+  min-width: 44px;
+  font: 24px system-ui;
+}
+.world-scenes header .world-scenes__facts {
+  margin-right: auto;
+  font:
+    600 19px 'Space Grotesk',
+    sans-serif;
+}
+.world-scenes__facts svg {
+  color: #b2c6dc;
+}
+.world-scenes .world-scenes__action {
+  flex: 1;
+  background: #ffffff0b;
+  color: #e3eaf4;
+  font-size: 14px;
+}
+.world-scenes__action svg {
+  color: #ffdc96;
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+}
+.world-scenes .world-scenes__shot {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  box-shadow: 0 0 0 1px #cbe0ff2b;
+}
+.world-scenes__shot img {
+  width: 100%;
+  height: clamp(90px, min(17dvh, calc(50dvh - 274px)), 155px);
+  display: block;
+  object-fit: cover;
+}
+.world-scenes__shot span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 10px;
+  font-size: clamp(13px, 3.5vw, 16px);
+  font-weight: 600;
+  background: linear-gradient(transparent 30%, #020409e8);
+  text-shadow: 0 1px 3px #000;
+  text-align: left;
+}
+.world-scenes button:hover {
+  background: #263146;
+}
+.world-scenes .world-scenes__shot:hover {
+  box-shadow: 0 0 0 1px #ffda8a;
+}
+.world-start:focus-visible,
+.world-scenes button:focus-visible {
+  outline: 2px solid #ffda8a;
+  outline-offset: 2px;
+}
+.app:has(.world-scenes[open])
+  :is(
+    .overview__world,
+    .moon-texture-info--compact,
+    .app__credits-link,
+    .scene-label,
+    .overview__strip > button
+  ),
+.app:has(.world-scenes[open]) .overview__strip::before {
+  visibility: hidden;
+}
+.world-scenes:focus {
+  outline: none;
+}
+@media (max-width: 470px) {
+  .world-scenes__links:has(:nth-child(3)) .world-scenes__action {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 3px;
+    padding: 7px 3px;
+  }
+  .world-scenes__shot span {
+    padding: 8px 6px;
+  }
+}
+@media (max-height: 540px) and (min-width: 600px) {
+  .world-scenes {
+    inset: 0 max(10px, env(safe-area-inset-right)) 0 auto;
+    margin: auto 0;
+    max-width: min(36vw, 360px);
+  }
+  .world-scenes__gallery,
+  .world-scenes__links {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .world-scenes .world-scenes__shot {
+    flex-basis: 55px;
+  }
+  .world-scenes__shot img {
+    height: 55px;
+  }
+  .world-scenes__shot span {
+    align-items: center;
+    background: linear-gradient(90deg, #020409cc, transparent);
+  }
+  .world-scenes:has(.world-scenes__gallery) .world-scenes__links {
+    flex-direction: row;
+  }
+  .world-scenes .world-scenes__action {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    padding: 6px 2px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .world-scenes[open] > div {
+    animation: reveal-scenes 0.18s ease-out;
+  }
+  @keyframes reveal-scenes {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+@media (max-width: 500px), (max-height: 540px) {
+  .world-scenes__gallery:has(:nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .world-scenes__gallery:has(:nth-child(4)) img {
+    height: clamp(64px, calc(25dvh - 122px), 104px);
+  }
+}
+
+/* Io has five choices. Give the surface view the full first row on phones. */
+.world-scenes__gallery:has(:nth-child(5)) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.world-scenes__gallery:has(:nth-child(5)) .world-scenes__shot:first-child {
+  grid-column: span 2;
+}
+.world-scenes__gallery:has(:nth-child(5)) img {
+  height: clamp(70px, 13dvh, 122px);
+}
+@media (max-width: 500px), (max-height: 540px) {
+  .world-scenes__gallery:has(:nth-child(5)) {
+    grid-template-columns: repeat(2,minmax(0, 1fr));
+  }
+  .world-scenes__gallery:has(:nth-child(5)) img {
+    height: clamp(52px, calc((100dvh - 204px) / 3), 104px);
+  }
+}
+
+/* Pair the two hemispheres above the three Earth–Moon observations. */
+.world-scenes__gallery:has([data-scene-id="earth-night"]) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.world-scenes__gallery:has([data-scene-id="earth-night"]) .world-scenes__shot {
+  grid-column: span 2;
+}
+.world-scenes__gallery:has([data-scene-id="earth-night"]) .world-scenes__shot:nth-child(-n+2) {
+  grid-column: span 3;
+}
+
+.world-peek {
+  position: fixed;
+  z-index: 30;
+  translate: -50% -50%;
+  display: flex;
+  pointer-events: none;
+  gap: 3px;
+  border-radius: 17px;
+  overflow: hidden;
+  padding: 3px;
+  background: #060c17e6;
+  border: 1px solid #ffda99a6;
+  box-shadow: 0 4px 24px #0009;
+}
+.world-peek img {
+  width: 56px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.world-peek img:first-child { border-radius: 13px 4px 4px 13px; }
+.world-peek img:last-child { border-radius: 4px 13px 13px 4px; }
+.world-peek img:only-child { border-radius: 13px; }

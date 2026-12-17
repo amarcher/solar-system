@@ -74,3 +74,9 @@ export function shortestTurn(from: number, to: number): number {
   if (turn < -Math.PI) return turn + 2 * Math.PI;
   return turn;
 }
+
+/** CameraControls orbits a point in front of the viewer. North looks down −Z. */
+export function skyCameraAngles({ azimuth, altitude }: SkyLook, current: number) {
+  const rad = Math.PI / 180;
+  return [current + shortestTurn(current, -azimuth * rad), (90 + altitude) * rad] as const;
+}

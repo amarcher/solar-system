@@ -1,5 +1,10 @@
+import { systemFraming } from '../../sceneLayout/systemFraming';
+import { PlanetPullback } from '../../features/visit/PlanetPullback';
+import { orbitContextZoom, wholeOrbitZoom } from '../../features/pilot/model';
 import { useFocusedSpace } from '../../sceneLayout/useFocusedSpace';
-import { focusLayoutShift } from '../../sceneLayout/focusedSpace';
+import {referencePole} from '../../astronomy/moonOrbitShape';
+import {ringSystem} from '../../astronomy/moonSpacing';
+import { focusLayoutShift, planetChartDistance, planetChartDirection } from '../../sceneLayout/focusedSpace';
 import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera, Vector3 } from 'three';
@@ -18,6 +23,7 @@ import { benchmarkMode } from '../../performance/benchmark';
 import type CameraControlsImpl from 'camera-controls';
 
 interface CameraRigProps {
+  onWide?: (wide:boolean)=>void;
   nav: NavigationState;
   planets: Planet[];
   /** When set, camera continuously tracks this mission in orrery mode */
@@ -48,10 +54,6 @@ const CINEMATIC_SMOOTH_TIME = 2.2;
 /** Follow distance in rock radii: the rock fills a good part of the view, orbit lines still visible. */
 const RUBIN_FOLLOW_RADII = 14;
 
-// Artistic orbits span ~40 units; the log-compressed orrery only ~13.
-// Each mode gets a default framing that fills the viewport with the system.
-const SYSTEM_POSITION_ARTISTIC = { x: 0, y: 35, z: 50 };
-const SYSTEM_POSITION_ORRERY = { x: 0, y: 15, z: 21 };
 const SYSTEM_TARGET = { x: 0, y: 0, z: 0 };
 const TWO_PI = Math.PI * 2;
 
@@ -70,18 +72,37 @@ function flyTo(controls: CameraControlsImpl, position: readonly [number, number,
   controls.normalizeRotations();
 }
 
-export function CameraRig({ nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
+function frameTitan(controls: CameraControlsImpl, moon: Vector3, distance: number, animate: boolean) {
+  const sun = getPlanetPosition('sun') ?? new Vector3();
+  const light = new Vector3().subVectors(sun, getPlanetPosition('saturn') ?? moon);
+  if (!light.lengthSq()) light.set(0, 0, 1);
+  const eye = light.normalize().applyAxisAngle(new Vector3(0, 1, 0), .94).multiplyScalar(distance).add(moon);
+  flyTo(controls, eye.toArray(), moon.toArray(), animate);
+}
+
+export function CameraRig({ onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
   const space = useFocusedSpace();
   const layoutScratch = useRef({ shift: new Vector3(), target: new Vector3(), end: new Vector3() });
   const controlsRef = useRef<CameraControlsImpl>(null);
   const { mode } = useAstronomy();
   const { size, camera } = useThree();
+  const home = systemFraming(mode === 'orrery', size.width / size.height, camera instanceof PerspectiveCamera ? camera.fov : 50);
+  const focus = !orreryMissionId && nav.level==='planet' ? planets.find(p=>p.id===nav.planetId) : undefined;
+  const base = focus ? Math.max(focus.visualRadius*5+2,planetChartDistance(focus,size.width,size.height,mode)) : 1;
+  const lastBase = useRef(base);
+  const initialShot = useRef(new URLSearchParams(location.search).get('shot') === 'solar-orbit' && location.pathname === '/planets/'+focus?.id);
+  const manualView = useRef(false);
   const framedView = useRef<{ navKey: string; mode: string } | null>(null);
   const reducedMotion = useReducedMotion();
   // With reduced motion, camera transitions snap instead of flying.
   const flightSmoothTime = reducedMotion ? 0.05 : 1.0;
 
   const trackingPlanetId = useRef<string | null>(null);
+  // A guide command sets one destination. The next gesture is always free
+  // to change it, including while the camera is easing toward the moon.
+  const solarTrack = useRef<{ angle: number; elapsed: number } | null>(null);
+  const appliedEarthView = useRef<NavigationState | null>(null);
+  const appliedSpectrum = useRef<NavigationState | null>(null);
   const trackingMoonId = useRef<string | null>(null);
   const trackingMissionId = useRef<string | null>(null);
   const settled = useRef(false);
@@ -108,11 +129,22 @@ export function CameraRig({ nav, planets, orreryMissionId, rubinFocus = null, ci
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
+    const firstFrame = !framedView.current;
     const viewChanged = framedView.current?.navKey !== navKey || framedView.current.mode !== mode;
     framedView.current = { navKey, mode };
-    // A viewport change should reframe tracked bodies, not discard a free
-    // viewing angle in the whole-system or Sun view.
-    if (!viewChanged && (nav.level === 'system' || nav.level === 'sun')) return;
+    if (!viewChanged && focus && controls.distance > lastBase.current * 1.05) {
+      controls.dollyTo(base * controls.distance / lastBase.current,false);
+      lastBase.current=base;
+      return;
+    }
+    lastBase.current=base;
+    // Refit on rotation until the visitor or a directed shot takes over.
+    if (viewChanged) {
+      manualView.current = false;
+      solarTrack.current = null;
+    }
+    if (!viewChanged && (nav.level === 'sun' || (nav.level === 'system' &&
+      (manualView.current || rubinFocusId || cinematicShot || orreryMissionId)))) return;
 
     settled.current = false;
     flyInDone.current = false;
@@ -123,8 +155,7 @@ export function CameraRig({ nav, planets, orreryMissionId, rubinFocus = null, ci
       trackingMoonId.current = null;
       trackingMissionId.current = null;
       controls.smoothTime = flightSmoothTime;
-      const systemPos = mode === 'orrery' ? SYSTEM_POSITION_ORRERY : SYSTEM_POSITION_ARTISTIC;
-      flyTo(controls, [systemPos.x, systemPos.y, systemPos.z], [SYSTEM_TARGET.x, SYSTEM_TARGET.y, SYSTEM_TARGET.z]);
+      flyTo(controls, [0, home.y, home.z], [0, 0, 0], viewChanged && !firstFrame && !reducedMotion);
       // System view settles immediately (no tracking needed)
       settled.current = true;
     } else if (nav.level === 'sun') {
@@ -267,11 +298,30 @@ export function CameraRig({ nav, planets, orreryMissionId, rubinFocus = null, ci
       const moonPos = getMoonPosition(trackingMoonId.current);
       const moon = getMoonById(trackingMoonId.current);
       if (moonPos && moon) {
-        if (!flyInDone.current) {
+        if (moon.id === 'titan' && nav.level === 'moon' && nav.moonId === moon.id &&
+            nav.initialSpectrum && appliedSpectrum.current !== nav) {
+          appliedSpectrum.current = nav;
+          const radius = moonVisualRadius(moon.diameter, moon.id, mode);
+          const fov = camera instanceof PerspectiveCamera ? camera.fov : 50;
+          const framing = moonFocusDistance(radius, fov, size.width, size.height);
+          const distance = framing / (nav.initialSpectrum === 'infrared' ? 1.85 : 1);
+          void controls.zoomTo(1, !reducedMotion);
+          if (flyInDone.current) {
+            // Preserve the hemisphere the visitor has rotated into view.
+            void controls.dollyTo(distance, !reducedMotion);
+          } else {
+            controls.smoothTime = flightSmoothTime;
+            frameTitan(controls, moonPos, distance, !reducedMotion);
+            flyInDone.current = true;
+            flyInTime.current = 0;
+          }
+        } else if (!flyInDone.current) {
           const moonRadius = moonVisualRadius(moon.diameter, moon.id, mode);
           const dist = moonFocusDistance(moonRadius, camera instanceof PerspectiveCamera ? camera.fov : 50, size.width, size.height);
           controls.smoothTime = flightSmoothTime;
-          if (trackingPlanetId.current === 'uranus') {
+          if (moon.id === 'titan') {
+            frameTitan(controls, moonPos, dist, !reducedMotion);
+          } else if (trackingPlanetId.current === 'uranus') {
             // Voyager mapped the southern hemisphere. Move the camera to that
             // side; do not rotate the map or invent the unobserved north.
             flyTo(controls, [moonPos.x, moonPos.y - dist * 0.8, moonPos.z + dist * 0.6],
@@ -293,14 +343,60 @@ export function CameraRig({ nav, planets, orreryMissionId, rubinFocus = null, ci
       const planet = planets.find(p => p.id === trackingPlanetId.current);
       const pos = getPlanetPosition(trackingPlanetId.current);
       if (planet && pos) {
-        if (!flyInDone.current) {
-          const dist = planet.visualRadius * 5 + 2;
+        if (planet.id === 'earth' && nav.level === 'planet' && nav.planetId === planet.id &&
+            nav.earthView && appliedEarthView.current !== nav) {
+          const light = new Vector3().subVectors(getPlanetPosition('sun') ?? new Vector3(), pos);
+          if (!light.lengthSq()) return;
+          appliedEarthView.current = nav;
+          solarTrack.current = { angle: Math.atan2(light.x, light.z), elapsed: 0 };
+          initialShot.current = false;
+          // Leave a crescent to orient the viewer and keep the Sun out of frame.
+          // Fit the globe to the shorter edge, including on a portrait phone.
+          const fov = camera instanceof PerspectiveCamera ? camera.fov : 50;
+          const span = .68 * Math.min(1, size.width / size.height);
+          const distance = planet.visualRadius / Math.sin(Math.atan(span * Math.tan(fov * Math.PI / 360)));
+          const eye = light.normalize().applyAxisAngle(new Vector3(0, 1, 0), nav.earthView === 'night' ? 2.24 : .55)
+            .multiplyScalar(distance).add(pos);
+          controls.smoothTime = flyInDone.current ? .56 : flightSmoothTime;
+          void controls.zoomTo(1, !reducedMotion);
+          flyTo(controls, eye.toArray(), pos.toArray(), !reducedMotion);
+          settled.current = false;
+          flyInDone.current = true;
+          flyInTime.current = 0;
+        } else if (!flyInDone.current) {
+          const shot = initialShot.current;
+          initialShot.current = false;
+          const dist = base * (shot ? orbitContextZoom : 1);
           controls.smoothTime = flightSmoothTime;
-          controls.moveTo(pos.x, pos.y, pos.z, true);
-          controls.dollyTo(dist, true);
+          if(!shot && !manualView.current && (ringSystem(planet.id)||planet.id==='jupiter')){
+            const axis = mode==='orrery' ? referencePole(planet.id) :
+              new Vector3(0,1,0).applyAxisAngle(new Vector3(0,0,1),planet.axialTilt*Math.PI/180);
+            const sun=getPlanetPosition('sun')??new Vector3();
+            const eye=planetChartDirection(axis,new Vector3().subVectors(sun,pos),size.width<size.height)
+              .multiplyScalar(dist).add(pos);
+            flyTo(controls,eye.toArray(),pos.toArray(),!reducedMotion);
+          }else{
+            controls.moveTo(pos.x, pos.y, pos.z, !shot && !reducedMotion);
+            controls.dollyTo(dist, !shot && !reducedMotion);
+          }
           flyInDone.current = true;
           flyInTime.current = 0;
         } else {
+          // In Explore, Earth travels about ten degrees per second, even
+          // during the approach. Keep the requested phase until a gesture.
+          const track = solarTrack.current;
+          if (track && appliedEarthView.current === nav) {
+            const sun = getPlanetPosition('sun');
+            const angle = Math.atan2((sun?.x ?? 0) - pos.x, (sun?.z ?? 0) - pos.z);
+            const change = angle - track.angle;
+            track.angle = angle;
+            track.elapsed += delta;
+            const turn = Math.atan2(Math.sin(change), Math.cos(change));
+            // Only queue transitions on approach. A constantly moving target
+            // may never fire the rest event that releases those listeners.
+            if (track.elapsed >= 2.6 || reducedMotion) controls.azimuthAngle += turn;
+            else if (turn) void controls.rotate(turn, 0, true);
+          }
           // Preserve the focused body under accelerated time once the flight settles.
           controls.moveTo(pos.x, pos.y, pos.z, !settled.current && !reducedMotion);
         }
@@ -365,7 +461,7 @@ export function CameraRig({ nav, planets, orreryMissionId, rubinFocus = null, ci
 
   // Distance constraints per nav level
   let minDist = mode === 'orrery' ? 3 : 15;
-  let maxDist = 100;
+  let maxDist = Math.max(100, home.distance * 1.4);
 
   if (orreryMissionId) {
     minDist = 1;
@@ -377,7 +473,7 @@ export function CameraRig({ nav, planets, orreryMissionId, rubinFocus = null, ci
     const planet = planets.find(p => p.id === nav.planetId);
     if (planet) {
       minDist = planet.visualRadius * 1.5;
-      maxDist = planet.visualRadius * 20 + 10;
+      maxDist = base * wholeOrbitZoom;
     }
   } else if (nav.level === 'moon') {
     const moon = getMoonById(nav.moonId);
@@ -394,12 +490,16 @@ export function CameraRig({ nav, planets, orreryMissionId, rubinFocus = null, ci
   }
 
   return (
+    <>
     <CameraControls
       ref={controlsRef}
+      onControl={() => { manualView.current = true; solarTrack.current = null; }}
       minDistance={minDist}
       maxDistance={maxDist}
       maxPolarAngle={Math.PI * 0.85}
       draggingSmoothTime={0.1}
     />
+    {focus && <PlanetPullback key={mode+focus.id} planet={focus} base={base} controls={controlsRef} approachSet={flyInDone} onWide={onWide}/>}
+    </>
   );
 }

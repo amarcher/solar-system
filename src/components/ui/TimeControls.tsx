@@ -3,6 +3,8 @@ import { useAstronomy } from '../../astronomy/useAstronomy';
 import './TimeControls.css';
 
 interface TimeControlsProps {
+  precise?: boolean;
+  children?: React.ReactNode;
   /** When set, shows a replay button for the mission */
   onReplayMission?: () => void;
   missionActive?: boolean;
@@ -30,12 +32,12 @@ function formatTime(d: Date): string {
   return d.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
     timeZone: 'UTC',
   });
 }
 
-export function TimeControls({ onReplayMission, missionActive }: TimeControlsProps = {}) {
+export function TimeControls({ onReplayMission, missionActive, precise, children }: TimeControlsProps = {}) {
   const { displayTime, rate, setDate, setRate } = useAstronomy();
 
   const handleNow = useCallback(() => {
@@ -43,12 +45,18 @@ export function TimeControls({ onReplayMission, missionActive }: TimeControlsPro
     setRate(1);
   }, [setDate, setRate]);
 
-  const handleDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const d = new Date(e.target.value + 'T12:00:00');
-    if (!isNaN(d.getTime())) {
-      setDate(d);
-    }
-  }, [setDate]);
+  const handleDateChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const d = new Date(
+        e.target.value + (precise ? 'T' + displayTime.toISOString().slice(11, 16) + ':00Z' : 'T12:00:00Z'),
+      );
+      if (!isNaN(d.getTime())) {
+        if (precise) setRate(0);
+        setDate(d);
+      }
+    },
+    [displayTime, precise, setDate, setRate],
+  );
 
   // Format for date input value
   const dateInputValue = displayTime.toISOString().slice(0, 10);
@@ -71,12 +79,22 @@ export function TimeControls({ onReplayMission, missionActive }: TimeControlsPro
           aria-label="Jump to date"
         />
 
-        <button
-          className="time-controls__now-btn"
-          onClick={handleNow}
-          type="button"
-          title="Jump to now"
-        >
+        {precise && (
+          <input
+            type="time"
+            aria-label="UTC time"
+            className="time-controls__date-input"
+            value={displayTime.toISOString().slice(11, 16)}
+            onChange={(e) => {
+              const d = new Date(dateInputValue + 'T' + e.target.value + 'Z');
+              if (Number.isFinite(d.getTime())) {
+                setRate(0);
+                setDate(d);
+              }
+            }}
+          />
+        )}
+        <button className="time-controls__now-btn" onClick={handleNow} type="button" title="Jump to now">
           Now
         </button>
 
@@ -87,7 +105,16 @@ export function TimeControls({ onReplayMission, missionActive }: TimeControlsPro
             type="button"
             title="Replay Artemis II from launch"
           >
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="12"
+              height="12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <polyline points="1 4 1 10 7 10" />
               <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
             </svg>
@@ -110,6 +137,7 @@ export function TimeControls({ onReplayMission, missionActive }: TimeControlsPro
           </button>
         ))}
       </div>
+      {children}
     </div>
   );
 }

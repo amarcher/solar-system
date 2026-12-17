@@ -1,4 +1,7 @@
-import { useRef, useMemo } from 'react';
+import { exploreGlobeScale } from '../../sceneLayout/systemFraming';
+import { AdditiveBlending, BackSide } from 'three';
+import { GlobeSizing, LabelLayout, leaderStyle } from './labelLayout';
+import { useContext, useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { Mesh, ShaderMaterial } from 'three';
@@ -122,12 +125,13 @@ const fragmentShader = `
 /* ── Component ──────────────────────────────────────────────────────── */
 
 interface SunMeshProps {
+  overview?: boolean;
   onClick?: () => void;
   showLabel?: boolean;
   paused?: boolean;
 }
 
-export function SunMesh({ onClick, showLabel = true, paused = false }: SunMeshProps) {
+export function SunMesh({ overview, onClick, showLabel = true, paused = false }: SunMeshProps) {
   const meshRef = useRef<Mesh>(null);
   const matRef = useRef<ShaderMaterial>(null);
 
@@ -136,9 +140,14 @@ export function SunMesh({ onClick, showLabel = true, paused = false }: SunMeshPr
   }), []);
 
   // Clear the surface plus a little of the bloom glow.
-  const labelRef = useLabelBelow(SUN_RADIUS * 1.08);
+  const chart = useContext(GlobeSizing);
+  const labels = useContext(LabelLayout);
+  const side = labels.get('sun');
+  const leader = labels.leaders.get('sun');
+  const labelRef = useLabelBelow(SUN_RADIUS * 1.08, { side });
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
+    meshRef.current?.parent?.scale.setScalar(overview ? exploreGlobeScale(camera.position.length(), true) : 1);
     if (paused) return;
     if (matRef.current) matRef.current.uniforms.uTime.value += delta;
     if (meshRef.current) meshRef.current.rotation.y += delta * 0.05;
@@ -146,12 +155,20 @@ export function SunMesh({ onClick, showLabel = true, paused = false }: SunMeshPr
 
   return (
     <group
-      onClick={onClick}
+      onClick={onClick && ((event) => { event.stopPropagation(); onClick(); })}
       onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
       onPointerOut={() => { document.body.style.cursor = ''; }}
     >
-      {/* Sun surface — Bloom post-processing creates the natural glow */}
-      <mesh ref={meshRef}>
+      {/* A faint solar corona at chart scale. Back faces keep planets and
+          the solar disk in front. Its size follows the true angular limb. */}
+      {chart && <mesh raycast={()=>{}}>
+        <sphereGeometry args={[SUN_RADIUS*3.5,48,32]}/>
+        <shaderMaterial
+          side={BackSide} blending={AdditiveBlending} transparent depthWrite={false}
+          vertexShader={coronaVertex} fragmentShader={coronaFragment}
+        />
+      </mesh>}
+      <mesh ref={meshRef} userData={{destination:{kind:'sun',id:'sun',name:'Sun'}}}>
         <sphereGeometry args={[SUN_RADIUS, 64, 64]} />
         <shaderMaterial
           ref={matRef}
@@ -161,12 +178,13 @@ export function SunMesh({ onClick, showLabel = true, paused = false }: SunMeshPr
         />
       </mesh>
 
-      {showLabel && (
+      {showLabel && (side !== 'hidden' || chart) && (
         <group ref={labelRef}>
           <Html center style={{ pointerEvents: 'none' }}>
             <button
               type="button"
-              className="scene-label scene-label--sun scene-label--below"
+              className={`scene-label scene-label--sun scene-label--${leader ? 'leader' : side ?? 'below'}`}
+              style={leaderStyle(leader)}
               aria-label="Explore the Sun"
               onClick={(e) => { e.stopPropagation(); onClick?.(); }}
             >
@@ -178,3 +196,28 @@ export function SunMesh({ onClick, showLabel = true, paused = false }: SunMeshPr
     </group>
   );
 }
+
+// Impact parameter of each viewing ray in photosphere radii. Calculate
+// from centre and ray rather than interpolated normals on the proxy sphere.
+const coronaVertex=`
+varying vec3 ray;
+varying vec3 center;
+void main(){
+  center=modelViewMatrix[3].xyz/length(modelViewMatrix[0].xyz)/${SUN_RADIUS.toFixed(1)};
+  vec4 v=modelViewMatrix*vec4(position,1.);
+  ray=v.xyz;
+  gl_Position=projectionMatrix*v;
+}`;
+const coronaFragment=`
+varying vec3 ray;
+varying vec3 center;
+void main(){
+  vec3 direction=normalize(ray);
+  vec3 limb=direction*dot(center,direction)-center;
+  float h=max(0.,length(limb)-1.);
+  float a=atan(limb.y,limb.x+1.e-6);
+  float rays=.78+.13*cos(7.*a+sin(4.*a))+.09*cos(19.*a+sin(7.*a));
+  float density=.62*exp(-10.*h)+.28*exp(-2.8*h)*rays+.065*exp(-1.45*h);
+  float fade=smoothstep(4.,8.,length(center))*(1.-smoothstep(1.7,2.45,h));
+  gl_FragColor=vec4(vec3(1.,.56,.17)*density*fade,1.);
+}`;

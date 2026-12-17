@@ -1,0 +1,24 @@
+.io-orbit-guide {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  width: clamp(132px, min(23vw, 30dvh), 206px);
+  z-index: 101;
+  touch-action: none;
+  cursor: grab;
+  background: radial-gradient(circle, #03051080 35%, #03051050 56%, transparent 71%);
+  border-radius: 50%;
+  filter: drop-shadow(0 1px 3px #000);
+}
+.io-orbit-guide:active {
+  cursor: grabbing;
+}
+.io-orbit-guide:focus:not(:focus-visible) {
+  outline: none;
+}
+.io-orbit-guide:focus-visible {
+  outline: 2px solid #ffe1a0;
+}
+.io-orbit-guide [data-active="true"] ellipse {
+  filter: drop-shadow(0 0 5px #fff2bca6);
+}

@@ -1,0 +1,243 @@
+.app[data-overview] .app__toolbar {
+  inset: auto 0 max(20px, env(safe-area-inset-bottom));
+  width: max-content;
+  margin: auto;
+  align-items: center;
+  flex-direction: column-reverse;
+  gap: 10px;
+}
+
+.overview__strip,
+.app[data-overview] .app__toolbar-items {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  max-width: calc(100vw - 32px);
+}
+
+/* Blur only the backdrop so fixed dialogs keep viewport coordinates. */
+.overview__strip::before,
+.app[data-overview] .app__toolbar-items::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid #cbe0ff30;
+  background: #09111dd9;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 6px 28px #0006;
+  border-radius: 27px;
+}
+.app[data-overview] .app__toolbar:not(.app__toolbar--open) .app__toolbar-items {
+  display: none;
+}
+.app[data-overview] .app__toolbar-btn {
+  width: 44px;
+  height: 44px;
+  color: #dae5f7;
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
+}
+.app[data-overview]
+  .app__toolbar-btn:is(:hover, :focus-visible, [aria-expanded='true'], .app__toolbar-btn--active) {
+  background: #cbe1ff22;
+  color: white;
+}
+.overview [data-stella-entry] {
+  color: #b7c1ff;
+}
+.app[data-overview] .app__toolbar-btn--voice-on {
+  color: #ffad9c;
+  background: #451e28;
+}
+.overview :is(.mode-toggle, .time-controls) {
+  top: auto;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 64px);
+  background: #09111dee;
+  border-radius: 18px;
+}
+.overview :is(.mode-toggle__btn, .time-controls__speed-btn) {
+  min-height: 40px;
+  color: #dee7f5;
+}
+.overview .time-controls__speed {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.overview .time-controls__speed-btn {
+  font-size: 12px;
+}
+.app[data-overview] .app__credits-link {
+  bottom: 6px;
+}
+.app[data-overview]:has(.overview[data-idle]) :is(.app__credits-link, .app__room-link, .scene-label),
+.overview[data-idle] .app__toolbar-btn:not(.app__toolbar-btn--voice-on),
+.overview[data-idle] .overview__strip::before {
+  opacity: 0;
+  pointer-events: none;
+}
+.app[data-overview]:has(.overview[data-idle]) .app__toolbar {
+  pointer-events: none;
+}
+.overview .app__toolbar-btn--voice-on {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-overview] :is(.scene-label, .app__credits-link, .app__room-link),
+  .overview__strip::before {
+    transition: opacity 0.32s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview .app__toolbar-btn {
+    transition: none;
+  }
+}
+
+.overview__world {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  background: #09111dbf;
+  backdrop-filter: blur(14px);
+  border: 1px solid #cbe0ff30;
+  border-radius: 26px;
+  color: #f0f4ff;
+}
+.overview__world button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: 600 16px 'Space Grotesk', sans-serif;
+}
+.overview__world button + button {
+  gap: 9px;
+  padding: 0 15px 0 6px;
+}
+.overview__world button + button svg {
+  color: #b2c6dc;
+}
+.overview__world button:is(:hover, :focus-visible) {
+  background: #cbe1ff22;
+}
+.overview .world-start {
+  padding: 0;
+  flex-shrink: 0;
+}
+.overview[data-idle] .overview__world,
+.app[data-world]:has(.overview[data-idle]) .moon-texture-info--compact {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .overview__world, .app[data-world] .moon-texture-info--compact {
+    transition: opacity .32s;
+  }
+}
+.app[data-world] .moon-texture-info--compact {
+  top: auto;
+  bottom: max(18px, env(safe-area-inset-bottom));
+}
+@media (max-width: 620px) {
+  .app[data-world] .moon-texture-info--compact {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+.app[data-world]:has(dialog:is(.moon-detail,.detail)[open]) :is(.app__toolbar,.app__credits-link) {
+  opacity: 0;
+}
+
+/* A long press can travel across the row without panning the page. */
+.overview__strip > .app__toolbar-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.app[data-overview] .overview__strip:has(.overview__hint) > button[data-hinting] {
+  background: #ffcf8621;
+  color: #ffda9c;
+}
+.overview__hint {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  border: 1px solid #cbe0ff38;
+  border-radius: 18px;
+  background: #09111df5;
+  box-shadow: 0 5px 24px #0008;
+  color: #f4f7ff;
+  width: max-content;
+  max-width: calc(100vw - 36px);
+  padding: 8px 14px;
+  text-align: center;
+  font: 500 14px 'Space Grotesk', sans-serif;
+}
+.overview__hint:has(img) {
+  padding: 6px 6px 10px;
+}
+.overview__samples {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.overview__samples img {
+  width: min(82px, 24vw);
+  aspect-ratio: 1.35;
+  object-fit: cover;
+}
+.overview[data-idle] .overview__hint,
+.overview:has(dialog[open]) .overview__hint {
+  display: none;
+}
+
+.overview__shortcuts {
+  pointer-events: auto;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Bridge the gap between the compass and its previews for a mouse. */
+.overview__shortcuts::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 -15px;
+}
+.overview__samples button {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #03050b;
+  cursor: pointer;
+}
+.overview__samples img {
+  display: block;
+  pointer-events: none;
+}
+.overview__samples button[data-selected]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px #ffda9c;
+}

@@ -1,0 +1,114 @@
+import { resonant, type ResonantMoon } from './resonance';
+import type { ResonanceClock } from './alignment';
+import { relativeTide } from './moonReading';
+import { namedPair, type PullStop, tidalExplanation } from './pullGuide';
+
+const names = { io: 'Io', europa: 'Europa', ganymede: 'Ganymede', jupiter: 'Jupiter' };
+const moons = ['io', 'europa', 'ganymede'] as const;
+export type TideSource = { target: ResonantMoon; source: ResonantMoon };
+
+export function readSource(target?: string, source?: string | null): TideSource | undefined {
+  if (target && source && resonant(target) && resonant(source) && source !== target)
+    return { target, source };
+}
+
+// Only explicit requests change the overlay. Numerical questions stay in MoonReading.
+export function sourceRequest(message: string, focus?: string) {
+  const text = message
+    .toLowerCase()
+    .replace(/’/g, "'")
+    .trim()
+    .replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:can|could|would) (?:we|you) /, '')
+    .replace(/^please /, '');
+  const match =
+    /^(?:show (?:me |us )?|see |watch |switch to )(?:the )?(io|europa|ganymede|jupiter)'s (?:direct )?(?:tides?|tidal arrows|tidal pull)(?: on (io|europa|ganymede|this moon|it))$/.exec(
+      text,
+    );
+  if (!match) return;
+  const target = resonant(match[2]) ? match[2] : focus;
+  if (!target || !resonant(target) || match[1] === target) return;
+  return { target, field: readSource(target, match[1]) };
+}
+
+export function nextSource(target: ResonantMoon, field?: TideSource) {
+  const others = moons.filter((id) => id !== target);
+  return readSource(target, others[field ? others.indexOf(field.source) + 1 : 0]);
+}
+
+export function sourceLabel(target: ResonantMoon, field?: TideSource) {
+  return 'Show ' + names[field?.source ?? 'jupiter'] + '’s tide on ' + names[target];
+}
+
+// A moon's direct tidal gradient scales with separation cubed in the
+// denominator. It shares the force extrema, but not the force ratio.
+export function tideRange({ target, source }: TideSource) {
+  const ratio = 1 / relativeTide(target, source, Math.PI);
+  return (
+    names[source] +
+    '’s direct tidal gradient on ' +
+    names[target] +
+    ' is about ' +
+    Number(ratio.toPrecision(2)) +
+    ' times as strong when the moons line up on the same side of Jupiter as when they are on opposite sides. ' +
+    'This compares stretching forces at fixed mean orbital radii. Bulge heights and heating rates depend on how the moon responds.'
+  );
+}
+
+export function tideStopRequest(message: string) {
+  const text = message
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:please )?(?:can|could|would) (?:we|you) /, '')
+    .replace(/^please /, '');
+  if (
+    /^how much (?:does (?:it|that tide|the tide|this tide) change|stronger is (?:it|that tide|the tide))$/.test(
+      text,
+    )
+  )
+    return 'compare';
+  const match =
+    /^(?:show(?: me| us)?|see|watch|pause at|go to) (?:the |its |their )?(strongest|weakest) (?:direct )?(?:tide|tidal pull)$/.exec(
+      text,
+    );
+  if (match) return match[1] === 'strongest' ? 'strongest' : 'weakest';
+}
+
+export function tidePair(field?: TideSource) {
+  return field && namedPair(field.source, field.target);
+}
+
+export function seekTide(
+  clock: ResonanceClock,
+  field: TideSource,
+  stop: PullStop,
+  circular: boolean,
+  instant: boolean,
+) {
+  const pair = tidePair(field);
+  if (pair) return clock.seekPull(pair, stop, circular, instant, 'tide');
+}
+
+export function fieldBrief(field?: TideSource) {
+  if (!field) return tidalExplanation;
+  const source = names[field.source],
+    target = names[field.target];
+  return (
+    'The teal ring marks the source when visible. Teal arrows show ' +
+    source +
+    '’s direct tide on ' +
+    target +
+    '. They stretch along the line to ' +
+    source +
+    ' and squeeze across it. Jupiter still drives the globe’s exaggerated bulge. The arrows magnify this pair separately. Their brightness tracks the tidal gradient and their length uses a compressed scale. Distances use JPL mean orbital radii and the illustrated angle. Try “show the weakest tide” and “show the strongest tide”. Ask “How strong is ' +
+    source +
+    '’s tide on ' +
+    target +
+    '?” or say “Show Jupiter’s tide on ' +
+    target +
+    '”.'
+  );
+}

@@ -1,7 +1,9 @@
+import { ringFrame } from '../data/ringBands';
 import type { Planet } from '../types/celestialBody';
 
 export function planetRingOuterMultiplier(planetId: string): number {
-  return planetId === 'saturn' ? 2.4 : planetId === 'uranus' ? 1.9 : 1;
+  const frame = ringFrame(planetId);
+  return frame ? frame.outer / frame.radius : 1;
 }
 
 export function planetDisplayExtent(planet: Planet): number {

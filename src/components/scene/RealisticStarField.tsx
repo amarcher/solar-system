@@ -28,12 +28,16 @@ function colorTempToRGB(temp: number): [number, number, number] {
 interface RealisticStarFieldProps {
   dimRef?: React.RefObject<number>;
   horizon?: boolean;
+  sizeScale?: number;
+  system?: boolean;
 }
 
 const vertexShader = /* glsl */ `
   attribute float size;
   attribute float brightness;
   uniform float uPixelRatio;
+  uniform bool uSystem;
+  varying float vSpan;
   varying vec3 vColor;
   varying float vBrightness;
   varying float vAltitude;
@@ -44,13 +48,19 @@ const vertexShader = /* glsl */ `
     vAltitude = normalize(worldDirection).y;
     gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * worldDirection, 1.0);
     gl_Position.z = gl_Position.w;
-    gl_PointSize = size * uPixelRatio;
+    // Cover several fragments even for faint points at device ratio 1.
+    // A tightly clipped one-pixel sprite vanishes between pixel centres.
+    vSpan = uSystem ? ceil((4. + size * 2.) * uPixelRatio) : size * uPixelRatio;
+    gl_PointSize = vSpan;
   }
 `;
 
 const fragmentShader = /* glsl */ `
   uniform float uOpacity;
+  uniform float uPixelRatio;
   uniform bool uHorizon;
+  uniform bool uSystem;
+  varying float vSpan;
   varying vec3 vColor;
   varying float vBrightness;
   varying float vAltitude;
@@ -59,15 +69,25 @@ const fragmentShader = /* glsl */ `
     float radius = length(gl_PointCoord - 0.5) * 2.0;
     if (radius >= 1.0) discard;
     float softness = exp(-3.0 * radius * radius) * (1.0 - smoothstep(0.65, 1.0, radius));
-    gl_FragColor = vec4(vColor, softness * vBrightness * uOpacity);
+    if (uSystem) {
+      float r = .5 * radius * vSpan / uPixelRatio;
+      float sigma = .39 + .61*vBrightness;
+      float core = exp(-.5*r*r/(sigma*sigma));
+      float halo = exp(-.065*r*r) * (1.-smoothstep(.62,1.,radius));
+      float flux = vBrightness * (.16 + 1.25*vBrightness);
+      vec3 energy = (core*mix(vColor,vec3(1.),.32) + halo*.105*flux*vColor)*flux;
+      gl_FragColor = vec4(energy*uOpacity, 1.);
+    } else {
+      gl_FragColor = vec4(vColor, softness * vBrightness * uOpacity);
+    }
     #include <colorspace_fragment>
   }
 `;
 
-export function RealisticStarField({ dimRef, horizon = false }: RealisticStarFieldProps = {}) {
+export function RealisticStarField({ sizeScale = 1, dimRef, horizon = false, system = false }: RealisticStarFieldProps = {}) {
   const [catalog, setCatalog] = useState<StarCatalog | null>(null);
   const material = useRef<ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ uOpacity: { value: 0.9 }, uPixelRatio: { value: 1 }, uHorizon: { value: horizon } }), [horizon]);
+  const uniforms = useMemo(() => ({ uSystem: { value: system }, uOpacity: { value: 0.9 }, uPixelRatio: { value: 1 }, uHorizon: { value: horizon } }), [horizon, system]);
 
   useEffect(() => {
     let active = true;
@@ -78,7 +98,7 @@ export function RealisticStarField({ dimRef, horizon = false }: RealisticStarFie
   useFrame(({ gl }) => {
     if (!material.current) return;
     material.current.uniforms.uOpacity.value = 0.9 * (1 - (dimRef?.current ?? 0));
-    material.current.uniforms.uPixelRatio.value = gl.getPixelRatio();
+    material.current.uniforms.uPixelRatio.value = gl.getPixelRatio() * sizeScale;
   });
 
   const buffers = useMemo(() => {

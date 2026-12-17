@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Color } from 'three';
+import { Color, type MeshStandardMaterial } from 'three';
 import type { Group, Scene } from 'three';
 import { Html } from '@react-three/drei';
 import type { NavigationState, Planet } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
 import { CelestialLayers } from './CelestialLayers';
+import { usePlanetTexture } from '../../utils/textures';
+import { displayAltitude } from '../../features/moonLab/skyline';
+import { LocalHorizon } from '../../features/moonLab/LocalHorizon';
 import { HorizonPlane } from './HorizonPlane';
 import { setPlanetPosition } from '../../utils/planetPositions';
 import { skyBodyColor } from '../../astronomy/skyFinder';
@@ -45,7 +48,7 @@ interface SkySceneProps {
 /**
  * Convert altitude/azimuth to Cartesian position on the sky dome.
  * Azimuth: 0=N, 90=E, 180=S, 270=W (astronomy convention)
- * In our scene: +Z = North, +X = East
+ * In our scene: -Z = North, +X = East
  */
 function horizonToCartesian(altDeg: number, azDeg: number, radius: number): [number, number, number] {
   const alt = altDeg * DEG2RAD;
@@ -81,8 +84,8 @@ const labelStyle = (color: string): React.CSSProperties => ({
   textShadow: '0 1px 6px rgba(0,0,0,0.9)',
 });
 
-export function SkyScene({ planets, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
-  const { timeRef, observer, engineReady } = useAstronomy();
+export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
+  const { timeRef, observer, engineReady, moonFrame } = useAstronomy();
   const { scene } = useThree();
   const lastComputedTime = useRef(NaN);
   const lastObserver = useRef(observer);
@@ -90,6 +93,7 @@ export function SkyScene({ planets, onPlanetClick, onMoonClick, showLabels, show
   // Refs for body meshes — positions update imperatively in useFrame
   const bodyRefs = useRef<Map<string, Group>>(new Map());
   const sunRef = useRef<Group>(null);
+  const sunlight = useRef<import("three").DirectionalLight>(null);
   const moonRef = useRef<Group>(null);
 
   // 0 = night, 1 = full day. Drives sky color and star/figure fading.
@@ -122,7 +126,8 @@ export function SkyScene({ planets, onPlanetClick, onMoonClick, showLabels, show
           const hor = AstronomyService.getHorizontalPosition('sun', date, observer);
           const [x, y, z] = horizonToCartesian(hor.altitude, hor.azimuth, SKY_RADIUS * 0.95);
           sunRef.current.position.set(x, y, z);
-          sunRef.current.visible = hor.altitude > -2;
+          sunlight.current?.position.set(x, y, z);
+          sunRef.current.visible = hor.altitude > 0;
           if (sunRef.current.visible) nextAbove.add('sun');
 
           // Daylight: 0 below -12° sun altitude, 1 above +5°, smooth in between
@@ -135,9 +140,16 @@ export function SkyScene({ planets, onPlanetClick, onMoonClick, showLabels, show
       if (moonRef.current) {
         try {
           const hor = AstronomyService.getHorizontalPosition('moon', date, observer);
-          const [x, y, z] = horizonToCartesian(hor.altitude, hor.azimuth, SKY_RADIUS * 0.93);
+          const elevation = moonFrame ? displayAltitude(hor.altitude, hor.azimuth, moonFrame.current?.riseAltitude) : hor.altitude;
+          const [x, y, z] = horizonToCartesian(elevation, hor.azimuth, SKY_RADIUS * 0.93);
           moonRef.current.position.set(x, y, z);
-          moonRef.current.visible = hor.altitude > -2;
+          if (moonFrame) {
+            moonRef.current.lookAt(0, 0, 0);
+            moonRef.current.rotateY(-Math.PI / 2);
+          }
+          // The local skyline masks the enlarged disk as it rises. Keep
+          // drawing it until its upper edge clears the lowest ridge.
+          moonRef.current.visible = hor.altitude > (moonFrame ? -6 : 0);
           if (moonRef.current.visible) nextAbove.add('moon');
         } catch { /* ignore */ }
       }
@@ -152,7 +164,7 @@ export function SkyScene({ planets, onPlanetClick, onMoonClick, showLabels, show
           ref.position.set(x, y, z);
           setPlanetPosition(planet.id, x, y, z);
           // Hide if below horizon
-          ref.visible = hor.altitude > -2;
+          ref.visible = hor.altitude > 0;
           if (ref.visible) nextAbove.add(planet.id);
         } catch {
           ref.visible = false;
@@ -186,7 +198,7 @@ export function SkyScene({ planets, onPlanetClick, onMoonClick, showLabels, show
       <CelestialLayers frame="horizon" showConstellations={showConstellations} showNames={showLabels} dimRef={daylightRef} />
 
       {/* Sun */}
-      <group ref={sunRef}>
+      <group ref={sunRef} onClick={(e) => { e.stopPropagation(); onSunClick?.(); }}>
         <mesh>
           <sphereGeometry args={[3, 16, 16]} />
           <meshBasicMaterial color="#fff8dd" />
@@ -205,10 +217,10 @@ export function SkyScene({ planets, onPlanetClick, onMoonClick, showLabels, show
 
       {/* The Moon */}
       <group ref={moonRef}>
-        <mesh onClick={(e) => { e.stopPropagation(); onMoonClick?.('earth', 'moon'); }}>
+        {moonFrame ? <LocalMoon sky={skyColor} /> : <mesh onClick={(e) => { e.stopPropagation(); onMoonClick?.('earth', 'moon'); }}>
           <sphereGeometry args={[magToSize('moon'), 16, 16]} />
-          <meshBasicMaterial color="#d8d8d0" />
-        </mesh>
+          <meshLambertMaterial color="#fffef0" />
+        </mesh>}
         {showLabels && aboveHorizon.has('moon') && (
           <Html center style={{ pointerEvents: 'none' }}>
             <button type="button" className="scene-label sky-marker" aria-label="Explore the Moon"
@@ -241,10 +253,25 @@ export function SkyScene({ planets, onPlanetClick, onMoonClick, showLabels, show
       ))}
 
       {/* Horizon + compass */}
-      <HorizonPlane />
+      {moonFrame ? <LocalHorizon daylight={daylightRef} /> : <HorizonPlane />}
 
-      {/* Ambient light — sky scene doesn't use sun-at-origin lighting */}
-      <ambientLight intensity={0.3} />
+      {/* Parallel sunlight follows the apparent Sun even below the horizon. */}
+      <directionalLight ref={sunlight} intensity={moonFrame ? 7 : 4} />
+      <ambientLight intensity={0.055} />
     </>
   );
+}
+
+// Same apparent direction and sunlight as Sky, enlarged to read the phase.
+function LocalMoon({ sky }: { sky: React.RefObject<Color> }) {
+  const texture = usePlanetTexture('moon');
+  const surface = useRef<MeshStandardMaterial>(null);
+  useFrame(() => {
+    // Scattered daylight also lies in front of the unlit hemisphere.
+    if (surface.current) surface.current.emissive.copy(sky.current);
+  });
+  return <mesh>
+    <sphereGeometry args={[6, 64, 48]} />
+    <meshStandardMaterial key={texture?.uuid} ref={surface} map={texture} roughness={1} />
+  </mesh>;
 }

@@ -1,13 +1,31 @@
+import { HeadsetTrack } from '../../sceneLayout/HeadsetTrack';
+import { ganymedeBalance } from './ganymedeBalance';
+import { galilean } from '../../features/pilot/galileanSky';
+import { TitanHaze } from './TitanHaze';
+import { MoonMarker, MoonTrack } from './MoonTrack';
+import { useMoonTarget } from './useMoonTarget';
+import { OrbitCount } from '../../features/pilot/OrbitCount';
+import { OrbitGuidePath, OrbitSweep } from '../../features/pilot/OrbitSweep';
+import { TidalArrows, TideSourceRing } from '../../features/pilot/TidalArrows';
+import { TideReference } from '../../features/pilot/TideReference';
+import { IoHeat } from '../../features/pilot/IoHotSpots';
+import type { Guides } from '../../features/pilot/resonanceGuides';
+import {resonant,laplace,teachingOrbit,stretch,displayEccentricity} from '../../features/pilot/resonance';
+import { exploreMoonOrbitRadius, orreryMoonHitRadius, ringSystem } from '../../astronomy/moonSpacing';
+import { MoonTerrain } from '../../features/pilot/MoonTerrain';
+import type {LocalLight} from '../../features/pilot/localLight';
+import { IceField } from '../../features/visit/IceField';
+import { transitRadius } from '../../features/pilot/ioTransit';
 import { moonVisualRadius } from '../../utils/moonFraming';
 import { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import './SceneLabels.css';
-import { Color, Vector3, SphereGeometry } from 'three';
-import type { Group, Mesh, MeshStandardMaterial } from 'three';
+import { Color, Quaternion, Vector3, SphereGeometry } from 'three';
+import type { BufferAttribute, Group, Mesh, MeshStandardMaterial, ShaderMaterial } from 'three';
 import type { Moon } from '../../types/celestialBody';
 import { usePlanetTexture } from '../../utils/textures';
-import { setMoonPosition } from '../../utils/planetPositions';
+import { getPlanetPosition, setMoonPosition } from '../../utils/planetPositions';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { useLabelBelow } from './useLabelBelow';
 import { weldSeamNormals } from '../../utils/weldSeamNormals';
@@ -113,7 +131,31 @@ function createIrregularGeometry(radius: number, moonId: string): SphereGeometry
 }
 
 interface MoonOrbitProps {
+  headsetSpectrum?: import('./TitanHaze').HeadsetSpectrum;
+  countClock?: import('../../features/pilot/alignment').ResonanceClock;
+  showSweep?: boolean;
+  tideSource?: import('../../features/pilot/tideSource').TideSource;
+  tidalArrows?: boolean;
+  tideReference?: boolean;
+  lighting?: LocalLight;
   moon: Moon;
+  hidePath?: boolean;
+  pointed?: boolean;
+  parentRadius?: number;
+  landing?: boolean;
+  spacing?: number;
+  hotSpot?: number;
+  ioMap?: React.RefObject<import('three').Points | null>;
+  ioHeat?: boolean;
+  cycle?: React.RefObject<number> & Partial<Pick<import('../../features/pilot/alignment').ResonanceClock,'drawMoon'>>;
+  circular?: boolean;
+  surfaceCycle?: boolean;
+  guides?: Guides;
+  tilt?:number;
+  skyFrame?: import('../../features/pilot/skyFrame').SkyFrame;
+  startBearing?: number;
+  ioPass?: number;
+  passDirection?: Vector3;
   onClick?: () => void;
   showLabel?: boolean;
   paused?: boolean;
@@ -122,14 +164,18 @@ interface MoonOrbitProps {
   interactive?: boolean;
 }
 
+const upAxis = new Vector3(0,1,0);
 const ignoreRaycast = () => null;
 
-export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
+export function MoonOrbit({ countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
+  const tideInk = useRef<ShaderMaterial>(null);
   const groupRef = useRef<Group>(null);
   const moonMeshRef = useRef<Mesh>(null);
+  const arranged = useRef(false);
+  const lastPass = useRef<number | undefined>(undefined);
   const angleRef = useRef((hashString(moon.id) / 4294967296) * Math.PI * 2);
   const { settings } = useGraphicsQuality();
-  const diffuseMap = usePlanetTexture(moon.id, { detail: selected, maxWidth: settings.bodyWidth });
+  const diffuseMap = usePlanetTexture(moon.id, { detail: selected || (!!lighting && !!landing), maxWidth: settings.bodyWidth });
   const moonColor = MOON_COLORS[moon.id] || '#aaaaaa';
 
   // When textured, use a near-white color with a subtle moon color cast.
@@ -154,41 +200,156 @@ export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, sel
   // Derive a visual radius from real diameter, clamped for visibility.
   // Divisor of 25000 keeps moons visually smaller than their parent planet
   // while still large enough to see and click.
-  const visualRadius = moonVisualRadius(moon.diameter);
+  const visualRadius = ioPass && moon.id === 'io' ? transitRadius(moon.diameter) : moonVisualRadius(moon.diameter);
 
   const irregularGeo = useMemo(
     () => moon.shape === 'irregular' ? createIrregularGeometry(visualRadius, moon.id) : null,
     [moon.shape, moon.id, visualRadius],
   );
-  const labelRef = useLabelBelow(visualRadius, { irregularMesh: irregularGeo ? moonMeshRef : undefined });
+  const { pad, side, active: chart, indicate, leave, labelEvents } = useMoonTarget(moon.id, groupRef, visualRadius);
+  const fill = chart || (selected && moon.id === 'titan' && !parentRadius);
+  const labelRef = useLabelBelow(visualRadius, { above: side === 'above', irregularMesh: irregularGeo ? moonMeshRef : undefined });
 
   // Orbit speed inversely proportional to orbital period, with a floor so
   // far-out moons still visibly travel (and visibly travel backwards).
   const orbitSpeed = moon.orbitalPeriod > 0 ? Math.max(0.5 / moon.orbitalPeriod, MIN_ORBIT_SPEED) : 0.3;
-  const orbitDirection = moon.retrograde ? 1 : -1;
+  const orientation = useMemo(() => new Quaternion(), []);
 
-  const shape = useMemo(() => moonOrbitShape(moon), [moon]);
-  const pathPoints = useMemo(() => shape && moonOrbitPath(shape, moon.orbitRadius), [shape, moon.orbitRadius]);
+  const radius = exploreMoonOrbitRadius(moon, spacing);
+  const participant=cycle && resonant(moon.id) ? moon.id : undefined;
+  const stereoMap = !!headsetSpectrum;
+  const surface = useMemo(() => {
+    const base = lighting?.satellite;
+    if (stereoMap) return {
+      customProgramCacheKey: () => 'titan-stereo',
+      onBeforeCompile(shader: Parameters<MeshStandardMaterial['onBeforeCompile']>[0]) {
+        // The room fill keeps unlit bodies visible, but flattens the low
+        // contrast mosaic. Restore limb shading without inventing features.
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `float facing = clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+           outgoingLight = pow(max(outgoingLight,vec3(0.)),vec3(1.42)) *
+             (.17 + .89 * facing);
+           #include <opaque_fragment>`,
+        );
+      },
+    };
+    if (!participant) return base;
+    return {
+      customProgramCacheKey: () => (base?.customProgramCacheKey() ?? 'room') + '-resonance',
+      onBeforeCompile(shader: Parameters<MeshStandardMaterial['onBeforeCompile']>[0]) {
+        base?.onBeforeCompile(shader);
+        // Fade the illustrated night-side fill toward the limb. The
+        // underlying sunlight, eclipses and Juno readings stay independent.
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          float facing = clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+          totalEmissiveRadiance *= .12 + 1.42 * facing;`,
+        );
+      },
+    };
+  }, [lighting, participant, stereoMap]);
+  const globe = useMemo(() => moon.id === 'ganymede' ? ganymedeBalance(surface) : surface, [moon.id, surface]);
+  const shape = useMemo(() => {
+    const orbit=moonOrbitShape(moon);
+    return participant?teachingOrbit(orbit,participant,tilt):orbit;
+  }, [moon,participant,tilt]);
+  const inverse = useMemo(()=>shape.frame.clone().invert(),[shape]);
+  const track = useRef<BufferAttribute>(null);
+  const changingOrbit = useRef({ base: shape, radius, value: { ...shape } });
+  const pathPoints = useMemo(() => moonOrbitPath(shape, radius),[shape,radius]);
+  const hitRadius = ringSystem(moon.parentPlanetId) ? orreryMoonHitRadius(moon,visualRadius)
+    : parentRadius ? visualRadius * 1.25 : Math.max(visualRadius * 3, 0.3);
 
   const worldPos = useRef(new Vector3());
+  const button = useRef<HTMLButtonElement>(null);
+  const sight = useMemo(() => new Vector3(), []);
+  const relative = useMemo(() => new Vector3(), []);
+  // Check just the parent sphere. The larger invisible tap targets would
+  // block every label if used for raycast occlusion.
+  useFrame(({ camera }) => {
+    if (!button.current) return;
+    const parent = getPlanetPosition(moon.parentPlanetId);
+    if (!parentRadius || !parent) {
+      button.current.hidden = false;
+      return;
+    }
+    sight.subVectors(camera.position,worldPos.current).normalize();
+    relative.subVectors(parent,worldPos.current);
+    const along = relative.dot(sight);
+    button.current.hidden = along > 0 && relative.lengthSq()-along*along < parentRadius*parentRadius;
+  });
 
   useFrame((_, delta) => {
-    if (!paused) {
-      angleRef.current += delta * orbitSpeed * orbitDirection;
-    }
-    if (groupRef.current) {
-      if (shape) {
-        moonOrbitPoint(shape, moon.orbitRadius, angleRef.current, groupRef.current.position);
-      } else {
-        groupRef.current.position.x = Math.cos(angleRef.current) * moon.orbitRadius;
-        groupRef.current.position.z = Math.sin(angleRef.current) * moon.orbitRadius;
+    // Replay from the same sun-relative longitudes. Leave the measured
+    // orbital planes and the relative rates intact, including during pause.
+    if (ioPass && lastPass.current !== ioPass) arranged.current = false;
+    lastPass.current = ioPass;
+    // In a room there is no fixed camera. Stage conjunction beside
+    // Jupiter in the viewer's initial heading, then let them walk around.
+    if (passDirection && (moon.id === 'io' || moon.id === 'europa')) {
+      if (!arranged.current) {
+        relative.copy(passDirection).applyQuaternion(inverse);
+        angleRef.current = Math.atan2(-relative.z, relative.x) - (moon.id === 'io' ? 1.26 : .63) - shape.periapsis;
+        arranged.current = true;
       }
-      // Broadcast world position (includes parent planet's position)
-      groupRef.current.getWorldPosition(worldPos.current);
-      setMoonPosition(moon.id, worldPos.current.x, worldPos.current.y, worldPos.current.z);
+    } else if (startBearing === undefined) arranged.current = false;
+    else if (!arranged.current) {
+      const parent = getPlanetPosition(moon.parentPlanetId), sun = getPlanetPosition('sun');
+      if (parent && sun) {
+        relative.subVectors(sun,parent).applyQuaternion(inverse);
+        const bearing = ioPass && moon.id === 'io' ? .13 :
+          ioPass && moon.id === 'europa' ? -.50 : startBearing;
+        angleRef.current = Math.atan2(-relative.z,relative.x) - bearing - shape.periapsis;
+        arranged.current = true;
+      }
     }
-    // Moon self-rotation
-    if (!paused && moonMeshRef.current) {
+    if (!paused) {
+      angleRef.current += (ioPass ? Math.min(delta, .1) * .55 : delta) * orbitSpeed;
+    }
+    let orbit = shape;
+    if (participant && cycle) {
+      angleRef.current = laplace(participant, cycle.current) - shape.periapsis;
+      if (changingOrbit.current.base !== shape || changingOrbit.current.radius !== radius)
+        changingOrbit.current = { base: shape, radius, value: { ...shape } };
+      orbit = changingOrbit.current.value;
+      const goal = circular ? 0 : displayEccentricity(participant);
+      // Keep path and body together. A paused comparison holds mean longitude.
+      if (orbit.eccentricity !== goal) {
+        const step = delta * 2 * displayEccentricity(participant);
+        const gap = goal - orbit.eccentricity;
+        orbit.eccentricity = paused || Math.abs(gap) <= step ? goal : orbit.eccentricity + Math.sign(gap) * step;
+        moonOrbitPath(orbit, radius, pathPoints);
+        if (track.current) track.current.needsUpdate = true;
+      }
+      if (guides && countClock?.counting && showSweep) {
+        // At each neighboring conjunction both bodies are at apsides.
+        // Use the interpolated orbit so the marks follow circle/oval changes.
+        const points = guides.encounters;
+        if (participant !== 'ganymede')
+          moonOrbitPoint(orbit, radius, -orbit.periapsis, points.io[participant === 'io' ? 0 : 1]).applyQuaternion(shape.frame);
+        if (participant !== 'io')
+          moonOrbitPoint(orbit, radius, Math.PI - orbit.periapsis, points.europa[participant === 'europa' ? 0 : 1]).applyQuaternion(shape.frame);
+      }
+      const deformation = stretch(participant, angleRef.current, orbit.eccentricity);
+      if (tideInk.current) tideInk.current.uniforms.strength.value = deformation.strength;
+      if (surfaceCycle) moonMeshRef.current?.scale.setScalar(1);
+      else moonMeshRef.current?.scale.set(deformation.x, deformation.side, deformation.side);
+      arranged.current = false;
+    } else moonMeshRef.current?.scale.setScalar(1);
+    if (skyFrame) angleRef.current = skyFrame.angle(moon.id, angleRef.current);
+    if (groupRef.current) {
+      const point = moonOrbitPoint(orbit,radius,angleRef.current,groupRef.current.position);
+      if (participant) cycle?.drawMoon?.(participant, point.x, point.z, orbit.eccentricity, moonMeshRef.current?.scale.x ?? 1);
+      // Local -X faces the parent. The same basis drives the surface camera.
+      orientation.setFromAxisAngle(upAxis,Math.atan2(-point.z,point.x));
+      if(moonMeshRef.current && !moon.chaoticRotation && !moon.rotationUnknown && moon.rotationPeriod===undefined)
+        moonMeshRef.current.quaternion.copy(orientation);
+      groupRef.current.getWorldPosition(worldPos.current);
+      setMoonPosition(moon.id, worldPos.current.x, worldPos.current.y, worldPos.current.z, orientation.premultiply(shape.frame));
+    }
+    if((moon.chaoticRotation || moon.rotationUnknown || moon.rotationPeriod!==undefined) && !paused && moonMeshRef.current) {
       if (moon.chaoticRotation) {
         // Chaotic rotation: multi-axis tumble with per-moon deterministic rates
         const seed = hashString(moon.id);
@@ -212,34 +373,51 @@ export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, sel
   }, -2);
 
   return (
-    <>
-      {/* Orbit ring */}
-      {pathPoints ? <lineLoop visible={!selected}>
+    <group quaternion={shape.frame} name={participant ? 'resonance-plane-' + participant : ''}
+      userData={{ satelliteId: moon.id, orbit: participant ? changingOrbit : undefined }}>
+      {pointed && !selected && !hidePath && <HeadsetTrack id={moon.id} points={pathPoints} />}
+      {chart && !selected && !hidePath && <MoonTrack id={moon.id} points={pathPoints} />}
+      {participant && guides ? !selected && !hidePath && (
+        <OrbitGuidePath id={participant} guides={guides} orbit={changingOrbit} points={pathPoints} />
+      ) : <lineLoop visible={!selected && !hidePath}>
         <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[pathPoints, 3]} />
+          <bufferAttribute ref={track} attach="attributes-position" args={[pathPoints, 3]} />
         </bufferGeometry>
         <lineBasicMaterial color="#ffffff" transparent opacity={0.12} depthWrite={false} />
-      </lineLoop> : <mesh rotation-x={Math.PI / 2} visible={!selected}>
-        <ringGeometry args={[moon.orbitRadius - 0.01, moon.orbitRadius + 0.01, 64]} />
-        <meshBasicMaterial
-          color="#ffffff"
-          transparent
-          opacity={0.04}
-          depthWrite={false}
-        />
-      </mesh>}
-
+      </lineLoop>}
+      {showSweep && participant && cycle && guides && !hidePath && (
+        <OrbitSweep id={participant} cycle={cycle} guides={guides} orbit={changingOrbit} radius={radius} />
+      )}
       <group ref={groupRef}>
+        {participant && countClock && guides && !hidePath &&
+          <OrbitCount focused={!showSweep} radius={visualRadius} clock={countClock} id={participant} />}
+        {chart && <MoonMarker id={moon.id} radius={visualRadius} />}
+        {participant && tideSource?.source===participant && <TideSourceRing radius={visualRadius}/>}
+        {participant && tideReference && <TideReference name={moon.name} radius={visualRadius} />}
         <mesh
           ref={moonMeshRef}
+          userData={{lunarGlobe:!!lighting && landing && moon.id==='moon', destination:{kind:'moon',id:moon.id,name:moon.name}}}
           geometry={irregularGeo ?? undefined}
           raycast={interactive ? undefined : ignoreRaycast}
-          onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+          onClick={(e) => { e.stopPropagation(); if (!parentRadius && e.delta < 5) onClick?.(); }}
+          onPointerDown={indicate}
+          onPointerMove={indicate}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
-          onPointerOut={() => { document.body.style.cursor = ''; }}
+          onPointerOut={() => { leave(); document.body.style.cursor = ''; }}
         >
-          {!irregularGeo && <sphereGeometry args={[visualRadius, 24, 24]} />}
+          {participant && tidalArrows && <TidalArrows field={tideSource} radius={visualRadius} ink={tideInk} />}
+          {participant === 'io' && ioHeat && <IoHeat mapRef={ioMap} selected={hotSpot} radius={visualRadius}/>}
+          {landing && lighting && (moon.id==='moon'||galilean(moon.id)) && <MoonTerrain id={moon.id} lighting={lighting} radius={visualRadius}/>}
+          {landing && !lighting && moon.id==='europa' && <IceField radius={visualRadius}/>}
+          {!irregularGeo && <sphereGeometry args={[visualRadius, parentRadius || selected ? 128 : 24, parentRadius || selected ? 96 : 24, lighting && moon.id==='moon' ? Math.PI : 0]} />}
           <meshStandardMaterial
+            key={(lighting ? 'pilot' : 'standard') + (participant ? '-resonance' : '')}
+            {...globe}
+            // Display fill preserves the texture on eclipsed participants
+            // in the staged resonance illustration, including tabletop XR.
+            emissive={participant ? '#e3eaff' : fill ? tintColor : '#000000'}
+            emissiveMap={participant || fill ? diffuseMap : null}
+            emissiveIntensity={participant ? .13 : fill ? .38 : 0}
             map={diffuseMap}
             color={tintColor}
             roughness={0.75}
@@ -247,19 +425,25 @@ export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, sel
           />
         </mesh>
 
+        {moon.id === 'titan' && !parentRadius && (selected || chart || headsetSpectrum) && <TitanHaze headset={headsetSpectrum} mapped={!!diffuseMap} radius={visualRadius} selected={selected} />}
+
         {/* Enlarged invisible hit area */}
         <mesh
+          ref={pad}
+          userData={{ planetHitArea: chart, overview: chart }}
           visible={false}
-          raycast={interactive ? undefined : ignoreRaycast}
-          onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+          raycast={interactive && !parentRadius ? undefined : ignoreRaycast}
+          onClick={(e) => { e.stopPropagation(); if (!parentRadius && e.delta < 5) onClick?.(); }}
+          onPointerDown={indicate}
+          onPointerMove={indicate}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
-          onPointerOut={() => { document.body.style.cursor = ''; }}
+          onPointerOut={() => { leave(); document.body.style.cursor = ''; }}
         >
-          <sphereGeometry args={[Math.max(visualRadius * 3, 0.3), 16, 16]} />
+          <sphereGeometry args={[hitRadius, 16, 16]} />
           <meshBasicMaterial />
         </mesh>
 
-        {showLabel && (
+        {showLabel && side !== 'hidden' && (
           <group ref={labelRef}>
             <Html
               center
@@ -267,7 +451,9 @@ export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, sel
             >
               <button
                 type="button"
-                className="scene-label scene-label--moon scene-label--below"
+                ref={button}
+                className={'scene-label scene-label--moon scene-label--' + (side ?? 'below')}
+                {...labelEvents}
                 aria-label={`Explore ${moon.name}`}
                 onClick={(e) => { e.stopPropagation(); onClick?.(); }}
               >
@@ -277,6 +463,6 @@ export function MoonOrbit({ moon, onClick, showLabel = true, paused = false, sel
           </group>
         )}
       </group>
-    </>
+    </group>
   );
 }

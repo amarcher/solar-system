@@ -1,6 +1,7 @@
+import { saturnBands, uranusBands, ringFrames } from '../data/ringBands';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { TextureLoader, Texture, SRGBColorSpace, CanvasTexture, RepeatWrapping } from 'three';
-import { estimateTextureBytes, getBodyTexture } from '../data/textureManifest';
+import { estimateTextureBytes, getBodyTexture, earthNightMap, jupiterCloudMap } from '../data/textureManifest';
 import type { TextureSelection } from '../data/textureManifest';
 import { createTextureStore } from './textureStore';
 
@@ -9,6 +10,7 @@ const textureStore = createTextureStore<Texture>({
   load: async (url) => {
     const texture = await loader.loadAsync(url);
     texture.colorSpace = SRGBColorSpace;
+    if (url.endsWith(jupiterCloudMap.variants[0].path) || url.endsWith(earthNightMap.variants[0].path)) texture.wrapS = RepeatWrapping;
     return texture;
   },
   dispose: (texture) => texture.dispose(),
@@ -60,9 +62,10 @@ function mulberry32(seed: number) {
  * Creates a 2D radial texture with per-pixel particle noise, fine sub-bands,
  * and color variation to simulate realistic icy ring structure.
  */
-export function useRingTexture(planetId: 'saturn' | 'uranus'): Texture {
+export function useRingTexture(planetId: string) {
   const ringTexture = useMemo(() => {
-    const W = 2048;
+    if (planetId !== 'saturn' && planetId !== 'uranus') return;
+    const W = planetId === 'saturn' ? 4096 : 2048;
     const H = 64;
     const canvas = document.createElement('canvas');
     canvas.width = W;
@@ -78,69 +81,45 @@ export function useRingTexture(planetId: 'saturn' | 'uranus'): Texture {
 
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
-    texture.wrapS = RepeatWrapping;
     texture.needsUpdate = true;
     return texture;
   }, [planetId]);
-  useEffect(() => () => ringTexture.dispose(), [ringTexture]);
+  useEffect(() => () => ringTexture?.dispose(), [ringTexture]);
   return ringTexture;
 }
 
 function paintSaturnRings(ctx: CanvasRenderingContext2D, W: number, H: number) {
   const rng = mulberry32(42);
 
-  // Ring density profile — maps radial position (0..1) to optical depth (0..1)
-  // Based on Cassini observations of Saturn's ring structure
-  const density = (t: number): number => {
-    // D ring (very faint)
-    if (t < 0.06) return 0.03 * smoothstep(0, 0.06, t);
-    // C ring (translucent)
-    if (t < 0.18) return 0.12 + 0.08 * Math.sin((t - 0.06) * 80);
-    // B ring (densest, with fine structure)
-    if (t < 0.44) {
-      const base = 0.7 + 0.15 * Math.sin((t - 0.18) * 25);
-      // Fine sub-bands in B ring
-      const fine = 0.05 * Math.sin(t * 300) + 0.03 * Math.sin(t * 500);
-      return Math.min(1, base + fine);
+  const {inner,outer} = ringFrames.saturn;
+  const density = (r: number): number => {
+    if (r < saturnBands['C ring'][0]) return .025*smoothstep(inner,74491,r);
+    if (r < saturnBands['B ring'][0]) return .12+.065*Math.sin(r*.0012);
+    if (r < saturnBands['Cassini Division'][0])
+      return .7+.13*Math.sin(r*.00036)+.06*Math.sin(r*.0045)+.03*Math.sin(r*.0075);
+    if (r < saturnBands['A ring'][0]) return .025+.012*Math.sin(r*.003);
+    if (r < saturnBands['A ring'][1]) {
+      for (const [lo,hi] of [saturnBands['Encke Gap'],saturnBands['Keeler Gap']])
+        if(r>=lo && r<hi)return .004;
+      return .43+.09*Math.sin(r*.00045)+.045*Math.sin(r*.006);
     }
-    // Cassini Division
-    if (t < 0.50) return 0.02 + 0.01 * Math.sin(t * 200);
-    // A ring
-    if (t < 0.72) {
-      const base = 0.4 + 0.1 * Math.sin((t - 0.50) * 30);
-      // Encke Gap
-      if (t > 0.62 && t < 0.635) return 0.01;
-      // Keeler Gap
-      if (t > 0.70 && t < 0.71) return 0.01;
-      const fine = 0.04 * Math.sin(t * 400);
-      return base + fine;
-    }
-    // Roche Division
-    if (t < 0.78) return 0.01;
-    // F ring (narrow, bright)
-    if (t > 0.79 && t < 0.82) {
-      const center = 0.805;
-      const dist = Math.abs(t - center) / 0.015;
-      return 0.25 * Math.max(0, 1 - dist * dist);
-    }
-    return 0;
+    const [lo,hi] = saturnBands['F ring'];
+    return r<lo || r>hi ? 0 : .33*(r<140224 ? (r-lo)/(140224-lo) : (hi-r)/(hi-140224));
   };
 
-  // Ring color — warm gold to icy white variation
-  const ringColor = (t: number): [number, number, number] => {
-    // B ring is slightly brighter/whiter, C ring more brown, A ring golden
-    if (t < 0.18) return [160, 140, 110]; // C ring — brownish
-    if (t < 0.44) return [225, 210, 178]; // B ring — bright cream
-    if (t < 0.50) return [120, 100, 75];  // Cassini — dark
-    if (t < 0.72) return [205, 190, 158]; // A ring — golden
-    return [200, 185, 155]; // F ring
+  const ringColor = (r: number): [number, number, number] => {
+    if (r < saturnBands['B ring'][0]) return [160,140,110];
+    if (r < saturnBands['Cassini Division'][0]) return [225,210,178];
+    if (r < saturnBands['A ring'][0]) return [120,100,75];
+    if (r < saturnBands['A ring'][1]) return [205,190,158];
+    return [200,185,155];
   };
 
   const imageData = ctx.createImageData(W, H);
   const data = imageData.data;
 
   for (let x = 0; x < W; x++) {
-    const t = x / W; // radial position 0..1
+    const t = inner + (x+.5)/W*(outer-inner);
     const d = density(t);
     const [r, g, b] = ringColor(t);
 
@@ -167,21 +146,9 @@ function paintSaturnRings(ctx: CanvasRenderingContext2D, W: number, H: number) {
 function paintUranusRings(ctx: CanvasRenderingContext2D, W: number, H: number) {
   const rng = mulberry32(99);
 
-  // Uranus has 13 known rings, mostly very faint and narrow
+  const {inner,outer} = ringFrames.uranus;
+  const rings = Object.values(uranusBands);
   const density = (t: number): number => {
-    // Inner rings (6, 5, 4, Alpha, Beta)
-    const rings: Array<[number, number, number]> = [
-      [0.20, 0.005, 0.06], // Ring 6
-      [0.24, 0.005, 0.05], // Ring 5
-      [0.28, 0.005, 0.05], // Ring 4
-      [0.34, 0.008, 0.07], // Alpha
-      [0.38, 0.008, 0.08], // Beta
-      [0.42, 0.004, 0.04], // Eta
-      [0.46, 0.004, 0.04], // Gamma
-      [0.49, 0.004, 0.04], // Delta
-      [0.52, 0.004, 0.03], // Lambda
-      [0.56, 0.020, 0.18], // Epsilon (brightest, widest)
-    ];
     let d = 0;
     for (const [center, halfWidth, peak] of rings) {
       const dist = Math.abs(t - center) / halfWidth;
@@ -194,7 +161,7 @@ function paintUranusRings(ctx: CanvasRenderingContext2D, W: number, H: number) {
   const data = imageData.data;
 
   for (let x = 0; x < W; x++) {
-    const t = x / W;
+    const t = inner + (x+.5)/W*(outer-inner);
     const d = density(t);
     for (let y = 0; y < H; y++) {
       const idx = (y * W + x) * 4;

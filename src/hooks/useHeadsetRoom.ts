@@ -1,22 +1,21 @@
 import { useEffect, useState } from 'react';
 
-const HEADSET_BROWSER = /OculusBrowser|Quest/i;
-
-/**
- * True in the browser of a mixed-reality headset that can show the solar
- * system in the viewer's room. Phones and laptops get false: some Android
- * phones offer the same browser feature, but the room view is built for a
- * headset.
- */
+// Some phones support handheld AR. The room layout needs tracked hands or
+// controllers, so offer AR alone only on a known headset. VR needs no UA hint.
 export function useHeadsetRoom(): boolean {
   const [available, setAvailable] = useState(false);
   useEffect(() => {
-    if (!HEADSET_BROWSER.test(navigator.userAgent) || !navigator.xr) return;
+    const xr = navigator.xr;
+    if (!xr) return;
     let cancelled = false;
-    navigator.xr.isSessionSupported('immersive-ar').then(
-      (supported) => { if (!cancelled) setAvailable(supported); },
-      () => { /* not allowed here: leave the link hidden */ },
-    );
+    const modes: XRSessionMode[] = ['immersive-vr'];
+    if (/OculusBrowser|Quest|VisionOS/i.test(navigator.userAgent)) modes.push('immersive-ar');
+    for (const mode of modes) {
+      void xr.isSessionSupported(mode).then(
+        supported => { if (!cancelled && supported) setAvailable(true); },
+        () => { /* The browser may disallow individual session modes. */ },
+      );
+    }
     return () => { cancelled = true; };
   }, []);
   return available;

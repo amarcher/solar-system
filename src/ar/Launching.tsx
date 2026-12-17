@@ -48,12 +48,15 @@ export function Launching({ statusRef, onLeave }: { statusRef: RefObject<SceneSt
     const notice = group.current;
     const status = statusRef.current;
     if (!notice) return;
-    notice.visible = gl.xr.isPresenting && !status.placed;
-    if (!notice.visible) {
+    if (!gl.xr.isPresenting || status.placed) {
+      notice.visible = false;
       waited.current = 0;
       return;
     }
-    waited.current += delta;
+    // Avoid flashing instructions during an ordinary short pose settle.
+    waited.current += Math.min(delta, .1);
+    notice.visible = !!status.error || waited.current > .5;
+    if (!notice.visible) return;
     let next: string | null = null;
     if (status.error) next = `Problem: ${status.error.slice(0, MAX_ERROR_LENGTH)}`;
     else if (waited.current > EXPLAIN_AFTER_SECONDS) next = !status.mounted ? 'Still fetching the planets' : !status.tracked ? 'Still finding where you are' : 'Still setting up';
@@ -92,6 +95,7 @@ export class SceneFailure extends Component<{ statusRef: RefObject<SceneStatus>;
   }
 
   componentDidCatch(error: unknown) {
+    this.props.statusRef.current.placed = false;
     this.props.statusRef.current.error = error instanceof Error ? error.message : String(error);
     console.error('[ar] the scene failed:', error);
   }

@@ -1,6 +1,12 @@
+import { useSyncExternalStore } from 'react';
+import { spectrumLabel, subscribeSpectrum } from '../../utils/titanSpectrum';
 import type { Moon } from '../../types/celestialBody';
 import { getBodyTextureAsset } from '../../data/textureManifest';
 import './MoonTextureInfo.css';
+
+function TitanCredit() {
+  return useSyncExternalStore(subscribeSpectrum, spectrumLabel);
+}
 
 interface MoonTextureInfoProps {
   moon: Pick<Moon, 'id' | 'name'>;
@@ -21,13 +27,14 @@ export function MoonTextureInfo({ moon, compact = false }: MoonTextureInfoProps)
         className="moon-texture-info__disclosure"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && event.currentTarget.open) {
+            event.preventDefault();
             event.stopPropagation();
             event.currentTarget.open = false;
             event.currentTarget.querySelector('summary')?.focus();
           }
         }}
       >
-        <summary className="moon-texture-info__summary">{!asset || asset.illustration ? 'Imagined surface' : 'Image credit'}</summary>
+        <summary className="moon-texture-info__summary">{moon.id === 'titan' ? <TitanCredit /> : !asset || asset.illustration ? 'Imagined surface' : 'Image credit'}</summary>
         <div className="moon-texture-info__content">
           {asset?.coverage && <p>{asset.coverage}</p>}
           {!asset ? (
@@ -39,6 +46,9 @@ export function MoonTextureInfo({ moon, compact = false }: MoonTextureInfoProps)
               <p>{asset.provenance.credit}</p>
               {asset.displayNote && <p>{asset.displayNote}</p>}
               <div className="moon-texture-info__links">
+                 {moon.id === 'titan' && (
+                  <a href="https://science.nasa.gov/resource/cassinis-views-of-titan/" target="_blank" rel="noopener noreferrer">Compare NASA views<span className="moon-texture-info__sr-only"> (opens in a new tab)</span></a>
+                )}
                 {asset.provenance.sourceUrl && (
                   <a href={asset.provenance.sourceUrl} target="_blank" rel="noopener noreferrer">Image source<span className="moon-texture-info__sr-only"> (opens in a new tab)</span></a>
                 )}

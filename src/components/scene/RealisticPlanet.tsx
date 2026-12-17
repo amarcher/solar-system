@@ -1,3 +1,4 @@
+import { skyBlend } from '../../features/moonLab/scene';
 import { useRef, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Vector3, type Group } from 'three';
@@ -12,7 +13,9 @@ import { applyFocusSpace } from '../../sceneLayout/focusedSpace';
 import { scaleAUVector } from '../../astronomy/realisticScale';
 
 interface RealisticPlanetProps {
+  stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   planet: Planet;
+  teachingPhases?: boolean;
   moons?: Moon[];
   onClick?: () => void;
   onMoonClick?: (moonId: string) => void;
@@ -25,9 +28,9 @@ interface RealisticPlanetProps {
 /** Minimum recompute interval in ms of simulation time. */
 const RECOMPUTE_THRESHOLD_MS = 1000;
 
-export function RealisticPlanet({ planet, moons = [], onClick, onMoonClick, showLabel = true, showMoons = false, showMoonLabels = true, selectedMoonId }: RealisticPlanetProps) {
+export function RealisticPlanet({ stormGuide, teachingPhases, planet, moons = [], onClick, onMoonClick, showLabel = true, showMoons = false, showMoonLabels = true, selectedMoonId }: RealisticPlanetProps) {
   const groupRef = useRef<Group>(null);
-  const { timeRef, engineReady, rate } = useAstronomy();
+  const { timeRef, engineReady, rate, moonFrame } = useAstronomy();
   const lastComputedTime = useRef(0);
   const cachedPos = useRef(new Vector3());
   const space = useFocusedSpace();
@@ -60,12 +63,28 @@ export function RealisticPlanet({ planet, moons = [], onClick, onMoonClick, show
   useFrame(() => {
     if (!groupRef.current || !engineReady) return;
     const position = applyFocusSpace(space, cachedPos.current, groupRef.current.position);
+    const earth = space.raw.get('earth');
+    if (moonFrame && earth && planet.id !== 'earth') {
+      // Keep each Orrery bearing, compressing the surrounding system radially
+      // around Earth to frame the distant planets beyond the Moon's orbit.
+      const separation = cachedPos.current.distanceTo(earth);
+      const sky = skyBlend(moonFrame.current?.shot ?? 0);
+      const reach = (3.1 + .14 * separation) * (1 + 9 * sky);
+      position.subVectors(cachedPos.current, earth).setLength(reach)
+        .addScaledVector(earth, space.scale).add(space.offset);
+      groupRef.current.scale.setScalar(.15 * (1 + sky));
+    } else {
+      groupRef.current.scale.setScalar(1);
+    }
     setPlanetPosition(planet.id, position.x, position.y, position.z);
   }, -3);
 
   return (
     <group ref={groupRef}>
       <PlanetMesh
+        stormGuide={stormGuide}
+        background={!!moonFrame && !teachingPhases}
+        teachingPhases={teachingPhases}
         planet={planet}
         onClick={onClick}
         showLabel={showLabel}
@@ -79,6 +98,7 @@ export function RealisticPlanet({ planet, moons = [], onClick, onMoonClick, show
       {showMoons && moons.map((moon) => (
         <RealisticMoonOrbit
           key={moon.id}
+          teachingPhases={teachingPhases}
           moon={moon}
           onClick={() => onMoonClick?.(moon.id)}
           showLabel={showMoonLabels}

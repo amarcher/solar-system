@@ -4,7 +4,7 @@ import { planets, getPlanetById } from '../data/planets';
 import { getMoonsByPlanet } from '../data/moons';
 import { planetDisplayExtent } from '../utils/planetExtent';
 import { moonVisualRadius } from '../utils/moonFraming';
-import { orreryMoonOrbitRadius } from '../astronomy/moonSpacing';
+import { exploreMoonOrbitRadius, orreryMoonOrbitRadius } from '../astronomy/moonSpacing';
 import { preload, getHeliocentricPosition } from '../astronomy/AstronomyService';
 import { scaleAUVector } from '../astronomy/realisticScale';
 import { advanceFocusSpace, applyFocusSpace, createFocusSpace, distanceToOrbit, focusedParent, focusLayoutShift, localSystemExtent, MAX_FOCUS_EXPANSION, orbitReference, requiredExpansion } from './focusedSpace';
@@ -45,14 +45,14 @@ describe('focused heliocentric spacing', () => {
       expect(focusLayoutShift(space, space.raw.get('earth')!, new Vector3()).length()).toBeLessThan(1e-12);
     }
   });
-  it('keeps the shared Orrery moon and legacy Explore geometry at their existing local scale', () => {
+  it('keeps the shared Orrery moon and Explore geometry at their existing local scale', () => {
     for (const mode of ['artistic', 'orrery'] as const) for (const planet of planets) {
       const moons = getMoonsByPlanet(planet.id);
       const extent = localSystemExtent(planet, moons, mode);
       expect(extent).toBeGreaterThanOrEqual(planetDisplayExtent(planet));
       const parent = new Group(); parent.position.set(25, -4, 100);
       for (const moon of moons) {
-        const orbit = mode === 'orrery' ? orreryMoonOrbitRadius(moon) : moon.orbitRadius;
+        const orbit = mode === 'orrery' ? orreryMoonOrbitRadius(moon) : exploreMoonOrbitRadius(moon);
         const radius = moonVisualRadius(moon.diameter, moon.id, mode);
         expect(extent).toBeGreaterThanOrEqual(orbit + radius);
         const child = new Group(); child.position.set(orbit, 0, 0); parent.add(child); parent.updateMatrixWorld(true);

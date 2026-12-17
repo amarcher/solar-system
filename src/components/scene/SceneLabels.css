@@ -93,3 +93,56 @@
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.45);
 }
+
+.scene-label--above {
+  transform: translateY(calc(-50% - 2px));
+}
+.scene-label--left { transform: translateX(calc(-50% - 2px)); }
+.scene-label--right { transform: translateX(calc(50% + 2px)); }
+
+.scene-label--leader {
+  min-height: 24px;
+  position: relative;
+}
+.scene-label--leader::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--length);
+  height: 1px;
+  background: currentColor;
+  opacity: .68;
+  transform-origin: 0 50%;
+  transform: rotate(var(--angle)) translateX(var(--gap));
+  pointer-events: none;
+}
+
+/* If even a leader cannot fit, retain keyboard access without placing
+   an invisible pointer target over another planet. */
+.scene-label--hidden:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.scene-label--hidden:focus-visible {
+  background: #0b1019;
+}
+
+.ring-caption {
+  display: block;
+  transform: translateY(-36px);
+  white-space: nowrap;
+  font: 500 13px 'Space Grotesk', sans-serif;
+  color: #ffdc96;
+  background: #080d17e6;
+  border: 1px solid #fed28c52;
+  border-radius: 16px;
+  padding: 5px 11px;
+  pointer-events: none;
+  opacity: 0;
+}
+.app--cinema .ring-caption { display: none; }

@@ -1,3 +1,4 @@
+import { deviceLook } from './useDeviceOrientation';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 /**
@@ -115,5 +116,18 @@ describe('useDeviceOrientation — iOS permission flow simulation', () => {
   it('rejection is catchable', async () => {
     const requestPermission = vi.fn().mockRejectedValue(new Error('User dismissed'));
     await expect(requestPermission()).rejects.toThrow('User dismissed');
+  });
+});
+
+describe('rear camera direction', () => {
+  const north = { alpha: 0, beta: 90, gamma: 0, absolute: true };
+  it('does not present relative motion as magnetic north', () => {
+    expect(deviceLook({ ...north, absolute: false })).toBeNull();
+    expect(deviceLook({ ...north, absolute: false, alpha: null, webkitCompassHeading: 90 })?.heading).toBe(90);
+  });
+  it('projects tilt and roll onto the horizon', () => {
+    expect(deviceLook({ ...north, beta: 120 })?.altitude).toBeCloseTo(30);
+    expect(deviceLook({ ...north, beta: 0, gamma: -90 })?.heading).toBeCloseTo(90);
+    expect(deviceLook({ ...north, alpha: 90 })?.heading).toBeCloseTo(270);
   });
 });

@@ -1,3 +1,4 @@
+import { directions, type Side } from './labelLayout';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
@@ -5,12 +6,15 @@ import type { Group, Mesh, Object3D } from 'three';
 
 const down = new Vector3();
 const center = new Vector3();
+const scale = new Vector3();
 const vertex = new Vector3();
 const normal = new Vector3();
 const view = new Vector3();
 const target = new Vector3();
 
 interface LabelBelowOptions {
+  above?: boolean;
+  side?: Side;
   /** Irregular tumbling mesh whose vertices are measured each frame. */
   irregularMesh?: React.RefObject<Mesh | null>;
   /** Ring lying in the local XZ plane of `plane`, reaching `radius`. */
@@ -18,19 +22,25 @@ interface LabelBelowOptions {
 }
 
 /**
- * Keeps a label group at the bottom of a body's silhouette as seen by the
- * camera, so an <Html> label hangs just under the body at any zoom or angle.
+ * Keeps a label group on the edge of a body's silhouette as seen by the
+ * camera, so an <Html> label sits just outside the body at any zoom or angle.
  * The label group must be a direct child of a group centered on the body.
  */
-export function useLabelBelow(radius: number, { irregularMesh, ring }: LabelBelowOptions = {}) {
+export function useLabelBelow(radius: number, { irregularMesh, ring, above, side }: LabelBelowOptions = {}) {
   const ref = useRef<Group>(null);
   useFrame(({ camera }) => {
     const label = ref.current;
     const parent = label?.parent;
     if (!label || !parent) return;
+    if (side === 'hidden') {
+      label.position.set(0,0,0);
+      return;
+    }
     parent.getWorldPosition(center);
-    down.set(0, -1, 0).applyQuaternion(camera.quaternion);
-    let reach = radius;
+    const [dx, dy] = directions[side ? side : above ? 'above' : 'below'];
+    down.set(dx, -dy, 0).applyQuaternion(camera.quaternion);
+    const magnification = parent.getWorldScale(scale).x;
+    let reach = radius * magnification;
     const body = irregularMesh?.current;
     if (body) {
       // The moon moved earlier this frame; refresh before render would.
@@ -53,7 +63,7 @@ export function useLabelBelow(radius: number, { irregularMesh, ring }: LabelBelo
       // An edge-on ring is a near-invisible hairline, so only an open ring pushes the label down.
       const opening = Math.abs(normal.dot(view.copy(center).sub(camera.position).normalize()));
       const visible = Math.min(1, Math.max(0, (opening - 0.05) / 0.2));
-      reach = Math.max(reach, visible * ring.radius * Math.sqrt(Math.max(0, 1 - along * along)));
+      reach = Math.max(reach, visible * ring.radius * magnification * Math.sqrt(Math.max(0, 1 - along * along)));
     }
     target.copy(center).addScaledVector(down, reach);
     label.position.copy(parent.worldToLocal(target));

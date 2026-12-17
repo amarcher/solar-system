@@ -8,6 +8,23 @@ export function equatorialToCartesian(raDegrees: number, decDegrees: number, rad
   return [radius * Math.cos(dec) * Math.cos(ra), radius * Math.sin(dec), -radius * Math.cos(dec) * Math.sin(ra)];
 }
 
+// IAU J2000 galactic frame: north pole and the galactic longitude of the celestial pole.
+const GAL_POLE_RA = 192.85948 * Math.PI / 180;
+const GAL_POLE_DEC = 27.12825 * Math.PI / 180;
+const GAL_NCP_L = 122.93192 * Math.PI / 180;
+
+/** Galactic longitude/latitude (degrees) to J2000 RA/Dec (degrees, RA in [0, 360)). */
+export function galacticToEquatorial(lDegrees: number, bDegrees: number): [number, number] {
+  const l = lDegrees * Math.PI / 180;
+  const b = bDegrees * Math.PI / 180;
+  const sinDec = Math.sin(b) * Math.sin(GAL_POLE_DEC) + Math.cos(b) * Math.cos(GAL_POLE_DEC) * Math.cos(GAL_NCP_L - l);
+  const dec = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+  const y = Math.cos(b) * Math.sin(GAL_NCP_L - l);
+  const x = Math.sin(b) * Math.cos(GAL_POLE_DEC) - Math.cos(b) * Math.sin(GAL_POLE_DEC) * Math.cos(GAL_NCP_L - l);
+  const ra = ((GAL_POLE_RA + Math.atan2(y, x)) * 180 / Math.PI % 360 + 360) % 360;
+  return [ra, dec * 180 / Math.PI];
+}
+
 /** NASA raster: RA increases left; y is measured down from the image top. */
 export function equatorialToSkyUV(raDegrees: number, decDegrees: number): [number, number] {
   return [((0.5 - raDegrees / 360) % 1 + 1) % 1, 0.5 - decDegrees / 180];

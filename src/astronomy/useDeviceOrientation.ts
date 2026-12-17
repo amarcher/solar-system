@@ -18,7 +18,7 @@ function getDeviceOrientationConstructor(): (typeof DeviceOrientationEvent & Dev
 export interface DeviceOrientationState {
   /** Compass heading in degrees (0=N, 90=E, 180=S, 270=W). null if unavailable. */
   heading: number | null;
-  /** Pitch in degrees (phone beta: 0=flat, 90=upright). null if unavailable. */
+  /** Rear camera altitude in degrees above the horizon. null if unavailable. */
   pitch: number | null;
   /** Whether device orientation is actively being tracked */
   active: boolean;
@@ -26,6 +26,7 @@ export interface DeviceOrientationState {
   supported: boolean;
   /** Whether iOS permission has been denied */
   denied: boolean;
+  unavailable: boolean;
   /** Start tracking (requests iOS permission if needed — must be called from user gesture) */
   start: () => void;
   /** Stop tracking */
@@ -56,18 +57,12 @@ export function useDeviceOrientation(): DeviceOrientationState {
   const [heading, setHeading] = useState<number | null>(null);
   const [pitch, setPitch] = useState<number | null>(null);
 
-  const handleOrientation = useCallback((e: DeviceOrientationEvent) => {
-    if (e.alpha !== null) {
-      // webkitCompassHeading gives true-north heading on iOS
-      // On Android, alpha is degrees from initial heading; we use 360-alpha as approximate compass
-      const compassHeading = (e as DeviceOrientationEventWithCompass).webkitCompassHeading ?? (360 - e.alpha);
-      headingRef.current = compassHeading % 360;
-    }
-
-    if (e.beta !== null) {
-      // beta: 0=flat, 90=upright, >90=tilting backward
-      pitchRef.current = e.beta;
-    }
+  const [unavailable, setUnavailable] = useState(false);
+  const handleOrientation = useCallback((event: DeviceOrientationEvent) => {
+    const look = deviceLook(event);
+    if (!look) return;
+    headingRef.current = look.heading;
+    pitchRef.current = look.altitude;
   }, []);
 
   useEffect(() => {
@@ -79,6 +74,14 @@ export function useDeviceOrientation(): DeviceOrientationState {
     return () => clearInterval(id);
   }, [active]);
 
+  const listen = useCallback(() => {
+    window.addEventListener('deviceorientation', handleOrientation, true);
+    window.addEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
+    setActive(true);
+    setDenied(false);
+    setUnavailable(false);
+  }, [handleOrientation]);
+
   const start = useCallback(() => {
     if (!supported) return;
 
@@ -87,34 +90,59 @@ export function useDeviceOrientation(): DeviceOrientationState {
       orientationConstructor?.requestPermission?.()
         .then((state) => {
           if (state === 'granted') {
-            window.addEventListener('deviceorientation', handleOrientation, true);
-            setActive(true);
-            setDenied(false);
+            listen();
           } else {
             setDenied(true);
           }
         })
         .catch(() => setDenied(true));
     } else {
-      window.addEventListener('deviceorientation', handleOrientation, true);
-      setActive(true);
+      listen();
     }
-  }, [supported, handleOrientation]);
+  }, [supported, listen]);
+
+  const detach = useCallback(() => {
+    window.removeEventListener('deviceorientation', handleOrientation, true);
+    window.removeEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
+  }, [handleOrientation]);
 
   const stop = useCallback(() => {
-    window.removeEventListener('deviceorientation', handleOrientation, true);
+    detach();
     setActive(false);
     headingRef.current = null;
     pitchRef.current = null;
     setHeading(null);
     setPitch(null);
-  }, [handleOrientation]);
+  }, [detach]);
 
+  useEffect(() => detach, [detach]);
   useEffect(() => {
-    return () => {
-      window.removeEventListener('deviceorientation', handleOrientation, true);
-    };
-  }, [handleOrientation]);
+    if (!active) return;
+    const timer = window.setTimeout(() => {
+      if (headingRef.current !== null) return;
+      stop();
+      setUnavailable(true);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [active, stop]);
 
-  return { heading, pitch, active, supported, denied, start, stop, headingRef, pitchRef };
+  return { heading, pitch, active, supported, denied, unavailable, start, stop, headingRef, pitchRef };
+}
+
+// Project the rear camera axis using the W3C orientation rotation matrix.
+// https://www.w3.org/TR/orientation-event/#worked-example
+export function deviceLook(e: Pick<DeviceOrientationEventWithCompass, 'alpha' | 'beta' | 'gamma' | 'absolute' | 'webkitCompassHeading'>) {
+  if (e.beta === null) return null;
+  const rad = Math.PI / 180;
+  const beta = e.beta * rad;
+  const gamma = (e.gamma ?? 0) * rad;
+  const altitude = Math.asin(-Math.cos(beta) * Math.cos(gamma)) / rad;
+  const compass = e.webkitCompassHeading;
+  if (compass !== undefined && Number.isFinite(compass) && compass >= 0) {
+    return { heading: compass % 360, altitude };
+  }
+  // A relative alpha alone cannot tell us which way is north.
+  if (!e.absolute || e.alpha === null) return null;
+  const correction = Math.atan2(-Math.sin(gamma), Math.sin(beta) * Math.cos(gamma)) / rad;
+  return { heading: (correction - e.alpha + 720) % 360, altitude };
 }

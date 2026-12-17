@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { startLaunch } from './launch'
+import { startLaunch, failLaunch, note } from './launch'
 
 // The room view's own entry, loaded by ar.html. Unlike the main site it starts
 // no analytics and shows no ads: it is also the Meta Quest app, where neither is allowed.
@@ -27,4 +27,13 @@ void import('./ArApp.tsx').then(async ({ default: ArApp }) => {
       <ArApp />
     </StrictMode>,
   )
+}).catch(() => {
+  // A stale deployment or interrupted download can strand an early
+  // session without a renderer. Return to the page and offer a retry.
+  note('Could not load the headset scene')
+  failLaunch()
+  const retry = document.createElement('button')
+  retry.textContent = 'Reload Space Explorer'
+  retry.onclick = () => location.reload()
+  document.getElementById('root')!.replaceChildren(retry)
 })
