@@ -76,7 +76,8 @@ function install(vrOnly) {
 }
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+  args: process.env.SOFTWARE_RENDERING ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 });
 try {
   // Optional separate dev-server test. Only conversation transport and the
@@ -2774,7 +2775,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   const requests = [];
   page.on('request', (r) => requests.push(r.url()));
-  page.setDefaultTimeout(11000);
+  page.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 11000);
   await page.addInitScript({ content: runtime + '\n;(' + install.toString() + ')(false)' });
   // Hold an emulated microphone prompt across session exit. Do not touch
   // physical audio or allow a real conversation connection.
@@ -2815,6 +2816,22 @@ try {
       errors.push(response.status() + ' ' + response.url());
   });
   if (process.env.XR_BOOT) {
+    // Wait for an actual controller poll between pose, press and release,
+    // even on a software renderer that draws slowly during startup.
+    const leaveWithController = async () => {
+      const step = async (action) => {
+        const before = await page.evaluate((action) => {
+          if (action === 'aim') aimAt('Leave');
+          else trigger(action);
+          return draws;
+        }, action);
+        await page.waitForFunction(n => !xr.isPresenting || draws >= n + 3, before);
+      };
+      await step('aim');
+      await step(1);
+      await step(0);
+      await page.waitForFunction(() => !xr.isPresenting);
+    };
     // Main's temporary Quest diagnostics (#116) are restricted to installed
     // launches. Keep test logs local and catch any relay from browser visits.
     const relay = [];
@@ -2872,24 +2889,14 @@ try {
       assert.equal(await page.locator('canvas').count(),1);
       assert.match(await log(),/solar system placed in the room/);
       await page.screenshot({path:'/tmp/installed-ready.jpg'});
-      await page.evaluate(()=>aimAt('Leave'));
-      await page.waitForTimeout(220);
-      await page.evaluate(()=>trigger(1));
-      await page.waitForTimeout(130);
-      await page.evaluate(()=>trigger(0));
-      await page.waitForFunction(()=>!xr.isPresenting);
+      await leaveWithController();
       console.log('Installed',await log());
       await page.evaluate(()=>navigator.xr.dispatchEvent(new Event('sessiongranted')));
       await page.waitForTimeout(400);
       assert.equal(await page.evaluate(()=>starts.length),1,'late grant restarted an ended launch');
       await page.goto('/ar?launch=app');
       await page.waitForFunction(()=>window.xr?.isPresenting && panels()['Loading the solar system…'] && panels().Leave && draws>30);
-      await page.evaluate(()=>aimAt('Leave'));
-      await page.waitForTimeout(240);
-      await page.evaluate(()=>trigger(1));
-      await page.waitForTimeout(100);
-      await page.evaluate(()=>trigger(0));
-      await page.waitForFunction(()=>!xr.isPresenting);
+      await leaveWithController();
       assert.doesNotMatch((await log()).split('---')[0],/placed in the room/);
       await page.goto('/ar?log');
       assert.match(await page.locator('pre').innerText(),/session ended/);

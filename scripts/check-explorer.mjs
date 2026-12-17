@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 
 const outDir = await mkdtemp(join(tmpdir(), 'explorer-build-'));
-const config = { envFile: false, build: { outDir }, logLevel: 'warn' };
+const config = { envFile: false, build: { outDir, emptyOutDir: true }, logLevel: 'warn' };
 let server;
 try {
   await build(config);
@@ -40,6 +40,7 @@ try {
 
   // These tests share the graphics device. Run sequentially so a shader
   // compile in one browser cannot starve a controller event in another.
+  const failures = [];
   for (const name of ['overview', 'earth-site', 'headset']) {
     console.log('Checking', name, 'on', origin);
     const env = { ...process.env, BASE_URL: origin };
@@ -52,8 +53,9 @@ try {
       stdio: 'inherit',
     });
     const [code, signal] = await once(child, 'exit');
-    if (code !== 0) throw Error(name + ' failed (' + (signal || code) + ')');
+    if (code !== 0) failures.push(name + ' failed (' + (signal || code) + ')');
   }
+  assert.equal(failures.length, 0, failures.join(', '));
 } finally {
   await server?.close();
   await rm(outDir, { recursive: true, force: true });

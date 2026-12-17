@@ -4,7 +4,11 @@ import { chromium } from 'playwright-core';
 const base = new URL(process.env.BASE_URL || 'http://localhost:4318');
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+  args: process.env.SOFTWARE_RENDERING
+    ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : process.platform === 'darwin'
+      ? ['--use-angle=metal']
+      : ['--enable-unsafe-swiftshader'],
 });
 try {
   for (const touch of [true, false]) {
@@ -14,7 +18,9 @@ try {
       isMobile: touch,
       reducedMotion: touch ? 'reduce' : 'no-preference',
     });
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 30000 : 8000);
+    if (process.env.SOFTWARE_RENDERING)
+      await page.addInitScript(() => localStorage.setItem('graphics-quality', 'smooth'));
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', (r) =>
@@ -25,8 +31,9 @@ try {
       if (touch) await target.tap();
       else await target.click();
     };
-    const idle = () =>
-      page.waitForFunction(
+    const idle = async () => {
+      await page.locator('.overview[data-idle]').waitFor({ state: 'attached' });
+      await page.waitForFunction(
         () =>
           document.querySelector('.overview[data-idle]') &&
           [
@@ -35,6 +42,7 @@ try {
             (el) => getComputedStyle(el).opacity === '0' && getComputedStyle(el).pointerEvents === 'none',
           ),
       );
+    };
     const awake = () => page.waitForFunction(() => document.querySelector('.overview:not([data-idle])'));
     const sky = () => (touch ? page.touchscreen.tap(80, 100) : page.mouse.click(80, 100));
     await page.goto(base.href);

@@ -23,3 +23,5 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run test:explorer
+        env:
+          SOFTWARE_RENDERING: '1'

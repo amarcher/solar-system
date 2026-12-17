@@ -6,7 +6,11 @@ import { chromium } from 'playwright-core';
 const baseURL = process.env.BASE_URL || 'http://localhost:4318';
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+  args: process.env.SOFTWARE_RENDERING
+    ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : process.platform === 'darwin'
+      ? ['--use-angle=metal']
+      : ['--enable-unsafe-swiftshader'],
 });
 try {
   for (const [width, height] of [
@@ -22,7 +26,9 @@ try {
       isMobile: touch,
       reducedMotion: touch ? 'reduce' : 'no-preference',
     });
-    page.setDefaultTimeout(6500);
+    page.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 30000 : 6500);
+    if (process.env.SOFTWARE_RENDERING)
+      await page.addInitScript(() => localStorage.setItem('graphics-quality', 'smooth'));
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -68,6 +74,7 @@ try {
       await page.goto('/planets/earth?shot=day', { waitUntil: 'networkidle' });
       const scene = button('Explore scenes at Earth');
       await scene.waitFor();
+      await page.waitForFunction(() => !!window.globe);
       await page.waitForTimeout(touch ? 400 : 2900);
       const x = Math.round(width * 0.55),
         y = Math.round(height * 0.43);
@@ -75,7 +82,7 @@ try {
       else await page.mouse.click(x, y, { delay: 130 });
       const sky = button(/^Sky here/);
       await sky.waitFor();
-      await page.waitForTimeout(330);
+      await page.waitForFunction((touch) => window.pin && (touch || window.shift > 0.04), touch);
       await shot('pin');
       const { pin, shift } = await page.evaluate(() => ({ pin: window.pin, shift: window.shift }));
       if (!touch) assert.ok(shift > 0.04, 'expected a rotating globe');
@@ -106,7 +113,7 @@ try {
       if (touch) {
         await press(button('Explore scenes at ' + name));
         const menu = page.locator('.world-scenes[open]');
-        assert.ok(await menu.evaluate(d => d.scrollWidth <= d.clientWidth), 'return icon overflow');
+        assert.ok(await menu.evaluate((d) => d.scrollWidth <= d.clientWidth), 'return icon overflow');
         await press(button('Return to my sky'));
       } else await press(button('Go back'));
       await site.waitFor();
