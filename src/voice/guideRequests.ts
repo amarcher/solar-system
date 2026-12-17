@@ -24,6 +24,12 @@ function globeCommand(message: string) {
     .replace(/^please /, '').replace(/ please$/, '');
 }
 
+export function returnSkyRequest(message: string) {
+  const command = globeCommand(message);
+  return /^(?:take|fly|bring) (?:me|us) (?:back )?home$/.test(command) ||
+    /^(?:(?:take|fly|bring) (?:me|us) back|go back|fly back|back|return) to (?:my|our|the|earth's) (?:local |night )?(?:sky|observing site|launch site)$/.test(command);
+}
+
 export function skyRequest(message: string) {
   const lens = lensCommand(message);
   if (lens) return { kind: 'lens', lens } as const;

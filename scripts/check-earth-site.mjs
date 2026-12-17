@@ -103,7 +103,12 @@ try {
       await press(fly);
       await page.waitForURL('**/planets/' + name.toLowerCase());
       await page.waitForTimeout(touch ? 150 : 2150);
-      await press(button('Go back'));
+      if (touch) {
+        await press(button('Explore scenes at ' + name));
+        const menu = page.locator('.world-scenes[open]');
+        assert.ok(await menu.evaluate(d => d.scrollWidth <= d.clientWidth), 'return icon overflow');
+        await press(button('Return to my sky'));
+      } else await press(button('Go back'));
       await site.waitFor();
       await press(site);
       await press(button('Back to globe'));

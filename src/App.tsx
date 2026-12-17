@@ -46,6 +46,7 @@ import { useAstronomy } from './astronomy/useAstronomy';
 import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
+import { returnSkyRequest } from './voice/guideRequests';
 import { guideSky, lightReading } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
 import { isSatellite, skyDirection } from './astronomy/telescope';
@@ -101,7 +102,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
   const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef } = useAstronomy();
-  const { launch, returnToSky, trip, visitSite } = useSkyTrip(nav, target => {
+  const { launch, returnToSky, returnToObserver, trip, visitSite } = useSkyTrip(nav, target => {
     if (target.level === 'planet') goToPlanet(target.planetId);
     if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
     if (target.level === 'sun') goToSun();
@@ -708,7 +709,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
               setSkyLook(previous => ({ lens, key: (previous?.key ?? 0) + 1 }));
             },
             shadow: shadow.command, find: findInSky, launch: launchFromSky, dusk: jumpToDusk, clear: () => setSkyTarget(null),
-          }) : undefined,
+          }) : returnToObserver && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !tides.state && !quasiOpen
+            ? message => {
+                if (!returnSkyRequest(message) || !returnToObserver()) return;
+                sceneChoices.current?.close();
+                return 'Returning to the original observing site on Earth at the current simulation time. Do not call another navigation tool.';
+              } : undefined,
       pointOrbit: !opal.brief && canExplore && !cinemaMode && !wideOrbit && !expedition && !news.reader && !news.atlas &&
         !dragonfly.brief && (nav.level === 'planet' || (nav.level === 'system' && !(mode === 'orrery' && showRubin)))
         ? (message, session) => sceneChoices.current?.open || gallery.current?.open ? undefined : orbitGuide.current?.(message, session, inquireWorld) : undefined,
@@ -810,7 +816,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    <WorldScenes returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'

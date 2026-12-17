@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cloudRequest, createTurnGuard, earthRequest, guideRequest, keepView, nearbyRequest, titanRequest } from './guideRequests';
+import { returnSkyRequest, cloudRequest, createTurnGuard, earthRequest, guideRequest, keepView, nearbyRequest, titanRequest } from './guideRequests';
 it.each([
   ['Show me the eclipse from the Moon', 'eclipse'],
   ['Can we watch a lunar eclipse from Tycho crater?', 'eclipse'],
@@ -241,4 +241,11 @@ it('only interprets a direct marked-sky command on focused Earth',()=>{
   const turn=createTurnGuard();
   turn.begin('earth-site');
   expect(turn.duplicate('switch_view_mode')).toBe(true);
+});
+
+it('returns to the observing site only on a deliberate request', () => {
+  for (const phrase of ['Take me home', 'Stella, can we go back to our sky?', 'Return to my observing site'])
+    expect(returnSkyRequest(phrase)).toBe(true);
+  for (const phrase of ['Go back', 'How do I get back to my sky?', 'Do not take me home', 'Fly to Earth'])
+    expect(returnSkyRequest(phrase)).toBe(false);
 });

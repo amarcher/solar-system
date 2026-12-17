@@ -273,3 +273,7 @@
     max-width: clamp(318px, 36vw, 360px);
   }
 }
+.world-scenes header:has(.world-scenes__return) {
+  flex-wrap: wrap;
+  gap: 2px;
+}

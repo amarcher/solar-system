@@ -46,7 +46,16 @@ export function useNavigation(companionView: 'earth' | 'sun' | null = null) {
       const replace = isFirstSync.current || (fromCompanion && nav.level === 'system');
       const state = companionView ? { companionView } : {};
       if (replace) window.history.replaceState(state, '', targetPath);
-      else window.history.pushState(state, '', targetPath);
+      else {
+        // Count only consecutive world visits. Overlays manage their own history.
+        const previous = history.state;
+        const route = previous?.skyRoute;
+        const onward = route?.path === currentPath && !previous.fromExplorer && !previous.fromGallery &&
+          !previous.fromMoonPicker && (nav.level === 'planet' || nav.level === 'moon' || nav.level === 'sun');
+        window.history.pushState(onward
+          ? { skyRoute: { ...route, path: targetPath, steps: route.steps + 1 } }
+          : state, '', targetPath);
+      }
     }
     if (nav.level === 'planet' && nav.planetId === 'earth' && nav.earthView) {
       const url = new URL(window.location.href);

@@ -1,5 +1,5 @@
 import type { ObserverLocation } from '../astronomy/types';
-import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import type { NavigationState } from '../types/celestialBody';
 import { navToPath, pathToNav } from '../utils/routes';
@@ -23,6 +23,10 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
     setSite(site);
   }
 
+  // Never walk an old history chain after the observer table is lost on reload.
+  const [session] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]);
+  const [away, setAway] = useState(false);
+  if (away && (nav.level === 'system' || nav.level === 'mission')) setAway(false);
   const trip: SkyTrip = useRef(null);
   const pending = useRef<string | null>(null);
   const launch = (target: NavigationState) => {
@@ -33,6 +37,7 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
     if (!visitingSite) delete origin.skySite;
     history.replaceState(origin, '');
     pending.current = path;
+    setAway(true);
     trip.current = target.level === 'planet' ? { id: target.planetId } : null;
     // Carry the sky clock through launch, including its speed. A normal
     // mode switch would restore the earlier fast-forward Orrery.
@@ -48,16 +53,20 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
       pendingSite.current = null;
     }
     if (pending.current && pending.current === location.pathname) {
-      history.replaceState({ ...history.state, fromLocalSky: pending.current }, '');
+      history.replaceState({
+        ...history.state, fromLocalSky: pending.current,
+        skyRoute: { session, path: pending.current, steps: 1 },
+      }, '');
       pending.current = null;
     }
     if (mode !== 'sky' && !(mode === 'orrery' && history.state?.fromLocalSky === location.pathname))
       setSite(null);
-  }, [nav, mode, setSite]);
+  }, [nav, mode, setSite, session]);
 
   // Navigation and the observer can both change during popstate. Keep
   // this listener attached until every handler has seen the same entry.
   const restore = useEffectEvent((event: PopStateEvent) => {
+    setAway(event.state?.skyRoute?.session === session);
     const destination = event.state?.fromLocalSky ? pathToNav(location.pathname) : null;
     trip.current = destination?.level === 'planet' ? { id: destination.planetId } : null;
     const site = sites.current.get(event.state?.skySite);
@@ -81,5 +90,17 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
     return true;
   }, [mode, visitingSite]);
 
-  return { launch, returnToSky, trip, visitSite };
+  function returnToObserver() {
+    const state = history.state;
+    const route = state?.skyRoute;
+    if (route?.session !== session || route.path !== location.pathname || state.fromExplorer ||
+        state.fromGallery || state.fromMoonPicker || !Number.isSafeInteger(route.steps) ||
+        route.steps < 1 || route.steps >= history.length) return false;
+    if (route.steps === 1) return returnToSky();
+    history.go(-route.steps);
+    return true;
+  }
+
+  return { launch, returnToSky, trip, visitSite,
+    returnToObserver: mode === 'orrery' && away ? returnToObserver : undefined };
 }

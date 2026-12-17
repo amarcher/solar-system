@@ -18,6 +18,7 @@ export function WorldScenes({
   news,
   open,
   site, tap, clearSite, localSky,
+  returnToObserver,
   terrain,
   clouds,
   earthView,
@@ -40,6 +41,7 @@ export function WorldScenes({
   tap: {x: number; y: number} | null;
   clearSite: () => void;
   localSky: () => void;
+  returnToObserver?: () => void;
   terrain: () => void;
   clouds: () => void;
   earthView: (side: 'day' | 'night') => void;
@@ -54,7 +56,7 @@ export function WorldScenes({
 }) {
   const preview = useScenePreview(dialog, choice);
   const choices = nearby[world.id] ?? [];
-  const hasChoices = choices.length > 0 || !!compare;
+  const hasChoices = choices.length > 0 || !!compare || !!returnToObserver;
   function choose(action: () => void) {
     dialog.current?.close();
     action();
@@ -163,6 +165,16 @@ export function WorldScenes({
             >
               <NewsIcon />
             </button>
+            {returnToObserver && (
+              <button type="button" className="world-scenes__return" aria-label="Return to my sky" title="Return to my sky"
+                onClick={() => choose(returnToObserver)}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffdc96"
+                  strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M8 3 3 8l5 5M3 8h9q9 0 9 8M2 21q10-5 20 0"/>
+                  <path d="m13 11 1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="currentColor" stroke="none"/>
+                </svg>
+              </button>
+            )}
             <button aria-label="Close scenes" type="button" onClick={() => dialog.current?.close()}>
               ×
             </button>
