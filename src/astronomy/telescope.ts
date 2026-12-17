@@ -49,11 +49,32 @@ export function lunarFrame(date: Date, observer: ObserverLocation, apparent: Vec
   const orientation = new Quaternion()
     .setFromRotationMatrix(basis)
     .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), ((pole.spin % 360) * Math.PI) / 180));
-  const sunlight = horizontal(A.GeoVector(A.Body.Sun, date, true))
-    .sub(horizontal(A.GeoMoon(date)))
-    .applyQuaternion(bend)
-    .normalize();
-  return { orientation, sunlight, radius: 1737.4 / (eq.dist * A.KM_PER_AU) };
+  const solar = horizontal(A.GeoVector(A.Body.Sun, date, true)).applyQuaternion(bend);
+  const moon = horizontal(A.GeoMoon(date)).applyQuaternion(bend);
+  const sunlight = solar.clone().sub(moon).normalize();
+  const shadow = earthCone(solar, moon, A.KM_PER_AU, orientation);
+  return { orientation, sunlight, shadow, radius: 1737.4 / (eq.dist * A.KM_PER_AU) };
+}
+
+// Astronomy Engine's EarthShadow convention, including the effective
+// 88 km atmosphere. Keep all distances in lunar radii for the shader.
+// Compute perpendicular displacement before scaling to avoid subtracting
+// two large coordinates in fragment precision.
+function earthCone(solar: Vector3, moon: Vector3, kmPerAu: number, orientation: Quaternion) {
+  const u = -moon.dot(solar) / solar.lengthSq();
+  if (u <= 0) return null;
+  const earth = 6371 + 88;
+  const inner = (earth - u * (sun.diameter / 2 - earth)) / 1737.4;
+  const outer = (earth + u * (sun.diameter / 2 + earth)) / 1737.4;
+  const offset = moon.addScaledVector(solar, u).multiplyScalar(kmPerAu / 1737.4);
+  if (offset.length() > outer + 1) return null;
+  const inverse = orientation.clone().invert();
+  return {
+    offset: offset.applyQuaternion(inverse),
+    axis: solar.normalize().applyQuaternion(inverse),
+    inner,
+    outer,
+  };
 }
 
 export function discRadius(id: 'sun' | 'moon', date: Date, observer: ObserverLocation) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Color, Vector3, type MeshStandardMaterial } from 'three';
+import { Color, Vector2, Vector3, type MeshStandardMaterial } from 'three';
 import type { Group, Scene } from 'three';
 import { Html } from '@react-three/drei';
 import type { NavigationState, Planet } from '../../types/celestialBody';
@@ -89,6 +89,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
   const bodyRefs = useRef<Map<string, Group>>(new Map());
   const sunRef = useRef<Group>(null);
   const sunlight = useRef<import("three").DirectionalLight>(null);
+  const eclipse = useRef<ReturnType<typeof lunarFrame>['shadow']>(null);
   const moonRef = useRef<Group>(null);
   const jovianMoons = useRef<Group>(null);
 
@@ -141,6 +142,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
           const [x, y, z] = horizonToCartesian(elevation, hor.azimuth, SKY_RADIUS * 0.93);
           moonRef.current.position.set(x, y, z);
           const frame = lunarFrame(date, observer, moonRef.current.position);
+          eclipse.current = frame.shadow;
           moonRef.current.quaternion.copy(frame.orientation);
           moonRef.current.userData.angularRadius = frame.radius;
           sunlight.current?.position.copy(frame.sunlight);
@@ -285,7 +287,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
       {/* The Moon */}
       <group ref={moonRef} name="Sky Moon">
         <group onClick={moonFrame ? undefined : e => { e.stopPropagation(); onMoonClick?.('earth', 'moon'); }}>
-          <LocalMoon sky={skyColor} radius={moonFrame ? 6 : magToSize('moon')} />
+          <LocalMoon eclipse={eclipse} sky={skyColor} radius={moonFrame ? 6 : magToSize('moon')} />
         </group>
         {showLabels && aboveHorizon.has('moon') && marker('moon','the Moon',()=>onMoonClick?.('earth','moon'))}
       </group>
@@ -323,15 +325,61 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
 }
 
 // Same apparent direction and sunlight as Sky, enlarged to read the phase.
-function LocalMoon({ sky, radius }: { sky: React.RefObject<Color>; radius: number }) {
+function LocalMoon({ sky, radius, eclipse }: {
+  sky: React.RefObject<Color>;
+  radius: number;
+  eclipse: React.RefObject<ReturnType<typeof lunarFrame>['shadow']>;
+}) {
+  const cone = useRef({
+    offset: {value: new Vector3()},
+    axis: {value: new Vector3()},
+    radii: {value: new Vector2()},
+  });
+  const compile: MeshStandardMaterial['onBeforeCompile'] = shader => {
+    shader.uniforms.earthOffset = cone.current.offset;
+    shader.uniforms.earthAxis = cone.current.axis;
+    shader.uniforms.earthRadii = cone.current.radii;
+    shader.vertexShader = 'varying vec3 lunarPoint;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n lunarPoint = normal;');
+    shader.fragmentShader = `
+      varying vec3 lunarPoint;
+      uniform vec3 earthOffset, earthAxis;
+      uniform vec2 earthRadii;
+    ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      if (earthRadii.y > 0.) {
+        vec3 p = normalize(lunarPoint);
+        float r = length(earthOffset + p - earthAxis * dot(earthAxis,p));
+        // Approximate the visible fraction of the solar disc across
+        // the penumbra. Refracted light is warmer deep in the umbra.
+        float direct = smoothstep(earthRadii.x,earthRadii.y,r);
+        float edge = smoothstep(earthRadii.x-1.65, earthRadii.x+.18, r);
+        vec3 scattered = mix(vec3(.13,.023,.006),vec3(.43,.093,.026),edge*edge);
+        // The direct renderer applies ACES to the material. Compensate
+        // for its dark toe when the composer is disabled.
+        #ifdef TONE_MAPPING
+          scattered *= vec3(1.7,2.1,2.1);
+        #endif
+        scattered *= 1.-smoothstep(0.,.33,direct);
+        vec3 light = mix(scattered,vec3(1.),direct);
+        outgoingLight = (outgoingLight-totalEmissiveRadiance)*light + totalEmissiveRadiance;
+      }
+      #include <opaque_fragment>
+    `);
+  };
   const texture = usePlanetTexture('moon');
   const surface = useRef<MeshStandardMaterial>(null);
   useFrame(() => {
+    const shadow = eclipse.current;
+    if (shadow) {
+      cone.current.offset.value.copy(shadow.offset);
+      cone.current.axis.value.copy(shadow.axis);
+      cone.current.radii.value.set(shadow.inner, shadow.outer);
+    } else cone.current.radii.value.set(0,0);
     // Scattered daylight also lies in front of the unlit hemisphere.
     if (surface.current) surface.current.emissive.copy(sky.current);
   });
   return <mesh>
     <sphereGeometry args={[radius, 128, 80]} />
-    <meshStandardMaterial key={texture?.uuid} ref={surface} map={texture} roughness={1} />
+    <meshStandardMaterial onBeforeCompile={compile} key={texture?.uuid} ref={surface} map={texture} roughness={1} />
   </mesh>;
 }

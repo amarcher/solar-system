@@ -161,7 +161,11 @@ export function TerrestrialRig({
       );
     }
     const controls = controlsRef.current;
-    if (look.shadow && controls) {
+    if (look.shadow && look.id === 'moon' && controls && 'fov' in controls.camera) {
+      const camera = controls.camera;
+      const radius = discRadius('moon',new Date(timeRef.current),observer);
+      controls.zoomTo(.76*Math.min(1,camera.aspect)*Math.tan(camera.fov*Math.PI/360)/radius,false);
+    } else if (look.shadow && controls) {
       const A = AstronomyService.loadedEngine();
       const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
       const { dist } = A.Equator(A.Body.Jupiter, new Date(timeRef.current), site, false, true);
@@ -243,7 +247,7 @@ export function TerrestrialRig({
     <CameraControls
       ref={controlsRef}
       minZoom={1}
-      maxZoom={look && 'shadow' in look && look.shadow ? 3400 : 144}
+      maxZoom={look && 'shadow' in look && look.shadow && look.id === 'jupiter' ? 3400 : 144}
       minDistance={0.01}
       maxDistance={0.01}
       dragToOffset={false}

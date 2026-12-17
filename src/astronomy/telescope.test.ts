@@ -98,3 +98,23 @@ it.each([
     expect(Math.abs(50 * (1 + earth.dot(light)) - phase)).toBeLessThan(0.05);
   },
 );
+
+// NASA March 14 2025 milestones in UTC, rounded to minutes.
+// https://science.nasa.gov/solar-system/skywatching/what-you-need-to-know-about-the-march-2025-total-lunar-eclipse/
+it('moves the Earth cone across the Moon and fully clears the disc afterward', () => {
+  const site = { latitude: 40.73, longitude: -73.95, elevation: 0 };
+  function at(clock: string) {
+    const date = new Date('2025-03-14T' + clock + ':00Z');
+    const hor = getHorizontalPosition('moon', date, site);
+    return lunarFrame(date, site, direction(hor.altitude, hor.azimuth)).shadow;
+  }
+  expect(at('03:50')).toBeNull();
+  const before = at('05:30')!,
+    peak = at('06:59')!,
+    after = at('08:30')!;
+  for (const edge of [before, after]) expect(Math.abs(edge.offset.length() - edge.inner)).toBeLessThan(1);
+  expect(peak.offset.length() + 1).toBeLessThan(peak.inner);
+  expect(before.offset.dot(after.offset)).toBeLessThan(0);
+  expect(at('10:10')).toBeNull();
+  expect(at('23:00')).toBeNull();
+});

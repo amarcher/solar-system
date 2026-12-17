@@ -19,11 +19,11 @@ export function EarthCredit() {
       </a>
       ). Black Marble guides the glow of populated areas when available. Individual lights and hills are
       artistic impressions. The Moon’s apparent size and orientation use the observing site and time. Its
-      surface map includes fixed shading. Sky’s telescope illustrates Jupiter and Saturn with fixed cloud
-      maps, enhanced moon dots and enlarged Saturn rings. Modeled moon shadows and replay times are
-      approximate. The simulation calculates the tilt of Saturn’s rings and the positions of Jupiter’s four
-      largest moons. Flights from Sky use an artist’s view of the horizon from your site, with compressed
-      distances and time.
+      surface map includes fixed shading. Earth’s shadow during lunar eclipses is modeled, with illustrative
+      copper tones. Sky’s telescope illustrates Jupiter and Saturn with fixed cloud maps, enhanced moon dots
+      and enlarged Saturn rings. Modeled moon shadows and replay times are approximate. The simulation
+      calculates the tilt of Saturn’s rings and the positions of Jupiter’s four largest moons. Flights from
+      Sky use an artist’s view of the horizon from your site, with compressed distances and time.
     </>
   );
 }

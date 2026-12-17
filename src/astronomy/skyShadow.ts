@@ -64,3 +64,25 @@ export function nextIoShadow(start: Date, observer: ObserverLocation) {
   }
   return null;
 }
+
+// Find a full passage through the umbra with the Moon clear of the
+// skyline throughout. Screening the endpoints alone fails near the poles.
+export function nextLunarPass(start: Date, observer: ObserverLocation) {
+  const A = loadedEngine();
+  let event = A.SearchLunarEclipse(start);
+  const limit = +start + 12 * 365.25 * 86400000;
+  while (+event.peak.date < limit) {
+    if (event.kind === A.EclipseKind.Total) {
+      const center = event.peak.date;
+      const half = Math.round((event.sd_partial + 10) * minute);
+      let visible = +center - half >= +start;
+      for (let i = -8; visible && i <= 8; i++) {
+        const date = new Date(+center + (half * i) / 8);
+        visible = getHorizontalPosition('moon', date, observer).altitude > 6;
+      }
+      if (visible) return { center, half };
+    }
+    event = A.NextLunarEclipse(event.peak);
+  }
+  return null;
+}

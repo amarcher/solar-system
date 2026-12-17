@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
 import { preload, getHorizontalPosition } from './AstronomyService';
-import { halfPass, ioShadowDistance, nextIoShadow } from './skyShadow';
+import { halfPass, ioShadowDistance, nextIoShadow, nextLunarPass } from './skyShadow';
 import { DEFAULT_OBSERVER as site } from './types';
 import { skyRequest } from '../voice/guideRequests';
 
@@ -26,4 +26,18 @@ it('respects factual questions, negations and a specific request for Europa’s 
   expect(skyRequest('Restore my sky')).toEqual({ kind: 'restore' });
   for (const m of ["Do not show me Io's shadow", 'What is Io’s shadow?', 'Show me Io’s shadow from Europa'])
     expect(skyRequest(m)).toBeUndefined();
+});
+
+it('offers a full lunar passage at the selected site, skipping events that set too early', () => {
+  const start = new Date('2025-03-14T02:00Z');
+  const ny = nextLunarPass(start, { latitude: 40.73, longitude: -73.95, elevation: 0 })!;
+  expect(ny.center.toISOString()).toContain('2025-03-14T06:58');
+  expect(nextLunarPass(start, site)?.center.toISOString()).toContain('2029-12-20');
+  expect(skyRequest('Show me a lunar eclipse from Earth')).toEqual({ kind: 'lunar' });
+  for (const phrase of [
+    'What is a lunar eclipse?',
+    'Show me the eclipse from Tycho',
+    'Do not show a lunar eclipse',
+  ])
+    expect(skyRequest(phrase)).toBeUndefined();
 });

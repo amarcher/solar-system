@@ -87,7 +87,8 @@ export function guideSky(
   const request = skyRequest(message);
   if (!request) return;
   if (!isReady()) return 'Sky positions are loading. Stay here and try again shortly.';
-  if (request.kind === 'shadow' || request.kind === 'restore') return actions.shadow(request.kind).message;
+  if (request.kind === 'shadow' || request.kind === 'lunar' || request.kind === 'restore')
+    return actions.shadow(request.kind).message;
   if (request.kind === 'lens') {
     actions.lens(request.lens);
     if (request.lens === 'telescope' && selected === 'moon') {

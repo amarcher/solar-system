@@ -100,7 +100,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
+  if (process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
     await p.clock.setFixedTime(new Date(process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
@@ -120,6 +120,18 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if(process.env.SKY_ECLIPSE){
+      await check('Show me a lunar eclipse',/total lunar eclipse.*2029-12-20/);
+      await button('Fly to Moon in the Orrery').waitFor();
+      const duplicate=await p.evaluate(()=>session.clientTools.explore_scene({scene:'eclipse'}));
+      assert.match(duplicate,/already handled/);
+      await check('Restore my sky',/Restored the previous Sky time/);
+      await button('Time controls').click();
+      assert.match(await p.locator('.time-controls__display').innerText(),/13:00 UTC/);
+      assert.deepEqual(errors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     if(process.env.SKY_LUNA){
       await check('Find the Moon',/Aiming the simulated sky/);
       await button('Fly to Moon in the Orrery').waitFor();

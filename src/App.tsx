@@ -311,15 +311,15 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSkyLook((previous) => ({ id: body.id, azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
   }, [deviceOrientation]);
 
-  const shadow = useSkyShadow(date => {
+  const shadow = useSkyShadow((date,target) => {
     if (deviceOrientation.active) deviceOrientation.stop();
     setMoonJump(null);
-    setSkyTarget(date ? 'jupiter' : null);
-    const position = getHorizontalPosition('jupiter',date ?? new Date(timeRef.current),observer);
+    setSkyTarget(date ? target : null);
+    const position = getHorizontalPosition(target,date ?? new Date(timeRef.current),observer);
     setSkyLook(previous => ({
       ...position,
       altitude:Math.max(0,position.altitude),
-      id:date?'jupiter':undefined,
+      id:date?target:undefined,
       shadow:!!date,
       horizon:!date,
       immediate:true,

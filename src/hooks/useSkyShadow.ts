@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
-import { halfPass, nextIoShadow, shadowRate } from '../astronomy/skyShadow';
+import { halfPass, nextIoShadow, nextLunarPass, shadowRate } from '../astronomy/skyShadow';
 import type { ObserverLocation } from '../astronomy/types';
 import { useReducedMotion } from './useReducedMotion';
 
 type Pass = {
   center: Date;
+  half: number;
+  kind: 'shadow' | 'lunar';
   site: ObserverLocation;
   restore: () => void;
   revision: number;
   playing: boolean;
 };
-export type ShadowCommand = 'shadow' | 'restore';
+export type ShadowCommand = 'shadow' | 'lunar' | 'restore';
 export type ShadowResult = { ok: boolean; message: string };
 
-export function useSkyShadow(aim: (date: Date | null) => void) {
+export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter') => void) {
   const { mode, timeRef, observer, rate, dateRevision, engineReady, saveClock, setDate, setRate } =
     useAstronomy();
   const reduced = useReducedMotion();
@@ -22,7 +24,7 @@ export function useSkyShadow(aim: (date: Date | null) => void) {
 
   useEffect(() => {
     if (!pass) return;
-    const end = +pass.center + halfPass;
+    const end = +pass.center + pass.half;
     let frame: number;
     const tick = () => {
       // Changes to the site or clock take precedence over the replay.
@@ -50,18 +52,27 @@ export function useSkyShadow(aim: (date: Date | null) => void) {
 
   function command(action: ShadowCommand): ShadowResult {
     if (action === 'restore') {
-      if (!pass) return { ok: false, message: 'No Io shadow replay to leave.' };
+      if (!pass) return { ok: false, message: 'No shadow replay to leave.' };
       pass.restore();
       setPass(null);
-      aim(null);
+      aim(null, pass.kind === 'lunar' ? 'moon' : 'jupiter');
       return { ok: true, message: 'Restored the previous Sky time and speed.' };
     }
     if (!engineReady) return { ok: false, message: 'Sky positions are loading.' };
-    const center = pass?.center ?? nextIoShadow(new Date(timeRef.current), observer);
+    const now = new Date(timeRef.current);
+    const replay = action === pass?.kind ? pass : null;
+    const lunar = action === 'lunar';
+    const event = replay ?? (lunar ? nextLunarPass(now, observer) : null);
+    if (lunar && !event)
+      return { ok: false, message: 'No full lunar eclipse passage high enough here in the next 12 years.' };
+    const center = event?.center ?? nextIoShadow(now, observer);
+    const half = event?.half ?? halfPass;
     if (!center) return { ok: false, message: 'No clear Io shadow pass found here in the next 30 days.' };
-    const start = reduced ? center : new Date(+center - halfPass);
+    const start = reduced ? center : new Date(+center - half);
     setPass({
       center,
+      half,
+      kind: action,
       site: observer,
       restore: pass?.restore ?? saveClock(),
       revision: dateRevision + 1,
@@ -69,7 +80,16 @@ export function useSkyShadow(aim: (date: Date | null) => void) {
     });
     setDate(start);
     setRate(reduced ? 0 : shadowRate);
-    aim(start);
+    aim(start, lunar ? 'moon' : 'jupiter');
+    if (lunar)
+      return {
+        ok: true,
+        message:
+          (reduced ? 'Paused at' : 'Playing at 600× through') +
+          ' a total lunar eclipse as seen from the selected Earth site. Peak near ' +
+          center.toISOString() +
+          '. Earth blocks direct sunlight. The copper color illustrates sunlight bent through the atmosphere. Actual brightness varies. Stay in Sky. Offer “restore my sky”.',
+      };
     return {
       ok: true,
       message:
@@ -79,5 +99,5 @@ export function useSkyShadow(aim: (date: Date | null) => void) {
         '. Earth telescope view. The small dark spot on Jupiter is the modeled shadow. Io itself can be elsewhere in the field. Timings and shading are approximate. Offer “restore my sky”.',
     };
   }
-  return { active: !!pass, command };
+  return { active: !!pass, kind: pass?.kind, command };
 }

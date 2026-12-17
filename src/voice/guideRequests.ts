@@ -34,6 +34,7 @@ export function skyRequest(message: string) {
   const lens = lensCommand(message);
   if (lens) return { kind: 'lens', lens } as const;
   const command = globeCommand(message);
+  if (/^(?:show(?: me| us)?|watch|play|replay|find) (?:the |a |next )*(?:total lunar eclipse|lunar eclipse|blood moon)(?: from (?:here|earth))?$/.test(command)) return {kind:'lunar'} as const;
   if (/^(?:show(?: me| us)?|watch|play|replay|find) (?:the |an |a |next )*(?:io's shadow|io shadow transit|shadow of io)(?: (?:on|cross|crossing) jupiter)?$/.test(command)) return {kind:'shadow'} as const;
   if (/^(?:restore (?:my|the previous) (?:sky|time)|leave the shadow replay)$/.test(command)) return {kind:'restore'} as const;
   if (/^(?:jump|skip|go|fast forward) to (?:dusk|nightfall|dark)$/.test(command)) return { kind: 'dusk' } as const;

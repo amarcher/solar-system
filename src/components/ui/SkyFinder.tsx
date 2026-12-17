@@ -146,13 +146,13 @@ export function SkyFinder({
       {down.length > 0 && (
         <p className="sky-finder__below">Below the horizon: {down.map((body) => body.name).join(', ')}</p>
       )}
-      {(shadow.active || (selected && (selected === 'jupiter' || isSatellite(selected)))) && (
+      {(shadow.active || selected === 'moon' || (selected && (selected === 'jupiter' || isSatellite(selected)))) && (
         <div className="sky-finder__actions">
           <button
             type="button"
             className="sky-finder__chip"
             onClick={() => {
-              const result = shadow.command('shadow');
+              const result = shadow.command(shadow.kind ?? (selected === 'moon' ? 'lunar' : 'shadow'));
               setNotice(result.ok ? '' : result.message);
               if (result.ok) close();
             }}
@@ -170,7 +170,7 @@ export function SkyFinder({
               <circle cx="14" cy="12" r="2" fill="currentColor" />
               <circle cx="21" cy="4" r="2" />
             </svg>
-            {shadow.active ? 'Replay' : 'Io’s shadow'}
+            {shadow.active ? 'Replay' : selected === 'moon' ? 'Lunar eclipse' : 'Io’s shadow'}
           </button>
           {shadow.active && (
             <button
