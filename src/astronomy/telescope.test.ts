@@ -2,7 +2,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { getHorizontalPosition, loadedEngine, preload } from './AstronomyService';
 import { DEFAULT_OBSERVER } from './types';
-import { behindJupiter, skyDirection, satellites, telescopeFrame } from './telescope';
+import { lunarFrame, behindJupiter, skyDirection, satellites, telescopeFrame } from './telescope';
 
 beforeAll(async () => {
   await preload();
@@ -68,3 +68,33 @@ it('distinguishes a far-side moon behind the oblate disc from one crossing the n
   expect(behindJupiter(new Vector3(1.2, 0, -6), direction, pole)).toBe(false);
   expect(behindJupiter(new Vector3(2, 0, -6), direction, pole)).toBe(false);
 });
+
+// JPL Horizons observer table, 301 from coord@399, quantities 10,13,14,15.
+// East longitude is signed here. IAU rotation elements approximate the DE solution.
+it.each([
+  [1, 51.4769, -0.0005, 2020.197, 0.584128, -6.055003, 21.909171, -1.331987, 96.42686],
+  [1, -33.92, 18.42, 2005.392, 0.507001, -7.393138, 21.909172, -1.331987, 96.30218],
+  [25, 51.4769, -0.0005, 1941.665, -4.820108, -4.847384, 90.013237, -0.897362, 45.86886],
+  [27, -33.92, 18.42, 1957.902, -2.492563, -7.482226, 65.706002, -0.840995, 68.50502],
+])(
+  'orients the lunar disc on January %i at latitude %f',
+  (day, latitude, longitude, diameter, lon, lat, solarLon, solarLat, phase) => {
+    const site = { latitude, longitude, elevation: 0 };
+    const date = new Date(Date.UTC(2026, 0, day, 21));
+    const hor = getHorizontalPosition('moon', date, site);
+    const sight = direction(hor.altitude, hor.azimuth);
+    const frame = lunarFrame(date, site, sight);
+    const local = frame.orientation.clone().invert();
+    const earth = sight.negate().applyQuaternion(local);
+    const light = frame.sunlight.applyQuaternion(local);
+    const errors = [
+      Math.atan2(-earth.z, earth.x) / rad - lon,
+      Math.asin(earth.y) / rad - lat,
+      Math.atan2(-light.z, light.x) / rad - solarLon,
+      Math.asin(light.y) / rad - solarLat,
+    ];
+    expect(Math.max(...errors.map(Math.abs))).toBeLessThan(0.02);
+    expect(Math.abs((7200 * Math.asin(frame.radius)) / rad - diameter)).toBeLessThan(0.6);
+    expect(Math.abs(50 * (1 + earth.dot(light)) - phase)).toBeLessThan(0.05);
+  },
+);

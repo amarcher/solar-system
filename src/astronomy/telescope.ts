@@ -9,10 +9,14 @@ export const satellites = ['io', 'europa', 'ganymede', 'callisto'] as const;
 
 // Apparent directions use the same site, of-date sky rotation and refraction
 // as SkyScene. Keep internal offsets in equatorial planet radii.
-export function telescopeFrame(id: SkyGiantId, date: Date, observer: ObserverLocation, apparent: Vector3) {
+function apparentFrame(
+  body: import('astronomy-engine').Body,
+  date: Date,
+  observer: ObserverLocation,
+  apparent: Vector3,
+) {
   const A = loadedEngine();
   const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
-  const body = id === 'jupiter' ? A.Body.Jupiter : A.Body.Saturn;
   const eq = A.Equator(body, date, site, false, true);
   const emitted = emissionTime(date, eq.dist);
   const pole = A.RotationAxis(body, emitted);
@@ -27,12 +31,6 @@ export function telescopeFrame(id: SkyGiantId, date: Date, observer: ObserverLoc
     horizontal(eq.vec).normalize(),
     apparent.clone().normalize(),
   );
-  const radiusKm = id === 'jupiter' ? A.JUPITER_EQUATORIAL_RADIUS_KM : ringFrames.saturn.radius;
-  const radiiPerAu = A.KM_PER_AU / radiusKm;
-  const moons = id === 'jupiter' ? A.JupiterMoons(emitted) : null;
-  const solar = moons
-    ? horizontal(A.HelioVector(A.Body.Jupiter, emitted)).negate().applyQuaternion(bend)
-    : null;
   // Carry the equator's node through the same rotations as the pole.
   // Aligning north alone would add a false spin as the horizon turns.
   const north = horizontal(pole.north).applyQuaternion(bend).normalize();
@@ -40,6 +38,46 @@ export function telescopeFrame(id: SkyGiantId, date: Date, observer: ObserverLoc
     .applyQuaternion(bend)
     .normalize();
   const basis = new Matrix4().makeBasis(node, north, new Vector3().crossVectors(node, north));
+  return { eq, emitted, horizontal, bend, north, pole, basis };
+}
+
+// Three's sphere has the map center at +X, north at +Y and east at -Z.
+// The topocentric sight line naturally includes the observer's parallax.
+export function lunarFrame(date: Date, observer: ObserverLocation, apparent: Vector3) {
+  const A = loadedEngine();
+  const { eq, basis, pole, horizontal, bend } = apparentFrame(A.Body.Moon, date, observer, apparent);
+  const orientation = new Quaternion()
+    .setFromRotationMatrix(basis)
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), ((pole.spin % 360) * Math.PI) / 180));
+  const sunlight = horizontal(A.GeoVector(A.Body.Sun, date, true))
+    .sub(horizontal(A.GeoMoon(date)))
+    .applyQuaternion(bend)
+    .normalize();
+  return { orientation, sunlight, radius: 1737.4 / (eq.dist * A.KM_PER_AU) };
+}
+
+export function discRadius(id: 'sun' | 'moon', date: Date, observer: ObserverLocation) {
+  const A = loadedEngine();
+  const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
+  const body = id === 'moon' ? A.Body.Moon : A.Body.Sun;
+  const radius = id === 'moon' ? 1737.4 : sun.diameter / 2;
+  return radius / (A.KM_PER_AU * A.Equator(body, date, site, false, true).dist);
+}
+
+export function telescopeFrame(id: SkyGiantId, date: Date, observer: ObserverLocation, apparent: Vector3) {
+  const A = loadedEngine();
+  const { eq, emitted, horizontal, bend, north, pole, basis } = apparentFrame(
+    id === 'jupiter' ? A.Body.Jupiter : A.Body.Saturn,
+    date,
+    observer,
+    apparent,
+  );
+  const radiusKm = id === 'jupiter' ? A.JUPITER_EQUATORIAL_RADIUS_KM : ringFrames.saturn.radius;
+  const radiiPerAu = A.KM_PER_AU / radiusKm;
+  const moons = id === 'jupiter' ? A.JupiterMoons(emitted) : null;
+  const solar = moons
+    ? horizontal(A.HelioVector(A.Body.Jupiter, emitted)).negate().applyQuaternion(bend)
+    : null;
   return {
     solarRadius: solar ? sun.diameter / (2 * A.KM_PER_AU * solar.length()) : 0,
     sunlight: solar?.normalize(),

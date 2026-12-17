@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
 
 import type { LensRequest } from '../../features/pilot/optics';
-import { isSatellite, skyDirection } from '../../astronomy/telescope';
+import { discRadius, isSatellite, skyDirection } from '../../astronomy/telescope';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
 import {
@@ -135,12 +135,21 @@ export function TerrestrialRig({
     if (!look) return;
     steered.current = true;
     if ('lens' in look) {
-      const zoom =
+      let zoom =
         look.lens === 'closer'
           ? lastZoom.current * 3
           : look.lens === 'farther'
             ? lastZoom.current / 3
             : skyLenses[look.lens];
+      // Fit a whole disc in the shorter viewport dimension. Manual zoom
+      // can still fill the view with craters beyond this preset.
+      const target = aim.current?.id;
+      const camera = controlsRef.current?.camera;
+      if (look.lens === 'telescope' && camera && 'fov' in camera && engineReady &&
+          (target === 'moon' || target === 'sun')) {
+        const radius = discRadius(target, new Date(timeRef.current), observer);
+        zoom = 0.78 * Math.min(1, camera.aspect) * Math.tan(camera.fov * Math.PI / 360) / radius;
+      }
       controlsRef.current?.zoomTo(zoom, !reducedMotion);
       return;
     }

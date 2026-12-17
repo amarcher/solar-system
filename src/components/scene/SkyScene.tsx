@@ -6,6 +6,7 @@ import { Html } from '@react-three/drei';
 import type { NavigationState, Planet } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
+import { lunarFrame, discRadius } from '../../astronomy/telescope';
 import { SkyGiant } from './SkyGiant';
 import { CelestialLayers } from './CelestialLayers';
 import { usePlanetTexture } from '../../utils/textures';
@@ -121,7 +122,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
           const hor = AstronomyService.getHorizontalPosition('sun', date, observer);
           const [x, y, z] = horizonToCartesian(hor.altitude, hor.azimuth, SKY_RADIUS * 0.95);
           sunRef.current.position.set(x, y, z);
-          sunlight.current?.position.set(x, y, z);
+          sunRef.current.userData.angularRadius = discRadius('sun', date, observer);
           sunRef.current.visible = hor.altitude > 0;
           if (sunRef.current.visible) nextAbove.add('sun');
 
@@ -139,8 +140,10 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
           const elevation = moonFrame ? displayAltitude(hor.altitude, hor.azimuth, moonFrame.current?.riseAltitude) : hor.altitude;
           const [x, y, z] = horizonToCartesian(elevation, hor.azimuth, SKY_RADIUS * 0.93);
           moonRef.current.position.set(x, y, z);
-          moonRef.current.lookAt(0, 0, 0);
-          moonRef.current.rotateY(-Math.PI / 2);
+          const frame = lunarFrame(date, observer, moonRef.current.position);
+          moonRef.current.quaternion.copy(frame.orientation);
+          moonRef.current.userData.angularRadius = frame.radius;
+          sunlight.current?.position.copy(frame.sunlight);
           // The local skyline masks the enlarged disk as it rises. Keep
           // drawing it until its upper edge clears the lowest ridge.
           moonRef.current.visible = hor.altitude > (moonFrame ? -6 : 0);
@@ -196,7 +199,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
     }
     if (telescope !== (camera.zoom >= 14)) setTelescope(camera.zoom >= 14);
     // Keep point markers legible as the field narrows. The enlarged Sun
-    // and Moon approach a roughly half-degree disc at high magnification.
+    // and Moon resolve to their topocentric angular sizes as we zoom.
     const visible: SkyPoint[] = [];
     camera.updateMatrixWorld();
     const pixels = camera.projectionMatrix.elements[5] * size.height / 2;
@@ -205,7 +208,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
       const disc = id === 'sun' || id === 'moon';
       const radius = (telescope && group.userData.labelRadius) || magToSize(id);
       const distance = group.position.length();
-      const scale = Math.max(disc ? distance * Math.tan(0.25 * DEG2RAD) / radius : 0, 1 / camera.zoom);
+      const scale = Math.max(disc ? distance * group.userData.angularRadius / radius : 0, 1 / camera.zoom);
       group.scale.setScalar(scale);
       if (!showLabels) return;
       const pos = projected.current.copy(group.position).project(camera);
@@ -268,19 +271,19 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
       {/* Sun */}
       <group ref={sunRef} onClick={(e) => { e.stopPropagation(); onSunClick?.(); }}>
         <mesh>
-          <sphereGeometry args={[3, 16, 16]} />
+          <sphereGeometry args={[3, 96, 48]} />
           <meshBasicMaterial color="#fff8dd" />
         </mesh>
         {/* Sun glow */}
         <mesh>
-          <sphereGeometry args={[5, 16, 16]} />
+          <sphereGeometry args={[5, 96, 48]} />
           <meshBasicMaterial color="#ffdd88" transparent opacity={0.15} depthWrite={false} />
         </mesh>
         {showLabels && aboveHorizon.has('sun') && marker('sun','Sun',()=>onSunClick?.())}
       </group>
 
       {/* The Moon */}
-      <group ref={moonRef}>
+      <group ref={moonRef} name="Sky Moon">
         <group onClick={moonFrame ? undefined : e => { e.stopPropagation(); onMoonClick?.('earth', 'moon'); }}>
           <LocalMoon sky={skyColor} radius={moonFrame ? 6 : magToSize('moon')} />
         </group>
@@ -328,7 +331,7 @@ function LocalMoon({ sky, radius }: { sky: React.RefObject<Color>; radius: numbe
     if (surface.current) surface.current.emissive.copy(sky.current);
   });
   return <mesh>
-    <sphereGeometry args={[radius, 64, 48]} />
+    <sphereGeometry args={[radius, 128, 80]} />
     <meshStandardMaterial key={texture?.uuid} ref={surface} map={texture} roughness={1} />
   </mesh>;
 }

@@ -100,8 +100,8 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
-    await p.clock.setFixedTime(new Date(process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
+  if (process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
+    await p.clock.setFixedTime(new Date(process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
     await button('Talk to Stella').first().click();
@@ -120,6 +120,35 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if(process.env.SKY_LUNA){
+      await check('Find the Moon',/Aiming the simulated sky/);
+      await button('Fly to Moon in the Orrery').waitFor();
+      await p.waitForTimeout(1100);
+      await p.evaluate(()=>{
+        for(const scene of window.scenes) scene.onBeforeRender=(_r,_s,camera)=>{
+          const moon=scene.getObjectByName('Sky Moon');
+          if(!moon || !camera.isPerspectiveCamera)return;
+          const size=moon.scale.x*2.5*camera.projectionMatrix.elements[5]/moon.position.length();
+          window.disc=size/Math.min(1,camera.aspect);
+        };
+      });
+      for(const [width,height] of [[1060,702],[390,844]]){
+        await p.setViewportSize({width,height});
+        await p.waitForTimeout(350);
+        await check('Telescope', /0.56 degrees/);
+        await p.waitForTimeout(1700);
+        const fraction=await p.evaluate(()=>window.disc);
+        console.log({width,height,fraction});
+        assert.ok(Math.abs(fraction-.78)<.015);
+        await check('Closer', /Sky lens/);
+        await p.waitForFunction(()=>window.disc>1);
+        await check('Panoramic', /Sky lens/);
+        await p.waitForFunction(()=>window.disc<.1);
+      }
+      assert.deepEqual(errors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     if(process.env.SKY_SHADOW){
       await check("Show me Io's shadow on Jupiter", /100 simulated minutes/);
       await button('Fly to Jupiter in the Orrery').waitFor();

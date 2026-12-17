@@ -5,7 +5,7 @@ import {
   nextDarkSky,
   skyNightAltitude,
 } from '../astronomy/AstronomyService';
-import { isSatellite, jovianLightTravel, skyDirection } from '../astronomy/telescope';
+import { discRadius, isSatellite, jovianLightTravel, skyDirection } from '../astronomy/telescope';
 import { compassPoint, type SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
 import type { ShadowCommand, ShadowResult } from '../hooks/useSkyShadow';
@@ -90,6 +90,14 @@ export function guideSky(
   if (request.kind === 'shadow' || request.kind === 'restore') return actions.shadow(request.kind).message;
   if (request.kind === 'lens') {
     actions.lens(request.lens);
+    if (request.lens === 'telescope' && selected === 'moon') {
+      const size = (360 * Math.asin(discRadius('moon', now, observer))) / Math.PI;
+      return (
+        'Adjusting the simulated Sky lens. The Moon spans about ' +
+        size.toFixed(2) +
+        ' degrees at this site and time. Its tilt follows the local horizon. Libration lets us peek around different edges as we watch over a month. The surface map has fixed shading. Stay in Sky.'
+      );
+    }
     return 'Adjusting the simulated Sky lens. Stay on Earth. At telescope zoom Jupiter and Saturn have illustrated discs. Their rings or moons may be out of frame or hidden. Other planets remain points. Offer “panoramic” for the wide view.';
   }
   const place = (id: string, at: Date): SkyBody => ({
