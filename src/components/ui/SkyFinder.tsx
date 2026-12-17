@@ -7,6 +7,9 @@ import './SkyFinder.css';
 
 interface SkyFinderProps {
   planets: Planet[];
+  selected: string | null;
+  onDusk: (date: Date) => void;
+  onLaunch: (id: string) => void;
   onLab?: () => void;
   /** Turn the sky view toward this body. */
   onFind: (body: SkyBody) => void;
@@ -23,7 +26,7 @@ function describeHeight(altitude: number): string {
  * chip turns the view to it, so finding a planet never depends on dragging
  * around a sky full of stars until a dot turns up.
  */
-export function SkyFinder({ planets, onLab, onFind }: SkyFinderProps) {
+export function SkyFinder({ planets, onLab, onFind, selected, onLaunch, onDusk }: SkyFinderProps) {
   const { displayTime, observer, engineReady } = useAstronomy();
 
   const { up, down } = useMemo(() => {
@@ -32,12 +35,16 @@ export function SkyFinder({ planets, onLab, onFind }: SkyFinderProps) {
       const candidates = [
         { id: 'sun', name: 'Sun' },
         { id: 'moon', name: 'Moon' },
-        ...planets.filter((planet) => planet.id !== 'earth').map((planet) => ({ id: planet.id, name: planet.name })),
+        ...planets
+          .filter((planet) => planet.id !== 'earth')
+          .map((planet) => ({ id: planet.id, name: planet.name })),
       ];
       for (const { id, name } of candidates) {
         try {
           bodies.push({ id, name, ...AstronomyService.getHorizontalPosition(id, displayTime, observer) });
-        } catch { /* skip a body the engine cannot place */ }
+        } catch {
+          /* skip a body the engine cannot place */
+        }
       }
     }
     const sorted = sortForFinder(bodies);
@@ -47,6 +54,11 @@ export function SkyFinder({ planets, onLab, onFind }: SkyFinderProps) {
     };
   }, [displayTime, observer, engineReady, planets]);
 
+  const target = up.find((body) => body.id === selected);
+  const dusk = useMemo(
+    () => (engineReady && !target ? AstronomyService.nextDarkSky(displayTime, observer) : null),
+    [engineReady, target, displayTime, observer],
+  );
   if (!engineReady) return null;
 
   return (
@@ -61,12 +73,20 @@ export function SkyFinder({ planets, onLab, onFind }: SkyFinderProps) {
                 <button
                   type="button"
                   className="sky-finder__chip"
+                  aria-pressed={body === target}
                   onClick={() => onFind(body)}
                   aria-label={`Find ${body.name}, ${height ? `${height} in the ` : ''}${direction}`}
                 >
-                  <span className="sky-finder__dot" style={{ background: skyBodyColor(body.id) }} aria-hidden />
+                  <span
+                    className="sky-finder__dot"
+                    style={{ background: skyBodyColor(body.id) }}
+                    aria-hidden
+                  />
                   <span className="sky-finder__name">{body.name}</span>
-                  <span className="sky-finder__where" aria-hidden>{direction}{height ? ` · ${height}` : ''}</span>
+                  <span className="sky-finder__where" aria-hidden>
+                    {direction}
+                    {height ? ` · ${height}` : ''}
+                  </span>
                 </button>
               </li>
             );
@@ -75,12 +95,58 @@ export function SkyFinder({ planets, onLab, onFind }: SkyFinderProps) {
       ) : (
         <p className="sky-finder__empty">Nothing is above the horizon right now.</p>
       )}
-      {down.length > 0 && (
+      {!target && down.length > 0 && (
         <p className="sky-finder__below">Below the horizon: {down.map((body) => body.name).join(', ')}</p>
       )}
-      {onLab && <button className="sky-finder__chip" onClick={onLab}>
-        Moon phases · {Math.round(AstronomyService.getMoonIllumination(displayTime) * 100)}% lit →
-      </button>}
+      {target && (
+        <button
+          type="button"
+          className="sky-finder__chip sky-finder__launch"
+          onClick={() => onLaunch(target.id)}
+          aria-label={'Fly to ' + target.name + ' in the Orrery'}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+          >
+            <path d="M7 14Q10 4 21 3q-1 11-11 14zM8 12H3l5-5 4 1m0 8v5l5-5-1-4M3 21l4-4" />
+            <circle cx="15" cy="9" r="2" />
+          </svg>
+          {target.name}
+        </button>
+      )}
+      {dusk && (
+        <button
+          className="sky-finder__chip"
+          type="button"
+          onClick={() => onDusk(dusk)}
+          aria-label="Jump to the next dark sky"
+          title="Next evening with the Sun 12° below the horizon"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+          >
+            <path d="M19 16A9 9 0 0 1 8 4a9 9 0 1 0 11 12ZM17 2v8m-4-4h8" />
+          </svg>
+          Dusk
+        </button>
+      )}
+      {onLab && (!target || target.id === 'moon') && (
+        <button className="sky-finder__chip" onClick={onLab}>
+          Moon phases · {Math.round(AstronomyService.getMoonIllumination(displayTime) * 100)}% lit →
+        </button>
+      )}
     </nav>
   );
 }

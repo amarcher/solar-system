@@ -24,6 +24,7 @@ import { planetVisit, readVisit, writeVisit, type Visit } from './features/visit
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import { useSkyTrip } from './hooks/useSkyTrip';
 import { useNavigation } from './hooks/useNavigation';
 import { useGraphicsQuality } from './performance/useGraphicsQuality';
 import { useSolarConversation } from './hooks/useSolarConversation';
@@ -96,6 +97,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
   const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef } = useAstronomy();
+  const { launch, returnToSky } = useSkyTrip(nav, target => {
+    if (target.level === 'planet') goToPlanet(target.planetId);
+    if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
+    if (target.level === 'sun') goToSun();
+  });
   const tides = useTidesLesson(nav);
   const graphics = useGraphicsQuality();
   const [quasiPlaying, setQuasiPlaying] = useState(false);
@@ -108,6 +114,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [showBelts, setShowBelts] = useState(false);
   const [showConstellations, setShowConstellations] = useState(false);
   const [moonJump, setMoonJump] = useState<{ time: number; site: typeof observer; next: Date | null } | null>(null);
+  const [skyTarget, setSkyTarget] = useState<string | null>(null);
   const [skyLook, setSkyLook] = useState<SkyLookRequest | null>(null);
   const [showRubin, setShowRubin] = useState(false);
   const [rubinSelectedId, setRubinSelectedId] = useState<string | null>(null);
@@ -295,8 +302,45 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const findInSky = useCallback((body: SkyBody) => {
     if (deviceOrientation.active) deviceOrientation.stop();
     setMoonJump(null);
+    setSkyTarget(body.id);
     setSkyLook((previous) => ({ azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
   }, [deviceOrientation]);
+
+  // Reacquire the selected object once on return. The clock may have
+  // advanced enough during the visit for it to set below the horizon.
+  useEffect(() => {
+    if (mode !== 'sky' || !engineReady || !skyTarget || !history.state?.localSky) return;
+    const position = getHorizontalPosition(skyTarget, new Date(timeRef.current), observer);
+    if (position.altitude > 0) setSkyLook(previous => ({ ...position, key: (previous?.key ?? 0) + 1 }));
+    else setSkyTarget(null);
+  }, [mode, engineReady, skyTarget, timeRef, observer]);
+
+  function selectSkyTarget(id: string) {
+    if (!engineReady) return;
+    findInSky({ id, name: id, ...getHorizontalPosition(id, new Date(timeRef.current), observer) });
+  }
+  function launchFromSky(id: string) {
+    setToolbarOpen(false);
+    launch(id === 'sun' ? { level: 'sun' } : id === 'moon'
+      ? { level: 'moon', planetId: 'earth', moonId: 'moon' }
+      : { level: 'planet', planetId: id });
+  }
+  function jumpToDusk(date: Date) {
+    setMoonJump(null);
+    setSkyTarget(null);
+    setDate(date);
+    setRate(0);
+    if (deviceOrientation.active) deviceOrientation.stop();
+    const sun = getHorizontalPosition('sun', date, observer);
+    setSkyLook(previous => ({ azimuth: sun.azimuth, altitude: 15, key: (previous?.key ?? 0) + 1 }));
+  }
+  function enterSky() {
+    setToolbarOpen(false);
+    setSkyTarget(null);
+    setCinemaMode(false);
+    goToSystem();
+    setMode('sky');
+  }
 
   const handlePlanetClick = useCallback((planetId: string) => {
     closeTides(false);
@@ -476,16 +520,16 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   } : undefined);
   const { backToReport } = news;
   const handleClose = useCallback(() => {
-    if (backToReport()) return;
+    if (backToReport() || returnToSky()) return;
     viewTransition(() => goToSystem(), ['detail-close']);
     voice.notifyNavClosed();
-  }, [goToSystem, backToReport]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [goToSystem, backToReport, returnToSky]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleBack = useCallback(() => {
     if (tidesState) { closeTides(); return; }
-    if (backToReport()) return;
+    if (backToReport() || returnToSky()) return;
     viewTransition(() => goBack(), ['detail-close']);
-  }, [goBack, tidesState, closeTides, backToReport]);
+  }, [goBack, tidesState, closeTides, backToReport, returnToSky]);
 
   const dragonfly = useDragonfly(view => {
     if (flight?.pilot.visitTitanMap && expedition !== 'eclipse') flight.pilot.visitTitanMap(view);
@@ -624,15 +668,17 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     currentObserver: observer,
     displayTime,
     onNavigatePlanet: id=>{
+      if (mode === 'sky') return launchFromSky(id);
       if(flight){flight.pilot.send('go',{kind:'planet',id,name:getPlanetById(id)!.name});return}
       handlePlanetClick(id);
     },
     onNavigateMoon: (planetId, moonId) => {
+      if (mode === 'sky') return launch({ level: 'moon', planetId, moonId });
       if(flight){flight.pilot.send('go',{kind:'moon',id:moonId,name:getMoonById(moonId)!.name});return}
       closeTides(false);
       viewTransition(() => goToMoon(planetId, moonId), ['detail-open']);
     },
-    onNavigateSun: ()=>{exitFlight();handleSunClick()},
+    onNavigateSun: ()=>{if (mode === 'sky') return launchFromSky('sun'); exitFlight();handleSunClick()},
     onTrackMission: (missionId: string) => {
       closeTides(false);
       if (mode === 'orrery') { goToPlanet('earth'); startOrreryMission(); }
@@ -655,7 +701,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       }
       setSunLayerOverride(layerIndex);
     },
-    onSwitchMode: (nextMode) => { exitFlight(); if (nextMode === 'sky') closeTides(false); setMode(nextMode); },
+    onSwitchMode: (nextMode) => { exitFlight(); if (nextMode === 'sky') { closeTides(false); enterSky(); } else setMode(nextMode); },
     onSetDate: setDate,
     onSetRate: setRate,
     onUnavailable: stella.markUnavailable,
@@ -689,7 +735,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    <WorldScenes localSky={enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'
@@ -912,13 +958,13 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         moonsByPlanet={moonsByPlanet}
         missions={missions}
         nav={flight && scenePlanet ? flight.pilot.place.level==='system'?{level:'system'}:{level:'planet',planetId:scenePlanet.id}:nav}
-        onPlanetClick={id => { if (!openSelected(id)) handlePlanetClick(id); }}
+        onPlanetClick={id => { if (mode === 'sky') return selectSkyTarget(id); if (!openSelected(id)) handlePlanetClick(id); }}
         onMoonClick={visiting && lab === null
           ? (_, moonId) => setVisit(current => current && {...current, view:'surface', moonId})
           : mode === 'sky' && canOpenLab ? openLab : (parent, id) => {
               if (!openSelected(id)) handleSceneMoonClick(parent, id);
             }}
-        onSunClick={handleSunClick}
+        onSunClick={mode === 'sky' ? () => selectSkyTarget('sun') : handleSunClick}
         showLabels={!flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
         showBelts={showBelts}
         showConstellations={showConstellations}
@@ -1283,7 +1329,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
               </button>}
             </div>
           )}
-          {!cinemaMode && <SkyFinder planets={planets} onFind={findInSky} onLab={canOpenLab ? openLab : undefined} />}
+          {!cinemaMode && <SkyFinder onDusk={jumpToDusk} selected={skyTarget} onLaunch={launchFromSky} planets={planets} onFind={findInSky} onLab={canOpenLab ? openLab : undefined} />}
           {deviceOrientation.supported && (
             <button
               className={`app__device-orient-btn${deviceOrientation.active ? ' app__device-orient-btn--active' : ''}`}

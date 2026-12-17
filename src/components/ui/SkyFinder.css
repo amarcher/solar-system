@@ -109,3 +109,8 @@
   }
 }
 .sky-finder > button { pointer-events: auto; color: #ffdb9d; }
+.sky-finder__chip[aria-pressed="true"], .sky-finder__launch {
+  border-color: #ffd18b99;
+  background: #151b29e6;
+}
+.sky-finder__launch { min-height: 44px; }

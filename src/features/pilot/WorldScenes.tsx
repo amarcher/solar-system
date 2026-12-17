@@ -13,6 +13,7 @@ export function WorldScenes({
   facts,
   news,
   open,
+  localSky,
   earthView,
   phases,
   terra,
@@ -29,6 +30,7 @@ export function WorldScenes({
   news: (topic: string) => void;
   world: { id: string; name: string };
   open: (id: Expedition | 'orbit') => void;
+  localSky: () => void;
   earthView: (side: 'day' | 'night') => void;
   phases: () => void;
   terra: () => void;
@@ -114,6 +116,14 @@ export function WorldScenes({
                 <path d="M12 11v6m0-11v2" />
               </svg>
             </button>
+            {world.id === 'earth' && (
+              <button type="button" className="world-scenes__sky" onClick={() => choose(localSky)}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="m12 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM2 21q10-4 20 0" />
+                </svg>
+                Local sky
+              </button>
+            )}
             <button
               type="button"
               aria-label={'NASA news about ' + world.name}

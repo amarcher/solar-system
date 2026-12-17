@@ -10,7 +10,7 @@ import { CelestialLayers } from './CelestialLayers';
 import { usePlanetTexture } from '../../utils/textures';
 import { displayAltitude } from '../../features/moonLab/skyline';
 import { LocalHorizon } from '../../features/moonLab/LocalHorizon';
-import { HorizonPlane } from './HorizonPlane';
+import { HorizonCompass } from './HorizonCompass';
 import { setPlanetPosition } from '../../utils/planetPositions';
 import { skyBodyColor } from '../../astronomy/skyFinder';
 import './SceneLabels.css';
@@ -131,7 +131,8 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
           if (sunRef.current.visible) nextAbove.add('sun');
 
           // Daylight: 0 below -12° sun altitude, 1 above +5°, smooth in between
-          const t = Math.min(1, Math.max(0, (hor.altitude + 12) / 17));
+          const night = AstronomyService.skyNightAltitude;
+          const t = Math.min(1, Math.max(0, (hor.altitude - night) / (5 - night)));
           daylightRef.current = t * t * (3 - 2 * t);
         } catch { /* ignore */ }
       }
@@ -143,10 +144,8 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
           const elevation = moonFrame ? displayAltitude(hor.altitude, hor.azimuth, moonFrame.current?.riseAltitude) : hor.altitude;
           const [x, y, z] = horizonToCartesian(elevation, hor.azimuth, SKY_RADIUS * 0.93);
           moonRef.current.position.set(x, y, z);
-          if (moonFrame) {
-            moonRef.current.lookAt(0, 0, 0);
-            moonRef.current.rotateY(-Math.PI / 2);
-          }
+          moonRef.current.lookAt(0, 0, 0);
+          moonRef.current.rotateY(-Math.PI / 2);
           // The local skyline masks the enlarged disk as it rises. Keep
           // drawing it until its upper edge clears the lowest ridge.
           moonRef.current.visible = hor.altitude > (moonFrame ? -6 : 0);
@@ -217,10 +216,9 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
 
       {/* The Moon */}
       <group ref={moonRef}>
-        {moonFrame ? <LocalMoon sky={skyColor} /> : <mesh onClick={(e) => { e.stopPropagation(); onMoonClick?.('earth', 'moon'); }}>
-          <sphereGeometry args={[magToSize('moon'), 16, 16]} />
-          <meshLambertMaterial color="#fffef0" />
-        </mesh>}
+        <group onClick={moonFrame ? undefined : e => { e.stopPropagation(); onMoonClick?.('earth', 'moon'); }}>
+          <LocalMoon sky={skyColor} radius={moonFrame ? 6 : magToSize('moon')} />
+        </group>
         {showLabels && aboveHorizon.has('moon') && (
           <Html center style={{ pointerEvents: 'none' }}>
             <button type="button" className="scene-label sky-marker" aria-label="Explore the Moon"
@@ -253,7 +251,8 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
       ))}
 
       {/* Horizon + compass */}
-      {moonFrame ? <LocalHorizon daylight={daylightRef} /> : <HorizonPlane />}
+      <LocalHorizon daylight={daylightRef} />
+      {!moonFrame && <HorizonCompass />}
 
       {/* Parallel sunlight follows the apparent Sun even below the horizon. */}
       <directionalLight ref={sunlight} intensity={moonFrame ? 7 : 4} />
@@ -263,7 +262,7 @@ export function SkyScene({ planets, onSunClick, onPlanetClick, onMoonClick, show
 }
 
 // Same apparent direction and sunlight as Sky, enlarged to read the phase.
-function LocalMoon({ sky }: { sky: React.RefObject<Color> }) {
+function LocalMoon({ sky, radius }: { sky: React.RefObject<Color>; radius: number }) {
   const texture = usePlanetTexture('moon');
   const surface = useRef<MeshStandardMaterial>(null);
   useFrame(() => {
@@ -271,7 +270,7 @@ function LocalMoon({ sky }: { sky: React.RefObject<Color> }) {
     if (surface.current) surface.current.emissive.copy(sky.current);
   });
   return <mesh>
-    <sphereGeometry args={[6, 64, 48]} />
+    <sphereGeometry args={[radius, 64, 48]} />
     <meshStandardMaterial key={texture?.uuid} ref={surface} map={texture} roughness={1} />
   </mesh>;
 }

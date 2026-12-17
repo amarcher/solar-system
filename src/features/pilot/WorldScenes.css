@@ -246,3 +246,12 @@
 .world-peek img:first-child { border-radius: 13px 4px 4px 13px; }
 .world-peek img:last-child { border-radius: 4px 13px 13px 4px; }
 .world-peek img:only-child { border-radius: 13px; }
+.world-scenes header .world-scenes__sky {
+  color: #ffdc96;
+  font: 500 14px 'Space Grotesk', sans-serif;
+  white-space: nowrap;
+}
+@media (max-height: 540px), (max-width: 360px) {
+  .world-scenes header .world-scenes__sky svg { display: none; }
+  .world-scenes header .world-scenes__sky { padding: 0 2px; }
+}

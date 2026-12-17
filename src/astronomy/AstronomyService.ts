@@ -168,6 +168,19 @@ export function getMoonIllumination(time: Date): number {
   return A.Illumination(A.Body.Moon, time).phase_fraction;
 }
 
+// SkyScene reaches full night at a solar altitude of −12°. Search in
+// the observer's frame, independent of the device's timezone.
+export const skyNightAltitude = -12;
+
+export function nextDarkSky(date: Date, observer: ObserverLocation): Date | null {
+  const A = loadedEngine();
+  const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
+  if (getHorizontalPosition('sun', date, observer).altitude <= skyNightAltitude + 0.001) return null;
+  // SearchAltitude is geometric. Sky's displayed altitude includes refraction.
+  const altitude = skyNightAltitude + A.InverseRefraction('normal', skyNightAltitude);
+  return A.SearchAltitude(A.Body.Sun, site, -1, date, 1, altitude)?.date ?? null;
+}
+
 /** Rising through 10° geometric altitude, within one lunar cycle. */
 export function nextHighMoon(date: Date, observer: ObserverLocation): Date | null {
   const A = astroModule!;

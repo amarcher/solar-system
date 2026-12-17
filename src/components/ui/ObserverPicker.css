@@ -100,3 +100,9 @@
 .observer-picker__geo-btn:hover {
   background: rgba(100, 200, 150, 0.25);
 }
+
+/* The compass occupies the same space as the expanded site controls. */
+.observer-picker:has(.observer-picker__panel) ~ :is(.app__device-orient-btn, .app__device-orient-denied) {
+  visibility: hidden;
+}
+.observer-picker__geo-btn { min-height: 44px; }

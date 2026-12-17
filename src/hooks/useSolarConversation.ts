@@ -193,7 +193,7 @@ function buildSkyContext(displayTime: Date, observer: ObserverLocation): string 
     `- Explain what they're looking at if they ask`,
     `- Suggest they try different times or locations to see different skies`,
     ``,
-    `If they want to explore a planet up close, suggest switching to Explore or Orrery mode.`,
+    `For an explicit request to fly to a planet, moon or the Sun, use its navigation tool directly. This opens the Orrery at the sky time. Use go_back to return. For questions about the view, stay here.`,
   ].join('\n');
 }
 
@@ -361,7 +361,6 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     navigate_to_planet: (params: { name?: unknown }) => {
       console.log('[voice] navigate_to_planet called:', params);
       try {
-        if (modeRef.current === 'sky') return 'Close-up navigation is unavailable in Sky. Switch to Explore or Orrery first.';
         const name = String(params.name ?? '');
         const match = planets.find(p =>
           p.name.toLowerCase() === name.toLowerCase() || p.id === name.toLowerCase()
@@ -377,7 +376,6 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     navigate_to_moon: (params: { name?: unknown }) => {
       console.log('[voice] navigate_to_moon called:', params);
       try {
-        if (modeRef.current === 'sky') return 'Close-up navigation is unavailable in Sky. Switch to Explore or Orrery first.';
         const name = String(params.name ?? '');
         for (const planet of planets) {
           const moons = getMoonsByPlanet(planet.id);
@@ -398,7 +396,6 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     navigate_to_sun: () => {
       console.log('[voice] navigate_to_sun called');
       try {
-        if (modeRef.current === 'sky') return 'Sun close-up navigation is unavailable in Sky. Switch to Explore or Orrery first.';
         handlersRef.current.onNavigateSun();
         return 'Navigated to the Sun';
       } catch (err) {
