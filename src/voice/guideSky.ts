@@ -5,7 +5,14 @@ import {
   nextDarkSky,
   skyNightAltitude,
 } from '../astronomy/AstronomyService';
-import { discRadius, isSatellite, jovianLightTravel, skyDirection } from '../astronomy/telescope';
+import {
+  isDiscPlanet,
+  planetDisc,
+  discRadius,
+  isSatellite,
+  jovianLightTravel,
+  skyDirection,
+} from '../astronomy/telescope';
 import { compassPoint, type SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
 import type { ShadowCommand, ShadowResult } from '../hooks/useSkyShadow';
@@ -91,6 +98,27 @@ export function guideSky(
     return actions.shadow(request.kind).message;
   if (request.kind === 'lens') {
     actions.lens(request.lens);
+    if (request.lens === 'telescope' && isDiscPlanet(selected)) {
+      const body = planetDisc(selected, now, observer);
+      const name = selected[0].toUpperCase() + selected.slice(1);
+      const arcsec = (2 * 3600 * 180 * Math.asin(body.radius)) / Math.PI;
+      return (
+        'Adjusting the simulated Sky lens. Stay on Earth. ' +
+        name +
+        ' spans about ' +
+        arcsec.toFixed(1) +
+        ' arcseconds and ' +
+        (body.fraction * 100).toFixed(1) +
+        '% of its disc is sunlit at this site and time. ' +
+        (selected === 'venus'
+          ? 'The clouds are illustrated. The surface is hidden. '
+          : 'The map is static. ') +
+        (selected === 'venus' || selected === 'mercury'
+          ? 'Like the Moon it shows phases. Its lit side faces the Sun. '
+          : '') +
+        'This is a simulation. Offer “panoramic” to return.'
+      );
+    }
     if (request.lens === 'telescope' && selected === 'moon') {
       const size = (360 * Math.asin(discRadius('moon', now, observer))) / Math.PI;
       return (
@@ -99,7 +127,7 @@ export function guideSky(
         ' degrees at this site and time. Its tilt follows the local horizon. Libration lets us peek around different edges as we watch over a month. The surface map has fixed shading. Stay in Sky.'
       );
     }
-    return 'Adjusting the simulated Sky lens. Stay on Earth. At telescope zoom Jupiter and Saturn have illustrated discs. Their rings or moons may be out of frame or hidden. Other planets remain points. Offer “panoramic” for the wide view.';
+    return 'Adjusting the simulated Sky lens. Stay on Earth. At telescope zoom Jupiter and Saturn have illustrated discs. Their rings or moons may be out of frame or hidden. Select Mercury, Venus, Mars, Uranus or Neptune to resolve its disc. Offer “panoramic” for the wide view.';
   }
   const place = (id: string, at: Date): SkyBody => ({
     id,

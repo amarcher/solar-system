@@ -2,7 +2,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { getHorizontalPosition, loadedEngine, preload } from './AstronomyService';
 import { DEFAULT_OBSERVER } from './types';
-import { lunarFrame, behindJupiter, skyDirection, satellites, telescopeFrame } from './telescope';
+import { planetDisc, lunarFrame, behindJupiter, skyDirection, satellites, telescopeFrame } from './telescope';
 
 beforeAll(async () => {
   await preload();
@@ -117,4 +117,18 @@ it('moves the Earth cone across the Moon and fully clears the disc afterward', (
   expect(before.offset.dot(after.offset)).toBeLessThan(0);
   expect(at('10:10')).toBeNull();
   expect(at('23:00')).toBeNull();
+});
+
+// JPL Horizons, observer coord@399 (-0.0005,51.4769,0), 18 UTC,
+// quantities 10 and 13. The illuminated portion shrinks as Venus grows.
+it.each([
+  ['venus', '2025-01-01', 55.13345, 22.38977],
+  ['venus', '2025-02-14', 27.45967, 39.07122],
+  ['venus', '2025-03-05', 10.31337, 52.17363],
+  ['mercury', '2025-03-05', 57.17241, 6.810821],
+  ['mercury', '2025-03-10', 35.06949, 7.917263],
+] as const)('models the phase and diameter of %s on %s', (id, day, percent, diameter) => {
+  const frame = planetDisc(id, new Date(day + 'T18:00Z'), DEFAULT_OBSERVER);
+  expect(Math.abs(100 * frame.fraction - percent)).toBeLessThan(0.03);
+  expect(Math.abs((7200 * Math.asin(frame.radius)) / rad - diameter)).toBeLessThan(0.025);
 });

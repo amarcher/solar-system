@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
 
 import type { LensRequest } from '../../features/pilot/optics';
-import { discRadius, isSatellite, skyDirection } from '../../astronomy/telescope';
+import { isDiscPlanet, planetDisc, discRadius, isSatellite, skyDirection } from '../../astronomy/telescope';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
 import {
@@ -26,6 +26,7 @@ export type SkyLookRequest =
 const skyLenses = { wide: 1, natural: 2, telephoto: 10, telescope: 96 };
 
 interface TerrestrialRigProps {
+  selected?: string | null;
   satelliteZoom: React.RefObject<number>;
   /** When true, camera follows device orientation instead of manual drag */
   deviceOrientation?: boolean;
@@ -42,6 +43,7 @@ interface TerrestrialRigProps {
  * in altitude-azimuth style. Supports device orientation for mobile.
  */
 export function TerrestrialRig({
+  selected,
   satelliteZoom,
   deviceOrientation,
   headingRef,
@@ -146,8 +148,9 @@ export function TerrestrialRig({
       const target = aim.current?.id;
       const camera = controlsRef.current?.camera;
       if (look.lens === 'telescope' && camera && 'fov' in camera && engineReady &&
-          (target === 'moon' || target === 'sun')) {
-        const radius = discRadius(target, new Date(timeRef.current), observer);
+          (target === 'moon' || target === 'sun' || isDiscPlanet(target))) {
+        const date = new Date(timeRef.current);
+        const radius = isDiscPlanet(target) ? planetDisc(target,date,observer).radius : discRadius(target,date,observer);
         zoom = 0.78 * Math.min(1, camera.aspect) * Math.tan(camera.fov * Math.PI / 360) / radius;
       }
       controlsRef.current?.zoomTo(zoom, !reducedMotion);
@@ -247,7 +250,7 @@ export function TerrestrialRig({
     <CameraControls
       ref={controlsRef}
       minZoom={1}
-      maxZoom={look && 'shadow' in look && look.shadow && look.id === 'jupiter' ? 3400 : 144}
+      maxZoom={isDiscPlanet(selected) ? 80000 : look && 'shadow' in look && look.shadow && look.id === 'jupiter' ? 3400 : 144}
       minDistance={0.01}
       maxDistance={0.01}
       dragToOffset={false}

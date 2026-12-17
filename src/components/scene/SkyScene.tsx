@@ -6,7 +6,8 @@ import { Html } from '@react-three/drei';
 import type { NavigationState, Planet } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
-import { lunarFrame, discRadius } from '../../astronomy/telescope';
+import { SkyPlanet } from './SkyPlanet';
+import { isDiscPlanet, lunarFrame, discRadius } from '../../astronomy/telescope';
 import { SkyGiant } from './SkyGiant';
 import { CelestialLayers } from './CelestialLayers';
 import { usePlanetTexture } from '../../utils/textures';
@@ -208,7 +209,8 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
     const measure = (id: string, group: Group | null) => {
       if (!group?.visible) return;
       const disc = id === 'sun' || id === 'moon';
-      const radius = (telescope && group.userData.labelRadius) || magToSize(id);
+      const resolved = telescope && selected === id && isDiscPlanet(id);
+      const radius = (resolved && group.children[0]?.scale.x) || (telescope && group.userData.labelRadius) || magToSize(id);
       const distance = group.position.length();
       const scale = Math.max(disc ? distance * group.userData.angularRadius / radius : 0, 1 / camera.zoom);
       group.scale.setScalar(scale);
@@ -303,6 +305,8 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
               select={() => onPlanetClick(planet.id)}
               selectMoon={id => onMoonClick?.('jupiter', id)}
             />
+          ) : telescope && selected === planet.id && isDiscPlanet(planet.id) && aboveHorizon.has(planet.id) ? (
+            <SkyPlanet id={planet.id} sky={skyColor} select={() => onPlanetClick(planet.id)} />
           ) : <mesh onClick={(e) => { e.stopPropagation(); onPlanetClick(planet.id); }}>
             <sphereGeometry args={[magToSize(planet.id), 12, 12]} />
             <meshBasicMaterial color={skyBodyColor(planet.id)} />

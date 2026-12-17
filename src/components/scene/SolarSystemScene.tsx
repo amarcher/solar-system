@@ -324,6 +324,7 @@ function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, vis
           <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
         ) : mode === 'sky' ? (
           <TerrestrialRig
+            selected={skyTarget}
             satelliteZoom={satelliteZoom}
             deviceOrientation={deviceOrientation}
             headingRef={deviceHeadingRef}

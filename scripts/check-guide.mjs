@@ -100,8 +100,8 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
-    await p.clock.setFixedTime(new Date(process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
+  if (process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
+    await p.clock.setFixedTime(new Date(process.env.SKY_PLANETS ? '2025-03-05T18:00:00Z' : process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
     await button('Talk to Stella').first().click();
@@ -120,6 +120,37 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if(process.env.SKY_PLANETS){
+      await p.evaluate(()=>{
+        for(const scene of window.scenes)scene.onBeforeRender=(_r,s,camera)=>{
+          if(!camera.isPerspectiveCamera)return;
+          window.eye=camera;
+          window.world=s;
+        };
+      });
+      for(const name of ['Venus','Mercury','Mars','Uranus','Neptune']){
+        if(name==='Mercury')await p.setViewportSize({width:390,height:844});
+        if(name==='Mars')await p.setViewportSize({width:1060,height:702});
+        await check('Find '+name,/Aiming the simulated sky/);
+        await p.waitForTimeout(900);
+        await check('Telescope',name==='Venus'?/52\.2 arcseconds and 10\.3%/:name==='Mercury'?/6\.8 arcseconds and 57\.2%/:new RegExp(name+' spans about'));
+        await p.waitForFunction(id=>{
+          const m=window.world?.getObjectByName('Telescope '+id);
+          if(!m || m.material.uniforms.resolved.value!==1)return false;
+          const fraction=m.scale.x*eye.projectionMatrix.elements[5]/(eye.zoom*m.parent.position.length()*Math.min(1,eye.aspect));
+          return Math.abs(fraction-.78)<.01 && (id==='venus'||m.material.uniforms.mapped.value);
+        },name.toLowerCase());
+        await p.waitForTimeout(400);
+        await p.screenshot({path:'/tmp/phase-'+name+'.png'});
+        const center=await p.evaluate(id=>world.getObjectByName('Telescope '+id).parent.position.clone().project(eye).toArray(),name.toLowerCase());
+        assert.ok(Math.hypot(center[0],center[1])<.03,JSON.stringify(center));
+        await check('Panoramic',/Sky lens/);
+        await p.waitForFunction(()=>eye.zoom<1.1);
+      }
+      assert.deepEqual(errors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     if(process.env.SKY_ECLIPSE){
       await check('Show me a lunar eclipse',/total lunar eclipse.*2029-12-20/);
       await button('Fly to Moon in the Orrery').waitFor();

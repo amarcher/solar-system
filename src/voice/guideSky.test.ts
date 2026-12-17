@@ -108,3 +108,11 @@ it('finds a Galilean moon before launching, and rejects a below-horizon request'
   ).toContain('below the horizon');
   expect(calls.find).toHaveBeenCalledOnce();
 });
+
+it('reports the selected Venus crescent in arcseconds and percent without leaving Sky', () => {
+  const calls = actions();
+  const text = guideSky('Telescope', new Date('2025-03-05T18:00Z'), site, 'venus', calls);
+  expect(text).toContain('52.2 arcseconds and 10.3%');
+  expect(calls.lens).toHaveBeenCalledWith('telescope');
+  expect(calls.launch).not.toHaveBeenCalled();
+});

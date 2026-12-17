@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { getPlanetById } from '../data/planets';
 import { sun } from '../data/sun';
 import { ringFrames } from '../data/ringBands';
 import { getHorizontalPosition, loadedEngine } from './AstronomyService';
@@ -74,6 +75,35 @@ function earthCone(solar: Vector3, moon: Vector3, kmPerAu: number, orientation: 
     axis: solar.normalize().applyQuaternion(inverse),
     inner,
     outer,
+  };
+}
+
+export type DiscPlanet = 'mercury' | 'venus' | 'mars' | 'uranus' | 'neptune';
+export function isDiscPlanet(id?: string | null): id is DiscPlanet {
+  return id === 'mercury' || id === 'venus' || id === 'mars' || id === 'uranus' || id === 'neptune';
+}
+
+export function planetDisc(id: DiscPlanet, date: Date, observer: ObserverLocation) {
+  const A = loadedEngine();
+  const planet = getPlanetById(id)!;
+  const body = planet.name as import('astronomy-engine').Body;
+  const { altitude, azimuth } = getHorizontalPosition(id, date, observer);
+  const alt = (altitude * Math.PI) / 180,
+    az = (azimuth * Math.PI) / 180;
+  const apparent = new Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));
+  const { eq, emitted, basis, pole, horizontal, bend } = apparentFrame(body, date, observer, apparent);
+  const orientation = new Quaternion()
+    .setFromRotationMatrix(basis)
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), ((pole.spin % 360) * Math.PI) / 180));
+  // The direction toward the Sun as seen from the planet differs
+  // substantially from the Sun's direction in the observer's sky.
+  const sunlight = horizontal(A.HelioVector(body, emitted)).negate().applyQuaternion(bend).normalize();
+  return {
+    orientation,
+    sunlight,
+    altitude,
+    radius: planet.diameter / (2 * A.KM_PER_AU * eq.dist),
+    fraction: (1 - apparent.dot(sunlight)) / 2,
   };
 }
 
