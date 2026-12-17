@@ -23,9 +23,19 @@ export const openedAsApp = !showingLaunchLog && ('getDigitalGoodsService' in win
 /** The same features the page's own button asks for. */
 const SESSION_INIT: XRSessionInit = { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] };
 
-const LOG_KEY = 'ar-launch-log';
+/**
+ * True when the page was opened at the app's own start address, or handed over by an Android app.
+ * The browser can also carry the purchases service, so its visits are logged apart from the app's.
+ */
+const fromAppShell = params.get('launch') === 'app' || document.referrer.startsWith('android-app://');
+const LOG_KEY = fromAppShell ? 'ar-launch-log-app' : 'ar-launch-log-browser';
+const LOG_KEYS = [['The app', 'ar-launch-log-app'], ['The browser', 'ar-launch-log-browser']] as const;
 const LOG_LIMIT = 80;
+/** How many earlier launches are kept, so reading the log late does not lose the launch that mattered. */
+const EARLIER_LAUNCHES = 3;
+const BETWEEN_LAUNCHES = '\n\n--- the launch before ---\n';
 const lines: string[] = [];
+let earlier: string[] | null = null;
 
 /**
  * Records a step of the launch. A headset app has no console to read, so the
@@ -35,7 +45,8 @@ export function note(message: string) {
   if (!openedAsApp || lines.length >= LOG_LIMIT) return;
   lines.push(`${Math.round(performance.now())} ms  ${message}`);
   try {
-    localStorage.setItem(LOG_KEY, lines.join('\n'));
+    earlier ??= (localStorage.getItem(LOG_KEY) ?? '').split(BETWEEN_LAUNCHES).filter(Boolean).slice(0, EARLIER_LAUNCHES);
+    localStorage.setItem(LOG_KEY, [lines.join('\n'), ...earlier].join(BETWEEN_LAUNCHES));
   } catch {
     // Storage can be unavailable; the launch carries on without its log.
   }
@@ -43,7 +54,11 @@ export function note(message: string) {
 
 export function readLaunchLog(): string {
   try {
-    return localStorage.getItem(LOG_KEY) ?? 'No launch has been recorded on this device.';
+    const found = LOG_KEYS.flatMap(([who, key]) => {
+      const log = localStorage.getItem(key);
+      return log ? [`=== ${who} ===\n${log}`] : [];
+    });
+    return found.length ? found.join('\n\n') : 'No launch has been recorded on this device.';
   } catch {
     return 'This browser would not let the page read its launch log.';
   }
@@ -80,7 +95,7 @@ function ask(why: string) {
 /** Asks for the session as early as the page can. Does nothing in an ordinary browser. */
 export function startLaunch() {
   if (!openedAsApp) return;
-  note(`launch: app service ${'getDigitalGoodsService' in window}, WebXR ${navigator.xr != null}, ${navigator.userAgent}`);
+  note(`launch at ${new Date().toLocaleString()}: address ${window.location.pathname}${window.location.search}, from ${document.referrer || 'nowhere'}, app service ${'getDigitalGoodsService' in window}, WebXR ${navigator.xr != null}, ${navigator.userAgent}`);
   window.addEventListener('error', (event) => note(`error: ${event.message}`));
   window.addEventListener('unhandledrejection', (event) => note(`unhandled: ${describe(event.reason)}`));
   document.addEventListener('visibilitychange', () => note(`page ${document.visibilityState}`));

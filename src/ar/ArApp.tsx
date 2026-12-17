@@ -64,10 +64,29 @@ function LaunchSession() {
       // After this component's siblings have connected to the renderer, so they hear the session start.
       setTimeout(() => {
         if (gl.xr.isPresenting) return;
+        // The smoothest picture the headset offers, as the page's own button asks for.
+        const rates = session.supportedFrameRates;
+        if (rates?.length) {
+          const fastest = Math.max(...rates);
+          session.updateTargetFrameRate?.(fastest).then(() => note(`frame rate set to ${fastest}`), (reason: unknown) => note(`frame rate not set: ${String(reason)}`));
+        }
         gl.xr.setSession(session).then(() => note('session handed to the scene'), (reason: unknown) => note(`could not hand over the session: ${String(reason)}`));
       }, 0);
     });
   }, [gl]);
+
+  // How smoothly the first half minute ran, for the launch log.
+  const pace = useRef({ frames: 0, seconds: 0, slowest: 0, reports: 0 });
+  useFrame(({ gl: renderer }, delta) => {
+    const count = pace.current;
+    if (!renderer.xr.isPresenting || count.reports >= 6) return;
+    count.frames++;
+    count.seconds += delta;
+    count.slowest = Math.max(count.slowest, delta);
+    if (count.seconds < 5) return;
+    note(`${Math.round(count.frames / count.seconds)} frames a second, slowest frame ${Math.round(count.slowest * 1000)} ms`);
+    pace.current = { frames: 0, seconds: 0, slowest: 0, reports: count.reports + 1 };
+  });
   return null;
 }
 
@@ -119,7 +138,10 @@ export default function ArApp() {
     if (!openedAsApp || supported !== true || !drawing || launched.current || launchUnderWay()) return;
     launched.current = true;
     note('asking for the session after the first frame');
-    store.enterAR().catch((reason: unknown) => console.warn('[ar] could not start on launch; the button is still there:', reason));
+    store.enterAR().catch((reason: unknown) => {
+      note(`session refused after the first frame: ${String(reason)}`);
+      console.warn('[ar] could not start on launch; the button is still there:', reason);
+    });
   }, [supported, drawing]);
 
   // An installed app's page may never be shown on a screen, and the canvas only sets itself up when it
