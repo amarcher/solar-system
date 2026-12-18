@@ -54,8 +54,9 @@ Run `NEWS_TOOL=1 node scripts/check-guide.mjs` with the scripted server. In the 
 
 1. Release and verify the browser and headset handlers before attaching new tools. Use the shared space-content playbook. The local prompt revision and new tools have not been published.
 2. Read the live agent again, verify the individual tool definitions, and reconcile any intervening changes. Only add canonical IDs to the tracked list after verifying the new definitions on the server. Do not attach unrelated account tools.
-3. Run `node scripts/voice/prepare-stella-update.mjs FRESH_BASELINE.local CANDIDATE.local` with a fresh private agent export and an unused output path. Compare the candidate with the export. Only the intended prompt text and reviewed attachments should change. The minimal tracked configuration omits private settings and is unsuitable for upload.
-4. After an authorized scoped update, read back the agent and tools and compare the preserved settings, prompt, names, schemas and IDs. Verify live speech separately from the scripted browser and headset checks.
+3. Rehearse with `node --env-file=.env.local scripts/voice/check-stella.mjs --candidate`. This reads the live settings, merges the reviewed prompt and attachments in memory and checks the result against the registry. It makes no writes. It reports the planned changes and fails if a required definition is missing, mismatched or unattached in the candidate. Recheck the live state separately without the flag. A successful rehearsal does not confirm that the update was deployed.
+4. Run `node scripts/voice/prepare-stella-update.mjs FRESH_BASELINE.local CANDIDATE.local` with a fresh private agent export and an unused output path. Compare the candidate with the export. Only the intended prompt text and reviewed attachments should change. The minimal tracked configuration omits private settings and is unsuitable for upload.
+5. After an authorized scoped update, read back the agent and tools and compare the preserved settings, prompt, names, schemas and IDs. Verify live speech separately from the scripted browser and headset checks.
 
 ## Local commands and live conversations
 

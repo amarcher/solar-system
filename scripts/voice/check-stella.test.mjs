@@ -40,3 +40,22 @@ it('does not mistake the wrong guide or a partial registry for a complete check'
   await expect(checkStella('test',async path=>path==='agents/test'
     ? {...agent,agent_id:'test'} : {tools:[],has_more:true,next_cursor:'same'})).rejects.toThrow('registry');
 });
+
+it('rehearses on a copy and still reports absent registry definitions', async () => {
+  const live = structuredClone(agent);
+  live.agent_id = 'test';
+  live.conversation_config.agent.prompt.prompt = 'old text';
+  live.conversation_config.agent.prompt.tool_ids.pop();
+  const original = structuredClone(live);
+  const result = await checkStella('test', async path => {
+    if (path === 'agents/test') return live;
+    if (path === 'tools') return {tools: [], has_more: false};
+    throw Error('Unexpected request');
+  }, { rehearse: true });
+  expect(live).toEqual(original);
+  expect(result.changes).toEqual({promptChanged: true, attachmentsAdded: 1});
+  expect(result.issues).not.toContain('Hosted prompt differs from the staged guide.');
+  expect(result.issues).toContain('explore_scene: missing from the registry.');
+  expect(result.issues).toContain('get_astronomy_news: missing from the registry.');
+  expect(JSON.stringify(result)).not.toContain('old text');
+});

@@ -1,5 +1,6 @@
 // Read-only. Compare the actual attachments and individual server definitions.
 // Do not log prompt text, raw API bodies, tool IDs, or account credentials.
+import { prepareStella } from './prepare-stella-update.mjs';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -35,10 +36,15 @@ export function compareTools(local, remote) {
     : !isDeepStrictEqual(local[key],remote?.[key]));
 }
 
-export async function checkStella(agentId, get) {
+export async function checkStella(agentId, get, { rehearse = false } = {}) {
   const live = await get('agents/'+encodeURIComponent(agentId));
   if (live.name !== desired.name || live.agent_id !== agentId) throw Error('Unexpected agent identity.');
-  const prompt = live.conversation_config.agent.prompt;
+  const before = live.conversation_config.agent.prompt;
+  const prompt = rehearse ? prepareStella(live).conversation_config.agent.prompt : before;
+  const changes = rehearse ? {
+    promptChanged: before.prompt !== prompt.prompt,
+    attachmentsAdded: prompt.tool_ids.length - before.tool_ids.length,
+  } : undefined;
   const tracked = desired.conversation_config.agent.prompt;
   const tools = [];
   const cursors = new Set();
@@ -75,10 +81,14 @@ export async function checkStella(agentId, get) {
   }
   if (tracked.tool_ids.some(id=>!checked.has(id))) issues.push('Unverified tool ID in the reviewed configuration.');
   if ([...ids].some(id=>!checked.has(id))) issues.push('Additional hosted attachments require review.');
-  return { checked: checked.size, expected: expected.length, issues };
+  if (checked.size !== expected.length && !issues.length) issues.push('Expected distinct tool IDs.');
+  return { checked: checked.size, expected: expected.length, issues, changes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const args = process.argv.slice(2);
+  if (args.length && (args.length !== 1 || args[0] !== '--candidate'))
+    throw Error('Usage: node scripts/voice/check-stella.mjs [--candidate]');
   const key = process.env.ELEVENLABS_AGENTS_API_KEY;
   const id = process.env.VITE_ELEVENLABS_AGENT_ID;
   if (!key || !id) throw Error('Set ELEVENLABS_AGENTS_API_KEY and VITE_ELEVENLABS_AGENT_ID.');
@@ -88,7 +98,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     });
     if (!response.ok) throw Error('Stella readback failed (HTTP '+response.status+').');
     return response.json();
-  });
+  }, { rehearse: args.includes('--candidate') });
+  if (result.changes) {
+    console.log('In-memory rehearsal only. Prompt changed: '+result.changes.promptChanged+
+      '. Attachments added: '+result.changes.attachmentsAdded+'. All other settings preserved.');
+  }
   console.log('Read '+result.checked+' of '+result.expected+' expected client tool definitions.');
   for (const issue of result.issues) console.log(issue);
   if (result.issues.length) process.exitCode = 1;
