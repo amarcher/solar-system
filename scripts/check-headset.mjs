@@ -3051,7 +3051,15 @@ try {
         assert.equal(await page.evaluate(()=>starts.length),1);
         await page.screenshot({path:'/tmp/installed-'+name.split(' ')[0]+'.jpg'});
         const coast = name === 'Kraken relief';
-        await pressController(coast ? 'Back to model' : 'Back to orbits');
+        // Controls may have faded by the time a software renderer finishes
+        // drawing the relief. Look down to recall them like a headset user.
+        const back = coast ? 'Back to model' : 'Back to orbits';
+        const before = await page.evaluate(() => {
+          device.quaternion.set(-Math.sin(.22), 0, 0, Math.cos(.22));
+          return draws;
+        });
+        await page.waitForFunction(([button,n]) => draws >= n+4 && !!panels()[button], [back,before]);
+        await pressController(back);
         await page.waitForFunction(([name,target]) => !scene.getObjectByName(name) &&
           scene.getObjectByName(target) && xr.isPresenting, [name,coast?'target-titan':'target-io']);
         await leaveWithController();
