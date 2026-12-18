@@ -27,6 +27,12 @@ function install(vrOnly) {
         window.iceScene = s;
         window.iceCamera = cam;
       }
+      if (cam.layers.mask === 1024 && location.pathname.startsWith('/planets/jupiter/moons/')) {
+        const id = location.pathname.split('/')[4];
+        if (s.getObjectByName('surface-tiles-'+id)) {
+          window.webMoon = {scene:s, camera:cam};
+        }
+      }
       if (location.pathname==='/planets/mars') {
         const ground=s.getObjectByName('surface-tiles-mars');
         if (ground?.visible && cam.isPerspectiveCamera) {
@@ -3462,7 +3468,7 @@ try {
       await page.waitForFunction(name=>!!scene.getObjectByName(name),vr?'surface-tiles-'+moonLink:'Moon site marker');
       await page.waitForTimeout(800);
       await shot(mode+'-linked-'+moonLink);
-      const restored = await page.evaluate(([id,vr])=>{
+      const readSite = () => page.evaluate(([id,vr])=>{
         let globe;
         scene.traverseVisible(m=>{if(m.userData.destination?.id===id && m.geometry?.type==='SphereGeometry')globe=m});
         const [a,b]=eye.cameras.map(c=>scene.position.clone().setFromMatrixPosition(c.matrixWorld));
@@ -3472,6 +3478,7 @@ try {
         const facing=local.clone().normalize().dot(globe.worldToLocal(midpoint).normalize());
         return {normal:local.normalize().toArray(),facing,controls:Object.keys(panels())};
       },[moonLink,vr]);
+      const restored = await readSite();
       console.log(mode,moonLink,restored);
       assert.ok(Math.hypot(...restored.normal.map((v,i)=>v-[-.168,.224,-.96][i]))<.0001);
       if(!vr) assert.ok(restored.facing>.99);
@@ -3481,11 +3488,41 @@ try {
       await page.waitForFunction(()=>panels().Pause);
       await pressController('Pause');
       await page.waitForFunction(()=>panels().Resume);
-      await pressController(vr ? 'Back to model' : 'Fly home');
-      await page.waitForFunction(name=>!scene.getObjectByName(name),vr?'surface-tiles-'+moonLink:'Moon site marker');
+      if (vr) {
+        await pressController('Start flying');
+        await page.waitForFunction(()=>panels().Hover);
+        await page.waitForTimeout(1300);
+        await pressController('Hover');
+        await page.waitForFunction(()=>panels()['Start flying']);
+      }
+      const last = await readSite();
+      if (vr) assert.ok(Math.hypot(...last.normal.map((v,i)=>v-restored.normal[i]))>.0001);
+      if (!process.env.DIRECT_EXIT) {
+        await pressController(vr ? 'Back to model' : 'Fly home');
+        await page.waitForFunction(name=>!scene.getObjectByName(name),vr?'surface-tiles-'+moonLink:'Moon site marker');
+      }
       await glance();
       await pressController('Leave');
       await page.waitForFunction(()=>!xr.isPresenting);
+      const resume = page.getByRole('link',{name:/^Continue on /});
+      await resume.waitFor();
+      const link = new URL(await resume.getAttribute('href'));
+      assert.equal(link.pathname,'/planets/jupiter/moons/'+moonLink);
+      assert.ok(link.searchParams.has('phases'));
+      assert.deepEqual([...link.searchParams.keys()].sort(), ['phases','scene','viewpoint']);
+      await resume.click();
+      await page.waitForFunction(()=>window.webMoon);
+      await page.waitForTimeout(1800);
+      const error = await page.evaluate(([id, normal])=>{
+        const {scene,camera} = webMoon;
+        let globe;
+        scene.traverse(m=>{if(m.userData.destination?.id===id && m.geometry?.type==='SphereGeometry')globe=m});
+        const eye = camera.getWorldPosition(scene.position.clone());
+        return globe.worldToLocal(eye).normalize().distanceTo(scene.position.clone().fromArray(normal));
+      }, [moonLink,last.normal]);
+      console.log('Returned site error',error);
+      await shot(mode+'-return-'+moonLink);
+      assert.ok(error<.0001);
       assert.deepEqual(errors, []);
       await browser.close();
       process.exit(0);

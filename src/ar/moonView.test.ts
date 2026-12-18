@@ -5,7 +5,7 @@ import { galileans } from '../features/pilot/galileanSky';
 import { neutral } from '../features/pilot/model';
 import { SkyFrame, readPhases } from '../features/pilot/skyFrame';
 import { viewLink } from '../features/pilot/viewpoint';
-import { moonView } from './moonView';
+import { moonReturn, moonView } from './moonView';
 
 it.each(galileans)('opens a saved %s site in both launch paths with tracked optics and no drift', id => {
   const normal = new Vector3(-.1, .68, .7).normalize();
@@ -43,4 +43,29 @@ it('only accepts valid Jupiter moon snapshots and ignores tracking tags', () => 
   for (const address of [path, '/planets/earth/moons/europa'+q, '/ar'+q+'&moon=io&moon=europa',
     path+q+'&scene=orbit', path+q+'&phases=bad', path+q+',0,0,0,0,1,1,1', '/ar'+q+'&moon=titan'])
     expect(moonView(address)).toBeUndefined();
+});
+
+it('returns a stationary web view without including physical room coordinates or launch data', () => {
+  const saved = moonView('/ar?scene=orbit&moon=europa&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1')!;
+  const origin = 'https://example.com/ar?launch=app&private=secret#observer';
+  const first = saved.enter(new Vector3(.1, 1.7, .6), new Vector3(0, 0, -1));
+  const second = saved.enter(new Vector3(2, 1.2, -4), new Vector3(1, 0, 0));
+  const frame = saved.frame();
+  for (const key of readPhases('1' + 'a'.repeat(100))!.keys()) frame.angle(key, .57);
+  const route = moonReturn(origin, saved.id, first.cruise, frame)!;
+  expect(route).toEqual(moonReturn(origin, saved.id, second.cruise, frame));
+  expect(route.href).not.toMatch(/private|secret|launch|observer/);
+  expect(new URL(route.href).searchParams.get('phases')).toBe(frame.encode());
+  first.steer(true, new Vector3(0, 0, -1));
+  for (let i=0; i<90; i++) first.update(new Object3D(), new Vector3(), new Quaternion(), 1, 1/60);
+  const moved = moonReturn(origin, first.id, first.cruise, frame)!;
+  expect(first.cruise.moving).toBe(true);
+  expect(moved.href).not.toBe(route.href);
+  const url = new URL(moved.href);
+  const restored = moonView(url.pathname + url.search)!;
+  expect(restored.paused).toBe(true);
+  expect(restored.site.moving).toBe(false);
+  expect(restored.site.height).toBeCloseTo(first.cruise.height, 5);
+  expect(restored.normal.distanceTo(saved.normal)).toBeGreaterThan(.0001);
+  expect(moonReturn(origin, first.id, {...first.cruise, height: 200}, frame)).toBeUndefined();
 });

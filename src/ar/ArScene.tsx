@@ -1,5 +1,5 @@
-import type { moonView } from './moonView';
-import type { SkyFrame } from '../features/pilot/skyFrame';
+import { moonReturn, type moonView } from './moonView';
+import { SkyFrame } from '../features/pilot/skyFrame';
 import { stretchLapRequest } from '../features/pilot/portraitGuide';
 import { EclipseGuide } from '../features/pilot/EclipseGuide';
 import { eclipsePoint } from '../features/pilot/europaEclipse';
@@ -682,7 +682,7 @@ interface ArSceneProps {
   onFocusChange: (id: string | null) => void;
   /** Ends the headset session. */
   onLeave: () => void;
-  onRoute: (link?: string) => void;
+  onRoute: (route?: { href: string; moon?: Companion }) => void;
 }
 
 export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave, onRoute }: ArSceneProps) {
@@ -715,7 +715,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const display = active && 'photo' in active ? active : undefined;
   const photo = display?.photo;
   useEffect(() => {
-    if (session && photo?.relief) onRoute(melasLink(photo.relief));
+    if (session && photo?.relief) {
+      const href = melasLink(photo.relief);
+      onRoute(href ? { href } : undefined);
+    }
   }, [session, photo?.relief, onRoute]);
   const changePhoto = (view: PhotoView) => {
     if (display) setExhibit({...display, photo:view});
@@ -803,6 +806,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const roomPin = !virtual && !rhythm && !active && session && pin?.session === session &&
     pin.shared && pin.spot.id === focusId ? pin : undefined;
   const sharedSky = !rhythm ? visiting?.shared ?? roomPin?.shared : undefined;
+  // All planets participate in the same web snapshot. Keep the final
+  // flight when the visitor backs out to the globe or ends XR directly.
+  const returnSite = !rhythm && !visiting?.eclipse ? visiting?.anchor : undefined;
+  const returnFrame = useMemo(() => sharedSky?.frame ?? (returnSite ? new SkyFrame() : undefined),
+    [sharedSky?.frame, returnSite]);
+  useLayoutEffect(() => {
+    if (!returnFrame) return;
+    const source = returnSite ?? (roomPin && moonLink ? { id: moonLink.id, cruise: moonLink.site } : undefined);
+    if (!source) return;
+    return () => onRoute(moonReturn(location.origin, source.id, source.cruise, returnFrame));
+  }, [returnFrame, returnSite, roomPin, moonLink, onRoute]);
   function pauseSharedSky(paused: boolean) {
     if (!sharedSky) return;
     const shared = { ...sharedSky, paused };
@@ -2887,7 +2901,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             key={planet.id}
             planet={planet}
             roomSite={planet.id==='jupiter' ? visiting?.anchor.id : undefined}
-            roomFrame={planet.id==='jupiter' ? sharedSky?.frame ?? visiting?.eclipse?.frame ?? eclipse?.frame : undefined}
+            roomFrame={returnFrame ?? (planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame : undefined)}
             roomSun={planet.id==='jupiter' && (visiting || eclipse) ? moonSun : undefined}
             room={live}
             pointedId={!focused || focused.id === planet.id ? pointedId : null}
@@ -2911,7 +2925,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             pullPair={overviewGravity && planet.id==='jupiter' ? gravity : undefined}
             showResonance={rhythm && !visiting && family==='jupiter' && planet.id==='jupiter'}
             moonsInteractive={false}
-            paused={planet.id === 'jupiter' ? jupiterPaused : reducedMotion}
+            paused={planet.id === 'jupiter' ? jupiterPaused : sharedSky?.paused ?? reducedMotion}
             showLabel={false}
           />
         ))}
