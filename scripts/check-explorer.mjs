@@ -1,6 +1,7 @@
 // Serve a fresh build on its own loopback port. A developer's running
 // preview and dist directory are intentionally left alone.
 import { build, preview } from 'vite';
+import { chromium } from 'playwright-core';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +14,11 @@ const config = { envFile: false, build: { outDir, emptyOutDir: true }, logLevel:
 let server;
 try {
   await build(config);
+  // Vite preview does not apply the host's response headers. Exercise
+  // the deployed room policy throughout the ordinary headset suite.
+  const { headers } = JSON.parse(await readFile('vercel.json', 'utf8'));
+  const room = headers.find(rule => rule.source.startsWith('/ar('));
+  const roomPath = new RegExp('^' + room.source + '$');
   server = await preview({
     ...config,
     preview: { host: '127.0.0.1', port: 0, open: false },
@@ -21,6 +27,12 @@ try {
         name: 'offline-api',
         enforce: 'pre',
         configurePreviewServer({ middlewares }) {
+          middlewares.use((req, res, next) => {
+            if (roomPath.test(req.url.split('?')[0])) {
+              for (const {key, value} of room.headers) res.setHeader(key, value);
+            }
+            next();
+          });
           middlewares.use('/api', (_req, res) => {
             res.writeHead(503).end();
           });
@@ -36,6 +48,31 @@ try {
     const response = await fetch(origin + route);
     assert.equal(response.status, 200);
     assert.equal(await response.text(), await readFile(join(outDir, file), 'utf8'), route);
+  }
+
+  // A CDN can append a beacon after the HTML leaves the build. Verify
+  // that the browser blocks the script before making a network request.
+  const browser = await chromium.launch({ channel: 'chrome' });
+  try {
+    const page = await browser.newPage();
+    const attempts = [];
+    await page.route('https://beacon.invalid/**', route => {
+      attempts.push(route.request().url());
+      return route.abort();
+    });
+    await page.goto(origin + '/ar?log');
+    await page.locator('pre').waitFor();
+    const directive = await page.evaluate(() => new Promise(resolve => {
+      document.addEventListener('securitypolicyviolation', event => resolve(event.effectiveDirective), { once:true });
+      const script = document.createElement('script');
+      script.src = 'https://beacon.invalid/test.js';
+      document.body.append(script);
+      setTimeout(() => resolve('no violation'), 2000);
+    }));
+    assert.equal(directive, 'script-src-elem');
+    assert.deepEqual(attempts, []);
+  } finally {
+    await browser.close();
   }
 
   // These tests share the graphics device. Run sequentially so a shader
