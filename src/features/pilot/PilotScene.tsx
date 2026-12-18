@@ -823,6 +823,16 @@ function Flight({ host, saved }: FlightProps) {
     send('up');
     return 'Pulling back to orbit around the current world.';
   }
+  // Following the highlighted source keeps the same two moons in the
+  // comparison. Use the portrait transition so Back restores the first view.
+  function followTideSource(id?: string) {
+    if (cinema || !tideSource || tideSource.source !== id) return false;
+    const { source, target } = tideSource;
+    explore(flexScenes[source]);
+    setField({ target: source, source: target });
+    return true;
+  }
+
   function send(intent: Intent, target?: Destination) {
     if (chart) {
       if(intent==='back') setChart(undefined);
@@ -1023,6 +1033,7 @@ function Flight({ host, saved }: FlightProps) {
             });
           break;
         }
+        if (intent === 'go' && followTideSource(target.id)) break;
         if (intent === 'go' && !cinema && resonant(target.id) && followsPull(pullPair, target.id)) {
           explore(flexScenes[target.id]);
           break;
@@ -2137,7 +2148,7 @@ function Flight({ host, saved }: FlightProps) {
             close();
           }}
           follow={(id) => {
-          if (world === id) return;
+          if (world === id || followTideSource(id)) return;
           if (!id && returnToPair()) { close(); return; }
           move({ level: 'orbit', planet: 'jupiter', moon: id }, id && reference ? tideView(id) : neutral());
           close();
