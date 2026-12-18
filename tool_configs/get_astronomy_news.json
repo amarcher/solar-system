@@ -1,5 +1,26 @@
 {
- "name":"get_astronomy_news","type":"client","expects_response":true,"response_timeout_secs":10,
- "description":"For current astronomy news or a recent discovery, get recent dated NASA Science items. Credit NASA and state the publication date. If unavailable, say so.",
- "parameters":{"type":"object","properties":{},"required":[]}
+  "name": "get_astronomy_news",
+  "type": "client",
+  "expects_response": true,
+  "response_timeout_secs": 10,
+  "description": "Get recent NASA Science reports. Use only requested filters. Credit NASA and give publication dates separately from event dates. Never change the simulation clock. Respect no matches or an unavailable feed.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "topic": {
+        "type": "string",
+        "description": "One astronomy subject such as Mars, Titan, Dragonfly, Europa Clipper, Webb, Roman, black holes or exoplanets. Resolve this moon or planet from the scene. Omit for general news. Never pass personal details or a transcript."
+      },
+      "period": {
+        "type": "string",
+        "enum": ["today", "yesterday", "this week", "last 7 days"],
+        "description": "Requested NASA publication window in UTC. Omit for all recent dates."
+      },
+      "headlines": {
+        "type": "boolean",
+        "description": "True when the visitor asks for headlines or a choice of reports. Otherwise omit."
+      }
+    },
+    "required": []
+  }
 }

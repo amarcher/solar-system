@@ -6,7 +6,7 @@ const b = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
 });
 try {
-  for (const touch of [false, true]) {
+  for (const gold of [false, true]) for (const touch of [false, true]) {
     const p = await b.newPage({
       baseURL,
       viewport: touch ? { width: 390, height: 844 } : { width: 1120, height: 740 },
@@ -17,7 +17,7 @@ try {
     p.on('pageerror', (e) => errors.push(e.message));
     p.setDefaultTimeout(8000);
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
-    await p.goto('/?observation=clipper-earth');
+    await p.goto(gold ? '/?observation=escapade' : '/?observation=clipper-earth');
     const reader = p.getByRole('dialog', { name: 'NASA news' });
     const split = reader.getByRole('slider');
     const press = async (name) => {
@@ -32,7 +32,11 @@ try {
         await img.decode();
         return [img.naturalWidth, img.naturalHeight];
       });
-    assert.deepEqual(size, [1600, 900]);
+    assert.deepEqual(size, gold ? [2000, 1999] : [1600, 900]);
+    if (gold) assert.deepEqual(await reader.locator('.clipper img').last().evaluate(async img => {
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    }), [2160, 1705]);
     const box = await split.boundingBox();
     const x = box.x + box.width / 2,
       y = box.y + box.height / 2;
@@ -55,28 +59,40 @@ try {
     await split.press('End');
     assert.equal(await split.inputValue(), '100');
     const left = await reader.locator('.clipper__disk').screenshot();
-    await press('Longer wavelength');
+    await press(gold ? 'Visible' : 'Longer wavelength');
     assert.equal(await split.inputValue(), '0');
     const right = await reader.locator('.clipper__disk').screenshot();
     assert.notDeepEqual(left, right);
     await press('Compare both views');
     assert.equal(await split.inputValue(), '50');
-    await press('About the infrared scan');
+    await press(gold ? 'About the VISIONS images' : 'About the infrared scan');
     await p.locator('#clipper-note:popover-open').waitFor();
     await p.keyboard.press('Escape');
     await split.waitFor();
-    if (process.env.SHOTS) await p.screenshot({ path: '/tmp/clipper-' + touch + '.png' });
+    if (process.env.SHOTS) await p.screenshot({ path: (gold ? '/tmp/escapade-' : '/tmp/clipper-') + touch + '.png' });
     if (touch) await press('Back to story');
     else await p.keyboard.press('Escape');
     await reader.locator('h2').waitFor();
     assert.equal(new URL(p.url()).searchParams.has('observation'), false);
-    await press('Compare infrared images of Earth');
+    await press(gold ? 'Compare visible and infrared images of Earth' : 'Compare infrared images of Earth');
     await split.waitFor();
     await press('Back to story');
-    await press('Explore Europa');
-    await p.waitForURL('**/planets/jupiter/moons/europa');
+    await press(gold ? 'Explore Mars' : 'Explore Europa');
+    await p.waitForURL(gold ? '**/planets/mars' : '**/planets/jupiter/moons/europa');
     await p.goBack();
     await reader.locator('h2').waitFor();
+    if (gold) {
+      const missing = touch ? '**/escapade-ir-20261109.jpg' : '**/escapade-20261109.jpg';
+      await p.route(missing, route => route.abort());
+      await p.goto('/?observation=escapade');
+      await reader.getByText('Image unavailable.', {exact:false}).waitFor();
+      assert.equal(await split.count(), 0);
+      await p.unroute(missing);
+      await press('Back to story');
+      await press('Compare visible and infrared images of Earth');
+      await split.waitFor();
+      await reader.locator('.clipper img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+    }
     assert.deepEqual(errors, []);
     await p.close();
   }

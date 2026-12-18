@@ -199,7 +199,7 @@ export function IoOrbitGuide({
       viewBox="-84 -84 168 168"
       role="slider"
       aria-label={names[focus] + ' orbital longitude in degrees'}
-      aria-description="Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide."
+      aria-description="Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles."
       data-tide-source={source}
       onContextMenu={e => e.preventDefault()}
       data-follow={focus}
@@ -243,7 +243,7 @@ export function IoOrbitGuide({
       onPointerCancel={release}
       onLostPointerCapture={release}
     >
-      <title>Tap to follow, drag to change time, or hold another moon or Jupiter to toggle its tide</title>
+      <title>Tap to follow, drag to change time, or hold another moon or Jupiter to toggle its tide. Tap the highlighted moon to swap roles.</title>
       <defs>
         <radialGradient id="io-map-shadow" cx="65%" cy="30%" r="70%">
           <stop offset="30%" stopColor="#fff" stopOpacity=".05" />

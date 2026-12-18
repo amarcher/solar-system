@@ -59,9 +59,9 @@ For release review, also check on a physical phone and Quest with real input and
 
 ### Voice Agent Setup
 
-1. Create an agent at [ElevenLabs](https://elevenlabs.io) → Conversational AI
-2. Copy `.env.example` to `.env` and add your agent ID
-3. Push tool configs: `npx @elevenlabs/cli tools push`
+For local voice testing, set `VITE_ELEVENLABS_AGENT_ID` in `.env.local` to the intended ElevenLabs agent. Keep private credentials out of all `VITE_` variables.
+
+This repository contains tool definitions for multiple apps. Avoid bulk uploads. Follow the [scoped Stella release steps](docs/voice/stella-scene-tools.md#scoped-deployment) to verify the web and Quest handlers and rehearse the update in memory before changing the hosted guide.
 
 The Kamoʻoalewa teaching replay has a stable tool/browser entry point at `/companions/kamo-oalewa`; it opens in the close **Follow companion** framing by default.
 

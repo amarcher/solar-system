@@ -9,6 +9,7 @@ import { isFlightControl, type FlightControl } from '../features/pilot/flightCon
 import { isAlignment, isOrbitPace, type OrbitPace, type AlignmentRequest } from '../features/pilot/alignment';
 import { isLensRequest, type LensRequest } from '../features/pilot/optics';
 import {astronomyNews} from './news';
+import { newsTool } from './newsTopic';
 import { isFlyover, isExpedition, type Expedition } from '../features/pilot/expedition';
 import type { NavigationState } from '../types/celestialBody';
 import type { ViewMode } from '../astronomy/types';
@@ -66,7 +67,7 @@ export interface SceneToolHandlers {
 /** Read current state at invocation, never the state when the session started. */
 export function createSceneTools(read: () => SceneVoiceState, handlers: () => SceneToolHandlers) {
   return {
-    get_astronomy_news:()=>handlers().onNews?.() ?? astronomyNews(),
+    get_astronomy_news: newsTool((...filters) => (handlers().onNews ?? astronomyNews)(...filters)),
     explore_scene: ({scene}:{scene?:unknown}, pair?: PullPair)=>{
       if (scene === 'nearby') {
         const state = read();
@@ -198,21 +199,25 @@ export function buildSceneContext(state: SceneVoiceState): string {
   lines.push('Earth’s Kamoʻoalewa companion illustration is available through show_earth_companion (default Follow companion framing) and at /companions/kamo-oalewa. It is separate from the 2025 PN7 quasi-moon find.');
   lines.push(state.detailsVisible ? (state.nav.level === 'system' ? 'Select a world to view its facts.' : 'Detail panels are visible.') : 'Detail panels and Sun peeling controls are hidden. Do not claim property cards or peelable layers are visible.');
   if (state.mode === 'artistic') lines.push('Explore uses illustrative motion and a star-rich artistic Milky Way panorama. It is not a dated sky chart. Constellation lines are unavailable here.');
-  else lines.push(`The display-enhanced NASA/Gaia Milky Way background and catalog stars share the celestial frame. Brightness is enhanced, not a naked-eye visibility forecast. Western constellation guide lines are ${state.constellations ? 'on' : 'off'}; they are imagined patterns, not physical connections. Sky maps can locate the Orion Nebula, Coalsack Nebula and Galactic center. No galaxy tour or aurora control is implemented.`);
+  else lines.push(`The display-enhanced NASA/Gaia Milky Way background and catalog stars share the celestial frame. Brightness is enhanced, not a naked-eye visibility forecast. Western constellation guide lines are ${state.constellations ? 'on' : 'off'}; they are imagined patterns, not physical connections. The sky maps and telescope archive are separate from this background. There is no aurora control.`);
   if (state.mode !== 'sky' && !state.missionActive && (state.nav.level === 'planet' || state.nav.level === 'moon')) lines.push('Focused view spreads heliocentric positions and orbit paths apart to keep the local moon system readable. Body sizes and local moon offsets stay unchanged. Distances and sizes are illustrative, not one physical scale; do not infer collisions or forces from screen spacing.');
   if (state.canExplore && state.nav.level === 'system' && !state.expedition && !state.atlas)
-    lines.push('Offer “show me the scenes” to open the compass gallery and preview or open a choice by number.');
+    lines.push('Offer one next step. “Show me the scenes” opens the compass gallery. For a deep-sky question, offer “Find the Orion Nebula” or “Find Fornax A” for a sky map. Wait for confirmation before describing telescope imagery.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && state.nav.planetId==='earth')
     lines.push('Tap a spot on Earth to mark it, then say “show me the sky from there” or choose Sky here. Local sky uses the chosen observer and simulation clock. Tonight picks a highlight for the real date at the pin or chosen site. Greenwich is the default.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && rockyWorld(state.nav.planetId))
     lines.push(state.nav.planetId === 'mars'
-      ? 'Offer “fly through Valles Marineris” for an southward flight along the wall of Melas Chasma. Wait for an explicit request.'
+      ? 'Offer “fly through Valles Marineris” for a southward flight along the wall of Melas Chasma. Wait for an explicit request.'
       : 'Offer “fly over the terrain” for an illustrated flight. Wait for an explicit request.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && cloudWorld(state.nav.planetId))
     lines.push('Offer “fly through the clouds” for a close atmospheric flight. It is an artist’s impression. Wait for an explicit request.');
   if(state.canExplore && (state.nav.level==='planet'||state.nav.level==='moon'))lines.push('Tap the focused globe again or say “show me nearby scenes” for choices. Tap empty space or move the mouse to reveal controls. Select the world name beside the info icon for facts, the chevron to go back, the compass for local scenes, and the clock in Orrery for time. For the selected world offer “explore this orbit”. It opens the illustrated orbit view. A tap focuses a body and landing is a separate choice.');
   if ((state.nav.level === 'planet' || state.nav.level === 'moon') && state.nav.planetId === 'jupiter')
     lines.push('Detailed views use Hubble’s June 2019 cloud map with illustrated poles when available. Fine wisps at high magnification are artistic detail. The fallback is illustrated. The weather and Great Red Spot longitude do not follow the date.');
+  if (state.canExplore && !state.expedition && (state.nav.level === 'planet' || state.nav.level === 'moon') && state.nav.planetId === 'jupiter')
+    lines.push('For a question about the moons, offer “show me how Jupiter’s moons influence one another”. The illustration compares Io, Europa and Ganymede. Wait for the scene before describing the arrows. Its exaggerated tides are separate from the Earth water layer.');
+  if (state.canExplore && !state.expedition && state.nav.level === 'moon' && state.nav.moonId === 'titan')
+    lines.push('For a landing request offer “land on Titan” for illustrated dunes and a parked Dragonfly model. Wait for touchdown before suggesting “inspect Dragonfly”. The real landing region can be seen with “show me the Dragonfly landing map”.');
   if (state.canExplore && !state.expedition && state.nav.level === 'planet' && state.nav.planetId === 'jupiter')
     lines.push('Offer “where is the Great Red Spot?” to follow it on this globe or “show me the original Hubble map” to inspect the source.');
   if (state.canExplore && !state.expedition && ((state.nav.level === 'planet' && state.nav.planetId === 'saturn') ||

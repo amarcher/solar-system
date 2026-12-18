@@ -10,6 +10,7 @@ import { useStorySwipe } from './useStorySwipe';
 import { Terra } from './TerraComparison';
 import { Curiosity } from '../features/curiosity/Curiosity';
 import { ClipperEarth } from './ClipperEarth';
+import { goldInfrared, goldVisible } from './escapade';
 import { clipperImage } from './clipper';
 import { mosaicFor } from '../features/atlas/mosaics';
 import { useEffect, useRef } from 'react';
@@ -101,7 +102,16 @@ export function NewsReader({
       ) : reader.panorama ? (
         <Curiosity key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
       ) : reader.split !== undefined ? (
-        <ClipperEarth split={reader.split} compare={news.compare} back={news.back} hangUp={hangUp} />
+        <ClipperEarth
+          key={news.gold ? 'gold' : 'clipper'}
+          gold={news.gold}
+          failed={reader.splitFailed}
+          onFailure={news.comparisonUnavailable}
+          split={reader.split}
+          compare={news.compare}
+          back={news.back}
+          hangUp={hangUp}
+        />
       ) : (
         <section className="news-reader__stories">
           <header>
@@ -217,6 +227,14 @@ export function NewsReader({
                     <span>Curiosity ↗</span>
                   </button>
                   </div>
+                )}
+                {news.gold && (
+                  <button type="button" className="news-reader__comparison news-reader__gold"
+                    aria-label="Compare visible and infrared images of Earth" onClick={() => news.compare(50)}>
+                    <img src={goldInfrared} alt="" />
+                    <img src={goldVisible} alt="" />
+                    <span>VISIONS · ESCAPADE</span>
+                  </button>
                 )}
                 {news.clipper && <button type="button" className="news-reader__flyby" onClick={news.openFlyby}
                   aria-label="Replay Europa Clipper’s Earth flyby">↗ Earth flyby</button>}

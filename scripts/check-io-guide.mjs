@@ -53,7 +53,7 @@ try {
           if (Object.keys(moons).length === 3)
             window.sample = {
               ...moons.io,
-              companion: ['europa','ganymede'].find(id=>scene.getObjectByName(id+' tidal field')?.material.uniforms.companion.value),
+              companion: ['io','europa','ganymede'].find(id=>scene.getObjectByName(id+' tidal field')?.material.uniforms.companion.value),
               tide: scene.getObjectByName('Jupiter tidal field')?.material.uniforms.strength.value,
               moons,
               links: [...el.querySelectorAll('[data-link]')].map((l) => Number(l.getAttribute('opacity'))),
@@ -132,8 +132,24 @@ try {
       assert.equal(await guide.getAttribute('data-tide-source'),'jupiter');
       assert.equal((await hold('europa','after')).companion,'europa');
       assert.ok(await checkLine());
+      const reverse = async (id, previous) => {
+        const box = await guide.locator('[data-moon="' + id + '"] ellipse').boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        const before = await p.evaluate(() => sample.moons);
+        if (touch) await p.touchscreen.tap(x, y);
+        else await p.mouse.click(x, y);
+        const frame = (await step(20)).at(-1);
+        assert.equal(await guide.getAttribute('data-follow'), id);
+        assert.equal(frame.companion, previous);
+        assert.ok(await checkLine());
+        for (const moon of Object.keys(before)) {
+          assert.equal(frame.moons[moon].angle === before[moon].angle, touch);
+        }
+      };
+      await reverse('europa', 'io');
+      await reverse('io', 'europa');
       assert.deepEqual(errors,[]);
-      console.log(touch?'touch':'mouse','direct tide choice, tracking, toggle, Jupiter and scrub passed');
+      console.log(touch?'touch':'mouse','reciprocal taps, direct tide choice, tracking, toggle, Jupiter and scrub passed');
       await p.close();
       continue;
     }

@@ -169,7 +169,7 @@ export function guideRequest(message: string, immersive: boolean, parent?: strin
     .replace(/ please$/, '');
   if (/^(?:surprise (?:me|us)|(?:show (?:me|us)|see) (?:something (?:amazing|cool|beautiful|incredible|new|different)|(?:another|the next) (?:scene|view|destination))|(?:another|next) scene)$/.test(command))
     return 'discover';
-  if (mutualPullRequest(message)) return 'resonance';
+  if (command === 'moons in resonance' || mutualPullRequest(message)) return 'resonance';
   if (newsTopic(command) || generalNews(command)) return 'news';
   if (/^(?:compare (?:the )?(?:(?:moons'|moon|jupiter's moons'|tidal) )?(?:tides|flexing|tidal flexing)|(?:show (?:me|us)|compare) (?:the )?(?:three moons|moons|tides|io(?: and)? europa(?: and ganymede)?|europa and ganymede|io and ganymede) (?:flexing )?side by side|compare (?:the )?tides (?:on|of) (?:io and europa|europa and ganymede|io and ganymede|io europa and ganymede))$/.test(command)) return 'tide-lineup';
   const flex = /^(?:show (?:me|us)|watch|see|explore) (?:the )?(?:tides on (io|europa|ganymede)|(?:how )?jupiter (?:stretches|squeezes) (io|europa|ganymede)|(?:how )?(io|europa|ganymede)(?:'s tides| flex(?:es|ing)?| stretch(?:es|ing)?))$/.exec(command);
@@ -187,6 +187,8 @@ export function guideRequest(message: string, immersive: boolean, parent?: strin
   // Bare world names and requests to look from the current site stay local.
   const flight = /^(?:fly (?:me |us )?(?:over|across)|skim) (?:the )?(.+)$/.exec(command);
   const terrain = flight?.[1] ?? /^(?:explore|show (?:me|us)|see) (?:the )?(.+)$/.exec(command)?.[1];
+  if (flight && /^(?:kraken mare|(?:titan's (?:methane |liquid methane )?|(?:liquid )?methane )(?:seas?|oceans?|waves))(?: on titan)?$/.test(flight[1]))
+    return 'kraken';
   if (terrain) {
     if ((flight && terrain === 'io') || /^(?:io's (?:lava|volcanic plains|lava flows|surface)|(?:lava|volcanic plains|lava flows|surface) (?:of|on) io)$/.test(terrain)) return 'io-plains';
     if ((flight && terrain === 'ganymede') || /^(?:ganymede's (?:grooves|grooved ice|surface)|(?:grooves|grooved ice|surface) (?:of|on) ganymede)$/.test(terrain)) return 'ganymede-grooves';
@@ -195,10 +197,13 @@ export function guideRequest(message: string, immersive: boolean, parent?: strin
   if (!immersive && /^(?:explore (?:this orbit|orbit (?:and|&) sky)|open (?:the )?orbit view|orbit (?:this (?:planet|moon)|this world))$/.test(command)) return 'orbit';
   const alignment = alignmentCommand(command);
   if (isNamedStop(alignment) && /^(?:show|align|watch|see|pause|stop|skip|go|freeze)\b/.test(command)) return alignment;
+  // In flight, keep the existing approach to the parked craft.
+  if (/^land (?:beside|near|next to) (?:the )?(?:parked )?dragonfly(?: rotorcraft)?(?: on titan)?$/.test(command))
+    return immersive ? 'return-dragonfly' : 'titan';
   if (immersive) {
     if (/^(?:find|mark|choose|pick|show)(?: me| us)? (?:a |the )?(?:spot|site|place) (?:with jupiter on the horizon|where jupiter (?:is |sits )?on the horizon)$/.test(command))
       return 'jupiter-horizon';
-    if (/^(?:(?:bring|take|fly|guide) (?:me|us) (?:back )?to|return to|fly (?:back )?to|back to|land (?:beside|near|next to)) (?:the )?(?:parked )?dragonfly(?: rotorcraft)?$/.test(command)) return 'return-dragonfly';
+    if (/^(?:(?:bring|take|fly|guide) (?:me|us) (?:back )?to|return to|fly (?:back )?to|back to) (?:the )?(?:parked )?dragonfly(?: rotorcraft)?$/.test(command)) return 'return-dragonfly';
     if (/^(?:(?:inspect|circle|orbit|look around|zoom in on|take a closer look at|look closely at) (?:the )?dragonfly(?: rotorcraft)?|show (?:me|us) dragonfly up close)$/.test(command)) return 'inspect-dragonfly';
     if (transit) {
       if (/^(?:show (?:me |us )?|see |watch )(?:this|it|the (?:io )?transit|the (?:europa )?eclipse|the shadow) from (?:above|orbit)$/.test(command))
@@ -302,8 +307,11 @@ export function createTurnGuard() {
       if (intercepted === 'earth-site' || intercepted === 'earth-night' || intercepted === 'earth-day') return true;
       if (intercepted === 'titan-infrared' || intercepted === 'titan-haze') return true;
       if (intercepted === 'nearby' || intercepted === 'discover') return true;
+      // Publication filters and report questions never seek the Orrery or
+      // open a second view, even when an older hosted tool arrives late.
+      if (intercepted === 'news' || intercepted === 'atlas') return name !== 'get_astronomy_news';
       if (intercepted === 'stay') return name !== 'get_astronomy_news';
-      if ((intercepted==='news' || intercepted==='orbit' || intercepted==='return-site' || intercepted==='atlas' || intercepted==='transit-ice' || intercepted==='look-behind') && name==='go_back') return true;
+      if ((intercepted==='orbit' || intercepted==='return-site' || intercepted==='transit-ice' || intercepted==='look-behind') && name==='go_back') return true;
       return [
         'navigate_to_sun',
         'navigate_to_planet',

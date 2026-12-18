@@ -22,8 +22,12 @@ export function sourceRequest(message: string, focus?: string) {
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:can|could|would) (?:we|you) /, '')
     .replace(/^please /, '');
+  // Start a general request with a concrete example. The field brief
+  // identifies the direction and distinguishes the arrows from Jupiter's bulge.
+  if (/^(?:show (?:me |us )?|see |watch )(?:the )?(?:direct )?(?:tidal influence|tidal effects?|tides) (?:of jupiter's moons (?:on|upon) (?:each other|one another)|between jupiter's moons)$/.test(text))
+    return { target: 'io' as const, field: readSource('io', 'europa') };
   const match =
-    /^(?:show (?:me |us )?|see |watch |switch to )(?:the )?(io|europa|ganymede|jupiter)'s (?:direct )?(?:tides?|tidal arrows|tidal pull)(?: on (io|europa|ganymede|this moon|it))$/.exec(
+    /^(?:show (?:me |us )?|see |watch |switch to )(?:the )?(io|europa|ganymede|jupiter)'s (?:direct )?(?:tides?|tidal arrows|tidal pull|tidal influence)(?: on (io|europa|ganymede|this moon|it))$/.exec(
       text,
     );
   if (!match) return;

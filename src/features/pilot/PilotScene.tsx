@@ -44,7 +44,7 @@ import { eclipseFrame, europaEclipse } from './europaEclipse';
 import { SkyFrame } from './skyFrame';
 import { readView, viewLink } from './viewpoint';
 import { NearbyScenes } from './NearbyScenes';
-import {tidePair,seekTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,type TideSource} from './tideSource';
+import {readSource,tidePair,seekTide,reciprocalTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,type TideSource} from './tideSource';
 import { nextPullPair, pairLabel, mutualPullRequest, followsPull, tidalRequest, pullExplanation, pullComparison, type PullStop, pullRequest, readPull, type PullPair } from './pullGuide';
 import { relatedScenes, nearbyTitles, previewIndex, type Nearby } from './nearby';
 import { passageStops, passageName } from './flightControls';
@@ -419,7 +419,11 @@ function Flight({ host, saved }: FlightProps) {
   const [resonanceEnabled, setResonance] = useState(() =>
     !direct ? !!flexTarget(host.start) || host.start === 'resonance' || host.start === 'tide-lineup' || host.start === 'io-heat' || (host.start === 'orbit' && saved?.phase !== undefined) : new URLSearchParams(location.search).get('shot') === 'resonance',
   );
-  const [field,setField] = useState<TideSource | undefined>(saved?.tideSource);
+  const [field,setField] = useState<TideSource | undefined>(() => {
+    if (saved) return saved.tideSource;
+    const params = new URLSearchParams(location.search);
+    if (params.get('pull') === 'tides') return readSource(flexTarget(host.start), params.get('tideSource'));
+  });
   const [tides, setTides] = useState(() => new URLSearchParams(location.search).get('pull') === 'tides');
   const [gravity, setGravity] = useState<PullPair | undefined>(() =>
     saved?.fromPair ?? (host.start === 'resonance' ? readPull(new URLSearchParams(location.search).get('pull')) : undefined));
@@ -824,6 +828,16 @@ function Flight({ host, saved }: FlightProps) {
     send('up');
     return 'Pulling back to orbit around the current world.';
   }
+  // Following the highlighted source keeps the same two moons in the
+  // comparison. Use the portrait transition so Back restores the first view.
+  function followTideSource(id?: string) {
+    if (cinema || !tideSource || tideSource.source !== id) return false;
+    const { source, target } = tideSource;
+    explore(flexScenes[source]);
+    setField({ target: source, source: target });
+    return true;
+  }
+
   function send(intent: Intent, target?: Destination) {
     if (chart) {
       if(intent==='back') setChart(undefined);
@@ -1024,6 +1038,7 @@ function Flight({ host, saved }: FlightProps) {
             });
           break;
         }
+        if (intent === 'go' && followTideSource(target.id)) break;
         if (intent === 'go' && !cinema && resonant(target.id) && followsPull(pullPair, target.id)) {
           explore(flexScenes[target.id]);
           break;
@@ -1452,16 +1467,16 @@ function Flight({ host, saved }: FlightProps) {
         }
       }
     }
-    if(comparing){
-      const change=sourceRequest(question,world);
-      if(change){
-        if(world!==change.target) explore(flexScenes[change.target]);
-        setField(change.field);
-        setTides(true);
-        setCinema(false);
-        close();
-        return fieldBrief(change.field);
-      }
+    const reverse = reciprocalTide(question, cinema || eclipse ? undefined : tideSource);
+    if (reverse?.answer) return reverse.answer;
+    const change = reverse?.change ?? (!eclipse && sourceRequest(question, world));
+    if (change) {
+      if (!tidalView || world !== change.target) explore(flexScenes[change.target]);
+      setField(change.field);
+      setTides(true);
+      setCinema(false);
+      close();
+      return fieldBrief(change.field);
     }
     if (tideSource && !cinema) {
       const stop = tideStopRequest(question);
@@ -2139,7 +2154,7 @@ function Flight({ host, saved }: FlightProps) {
             close();
           }}
           follow={(id) => {
-          if (world === id) return;
+          if (world === id || followTideSource(id)) return;
           if (!id && returnToPair()) { close(); return; }
           move({ level: 'orbit', planet: 'jupiter', moon: id }, id && reference ? tideView(id) : neutral());
           close();

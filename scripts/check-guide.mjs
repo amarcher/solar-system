@@ -1,3 +1,4 @@
+import { checkNewsTool } from './check-news-tool.mjs';
 import { checkPortraitGuide } from './check-portrait-guide.mjs';
 import {ringPoint} from './ring-point.mjs';
 import {checkPullTransition} from './check-pull-transition.mjs';
@@ -6,6 +7,7 @@ import { checkMoonReading } from './check-moon-reading.mjs';
 // Only the microphone and conversation transport are stand-ins. All scene
 // transitions, commands, callbacks and rendering go through the application.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 const base = new URL(process.argv[2] ?? 'http://localhost:4324');
 assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
@@ -44,11 +46,153 @@ try {
   );
   p.setDefaultTimeout(14000);
   await p.addInitScript(() => {
+    window.scenes = [];
     window.__THREE_DEVTOOLS__ = new EventTarget();
     window.__THREE_DEVTOOLS__.addEventListener('observe', ({detail}) => {
-      if (detail.isScene) (window.scenes ??= []).push(detail);
+      if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.NEWS_TOOL) {
+    await p.goto('/', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    await checkNewsTool(p, false);
+    assert.deepEqual(errors, []);
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.STELLA_TOOLS) {
+    // Deliberately skip transcripts. Exercise exactly what a hosted tool
+    // invocation would see in a connected browser session.
+    const contract=JSON.parse(readFileSync(new URL('../tool_configs/explore_scene.json',import.meta.url),'utf8'));
+    const button=name=>p.getByRole('button',{name,exact:true}).first();
+    const connect=async path=>{
+      await p.goto(path,{waitUntil:'networkidle'});
+      if (path.includes('scene=')) {
+        await p.locator('.pilot').waitFor({state:'attached'});
+        await p.keyboard.press('v');
+      }
+      await button('Talk to Stella').click();
+      await p.waitForFunction(()=>window.session);
+    };
+    const call=async scene=>{
+      assert.ok(contract.parameters.properties.scene.enum.includes(scene),scene+' missing in the tool definition');
+      const reply=await p.evaluate(scene=>session.clientTools.explore_scene({scene}),scene);
+      console.log(scene,reply.slice(0,95));
+      return reply;
+    };
+    await connect('/');
+    assert.match(await call('earth-site'),/tap a place/);
+    for (const side of ['night','day']) {
+      assert.match(await call('earth-'+side),/Turning toward Earth/);
+      await p.waitForURL('**/planets/earth?shot='+side);
+    }
+    await p.waitForTimeout(2400);
+    await p.mouse.click(565,317);
+    await button('Sky here').waitFor();
+    const site=await p.locator('.world-scenes__coords').innerText();
+    assert.match(await call('earth-site'),/Opening Sky/);
+    await button('Find in sky').waitFor();
+    assert.ok((await p.locator('.observer-picker__toggle').getAttribute('aria-label')).includes(site));
+    await connect('/?scene=kraken');
+    await p.waitForFunction(()=>updates.some(m=>m.includes('Kraken Mare')));
+    assert.match(await call('return-dragonfly'),/illustrated landing/);
+    await p.waitForFunction(()=>updates.some(m=>m.includes('When near the parked model')));
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Dragonfly LV')?.material.uniforms.parked.value===1));
+    assert.match(await call('inspect-dragonfly'),/Inspecting Dragonfly/);
+    await p.waitForFunction(()=>updates.some(m=>m.includes('[Inspecting Dragonfly]')));
+    const report=await p.evaluate(()=>session.clientTools.get_astronomy_news({}));
+    assert.match(report,/NASA Science feed|feed is unavailable/);
+    await p.getByRole('dialog',{name:'NASA news'}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Staged scene and news tools passed without transcript fallback');
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.NEWS_WORLDS) {
+    const link='https://science.nasa.gov/earth/earth-observatory/a-gold-view-of-the-blue-planet/';
+    const date='2026-12-18';
+    if (process.env.NEWS_WORLDS !== 'live') {
+      await p.clock.setFixedTime(new Date(date+'T15:00Z'));
+      await p.route('**/api/astronomy-news',r=>r.fulfill({json:[{
+        title:'A Gold View of the Blue Planet', published: date, link,
+        excerpt:'ESCAPADE flew past Earth en route to the Red Planet.',
+      }, ...['The moon Titan', 'Lunar terrain', 'Martian dunes'].map((title,i) => ({
+        title, published: date, excerpt:'Test fixture.', link:'https://science.nasa.gov/missions/test-'+i+'/',
+      }))]}));
+    }
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const tool=(name,params)=>p.evaluate(([name,params])=>session.clientTools[name](params),[name,params]);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=s=>p.waitForFunction(s=>updates.some(text=>text.includes(s)),s);
+    // Use the current hosted tool set. Neither new client tool needs to be called.
+    await tool('set_time_speed',{speed:'paused'});
+    await tool('set_time',{date:'2040-01-02T03:04:00Z'});
+    await wait('2040-01-02');
+    await say('Any ESCAPADE news?');
+    const reader=p.getByRole('dialog',{name:'NASA news'});
+    const article=reader.locator('a[href="'+link+'"]');
+    await article.waitFor();
+    await wait('Related models available on request: Earth, Mars');
+    await say('Compare both images');
+    const slider = reader.getByRole('slider', { name:'Compare visible and infrared views of Earth' });
+    await slider.waitFor();
+    await say('Show me infrared');
+    await p.waitForFunction(input => input.value === '100', await slider.elementHandle());
+    await say('Show me visible light');
+    await p.waitForFunction(input => input.value === '0', await slider.elementHandle());
+    await say('When were these pictures taken?');
+    await wait('November 9, 2026');
+    await say('Back to the report');
+    await slider.waitFor({state:'detached'});
+    await say('When was this published?');
+    await wait('NASA published this report on '+date);
+    assert.match(await tool('set_time',{date:date+'T00:00:00Z'}),/already handled/);
+    assert.match(await tool('navigate_to_planet',{name:'Mars'}),/already handled/);
+    await article.waitFor();
+    await say('Take me there');
+    await wait('Which world');
+    await article.waitFor();
+    if (process.env.SHOTS) await p.screenshot({path:'/tmp/news-choice32.jpg'});
+    await say('The second one');
+    await p.waitForURL('**/planets/mars');
+    await say('Back to the story');
+    await article.waitFor();
+    await reader.getByRole('button',{name:'Explore Earth'}).click();
+    await p.waitForURL('**/planets/earth');
+    await p.goBack();
+    await article.waitFor();
+    await p.keyboard.press('Escape');
+    if (process.env.NEWS_WORLDS !== 'live') {
+      for (const [topic, title, request, path] of [
+        ['lunar', 'Lunar terrain', 'Fly me to the Moon', '/planets/earth/moons/moon'],
+        ['Titan', 'The moon Titan', 'Take me to that moon', '/planets/saturn/moons/titan'],
+        ['Martian', 'Martian dunes', 'Fly me to Mars', '/planets/mars'],
+      ]) {
+        await say('Any ' + topic + ' news?');
+        if (topic === 'Martian') {
+          await article.waitFor();
+          await say('Next story');
+        }
+        const headline = reader.getByRole('link', {name:title, exact:true});
+        await headline.waitFor({timeout:5000});
+        await say(request);
+        await p.waitForURL('**' + path, {timeout:5000});
+        await say('Back to the story');
+        await headline.waitFor({timeout:5000});
+        await p.keyboard.press('Escape');
+        console.log(topic, 'report round trip passed');
+      }
+    }
+    await p.getByRole('button',{name:'Time controls',exact:true}).click();
+    assert.match(await p.locator('.time-controls__display').innerText(),/2040.*03:04 UTC/s);
+    assert.deepEqual(errors,[]);
+    console.log('ESCAPADE → publication date → choice → Mars → report → Earth → report, 2040 clock unchanged');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.DRAGON_STORY) {
     await p.route('**/api/astronomy-news',r=>r.fulfill({status:503,json:[]}));
     await p.goto('/');
@@ -862,6 +1006,85 @@ try {
       }
     }
     assert.deepEqual(errors,[]);
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.MOON_TIDE) {
+    await p.goto('/planets/jupiter/moons/europa');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
+    await p.waitForFunction(() => window.session);
+    await say('Show me Io’s tide on this moon');
+    await wait('Io’s direct tide on Europa');
+    await p.waitForFunction(() => scenes.some(s =>
+      s.getObjectByName('io tidal field')?.material.uniforms.companion.value));
+    assert.deepEqual(errors, []);
+    console.log('Stella used the current Europa focus for Io’s tide');
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.DIRECT_TIDE) {
+    await p.goto('/');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
+    await p.waitForFunction(() => window.session);
+    await say('Show me the tidal influence of Jupiter’s moons on one another');
+    await p.waitForFunction(() => scenes.some(scene =>
+      scene.getObjectByName('europa tidal field')?.material.uniforms.companion.value));
+    await wait('Europa’s direct tide on Io');
+    await say('Show me the weakest tide');
+    await wait('Held at weakest modeled tide between Io and Europa');
+    await say('How much does it change?');
+    await wait('84 times as strong');
+    const held = source => p.waitForFunction(source => scenes.some(s =>
+      s.getObjectByName(source + ' tidal field')?.material.uniforms.strength.value < .012), source);
+    await held('europa');
+    await say('Which way is stronger?');
+    await wait('1.86 times as strong');
+    await held('europa');
+    await say('Show me the reverse');
+    await held('io');
+    await say('Swap the moons');
+    await held('europa');
+    await say('Land on Titan');
+    await wait('organic dunes');
+    await say('Show me Io’s tide on Europa');
+    await wait('Io’s direct tide on Europa');
+    await p.waitForFunction(() => scenes.some(scene =>
+      scene.getObjectByName('io tidal field')?.material.uniforms.companion.value));
+    assert.deepEqual(errors, []);
+    console.log('Direct tides from the overview, weak tide, range and reverse tide from Titan passed');
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.FEATURED_VOICE) {
+    await p.goto('/');
+    await p.getByRole('button', { name: 'Explore scenes', exact: true }).click();
+    const titles = await p.locator('.scene-picker__shot').evaluateAll(links =>
+      Object.fromEntries(links.map(link => [link.dataset.sceneId, link.dataset.sceneTitle])));
+    await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).click();
+    await p.waitForFunction(() => window.session);
+    for (const [id, context] of [
+      ['titan', 'organic dunes'],
+      ['kraken', 'Kraken Mare, Titan'],
+      ['tide-lineup', '[Tidal comparison]'],
+      ['resonance', 'Ganymede (violet)'],
+    ]) {
+      await say(titles[id]);
+      await wait(context);
+      await p.waitForURL(url => url.searchParams.get('scene') === id);
+      const duplicate = await p.evaluate(() => session.clientTools.navigate_to_planet({ name: 'Mars' }));
+      assert.match(duplicate, /already handled/);
+      console.log(titles[id], 'opened', id);
+    }
+    await p.waitForFunction(() => scenes.some(scene => scene.getObjectByName('resonance-plane-io')));
+    const orbit = p.url();
+    for (const phrase of ['Are the moons in resonance?', 'Don’t fly over Kraken Mare']) {
+      await say(phrase);
+      const late = await p.evaluate(() => session.clientTools.navigate_to_moon({ name: 'Titan' }));
+      assert.match(late, /No change made/);
+      assert.equal(p.url(), orbit);
+    }
+    assert.deepEqual(errors, []);
     await browser.close();
     process.exit(0);
   }
@@ -1814,7 +2037,9 @@ try {
     await headline.waitFor();
     assert.ok((await tool('get_astronomy_news', {})).includes(await headline.getAttribute('href')));
     await p.unroute('**/api/astronomy-news', fail);
-    await report('What’s new on Mars?', /Mars Rovers/i);
+    // An ESCAPADE story can also match Mars. Ask for the rover explicitly
+    // when using the live feed so this single-world test keeps its subject.
+    await report(process.env.TOPICS === 'live' ? 'Any news from Perseverance?' : 'What’s new on Mars?', /Mars Rovers/i);
     await wait('Mars Rovers');
     const mars=await headline.getAttribute('href');
     assert.match(mars,/mars-rovers/);
@@ -1845,8 +2070,10 @@ try {
     await reader.locator('.curiosity__image img').first().evaluate(img=>img.decode());
     await report('Back to the story', /NASA archive.*Valle Grande/);
     await report('Next story', /NASA archive.*Bennu/);
-    await report('News about Mars', /NASA Science feed/);
-    await reader.getByRole('link',{name:/Mars Rovers/i}).waitFor();
+    const recovered = await report('News about Mars', /NASA Science feed/);
+    await headline.waitFor();
+    assert.match(recovered,/\b(?:mars|martian|the Red Planet)\b/i);
+    assert.ok(recovered.includes(await headline.getAttribute('href')));
     assert.deepEqual(errors,[]);
     console.log('NASA topic, Mars return, Hubble photo, no match and outage recovery passed');
     process.exitCode=0;

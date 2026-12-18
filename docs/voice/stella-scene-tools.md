@@ -36,12 +36,27 @@ Ask “where is the supernova?”, “show me the first globule” or “where i
 
 The December 2026 live-feed integration check is `PHOTOS=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` with the local scripted conversation server. Add `ROOM_GUIDE=1` for AR. The three reports age out of the 30-day feed, so the live check needs those releases present. The exact-match and unsupported-release unit tests use local fixtures.
 
+## Checking the guide before release
+
+Run `node --env-file=.env.local scripts/voice/check-stella.mjs` with the agent read key in `ELEVENLABS_AGENTS_API_KEY` and the intended `VITE_ELEVENLABS_AGENT_ID`. It only reads the agent, registry and individual tool definitions. It compares the staged prompt, attachments and client contracts. A nonzero exit reports mismatches or a failed read. An unattached definition and an absent definition require different follow-up. Keep private exports and credentials out of the repository.
+
+On December 18, 2026 all 15 existing definitions matched the local contracts. The staged prompt differed and the registry lacked both `explore_scene` and `get_astronomy_news`. The new scene choices include Earth's day and night sides, Sky from a marked point, inspecting Dragonfly and returning to it.
+
+Run `STELLA_TOOLS=1 node scripts/check-guide.mjs` with the scripted agent dev server to exercise these client actions directly. This checks the rendered app without transcript shortcuts. The check does not establish whether the live agent chooses the tool or speaks the expected answer.
+
+### Filtered NASA tool calls
+
+The staged `get_astronomy_news` accepts optional `topic`, `period` and `headlines`. For example, use `{"topic":"Mars","period":"yesterday","headlines":true}` to offer the matching stories in publication order. Periods use the current UTC calendar even in a historical Orrery. Topics are matched locally against known astronomy subjects. The feed request carries no topic or transcript. Unknown subjects require clarification. An empty result means no matching item in the available feed.
+
+Run `NEWS_TOOL=1 node scripts/check-guide.mjs` with the scripted server. In the combined headset checkout run `NEWS_TOOL=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` and repeat with `ROOM_GUIDE=1`. The fixture mixes topics and dates. The tests invoke the tool directly and check the selected article or spoken choices. Verify both clients before enabling the new schema.
+
 ## Scoped deployment
 
 1. Release and verify the browser and headset handlers before attaching new tools. Use the shared space-content playbook. The local prompt revision and new tools have not been published.
 2. Read the live agent again, verify the individual tool definitions, and reconcile any intervening changes. Only add canonical IDs to the tracked list after verifying the new definitions on the server. Do not attach unrelated account tools.
-3. Run `node scripts/voice/prepare-stella-update.mjs FRESH_BASELINE.local CANDIDATE.local` with a fresh private agent export and an unused output path. Compare the candidate with the export. Only the intended prompt text and reviewed attachments should change. The minimal tracked configuration omits private settings and is unsuitable for upload.
-4. After an authorized scoped update, read back the agent and tools and compare the preserved settings, prompt, names, schemas and IDs. Verify live speech separately from the scripted browser and headset checks.
+3. Rehearse with `node --env-file=.env.local scripts/voice/check-stella.mjs --candidate`. This reads the live settings, merges the reviewed prompt and attachments in memory and checks the result against the registry. It makes no writes. It reports the planned changes and fails if a required definition is missing, mismatched or unattached in the candidate. Recheck the live state separately without the flag. A successful rehearsal does not confirm that the update was deployed.
+4. Run `node scripts/voice/prepare-stella-update.mjs FRESH_BASELINE.local CANDIDATE.local` with a fresh private agent export and an unused output path. Compare the candidate with the export. Only the intended prompt text and reviewed attachments should change. The minimal tracked configuration omits private settings and is unsuitable for upload.
+5. After an authorized scoped update, read back the agent and tools and compare the preserved settings, prompt, names, schemas and IDs. Verify live speech separately from the scripted browser and headset checks.
 
 ## Local commands and live conversations
 

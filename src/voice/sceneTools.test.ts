@@ -188,3 +188,17 @@ it('directs the Titan camera only in available screen views', () => {
   tools.explore_scene({ scene: 'titan-haze' });
   expect(onTitanSpectrum.mock.calls).toEqual([['infrared'], ['haze']]);
 });
+
+it('offers the relevant illustration only at the corresponding world', () => {
+  const {state} = setup();
+  state.canExplore = true;
+  expect(buildSceneContext(state)).toContain('Find Fornax A');
+  state.nav = {level:'moon',planetId:'saturn',moonId:'titan'};
+  expect(buildSceneContext(state)).toContain('inspect Dragonfly');
+  expect(buildSceneContext(state)).not.toContain('influence one another');
+  state.nav = {level:'moon',planetId:'jupiter',moonId:'europa'};
+  expect(buildSceneContext(state)).toContain('influence one another');
+  expect(buildSceneContext(state)).not.toContain('inspect Dragonfly');
+  state.expedition = 'In flight';
+  expect(buildSceneContext(state)).not.toContain('influence one another');
+});

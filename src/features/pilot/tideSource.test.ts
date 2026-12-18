@@ -6,6 +6,16 @@ import { jupiterLesson } from '../../ar/jupiterLesson';
 import { viewLink } from './viewpoint';
 import { neutral } from './model';
 
+it('starts a general tidal influence request with Europa acting on Io', () => {
+  const example = sourceRequest('Show Europa’s tide on Io');
+  expect(sourceRequest('Show me the tidal influence of Jupiter’s moons upon one another')).toEqual(example);
+  expect(sourceRequest('Could we see the tides between Jupiter’s moons?')).toEqual(example);
+  expect(sourceRequest('Show Europa’s tidal influence on Io')).toEqual(example);
+  expect(sourceRequest('What is the tidal influence of Jupiter’s moons on one another?')).toBeUndefined();
+  expect(sourceRequest('Don’t show the tides between Jupiter’s moons')).toBeUndefined();
+  expect(sourceRequest('Show the gravity between Jupiter’s moons')).toBeUndefined();
+});
+
 it('cycles through the other two moons and Jupiter without confusing questions and commands', () => {
   for (const target of ['io', 'europa', 'ganymede'] as const) {
     const first = nextSource(target),

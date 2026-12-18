@@ -1,3 +1,6 @@
+import { headlineBrief } from './headlines';
+import { newsFilter, noReport, publicationBrief, selectReports, type PublicationWindow } from './newsTopic';
+
 export type NewsItem = { archived?: string; title: string; link: string; published: string; excerpt: string };
 export async function recentNews(): Promise<NewsItem[]> {
   try {
@@ -42,6 +45,10 @@ export function newsBrief(items: NewsItem[]) {
     JSON.stringify(items)
   );
 }
-export async function astronomyNews() {
-  return newsBrief((await recentNews()).slice(0, 8));
+export async function astronomyNews(topic?: string, period?: PublicationWindow, headlines = false) {
+  const reports = await recentNews();
+  const matches = selectReports(reports, topic, period);
+  if (reports.length && !matches.length) return publicationBrief(period) + noReport(newsFilter(topic, period));
+  return publicationBrief(period) + (headlines && matches.length > 1
+    ? headlineBrief(matches, 0) : newsBrief(matches.slice(0, 8)));
 }
