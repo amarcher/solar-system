@@ -128,7 +128,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
   const context = describeView(id, view);
   if (!view?.spaceOn) return context;
   return (view.virtual
-    ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. For a new request to visit Kraken Mare use explore_scene with kraken. Back to my room restores passthrough. '
+    ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. Use explore_scene for requested Titan and Galilean moon visits. Back to my room restores passthrough. '
     : '[Outside the spot] Return to the marked spot to enable immersive visits. ') + context;
 }
 
@@ -259,6 +259,16 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           view.pauseEclipse(scene==='pause');
           return scene==='pause'?'Holding the eclipse.':'Resuming the eclipse.';
         }
+        // The installed app starts in passthrough. Every supported landing
+        // needs the same explicit switch, including requests from a map.
+        const surfaceRequest = scene === 'kraken' || scene === 'titan' || scene === 'return-dragonfly'
+          || scene === 'europa' || scene === 'jupiter-horizon' || (scene && isFlyover(scene));
+        if (surfaceRequest && !view?.virtual) {
+          if (!view) return 'The scene is loading. Wait for the model.';
+          if (view.spaceOn) return 'Return to the marked spot before landing.';
+          view.requestControls('show');
+          return 'Still in the room. Select the star icon “Go to space” below the model, then ask again. Stay in this call.';
+        }
         if(scene==='jupiter-horizon') return view?.markHorizon()
           ? 'Marked a site where Jupiter crosses the local horizon. Wait for “land here”.'
           : 'Focus a Galilean moon in ordinary VR orbit view first.';
@@ -300,7 +310,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           return result === UNSUPPORTED_REPLY ? result : result + ' ' + discoveryBrief(next);
         }
         if(scene==='return-dragonfly')return controls.current?.land('titan')
-          ? 'Returned to a stationary view at the illustrated Titan landing site.' : 'Open Titan’s dunes in VR first.';
+          ? 'Returned to a stationary view at the illustrated Titan landing site.' : 'Wait for the model to finish loading before landing.';
         if(scene==='inspect-dragonfly'){
           if(controls.current?.craftStatus==='ready')return 'Already inspecting Dragonfly.';
           if(controls.current?.byVehicle)return 'Already beside Dragonfly.';
@@ -312,11 +322,6 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           ? 'Focusing Titan on the floating model.' : 'No VR surface is active.';
         if (scene==='return-site') return controls.current?.returnToSite()
           ? 'Returning to the saved Titan viewpoint.' : 'No saved Titan viewpoint in this session.';
-        if ((scene === 'kraken' || scene === 'titan') && !view?.virtual) {
-          if (view?.spaceOn) return 'Return to the marked spot before landing.';
-          view?.requestControls('show');
-          return 'Select the star icon “Go to space” below the model, then ask again. Stay in this call.';
-        }
         if (view?.photo && (scene === 'titan' || scene === 'kraken') && titanPhotoSite(view.photo) === scene)
           return view.visitMap() ? 'Opening the illustrated surface. Wait for confirmation.' : 'Wait for the map to finish loading.';
         if(scene==='titan'||scene==='kraken')return controls.current?.land(scene)
@@ -503,11 +508,10 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             conversation.current?.sendContextualUpdate(cue);
             return;
           }
-          if (view?.photo && photoVisitRequest(view.photo, message)) {
+          const mapSite = view?.photo && photoVisitRequest(view.photo, message);
+          if (mapSite) {
             turn.begin('atlas');
-            const result = view.visitMap() ? 'Opening the illustrated surface in VR. Wait for confirmation.'
-              : 'Surface visits require VR or Go to space. Select Go to space and ask again.';
-            conversation.current?.sendContextualUpdate(result);
+            conversation.current?.sendContextualUpdate(explore(mapSite));
             return;
           }
           if (view?.fromMap && (backToTitanMap(message) || /^(?:go )?back[.!]?$/i.test(message.trim()))) {
