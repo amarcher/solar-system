@@ -88,6 +88,7 @@ const describe = (reason: unknown) => (reason instanceof Error ? `${reason.name}
 let session: XRSession | null = null;
 let asking = false;
 let take: ((session: XRSession) => void) | null = null;
+let retries = 0;
 
 function ask(why: string) {
   if (asking || session || !navigator.xr) return;
@@ -107,6 +108,8 @@ function ask(why: string) {
     (reason: unknown) => {
       asking = false;
       note(`session refused: ${describe(reason)}`);
+      // An earlier copy of the app may still be letting go of the headset.
+      if (fromAppShell && retries++ < 3) setTimeout(() => ask('again'), 1500);
     },
   );
 }
@@ -120,7 +123,27 @@ export function startLaunch() {
   document.addEventListener('visibilitychange', () => note(`page ${document.visibilityState}`));
   // Some headsets announce that an app may start its session instead of honouring a request made on load.
   navigator.xr?.addEventListener('sessiongranted', () => ask('granted by the headset'));
+  makeWayForNewerCopies();
   ask('on load');
+}
+
+/**
+ * The headset opens a fresh copy of the app's page for every link it hands over, and can leave an
+ * earlier copy running behind it. Only one copy can hold the headset, and two drawing at once halve
+ * the frame rate, so the newest copy wins: earlier ones give up their session and close.
+ */
+function makeWayForNewerCopies() {
+  if (!fromAppShell || !('BroadcastChannel' in window)) return;
+  const copies = new BroadcastChannel('ar-app-copies');
+  copies.addEventListener('message', (event) => {
+    if (event.data === 'closed') { ask('an earlier copy closed'); return; }
+    if (event.data !== 'opened') return;
+    note('a newer copy of the app opened; closing this one');
+    const close = () => { copies.postMessage('closed'); window.close(); };
+    if (session) session.end().then(close, close);
+    else close();
+  });
+  copies.postMessage('opened');
 }
 
 /** Hands the launch session to the scene: now if it has started, otherwise when it does. */
