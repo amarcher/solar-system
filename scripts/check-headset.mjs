@@ -3191,6 +3191,59 @@ try {
       console.log('Before tracking',await state());
       assert.doesNotMatch((await log()).split('---')[0], /flying to the linked page/);
       assert.equal(await page.evaluate(()=>window.shellExits),0);
+      if (process.env.LATE_TRACKING) {
+        // A headset can start on a desk and acquire tracking much later.
+        await page.waitForFunction(()=>panels().Titan && Math.abs(eye.parent.scale.x-.206/.35)<.001, null,{timeout:100000});
+        const measure = async () => page.evaluate(() => {
+          const center = scene.getObjectByName('Titan haze').getWorldPosition(scene.position.clone());
+          return eye.cameras.map(cam => center.clone().project(cam).toArray());
+        });
+        const settle = async () => {
+          const start=await page.evaluate(()=>draws);
+          await page.waitForFunction(n=>draws>=n+48,start);
+        };
+        const initial = await measure();
+        await page.evaluate(()=>{
+          device.position.x+=.55;
+          device.position.y+=.25;
+          device.quaternion.set(0,Math.sin(.68),0,Math.cos(.68));
+          window.waitingForTracking=false;
+        });
+        await settle();
+        const tracked = await measure();
+        console.log('Titan initial and tracked projection', initial, tracked);
+        assert.match((await log()).split('---')[0], /room aligned to first tracked head pose/);
+        assert.ok(tracked.every(([x,y,z])=>Math.abs(x)<.2 && Math.abs(y)<.4 && Math.abs(z)<1));
+        await page.evaluate(()=>{ device.position.x+=.38; });
+        await settle();
+        const moved=await measure();
+        assert.ok(moved.every(([x],i)=>Math.abs(x-tracked[i][0])>.025),'scene followed the viewer');
+        assert.equal((await log()).split('---')[0].match(/flying to the linked page: titan/g)?.length,1);
+        // Return to the corrected pose. The physical controller still uses
+        // the headset's original coordinates, including the change of yaw.
+        await page.evaluate(()=>{device.position.x-=.38;});
+        await settle();
+        await page.waitForFunction(()=>{
+          if(!panels().Leave) return false;
+          const c=device.controllers.right;
+          const turn=eye.quaternion.clone().set(0,Math.sin(.68),0,Math.cos(.68));
+          const hand=scene.position.clone().set(.22,-.25,-.23).applyQuaternion(turn).add(device.position);
+          const button=eye.parent.worldToLocal(panels().Leave.getWorldPosition(scene.position.clone()));
+          const dir=button.sub(eye.cameras[0].position.clone().lerp(eye.cameras[1].position,.5))
+            .applyQuaternion(turn).add(device.position).sub(hand).normalize();
+          c.position.set(hand.x,hand.y,hand.z);
+          c.quaternion.set(dir.y,-dir.x,0,1-dir.z).normalize();
+          return panels().Leave.scale.z>1;
+        },null,{timeout:4500});
+        const pressed=await page.evaluate(()=>{trigger(1);return draws});
+        await page.waitForFunction(n=>draws>=n+3,pressed);
+        await page.evaluate(()=>trigger(0));
+        await page.waitForFunction(()=>window.shellExits===1);
+        assert.deepEqual(errors,[]);
+        console.log('Late tracking and stable room anchor passed');
+        await browser.close();
+        process.exit(0);
+      }
       await page.evaluate(()=>{window.waitingForTracking=false;});
       await page.waitForFunction(()=>!panels()['Loading the solar system…'] && scene.getObjectByName('target-earth') && panels().Leave);
       await page.waitForTimeout(300);
