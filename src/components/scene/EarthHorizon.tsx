@@ -8,6 +8,7 @@ import { skyBand, bearings, loadSkyCoast, skyCoast } from '../../astronomy/skyCo
 import { loadSkyRelief, skyline } from '../../astronomy/skyRelief';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { foothills } from './earthFoothills';
 import { celestialVertex } from './celestialShaders';
 
 // View-aligned sky dome. Keep the upper edge at or below the geometric
@@ -40,6 +41,7 @@ const fragment = `
   float ridge(vec2 p) {
     return .52*noise(p)+.27*noise(2.3*p)+.14*noise(5.7*p)+.07*noise(14.*p);
   }
+  ${foothills}
   void main(){
     vec3 d=normalize(vDirection);
     vec2 compass=d.xz/max(.0001,length(d.xz));
@@ -74,6 +76,7 @@ const fragment = `
     float footprint=length(fwidth(q));
     float lampSize=max(340.*fwidth(h),326.*length(fwidth(compass)));
     float filterWidth=max(fwidth(h)*185.,length(fwidth(compass))*82.);
+    float pixel=max(aa,length(fwidth(compass)));
     if(h>aa){
       gl_FragColor=vec4(air,opacity);
       #include <colorspace_fragment>
@@ -173,6 +176,11 @@ const fragment = `
     // Limit the foreground to the mapped side of a coast.
     float foot=onLand*(1.-smoothstep(-.48,-.24,h));
     land=mix(land,shade*(.42+.35*fold),foot);
+    float coverage=smoothstep(.28,.88,coast.r)*onLand*(1.-smoothstep(.48,.72,-h));
+    if(coverage>.001 && h<nearLine+.08){
+      land=foothills(land,shade,region.rgb,veil,terrain,bearing,h,nearLine,aa,pixel,
+                     side,glow,coverage);
+    }
     // Stationary clusters in the valleys. The map informs density, never
     // individual buildings. Wrap the longitude seam at an integer cell.
     float town=city*midMask*(1.-nearMask)*smoothstep(-.11,-.04,h);
