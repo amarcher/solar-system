@@ -5,6 +5,7 @@ import { marsCommand, marsReport } from '../features/curiosity/mars';
 import { bennuReport } from '../data/bennu';
 import { bennuCommand, sampleRequest } from '../features/bennu/model';
 import { flybyRequest } from '../features/clipper/model';
+import { goldCommand, goldDates, goldReport } from '../voice/escapade';
 import { clipperCommand, clipperReport } from '../voice/clipper';
 import { terraReport, terraDates, terraCommand, terraDateQuestion } from '../voice/terra';
 import { betaReport, coronagraphRequest } from '../voice/coronagraph';
@@ -50,6 +51,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         : '',
       story.link === romanFirst.link && photo ? romanChoices : '',
       names.length ? 'Related models available on request: ' + names.join(', ') + '.' : '',
+      story.link === goldReport.link && photo ? goldDates + ' Offer “compare both images” for Gold’s visible and thermal infrared views.' : '',
       story.link === clipperReport.link && photo ? 'Offer “compare both images” to see Earth through Europa Clipper’s thermal camera or “show me the flyby” to see the predicted path.' : '',
       story.link === terraReport.link ? terraDates + (photo ? ' Offer “compare the images” for the two Terra views.' : '') : '',
       photo && story.link === betaReport.link ? 'Offer “play the video” for the NASA coronagraph sequence.' : '',
@@ -197,6 +199,18 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       answer = Promise.resolve('Opening the laser model of Bennu. Wait for confirmation.');
       return answer;
     }
+    if (story.link === goldReport.link) {
+      if (terraDateQuestion(message)) return Promise.resolve(goldDates);
+      const split = goldCommand(message, true);
+      if (photo && (split !== undefined || releasePhotoRequest(message))) {
+        const id = split === 0 ? 'escapade-visible' : split === 100 ? 'escapade-ir' : 'escapade';
+        if (!photo(id)) return Promise.resolve('The comparison is unavailable. Stay with the report.');
+        saved = items;
+        items = [];
+        answer = Promise.resolve('Opening the ESCAPADE comparison. Wait for both images to load.');
+        return answer;
+      }
+    }
     if (photo && story.link === clipperReport.link && flybyRequest(message,true)) {
       if (!photo('clipper-flyby')) return Promise.resolve('The flyby is unavailable. Stay with the report.');
       saved = items;
@@ -275,5 +289,5 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     }
     return answer;
   }
-  return { begin, open, viewingDragonfly: () => items[index]?.archived === 'dragonfly', viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
+  return { begin, open, viewingDragonfly: () => items[index]?.archived === 'dragonfly', viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingGold: () => items[index]?.link === goldReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
 }

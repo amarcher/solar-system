@@ -9,6 +9,7 @@ import { northernRelease, northernSummary } from '../data/northernCoalsack';
 import { supernovaRelease, supernovaSummary } from '../data/supernova';
 import { voyagerReport } from '../data/voyager';
 import { marsReport } from '../features/curiosity/mars';
+import { goldReport } from './escapade';
 import { clipperReport } from './clipper';
 import type { NewsItem } from './news';
 import { terraReport } from './terra';
@@ -31,6 +32,7 @@ const stories: Record<string, NewsItem> = {
     excerpt: northernSummary,
   },
   'clipper-earth': clipperReport,
+  escapade: goldReport,
   terra: terraReport,
   voyager: voyagerReport,
   'fornax-a': fornaxReport,

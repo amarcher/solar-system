@@ -1,5 +1,5 @@
-// The installed Quest launcher passes Android Uri.getPath(), discarding
-// search and hash. Use only values from a clean, app-generated snapshot.
+// Path-only snapshots work with both the original and query-aware Quest launchers.
+// Use only values from a clean, app-generated snapshot.
 // The normal scene readers remain responsible for ranges and pose validity.
 const scenes = new Set([
   'titan',
@@ -29,7 +29,7 @@ const options = new Set([
 
 export function sharedViewSearch(path: string | null) {
   if (!path?.startsWith('/view/') || path.length > 768) return;
-  const [, , scene, viewpoint, ...fields] = path.replace(/\/$/, '').split('/');
+  const [, , scene, viewpoint, ...fields] = path.replace(/%2c/gi, ',').replace(/\/$/, '').split('/');
   if (
     !scenes.has(scene) ||
     !viewpoint ||
@@ -48,14 +48,40 @@ export function sharedViewSearch(path: string | null) {
   return '?' + params.toString();
 }
 
+// The installed shell passes one encoded path plus its query. A social
+// tag must never override a snapshot or become an app/session parameter.
+export function linkedViewSearch(link: string | null) {
+  if (!link || link.length > 8192) return;
+  const [address] = link.split('#', 1);
+  const index = address.indexOf('?');
+  const path = index < 0 ? address : address.slice(0, index);
+  if (path.startsWith('/view/')) return sharedViewSearch(path);
+  if (index < 0 || !['/', '/ar', '/ar/'].includes(path)) return;
+  const query = new URLSearchParams(address.slice(index + 1));
+  const scene = query.get('scene');
+  if (!scene || !scenes.has(scene) || query.getAll('scene').length !== 1) return;
+  const params = new URLSearchParams({ scene });
+  for (const [key, value] of query) {
+    if (key !== 'viewpoint' && !options.has(key)) continue;
+    if (params.has(key) || value.includes('/')) return;
+    params.set(key, value);
+  }
+  if (params.size === 1) return '?' + params.toString();
+  return sharedViewSearch(snapshotPath(scene, params));
+}
+
+function snapshotPath(scene: string, params: URLSearchParams) {
+  const path = ['view', scene, params.get('viewpoint')];
+  for (const [key, value] of params) {
+    if (options.has(key)) path.push(key, value);
+  }
+  return '/' + path.join('/') + '/';
+}
+
 export function sharedViewLink(href: string) {
   const { origin, pathname, searchParams } = new URL(href);
   const scene = searchParams.get('scene');
   if (pathname !== '/' || !scene || !scenes.has(scene)) return href;
-  const path = ['view', scene, searchParams.get('viewpoint')];
-  for (const [key, value] of searchParams) {
-    if (options.has(key)) path.push(key, value);
-  }
-  const route = '/' + path.join('/') + '/';
+  const route = snapshotPath(scene, searchParams);
   return sharedViewSearch(route) ? origin + route : href;
 }

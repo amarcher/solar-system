@@ -14,6 +14,7 @@ const subjects = [
   'Voyager 1',
   'Voyager 2',
   'Dragonfly',
+  'ESCAPADE',
   'Curiosity',
   'Perseverance',
   'Europa Clipper',
@@ -116,10 +117,34 @@ export function newsTopic(message: string, focusId?: string | null) {
     if (query.endsWith('moon') && !moon) return;
     return (moon ?? planet)?.name.replace(/^The /, '');
   }
+  return newsSubject(query);
+}
+
+function newsSubject(query: string) {
   return (
     subjects.find((name) => name.toLowerCase() === query) ??
     (Object.hasOwn(aliases, query) ? aliases[query] : undefined)
   );
+}
+
+// A tool can arrive without a transcript. Only pass known subjects and
+// UTC windows to the reader. Never widen an invalid request to all stories.
+export function newsTool(
+  open: (topic?: string, period?: PublicationWindow, headlines?: boolean) => Promise<string>,
+) {
+  return async (params: unknown = {}) => {
+    const invalid = 'Unknown news filter. Ask for one astronomy subject or a supported publication period. Do not guess.';
+    if (!params || typeof params !== 'object' || Array.isArray(params)) return invalid;
+    const { topic, period, headlines } = params as Record<string, unknown>;
+    if (headlines !== undefined && typeof headlines !== 'boolean') return invalid;
+    const subject = typeof topic === 'string' && topic.length <= 80
+      ? newsSubject(topic.trim().toLowerCase().replace(/’/g, "'").replace(/^the /, '')) : undefined;
+    if (topic !== undefined && !subject) return invalid;
+    if (period !== undefined && period !== 'today' && period !== 'yesterday' &&
+        period !== 'this week' && period !== 'last 7 days') return invalid;
+    const dates = period ? newsQuery('news ' + period).period : undefined;
+    return open(subject, dates, headlines === true);
+  };
 }
 
 const terms: Record<string, RegExp> = {

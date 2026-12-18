@@ -1,11 +1,21 @@
+import { moonView } from './moonView';
+import { skyNames } from '../features/pilot/galileanSky';
+import { installedView } from './installedView';
+import { source as grainSource } from '../features/curiosity/mars';
+import { titanView } from './titanView';
+import { jupiterLesson } from './jupiterLesson';
+import { JupiterCredit } from '../components/detail/JupiterCredit';
+import { EarthCredit } from '../components/detail/EarthCredit';
+import { IoHeatCredit } from '../features/pilot/IoHeatCredit';
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
+import { ControllerGrip } from './ControllerGrip';
+import { XR, DefaultXRController, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import { ACESFilmicToneMapping } from 'three';
-import { ArScene } from './ArScene';
+import { ArScene, type WebReturn } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
 import { linkedBodyId } from './arLink';
-import { fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
+import { finishLaunch, retryOnFirstFrame, subscribeLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
 import { allowMicrophone, useArStella, type ArControls } from './useArStella';
 import './ArApp.css';
@@ -25,15 +35,39 @@ if (import.meta.env.DEV && !/OculusBrowser|Quest|VisionOS/i.test(navigator.userA
 // aiming dot. The library's touch and grab pointers and its dot are measured
 // in scene units, so under a zoomed view they come out far too big or small,
 // and its minimum ray distance grows until nearby buttons stop responding.
-const ray = { minDistance: 0, cursorModel: false, rayModel: { maxLength: 1 } } as const;
+// Use the same hit as the controller cursor. Keep the ray available for
+// aiming and dragging without drawing through empty sky between gestures.
+const ray = {
+  minDistance: 0,
+  cursorModel: false,
+  rayModel: {
+    maxLength: 1,
+    size: 0.003,
+    opacity: (pointer: { getIntersection(): { object: { isVoidObject?: boolean } } | undefined; getButtonsDown(): ReadonlySet<number> }) => {
+      if (pointer.getButtonsDown().size) return .45;
+      const hit = pointer.getIntersection();
+      return hit && !hit.object.isVoidObject ? .32 : 0;
+    },
+  },
+} as const;
+
+function Controller() {
+  return (
+    <>
+      <DefaultXRController model={false} grabPointer={false} teleportPointer={false} rayPointer={ray} />
+      <Suspense fallback={null}><ControllerGrip /></Suspense>
+    </>
+  );
+}
 
 const store = createXRStore({
+  baseAssetPath: new URL('/xr-input/', location.origin).href,
   offerSession: false,
   // The launch code answers the headset's own offer of a session, once, for mixed reality only.
   enterGrantedSession: false,
   // Passthrough already shows the viewer's real hands.
   hand: { model: false, grabPointer: false, touchPointer: false, teleportPointer: false, rayPointer: ray },
-  controller: { grabPointer: false, teleportPointer: false, rayPointer: ray },
+  controller: Controller,
   anchors: false,
   hitTest: false,
   planeDetection: false,
@@ -61,19 +95,24 @@ function LaunchSession() {
   const gl = useThree((state) => state.gl);
   useEffect(() => {
     note('scene canvas ready');
-    return takeLaunchSession((session) => {
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const release = takeLaunchSession((session) => {
       // After this component's siblings have connected to the renderer, so they hear the session start.
-      setTimeout(() => {
-        if (gl.xr.isPresenting) return;
+      pending = setTimeout(() => {
+        if (!launchUnderWay() || gl.xr.isPresenting || gl.xr.getSession() === session) return;
         // The smoothest picture the headset offers, as the page's own button asks for.
         const rates = session.supportedFrameRates;
         if (rates?.length) {
           const fastest = Math.max(...rates);
           session.updateTargetFrameRate?.(fastest).then(() => note(`frame rate set to ${fastest}`), (reason: unknown) => note(`frame rate not set: ${String(reason)}`));
         }
-        gl.xr.setSession(session).then(() => note('session handed to the scene'), (reason: unknown) => note(`could not hand over the session: ${String(reason)}`));
+        gl.xr.setSession(session).then(() => note('session handed to the scene'), (reason: unknown) => {
+          note(`could not hand over the session: ${String(reason)}`);
+          void session.end().catch(()=>{});
+        });
       }, 0);
     });
+    return () => { clearTimeout(pending); release(); };
   }, [gl]);
 
   // How smoothly the first half minute ran, for the launch log.
@@ -94,7 +133,15 @@ function LaunchSession() {
 /** `/ar`: the solar system floating in the viewer's own room, for mixed-reality headsets. */
 export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
+  const vrSupported = useXRSessionModeSupported('immersive-vr');
+  const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
+  const [sceneSearch] = useState(() => installedView(linkedPath) ?? location.search);
+  const [eclipseLink] = useState(()=>new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined);
+  const [titan] = useState(() => titanView(sceneSearch));
+  const [lesson] = useState(() => jupiterLesson(sceneSearch));
   const active = useSyncExternalStore(store.subscribe, inSession);
+  const [route,setRoute] = useState<WebReturn>();
+  useEffect(()=>{ if(active) setRoute(undefined); },[active]);
   const [error, setError] = useState<string | null>(null);
   const controls = useRef<ArControls | null>(null);
   const status = useRef(createSceneStatus());
@@ -107,7 +154,7 @@ export default function ArApp() {
 
   useEffect(() => {
     const previous = document.title;
-    document.title = 'Solar System in Your Room';
+    document.title = 'Space Explorer · AR & VR';
     return () => { document.title = previous; };
   }, []);
 
@@ -125,9 +172,18 @@ export default function ArApp() {
 
   const leave = () => void store.getState().session?.end();
 
-  const enter = () => {
+  const automatic = useSyncExternalStore(subscribeLaunch, launchUnderWay);
+  const [entering, setEntering] = useState(false);
+  const enter = (vr: boolean) => {
+    if (entering || launchUnderWay() || givenWay()) return;
+    // A deliberate choice supersedes any pending automatic retry.
+    finishLaunch();
+    setEntering(true);
     setError(null);
-    store.enterAR().catch(() => setError('The headset did not start mixed reality. Please try again.'));
+    const request = vr ? store.enterVR() : store.enterAR();
+    request.catch(() => setError(vr ? 'VR did not start. Please try again.'
+      : 'The headset did not start mixed reality. Please try again.'))
+      .finally(() => setEntering(false));
   };
 
   // An installed app goes straight into the room, as headset apps are expected
@@ -136,13 +192,9 @@ export default function ArApp() {
   const launched = useRef(false);
   const [drawing, setDrawing] = useState(false);
   useEffect(() => {
-    if (!openedAsApp || supported !== true || !drawing || launched.current || launchUnderWay()) return;
+    if (supported !== true || !drawing || launched.current) return;
     launched.current = true;
-    note('asking for the session after the first frame');
-    store.enterAR().catch((reason: unknown) => {
-      note(`session refused after the first frame: ${String(reason)}`);
-      console.warn('[ar] could not start on launch; the button is still there:', reason);
-    });
+    retryOnFirstFrame();
   }, [supported, drawing]);
 
   // An installed app's page may never be shown on a screen, and the canvas only sets itself up when it
@@ -157,10 +209,15 @@ export default function ArApp() {
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => { if (active) note('session running in the scene'); }, [active]);
+  useEffect(() => {
+    if (active && openedAsApp) {
+      finishLaunch();
+      note('session running in the scene');
+    }
+  }, [active]);
 
   // A link to a planet, moon or the Sun that the headset handed to the app flies there once the scene is placed.
-  const linked = useRef(linkedBodyId(linkedPath));
+  const linked = useRef(moonLink ? null : linkedBodyId(linkedPath));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
@@ -202,11 +259,11 @@ export default function ArApp() {
       >
         <XR store={store}>
           {openedAsApp && <LaunchSession />}
-          {openedAsApp && !drawing && <FirstFrame onFirstFrame={() => { note('first frame drawn'); setDrawing(true); }} />}
+          {!drawing && <FirstFrame onFirstFrame={() => { note('first frame drawn'); setDrawing(true); }} />}
           {/* The scene's pictures take a moment to load; the session need not wait for them. */}
           <SceneFailure statusRef={status}>
             <Suspense fallback={null}>
-              <ArScene controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
+              <ArScene moonLink={moonLink} linkedCoast={!!linkedPath && titan?.site === 'kraken'} onRoute={setRoute} eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
             </Suspense>
           </SceneFailure>
           <Launching statusRef={status} onLeave={leave} />
@@ -215,31 +272,36 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">Solar System in Your Room</h1>
-          {supported === false ? (
+          <h1 className="ar-page__title">{moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          {route && <a className="ar-page__enter ar-page__route" href={route.href}>
+            {route.label}
+          </a>}
+          {supported === false && vrSupported === false ? (
             <p className="ar-page__text">
               Open this page in the browser of a mixed-reality headset, such as Meta Quest 3, to put the planets in your room.
               This is a preview.
             </p>
           ) : (
             <>
-              <p className="ar-page__text">
-                Stand somewhere with a couple of steps of clear floor in front of you. Point at a planet and pinch, pull the trigger, or poke it with a finger, to fly to it.
-                Its moons appear when you arrive, and you can fly to those too.
-              </p>
-              <p className="ar-page__text">
-                Pinch and move your hand to slide everything around. Pinch with both hands and pull them apart to make it bigger. Turn them like a steering wheel to spin it, or roll both wrists forward to tip it over and look from above.
-                Look down for the buttons: go to space, talk to Stella, leave.
-              </p>
-              <p className="ar-page__text">
-                “Go to space” swaps your room for the stars. Stay inside the ring on the floor: step out of it and your room comes back, so you can see where you are going.
-              </p>
-              <button type="button" className="ar-page__enter" onClick={enter} disabled={supported !== true}>
-                Enter mixed reality
-              </button>
+              <p className="ar-page__text">{moonLink
+                ? 'Stand at your saved spot in VR or find the gold marker on the moon in your room.'
+                : eclipseLink
+                ? 'In VR, press play to watch Io eclipse the Sun over Europa’s ice. In your room, follow Io’s shadow to the gold dot on Europa. Sizes and distances are illustrated.'
+                : titan?.inspection
+                ? 'Inspect the miniature in your room or stand beside Dragonfly in VR.'
+                : titan
+                ? 'VR opens at your saved viewpoint. In the room, explore Titan from orbit.'
+                : lesson
+                ? 'Opens paused at your selected moment. Pinch or pull the trigger to explore.'
+                : 'Pinch or pull the trigger to focus. Select again to go back.'}</p>
+              <div className="ar-page__modes">
+              {supported && <button type="button" className="ar-page__enter" disabled={!drawing || automatic || entering} onClick={() => enter(false)}>In my room</button>}
+              {vrSupported && <button type="button" className="ar-page__enter" disabled={!drawing || automatic || entering} onClick={() => enter(true)}>In space · VR</button>}
+              </div>
+              <p className="ar-page__text">Clear your space and stay in place. {vrSupported && 'VR hides your surroundings. '}Look down and select the exit arrow to leave.</p>
               {stella.state !== 'unavailable' && (
                 microphone === 'ready' ? (
-                  <p className="ar-page__text">Stella is ready. Inside, tap “Talk to Stella” and ask her to fly you to a planet.</p>
+                  <p className="ar-page__text">Stella is ready. Inside, select the microphone and ask her to fly you to a planet.</p>
                 ) : (
                   <>
                     <button type="button" className="ar-page__secondary" onClick={() => void allowMicrophone().then((ok) => setMicrophone(ok ? 'ready' : 'refused'))}>
@@ -248,13 +310,29 @@ export default function ArApp() {
                     <p className="ar-page__text">
                       {microphone === 'refused'
                         ? 'The microphone is blocked for this page. Allow it in the browser’s site settings to talk to Stella.'
-                        : 'Optional: do this first if you want to ask Stella, the voice guide, to fly you around.'}
+                        : 'Optional for voice navigation.'}
                     </p>
                   </>
                 )
               )}
             </>
           )}
+          <details className="ar-page__guide">
+            <summary>Gestures &amp; scale</summary>
+            <p>On Mars, open Valles Marineris. Select two points to compare elevation. Leave XR with both points marked to fly from the first to the second in your browser.</p>
+            <p>Choose the camera in the overview for telescope photos. Select a detail to magnify it, drag to explore and select again to zoom out. The crosshair points out landmarks.</p>
+            <p>Look down or select empty space to bring back the controls. Point at an icon for its name. With Stella, say “show controls” or “hide controls”.</p>
+            <p>Hold and move with one hand. Use two to resize or turn. Point at a world to see its name.</p>
+            <p>Illustration with enlarged worlds, compressed distances and accelerated time. Jupiter’s 4 : 2 : 1 view exaggerates tidal stretching.</p>
+            <p>From Earth’s nearby scenes, open Bennu. Select the asteroid to enlarge the Nightingale sampling area. Drag to turn it. The <a href="https://science.nasa.gov/svs/asteroid-bennu-3d-models/" target="_blank" rel="noreferrer">OSIRIS-REx laser model</a> uses simplified OLA v21 terrain from NASA, CSA and York University. Lighting, grain and spin are illustrative.</p>
+            <p>From Earth, select the dish to send a radio signal to <a href="https://science.nasa.gov/resource/voyager-3d-model/" target="_blank" rel="noreferrer">Voyager 1 (NASA VTAD model)</a>. Gold travels out, blue returns. The sizes and separation are illustrative. An immediate reply is assumed at the <a href="https://www.nasa.gov/news-release/nasas-voyager-1-makes-history-reaching-one-light-day-from-earth/" target="_blank" rel="noreferrer">one-light-day milestone</a>.</p>
+            <p><JupiterCredit /></p>
+            <p><EarthCredit /></p>
+            <p>At Saturn, the lens focuses Titan. At Titan it reveals Cassini’s <a href="https://science.nasa.gov/resource/titan-mosaic-the-surface-under-the-haze/" target="_blank" rel="noopener noreferrer">infrared map</a> (NASA/JPL-Caltech/Univ. Arizona). The tint and orange haze are artistic. The Sun icon restores the haze.</p>
+            <p>On Io, the stretch icon shows an exaggerated tide against a dashed sphere. The volcano icon reveals Juno’s measurements. Select a glow for its reading. <IoHeatCredit /></p>
+            <p>At Titan, select the rotor icon to inspect Dragonfly. Drag to rotate, use two hands to move and resize. Select the dish, rotors or skids to highlight them. Select again to clear. With nothing highlighted, select the body to return. <a href="https://science.nasa.gov/3d-resources/dragonfly/" target="_blank" rel="noreferrer">Model adapted from Gary Allen Backus / Backus Creative Imaging via NASA</a>. Colors and scale are illustrative.</p>
+            {vrSupported && <p>In VR, select Saturn or Titan, then the landing arrow. Look down for controls. Face a direction and select the flight arrow. Select the parked Dragonfly to step closer, then select a part to highlight it or the body to clear a highlight and again to return. Select empty space to hover. Face a new direction to fly again. Land on dunes or return to the bank at Kraken Mare. The dunes, parked vehicle placement, colors and Kraken Mare shore are artists’ impressions. The cliff texture uses grain statistics from <a href={grainSource} target="_blank" rel="noreferrer">Curiosity on Mars · NASA/JPL-Caltech/MSSS</a>.</p>}
+          </details>
           {error && <p className="ar-page__text ar-page__text--error" role="alert">{error}</p>}
         </main>
       )}

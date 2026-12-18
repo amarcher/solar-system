@@ -18,7 +18,9 @@ export const showingLaunchLog = params.has('log');
  * the browser. The store's app shell provides a purchases service the browser
  * lacks, which is the test Meta recommends; the app's start address is a second sign.
  */
-export const openedAsApp = !showingLaunchLog && ('getDigitalGoodsService' in window || params.get('launch') === 'app');
+// A shared scene offers both the tabletop and the immersive visit. Let
+// the viewer pick before consuming a grant, even in the installed shell.
+export const openedAsApp = !showingLaunchLog && !params.has('scene') && ('getDigitalGoodsService' in window || params.get('launch') === 'app');
 
 /** The same features the page's own button asks for. */
 const SESSION_INIT: XRSessionInit = { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] };
@@ -87,29 +89,68 @@ const describe = (reason: unknown) => (reason instanceof Error ? `${reason.name}
 
 let session: XRSession | null = null;
 let asking = false;
+let finished = false;
+let retry: ReturnType<typeof setTimeout> | undefined;
+const listeners = new Set<() => void>();
+export function subscribeLaunch(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function notify() {
+  for (const listener of listeners) listener();
+}
+const granted = () => ask('granted by the headset');
+
+// A grant is useful only until a session starts. A late event after
+// Leave must never take the viewer back into immersive mode.
+export function finishLaunch() {
+  finished = true;
+  clearTimeout(retry);
+  navigator.xr?.removeEventListener('sessiongranted', granted);
+}
+
+export function failLaunch() {
+  finishLaunch();
+  void session?.end().catch(()=>{});
+}
+
 let take: ((session: XRSession) => void) | null = null;
 let retries = 0;
 
 function ask(why: string) {
-  if (asking || session || !navigator.xr) return;
+  if (finished || asking || session || !navigator.xr) return;
+  clearTimeout(retry);
   asking = true;
+  notify();
   note(`asking for the session (${why}); page ${document.visibilityState}, go-ahead ${navigator.userActivation?.isActive ?? 'unknown'}`);
   navigator.xr.requestSession('immersive-ar', SESSION_INIT).then(
     (started) => {
       asking = false;
+      if (finished) {
+        notify();
+        void started.end().catch(()=>{});
+        return;
+      }
+      finishLaunch();
       session = started;
       note('session started');
       started.addEventListener('end', () => {
         note('session ended');
         if (session === started) session = null;
+        notify();
       });
       take?.(started);
     },
     (reason: unknown) => {
       asking = false;
+      notify();
+      if (finished) return;
+      // A refusal is final for automatic attempts. Leave both manual
+      // entry buttons available without asking for permission twice.
+      if (reason instanceof DOMException && reason.name === 'NotAllowedError') finishLaunch();
       note(`session refused: ${describe(reason)}`);
       // An earlier copy of the app may still be letting go of the headset.
-      if (fromAppShell && retries++ < 3) setTimeout(() => ask('again'), 1500);
+      if (!finished && fromAppShell && retries++ < 3) retry = setTimeout(() => ask('again'), 1500);
     },
   );
 }
@@ -117,18 +158,18 @@ function ask(why: string) {
 /** Asks for the session as early as the page can. Does nothing in an ordinary browser. */
 export function startLaunch() {
   if (!openedAsApp) return;
-  note(`launch at ${new Date().toLocaleString()}: address ${window.location.pathname}${window.location.search}, from ${document.referrer || 'nowhere'}, app service ${'getDigitalGoodsService' in window}, WebXR ${navigator.xr != null}, ${navigator.userAgent}`);
+  note(`launch at ${new Date().toLocaleString()}: app service ${'getDigitalGoodsService' in window}, WebXR ${navigator.xr != null}, ${navigator.userAgent}`);
   window.addEventListener('error', (event) => note(`error: ${event.message}`));
   window.addEventListener('unhandledrejection', (event) => note(`unhandled: ${describe(event.reason)}`));
   document.addEventListener('visibilitychange', () => note(`page ${document.visibilityState}`));
   // Some headsets announce that an app may start its session instead of honouring a request made on load.
-  navigator.xr?.addEventListener('sessiongranted', () => ask('granted by the headset'));
+  navigator.xr?.addEventListener('sessiongranted', granted);
   makeWayForNewerCopies();
   ask('on load');
 }
 
 let standingDown = false;
-/** True once this copy of the app's page has given way to a newer one, and must leave the app open for it. */
+/** True once this copy of the app's page has given way to a newer one, and must never request another session. */
 export const givenWay = () => standingDown;
 
 /**
@@ -144,9 +185,12 @@ function makeWayForNewerCopies() {
     if (event.data === 'closed') { ask('an earlier copy stood down'); return; }
     if (event.data !== 'opened' || standingDown) return;
     standingDown = true;
+    // Disarm both pending retries and grants while session.end() settles.
+    finishLaunch();
     note('a newer copy of the app opened; this one is standing down');
     const blank = () => {
       copies.postMessage('closed');
+      copies.close();
       window.close();
       // A copy the headset will not let close is at least left blank and idle.
       setTimeout(() => window.location.replace('about:blank'), 500);
@@ -166,3 +210,8 @@ export function takeLaunchSession(receive: (session: XRSession) => void): () => 
 
 /** True while a launch session is being asked for or is running, so the page does not ask for a second one. */
 export const launchUnderWay = () => asking || session != null;
+// The first frame, sessiongranted, timer and takeover messages can all
+// arrive before requestSession resolves. They must share one pending request.
+export function retryOnFirstFrame() {
+  if (openedAsApp) ask('after the first frame');
+}

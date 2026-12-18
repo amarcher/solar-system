@@ -13,6 +13,10 @@ import { Quaternion, Vector3 } from 'three';
 /** Scene units per real metre in the room view: 40 puts Pluto's orbit one metre from the Sun. */
 export const UNITS_PER_METER = 40;
 
+// Add 12 mm of apparent radius at tabletop scale. Fade the same allowance
+// out of the mesh, label and hit surface before reaching the local moons.
+export const ROOM_RADIUS_BOOST = 0.012 * UNITS_PER_METER;
+
 export interface Placement {
   /** Horizontal distance from the viewer's head, in metres. */
   distance: number;
