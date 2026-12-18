@@ -151,6 +151,7 @@ export function FlybyLayer({ view }: { view: Flyby }) {
       <mesh name="Clipper Earth" ref={body}>
         <sphereGeometry args={[1, 160, 112]} />
         <shaderMaterial
+          key={[day?.uuid, night?.uuid, clouds?.uuid].join('/')}
           vertexShader={vertexShader}
           fragmentShader={fragmentShader}
           uniforms={uniforms}

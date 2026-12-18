@@ -50,6 +50,21 @@ try {
       else await b.click();
     };
     const shot = async (name) => p.screenshot({ path: '/tmp/clipper-' + name + touch + '.jpg', quality: 95 });
+    // On a direct visit the first shader can compile before any textures load.
+    // Check actual sunlit pixels, since non-null map references alone can pass.
+    await p.goto('/?observation=clipper-flyby', { waitUntil: 'networkidle' });
+    await p.waitForFunction(() => window.sample?.ready);
+    await press('Closest approach');
+    await p.waitForFunction(() => Math.abs(sample.km - 3232) < 1);
+    const bright = await p.evaluate(async () => {
+      const canvas = document.querySelector('[data-solar-canvas] canvas');
+      const ctx = document.createElement('canvas').getContext('2d');
+      await new Promise(requestAnimationFrame);
+      ctx.drawImage(canvas, canvas.width / 2 - 36, canvas.height / 2 - 36, 72, 72, 0, 0, 72, 72);
+      return ctx.getImageData(0, 0, 72, 72).data.filter((v, i) => i % 4 === 0 && v > 95).length;
+    });
+    console.log('Sunlit pixels on direct visit', bright);
+    assert.ok(bright > 350);
     await p.goto('/?story=clipper-earth', { waitUntil: 'networkidle' });
     const headline = p.locator('.news-reader h2 a');
     const link = await headline.getAttribute('href');
