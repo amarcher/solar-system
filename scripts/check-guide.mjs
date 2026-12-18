@@ -46,9 +46,10 @@ try {
   );
   p.setDefaultTimeout(14000);
   await p.addInitScript(() => {
+    window.scenes = [];
     window.__THREE_DEVTOOLS__ = new EventTarget();
     window.__THREE_DEVTOOLS__.addEventListener('observe', ({detail}) => {
-      if (detail.isScene) (window.scenes ??= []).push(detail);
+      if (detail.isScene) window.scenes.push(detail);
     });
   });
   if (process.env.NEWS_TOOL) {
