@@ -70,12 +70,12 @@ const SETTING = [
   'During a visit the room dims into a starry sky, the body is about as wide as a beach ball in front of them, and the other planets keep orbiting past.',
   'A planet\'s moons appear around it once they fly to that planet, and each moon can be visited too.',
   'They can also pinch and move a hand to slide the whole model, or pinch with both hands to stretch it bigger or smaller and turn it.',
-  'A "Go to space" button below their view swaps the room for a full sky of real stars and the Milky Way. You cannot press it for them. If they step off their spot the room comes back, for safety.',
+  'A "Go to space" button below their view enables immersive visits including Kraken Mare without ending this conversation. Ask them to select it before landing, then use the latest view update. You cannot press it for them. If they step off their spot the room comes back, for safety.',
   'There are no detail panels or fact cards here. Say facts aloud.',
 ].join('\n');
 
 /** What the child is looking at right now, for the guide. */
-export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMode='all',alignment='',transit='',surface?:TitanSite,seaPaused=false,observation?:{site:IoSite;visible:boolean;arriving?:boolean},savedSite?:TitanSite,titanMotion:import('./titanSite').TitanMotion='ground',titanIR=false,ioFlex=false):string {
+export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMode='all',alignment='',transit='',surface?:TitanSite,seaPaused=false,observation?:{site:IoSite;visible:boolean;arriving?:boolean},savedSite?:TitanSite,titanMotion:import('./titanSite').TitanMotion='ground',titanIR=false,ioFlex=false,spaceOn=false):string {
   const rhythm = orbits!=='all' && !!focusId && (focusId==='jupiter' || resonant(focusId));
   const controls = 'Offer “surprise me” to choose one scene or “show me nearby scenes” to reveal available icons. Point at an icon briefly to see its name. The exit arrow stays available. Select the three dots, look down, pinch or click in empty space, or say “show controls” to reveal extra actions. ';
   const motion={
@@ -97,7 +97,10 @@ export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMod
   const restore = virtual && savedSite
     ? 'Saved Titan viewpoint at ' + (savedSite === 'kraken' ? 'Kraken Mare' : 'the dunes') +
       '. Offer “take me back to my spot” to return. ' : '';
-  const headset=controls+restore+(virtual?'[VR] A handheld-scale solar system floats against the stars. Point and select to focus. On a focused Galilean moon, select a point to mark it or use the up arrow to return to Jupiter. In the Juno view selection reads a hot spot. On other bodies select again to return. The viewer stays in place. Only the headset Leave control exits VR. No passthrough. Offer “land on Titan” for a stationary dunes view or “show me Kraken Mare” for the shore. Offer “show me Jupiter from Europa” or “fly over Io”, Ganymede or Callisto. These open in hover. Wait for “start flying” to move.':SETTING);
+  const exit = spaceOn
+    ? 'Back to my room restores passthrough. Stay on the spot.'
+    : 'Only the headset Leave control exits VR. No passthrough.';
+  const headset=controls+restore+(virtual?'[VR] A handheld-scale solar system floats against the stars. Point and select to focus. On a focused Galilean moon, select a point to mark it or use the up arrow to return to Jupiter. In the Juno view selection reads a hot spot. On other bodies select again to return. The viewer stays in place. '+exit+' Offer “land on Titan” for a stationary dunes view or “show me Kraken Mare” for the shore. Offer “show me Jupiter from Europa” or “fly over Io”, Ganymede or Callisto. These open in hover. Wait for “start flying” to move.':SETTING);
   if (transit && focusId==='jupiter') return headset + ' Jupiter’s clouds use a historical map, with simulated lighting and illustrated fine wisps at high magnification.' +
     '\n[Io transit] The gold cone spans Jupiter’s disk from Europa. Blue follows the light blocked by Io when the shadow center hits Jupiter. The visitor sees Jupiter, Io and Europa from outside. The observer for these readings is on Europa, independent of the headset. Other bodies are hidden during this illustration. ' +
     'From the ice on Europa: ' + transit + ' Io orbits closer to Jupiter and overtakes Europa. ' +

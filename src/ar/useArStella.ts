@@ -55,6 +55,7 @@ export interface ArControls {
   titanIR: boolean;
   requestControls: (action:'show'|'hide')=>void;
   virtual:boolean;
+  spaceOn:boolean;
   markHorizon:()=>boolean;
   moonPin?: import('./moonSite').MoonSpot;
   moonSite?: Companion;
@@ -124,6 +125,14 @@ function headsetLocation(view:ArControls) {
 }
 
 function sceneDescription(id: string | null, view: ArControls | null) {
+  const context = describeView(id, view);
+  if (!view?.spaceOn) return context;
+  return (view.virtual
+    ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. For a new request to visit Kraken Mare use explore_scene with kraken. Back to my room restores passthrough. '
+    : '[Outside the spot] Return to the marked spot to enable immersive visits. ') + context;
+}
+
+function describeView(id: string | null, view: ArControls | null) {
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
   if (view?.photo) {
     const site = view.virtual && titanPhotoSite(view.photo);
@@ -162,7 +171,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
       [view.alignment, view.paceStatus, view.geometry].filter(Boolean).join(' '));
   if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. Head tracking and scale are unchanged. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component);
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
-    view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex) +
+    view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
       (view?.fromMap ? ' Say “back to the map” to restore the image and its zoom.' : '');
   if (view?.duneMarker) return scene + ' Dune marked. Select the landing icon or say “land there” to step to it. Say “cancel marker” to stay.';
 
@@ -303,10 +312,15 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           ? 'Focusing Titan on the floating model.' : 'No VR surface is active.';
         if (scene==='return-site') return controls.current?.returnToSite()
           ? 'Returning to the saved Titan viewpoint.' : 'No saved Titan viewpoint in this session.';
+        if ((scene === 'kraken' || scene === 'titan') && !view?.virtual) {
+          if (view?.spaceOn) return 'Return to the marked spot before landing.';
+          view?.requestControls('show');
+          return 'Select the star icon “Go to space” below the model, then ask again. Stay in this call.';
+        }
         if (view?.photo && (scene === 'titan' || scene === 'kraken') && titanPhotoSite(view.photo) === scene)
-          return view.visitMap() ? 'Opening the illustrated surface. Wait for confirmation.' : 'Surface visits require VR.';
+          return view.visitMap() ? 'Opening the illustrated surface. Wait for confirmation.' : 'Wait for the map to finish loading.';
         if(scene==='titan'||scene==='kraken')return controls.current?.land(scene)
-          ? 'Opening a stationary Titan view. Wait for confirmation.' : 'Surface views are available in VR. Keep the room model here.';
+          ? 'Opening a stationary Titan view. Wait for confirmation.' : 'The scene is still loading. Try again when it appears.';
         if(controls.current?.surface && (scene==='fly'||scene==='hover'||scene==='touchdown'||(controls.current.surface==='titan'&&scene==='pause'))){
           if(scene==='touchdown' && controls.current.surface==='kraken'){
             if (controls.current.titanMotion==='flight') controls.current.titanAction('hover');
@@ -492,7 +506,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           if (view?.photo && photoVisitRequest(view.photo, message)) {
             turn.begin('atlas');
             const result = view.visitMap() ? 'Opening the illustrated surface in VR. Wait for confirmation.'
-              : 'Surface visits require VR. Stay with the map in the room.';
+              : 'Surface visits require VR or Go to space. Select Go to space and ask again.';
             conversation.current?.sendContextualUpdate(result);
             return;
           }
@@ -660,7 +674,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             conversation.current?.sendContextualUpdate(explore(request));
             return;
           }
-          if (request==='return-dragonfly'||request==='inspect-dragonfly'||request==='discover' || (controls.current?.virtual && (request==='titan'||request==='kraken'||request==='orbit'||request==='return-site'))||(controls.current?.surface && (request==='pause'||request==='play'))||request==='io-transit'||(controls.current?.transit && (request==='pause'||request==='play'))||isOrbitPace(request)||((request==='slower'||request==='faster')&&controls.current&&controls.current.orbits!=='all')||isAlignment(request)||((request==='pause'||request==='play') && controls.current && controls.current.orbits!=='all')||request==='tide-lineup'||request==='io-flex'||request==='europa-flex'||request==='ganymede-flex'||request==='io-heat'||request==='resonance'||request==='circular'||request==='eccentric') {
+          if (request==='return-dragonfly'||request==='inspect-dragonfly'||request==='discover' || request==='titan'||request==='kraken'||(controls.current?.virtual && (request==='orbit'||request==='return-site'))||(controls.current?.surface && (request==='pause'||request==='play'))||request==='io-transit'||(controls.current?.transit && (request==='pause'||request==='play'))||isOrbitPace(request)||((request==='slower'||request==='faster')&&controls.current&&controls.current.orbits!=='all')||isAlignment(request)||((request==='pause'||request==='play') && controls.current && controls.current.orbits!=='all')||request==='tide-lineup'||request==='io-flex'||request==='europa-flex'||request==='ganymede-flex'||request==='io-heat'||request==='resonance'||request==='circular'||request==='eccentric') {
             turn.begin(request);
             conversation.current?.sendContextualUpdate(explore(request));
           }

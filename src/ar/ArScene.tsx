@@ -700,7 +700,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const camera = useThree((state) => state.camera);
   const xr = useThree((state) => state.gl.xr);
   const session = useXR((xr) => xr.session);
-  const virtual=useXR(xr=>xr.mode==='immersive-vr');
+  // Quest keeps the same immersive-ar session when the visitor chooses
+  // Go to space. Scene actions and Stella follow the view they chose.
+  const nativeVR = useXR(xr => xr.mode === 'immersive-vr');
+  const [space, setSpace] = useState<{ session: typeof session; away: boolean } | null>(null);
+  const spaceOn = !!space && !!session && space.session === session;
+  const virtual = nativeVR || (spaceOn && !space.away);
   const [infrared, setInfrared] = useState(false);
   const [displayedIR, setDisplayedIR] = useState(false);
   const [orbits,setOrbits]=useState<OrbitMode>('all');
@@ -893,9 +898,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // The planet whose moons are drawn: the last one visited, so they do not vanish mid-flight on the way out.
   const [moonsOf, setMoonsOf] = useState<string | null>(null);
-  // Full space, like a visit, ends with the session it was switched on in.
-  const [space, setSpace] = useState<{ session: typeof session } | null>(null);
-  const spaceOn = space != null && session != null && space.session === session;
   // The detailed sky is only fetched once somebody asks for it.
   const [skyWanted, setSkyWanted] = useState(false);
   const spaceDim = useRef(1);
@@ -1173,6 +1175,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // Re-anchor to the current physical pose, even if the visitor moved
     // while inspecting the model. Preserve wave phase across unmounts.
     const previous = restore && saved?.site === site ? saved : undefined;
+    note(site === 'kraken' ? 'Surface: Kraken Mare' : 'Surface: Titan dunes');
     setLanding({
       session, site, anchor: titanAnchor(site, head, heading(),previous?.anchor,passage),
       fromMap: fromMap ?? previous?.fromMap ?? surface?.fromMap,
@@ -1217,6 +1220,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return true;
   };
   const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused});
+
+  const returnToRoom = () => {
+    // A hidden flight must never resume when space is selected again.
+    setLanding(undefined);
+    setLunar(undefined);
+    setSpace(null);
+    setPicker(undefined);
+    controls.show();
+    note('Space: back to room');
+  };
 
   // Runs after the planets have moved this frame and before the panels are laid out.
   useFrame(({ gl, camera: viewer }, delta, frame: XRFrame | undefined) => {
@@ -1272,7 +1285,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           head = new Vector3().copy(pose.transform.position);
           direction = new Vector3(0,0,-1).applyQuaternion(new Quaternion().copy(pose.transform.orientation));
         } else head = trackedHead();
-        if (!tracked && !virtual) {
+        if (!tracked && !nativeVR) {
           const flat = new Vector3(direction.x, 0, direction.z);
           if (flat.lengthSq() < 1e-6) flat.set(0, 0, -1);
           flight.provisional = { head: head.clone(), forward: flat.normalize(), frames: 0 };
@@ -1484,7 +1497,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const fade = reducedMotion ? 1 : delta / SPACE_FADE_SECONDS;
     flight.space = Math.min(Math.max(flight.space + Math.min(Math.max((spaceOn ? 1 : 0) - flight.space, -fade), fade), 0), 1);
     const strayed = Math.hypot(head.x - flight.spot.x, head.z - flight.spot.z);
-    const immersion = virtual?1:flight.space * (1 - roomReveal(strayed));
+    if (spaceOn) {
+      // The star dome can fade to passthrough. Solid terrain cannot, so
+      // leave a surface on the first step out of the existing safe spot.
+      const away = strayed > SAFE_SPOT.radius - (space.away ? .05 : 0);
+      if (away && (localSite || moon)) {
+        flight.space = 0;
+        returnToRoom();
+      } else if (away !== space.away) setSpace({session, away});
+    }
+    const immersion = nativeVR ? 1 : flight.space * (1 - roomReveal(strayed));
     const skyOpacity = (rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
@@ -1492,7 +1514,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
-      spot.current.visible = flight.space > 0.002;
+      spot.current.visible = !surface && !visiting && flight.space > 0.002;
       spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
       spotMaterial.current.opacity = flight.space * 0.6;
     }
@@ -1962,11 +1984,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }, [session,controls,dropMoon,holdTravel,controlsRef]);
 
   const toggleSpace = () => {
-    if (!spaceOn) {
-      trackedHead(flightRef.current.spot);
-      setSkyWanted(true);
-    }
-    setSpace(spaceOn ? null : { session });
+    if (spaceOn) return returnToRoom();
+    trackedHead(flightRef.current.spot);
+    setSkyWanted(true);
+    setSpace({ session, away: false });
+    note('Space: immersive visits enabled');
   };
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
@@ -2264,7 +2286,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(craftStatus==='ready')add('home','Recenter Dragonfly',()=>{
       Object.assign(craft,roomDragonfly(trackedHead(),heading()));
     });
-    if(spaceOn&&!virtual)add('room','Back to my room',toggleSpace,false,true);
   }else if(signal){
     const model=signal.model;
     add('back',model.inspect?'Back to signal':'Back to model',back);
@@ -2273,9 +2294,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('replay','Send again',()=>model.command('replay'));
       if(model.hours<48)motion(model.paused,()=>model.play(model.paused));
     }
-    if(spaceOn&&!virtual)add('room','Back to my room',toggleSpace,false,true);
   } else if (eclipse) {
-    if(spaceOn)add('room','Back to my room',toggleSpace,false,true);
     add('back','Back to Europa',back);
     add('replay','Replay Europa eclipse',()=>openEclipse());
     motion(eclipse.paused,()=>pauseEclipse(!eclipse.paused));
@@ -2330,7 +2349,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('strongPull', 'Show strongest pull', () => clock.seekPull(gravity, 'strongest', visibleOrbits === 'circular', reducedMotion));
     add('weakPull', 'Show weakest pull', () => clock.seekPull(gravity, 'weakest', visibleOrbits === 'circular', reducedMotion));
     if (!reducedMotion || clock.counting) motion(clock.held, () => clock.held ? clock.release() : clock.pause());
-    if (!virtual && spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
   } else {
     if (session && !focused) {
       add('photo', 'Telescope photos', () => showPhoto(archive[0]));
@@ -2361,8 +2379,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (virtual && !saved && (focusId === 'titan' || focusId === 'saturn'))
       add('waves', 'Kraken Mare', () => land('kraken'));
     if (!lineup && !pass && (focused || moved)) add('home', focused ? 'Fly home' : 'Put it back', () => flyTo(null));
-    if ((!pass || spaceOn) && session && !virtual)
-      add(spaceOn ? 'room' : 'stella', spaceOn ? 'Back to my room' : 'Go to space', toggleSpace, false, spaceOn);
     if (pass) {
       add('back', 'All moons', () => setPass(undefined));
       add('replay', 'Replay', openPass);
@@ -2426,6 +2442,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('close', compact ? 'Close scenes' : 'Close passages', dismissPicker);
     buttons.push(...fixed);
   } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
+  if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
+  else if (session && !nativeVR && !browsing)
+    add('stella', 'Go to space', toggleSpace);
   if (session && stella !== 'unavailable') {
     const active = stella === 'on' || stella === 'connecting';
     const icon = stella === 'on' ? 'stop' : stella === 'connecting' ? 'more' : (stella === 'error' || stella === 'blocked') ? 'muted' : 'voice';
@@ -2543,6 +2562,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         setReading({site,visible:true,turn:ioTurn(site.index),arriving:true});
       },
       virtual,
+      spaceOn,
       orbits:signal?"all":visibleOrbits,
       surface:signal?undefined:surface?.site,
       markHorizon: () => {
@@ -2766,7 +2786,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused

@@ -149,19 +149,19 @@ try {
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
     const lesson = process.env.XR_LESSON;
-    await p.goto(process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
+    await p.goto(process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
       : lesson === 'titan' ? '/ar?scene=kraken&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0'
       : lesson === 'site' ? '/ar?scene=io-heat&jiram=JRM207&lap=16&viewpoint=1,0,0,1,1,16,0,1,0'
       : lesson === 'lineup' ? '/ar?scene=tide-lineup&viewpoint=1,0,0,1,1,16,1,0,0,16'
       : lesson ? '/ar?scene=resonance&pull=europa-ganymede&pace=0.5&lap=16&viewpoint=1,0,0,1,1,16,0,0,0'
       : '/ar');
     const enter = p.getByRole('button', { name: room ? 'In my room' : 'In space · VR' });
-    await enter.waitFor();
+    if (!process.env.XR_SPACE) await enter.waitFor();
     await p.evaluate(() => {
       for (const controller of Object.values(device.controllers))
         Object.defineProperty(controller.inputSource, 'profiles', { value: ['unrecognized-controller'] });
     });
-    await enter.click();
+    if (!process.env.XR_SPACE) await enter.click();
     const select = async (label, local) => {
       if (local) await p.evaluate(([name,point]) => aimAt(name,0,false,.22,point),[label,local]);
       else {
@@ -198,7 +198,7 @@ try {
     await p.waitForTimeout(1250);
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -330,6 +330,66 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if (process.env.XR_SPACE) {
+      assert.ok(room);
+      await p.waitForFunction(() => window.guide);
+      await p.evaluate(() => {
+        window.originalCall = guide;
+        window.originalSession = xr.getSession();
+        guide.clientTools.navigate_to_moon({name:'Titan'});
+      });
+      await context('Illustrated visible haze');
+      await p.waitForTimeout(2400);
+      const coast = () => p.evaluate(() => guide.clientTools.explore_scene({scene:'kraken'}));
+      const refused = await coast();
+      assert.equal(await p.evaluate(() => !!scene.getObjectByName('Titan surface')), false);
+      const press = async label => {
+        await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
+        await p.waitForTimeout(400);
+        await p.evaluate(() => device.quaternion.set(0,0,0,1));
+        await p.waitForFunction(name => !!panels()[name], label);
+        await select(label);
+      };
+      await press('Go to space');
+      await p.waitForFunction(() => panels()['Back to my room']);
+      await context('[Go to space active]');
+      assert.ok(await p.evaluate(() => !messages.at(-1).includes('No passthrough')));
+      const result = await coast();
+      assert.match(result, /Opening a stationary Titan view/);
+      assert.match(refused, /Go to space/);
+      const atSea = async () => {
+        await context('rocky bank of Kraken Mare');
+        await p.waitForFunction(() => eye.cameras.length === 2 &&
+          scene.getObjectByName('Titan surface')?.children[1].material.uniforms.mare.value);
+      };
+      await atSea();
+      await say('Fly over the waves');
+      await context('Flying at Kraken Mare');
+      await press('Back to my room');
+      await context('Illustrated visible haze');
+      await p.waitForFunction(() => !scene.getObjectByName('Titan surface'));
+      await press('Go to space');
+      await context('[Go to space active]');
+      await say('Take me to Kraken Mare');
+      await atSea();
+      await p.waitForTimeout(900);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/space-kraken.jpg'});
+      await say('Land on Titan');
+      await context('Stationary surface view');
+      await press('Kraken Mare');
+      await atSea();
+      await p.evaluate(() => { device.position.x += .85; });
+      await p.waitForFunction(() => !scene.getObjectByName('Titan surface') && !panels()['Back to my room']);
+      await say('Take me to Kraken Mare');
+      await context('Go to space');
+      assert.ok(!await p.evaluate(() => !!scene.getObjectByName('Titan surface')));
+      assert.ok(await p.evaluate(() => !window.finished && guide === originalCall &&
+        xr.getSession() === originalSession && xr.isPresenting));
+      assert.deepEqual(guideErrors, []);
+      console.log('Same room session and Stella call reached Kraken by tool and transcript, flew, returned and stepped clear');
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.NEWS_TOOL) {
       await p.waitForFunction(() => window.guide);
       await checkNewsTool(p, true);
