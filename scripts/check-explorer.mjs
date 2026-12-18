@@ -13,7 +13,9 @@ const outDir = await mkdtemp(join(tmpdir(), 'explorer-build-'));
 const config = { envFile: false, build: { outDir, emptyOutDir: true }, logLevel: 'warn' };
 let server;
 try {
-  await build(config);
+  await build({ ...config, define: {
+    'import.meta.env.VITE_ELEVENLABS_AGENT_ID': JSON.stringify('local-scripted-session'),
+  } });
   // Vite preview does not apply the host's response headers. Exercise
   // the deployed room policy throughout the ordinary headset suite.
   const { headers } = JSON.parse(await readFile('vercel.json', 'utf8'));
@@ -78,15 +80,19 @@ try {
   // These tests share the graphics device. Run sequentially so a shader
   // compile in one browser cannot starve a controller event in another.
   const failures = [];
-  for (const name of ['overview', 'earth-site', 'cloud-flight', 'room-entry', 'headset']) {
+  for (const name of ['overview', 'earth-site', 'cloud-flight', 'room-entry', 'headset', 'stella-audio']) {
     console.log('Checking', name, 'on', origin);
     const env = { ...process.env, BASE_URL: origin };
     if (name === 'headset') {
       delete env.XR_GUIDE;
       env.XR_BOOT = '1';
     }
+    if (name === 'stella-audio') {
+      env.XR_GUIDE = origin;
+      env.XR_AUDIO = '1';
+    }
     const arg = name === 'cloud-flight' ? '--smoke' : origin;
-    const child = spawn(process.execPath, ['scripts/check-' + name + '.mjs', arg], {
+    const child = spawn(process.execPath, ['scripts/check-' + (name === 'stella-audio' ? 'headset' : name) + '.mjs', arg], {
       env,
       stdio: 'inherit',
     });
