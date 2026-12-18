@@ -97,7 +97,15 @@ try {
       let site = 'Greenwich';
       if (pinned) {
         await p.waitForTimeout(2200);
-        await p.mouse.click(565,317);
+        if (process.env.LOCATE) {
+          await p.context().setGeolocation({latitude:41.8781,longitude:-87.6298});
+          await p.context().grantPermissions(['geolocation'],{origin:base.origin});
+          assert.match(await say('Find me on Earth'),/tap the crosshair/);
+          assert.equal(await button('Sky here').count(),0);
+          await button('Find my location on Earth').click();
+          await button('Sky here').waitFor();
+          assert.match(await say('Find me on Earth'),/approximate location is marked/);
+        } else await p.mouse.click(565,317);
         site=await p.locator('.world-scenes__coords').innerText();
       } else {
         await tool('set_time_speed',{speed:'paused'});

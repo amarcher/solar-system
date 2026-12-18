@@ -27,6 +27,7 @@ import type CameraControlsImpl from 'camera-controls';
 
 interface CameraRigProps {
   meeting?: Pair;
+  locate?: boolean;
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
   onWide?: (wide:boolean)=>void;
   nav: NavigationState;
@@ -85,7 +86,7 @@ function frameTitan(controls: CameraControlsImpl, moon: Vector3, distance: numbe
   flyTo(controls, eye.toArray(), moon.toArray(), animate);
 }
 
-export function CameraRig({ meeting, skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
+export function CameraRig({ locate, meeting, skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
   const space = useFocusedSpace();
   const layoutScratch = useRef({ shift: new Vector3(), target: new Vector3(), end: new Vector3() });
   const controlsRef = useRef<CameraControlsImpl>(null);
@@ -249,7 +250,8 @@ export function CameraRig({ meeting, skyTrip, onWide, nav, planets, orreryMissio
     return () => controls.removeEventListener('controlstart', stopDrift);
   }, [activeShot, reducedMotion]);
 
-  useFrame((_, delta) => {
+  const siteDirection = useRef(new Vector3());
+  useFrame(({scene}, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
     if (focus?.id !== 'jupiter') pairedShot.current = null;
@@ -366,7 +368,27 @@ export function CameraRig({ meeting, skyTrip, onWide, nav, planets, orreryMissio
       const planet = planets.find(p => p.id === trackingPlanetId.current);
       const pos = getPlanetPosition(trackingPlanetId.current);
       if (planet && pos) {
-        if (planet.id === 'jupiter' && meeting !== pairedShot.current?.pair) {
+        if (locate && planet.id === 'earth') {
+          const pin = scene.getObjectByName('earth-site-pin');
+          if (!pin) return;
+          // The pin inherits the same axial tilt and spin as the texture.
+          // Follow its outward normal across the date line without a full turn.
+          const axis = pin.getWorldPosition(siteDirection.current).sub(pos).normalize();
+          const yaw = Math.atan2(axis.x, axis.z) - controls.azimuthAngle;
+          const pitch = Math.acos(Math.max(-1, Math.min(1, axis.y))) - controls.polarAngle;
+          const blend = reducedMotion ? 1 : 1 - Math.exp(-delta * 6);
+          const fov = camera instanceof PerspectiveCamera ? camera.fov : 50;
+          const span = .68 * Math.min(1, size.width / size.height);
+          const distance = planet.visualRadius / Math.sin(Math.atan(span * Math.tan(fov * Math.PI / 360)));
+          solarTrack.current = null;
+          appliedEarthView.current = nav;
+          flyInDone.current = true;
+          settled.current = true;
+          controls.moveTo(pos.x, pos.y, pos.z, false);
+          controls.rotate(Math.atan2(Math.sin(yaw), Math.cos(yaw)) * blend, pitch * blend, false);
+          controls.dollyTo(controls.distance + (distance - controls.distance) * blend, false);
+          controls.zoomTo(1, false);
+        } else if (planet.id === 'jupiter' && meeting !== pairedShot.current?.pair) {
           // Frame the faster moon and its neighbour once. Orbit controls
           // remain free during playback. Preserve the original offset across pairs.
           const previous = pairedShot.current?.previous ??
@@ -543,7 +565,7 @@ export function CameraRig({ meeting, skyTrip, onWide, nav, planets, orreryMissio
       onControl={() => { if (approach.cancel()) flyInDone.current = true; manualView.current = true; solarTrack.current = null; }}
       minDistance={minDist}
       maxDistance={maxDist}
-      maxPolarAngle={Math.PI * 0.85}
+      maxPolarAngle={locate ? Math.PI : Math.PI * 0.85}
       draggingSmoothTime={0.1}
     />
     {skyTrip && destination && !reducedMotion && <EarthDeparture key={destination.id} id={destination.id} progress={approach.departure} />}

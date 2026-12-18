@@ -15,6 +15,8 @@ export interface AstronomyContextValue {
   /** Changes only for an explicit date/Now request, not playback ticks. */
   dateRevision: number;
   rate: number;
+  /** Temporary location preview. Never change the chosen rate or the Sky clock bookmark. */
+  locatingOnGlobe: React.RefObject<boolean>;
   /** Capture the user's clock, including the first-visit Sky behavior, for a temporary replay. */
   saveClock: () => () => void;
   setDate: (d: Date) => void;

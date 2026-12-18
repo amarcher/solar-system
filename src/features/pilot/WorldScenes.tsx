@@ -1,12 +1,12 @@
 import { formatObserver } from '../../astronomy/earthSite';
-import type { ObserverLocation } from '../../astronomy/types';
+import { DEFAULT_OBSERVER, type ObserverLocation } from '../../astronomy/types';
 import { rockyWorld } from './rockyWorld';
 import { cloudWorld } from './cloudWorld';
 import { SceneShortcuts } from '../../components/ui/SceneShortcuts';
 import { NewsIcon } from './NewsIcon';
 import { ScenePreview } from './ScenePreview';
 import { useScenePreview, type GalleryChoice } from './useScenePreview';
-import { useState, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import type { Expedition } from './expedition';
 import './WorldScenes.css';
 
@@ -17,7 +17,7 @@ export function WorldScenes({
   facts,
   news,
   open,
-  site, tap, clearSite, localSky, tonight,
+  observer, locate, site, tap, clearSite, localSky, tonight,
   returnToObserver,
   terrain,
   clouds,
@@ -37,8 +37,10 @@ export function WorldScenes({
   news: (topic: string) => void;
   world: { id: string; name: string };
   open: (id: Expedition | 'orbit') => void;
+  observer: ObserverLocation;
+  locate: (site: ObserverLocation) => void;
   site: ObserverLocation | null;
-  tap: {x: number; y: number} | null;
+  tap: {x: number; y: number; locate?: boolean} | null;
   clearSite: () => void;
   localSky: () => void;
   tonight: () => string | undefined;
@@ -57,6 +59,32 @@ export function WorldScenes({
   companion?: () => void;
 }) {
   const [skyNotice, setSkyNotice] = useState('');
+  const request = useRef(0);
+  const [finding, setFinding] = useState(false);
+  function findMe() {
+    const panel = dialog.current;
+    const id = ++request.current;
+    const active = () => id === request.current && panel?.open && panel === dialog.current;
+    const failed = () => {
+      if (!active()) return;
+      setFinding(false);
+      setSkyNotice('Location unavailable. Tap a spot on Earth instead.');
+    };
+    if (!navigator.geolocation) return failed();
+    setFinding(true);
+    setSkyNotice('');
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      if (!active()) return;
+      setFinding(false);
+      // Keep only the same precision the visitor sees. This temporary
+      // pin uses the globe trip, never the saved observer preference.
+      locate({
+        latitude: Number(coords.latitude.toFixed(1)),
+        longitude: Number(coords.longitude.toFixed(1)),
+        elevation: 0,
+      });
+    }, failed, {timeout: 10000, maximumAge: 60000});
+  }
   const preview = useScenePreview(dialog, choice);
   const choices = nearby[world.id] ?? [];
   const flightInGallery = choices.some(id => id in flightTitles);
@@ -81,6 +109,33 @@ export function WorldScenes({
       default: return choose(() => open(id));
     }
   }
+  const skyButton = (
+    <button type="button" autoFocus={tap?.locate} className="world-scenes__sky" aria-label={site ? 'Sky here' : 'Local sky'} onClick={() => choose(localSky)}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="m12 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM2 21q10-4 20 0" />
+      </svg>
+      <span>{site ? 'Sky here' : 'Local sky'}
+        <small className="world-scenes__coords" aria-live="polite">
+          {site ? formatObserver(site) : observer === DEFAULT_OBSERVER ? 'Greenwich' : formatObserver(observer)}
+        </small>
+      </span>
+    </button>
+  );
+  const tonightButton = (
+    <button className="world-scenes__action" type="button" aria-label="Show tonight’s sky"
+      title="Show tonight’s sky" onClick={() => setSkyNotice(tonight() ?? '')}>
+      <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+        <path d="M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12Z" />
+        <path d="m16 2 1.3 3.7L21 7l-3.7 1.3L16 12l-1.3-3.7L11 7l3.7-1.3Z" />
+      </svg>
+      Tonight
+    </button>
+  );
+  const closeButton = (
+    <button aria-label="Close scenes" type="button" onClick={() => dialog.current?.close()}>
+      ×
+    </button>
+  );
   return (
     <>
       <button
@@ -107,9 +162,10 @@ export function WorldScenes({
       </button>
       <SceneShortcuts choices={choices.slice(0,3).map(id => ({id, title: titles[id]}))} launch={launch} />
       <dialog
-        onClose={() => { preview.stop(); clearSite(); setSkyNotice(''); }}
+        onClose={() => { request.current++; setFinding(false); preview.stop(); clearSite(); setSkyNotice(''); }}
         ref={dialog}
         className="world-scenes"
+        data-earth={world.id === 'earth' ? '' : undefined}
         data-pin-south={tap && tap.y > window.innerHeight/2 ? '' : undefined}
         data-pin-east={tap && tap.x > window.innerWidth/2 ? '' : undefined}
         aria-label={world.name + ' scenes'}
@@ -118,6 +174,12 @@ export function WorldScenes({
           if (e.target === e.currentTarget) dialog.current?.close();
         }}
       >
+        {tap?.locate ? (
+          <div className="world-scenes__located">
+            <header>{skyButton}{tonightButton}{closeButton}</header>
+            {skyNotice && <small role="status">{skyNotice}</small>}
+          </div>
+        ) : (
         <div>
           <header>
             <button
@@ -158,12 +220,14 @@ export function WorldScenes({
                 Clouds
               </button>
             )}
-            {world.id === 'earth' && (
-              <button type="button" className="world-scenes__sky" aria-label={site ? 'Sky here' : 'Local sky'} onClick={() => choose(localSky)}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                  <path d="m12 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM2 21q10-4 20 0" />
+            {world.id === 'earth' && skyButton}
+            {world.id === 'earth' && !site && (
+              <button className="world-scenes__locate" type="button" onClick={findMe} disabled={finding}
+                aria-label="Find my location on Earth" title="Find my location on Earth" aria-busy={finding}>
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                  <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>
+                  <path d="M12 0v4m0 16v4M0 12h4m16 0h4"/>
                 </svg>
-                {site ? <span>Sky here<small className="world-scenes__coords">{formatObserver(site)}</small></span> : 'Local sky'}
               </button>
             )}
             <button
@@ -184,9 +248,7 @@ export function WorldScenes({
                 </svg>
               </button>
             )}
-            <button aria-label="Close scenes" type="button" onClick={() => dialog.current?.close()}>
-              ×
-            </button>
+            {closeButton}
           </header>
           {choices.length > 0 && (
             <div className="world-scenes__gallery">
@@ -208,16 +270,7 @@ export function WorldScenes({
           )}
           {skyNotice && <small role="status">{skyNotice}</small>}
           <div className="world-scenes__links">
-            {world.id === 'earth' && (
-              <button className="world-scenes__action" type="button" aria-label="Show tonight’s sky"
-                title="Show tonight’s sky" onClick={() => setSkyNotice(tonight() ?? '')}>
-                <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
-                  <path d="M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12Z" />
-                  <path d="m16 2 1.3 3.7L21 7l-3.7 1.3L16 12l-1.3-3.7L11 7l3.7-1.3Z" />
-                </svg>
-                Tonight
-              </button>
-            )}
+            {world.id === 'earth' && tonightButton}
             <button
               className="world-scenes__action"
               type="button"
@@ -315,6 +368,7 @@ export function WorldScenes({
             )}
           </div>
         </div>
+        )}
       </dialog>
     </>
   );

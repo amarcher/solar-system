@@ -340,7 +340,7 @@ function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atl
             look={skyLook}
           />
         ) : (
-          <CameraRig meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
+          <CameraRig locate={earthPicker?.locate && !!earthPicker.site} meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
         )}
 
         {(visit || (!reducedMotion && settings.bloom)) && (

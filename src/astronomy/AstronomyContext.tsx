@@ -21,6 +21,7 @@ export function AstronomyProvider({ children, initialExplore=false, suspended = 
   }, []);
 
   // Time state: ref for per-frame reads, useState for 1Hz UI updates.
+  const locatingOnGlobe = useRef(false);
   const timeRef = useRef<number>(INITIAL_SIM_TIME_MS);
   const [displayTime, setDisplayTime] = useState(() => new Date(INITIAL_SIM_TIME_MS));
   const [rate, setRateState] = useState(() => (
@@ -45,6 +46,10 @@ export function AstronomyProvider({ children, initialExplore=false, suspended = 
     function tick(now: number) {
       const delta = (now - prev) / 1000; // seconds
       prev = now;
+      if (mode === 'orrery' && locatingOnGlobe.current && Math.abs(rateRef.current) > 600) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       timeRef.current += delta * rateRef.current * 1000;
       raf = requestAnimationFrame(tick);
     }
@@ -134,7 +139,7 @@ export function AstronomyProvider({ children, initialExplore=false, suspended = 
         mode,
         setMode,
         displayTime,
-        timeRef,
+        timeRef, locatingOnGlobe,
         rate,
         dateRevision,
         saveClock,

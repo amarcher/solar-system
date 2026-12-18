@@ -279,3 +279,26 @@
   flex-wrap: wrap;
   gap: 2px;
 }
+
+.world-scenes[data-earth] header {
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.world-scenes header .world-scenes__locate {
+  color: #a4d7ff;
+}
+.world-scenes__locate:disabled { opacity: .45; cursor: progress; }
+@media (max-width: 400px), (max-height: 540px) {
+  .world-scenes[data-earth] header .world-scenes__facts { padding: 0 3px; font-size: 16px; }
+  .world-scenes[data-earth] .world-scenes__sky svg { display: none; }
+}
+
+.world-scenes .world-scenes__located {
+  padding: 8px;
+}
+.world-scenes .world-scenes__located header {
+  margin: 0;
+  gap: 6px;
+}
+.world-scenes__located .world-scenes__sky { flex: 1; }
+.world-scenes__locate:focus { outline: 2px solid #ffda8a; }
