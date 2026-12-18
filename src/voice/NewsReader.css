@@ -342,3 +342,11 @@
 }
 .news-reader__rovers button.news-reader__photo { height: clamp(110px, 19dvh, 180px); }
 .news-reader__rovers button.news-reader__photo span { font-size: 12px; }
+
+.news-reader button.news-reader__gold {
+  display: flex;
+}
+.news-reader__gold img {
+  width: 50%;
+  object-position: 32% 40%;
+}

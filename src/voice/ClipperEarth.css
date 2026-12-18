@@ -140,3 +140,18 @@ dialog.news-reader--clipper {
 #clipper-note::backdrop {
   background: #0006;
 }
+
+/* Gold's cameras have different image scales. Fit the measured limb
+   to 90% of the square without changing the aspect ratio of either file.
+   Visible (535,830) r364 in 2000×1999, IR (746,717) r254 in 2160×1705. */
+.clipper[data-gold] .clipper__disk > img {
+  transform: none;
+  width: 247.25%;
+  left: -16.14%;
+  top: -52.61%;
+}
+.clipper[data-gold] .clipper__disk div img {
+  width: 382.68%;
+  left: -82.17%;
+  top: -77.03%;
+}

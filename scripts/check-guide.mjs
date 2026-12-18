@@ -123,6 +123,17 @@ try {
     const article=reader.locator('a[href="'+link+'"]');
     await article.waitFor();
     await wait('Related models available on request: Earth, Mars');
+    await say('Compare both images');
+    const slider = reader.getByRole('slider', { name:'Compare visible and infrared views of Earth' });
+    await slider.waitFor();
+    await say('Show me infrared');
+    assert.equal(await slider.inputValue(), '100');
+    await say('Show me visible light');
+    assert.equal(await slider.inputValue(), '0');
+    await say('When were these pictures taken?');
+    await wait('November 9, 2026');
+    await say('Back to the report');
+    await slider.waitFor({state:'detached'});
     await say('When was this published?');
     await wait('NASA published this report on '+date);
     assert.match(await tool('set_time',{date:date+'T00:00:00Z'}),/already handled/);

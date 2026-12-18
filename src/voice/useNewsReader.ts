@@ -12,6 +12,7 @@ import { Signal, voyagerRequest } from '../features/voyager/model';
 import { changePeriod, selectReports, noReport, newsFilter, publicationBrief, type PublicationWindow } from './newsTopic';
 import { bennuReport } from '../data/bennu';
 import { Bennu, bennuCommand, sampleRequest } from '../features/bennu/model';
+import { goldReport, goldBrief, goldCommand, goldDates } from './escapade';
 import { clipperBrief, clipperCommand, clipperReport } from './clipper';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -45,6 +46,7 @@ type Reader = {
   index: number;
   question?: string;
   split?: number;
+  splitFailed?: boolean;
   clip?: ClipStatus;
   terra?: TerraPose;
   terraFailed?: boolean;
@@ -62,6 +64,8 @@ function reportFromUrl(): Reader | null {
     const index = items.findIndex(item => item.archived === story);
     if (index >= 0) return { items, index };
   }
+  if (query.get('observation') === 'escapade' && !query.has('atlas'))
+    return { items: [goldReport], index: 0, split: 50 };
   if (query.get('observation') === 'terra' && !query.has('atlas'))
     return { items: [terraReport], index: 0, terra: terraHome };
   if (query.get('observation') === 'perseverance' && !query.has('atlas'))
@@ -98,7 +102,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       return;
     const url = new URL(location.href);
     if (
-      ['clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+      ['escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
@@ -351,6 +355,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     );
     return model.brief();
   }
+  const gold = visible?.link === goldReport.link;
   const clipper = visible?.link === clipperReport.link;
   function openFlyby() {
     pending.current=null;
@@ -359,9 +364,14 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     setReader(clipper && reader ? {...reader, split:undefined,flyby} : {items: [{ ...clipperReport, archived: 'clipper-earth' }],index:0,flyby});
     return flyby.brief();
   }
-  function compare(split: number) {
+  function comparisonUnavailable() {
+    setReader(prev => prev?.split !== undefined ? { ...prev, splitFailed: true } : prev);
+  }
+  function compare(split: number, useGold = gold) {
     pending.current = null;
-    setReader(clipper && reader ? { ...reader, flyby:undefined, split } : { items: [clipperReport], index: 0, split });
+    setReader((useGold ? gold : clipper) && reader
+      ? { ...reader, flyby: undefined, split }
+      : { items: [useGold ? goldReport : clipperReport], index: 0, split });
   }
   const framing = useSyncExternalStore(
     reader?.panorama?.subscribe ?? noopSubscribe,
@@ -382,7 +392,9 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
           : !atlas && bennu
             ? bennu.brief()
             : !atlas && reader?.split !== undefined
-              ? clipperBrief(reader.split)
+              ? reader.splitFailed
+                ? 'The comparison failed to load. Offer Back to story or the NASA source. ' + visible?.link
+                : gold ? goldBrief(reader.split) : clipperBrief(reader.split)
               : atlas
                 ? atlasBrief(atlas.field, exposure) + (exposure === 'photo' ? galaxyDetail : '')
                 : !reader?.items
@@ -401,6 +413,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                         : '') +
                       (isVoyager ? ' Offer “send a signal to Voyager” to illustrate the round trip.' : '') +
                       (isBennu ? ' Offer “show me Bennu” to open the asteroid’s 3D laser model.' : '') +
+                      (gold ? ' ' + goldDates + ' Offer “compare both images” for visible light and thermal infrared.' : '') +
                       (clipper ? ' Offer “show me the flyby” to replay the JPL prediction or “show me the image” to compare two infrared views of Earth.' : '') +
                       (release
                         ? ' This report has a verified photo in the atlas. Offer “show me the image”.'
@@ -413,7 +426,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     else if (!atlas && reader?.panorama) setReader({ ...reader, panorama: undefined });
     else if (!atlas && voyager && reader) setReader({ ...reader, voyager: undefined });
     else if (!atlas && reader?.bennu) setReader({ ...reader, bennu: undefined });
-    else if (!atlas && reader?.split !== undefined) setReader({ ...reader, split: undefined });
+    else if (!atlas && reader?.split !== undefined) setReader({ ...reader, split: undefined, splitFailed: undefined });
     else if (atlas && debut) setAtlas(null);
     else if (atlas && atlas.snapshot() !== 'map') atlas.setExposure('map');
     else if (atlas && history.state?.fromGallery && !reader) history.back();
@@ -440,6 +453,15 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       }
       const answer=reader.flyby.command(message);
       if(answer)return answer;
+    }
+    if (!atlas) {
+      if (gold && /^(?:when (?:were (?:these|the) (?:photos|images|pictures) taken|was (?:this|that|the) (?:image|photo|picture) taken)|when did gold take (?:these|them))[?!.]?$/i.test(message.trim())) return goldDates;
+      const split = goldCommand(message, gold);
+      if (split !== undefined) {
+        if (gold && reader?.splitFailed) return brief;
+        compare(split, true);
+        return goldBrief(split);
+      }
     }
     if (!atlas && flybyRequest(message,!!clipper)) return openFlyby();
     if (requestsRomanViews(message)) {
@@ -546,9 +568,10 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       }
       if (isBennu && sampleRequest(message)) return openBennu(true);
       if (bennuCommand(message, isBennu)) return bennu?.brief() ?? openBennu();
-      const split = clipperCommand(message, clipper, reader?.split !== undefined);
+      const split = clipperCommand(message, clipper, clipper && reader?.split !== undefined);
       if (split !== undefined) {
-        compare(split);
+        if (clipper && reader?.splitFailed) return brief;
+        compare(split, false);
         return clipperBrief(split);
       }
       if (
@@ -704,6 +727,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     browseStories, isDragonfly, openLandingMap,
     debut, selectRoman, beta, openClip, clipControl, clipStatus,
     terraUnavailable,
+    comparisonUnavailable,
     isTerra,
     compareTerra,
     isCuriosity,
@@ -714,6 +738,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     isBennu,
     openBennu,
     clipper,
+    gold,
     compare,
     backToReport,
     openImage,
