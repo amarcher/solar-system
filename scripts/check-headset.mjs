@@ -3456,12 +3456,7 @@ try {
       await glance();
       await panel(id);
     }
-    if (titanLink || process.env.EARTH_LIGHT) return pressController(id, lift, local);
-    await page.evaluate(([id, lift, local]) => aimAt(id, lift, false, .22, local), [id, lift, local]);
-    await page.waitForTimeout(140);
-    await page.evaluate(() => trigger(1));
-    await page.waitForTimeout(110);
-    await page.evaluate(() => trigger(0));
+    return pressController(id, lift, local);
   };
   const shot = async (name) => {
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/headset-' + name + '.jpg', quality: 94 });
@@ -4920,8 +4915,10 @@ try {
       const returned=await readSite();
       assert.deepEqual(returned.grid,held.grid);
       assert.equal(returned.seconds,frozen.seconds);
+      // Resume is already present offshore. Wait for the controller
+      // release and the onshore controls before sampling the next grid.
       await click('Return to bank');
-      await panel('Resume');
+      await page.waitForFunction(() => panels().Resume && !panels()['Return to bank']);
       const bank=await readSite();
       assert.deepEqual(bank.grid,sea.grid);
       assert.equal(bank.seconds,frozen.seconds);
@@ -4977,7 +4974,10 @@ try {
       await click('Land here');
       await page.evaluate(()=>device.quaternion.set(-Math.sin(.17),0,0,Math.cos(.17)));
       await panel('Hover');
-      await page.waitForFunction(()=>panels()['Fly over dunes'] && !panels()['Land here'],null,{timeout:14000});
+      // The terrain integrator caps time at 50 ms per frame. Check for
+      // descent early, then allow the last metres to settle on a slow GPU.
+      await page.waitForFunction(y => eye.cameras[0].matrixWorld.elements[13] < y - .5, hover.pos[1]);
+      await page.waitForFunction(()=>panels()['Fly over dunes'] && !panels()['Land here'],null,{timeout:30000});
       const landed=await readSite();
       console.log('Dunes takeoff, look, hover, restore, land',basePoint.pos,rising.pos,looking.pos,hover.pos,duneRestore.pos,landed.pos);
       assert.deepEqual(landed.grid,hover.grid);
@@ -5046,7 +5046,19 @@ try {
       await click('Put it back');
       await page.waitForFunction(() => Math.abs(eye.parent.scale.x - 40) < 0.001 && !panels()['Put it back']);
     }
-    await click('jupiter');
+    // Orbits keep moving between sessions. Move the controller sideways
+    // if a foreground planet intercepts the ray, and confirm the hover.
+    for (const x of [.22, -.22, .45, -.45]) {
+      const before = await page.evaluate(x => { aimAt('jupiter', 0, false, x); return draws; }, x);
+      await page.waitForFunction(n => draws >= n + 4, before);
+      const labels = await page.evaluate(() => Object.keys(panels()));
+      if (labels.includes('Jupiter')) break;
+      console.log(mode, 'Jupiter ray at', x, labels);
+    }
+    await page.waitForFunction(() => !!panels().Jupiter);
+    const pressed = await page.evaluate(() => { trigger(1); return draws; });
+    await page.waitForFunction(n => draws >= n + 3, pressed);
+    await page.evaluate(() => trigger(0));
     await panel('Fly home');
     await panel('4 : 2 : 1 resonance');
     await page.waitForFunction(() => Math.abs(eye.parent.scale.x - 0.9 / 0.35) < 0.001);
@@ -5274,6 +5286,11 @@ try {
       console.log(mode, 'circular', steady);
       assert.ok(steady.distance < 1e-5 && steady.stretch < 1e-5 && steady.motion > 0.1);
       await click('Align moons');
+      // A long approach can outlast the toolbar. Wait for the actual
+      // alignment, then look down to recall its playback action.
+      await page.waitForFunction(() => scene.getObjectsByProperty('name','Control icon')
+        .some(icon => icon.material.map.name === 'Resume'));
+      await glance();
       await panel('Resume');
       const held = await measure();
       assert.ok(held.motion < 1e-5);
@@ -5392,27 +5409,40 @@ try {
       const camera = map.worldToLocal(eye.getWorldPosition(scene.position.clone())).normalize();
       const positions = map.geometry.attributes.position;
       const point = scene.position.clone();
+      // A fixed room-space fingertip meets the rotating surface on the
+      // next XR frame. Aim at a distinct source on the near hemisphere.
+      const other = point.clone();
+      const previous = map.material.uniforms.chosen.value;
       let best = -1,
         index = -1;
       for (let i = 0; i < positions.count; i++) {
         const direction = point.fromBufferAttribute(positions, i).dot(camera);
-        if (direction > best) {
+        if (direction < .85 || direction <= best || i === previous) continue;
+        let isolated = true;
+        for (let j = 0; j < positions.count; j++) {
+          if (i !== j && point.distanceToSquared(other.fromBufferAttribute(positions, j)) < .01) {
+            isolated = false;
+            break;
+          }
+        }
+        if (isolated) {
           best = direction;
           index = i;
         }
       }
+      if (index < 0) throw Error('No isolated hot spot facing the observer');
       const room = eye.parent.worldToLocal(map.localToWorld(point.fromBufferAttribute(positions, index)));
       device.hands.right.setPin({ anchor: 'index-tip', target: room.toArray() });
-      return index;
+      return { index, previous };
     });
-    await page.waitForFunction(() => Object.keys(panels()).some((t) => t.includes('GW/μm')), undefined, {
+    await page.waitForFunction(previous => scene.getObjectByName('JIRAM 4.8 μm').material.uniforms.chosen.value !== previous && Object.keys(panels()).some((t) => t.includes('GW/μm')), fingerIndex.previous, {
       timeout: 3000,
     });
     const poke = await page.evaluate(
       () => scene.getObjectByName('JIRAM 4.8 μm').material.uniforms.chosen.value,
     );
-    console.log(mode, 'fingertip', fingerIndex, poke);
-    assert.equal(poke, fingerIndex);
+    console.log(mode, 'fingertip', fingerIndex.index, poke);
+    assert.equal(poke, fingerIndex.index);
     await page.evaluate(() => {
       device.hands.right.setPin(null);
       device.primaryInputMode = 'controller';
