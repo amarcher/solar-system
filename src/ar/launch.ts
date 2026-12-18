@@ -129,12 +129,13 @@ function ask(why: string) {
     },
     (reason: unknown) => {
       asking = false;
+      if (finished) return;
       // A refusal is final for automatic attempts. Leave both manual
       // entry buttons available without asking for permission twice.
       if (reason instanceof DOMException && reason.name === 'NotAllowedError') finishLaunch();
       note(`session refused: ${describe(reason)}`);
       // An earlier copy of the app may still be letting go of the headset.
-      if (fromAppShell && retries++ < 3) setTimeout(() => ask('again'), 1500);
+      if (!finished && fromAppShell && retries++ < 3) setTimeout(() => ask('again'), 1500);
     },
   );
 }
@@ -153,7 +154,7 @@ export function startLaunch() {
 }
 
 let standingDown = false;
-/** True once this copy of the app's page has given way to a newer one, and must leave the app open for it. */
+/** True once this copy of the app's page has given way to a newer one, and must never request another session. */
 export const givenWay = () => standingDown;
 
 /**
@@ -169,9 +170,12 @@ function makeWayForNewerCopies() {
     if (event.data === 'closed') { ask('an earlier copy stood down'); return; }
     if (event.data !== 'opened' || standingDown) return;
     standingDown = true;
+    // Disarm both pending retries and grants while session.end() settles.
+    finishLaunch();
     note('a newer copy of the app opened; this one is standing down');
     const blank = () => {
       copies.postMessage('closed');
+      copies.close();
       window.close();
       // A copy the headset will not let close is at least left blank and idle.
       setTimeout(() => window.location.replace('about:blank'), 500);

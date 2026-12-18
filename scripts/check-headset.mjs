@@ -2891,7 +2891,8 @@ try {
     await p.close();
     console.log('Scripted headset guide passed');
   }
-  const page = await browser.newPage({ baseURL: base.href, viewport: { width: 1400, height: 700 } });
+  const headsetContext = await browser.newContext({ baseURL: base.href, viewport: { width: 1400, height: 700 } });
+  const page = await headsetContext.newPage();
   const errors = [];
   page.on('console',m=>{if(m.type()==='error' && /shader|THREE/i.test(m.text()))errors.push(m.text().slice(0,400))});
   page.on('pageerror', (e) => errors.push(e.message));
@@ -3107,8 +3108,54 @@ try {
       await page.unroute(brokenScene);
       await retry.click();
       await page.waitForFunction(()=>window.xr?.isPresenting && window.panels().Leave);
+      // Android opens another page for a link. Exercise real same-origin
+      // BroadcastChannels. The middle page is still waiting for the device
+      // when a third arrives. Neither retiring page may close the shared window.
+      const waiting = await page.context().newPage();
+      waiting.on('pageerror', error=>errors.push(error.message));
+      await waiting.route('**/*', r => {
+        const url = new URL(r.request().url());
+        if (url.origin!==base.origin) return r.abort();
+        return url.pathname==='/api/ar-log' ? r.fulfill({json:{ok:true}}) : r.continue();
+      });
+      await waiting.addInitScript({content: runtime + '\n;(' + install.toString() + ')(false)'});
+      await waiting.addInitScript(()=>{
+        window.shellExits=0;
+        window.close=()=>{window.shellExits++};
+        window.attempts=0;
+        navigator.xr.requestSession=async ()=>{
+          window.attempts++;
+          throw new DOMException('Device still in use','InvalidStateError');
+        };
+      });
+      const retired = [];
+      for (const tab of [page,waiting]) {
+        await tab.exposeFunction('recordRetirement', state=>retired.push(state));
+      }
+      await page.evaluate(()=>addEventListener('pagehide',()=>{
+        window.recordRetirement({ended:!!window.launchEnded,closed:shellExits});
+      },{once:true}));
+      await waiting.addInitScript(()=>addEventListener('pagehide',()=>{
+        const before=attempts;
+        navigator.xr.dispatchEvent(new Event('sessiongranted'));
+        window.recordRetirement({before,after:attempts,closed:shellExits});
+      },{once:true}));
+      await waiting.goto('/ar?launch=app',{waitUntil:'domcontentloaded'});
+      await page.waitForURL('about:blank');
+      await waiting.waitForFunction(()=>window.attempts>0);
+      await page.goto(linkedLaunch,{waitUntil:'domcontentloaded'});
+      await waiting.waitForURL('about:blank');
+      await page.evaluate(()=>{window.waitingForTracking=false;});
+      await page.waitForFunction(()=>window.xr?.isPresenting && panels().Titan);
+      assert.equal(retired.length,2);
+      assert.deepEqual(retired[0],{ended:true,closed:0});
+      assert.equal(retired[1].closed,0);
+      assert.equal(retired[1].before,retired[1].after,'retired page tried to regain the headset');
+      assert.equal(await page.evaluate(()=>starts.length),1);
+      await waiting.close();
+      await leaveWithController();
       assert.deepEqual(errors,[]);
-      console.log('Isolated browser launch, installed handoff, early exit and download recovery passed.');
+      console.log('Isolated browser launch, installed handoff, early exit, download recovery and takeover passed.');
     } catch(e) {
       console.log('Launch failure',await state(),await log(),errors);
       throw e;
