@@ -219,6 +219,10 @@ try {
           if (id === 'mars') assert.ok(assets.has('/terrain/melas.bin'), 'missing canyon data');
         }
         await run(3);
+        // The opening dock can expire mid-click on a slow renderer. Let
+        // it fade, then exercise the same recall and Fly action each time.
+        await page.mouse.move(12, 12);
+        await button('Fly').waitFor({ state: 'hidden' });
         await dock('Fly');
         const { samples } = await run(10);
         const start = samples[0].normal;
