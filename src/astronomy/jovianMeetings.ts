@@ -1,0 +1,80 @@
+import { Vector3 } from 'three';
+import { loadedEngine } from './AstronomyService';
+import { referencePole } from './moonOrbitShape';
+
+export const pairs = {
+  inner: ['io', 'europa'],
+  outer: ['europa', 'ganymede'],
+} as const;
+export type Pair = keyof typeof pairs;
+export const pairNames = { inner: 'Io and Europa', outer: 'Europa and Ganymede' };
+const pole = referencePole('jupiter');
+const hour = 3600000;
+
+// Signed angle of the inner moon relative to the outer one around
+// Jupiter's spin axis. Use the same geometric states as the dated scene.
+export function separation(pair: Pair, time: number) {
+  const A = loadedEngine();
+  const states = A.JupiterMoons(new Date(time));
+  const rotation = A.Rotation_EQJ_ECL();
+  const [inner, outer] = pairs[pair].map((id) => {
+    const v = A.RotateState(rotation, states[id]);
+    return new Vector3(v.x, v.z, -v.y).projectOnPlane(pole);
+  });
+  return Math.atan2(pole.dot(new Vector3().crossVectors(outer, inner)), inner.dot(outer));
+}
+
+export function nextMeeting(pair: Pair, start: number) {
+  // The faster inner moon crosses zero going forward. The wrap at
+  // opposition goes the other way. Exclude the current held millisecond.
+  let lo = Math.floor(start);
+  let prev = separation(pair, lo);
+  for (let i = 0; i < 40; i++) {
+    let hi = lo + 6 * hour;
+    const next = separation(pair, hi);
+    if (prev < 0 && next >= 0) {
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (separation(pair, mid) < 0) lo = mid;
+        else hi = mid;
+      }
+      return hi;
+    }
+    lo = hi;
+    prev = next;
+  }
+}
+
+export function meetingRequest(message: string) {
+  const text = message
+    .toLowerCase()
+    .replace(/[,.?!]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:hey )?stella /, '')
+    .replace(/^(?:can|could|would) (?:you|we) /, '')
+    .replace(/^please /, '');
+  if (/^restore (?:my|the previous) (?:orrery )?time$/.test(text)) return { action: 'restore' } as const;
+  for (const pair of ['inner', 'outer'] as const) {
+    const [a, b] = pairs[pair];
+    const phrase = text.replace(a + ' and ' + b, 'pair').replace(b + ' and ' + a, 'pair');
+    if (phrase === text) continue;
+    if (/^when (?:will|do) pair (?:next )?(?:line up|align)(?: next)?$/.test(phrase))
+      return { action: 'predict', pair } as const;
+    if (
+      /^(?:show(?: me| us)?|watch|play|jump to) (?:the )?next (?:alignment of pair|pair alignment|time pair (?:line up|align))$/.test(
+        phrase,
+      )
+    )
+      return { action: 'watch', pair } as const;
+  }
+}
+
+// Use the uncompressed, three-dimensional Jupiter-centred positions.
+// An alignment is not a zero separation or necessarily closest approach.
+export function meetingDistance(pair: Pair, time: number) {
+  const A = loadedEngine();
+  const states = A.JupiterMoons(new Date(time));
+  const [a, b] = pairs[pair].map((id) => states[id]);
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * A.KM_PER_AU;
+}

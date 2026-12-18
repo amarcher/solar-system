@@ -1,7 +1,8 @@
+import { getMoonsByPlanet } from '../data/moons';
 import { Vector3 } from 'three';
 import type { Moon, Planet, NavigationState } from '../types/celestialBody';
 import type { ViewMode } from '../astronomy/types';
-import { orreryMoonOrbitRadius } from '../astronomy/moonSpacing';
+import { exploreMoonOrbitRadius, orreryMoonOrbitRadius, ringSystem } from '../astronomy/moonSpacing';
 import { moonOrbitReach } from '../astronomy/moonOrbitShape';
 import { moonVisualRadius } from '../utils/moonFraming';
 import { planetDisplayExtent } from '../utils/planetExtent';
@@ -24,7 +25,7 @@ export function localSystemExtent(planet: Planet, moons: readonly Moon[], mode: 
   let extent = Math.max(planetDisplayExtent(planet), planet.visualRadius * 1.8);
   for (const moon of moons) {
     const radius = moonVisualRadius(moon.diameter, moon.id, mode) * (moon.shape === 'irregular' ? 2.6 : 1);
-    const orbit = mode === 'orrery' ? orreryMoonOrbitRadius(moon) : moon.orbitRadius;
+    const orbit = mode === 'orrery' ? orreryMoonOrbitRadius(moon) : exploreMoonOrbitRadius(moon);
     extent = Math.max(extent, orbit + moonOrbitReach(moon) + radius);
   }
   return extent;
@@ -103,4 +104,53 @@ export function advanceFocusSpace(space: FocusSpace, focusId: string | null, tar
   if (center) { space.focusId = focusId; space.focusRaw.copy(center); }
   const fadeCenter = space.focusId ? space.raw.get(space.focusId) : null;
   if (fadeCenter) applyFocusSpace(space, fadeCenter, space.focusPosition);
+}
+
+// Fit the system's bounding sphere inside a 50° field with some breathing
+// room. Distances, unlike local orbit radii, can adapt to the viewport.
+export function ringOverviewDistance(planet: Planet, aspect: number, mode: ViewMode) {
+  if (!ringSystem(planet.id)) return 0;
+  const extent = localSystemExtent(planet, getMoonsByPlanet(planet.id), mode);
+  return fitExtent(extent, aspect);
+}
+
+function fitExtent(extent: number, aspect: number) {
+  const halfAngle = Math.atan(Math.tan((25 * Math.PI) / 180) * Math.min(1, aspect));
+  return (1.04 * extent) / Math.sin(halfAngle);
+}
+
+// Start above the ring plane, from its sunward side. This changes only
+// the initial camera, keeping the pole, paths and ephemerides untouched.
+export function planetChartDirection(pole: Vector3, toSun: Vector3, portrait: boolean) {
+  const axis = pole.clone().normalize();
+  const toward = toSun.clone().normalize();
+  if (axis.dot(toward) < 0) axis.negate();
+  const tangent = toward.addScaledVector(axis, -toward.dot(axis));
+  if (tangent.lengthSq() < 1e-6) tangent.crossVectors(axis, new Vector3(0, 0, 1));
+  if (tangent.lengthSq() < 1e-6) tangent.crossVectors(axis, new Vector3(1, 0, 0));
+  tangent.normalize();
+  // A small rake keeps some terminator visible. Pick the side that
+  // avoids the camera's vertical singularity.
+  const other = tangent.clone();
+  const elevation = ((portrait ? 46 : 32) * Math.PI) / 180;
+  const eye = (v: Vector3, angle: number) =>
+    v
+      .applyAxisAngle(axis, angle)
+      .multiplyScalar(Math.cos(elevation))
+      .addScaledVector(axis, Math.sin(elevation));
+  const a = eye(tangent, 0.65),
+    b = eye(other, -0.65);
+  return Math.abs(a.y) < Math.abs(b.y) ? a : b;
+}
+
+// Reserve vertical space for the dock. The outer irregular moons of
+// Jupiter remain reachable by pulling back beyond the Galilean system.
+export function planetChartDistance(planet: Planet, width: number, height: number, mode: ViewMode) {
+  const aspect = Math.min(0.78, Math.max(1, width - 24) / height);
+  if (planet.id !== 'jupiter') return ringOverviewDistance(planet, aspect, mode);
+  const major = getMoonsByPlanet(planet.id).filter((m) =>
+    ['io', 'europa', 'ganymede', 'callisto'].includes(m.id),
+  );
+  const extent = localSystemExtent(planet, major, mode);
+  return fitExtent(extent, aspect);
 }

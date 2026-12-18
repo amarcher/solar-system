@@ -1,0 +1,73 @@
+import { pullBack, travel, type Place } from './model';
+import { expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { diskContact, shadowCenter, shadowReport } from './ioTransit';
+import { guideRequest } from '../../voice/guideRequests';
+
+it('distinguishes a transit from a far-side occultation at the same bearing', () => {
+  const parent = new Vector3(0, 0, -10);
+  const contact = (x: number, z = -5) => diskContact(new Vector3(x, 0, z), parent, 0.25, 2);
+  expect(contact(0)).toContain('fully projected');
+  expect(contact(0, -15)).toContain('behind');
+  expect(contact(1)).toContain('limb');
+  expect(contact(-1)).toContain('limb');
+  expect(contact(2)).toContain('separate');
+});
+
+it('only stages an illustrative transit on explicit request', () => {
+  expect(guideRequest('Show me Io crossing Jupiter from Europa.', false)).toBe('io-transit');
+  expect(guideRequest('Replay the Io transit', true)).toBe('io-transit');
+  expect(guideRequest('When is the next Io transit?', true)).toBeUndefined();
+  expect(guideRequest('Show me the Io transit tonight', true)).toBeUndefined();
+  expect(guideRequest('Do not replay the Io transit', true)).toBeUndefined();
+});
+
+it('keeps a single passage across the pullback and local changes of focus', () => {
+  const surface: Place = {
+    planet: 'jupiter',
+    moon: 'europa',
+    level: 'surface',
+    feature: 'io-transit',
+    ioPass: 4,
+  };
+  const overview = pullBack(surface);
+  expect(overview).toEqual({ ...surface, level: 'orbit' });
+  const io = travel(overview, { kind: 'moon', id: 'io', name: 'Io' });
+  expect(io).toEqual({ level: 'orbit', moon: 'io', planet: 'jupiter', ioPass: 4 });
+  expect(pullBack(io).ioPass).toBe(4);
+  expect(pullBack(pullBack(io)).ioPass).toBeUndefined();
+  expect(travel(io, { kind: 'moon', id: 'titan', name: 'Titan' }).ioPass).toBeUndefined();
+});
+
+it('limits changes of transit viewpoint to a live passage', () => {
+  expect(guideRequest('Can we see this from above?', true, 'jupiter', true)).toBe('transit-above');
+  expect(guideRequest('Back to the ice', true, undefined, true)).toBe('transit-ice');
+  expect(guideRequest('Show this from above', true)).toBeUndefined();
+  expect(guideRequest('Never take us back to Europa', true, undefined, true)).toBeUndefined();
+});
+
+it('traces the shadow from the Sun independently of the observer', () => {
+  const center = new Vector3(7, -3, 2);
+  const sun = new Vector3(0, 0, 1);
+  const hit = new Vector3();
+  const trace = (x: number, z: number) => shadowCenter(new Vector3(x, 0, z).add(center), center, sun, 5, hit);
+  expect(trace(3, 10)).toBe(true);
+  expect(hit.toArray()).toEqual([10, -3, 6]);
+  expect(shadowReport(hit, center, new Vector3(7, -3, 20))).toContain('observer-facing');
+  expect(shadowReport(hit, center, new Vector3(7, -3, -20))).toContain('far hemisphere');
+  expect(trace(5, 10)).toBe(false);
+  expect(trace(6, 10)).toBe(false);
+  expect(trace(0, -10)).toBe(false);
+  expect(shadowReport(null, center, center)).toContain('misses');
+});
+
+it('separates a solar eclipse on Europa from the transit and Tycho replay', () => {
+  expect(guideRequest('Show me Io covering the Sun from Europa', false)).toBe('europa-eclipse');
+  expect(guideRequest('Watch a solar eclipse on Europa', false)).toBe('europa-eclipse');
+  expect(guideRequest('Replay the Europa eclipse', true)).toBe('europa-eclipse');
+  expect(guideRequest('Show me the eclipse from above', true, 'jupiter', true)).toBe('transit-above');
+  expect(guideRequest('Back to the ice', true, undefined, true)).toBe('transit-ice');
+  expect(guideRequest('Show me the eclipse from Tycho', true)).toBe('eclipse');
+  expect(guideRequest('When is the next eclipse on Europa?', true)).toBeUndefined();
+  expect(guideRequest('Do not replay the Europa eclipse', true)).toBeUndefined();
+});

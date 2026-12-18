@@ -2,9 +2,10 @@ import { createContext, useContext } from 'react';
 import type { ObserverLocation, ViewMode } from './types';
 
 export interface AstronomyContextValue {
+  moonFrame?: React.RefObject<import('../features/moonLab/scene').MoonFrame | null>;
   // ── View mode ──
   mode: ViewMode;
-  setMode: (mode: ViewMode) => void;
+  setMode: (mode: ViewMode, clock?: 'carry' | { tonight: Date; dark: boolean }) => void;
 
   // ── Simulation time ──
   /** Display-ready time (updated ~1Hz for UI). Use timeRef for per-frame reads. */
@@ -14,11 +15,15 @@ export interface AstronomyContextValue {
   /** Changes only for an explicit date/Now request, not playback ticks. */
   dateRevision: number;
   rate: number;
+  /** Capture the user's clock, including the first-visit Sky behavior, for a temporary replay. */
+  saveClock: () => () => void;
   setDate: (d: Date) => void;
   setRate: (r: number) => void;
 
   // ── Observer ──
   observer: ObserverLocation;
+  visitingSite: boolean;
+  setSite: (loc: ObserverLocation | null) => void;
   setObserver: (loc: ObserverLocation) => void;
 
   // ── Engine state ──

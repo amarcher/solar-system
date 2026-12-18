@@ -8,52 +8,6 @@
   pointer-events: none;
 }
 
-.moon-detail__header {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 210;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  pointer-events: none;
-}
-
-.moon-detail__header > * {
-  pointer-events: auto;
-}
-
-.moon-detail__back {
-  appearance: none;
-  -webkit-appearance: none;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  padding: 6px 14px 6px 10px;
-  color: rgba(255, 255, 255, 0.7);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: background 0.15s, color 0.15s;
-}
-
-.moon-detail__back:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-}
-
-.moon-detail__back:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 2px;
-}
-
 /* ---- Layout ---- */
 
 .moon-detail__layout {

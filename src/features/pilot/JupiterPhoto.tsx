@@ -1,0 +1,174 @@
+import type { IoPhoto } from './ioPhotos';
+import { useEffect, useRef, useState } from 'react';
+import { jupiterCloudMap } from '../../data/textureManifest';
+import { icons } from './icons';
+import { redSpot as spot, type JupiterPhotoView } from './opal';
+import './JupiterPhoto.css';
+
+type Point = { x: number; y: number };
+const home = { x: 0.5, y: 0.5, z: 1 };
+function gesture(points: Map<number, Point>) {
+  const [a, b] = points.values();
+  return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) } : { ...a, d: 0 };
+}
+export function JupiterPhoto({
+  view,
+  choose,
+  close,
+  report,
+  voice,
+  talking,
+  plate,
+}: {
+  view: JupiterPhotoView;
+  choose: (view: JupiterPhotoView) => void;
+  close: () => void;
+  report: (status: 'ready' | 'failed') => void;
+  voice?: () => void;
+  talking: boolean;
+  plate?: IoPhoto;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const points = useRef(new Map<number, Point>());
+  const [size, resize] = useState({ w: innerWidth, h: innerHeight });
+  const [detail, setDetail] = useState(home);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    el.focus();
+    const observer = new ResizeObserver(() => resize({ w: el.clientWidth, h: el.clientHeight }));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      el.close();
+    };
+  }, []);
+  const aspect = plate?.aspect ?? 2;
+  // Reserve room for controls outside the scientific figure when fitted.
+  const width = plate ? Math.min(size.w, Math.max(1, size.h - 144) * aspect) : Math.min(size.w, size.h * aspect);
+  const pose =
+    view === 'full'
+      ? home
+      : view === 'spot'
+        ? plate
+          ? { ...plate.focus, z: Math.max(plate.focus.zoom, Math.min(6, size.w / width * 2)) }
+          : { ...spot, z: Math.min(10, (Math.min(size.w, size.h) * 8) / width) }
+        : detail;
+  const bound = (x: number, span: number) => {
+    const edge = Math.min(0.5, span / 2);
+    return Math.max(edge, Math.min(1 - edge, x));
+  };
+  const x = bound(pose.x, size.w / (width * pose.z)),
+    y = bound(pose.y, (size.h * aspect) / (width * pose.z));
+  function move(a: Point, b: Point, k: number) {
+    const z = Math.max(1, Math.min(12, pose.z * k));
+    if (z === 1) return choose('full');
+    const dx = ((a.x - size.w / 2) / pose.z - (b.x - size.w / 2) / z) / width;
+    const dy = (((a.y - size.h / 2) / pose.z - (b.y - size.h / 2) / z) * aspect) / width;
+    setDetail({ x: bound(x + dx, size.w / (width * z)), y: bound(y + dy, (size.h * aspect) / (width * z)), z });
+    choose('detail');
+  }
+  const control = (name: string, icon: keyof typeof icons, press: () => void) => (
+    <button type="button" aria-label={name} title={name} onClick={press}>
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        fill="none"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={icons[icon]} />
+      </svg>
+    </button>
+  );
+  const center = { x: size.w / 2, y: size.h / 2 };
+  return (
+    <dialog
+      className="jupiter-photo"
+      ref={dialog}
+      aria-label={plate?.label ?? 'Jupiter · Hubble'}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === '+' || e.key === '=') move(center, center, 1.5);
+        if (e.key === '-') move(center, center, 1 / 1.5);
+        if (e.key === 'Home') choose('full');
+        if (e.key.startsWith('Arrow')) {
+          e.preventDefault();
+          move(
+            center,
+            {
+              x: center.x + (Number(e.key === 'ArrowLeft') - Number(e.key === 'ArrowRight')) * 80,
+              y: center.y + (Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown')) * 80,
+            },
+            1,
+          );
+        }
+      }}
+    >
+      <div
+        className="jupiter-photo__stage"
+        onWheel={(e) => move(e.nativeEvent, e.nativeEvent, Math.exp(-0.002 * e.deltaY))}
+        onDoubleClick={(e) => (pose.z > 1 ? choose('full') : move(e.nativeEvent, e.nativeEvent, 3))}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          points.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }}
+        onPointerMove={(e) => {
+          const list = points.current;
+          if (!list.has(e.pointerId)) return;
+          const a = gesture(list);
+          list.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          const b = gesture(list);
+          move(a, b, a.d ? b.d / a.d : 1);
+        }}
+        onLostPointerCapture={(e) => points.current.delete(e.pointerId)}
+      >
+        {failed ? (
+          <span role="alert">{plate ? 'Spacecraft image unavailable' : 'Jupiter map unavailable'}</span>
+        ) : (
+          <img
+            draggable={false}
+            alt={plate?.description ?? 'Hubble’s global map of Jupiter, June 2019'}
+            src={plate?.src ?? jupiterCloudMap.variants[0].path}
+            onLoad={() => report('ready')}
+            onError={() => {
+              setFailed(true);
+              report('failed');
+            }}
+            style={{
+              width: width * pose.z,
+              left: center.x - x * width * pose.z,
+              top: center.y - (y * width * pose.z) / aspect,
+            }}
+          />
+        )}
+      </div>
+      <header>
+        {control('Return to scene', 'back', close)}
+        <strong>{plate?.label ?? 'Hubble · 2019'}</strong>
+        {!failed &&
+          (view === 'full'
+            ? control(plate ? 'Zoom in' : 'Great Red Spot', 'lens', () => choose('spot'))
+            : control(plate ? 'Full image' : 'Whole map', 'up', () => choose('full')))}
+        {voice && control(talking ? 'End conversation' : 'Talk to Stella', 'voice', voice)}
+      </header>
+      <a
+        href={plate?.source ?? jupiterCloudMap.provenance.sourceUrl}
+        target="_blank"
+        rel="noreferrer"
+        title={plate?.credit ?? jupiterCloudMap.provenance.credit}
+      >
+        {plate?.credit ?? 'NASA / ESA · OPAL'} ↗
+      </a>
+    </dialog>
+  );
+}

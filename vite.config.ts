@@ -1,7 +1,11 @@
+import {GET as astronomyNews} from './api/astronomy-news'
+import type {IncomingMessage,ServerResponse} from 'node:http'
 import { defineConfig } from 'vite'
 import { type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import basicSsl from '@vitejs/plugin-basic-ssl'
+import { cp, copyFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { execSync } from 'node:child_process'
 
 // Build-time identifier so we can verify which commit a deployed bundle
@@ -31,13 +35,51 @@ function arPage(): Plugin {
   }
 }
 
+// Controller input waits for the layout JSON before it can dispatch a
+// trigger press. Keep the registry, models and license on the app origin.
+// Copy at build time so only the connected controller's assets are fetched.
+function xrProfiles(): Plugin {
+  const source = 'node_modules/@webxr-input-profiles/assets'
+  return {
+    name: 'xr-input-profiles',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url?.startsWith('/xr-input/')) {
+          const file = req.url.slice('/xr-input/'.length).split('?')[0]
+          if (file === 'LICENSE.md') req.url = '/' + source + '/LICENSE.md'
+          else if (/^(?:profilesList\.json|[\w-]+\/(?:profile\.json|(?:left|right|none)\.glb))$/.test(file))
+            req.url = '/' + source + '/dist/profiles/' + file
+        }
+        next()
+      })
+    },
+    async writeBundle({ dir }) {
+      if (!dir) throw new Error('Missing output directory for WebXR profiles')
+      const dest = resolve(dir, 'xr-input')
+      await cp(resolve(source, 'dist/profiles'), dest, { recursive: true })
+      await copyFile(resolve(source, 'LICENSE.md'), resolve(dest, 'LICENSE.md'))
+    },
+  }
+}
+
+function newsApi():Plugin {
+  const serve=async (req:IncomingMessage,res:ServerResponse,next:()=>void)=>{
+    if(req.url!=='/api/astronomy-news')return next();
+    const r=await astronomyNews();
+    res.writeHead(r.status,Object.fromEntries(r.headers.entries()));
+    res.end(await r.text());
+  };
+  return {name:'astronomy-news',configureServer(server){server.middlewares.use(serve)},configurePreviewServer(server){server.middlewares.use(serve)}};
+}
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   // `npm run dev:headset` serves over HTTPS on the local network. A headset
   // only allows mixed reality on a secure page, so plain http://<this-mac> will
   // not do; the certificate is self-signed and the headset asks once to accept it.
-  plugins: [react(), arPage(), ...(mode === 'headset' ? [basicSsl()] : [])],
-  build: { rollupOptions: { input: { main: 'index.html', ar: 'ar.html' } } },
+  plugins: [react(), arPage(), xrProfiles(), newsApi(), ...(mode === 'headset' ? [basicSsl()] : [])],
+  // The early XR launcher loads ArApp dynamically. Keep the main entry's
+  // root mount and analytics out of the resulting shared dependencies.
+  build: { rollupOptions: { preserveEntrySignatures: 'strict', input: { main: 'index.html', ar: 'ar.html' } } },
   define: {
     __BUILD_SHA__: JSON.stringify(resolveBuildSha()),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),

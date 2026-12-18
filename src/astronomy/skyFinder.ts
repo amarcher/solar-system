@@ -26,6 +26,7 @@ const SKY_COLORS: Record<string, string> = {
   mars: '#ff6644', jupiter: '#ffcc88', saturn: '#ffddaa',
   uranus: '#88ddff', neptune: '#4466ff', pluto: '#ccbbaa',
   ceres: '#999999',
+  io: '#ffe3a0', europa: '#f3e9d2', ganymede: '#e1c8ab', callisto: '#b6a68e',
 };
 
 export function skyBodyColor(id: string): string {
@@ -73,4 +74,10 @@ export function shortestTurn(from: number, to: number): number {
   if (turn > Math.PI) return turn - 2 * Math.PI;
   if (turn < -Math.PI) return turn + 2 * Math.PI;
   return turn;
+}
+
+/** CameraControls orbits a point in front of the viewer. North looks down −Z. */
+export function skyCameraAngles({ azimuth, altitude }: SkyLook, current: number) {
+  const rad = Math.PI / 180;
+  return [current + shortestTurn(current, -azimuth * rad), (90 + altitude) * rad] as const;
 }

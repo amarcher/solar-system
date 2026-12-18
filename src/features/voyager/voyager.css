@@ -1,0 +1,33 @@
+.voyager time {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font:
+    500 clamp(20px, 3vw, 32px) 'Space Grotesk',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: #ffdaa1;
+  text-shadow: 0 1px 6px #000;
+}
+.voyager aside {
+  max-height: calc(100dvh - 140px);
+  overflow-y: auto;
+}
+.voyager .bennu__stage {
+  outline: none;
+}
+@media (max-aspect-ratio: 9/10) {
+  .voyager time {
+    bottom: 48%;
+    left: auto;
+    right: 6%;
+    transform: none;
+    font-size: 17px;
+  }
+}
+.voyager time[data-reply='true'] {
+  color: #83deff;
+}

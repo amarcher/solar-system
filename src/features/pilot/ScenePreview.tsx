@@ -1,0 +1,23 @@
+import './ScenePreview.css';
+
+export function ScenePreview({ id, playing }: { id: string; playing?: string }) {
+  return (
+    <>
+      <img src={'/scenes/' + id + '.webp'} alt="" width="720" height="450" />
+      {playing === id && (
+        <video
+          src={'/scenes/' + id + '.mp4'}
+          className="scene-preview"
+          muted
+          playsInline
+          autoPlay
+          disablePictureInPicture
+          aria-hidden="true"
+          onPlaying={(e) => {
+            e.currentTarget.dataset.ready = 'true';
+          }}
+        />
+      )}
+    </>
+  );
+}

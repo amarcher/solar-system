@@ -1,0 +1,321 @@
+import { formatObserver } from '../../astronomy/earthSite';
+import type { ObserverLocation } from '../../astronomy/types';
+import { rockyWorld } from './rockyWorld';
+import { cloudWorld } from './cloudWorld';
+import { SceneShortcuts } from '../../components/ui/SceneShortcuts';
+import { NewsIcon } from './NewsIcon';
+import { ScenePreview } from './ScenePreview';
+import { useScenePreview, type GalleryChoice } from './useScenePreview';
+import { useState, type RefObject } from 'react';
+import type { Expedition } from './expedition';
+import './WorldScenes.css';
+
+import { flightTitles, nearby, titles, type Shortcut } from './worldShortcuts';
+export function WorldScenes({
+  world,
+  dialog, choice,
+  facts,
+  news,
+  open,
+  site, tap, clearSite, localSky, tonight,
+  returnToObserver,
+  terrain,
+  clouds,
+  earthView,
+  phases,
+  terra,
+  curiosity, perseverance,
+  dragonfly,
+  survey,
+  jupiterMap,
+  compare,
+  companion,
+}: {
+  choice: RefObject<GalleryChoice | null>;
+  dialog: RefObject<HTMLDialogElement | null>;
+  facts: () => void;
+  news: (topic: string) => void;
+  world: { id: string; name: string };
+  open: (id: Expedition | 'orbit') => void;
+  site: ObserverLocation | null;
+  tap: {x: number; y: number} | null;
+  clearSite: () => void;
+  localSky: () => void;
+  tonight: () => string | undefined;
+  returnToObserver?: () => void;
+  terrain: () => void;
+  clouds: () => void;
+  earthView: (side: 'day' | 'night') => void;
+  phases: () => void;
+  terra: () => void;
+  curiosity: () => void;
+  perseverance: () => void;
+  dragonfly: () => void;
+  survey: () => void;
+  jupiterMap?: () => void;
+  compare?: () => void;
+  companion?: () => void;
+}) {
+  const [skyNotice, setSkyNotice] = useState('');
+  const preview = useScenePreview(dialog, choice);
+  const choices = nearby[world.id] ?? [];
+  const flightInGallery = choices.some(id => id in flightTitles);
+  const hasChoices = choices.length > 0 || !!compare || !!returnToObserver;
+  function choose(action: () => void) {
+    dialog.current?.close();
+    action();
+  }
+  function launch(id: Shortcut) {
+    switch (id) {
+      case 'mercury-flight':
+      case 'venus-flight': return choose(terrain);
+      case 'uranus-flight':
+      case 'neptune-flight': return choose(clouds);
+      case 'earth-night': return choose(() => earthView('night'));
+      case 'earth-day': return choose(() => earthView('day'));
+      case 'survey': return choose(survey);
+      case 'terra': return choose(terra);
+      case 'perseverance': return choose(perseverance);
+      case 'curiosity': return choose(curiosity);
+      case 'phases': return choose(phases);
+      default: return choose(() => open(id));
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="app__toolbar-btn world-start"
+        data-previews={choices.slice(0,3).join(' ') || undefined}
+        title={choices.length ? undefined : (hasChoices ? 'Explore scenes at ' : 'Orbit ') + world.name}
+        aria-label={(hasChoices ? 'Explore scenes at ' : 'Orbit ') + world.name}
+        aria-haspopup={hasChoices ? 'dialog' : undefined}
+        onClick={() => (hasChoices ? dialog.current?.showModal() : open('orbit'))}
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9.5" />
+          <path d="m16 7-2 7-6 3 2-7z" fill="#ffd28a" stroke="#ffd28a" />
+        </svg>
+      </button>
+      <SceneShortcuts choices={choices.slice(0,3).map(id => ({id, title: titles[id]}))} launch={launch} />
+      <dialog
+        onClose={() => { preview.stop(); clearSite(); setSkyNotice(''); }}
+        ref={dialog}
+        className="world-scenes"
+        data-pin-south={tap && tap.y > window.innerHeight/2 ? '' : undefined}
+        data-pin-east={tap && tap.x > window.innerWidth/2 ? '' : undefined}
+        aria-label={world.name + ' scenes'}
+        {...preview.navigation}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) dialog.current?.close();
+        }}
+      >
+        <div>
+          <header>
+            <button
+              type="button"
+              className="world-scenes__facts"
+              aria-label={'About ' + world.name}
+              onClick={() => choose(facts)}
+            >
+              {world.name}
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v6m0-11v2" />
+              </svg>
+            </button>
+            {!flightInGallery && rockyWorld(world.id) && (
+              <button type="button" className="world-scenes__sky" onClick={() => choose(terrain)}
+                aria-label={world.id === 'mars' ? 'Fly through Valles Marineris on Mars' : 'Fly over ' + world.name}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="M2 19 9 5l4 8 3-5 6 11zM6 11l3 2 3-2"/>
+                </svg>
+                {world.id === 'mars' ? 'Valles Marineris' : 'Terrain'}
+              </button>
+            )}
+            {!flightInGallery && cloudWorld(world.id) && (
+              <button type="button" className="world-scenes__sky" onClick={() => choose(clouds)}
+                aria-label={'Fly through ' + world.name + '’s clouds'}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="M9 17H6a4 4 0 0 1-.2-8 6 6 0 0 1 11.7-1A4.5 4.5 0 0 1 18 17h-3M8 13l4-4 4 4m-4-4v12"/>
+                </svg>
+                Clouds
+              </button>
+            )}
+            {world.id === 'earth' && (
+              <button type="button" className="world-scenes__sky" aria-label={site ? 'Sky here' : 'Local sky'} onClick={() => choose(localSky)}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="m12 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM2 21q10-4 20 0" />
+                </svg>
+                {site ? <span>Sky here<small className="world-scenes__coords">{formatObserver(site)}</small></span> : 'Local sky'}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={'NASA news about ' + world.name}
+              title={'NASA news about ' + world.name}
+              onClick={() => choose(() => news(world.name.replace(/^The /, '')))}
+            >
+              <NewsIcon />
+            </button>
+            {returnToObserver && (
+              <button type="button" className="world-scenes__return" aria-label="Return to my sky" title="Return to my sky"
+                onClick={() => choose(returnToObserver)}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffdc96"
+                  strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M8 3 3 8l5 5M3 8h9q9 0 9 8M2 21q10-5 20 0"/>
+                  <path d="m13 11 1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="currentColor" stroke="none"/>
+                </svg>
+              </button>
+            )}
+            <button aria-label="Close scenes" type="button" onClick={() => dialog.current?.close()}>
+              ×
+            </button>
+          </header>
+          {choices.length > 0 && (
+            <div className="world-scenes__gallery">
+              {choices.map((id) => (
+                <button
+                  type="button"
+                  key={id}
+                  data-scene-title={titles[id]}
+                  data-scene-id={id}
+                  {...(id === 'curiosity' || id === 'perseverance' || id === 'terra' ? {} : preview.events(id))}
+                  className="world-scenes__shot"
+                  onClick={() => launch(id)}
+                >
+                  {id==='terra'?<img src="/scenes/terra/preview.jpg" alt=""/>:<ScenePreview id={id} playing={preview.playing} />}
+                  <span>{titles[id]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {skyNotice && <small role="status">{skyNotice}</small>}
+          <div className="world-scenes__links">
+            {world.id === 'earth' && (
+              <button className="world-scenes__action" type="button" aria-label="Show tonight’s sky"
+                title="Show tonight’s sky" onClick={() => setSkyNotice(tonight() ?? '')}>
+                <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+                  <path d="M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12Z" />
+                  <path d="m16 2 1.3 3.7L21 7l-3.7 1.3L16 12l-1.3-3.7L11 7l3.7-1.3Z" />
+                </svg>
+                Tonight
+              </button>
+            )}
+            <button
+              className="world-scenes__action"
+              type="button"
+              aria-label="Explore orbit & sky"
+              onClick={() => choose(() => open('orbit'))}
+            >
+              <svg
+                width="25"
+                height="25"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="5" />
+                <ellipse cx="12" cy="12" rx="11" ry="3.5" transform="rotate(-34 12 12)" />
+              </svg>
+              <span>Orbit &amp; sky</span>
+            </button>
+            {jupiterMap && (
+              <button type="button" className="world-scenes__action" aria-label="Hubble map of Jupiter"
+                onClick={() => choose(jupiterMap)}>
+                <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+                  <path d="M2 5h20v14H2zM2 10q5-2 10 0t10 0M2 14h3m6 0h11" />
+                  <ellipse cx="8" cy="14" rx="3" ry="2" />
+                </svg>
+                Hubble map
+              </button>
+            )}
+            {(world.id === 'titan' || world.id === 'saturn') && (
+              <button
+                type="button"
+                className="world-scenes__action"
+                aria-label="Dragonfly landing map"
+                onClick={() => choose(dragonfly)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15" />
+                </svg>
+                Dragonfly map
+              </button>
+            )}
+            {companion && (
+              <button
+                type="button"
+                className="world-scenes__action"
+                aria-label="Earth’s companion"
+                onClick={() => choose(companion)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <circle cx="10" cy="13" r="7" />
+                  <circle cx="19" cy="5" r="2.5" />
+                </svg>
+                Companion
+              </button>
+            )}
+            {compare && (
+              <button
+                className="world-scenes__action"
+                type="button"
+                aria-label="Compare sunlight"
+                onClick={() => choose(compare)}
+              >
+                <svg
+                  width="25"
+                  height="25"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="5" />
+                  <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
+                </svg>
+                Sunlight
+              </button>
+            )}
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}

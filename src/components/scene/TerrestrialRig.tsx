@@ -1,28 +1,38 @@
-import { useCallback, useRef, useEffect } from 'react';
+import { useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CameraControls } from '@react-three/drei';
-import type CameraControlsImpl from 'camera-controls';
+import { CameraControls, CameraControlsImpl } from '@react-three/drei';
+
+import type { LensRequest } from '../../features/pilot/optics';
+import { isDiscPlanet, planetDisc, discRadius, isSatellite, skyDirection } from '../../astronomy/telescope';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
-import { lookAtBody, openingLook, shortestTurn, type SkyBody, type SkyLook } from '../../astronomy/skyFinder';
+import {
+  lookAtBody,
+  openingLook,
+  skyCameraAngles,
+  type SkyBody,
+  type SkyLook,
+} from '../../astronomy/skyFinder';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-
-const DEG2RAD = Math.PI / 180;
 
 /** Bodies the opening view may face; see openingLook. */
 const OPENING_BODIES = ['venus', 'jupiter', 'mars', 'saturn', 'moon', 'mercury'];
 
 /** A request to turn the view toward a point in the sky. `key` changes per request. */
-export interface SkyLookRequest extends SkyLook {
-  key: number;
-}
+export type SkyLookRequest =
+  | (SkyLook & { id?: string; shadow?: boolean; rise?: boolean; horizon?: boolean; immediate?: boolean; key: number })
+  | { lens: LensRequest; key: number };
+
+const skyLenses = { wide: 1, natural: 2, telephoto: 10, telescope: 96 };
 
 interface TerrestrialRigProps {
+  selected?: string | null;
+  satelliteZoom: React.RefObject<number>;
   /** When true, camera follows device orientation instead of manual drag */
   deviceOrientation?: boolean;
   /** Ref to compass heading in degrees (0=N). Read per-frame. */
   headingRef?: React.RefObject<number | null>;
-  /** Ref to phone pitch (beta) in degrees (0=flat, 90=upright). Read per-frame. */
+  /** Ref to camera altitude in degrees. Read per-frame. */
   pitchRef?: React.RefObject<number | null>;
   /** Turn toward this point (the finder's "show me Saturn"). */
   look?: SkyLookRequest | null;
@@ -32,21 +42,53 @@ interface TerrestrialRigProps {
  * Camera fixed at the origin (observer on Earth), looking up/around
  * in altitude-azimuth style. Supports device orientation for mobile.
  */
-export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }: TerrestrialRigProps) {
+export function TerrestrialRig({
+  selected,
+  satelliteZoom,
+  deviceOrientation,
+  headingRef,
+  pitchRef,
+  look,
+}: TerrestrialRigProps) {
   const controlsRef = useRef<CameraControlsImpl>(null);
   const { engineReady, observer, timeRef } = useAstronomy();
   const reducedMotion = useReducedMotion();
   // Once the user has steered (drag or finder), the opening view stops re-aiming.
   const steered = useRef(false);
   const opened = useRef(false);
+  const aim = useRef<(SkyLook & { id?: string }) | null>(null);
+  const lastZoom = useRef(1);
+
+  // This camera is shared with the Orrery and Moon lab. Never leak Sky's
+  // narrow field into the next flight, including an interrupted zoom.
+  useLayoutEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const { camera } = controls;
+    const initial = camera.zoom;
+    const near = camera.near;
+    // Keep enough depth precision for rings to pass behind a distant globe.
+    camera.near = 0.5;
+    camera.updateProjectionMatrix();
+    const { ZOOM, TOUCH_ZOOM, NONE } = CameraControlsImpl.ACTION;
+    controls.mouseButtons.wheel = ZOOM;
+    controls.mouseButtons.right = NONE;
+    controls.mouseButtons.middle = NONE;
+    controls.touches.two = TOUCH_ZOOM;
+    controls.touches.three = NONE;
+    return () => {
+      camera.near = near;
+      camera.zoom = initial;
+      camera.updateProjectionMatrix();
+    };
+  }, []);
 
   // The camera orbits a target 0.01 away, looking through it: a look
   // direction of (azimuth, altitude) is orbit angles (-azimuth, 90° + altitude).
   const turnTo = useCallback((target: SkyLook, animate: boolean) => {
     const controls = controlsRef.current;
     if (!controls) return;
-    const azimuth = controls.azimuthAngle + shortestTurn(controls.azimuthAngle, -target.azimuth * DEG2RAD);
-    controls.rotateTo(azimuth, Math.PI / 2 + target.altitude * DEG2RAD, animate);
+    controls.rotateTo(...skyCameraAngles(target, controls.azimuthAngle), animate);
   }, []);
 
   useEffect(() => {
@@ -59,9 +101,19 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
     controls.setLookAt(0, 0, 0, 0, 0.01, 0, false);
     controls.smoothTime = 0.25;
 
-    const onSteer = () => { steered.current = true; };
+    const onSteer = () => {
+      steered.current = true;
+    };
+    const onControl = () => {
+      const { ROTATE, TOUCH_ROTATE } = CameraControlsImpl.ACTION;
+      if (controls.currentAction & (ROTATE | TOUCH_ROTATE)) aim.current = null;
+    };
     controls.addEventListener('controlstart', onSteer);
-    return () => controls.removeEventListener('controlstart', onSteer);
+    controls.addEventListener('control', onControl);
+    return () => {
+      controls.removeEventListener('controlstart', onSteer);
+      controls.removeEventListener('control', onControl);
+    };
   }, []);
 
   // Open facing the planets rather than the (usually empty) zenith. Re-aim
@@ -73,7 +125,9 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
     for (const id of OPENING_BODIES) {
       try {
         bodies.push({ id, name: id, ...AstronomyService.getHorizontalPosition(id, date, observer) });
-      } catch { /* skip a body the engine cannot place */ }
+      } catch {
+        /* skip a body the engine cannot place */
+      }
     }
     turnTo(openingLook(bodies, observer.latitude), opened.current && !reducedMotion);
     opened.current = true;
@@ -82,7 +136,55 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
   useEffect(() => {
     if (!look) return;
     steered.current = true;
-    turnTo(lookAtBody(look), !reducedMotion);
+    if ('lens' in look) {
+      let zoom =
+        look.lens === 'closer'
+          ? lastZoom.current * 3
+          : look.lens === 'farther'
+            ? lastZoom.current / 3
+            : skyLenses[look.lens];
+      // Fit a whole disc in the shorter viewport dimension. Manual zoom
+      // can still fill the view with craters beyond this preset.
+      const target = aim.current?.id;
+      const camera = controlsRef.current?.camera;
+      if (look.lens === 'telescope' && camera && 'fov' in camera && engineReady &&
+          (target === 'moon' || target === 'sun' || isDiscPlanet(target))) {
+        const date = new Date(timeRef.current);
+        const radius = isDiscPlanet(target) ? planetDisc(target,date,observer).radius : discRadius(target,date,observer);
+        zoom = 0.78 * Math.min(1, camera.aspect) * Math.tan(camera.fov * Math.PI / 360) / radius;
+      }
+      controlsRef.current?.zoomTo(zoom, !reducedMotion);
+      return;
+    }
+    aim.current = look.horizon ? null : look;
+    if (look.id && isSatellite(look.id) && lastZoom.current < 60) {
+      controlsRef.current?.zoomTo(
+        look.immediate ? satelliteZoom.current : skyLenses.telescope,
+        !look.immediate && !reducedMotion,
+      );
+    }
+    const controls = controlsRef.current;
+    if (look.rise && controls && 'fov' in controls.camera) {
+      const camera = controls.camera;
+      const tangent = Math.tan(camera.fov * Math.PI / 360);
+      controls.zoomTo(Math.max(1, Math.min(4, tangent / .14, camera.aspect * tangent / .125)), false);
+    } else if (look.shadow && look.id === 'moon' && controls && 'fov' in controls.camera) {
+      const camera = controls.camera;
+      const radius = discRadius('moon',new Date(timeRef.current),observer);
+      controls.zoomTo(.76*Math.min(1,camera.aspect)*Math.tan(camera.fov*Math.PI/360)/radius,false);
+    } else if (look.shadow && controls) {
+      const A = AstronomyService.loadedEngine();
+      const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
+      const { dist } = A.Equator(A.Body.Jupiter, new Date(timeRef.current), site, false, true);
+      const radius = A.JUPITER_EQUATORIAL_RADIUS_KM / (dist * A.KM_PER_AU);
+      const camera = controls.camera;
+      if ('fov' in camera) {
+        const zoom = (0.56 * Math.min(1, camera.aspect) * Math.tan((camera.fov * Math.PI) / 360)) / radius;
+        controls.zoomTo(zoom, false);
+      }
+    } else if (look.horizon) controls?.zoomTo(1, !look.immediate && !reducedMotion);
+    else if (lastZoom.current > 144) controls?.zoomTo(96, !reducedMotion);
+    turnTo(look.horizon || lastZoom.current > 1 ? look : lookAtBody(look), !look.immediate && !reducedMotion);
     // A request is identified by its key; the angles ride along with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [look?.key]);
@@ -95,43 +197,64 @@ export function TerrestrialRig({ deviceOrientation, headingRef, pitchRef, look }
 
     if (deviceOrientation) {
       // Disable user drag so it doesn't fight the gyroscope
+      aim.current = null;
+      controls.zoomTo(1, false);
       controls.enabled = false;
     } else {
       controls.enabled = true;
     }
   }, [deviceOrientation]);
 
+  // A telescope aimed with the finder follows the selected body as Earth
+  // turns. Any manual pan releases it. Use the same time sample as SkyScene.
   useFrame(() => {
     const controls = controlsRef.current;
-    if (!controls || !deviceOrientation || !headingRef || !pitchRef) return;
+    const target = aim.current;
+    if (!controls || !target?.id || !engineReady || deviceOrientation || controls.camera.zoom < 10) return;
+    if (isSatellite(target.id) && controls.camera.zoom >= 60) satelliteZoom.current = controls.camera.zoom;
+    const direction = skyDirection(target.id, new Date(timeRef.current), observer);
+    if (direction.altitude <= 0) {
+      aim.current = null;
+      return;
+    }
+    aim.current = { ...direction, id: target.id };
+    turnTo(direction, false);
+  }, -1.5);
+
+  useFrame(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    // CameraControls pivots around a nearby target. Center the optical
+    // projection on the observer so magnification cannot amplify parallax.
+    controls.camera.position.set(0, 0, 0);
+    controls.camera.updateMatrixWorld();
+    const zoom = controls.camera.zoom;
+    if (zoom !== lastZoom.current) {
+      lastZoom.current = zoom;
+      // A wide view keeps the horizon. As it narrows, ease toward the
+      // selected direction so low planets don't slide out of the lens.
+      const target = aim.current;
+      if (target) {
+        const wide = lookAtBody(target);
+        const altitude = target.altitude + (wide.altitude - target.altitude) / (zoom * zoom);
+        turnTo({ azimuth: target.azimuth, altitude }, false);
+      }
+      controls.azimuthRotateSpeed = controls.polarRotateSpeed = 1 / zoom;
+    }
+    if (!deviceOrientation || !headingRef || !pitchRef) return;
 
     const heading = headingRef.current;
-    const beta = pitchRef.current;
-    if (heading === null || beta === null) return;
+    const altitude = pitchRef.current;
+    if (heading === null || altitude === null) return;
 
-    // Convert device orientation to camera look direction:
-    //
-    // Heading (alpha/compass): 0=N, 90=E, 180=S, 270=W
-    // In our scene: azimuth 0 = looking toward -Z (North)
-    // CameraControls azimuthAngle: 0 = looking toward +X, increases CCW
-    // So azimuth = -(heading - 90) in radians = (90 - heading) * DEG2RAD
-    const azimuth = (90 - heading) * DEG2RAD;
-
-    // Beta (phone tilt): 0=flat on table, 90=upright, >90=tilting toward ground
-    // CameraControls polarAngle: 0 = looking up (+Y), PI = looking down (-Y)
-    // Direct mapping: beta° → polar radians
-    //   flat (0°)   → polar=0   → zenith  ✓
-    //   upright (90°) → polar=π/2 → horizon ✓
-    //   tilted down (>90°) → polar>π/2 → below horizon ✓
-    const polar = Math.max(0, Math.min(Math.PI, beta * DEG2RAD));
-
-    // Apply smoothly — CameraControls will lerp
-    controls.rotateTo(azimuth, polar, false);
+    turnTo({ azimuth: heading, altitude }, false);
   });
 
   return (
     <CameraControls
       ref={controlsRef}
+      minZoom={1}
+      maxZoom={isDiscPlanet(selected) ? 80000 : look && 'shadow' in look && look.shadow && look.id === 'jupiter' ? 3400 : 144}
       minDistance={0.01}
       maxDistance={0.01}
       dragToOffset={false}

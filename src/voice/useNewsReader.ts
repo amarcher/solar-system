@@ -1,0 +1,732 @@
+import {Flyby,flybyRequest} from '../features/clipper/model';
+import { asksPerseverance } from '../features/curiosity/singing';
+import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanView } from './romanViews';
+import { fornaxRequest, fornaxSpots } from '../features/atlas/fornax';
+import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './coronagraph';
+import type { ClipControl } from './RomanClip';
+import { abellRequest, abellSpots } from '../features/atlas/abell';
+import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, terraReport, terraHome, type TerraPose } from './terra';
+import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
+import { voyagerReport } from '../data/voyager';
+import { Signal, voyagerRequest } from '../features/voyager/model';
+import { changePeriod, selectReports, noReport, newsFilter, publicationBrief, type PublicationWindow } from './newsTopic';
+import { bennuReport } from '../data/bennu';
+import { Bennu, bennuCommand, sampleRequest } from '../features/bennu/model';
+import { clipperBrief, clipperCommand, clipperReport } from './clipper';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  atlasBrief,
+  atlasRequest,
+  archiveRequest,
+  mosaicRequest,
+  reportField,
+  reportImage,
+  releasePhotoRequest,
+  Atlas,
+  fields,
+} from '../features/atlas/targets';
+import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from './storyArchive';
+import { headlineBrief, headlinePage, headlineTurn } from './headlines';
+import { recentNews, newsBrief, type NewsItem } from './news';
+import { newsWorlds, newsFollowUp, returnToReport } from './newsWorlds';
+import type { Destination } from '../features/visit/picking';
+const noDetail = () => '';
+const idle = () => 'map' as const;
+const noopSubscribe = () => () => {};
+type Reader = {
+  headlines?: boolean;
+  topic?: string;
+  period?: PublicationWindow;
+  missing?: boolean;
+  // Only network-backed readers have a feed. A bookmarked observation
+  // opened directly must never count as the entire set of recent stories.
+  feed?: NewsItem[];
+  items: NewsItem[] | null;
+  index: number;
+  question?: string;
+  split?: number;
+  clip?: ClipStatus;
+  terra?: TerraPose;
+  terraFailed?: boolean;
+  panorama?: Panorama;
+  flyby?: Flyby;
+  voyager?: Signal;
+  bennu?: Bennu;
+};
+const singingReport = { ...marsReport, title:'Perseverance looks toward Singing Canyon on Mars',excerpt:'Perseverance photographed these slopes outside Jezero Crater on December 7, 2025. Look for two curving wheel tracks below the pale bands of rock.' };
+function reportFromUrl(): Reader | null {
+  const query = new URLSearchParams(location.search);
+  const story = query.get('story');
+  if (story && !query.has('atlas') && !query.has('observation')) {
+    const items = storyArchive();
+    const index = items.findIndex(item => item.archived === story);
+    if (index >= 0) return { items, index };
+  }
+  if (query.get('observation') === 'terra' && !query.has('atlas'))
+    return { items: [terraReport], index: 0, terra: terraHome };
+  if (query.get('observation') === 'perseverance' && !query.has('atlas'))
+    return { items: [singingReport], index: 0, panorama: new Panorama('perseverance') };
+  if (query.get('observation') === 'curiosity' && !query.has('atlas'))
+    return { items: [marsReport], index: 0, panorama: new Panorama() };
+  if (query.get('observation') === 'clipper-flyby' && !query.has('atlas'))
+    return {items: [{ ...clipperReport, archived: 'clipper-earth' }],index:0,flyby:new Flyby(matchMedia('(prefers-reduced-motion: reduce)').matches)};
+  if (query.get('observation') === 'voyager' && !query.has('atlas'))
+    return { items: [voyagerReport], index: 0, voyager: new Signal() };
+  if (query.get('observation') === 'bennu' && !query.has('atlas'))
+    return { items: [bennuReport], index: 0, bennu: new Bennu() };
+  return query.get('observation') === 'clipper-earth' && !query.has('atlas')
+    ? { items: [clipperReport], index: 0, split: 50 }
+    : null;
+}
+function atlasFromUrl() {
+  const query = new URLSearchParams(location.search);
+  const id = query.get('atlas');
+  const field = fields.find((item) => item.id === id);
+  if (!field) return null;
+  const view = new Atlas(field);
+  if (view.plate.image && query.get('image') === view.plate.image.telescope.toLowerCase()) {
+    view.restoreCrop(query.get('crop'));
+    view.setExposure('loading');
+  }
+  return view;
+}
+
+export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showLanding?: () => void) {
+  const [reader, setReader] = useState<Reader | null>(reportFromUrl);
+  useEffect(() => {
+    if (reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
+      return;
+    const url = new URL(location.href);
+    if (
+      ['clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+        url.searchParams.get('observation') ?? '',
+      )
+    ) {
+      url.searchParams.delete('observation');
+      history.replaceState(history.state, '', url);
+    }
+  }, [reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama]);
+  // A detour keeps one verified feed in memory, never in the URL or storage.
+  const detail = useRef<{ origin: string; destination: string } | null>(null);
+  // Only the immediate destination should redirect the detail close button.
+  useEffect(() => {
+    const trip = detail.current;
+    if (trip && location.href !== trip.origin && location.pathname !== trip.destination)
+      detail.current = null;
+  });
+  const backToReport = useCallback(() => {
+    if (detail.current?.destination !== location.pathname) return false;
+    history.back();
+    return true;
+  }, []);
+  const bookmark = useRef<Reader | null>(null);
+  const resume = useCallback((message?: string) => {
+    if (message && !returnToReport(message)) return;
+    const saved = bookmark.current;
+    const item = saved?.items?.[saved.index];
+    if (!saved || !item) return;
+    detail.current = null;
+    bookmark.current = null;
+    setReader(saved);
+    return newsBrief([item]);
+  }, []);
+  const [atlas, setAtlas] = useState<Atlas | null>(atlasFromUrl);
+  function openImage(id: string) {
+    const field = fields.find((item) => item.id === id);
+    if (!field) return;
+    const view = new Atlas(field);
+    if (!view.plate.image) return;
+    const url = new URL(location.href);
+    url.searchParams.delete('crop');
+    url.searchParams.set('atlas', id);
+    url.searchParams.set('image', view.plate.image.telescope.toLowerCase());
+    history.pushState({ ...history.state, fromGallery: true }, '', url);
+    view.setExposure('loading');
+    setAtlas(view);
+  }
+  const galaxyDetail = useSyncExternalStore(atlas?.subscribe ?? noopSubscribe, atlas?.detailBrief ?? noDetail);
+  const exposure = useSyncExternalStore(atlas?.subscribe ?? noopSubscribe, atlas?.snapshot ?? idle);
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has('atlas')) return;
+    if (!atlas || url.searchParams.get('atlas') !== atlas.field.id || exposure === 'map')
+      url.searchParams.delete('crop');
+    if (atlas) url.searchParams.set('atlas', atlas.field.id);
+    else url.searchParams.delete('atlas');
+    if (atlas?.plate.image && (exposure === 'photo' || exposure === 'loading'))
+      url.searchParams.set('image', atlas.plate.image.telescope.toLowerCase());
+    else url.searchParams.delete('image');
+    history.replaceState(history.state, '', url);
+  }, [atlas, exposure]);
+  const pending = useRef<Promise<string> | null>(null);
+  const close = useCallback(() => {
+    pending.current = null;
+    setAtlas(null);
+    setReader(null);
+  }, []);
+  useEffect(() => {
+    const restore = () => {
+      close();
+      const trip = detail.current;
+      detail.current = null;
+      if (trip?.origin === location.href && resume()) return;
+      setAtlas(atlasFromUrl());
+      setReader(reportFromUrl());
+    };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [close, resume]);
+  const pendingTopic = useRef<string | undefined>(undefined);
+  const open = useCallback((topic?: string, period?: PublicationWindow, headlines = false) => {
+    const filter = newsFilter(topic, period);
+    const key = JSON.stringify([topic, period, headlines]);
+    detail.current = null;
+    bookmark.current = null;
+    setAtlas(null);
+    if (pending.current && pendingTopic.current === key) return pending.current;
+    pendingTopic.current = key;
+    setReader({ items: null, index: 0, topic, period });
+    const request = recentNews().then((reports) => {
+      if (pending.current !== request) return 'The visitor closed the news reader.';
+      pending.current = null;
+      const items = selectReports(reports, topic, period);
+      const missing = !!reports.length && !items.length;
+      const list = headlines && items.length > 1;
+      setReader({ items, index: 0, topic, period, missing, feed: reports, headlines: list });
+      if (list) return publicationBrief(period) + headlineBrief(items, 0);
+      if (missing) return publicationBrief(period) + noReport(filter) + archiveHint(topic);
+      return publicationBrief(period) + newsBrief(items.slice(0, 1)) + (items.length ? '' : archiveHint(topic));
+    });
+    pending.current = request;
+    return request;
+  }, []);
+  function browseStories(dragonfly = false) {
+    const items = storyArchive(dragonfly ? 'Dragonfly' : reader?.topic);
+    if (dragonfly && items[0]?.archived !== 'dragonfly') return 'No archived Dragonfly report available for this date.';
+    if (!items.length) return 'No archived stories available for this date.';
+    pending.current = null;
+    bookmark.current = null;
+    detail.current = null;
+    setAtlas(null);
+    setReader({ items, index: 0 });
+    return newsBrief([items[0]]);
+  }
+  // The filtered list and the complete feed are one verified snapshot.
+  // Keep the same story selected when broadening a successful search.
+  function allStories() {
+    if (!reader?.feed?.length) return;
+    const current = reader.items?.[reader.index];
+    const index = current ? Math.max(0, reader.feed.indexOf(current)) : 0;
+    setReader({ items: reader.feed, feed: reader.feed, index });
+    return newsBrief([reader.feed[index]]);
+  }
+  function showHeadlines(first: number) {
+    if (!reader?.items?.length || !reader.feed) return;
+    const { items, topic, period, feed } = reader;
+    setReader({items, topic, period, feed, index:first, headlines:true});
+    return publicationBrief(period) + headlineBrief(items, first);
+  }
+  function chooseHeadline(index: number) {
+    if (!reader?.items?.[index]) return;
+    setReader({...reader, index, headlines:false});
+    return publicationBrief(reader.period) + newsBrief([reader.items[index]]);
+  }
+  function step(delta: number) {
+    if (!reader?.items?.length) return 'No stories available.';
+    const { items, index } = reader;
+    if (reader.headlines) return showHeadlines(headlinePage(index, items.length, delta));
+    const next = (index + delta + items.length) % items.length;
+    setAtlas(null);
+    setReader({ items, index: next, topic: reader.topic, period: reader.period, feed: reader.feed });
+    return newsBrief([items[next]]);
+  }
+  const visible = reader?.headlines ? undefined : reader?.items?.[reader.index];
+  // Only a curated story ID belongs in a share link. Never put a live
+  // article URL, search terms or a transcript in the page address.
+  const story = visible?.archived;
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (story && !url.searchParams.has('observation') && !url.searchParams.has('atlas')) {
+      if (url.searchParams.get('story') === story) return;
+      url.searchParams.set('story', story);
+    } else if (url.searchParams.has('story')) {
+      url.searchParams.delete('story');
+    } else return;
+    history.replaceState(history.state, '', url);
+  }, [story]);
+  const isDragonfly = visible?.archived === 'dragonfly' && !!showLanding;
+  function openLandingMap() {
+    if (!showLanding || !isDragonfly) return;
+    // Preserve the report as its own entry even if Stella opens the map
+    // before the effect that synchronizes the archive URL has run.
+    const url = new URL(location.href);
+    url.searchParams.set('story','dragonfly');
+    history.replaceState(history.state,'',url);
+    url.searchParams.delete('story');
+    url.searchParams.set('observation','dragonfly');
+    history.pushState({...history.state, dragonflyStory:true},'',url);
+    close();
+    showLanding();
+    return 'Opening the NASA landing map. Wait for confirmation. Offer “back to the story”.';
+  }
+  const field = visible && reportField(visible.title, visible.excerpt, visible.link);
+  const release = visible && reportImage(visible.link);
+  function browsePhoto(id: string) {
+    const view = atlas?.browse(id);
+    if (view) setAtlas(view);
+    return view;
+  }
+  function showRelease() {
+    if (!field || !release) return;
+    setAtlas(Atlas.fromPhoto(field));
+  }
+  const debut = visible?.link === romanFirst.link;
+  function selectRoman(id: RomanView) {
+    if (!debut) return;
+    if (id === 'beta-carinae') return openClip();
+    const target = fields.find((f) => f.id === id)!;
+    setAtlas(Atlas.fromPhoto(target));
+    return atlasBrief(target, 'loading');
+  }
+  const beta = visible?.link === betaReport.link;
+  const clipControl = useRef<ClipControl>(null);
+  const clipStatus = useCallback((clip: ClipStatus) => {
+    setReader(prev=>prev?.clip && prev.clip!==clip ? {...prev,clip} : prev);
+  },[]);
+  function openClip() {
+    pending.current = null;
+    setAtlas(null);
+    setReader((beta || debut) && reader ? {...reader, clip:'loading'} : {
+      items:[{...betaReport,archived:'beta-carinae'}], index:0, clip:'loading',
+    });
+    return clipBrief('loading');
+  }
+  const isTerra = visible?.link === terraReport.link;
+  function terraUnavailable() {
+    setReader((prev) => (prev?.terra ? { ...prev, terraFailed: true } : prev));
+  }
+  function compareTerra(terra: TerraPose = terraHome) {
+    pending.current = null;
+    setAtlas(null);
+    setReader(isTerra && reader ? { ...reader, terra } : { items: [terraReport], index: 0, terra });
+    return terraBrief(terra);
+  }
+  const isCuriosity = visible?.link === marsReport.link;
+  const openCuriosity = () => openRover('curiosity');
+  const openPerseverance = () => openRover('perseverance');
+  function openRover(id: Panorama['id']) {
+    const panorama=new Panorama(id);
+    pending.current = null;
+    setAtlas(null);
+    setReader(
+      isCuriosity && reader
+        ? { ...reader, panorama }
+        : { items: [panorama.singing ? singingReport : marsReport], index: 0, panorama },
+    );
+    return panorama.brief;
+  }
+  const isVoyager = visible?.link === voyagerReport.link;
+  const voyager = reader?.voyager;
+  useSyncExternalStore(voyager?.subscribe ?? noopSubscribe, voyager?.snapshot ?? idle);
+  function openVoyager() {
+    pending.current = null;
+    setAtlas(null);
+    const model = new Signal();
+    setReader(
+      isVoyager && reader
+        ? { ...reader, voyager: model }
+        : { items: [voyagerReport], index: 0, voyager: model },
+    );
+    return model.brief();
+  }
+  const isBennu = visible?.link === bennuReport.link;
+  const bennu = reader?.bennu;
+  useSyncExternalStore(bennu?.subscribe ?? noopSubscribe, bennu?.snapshot ?? idle);
+  function openBennu(site = false) {
+    pending.current = null;
+    const model = new Bennu();
+    if (site) model.aim(true);
+    setReader(
+      isBennu && reader ? { ...reader, bennu: model } : { items: [bennuReport], index: 0, bennu: model },
+    );
+    return model.brief();
+  }
+  const clipper = visible?.link === clipperReport.link;
+  function openFlyby() {
+    pending.current=null;
+    const flyby=new Flyby(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    setAtlas(null);
+    setReader(clipper && reader ? {...reader, split:undefined,flyby} : {items: [{ ...clipperReport, archived: 'clipper-earth' }],index:0,flyby});
+    return flyby.brief();
+  }
+  function compare(split: number) {
+    pending.current = null;
+    setReader(clipper && reader ? { ...reader, flyby:undefined, split } : { items: [clipperReport], index: 0, split });
+  }
+  const framing = useSyncExternalStore(
+    reader?.panorama?.subscribe ?? noopSubscribe,
+    reader?.panorama?.snapshot ?? idle,
+  );
+  const brief = !atlas && reader?.headlines && reader.items
+    ? publicationBrief(reader.period) + headlineBrief(reader.items, reader.index)
+    : !atlas && reader?.flyby ? reader.flyby.brief(false) : !atlas && reader?.clip ? clipBrief(reader.clip) :
+    !atlas && reader?.terra
+      ? reader.terraFailed
+        ? 'Terra images failed to load. Offer the NASA source or back to the story. ' + terraReport.link
+        : terraBrief(reader.terra)
+      : !atlas && reader?.panorama
+        ? reader.panorama.brief + ' ' + framing
+        : !atlas && voyager
+          ? voyager.brief()
+          : !atlas && bennu
+            ? bennu.brief()
+            : !atlas && reader?.split !== undefined
+              ? clipperBrief(reader.split)
+              : atlas
+                ? atlasBrief(atlas.field, exposure) + (exposure === 'photo' ? galaxyDetail : '')
+                : !reader?.items
+                  ? undefined
+                  : reader.missing
+                    ? publicationBrief(reader.period) + noReport(newsFilter(reader.topic, reader.period)) + archiveHint(reader.topic)
+                    : publicationBrief(reader.period) + newsBrief(visible ? [visible] : []) +
+                      (visible ? '' : archiveHint(reader.topic)) +
+                      (isDragonfly ? ' ' + landingOffer : '') +
+                      (debut ? ' '+romanChoices : '') +
+                      (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
+                      (isTerra ? ' ' + terraDates + ' Offer “compare the images” to explore the Gulf Coast with Terra.' : '') +
+                      (isCuriosity
+                        ? ' Offer “show me the panorama” to look across Valle Grande with Curiosity or “show me Singing Canyon” for Perseverance.'
+                        : '') +
+                      (isVoyager ? ' Offer “send a signal to Voyager” to illustrate the round trip.' : '') +
+                      (isBennu ? ' Offer “show me Bennu” to open the asteroid’s 3D laser model.' : '') +
+                      (clipper ? ' Offer “show me the flyby” to replay the JPL prediction or “show me the image” to compare two infrared views of Earth.' : '') +
+                      (release
+                        ? ' This report has a verified photo in the atlas. Offer “show me the image”.'
+                        : '') +
+                      (field ? ' A sky map is available for ' + field.name + '. Offer “show me that”.' : '');
+  function back() {
+    if (!atlas && reader?.flyby) setReader({...reader,flyby:undefined});
+    else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
+    else if (!atlas && reader?.terra) setReader({ ...reader, terra: undefined, terraFailed: undefined });
+    else if (!atlas && reader?.panorama) setReader({ ...reader, panorama: undefined });
+    else if (!atlas && voyager && reader) setReader({ ...reader, voyager: undefined });
+    else if (!atlas && reader?.bennu) setReader({ ...reader, bennu: undefined });
+    else if (!atlas && reader?.split !== undefined) setReader({ ...reader, split: undefined });
+    else if (atlas && debut) setAtlas(null);
+    else if (atlas && atlas.snapshot() !== 'map') atlas.setExposure('map');
+    else if (atlas && history.state?.fromGallery && !reader) history.back();
+    else if (atlas) setAtlas(null);
+    else close();
+  }
+  const worlds = visible && visit ? newsWorlds(isTerra ? 'Earth' : visible.title) : [];
+  function explore(target: Destination) {
+    if (!reader || !visible || !visit) return;
+    const saved = { items: reader.items, index: reader.index, topic: reader.topic, period: reader.period, feed: reader.feed };
+    bookmark.current = saved;
+    close();
+    const origin = location.href;
+    const path = location.pathname;
+    const destination = visit(target, () => {
+      if (bookmark.current === saved) resume();
+    });
+    detail.current = destination && destination !== path ? { origin, destination } : null;
+  }
+  function follow(message: string) {
+    if (!atlas && reader?.flyby && visible) {
+      if (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim())) {
+        back();
+        return newsBrief([visible]);
+      }
+      const answer=reader.flyby.command(message);
+      if(answer)return answer;
+    }
+    if (!atlas && flybyRequest(message,!!clipper)) return openFlyby();
+    if (requestsRomanViews(message)) {
+      let report = visible;
+      if (!debut) {
+        const items = storyArchive();
+        const index = items.findIndex((item) => item.link === romanFirst.link);
+        if (index < 0) return;
+        report = items[index];
+        pending.current = null;
+        setReader({ items, index });
+      } else if (reader?.clip) setReader({ ...reader, clip: undefined });
+      setAtlas(null);
+      return report && newsBrief([report]) + ' ' + romanChoices;
+    }
+    if (debut && !reader?.clip && !atlas) {
+      const choice = romanChoice(message);
+      if (choice) return choice === 'list' ? romanChoices : selectRoman(choice);
+    }
+    if (!atlas && reader?.headlines && reader.items) {
+      const action = headlineTurn(message, reader.index, reader.items.length);
+      if (action?.error) return action.error;
+      if (action?.index !== undefined) return chooseHeadline(action.index);
+      if (action?.page !== undefined) return showHeadlines(action.page);
+    }
+    if (!atlas && visible && reader?.feed && /^(?:back to|list) (?:the )?headlines[.!?]?$/i.test(message.trim()))
+      return showHeadlines(headlinePage(reader.index,reader.items!.length));
+    if (isTerra && !atlas && terraDateQuestion(message)) return 'Answer in place. ' + terraDates;
+    if (dragonflyStoryRequest(message)) return browseStories(true);
+    if (wantsStoryArchive(message)) return browseStories();
+    if (!atlas && isDragonfly && landingMapRequest(message)) return openLandingMap();
+    const clip = !atlas && coronagraphRequest(message,beta || debut,!!reader?.clip);
+    if (clip === 'open' && !reader?.clip) return openClip();
+    if (clip && reader?.clip && visible) {
+      if (clip === 'back') {
+        back();
+        return newsBrief([visible]);
+      }
+      if (reader.clip==='failed' || reader.clip==='loading') return clipBrief(reader.clip);
+      clipControl.current?.run(clip==='open'?'replay':clip);
+      return 'Requested ' + clip + ' for Beta Carinae. Wait for the updated playback state.';
+    }
+    const period = changePeriod(message);
+    if (period && reader && !atlas && !reader.terra && !reader.panorama &&
+        reader.split === undefined && !voyager && !bennu) {
+      const all = reader.feed;
+      if (!all?.length) return;
+      const topic = reader.topic;
+      const items = selectReports(all, topic, period);
+      setReader({ items, feed: all, topic, period, index: 0, missing: !items.length });
+      return publicationBrief(period) + (items.length ? newsBrief([items[0]]) : noReport(newsFilter(topic, period)));
+    }
+    if (!atlas && reader?.feed && (reader.topic || reader.period) && !reader.terra && !reader.panorama && reader.split === undefined &&
+        !voyager && !bennu && /^(?:(?:show|read) (?:me |us )?)?all (?:the )?(?:stories|headlines|reports)[.!?]?$/i.test(message.trim()))
+      return allStories();
+    if (!atlas) {
+      if (
+        (reader?.panorama || reader?.terra) &&
+        visible &&
+        (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim()))
+      ) {
+        back();
+        return newsBrief([visible]);
+      }
+      if (isTerra && !reader?.terra && releasePhotoRequest(message)) return compareTerra();
+      const current = reader?.terra;
+      const terra = terraCommand(
+        message,
+        isTerra,
+        current ? { ...current, zoom: frameTerra(current, innerWidth, innerHeight).zoom } : undefined,
+      );
+      if (terra && reader?.terraFailed) return brief;
+      if (terra) return compareTerra(terra);
+      if (asksPerseverance(message)) return openPerseverance();
+      if (reader?.panorama?.singing && marsCommand(message,false,false)) return openCuriosity();
+      const rover = marsCommand(message, isCuriosity, !!reader?.panorama, reader?.panorama?.singing);
+      if (rover) {
+        if (!reader?.panorama) return openCuriosity();
+        reader.panorama.move(rover);
+        return 'Panorama request ' + rover + '. ' + reader.panorama.brief;
+      }
+      if (voyager && visible) {
+        if (returnToReport(message) || /^(?:go )?back[.!]?$/i.test(message.trim())) {
+          if (voyager.inspect && !returnToReport(message)) {
+            voyager.toggleInspect();
+            return voyager.brief();
+          }
+          back();
+          return newsBrief([visible]);
+        }
+        const answer = voyager.command(message);
+        if (answer) return answer;
+      }
+      if (voyagerRequest(message, isVoyager)) {
+        if (voyager && /(?:send|transmit)/i.test(message)) return voyager.command('replay');
+        return voyager?.brief() ?? openVoyager();
+      }
+      if (bennu && visible) {
+        if (returnToReport(message) || /^(?:go )?back[.!]?$/i.test(message.trim())) {
+          back();
+          return newsBrief([visible]);
+        }
+        if (bennu.command(message)) return bennu.brief();
+      }
+      if (isBennu && sampleRequest(message)) return openBennu(true);
+      if (bennuCommand(message, isBennu)) return bennu?.brief() ?? openBennu();
+      const split = clipperCommand(message, clipper, reader?.split !== undefined);
+      if (split !== undefined) {
+        compare(split);
+        return clipperBrief(split);
+      }
+      if (
+        reader?.split !== undefined &&
+        visible &&
+        (returnToReport(message) || /^(?:go )?back[.!]?$/i.test(message.trim()))
+      ) {
+        back();
+        return newsBrief([visible]);
+      }
+    }
+    if (!reader && !atlas && returnToReport(message)) return resume();
+    if ((atlas?.field.id === 'abell-3128' || atlas?.field.id === 'fornax-a') && atlas.snapshot() === 'photo') {
+      const pair = atlas.field.id === 'fornax-a';
+      const index = pair ? fornaxRequest(message) : abellRequest(message);
+      if (index !== undefined) {
+        atlas.locateGalaxy(index);
+        return (pair ? fornaxSpots : abellSpots)[index].brief;
+      }
+      if (
+        /^(?:zoom out|show (?:me )?the (?:whole|full) (?:field|image|cluster))[.!?]?$/i.test(message.trim())
+      ) {
+        atlas.locateGalaxy(2);
+        return 'Returning to the wide ' + atlas.field.name + ' field.';
+      }
+    }
+    if (atlas?.field.id === 'northern-coalsack' && atlas.snapshot() === 'photo') {
+      const request =
+        /^(?:stella,? )?(?:(?:can|could) (?:we|you) )?(?:please )?(?:where is|show (?:me|us)|locate|find|mark|see|point out) (?:the )?(?:(first|larger|second|smaller|other|next) )?(globules?|clumps?|one)[.!?]?$/i.exec(
+          message.trim(),
+        );
+      if (request && (request[1] || request[2].toLowerCase() !== 'one')) {
+        const which = request[1]?.toLowerCase();
+        const i = atlas.locateGlobule(
+          which === 'first' || which === 'larger'
+            ? 0
+            : which === 'second' || which === 'smaller'
+              ? 1
+              : undefined,
+        );
+        return i === 0
+          ? 'Marking the larger globule with the red rim. Offer “show me the other one”.'
+          : 'Marking the smaller globule. Look for the thin red rim around its head.';
+      }
+    }
+    if (
+      atlas?.field.id === 'sn2023ono' &&
+      atlas.snapshot() === 'photo' &&
+      /^(?:please )?(?:where is|where’s|where's|show me|locate|find|mark|point out) (?:the |that )?(?:supernova|exploding star|sn ?2023 ?ono)[.!?]?$/i.test(
+        message.trim(),
+      )
+    ) {
+      atlas.locateTarget();
+      return 'The gold ring marks SN 2023ono, the blue point between the galaxy center and the brighter star. The position is approximate.';
+    }
+    if (
+      atlas?.field.id === 'galactic-center' &&
+      atlas.snapshot() === 'photo' &&
+      /^(?:please )?(?:where is|where’s|where's|show me|locate|find|mark|point out) (?:the )?(?:black hole|sagittarius a(?:\s*\*| star)?|sgr a\*?)[.!?]?$/i.test(
+        message.trim(),
+      )
+    ) {
+      atlas.locateTarget();
+      return 'The temporary gold ring marks the direction of Sagittarius A*. Roman shows the surrounding stars and dust. The black hole itself is unresolved.';
+    }
+    if (
+      !atlas &&
+      release &&
+      field &&
+      releasePhotoRequest(message)
+    ) {
+      showRelease();
+      return atlasBrief(field, 'loading');
+    }
+    if (atlas?.plate.image && atlas.snapshot() === 'map' &&
+      /^(?:stella,? )?(?:please )?(?:(?:go |take me )?back to|return to|reopen) (?:the |that )?(?:photo|image|mosaic|picture)[.!?]?$/i.test(message.trim())) {
+      atlas.setExposure('loading');
+      return atlasBrief(atlas.field, 'loading');
+    }
+    const image = atlas?.snapshot() === 'photo' && atlas.plate.image;
+    const requested = archiveRequest(message, image ? { image } : undefined);
+    if (requested) {
+      const neighbor = browsePhoto(requested);
+      if (neighbor) return atlasBrief(neighbor.field, 'loading');
+      if (!atlas || atlas.field.id !== requested) {
+        const target = fields.find(item => item.id === requested)!;
+        setAtlas(Atlas.fromPhoto(target));
+        return atlasBrief(target, 'loading');
+      }
+      if (atlas.snapshot() !== 'photo') atlas.setExposure('loading');
+      return atlasBrief(atlas.field, atlas.snapshot());
+    }
+    const imageField = mosaicRequest(message, atlas?.field ?? field);
+    if (imageField) {
+      const view = atlas?.field === imageField ? atlas : new Atlas(imageField);
+      if (view.snapshot() !== 'photo') view.setExposure('loading');
+      if (view !== atlas) setAtlas(view);
+      return atlasBrief(imageField, view.snapshot());
+    }
+    if (
+      atlas &&
+      atlas.snapshot() !== 'map' &&
+      /^(?:go back|back|(?:go )?back to the (?:sky )?map)[.!]?$/i.test(message.trim())
+    ) {
+      back();
+      return atlasBrief(atlas.field);
+    }
+    if (
+      atlas &&
+      /^(?:please )?(?:zoom in|get closer|zoom out|go wider|recenter|center it)[.!?]?$/i.test(message.trim())
+    ) {
+      if (/center/i.test(message)) atlas.reset();
+      else atlas.zoom(/out|wider/i.test(message) ? 1.5 : 1 / 1.5);
+      return atlasBrief(atlas.field, atlas.snapshot());
+    }
+    const target = atlasRequest(message, atlas?.field ?? field);
+    if (target) {
+      setAtlas(new Atlas(target));
+      return atlasBrief(target);
+    }
+    if (atlas && /^(?:go back|back|back to the story|close (?:the )?map)[.!]?$/i.test(message.trim())) {
+      setAtlas(null);
+      return visible ? newsBrief([visible]) : 'Closed the sky map.';
+    }
+    if (!reader || !visible) return;
+    const action = newsFollowUp(message, worlds, !!reader.question);
+    if (!action) return;
+    if (action.delta) return step(action.delta);
+    if (action.target) {
+      explore(action.target);
+      return (
+        'Opening the explorer view of ' +
+        action.target.name +
+        '. This is a related model. Offer “back to the story” to reopen the NASA report.'
+      );
+    }
+    setReader({ ...reader, question: action.question });
+    return action.question;
+  }
+  // Keep one handler for the mounted flight, while resolving reports and
+  // image requests against the currently displayed article.
+  const latest = useRef(follow);
+  useLayoutEffect(() => {
+    latest.current = follow;
+  });
+  const respond = useCallback((message: string) => latest.current(message), []);
+  return {
+    reader,
+    allStories,
+    showHeadlines, chooseHeadline,
+    browseStories, isDragonfly, openLandingMap,
+    debut, selectRoman, beta, openClip, clipControl, clipStatus,
+    terraUnavailable,
+    isTerra,
+    compareTerra,
+    isCuriosity,
+    openCuriosity, openPerseverance,
+    openFlyby,
+    openVoyager,
+    isVoyager,
+    isBennu,
+    openBennu,
+    clipper,
+    compare,
+    backToReport,
+    openImage,
+    browsePhoto,
+    release,
+    showRelease,
+    atlas,
+    back,
+    field,
+    locate: () => field && setAtlas(new Atlas(field)),
+    open,
+    step,
+    close,
+    brief,
+    worlds,
+    explore,
+    follow: respond,
+  };
+}

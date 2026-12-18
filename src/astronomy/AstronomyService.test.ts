@@ -6,6 +6,8 @@ import {
   getGeocentricPosition,
   getHorizontalPosition,
   getMoonPhase,
+  nextHighMoon,
+  nextDarkSky,
   getSiderealTime,
 } from './AstronomyService';
 
@@ -105,4 +107,29 @@ describe('AstronomyService', () => {
       expect(gst).toBeLessThan(24);
     });
   });
+});
+
+it('offers a future time with the Moon clear of the horizon', () => {
+  const site = { latitude: 51.4769, longitude: -0.0005, elevation: 0 };
+  const date = new Date('2026-12-20T05:43:14Z');
+  expect(getHorizontalPosition('moon', date, site).altitude).toBeLessThan(0);
+  const next = nextHighMoon(date, site)!;
+  expect(next.getTime()).toBeGreaterThan(date.getTime());
+  expect(getHorizontalPosition('moon', next, site).altitude).toBeGreaterThanOrEqual(10);
+});
+
+it('finds local evening on the far side of UTC midnight without skipping an already dark sky', () => {
+  const site = { latitude: 34, longitude: -118, elevation: 0 };
+  const evening = nextDarkSky(new Date('2026-12-17T19:00Z'), site)!;
+  expect(evening.toISOString().slice(0,10)).toBe('2026-12-18');
+  const altitude = (minutes: number) => getHorizontalPosition('sun', new Date(+evening + minutes * 60000), site).altitude;
+  expect(altitude(0)).toBeCloseTo(-12, 2);
+  expect(nextDarkSky(evening, site)).toBeNull();
+  expect(altitude(-5)).toBeGreaterThan(-12);
+  expect(altitude(5)).toBeLessThan(-12);
+  expect(nextDarkSky(new Date(+evening + 300000), site)).toBeNull();
+});
+
+it('does not offer a jump months ahead during polar day', () => {
+  expect(nextDarkSky(new Date('2026-06-21T12:00Z'), {latitude: 78, longitude: 16, elevation: 0})).toBeNull();
 });

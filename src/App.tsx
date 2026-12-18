@@ -1,6 +1,36 @@
+import {FlybyDialog} from './features/clipper/FlybyDialog';
+import { useJovianMeeting } from './hooks/useJovianMeeting';
+import { rockyWorld } from './features/pilot/rockyWorld';
+import { cloudWorld } from './features/pilot/cloudWorld';
+import { nearby, titles } from './features/pilot/worldShortcuts';
+import { WorldPeek } from './features/pilot/WorldPeek';
+import {VoyagerDialog} from './features/voyager/VoyagerDialog';
+import { JupiterPhoto } from './features/pilot/JupiterPhoto';
+import { useJupiterPhoto } from './features/pilot/useJupiterPhoto';
+import { StormGuide } from './features/pilot/stormGuide';
+import {DragonflyMap} from './features/dragonfly/DragonflyMap';
+import {backToTitanMap, mapPlate} from './features/dragonfly/mission';
+import {useDragonfly} from './features/dragonfly/useDragonfly';
+import { requestedSite, type IoSite } from './features/pilot/ioHeat';
+import { isNamedStop, openingStop, stopScene, type NamedStop } from './features/pilot/alignment';
+import { runFlightAction } from './features/pilot/flightAction';
+import { AtlasDialog } from './features/atlas/AtlasDialog';
+import { useNewsReader } from './voice/useNewsReader';
+import { BennuDialog } from './features/bennu/BennuDialog';
+import { NewsReader } from './voice/NewsReader';
+import {memo} from 'react';
+import { WorldScenes } from './features/pilot/WorldScenes';
+import { ScenePicker } from './features/pilot/ScenePicker';
+import type { PullPair } from './features/pilot/pullGuide';
+import {describeFlight,isExpedition,orbitAt,type Expedition,type FlightSettings} from './features/pilot/expedition';
+import { VisitControls } from './features/visit/VisitControls';
+import { planetVisit, readVisit, writeVisit, type Visit } from './features/visit/model';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import { useSkyShadow } from './hooks/useSkyShadow';
+import { useSkyIdle } from './hooks/useSkyIdle';
+import { useSkyTrip } from './hooks/useSkyTrip';
 import { useNavigation } from './hooks/useNavigation';
 import { useGraphicsQuality } from './performance/useGraphicsQuality';
 import { useSolarConversation } from './hooks/useSolarConversation';
@@ -15,11 +45,13 @@ import { MoonTextureInfo } from './components/detail/MoonTextureInfo';
 import { SunDetail } from './components/detail/SunDetail';
 import { AstronomyProvider } from './astronomy/AstronomyContext';
 import { useAstronomy } from './astronomy/useAstronomy';
+import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
-import { ObserverPicker } from './components/ui/ObserverPicker';
-import { SkyFinder } from './components/ui/SkyFinder';
+import { returnSkyRequest, eclipseSideRequest } from './voice/guideRequests';
+import { guideSky, tonightPlan, tonightFromSpace, lightReading } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
+import { isSatellite, skyDirection } from './astronomy/telescope';
 import type { SkyLookRequest } from './components/scene/TerrestrialRig';
 import { useDeviceOrientation } from './astronomy/useDeviceOrientation';
 import { trackModeSwitch, trackRubinFindView, trackRubinToggle, type RubinSource } from './utils/analytics';
@@ -27,8 +59,6 @@ import './App.css';
 import { useTidesLesson } from './lessons/tides/useTidesLesson';
 import { GraphicsQualityProvider } from './performance/GraphicsQualityProvider';
 import { GraphicsSettings } from './components/ui/GraphicsSettings';
-import { benchmarkEnabled, BENCHMARK_DATE } from './performance/benchmark';
-import { DEFAULT_OBSERVER } from './astronomy/types';
 import { rubinAsteroids } from './data/rubinAsteroids';
 import { RubinPanel } from './components/ui/RubinPanel';
 import { StellaCallout } from './components/ui/StellaCallout';
@@ -39,10 +69,14 @@ import { StellaTour } from './components/ui/StellaTour';
 import { useStellaTour } from './tour/useStellaTour';
 import type { TourTarget } from './tour/tourScript';
 import type { CinematicShot } from './components/scene/CameraRig';
-import { pathToLandingIntent } from './utils/routes';
+import { navToPath, pathToLandingIntent } from './utils/routes';
 
 import { REPLAY_START, type QuasiMoonView } from './features/quasiMoon/types';
 import './features/quasiMoon/quasiMoon.css';
+import { moonHash, readMoonScene, type MoonFrame } from './features/moonLab/scene';
+import { getHorizontalPosition, nextHighMoon, preload } from './astronomy/AstronomyService';
+
+const MoonLab = lazy(() => import('./features/moonLab/MoonLab'));
 const QuasiMoonPanel = lazy(() => import('./features/quasiMoon/QuasiMoonPanel'));
 
 // Read before useNavigation normalizes the URL to /.
@@ -63,11 +97,18 @@ function subscribeToMobile(cb: () => void) {
 }
 function getIsMobile() { return mobileQuery.matches; }
 
-function App() {
+function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null) => void }) {
+  const [moonGround, setMoonGround] = useState(false);
+  const moonFrame = useRef<MoonFrame | null>(null);
   const [quasiOpen, setQuasiOpen] = useState(false);
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
-  const { mode, setMode, setDate, setRate, setObserver, displayTime, observer, engineReady, rate, timeRef } = useAstronomy();
+  const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef } = useAstronomy();
+  const { launch, returnToSky, returnToObserver, trip, visitSite, visitTonight } = useSkyTrip(nav, target => {
+    if (target.level === 'planet') goToPlanet(target.planetId);
+    if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
+    if (target.level === 'sun') goToSun();
+  }, aimTonight);
   const tides = useTidesLesson(nav);
   const graphics = useGraphicsQuality();
   const [quasiPlaying, setQuasiPlaying] = useState(false);
@@ -79,6 +120,8 @@ function App() {
   const [showLabels, setShowLabels] = useState(true);
   const [showBelts, setShowBelts] = useState(false);
   const [showConstellations, setShowConstellations] = useState(false);
+  const [moonJump, setMoonJump] = useState<{ time: number; site: typeof observer; next: Date | null } | null>(null);
+  const [skyTarget, setSkyTarget] = useState<string | null>(null);
   const [skyLook, setSkyLook] = useState<SkyLookRequest | null>(null);
   const [showRubin, setShowRubin] = useState(false);
   const [rubinSelectedId, setRubinSelectedId] = useState<string | null>(null);
@@ -134,7 +177,44 @@ function App() {
     if (tourRunning && (nav.level !== 'system' || mode !== 'orrery')) stopTour();
   }, [tourRunning, nav.level, mode, stopTour]);
 
-  const hideDetails = cinemaMode || isMobile;
+  const [visit, setVisit] = useState<Visit | null>(() => readVisit(location.search));
+  const visiting = useMemo(() => mode === 'artistic' && nav.level === 'planet' && !tides.state && !quasiOpen && visit
+    ? planetVisit(nav.planetId, visit) : null, [mode, nav, tides.state, quasiOpen, visit]);
+  const [wideOrbit, setWideOrbit] = useState(false);
+  const [factsFor, setFactsFor] = useState<typeof nav | null>(null);
+  const worldFocus = nav.level === 'planet' || nav.level === 'moon';
+  const factsOpen = worldFocus && factsFor === nav && !cinemaMode && !visiting;
+  const hideDetails = worldFocus ? !factsOpen : wideOrbit || cinemaMode || isMobile || !!visiting;
+  useEffect(() => {
+    const restore = () => {
+      const next = readVisit(location.search);
+      setVisit(next);
+      if (next) setMode('artistic');
+    };
+    window.addEventListener('popstate',restore);
+    return () => window.removeEventListener('popstate',restore);
+  }, [setMode]);
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (!visiting && !readVisit(url.search)) return;
+    writeVisit(url, visiting);
+    history.replaceState(history.state, '', url);
+  }, [visiting, nav]);
+  useEffect(() => {
+    if (!visiting || lab !== null) return;
+    const back = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (cinemaMode) setCinemaMode(false);
+        else setVisit(null);
+      }
+    };
+    window.addEventListener('keydown', back);
+    return () => window.removeEventListener('keydown', back);
+  }, [visiting, cinemaMode, lab]);
+  function enterVisit() {
+    setMode('artistic');
+    setVisit({ view:'orbit', sunlight:true, atEarthDistance:false, paused:false });
+  }
   const openQuasi = useCallback((view: QuasiMoonView = 'earth', showOverview = true) => {
     if (showOverview) goToSystem();
     setQuasiView(view);
@@ -203,27 +283,10 @@ function App() {
     if (nav.level !== 'mission') setMissionHudDismissed(false);
   }, [nav.level]);
 
-  // When entering sky mode, reset to current date/time at 1x speed and
-  // try geolocation so the sky matches reality out of the box.
   useEffect(() => {
-    if (mode === 'sky') {
-      setDate(new Date(benchmarkEnabled ? BENCHMARK_DATE : Date.now()));
-      setRate(benchmarkEnabled ? 0 : 1);
-      if (benchmarkEnabled) setObserver(DEFAULT_OBSERVER);
-      if (!benchmarkEnabled && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            setObserver({
-              latitude: pos.coords.latitude,
-              longitude: pos.coords.longitude,
-              elevation: pos.coords.altitude ?? 0,
-            });
-          },
-          () => { /* denied — keep default */ },
-          { timeout: 5000 },
-        );
-      }
-    } else {
+    if (mode !== 'sky') {
+      setSkyLook(null);
+      setMoonJump(null);
       // Stop device orientation tracking when leaving sky mode
       if (deviceOrientation.active) deviceOrientation.stop();
     }
@@ -245,8 +308,77 @@ function App() {
   // Compass tracking owns the camera, so a finder tap takes it back first.
   const findInSky = useCallback((body: SkyBody) => {
     if (deviceOrientation.active) deviceOrientation.stop();
-    setSkyLook((previous) => ({ azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
+    setMoonJump(null);
+    setSkyTarget(body.id);
+    setSkyLook((previous) => ({ id: body.id, azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
   }, [deviceOrientation]);
+
+  const shadow = useSkyShadow((date,target,rise) => {
+    if (deviceOrientation.active) deviceOrientation.stop();
+    setMoonJump(null);
+    setSkyTarget(date ? target : null);
+    const position = getHorizontalPosition(target,date ?? new Date(timeRef.current),observer);
+    setSkyLook(previous => ({
+      ...position,
+      altitude:rise ? 3 : Math.max(0,position.altitude),
+      id:date?target:undefined,
+      shadow:!!date && !rise,
+      rise,
+      horizon:!date || rise,
+      immediate:true,
+      key:(previous?.key ?? 0)+1,
+    }));
+  }, !!returnToObserver);
+  const lastSkyMode = useRef(mode);
+  // Reacquire the selected object once on return. The clock may have
+  // advanced enough during the visit for it to set below the horizon.
+  useEffect(() => {
+    const returning = lastSkyMode.current === 'orrery' && mode === 'sky';
+    lastSkyMode.current = mode;
+    if (!returning || !engineReady || !skyTarget || !history.state?.localSky) return;
+    if (skyTarget === shadow.riseBody && shadow.riseCenter) {
+      const { azimuth } = getHorizontalPosition(skyTarget, shadow.riseCenter, observer);
+      setSkyLook(previous => ({ id: skyTarget, azimuth, altitude: 3, horizon: true, rise: true, immediate: true, key: (previous?.key ?? 0) + 1 }));
+      return;
+    }
+    const position = skyDirection(skyTarget, new Date(timeRef.current), observer);
+    if (!position.hidden && position.altitude > 0) setSkyLook(previous => ({ id: skyTarget, ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
+    else setSkyTarget(null);
+  }, [mode, engineReady, skyTarget, timeRef, observer, shadow.riseCenter, shadow.riseBody]);
+
+  function selectSkyTarget(id: string) {
+    if (!engineReady) return;
+    const position = skyDirection(id, new Date(timeRef.current), observer);
+    if (!position.hidden && position.altitude > 0) findInSky({ id, name: id, ...position });
+  }
+  function launchFromSky(id: string) {
+    // Stella can launch directly, without a preceding tap on the finder.
+    setSkyTarget(id === 'earth' || id === 'ceres' ? null : id);
+    setToolbarOpen(false);
+    if (isSatellite(id)) {
+      launch({level:'moon',planetId:'jupiter',moonId:id});
+      return;
+    }
+    launch(id === 'sun' ? { level: 'sun' } : id === 'moon'
+      ? { level: 'moon', planetId: 'earth', moonId: 'moon' }
+      : { level: 'planet', planetId: id });
+  }
+  function jumpToDusk(date: Date) {
+    setMoonJump(null);
+    setSkyTarget(null);
+    setDate(date);
+    setRate(0);
+    if (deviceOrientation.active) deviceOrientation.stop();
+    const sun = getHorizontalPosition('sun', date, observer);
+    setSkyLook(previous => ({ azimuth: sun.azimuth, altitude: 8, horizon: true, key: (previous?.key ?? 0) + 1 }));
+  }
+  function enterSky() {
+    setToolbarOpen(false);
+    setSkyTarget(null);
+    setCinemaMode(false);
+    goToSystem();
+    setMode('sky');
+  }
 
   const handlePlanetClick = useCallback((planetId: string) => {
     closeTides(false);
@@ -278,11 +410,6 @@ function App() {
     viewTransition(() => goToMoon(planetId, moonId), ['detail-open']);
   }, [goToMoon, closeTides]);
 
-  const handleClose = useCallback(() => {
-    viewTransition(() => goToSystem(), ['detail-close']);
-    voice.notifyNavClosed();
-  }, [goToSystem]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // A Rubin find tapped in the scene from a planet, moon or mission view:
   // close that view first, as the voice tool does, so the find can be framed.
   const selectRubinFromScene = useCallback((id: string) => {
@@ -293,11 +420,6 @@ function App() {
     }
     selectRubin(id, 'scene');
   }, [nav.level, goToSystem, closeTides, selectRubin]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleBack = useCallback(() => {
-    if (tidesState) { closeTides(); return; }
-    viewTransition(() => goBack(), ['detail-close']);
-  }, [goBack, tidesState, closeTides]);
 
   const handleMissionToggle = useCallback(() => {
     if (nav.level === 'mission') {
@@ -324,9 +446,363 @@ function App() {
     }
   }, [orreryMissionActive, startOrreryMission]);
 
+  const canOpenLab = !quasiOpen && !tides.state && !orreryMissionActive && nav.level !== 'mission'
+    && tour.phase === 'idle' && lab === null;
+  const phaseTime = () => mode === 'artistic' ? Date.now() : Math.round(timeRef.current);
+  function openLab() {
+    if (!canOpenLab) return;
+    setToolbarOpen(false);
+    setLab(phaseTime());
+  }
+
+  function closeLab() {
+    if (history.state?.fromMoonPicker) history.back();
+    else setLab(null);
+  }
+
+  const [normalExpedition,setExpedition]=useState<Expedition|'link'|'orbit'|null>(readExpedition() ?? (prototype ? 'link' : null));
+  const expedition = shadow.surface ? 'eclipse' : normalExpedition;
+  const [published,setFlight]=useState<FlightSettings|null>(null);
+  const flight = published?.skyDate && !shadow.surface ? null : published;
+  const exitFlight=useCallback(()=>{
+    if(readExpedition()){
+      const url=new URL(location.href);
+      url.searchParams.delete('scene');
+      url.searchParams.delete('clouds');
+      url.searchParams.delete('terrain');
+      url.searchParams.delete('melas');
+      url.searchParams.delete('reach');
+      url.searchParams.delete('coast');
+      url.searchParams.delete('jiram');
+      url.searchParams.delete('viewpoint');
+      url.searchParams.delete('lap');
+      url.searchParams.delete('pace');
+      url.searchParams.delete('follow');
+      url.searchParams.delete('fromPair');
+      url.searchParams.delete('outline');
+      url.searchParams.delete('part');
+      url.searchParams.delete('phases');
+      url.searchParams.delete('pull');
+      url.searchParams.delete('alignment');
+      const state={...history.state};
+      delete state.fromExplorer;
+      history.replaceState(state,'',url);
+    }
+    setExpedition(null);
+    setFlight(null);
+  },[]);
+  const backFromFlight=useCallback(()=>{
+    if(shadow.surface || (history.state?.fromExplorer && readExpedition())) history.back();
+    else exitFlight();
+  },[exitFlight, shadow.surface]);
+  useEffect(()=>{
+    const restore=()=>{
+      if (prototype && !readExpedition() && expedition === 'link') return;
+      setFlight(null);
+      setExpedition(readExpedition() ?? (prototype ? 'link' : null));
+      setToolbarOpen(false);
+    };
+    window.addEventListener('popstate',restore);
+    return ()=>window.removeEventListener('popstate',restore);
+  },[expedition]);
+  const canExplore=canOpenLab && mode!=='sky' && !visiting;
+  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain', stop?: NamedStop, site?: IoSite, pair?: PullPair) => {
+    if (!canExplore) return;
+    const url=new URL(location.href);
+    url.searchParams.delete('viewpoint');
+    url.searchParams.delete('lap');
+    url.searchParams.delete('pace');
+    url.searchParams.delete('follow');
+    url.searchParams.delete('fromPair');
+    url.searchParams.delete('outline');
+    url.searchParams.delete('part');
+    url.searchParams.delete('phases');
+    url.searchParams.delete('reach');
+    url.searchParams.delete('coast');
+    if (next === 'clouds') url.searchParams.set('clouds','1');
+    else url.searchParams.delete('clouds');
+    url.searchParams.delete('melas');
+    if (next === 'terrain') url.searchParams.set('terrain','1');
+    else url.searchParams.delete('terrain');
+    const scene = next === 'clouds' || next === 'terrain' ? 'orbit' : next;
+    const fromLandingMap = next === 'titan' && history.state?.dragonflyStory && url.searchParams.get('observation') === 'dragonfly';
+    if (fromLandingMap) url.searchParams.delete('observation');
+    url.searchParams.set('scene',scene);
+    if (next === 'io-heat' && site) url.searchParams.set('jiram', site.code);
+    else url.searchParams.delete('jiram');
+    if (next === 'resonance' && pair) url.searchParams.set('pull', pair);
+    else url.searchParams.delete('pull');
+    if (stop) url.searchParams.set('alignment', stop);
+    else url.searchParams.delete('alignment');
+    history.pushState({...history.state,fromExplorer:true,dragonflyStory:!!fromLandingMap},'',url);
+    setFactsFor(null);setToolbarOpen(false);setFlight(null);setExpedition(scene);
+  }, [canExplore]);
+  const openIoSite = (message: string) => {
+    const site = requestedSite(message, nav.level === 'moon' && nav.moonId === 'io');
+    if (!site || !canExplore) return;
+    openFlight('io-heat', undefined, site);
+    return 'Opening Juno’s infrared map of Io for ' + site.name + '. Wait for the site reading.';
+  };
+  const startFlight=(next:Expedition|'orbit', pair?: PullPair)=>{
+    if(!canExplore)return;
+    if(next === 'eclipse' && flight?.pilot.aim.eclipse) {
+      flight.pilot.send('play');
+      return;
+    }
+    if (flight?.pilot.explore && next!=='orbit' && next !== 'eclipse' && expedition !== 'eclipse') {
+      flight.pilot.explore(next, pair);
+      return;
+    }
+    openFlight(next, undefined, undefined, pair);
+  };
+  const scenePlanet=flight && getPlanetById(flight.pilot.place.planet);
+  const news = useNewsReader(canExplore ? (target, restore) => {
+    if (flight) {
+      flight.pilot.visitReportWorld?.(target, restore);
+      return;
+    }
+    const destination = target.kind === 'moon'
+      ? {level: 'moon' as const, planetId: getMoonById(target.id)!.parentPlanetId, moonId: target.id}
+      : {level: 'planet' as const, planetId: target.id};
+    const path = navToPath(destination);
+    if (destination.level === 'planet') handlePlanetClick(destination.planetId);
+    else handleSceneMoonClick(destination.planetId, destination.moonId);
+    return path;
+  } : undefined, canExplore ? () => dragonfly.choose('titan') : undefined);
+  const { backToReport } = news;
+  const handleClose = useCallback(() => {
+    if (backToReport() || returnToSky()) return;
+    viewTransition(() => goToSystem(), ['detail-close']);
+    voice.notifyNavClosed();
+  }, [goToSystem, backToReport, returnToSky]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleBack = useCallback(() => {
+    if (tidesState) { closeTides(); return; }
+    if (backToReport() || returnToSky()) return;
+    viewTransition(() => goBack(), ['detail-close']);
+  }, [goBack, tidesState, closeTides, backToReport, returnToSky]);
+
+  const dragonfly = useDragonfly(view => {
+    if (flight?.pilot.visitTitanMap && expedition !== 'eclipse') flight.pilot.visitTitanMap(view);
+    else startFlight('titan');
+  }, view => {
+    if (flight?.pilot.aim.mare) return;
+    if (flight?.pilot.visitTitanMap && expedition !== 'eclipse') flight.pilot.visitTitanMap(view);
+    else startFlight('kraken');
+  });
+  // Resolve current planet/moon from nav state
+  const currentPlanet = (nav.level === 'planet' || nav.level === 'moon')
+    ? getPlanetById(nav.planetId)
+    : undefined;
+  const currentMoon = nav.level === 'moon'
+    ? getMoonById(nav.moonId)
+    : undefined;
+  const world = currentMoon ?? currentPlanet;
+  const worldDock = world && canExplore && !expedition;
+  const gallery = useRef<HTMLDialogElement>(null);
+  const openGallery = useRef<() => string>(null);
+  const galleryChoice = useRef<import('./features/pilot/useScenePreview').GalleryChoice>(null);
+  const localChoice = useRef<import('./features/pilot/useScenePreview').GalleryChoice>(null);
+  const sceneChoices = useRef<HTMLDialogElement>(null);
+  const [marked, mark] = useState<{view: typeof nav; site: typeof observer; x: number; y: number} | null>(null);
+  const earthSite = marked?.view === nav ? marked.site : null;
+  useEffect(() => {
+    if (world?.id === 'earth' && !engineReady) void preload().catch(() => {});
+  }, [world?.id, engineReady]);
+
+  function aimTonight(target?: SkyBody) {
+    setSkyTarget(target?.id ?? null);
+    setSkyLook(previous => target ? { ...target, immediate: true, key: (previous?.key ?? 0) + 1 } : null);
+  }
+  function showTonight(tonight: Date, dark: boolean, target?: SkyBody) {
+    if (earthSite && sceneChoices.current?.open) visitSite(earthSite);
+    mark(null);
+    sceneChoices.current?.close();
+    gallery.current?.close();
+    setFactsFor(null);
+    setToolbarOpen(false);
+    setCinemaMode(false);
+    goToSystem();
+    visitTonight(tonight, dark, target);
+  }
+  function openTonight() {
+    const plan = tonightPlan(new Date(), earthSite ?? observer);
+    if (typeof plan === 'string') return plan;
+    showTonight(plan.at, plan.dark, plan.target);
+  }
+  function skyAtPoint() {
+    if (!earthSite) return;
+    visitSite(earthSite);
+    mark(null);
+    sceneChoices.current?.close();
+    enterSky();
+  }
+  const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;
+  const storm = useMemo(() => atJupiter ? new StormGuide() : undefined, [atJupiter]);
+  const opal = useJupiterPhoto(atJupiter, true, () => {
+    sceneChoices.current?.close();
+    setToolbarOpen(false);
+  });
+  const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
+  function readJupiter(message: string) {
+    if (atJupiter && !opal.brief && !factsOpen && !gallery.current?.open) {
+      const meeting = meetings.answer(message);
+      if (meeting) return meeting;
+    }
+    if (mode === 'orrery' && !opal.brief && (nav.level === 'planet' || nav.level === 'moon') && nav.planetId === 'jupiter') {
+      const reading = lightReading(message, new Date(timeRef.current), observer, nav.level === 'moon' ? nav.moonId : 'jupiter');
+      if (reading) return reading;
+    }
+    if (!storm || factsOpen || gallery.current?.open) return;
+    const photo = opal.answer(message);
+    if (photo) return photo;
+    const answer = storm.answer(message);
+    if (answer) sceneChoices.current?.close();
+    return answer;
+  }
+  function showWorldScenes() {
+    const dialog = sceneChoices.current;
+    if (!dialog || !worldDock || (document.querySelector('dialog[open]') && !dialog.open)) return;
+    setToolbarOpen(false);
+    if (!dialog.open) {
+      dialog.showModal();
+      dialog.focus();
+    }
+    return dialog;
+  }
+  function openSelected(id: string) {
+    if (!worldDock || world.id !== id) return false;
+    if (!cinemaMode && !wideOrbit) showWorldScenes();
+    return true;
+  }
+  const orbitGuide = useRef<import('./voice/orbitGuide').PointOrbit | null>(null);
   const voice = useSolarConversation({
+    onWorldScenes: () => {
+      if (flight?.pilot.showNearby) return flight.pilot.showNearby();
+      if (cinemaMode || wideOrbit) return 'Return to the standard world view first.';
+      if (nav.level === 'system' && !expedition && !(mode === 'orrery' && showRubin) &&
+          openGallery.current && (!document.querySelector('dialog[open]') || gallery.current?.open)) {
+        setToolbarOpen(false);
+        return openGallery.current();
+      }
+      const dialog = showWorldScenes();
+      if (!dialog) return 'Focus a planet or moon and close other dialogs first.';
+      const tiles = Array.from(dialog.querySelectorAll<HTMLElement>('[data-scene-title]'), b => b.dataset.sceneTitle);
+      const actions = Array.from(dialog.querySelectorAll('button:not(header button, [data-scene-title]), header button[aria-label^="NASA news"], header .world-scenes__sky'),
+        b => b.getAttribute('aria-label') ?? b.textContent).join(', ');
+      return 'Opened ' + dialog.getAttribute('aria-label') + '. ' +
+        (tiles.length ? 'Scene previews in order: ' + tiles.join(', ') + '. Offer “preview the first one”. ' : '') +
+        'Other actions: ' + actions + '. Wait for the visitor to choose.';
+    },
+    newsBrief: news.brief,
+    onNews: news.open,
+    onNewsTurn: dragonfly.view ? dragonfly.follow : news.reader || news.atlas ? news.follow :
+      canExplore ? message => {
+        if (flight && !flight.pilot.returnToMap && history.state?.dragonflyStory && history.state?.fromExplorer && backToTitanMap(message)) {
+          history.back();
+          return 'Returning to the NASA landing map.';
+        }
+        if (flight?.pilot.returnToMap && backToTitanMap(message)) {
+          flight.pilot.returnToMap();
+          return 'Returning to the previous Titan image. Wait for confirmation.';
+        }
+        return dragonfly.follow(message) ?? news.follow(message);
+      } : undefined,
+    onCloseNews: dragonfly.view ? step=>step?dragonfly.back():dragonfly.close() : news.reader || news.atlas ? (stepBack) => stepBack ? news.back() : news.close() : undefined,
+    lunar: { active: lab !== null, frame: moonFrame, open: openLab },
     currentRate: rate,
-    scene: { quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
+    onEarthSite: () => {
+      if (!earthSite || !sceneChoices.current?.open || world?.id !== 'earth') return false;
+      skyAtPoint();
+      return true;
+    },
+    onEarthView: side => {
+      sceneChoices.current?.close();
+      exitFlight();
+      setToolbarOpen(false);
+      closeTides(false);
+      goToPlanet('earth', side);
+    },
+    onTitanSpectrum: band => {
+      sceneChoices.current?.close();
+      exitFlight();
+      setToolbarOpen(false);
+      goToMoon('saturn', 'titan', band);
+    },
+    onExpedition:startFlight,
+    onFlightAction:action=>{
+      if (!flight && worldDock && rockyWorld(world.id) && action === 'fly') {
+        sceneChoices.current?.close();
+        openFlight('terrain');
+        return 'Opening the illustrated surface of ' + world.name + '. Wait for confirmation before describing motion.';
+      }
+      if (!flight && worldDock && cloudWorld(world.id) && action === 'fly') {
+        sceneChoices.current?.close();
+        openFlight('clouds');
+        return 'Opening the illustrated clouds of ' + world.name + '. Wait for confirmation before describing motion.';
+      }
+      if (!flight && isNamedStop(action) && canExplore) {
+        openFlight(stopScene(action), action);
+        return openingStop(action);
+      }
+      if(!flight)return 'Open an immersive scene first.';
+      return runFlightAction(flight.pilot, action);
+    },
+    scene: {
+      startPlanetFlight: !canExplore || news.reader || news.atlas || opal.brief || dragonfly.brief
+        ? undefined : expedition ? flight?.pilot.startPlanetFlight : planet => {
+          sceneChoices.current?.close();
+          gallery.current?.close();
+          // Set the destination path and flight flags in one history entry.
+          // Back must return to the actual origin, without an intermediate dock.
+          const url = new URL(navToPath({ level: 'planet', planetId: planet }), location.origin);
+          url.searchParams.set('scene', 'orbit');
+          url.searchParams.set(rockyWorld(planet) ? 'terrain' : 'clouds', '1');
+          history.pushState({ fromExplorer: true }, '', url);
+          goToPlanet(planet);
+          setFactsFor(null);
+          setToolbarOpen(false);
+          setFlight(null);
+          setExpedition('orbit');
+          return 'Opening the illustrated flight at ' + planet + '. Wait for the new viewpoint before describing motion.';
+        },
+      skyAction: shadow.surface ? message => {
+        if (!eclipseSideRequest(message, 'earth')) return;
+        backFromFlight();
+        return 'Returning to the same eclipse from the original Earth site. Keep the current clock.';
+      } : mode === 'sky' && !news.reader && !news.atlas && !flight && !opal.brief && !dragonfly.brief
+        ? message => {
+          if (shadow.kind === 'lunar' && eclipseSideRequest(message,'tycho')) {
+            shadow.visitTycho();
+            return 'Opening the same eclipse on the crater floor at Tycho. Wait for the surface view. The clock is shared.';
+          }
+          return guideSky(message, new Date(timeRef.current), observer, skyTarget, {
+            lens: lens => {
+              if (deviceOrientation.active) deviceOrientation.stop();
+              setSkyLook(previous => ({ lens, key: (previous?.key ?? 0) + 1 }));
+            },
+            shadow: shadow.command, find: findInSky, launch: launchFromSky, dusk: jumpToDusk, clear: () => setSkyTarget(null),
+          });
+        } : returnToObserver && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !tides.state && !quasiOpen
+            ? message => {
+                if (!returnSkyRequest(message) || !returnToObserver()) return;
+                sceneChoices.current?.close();
+                return 'Returning to the original observing site on Earth at the current simulation time. Do not call another navigation tool.';
+              } : canExplore && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !showRubin
+                ? message => {
+                  const pin = sceneChoices.current?.open ? earthSite : null;
+                  return tonightFromSpace(message, new Date(), observer, pin, showTonight);
+                } : undefined,
+      pointOrbit: !opal.brief && canExplore && !cinemaMode && !wideOrbit && !expedition && !news.reader && !news.atlas &&
+        !dragonfly.brief && (nav.level === 'planet' || (nav.level === 'system' && !(mode === 'orrery' && showRubin)))
+        ? (message, session) => sceneChoices.current?.open || gallery.current?.open ? undefined : orbitGuide.current?.(message, session, inquireWorld) : undefined,
+      ioReading: flight?.pilot.lastSpot,
+      choosePreview: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.choosePreview ??
+        (message => galleryChoice.current?.(message) ?? localChoice.current?.(message)) : undefined,
+      sceneReading: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.sceneReading ?? (storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
+      flightWorld: flight && flight.pilot.place.level !== 'system'
+        ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
+      activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
     onOpenQuasiMoon: openQuasi,
     onSetTides: (enabled) => {
       if (enabled) { goToPlanet('earth'); tides.open(); }
@@ -347,18 +823,34 @@ function App() {
     currentMode: mode,
     currentObserver: observer,
     displayTime,
-    onNavigatePlanet: handlePlanetClick,
+    onNavigatePlanet: id=>{
+      if (mode === 'sky') return launchFromSky(id);
+      if(flight){flight.pilot.send('go',{kind:'planet',id,name:getPlanetById(id)!.name});return}
+      handlePlanetClick(id);
+    },
     onNavigateMoon: (planetId, moonId) => {
+      if (mode === 'sky') {
+        setSkyTarget(moonId === 'moon' || isSatellite(moonId) ? moonId : planetId);
+        return launch({ level: 'moon', planetId, moonId });
+      }
+      if(flight){flight.pilot.send('go',{kind:'moon',id:moonId,name:getMoonById(moonId)!.name});return}
       closeTides(false);
       viewTransition(() => goToMoon(planetId, moonId), ['detail-open']);
     },
-    onNavigateSun: handleSunClick,
+    onNavigateSun: ()=>{if (mode === 'sky') return launchFromSky('sun'); exitFlight();handleSunClick()},
     onTrackMission: (missionId: string) => {
       closeTides(false);
       if (mode === 'orrery') { goToPlanet('earth'); startOrreryMission(); }
       else viewTransition(() => goToMission(missionId), ['detail-open']);
     },
     onGoBack: () => {
+      if (opal.dialog) {opal.close();return;}
+      if(flight?.pilot.closeChoices){flight.pilot.closeChoices();return;}
+      if(flight){flight.pilot.send('back');return;}
+      if(gallery.current?.open){gallery.current.close();return;}
+      if(sceneChoices.current?.open){sceneChoices.current.close();return;}
+      if(factsOpen){setFactsFor(null);return;}
+      if (lab !== null) { closeLab(); return; }
       if (orreryMissionActive) { setOrreryMissionActive(false); return; }
       handleBack();
     },
@@ -368,7 +860,7 @@ function App() {
       }
       setSunLayerOverride(layerIndex);
     },
-    onSwitchMode: (nextMode) => { if (nextMode === 'sky') closeTides(false); setMode(nextMode); },
+    onSwitchMode: (nextMode) => { exitFlight(); if (nextMode === 'sky') { closeTides(false); enterSky(); } else setMode(nextMode); },
     onSetDate: setDate,
     onSetRate: setRate,
     onUnavailable: stella.markUnavailable,
@@ -376,23 +868,35 @@ function App() {
   });
 
   useEffect(() => {
-    if (nav.level !== 'system') {
+    if (!expedition && nav.level !== 'system') {
       voice.notifyNavChange(nav);
     }
   }, [nav]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    voice.notifyModeChange(mode);
+    if(!expedition)voice.notifyModeChange(mode);
     trackModeSwitch(mode);
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Resolve current planet/moon from nav state
-  const currentPlanet = (nav.level === 'planet' || nav.level === 'moon')
-    ? getPlanetById(nav.planetId)
-    : undefined;
-  const currentMoon = nav.level === 'moon'
-    ? getMoonById(nav.moonId)
-    : undefined;
+  function seeMoon(time: number) {
+    const date = new Date(time);
+    setLab(null);
+    goToSystem();
+    setDate(date);
+    setRate(0);
+    setMode('sky');
+    setCinemaMode(false);
+    setShowLabels(true);
+    if (deviceOrientation.active) deviceOrientation.stop();
+    const moon = getHorizontalPosition('moon', date, observer);
+    setMoonJump(moon.altitude <= 0 ? { time, site: observer, next: nextHighMoon(date, observer) } : null);
+    setSkyLook(previous => ({ ...moon, key: (previous?.key ?? 0) + 1 }));
+  }
+
+  const worldScenes = worldDock && !wideOrbit && (
+    <WorldScenes tonight={openTonight} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+      compare={currentMoon?undefined:enterVisit} />
+  );
   const currentMission = nav.level === 'mission'
     ? getMissionById(nav.missionId)
     : undefined;
@@ -422,9 +926,170 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- missionTick is intentional to force recompute
   }, [currentMission, missionTick]);
 
+  const host=useMemo(()=>expedition?{start:expedition,skyWindow:shadow.surface,openFlight,mapOpen:!!dragonfly.view,dragonfly:dragonfly.choose,news:news.open,followNews:news.follow,exit:backFromFlight,publish:setFlight,
+    micNotice:voice.micError?(voice.micError==='not-allowed'?'Microphone permission denied. You can still type commands.':'Stella could not connect. You can still type commands.'):undefined,
+    dismissNotice:voice.clearMicError,
+    stella:voice.agentId && (voice.status!=='off'||stella.available)?voice.toggle:undefined,talking:voice.status!=='off'}:undefined,
+    [expedition,shadow.surface,openFlight,dragonfly.view,dragonfly.choose,news.open,news.follow,backFromFlight,voice.micError,voice.clearMicError,voice.agentId,stella.available,voice.toggle,voice.status]);
+  const skyIdle = useSkyIdle(mode === 'sky' && !expedition && !toolbarOpen && lab === null);
+  const overview = canExplore && nav.level === 'system' && !expedition && !(mode === 'orrery' && showRubin);
+  const skyDock = mode === 'sky';
+  const dock = overview || !!worldDock || skyDock;
+  const skyControls = skyDock ? {
+    idle: skyIdle, tracking: deviceOrientation.active,
+    finder: {shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
+      onLab: canOpenLab ? openLab : undefined},
+    compass: <>
+          {deviceOrientation.supported && (
+            <button
+              className={`app__device-orient-btn${deviceOrientation.active ? ' app__device-orient-btn--active' : ''}`}
+              onClick={deviceOrientation.active ? deviceOrientation.stop : deviceOrientation.start}
+              type="button"
+              aria-pressed={deviceOrientation.active}
+              title={deviceOrientation.active ? 'Disable compass tracking' : 'Point phone at sky'}
+              aria-label={deviceOrientation.active ? 'Disable compass tracking' : 'Point phone at sky'}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill={deviceOrientation.active ? 'currentColor' : 'none'} />
+              </svg>
+              <span>{deviceOrientation.active ? deviceOrientation.heading === null ? 'Finding north…' : 'Tracking' : 'Compass'}</span>
+            </button>
+          )}
+          {deviceOrientation.unavailable && !deviceOrientation.denied && (
+            <div className="app__device-orient-denied" role="status">No compass reading. Drag to look around.</div>
+          )}
+          {deviceOrientation.denied && (
+            <div className="app__device-orient-denied">
+              Compass access denied. Enable in browser settings.
+            </div>
+          )}
+    </>,
+  } : undefined;
+  const heldWorld = useRef<string | null>(null);
+  const holdScope = dock && !skyDock && !cinemaMode && !wideOrbit && !factsOpen && !news.reader && !news.atlas &&
+    !dragonfly.view && !opal.dialog && tour.phase === 'idle' ? mode + ':' + (world?.id ?? 'system') : undefined;
+  useEffect(() => {
+    const id = heldWorld.current;
+    heldWorld.current = null;
+    const dialog = sceneChoices.current;
+    if (id && holdScope && world?.id === id && dialog && !document.querySelector('dialog[open]')) {
+      dialog.showModal();
+      dialog.focus();
+    }
+  }, [holdScope, world?.id]);
+  function inquireWorld(id: string, open: boolean) {
+    const choices = nearby[id];
+    if (!choices || !holdScope || document.querySelector('dialog[open]')) return;
+    const name = (getMoonById(id) ?? getPlanetById(id))?.name;
+    const list = choices.map(choice => titles[choice]).join(', ');
+    if (!open) return 'At ' + name + ' the scenes are ' + list +
+      '. Stay here. Offer “show me the scenes there” or hold the world until pictures appear and release.';
+    inspectWorld(id);
+    return 'Opening ' + name + ' scenes. Scene previews in order: ' + list +
+      '. Offer “preview the first one”. Wait for the visitor to choose. No other navigation needed.';
+  }
+  function inspectWorld(id: string) {
+    if (openSelected(id)) return;
+    setToolbarOpen(false);
+    heldWorld.current = id;
+    const moon = getMoonById(id);
+    if (moon) goToMoon(moon.parentPlanetId, id);
+    else goToPlanet(id);
+  }
+  const scenes = canExplore ? (
+    <ScenePicker dialog={gallery} choice={galleryChoice} show={openGallery}
+      start={startFlight}
+      voyager={()=>{setToolbarOpen(false);news.openVoyager()}}
+      bennu={() => {
+        setToolbarOpen(false);
+        news.openBennu();
+      }}
+      image={id => {
+        setToolbarOpen(false);
+        news.openImage(id);
+      }}
+      tour={overview && voice.status === 'off' ? startTour : undefined}
+      phases={openLab}
+      phaseLink={() => '/' + moonHash(phaseTime())}
+      news={() => {
+        setToolbarOpen(false);
+        void news.open();
+      }}
+    />
+  ) : (
+    canOpenLab && (
+      <button
+        className="app__toolbar-btn"
+        type="button"
+        aria-label="Open Moon phases"
+        title="Moon phases"
+        onClick={openLab}
+      >
+        <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" />
+          <path d="M10 2a8 8 0 0 1 0 16q8 -8 0 -16" fill="#ffd18a" />
+        </svg>
+      </button>
+    )
+  );
+  const stellaButton = voice.agentId && (
+    <button
+      className={`app__toolbar-btn${voice.status !== 'off' ? ' app__toolbar-btn--voice-on' : ''}${stellaBeckon === 'button' ? ' app__toolbar-btn--beckon' : ''}`}
+      data-stella-entry
+      onClick={() => {
+        // Out of credit or switched off: explain instead of opening the mic.
+        if (!stella.available && voice.status === 'off') setStellaRestingNotice(true);
+        else voice.toggle();
+        setToolbarOpen(false);
+      }}
+      type="button"
+      aria-label={
+        !stella.available && voice.status === 'off'
+          ? 'Stella is resting right now'
+          : voice.status === 'off'
+            ? 'Talk to Stella'
+            : 'Stop Stella'
+      }
+      title={
+        !stella.available && voice.status === 'off'
+          ? 'Stella is resting right now'
+          : voice.status === 'off'
+            ? 'Talk to Stella'
+            : 'Stop Stella'
+      }
+      data-resting={!stella.available || undefined}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill={voice.status !== 'off' ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
+        <path d="M12 1C12 1 14 8 16 10C18 12 23 12 23 12C23 12 18 12 16 14C14 16 12 23 12 23C12 23 10 16 8 14C6 12 1 12 1 12C1 12 6 12 8 10C10 8 12 1 12 1Z" />
+      </svg>
+    </button>
+  );
   return (
-    <div className={`app${cinemaMode ? ' app--cinema' : ''}`} data-nav-level={nav.level}>
-      {!quasiOpen && !cinemaMode && mode === 'artistic' && (
+    <div data-sky-idle={skyIdle || undefined} data-overview={dock || undefined} data-world={worldDock ? world.id : undefined} data-visiting={!!visiting || undefined} data-moon-scene={lab !== null || undefined} className={`app${cinemaMode ? ' app--cinema' : ''}`} data-nav-level={nav.level}>
+      {opal.dialog && <JupiterPhoto {...opal.dialog} talking={voice.status!=='off'}
+        voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined} />}
+      {dragonfly.view && <DragonflyMap coastMemory={dragonfly.coastMemory} key={mapPlate(dragonfly.view)} flyover={dragonfly.flyover} report={dragonfly.report} view={dragonfly.view} choose={dragonfly.choose} back={dragonfly.back} land={dragonfly.land}
+        talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
+        notice={voice.micError?'Stella could not connect.':undefined}/>}
+      {news.atlas ? <AtlasDialog atlas={news.atlas} browse={news.browsePhoto} back={news.back} hangUp={voice.status==='off'?undefined:voice.toggle} /> :
+        news.reader?.flyby ? <FlybyDialog view={news.reader.flyby} back={news.back}
+          talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
+        news.reader?.voyager ? <VoyagerDialog view={news.reader.voyager} back={news.back}
+          talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
+        news.reader?.bennu ? <BennuDialog view={news.reader.bennu} back={news.back}
+          talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
+          notice={voice.micError ? 'Stella could not connect.' : undefined}/> :
+        news.reader && <NewsReader news={news} talk={voice.agentId && stella.available ? voice.toggle : undefined} hangUp={voice.status==='off'?undefined:voice.toggle}  />}
+      {!expedition && <>
+      {!dock && !visiting && !quasiOpen && !cinemaMode && mode === 'artistic' && (
         <header className="app-header">
           <p className="app-subtitle">
             {nav.level === 'planet' ? 'Click any moon to explore' :
@@ -444,32 +1109,85 @@ function App() {
         </div>
       )}
 
+      {lab !== null && engineReady && (
+        <Suspense fallback={<div className="app__scene-loading" role="status">Finding the Moon…</div>}>
+          <MoonLab onGround={setMoonGround} onStopVoice={voice.status === 'off' ? undefined : voice.toggle} frameRef={moonFrame} key={lab} initialTime={lab} onClose={closeLab} onSky={seeMoon} />
+        </Suspense>
+      )}
+      {visiting && currentPlanet && !cinemaMode && lab === null &&
+        <VisitControls planet={currentPlanet} planets={planets} visit={visiting} change={setVisit}
+          select={id => {
+            setVisit(planetVisit(id,{...visiting,moonId:undefined,view:visiting.view==='surface'?'orbit':visiting.view}));
+            goToPlanet(id);
+          }} onLab={canOpenLab && currentPlanet.id === 'earth' ? openLab : undefined} />}
+      </>}
+      <WorldPeek scope={holdScope} open={inspectWorld}>
       <SolarSystemScene
+        meeting={meetings.pair}
+        stormGuide={storm}
+        orbitGuide={orbitGuide}
+        key="universe"
+        flyby={news.reader?.flyby}
+        voyager={news.reader?.voyager}
+        bennu={news.reader?.bennu}
+        atlas={news.atlas}
+        onWide={setWideOrbit}
+        visit={flight && scenePlanet ? {planet:scenePlanet, settings:flight,navigate:()=>{}} : visiting && currentPlanet && lab === null ? {
+          planet: currentPlanet,
+          settings: visiting,
+          navigate: target => {
+            if (target.kind === 'sun') return handleSunClick();
+            if (target.kind === 'moon') {
+              setVisit(current => current && {...current, view:'surface', moonId:target.id});
+              return;
+            }
+            const same = target.id === currentPlanet.id;
+            setVisit(current => current && {...current, view:'sky', moonId:same ? current.moonId : undefined});
+            if (!same) goToPlanet(target.id);
+          },
+        } : undefined}
+        moonGround={moonGround}
+        moonFrame={lab !== null ? moonFrame : undefined}
         quasiMoon={quasiOpen ? quasiPlayback : null}
         tides={tides.state}
         planets={planets}
         moonsByPlanet={moonsByPlanet}
         missions={missions}
-        nav={nav}
-        onPlanetClick={handlePlanetClick}
-        onMoonClick={handleSceneMoonClick}
-        onSunClick={handleSunClick}
-        showLabels={showLabels}
+        nav={flight && scenePlanet ? flight.pilot.place.level==='system'?{level:'system'}:{level:'planet',planetId:scenePlanet.id}:nav}
+        onPlanetClick={id => { if (mode === 'sky') return selectSkyTarget(id); if (!openSelected(id)) handlePlanetClick(id); }}
+        onMoonClick={visiting && lab === null
+          ? (_, moonId) => setVisit(current => current && {...current, view:'surface', moonId})
+          : mode === 'sky' ? (_, id) => selectSkyTarget(id) : (parent, id) => {
+              if (!openSelected(id)) handleSceneMoonClick(parent, id);
+            }}
+        onSunClick={mode === 'sky' ? () => selectSkyTarget('sun') : handleSunClick}
+        showLabels={!(skyDock && cinemaMode) && !skyIdle && !flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
         showBelts={showBelts}
         showConstellations={showConstellations}
         deviceOrientation={deviceOrientation.active}
         deviceHeadingRef={deviceOrientation.headingRef}
         devicePitchRef={deviceOrientation.pitchRef}
+        earthPicker={worldDock && world.id === 'earth' && !wideOrbit && !cinemaMode ? {
+          site: earthSite,
+          select: (site, x, y) => { if (showWorldScenes()) mark({view: nav, site, x, y}); },
+        } : undefined}
+        skyTarget={skyTarget}
         skyLook={skyLook}
+        skyTrip={(nav.level === 'planet' && skyTarget === nav.planetId) || (nav.level === 'moon' && nav.moonId === 'moon' && skyTarget === 'moon') ? trip : undefined}
         orreryMission={orreryMissionActive ? getMissionById('artemis-2') : undefined}
         cinematicShot={tour.phase === 'idle' ? null : tourShot}
         rubin={showRubin ? { asteroids: rubinAsteroids, selectedId: rubinSelectedId, view: rubinView, onSelect: selectRubinFromScene } : null}
       />
 
+      </WorldPeek>
+      {host?<Suspense fallback={null}><PilotScene key={host.start} host={host}/></Suspense>:<>
       {quasiOpen && nav.level === 'system' && <Suspense fallback={<div className="app__scene-loading" role="status">Finding Earth’s companion…</div>}>
         <QuasiMoonPanel {...quasiPlayback} onView={setQuasiView} onClose={closeQuasi} onPlay={() => setQuasiPlaying(value => !value)} />
       </Suspense>}
-      {!quasiOpen && hideDetails && !cinemaMode && !tides.state && !orreryMissionActive && mode !== 'sky' && nav.level === 'planet' && nav.planetId === 'earth' && <button type="button" data-earth-companion className="earth-companion earth-companion--compact" onClick={() => openQuasi()}>Earth has company…</button>}
+      {!worldDock && !wideOrbit && !visiting && !quasiOpen && hideDetails && !cinemaMode && !tides.state && !orreryMissionActive && mode !== 'sky' && nav.level === 'planet' && nav.planetId === 'earth' && <>
+        {!worldScenes && canOpenLab && <button type="button" className="earth-companion earth-companion--compact" style={{bottom: 262}} onClick={openLab}>Why does the Moon change shape?</button>}
+        <button type="button" data-earth-companion className="earth-companion earth-companion--compact" onClick={() => openQuasi()}>Earth has company…</button>
+      </>}
       {mode === 'orrery' && showRubin && !cinemaMode && nav.level === 'system' && (
         <RubinPanel
           asteroids={rubinAsteroids}
@@ -483,7 +1201,12 @@ function App() {
       )}
 
       <div className={`app__toolbar${toolbarOpen ? ' app__toolbar--open' : ''}`}>
-        {/* Hamburger toggle — visible only on compact screens via CSS */}
+        {dock ? <OverviewDock key={mode + (world?.id ?? '')} sky={skyControls} scenes={skyDock ? null : worldScenes || scenes} stella={stellaButton}
+          meetings={atJupiter && mode === 'orrery' ? meetings : undefined}
+          world={worldDock ? world.name : undefined}
+          onBack={nav.level === 'moon' ? handleBack : handleClose}
+          onFacts={() => { setToolbarOpen(false); setFactsFor(nav); }}
+          more={toolbarOpen} setMore={setToolbarOpen} cinema={cinemaMode} setCinema={setCinemaMode}/> :
         <button
           className={`app__toolbar-toggle${stellaBeckon === 'menu' ? ' app__toolbar-toggle--beckon' : ''}`}
           onClick={() => setToolbarOpen(v => !v)}
@@ -504,9 +1227,10 @@ function App() {
               </>
             )}
           </svg>
-        </button>
+        </button>}
         <div className="app__toolbar-items">
           <GraphicsSettings />
+          {!skyDock && !overview && (!worldDock || worldScenes) && scenes}
           {mode !== 'sky' && (
             <button className={`app__toolbar-btn${showBelts ? ' app__toolbar-btn--active' : ''}`}
               type="button" aria-label={showBelts ? 'Hide asteroid and Kuiper belts' : 'Show asteroid and Kuiper belts'}
@@ -557,26 +1281,7 @@ function App() {
               </svg>
             </button>
           )}
-          {voice.agentId && (
-            <button
-              className={`app__toolbar-btn${voice.status !== 'off' ? ' app__toolbar-btn--voice-on' : ''}${stellaBeckon === 'button' ? ' app__toolbar-btn--beckon' : ''}`}
-              data-stella-entry
-              onClick={() => {
-                // Out of credit or switched off: explain instead of opening the mic.
-                if (!stella.available && voice.status === 'off') setStellaRestingNotice(true);
-                else voice.toggle();
-                setToolbarOpen(false);
-              }}
-              type="button"
-              aria-label={!stella.available && voice.status === 'off' ? 'Stella is resting right now' : voice.status === 'off' ? 'Talk to Stella' : 'Stop Stella'}
-              title={!stella.available && voice.status === 'off' ? 'Stella is resting right now' : voice.status === 'off' ? 'Talk to Stella' : 'Stop Stella'}
-              data-resting={!stella.available || undefined}
-            >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill={voice.status !== 'off' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5">
-                <path d="M12 1C12 1 14 8 16 10C18 12 23 12 23 12C23 12 18 12 16 14C14 16 12 23 12 23C12 23 10 16 8 14C6 12 1 12 1 12C1 12 6 12 8 10C10 8 12 1 12 1Z" />
-              </svg>
-            </button>
-          )}
+          {!dock && stellaButton}
           <button
             className="app__toolbar-btn"
             onClick={() => { setShowLabels(v => !v); setToolbarOpen(false); }}
@@ -666,7 +1371,7 @@ function App() {
 
       <StellaCallout
         available={!!voice.agentId && stella.available}
-        suppressed={quasiOpen || cinemaMode || voice.status !== 'off' || tour.phase !== 'idle'}
+        suppressed={overview || nav.level === 'planet' || nav.level === 'moon' || wideOrbit || !!visiting || lab !== null || mode === 'sky' || quasiOpen || cinemaMode || voice.status !== 'off' || tour.phase !== 'idle'}
         toolbarOpen={toolbarOpen}
         onVisibleChange={setStellaBeckon}
         onTour={startTour}
@@ -706,7 +1411,12 @@ function App() {
       )}
 
       {headsetRoom && !cinemaMode && !quasiOpen && nav.level === 'system' && (
-        <a className="app__room-link" href="/ar">See it in your room</a>
+        <a className="app__room-link" href="/ar" aria-label="Open headset view" title="Open headset view">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M4 6h16q2 0 2 3v7q0 2-2 2h-4l-3-3h-2l-3 3H4q-2 0-2-2V9q0-3 2-3Z"/>
+            <circle cx="7" cy="11.5" r="2"/><circle cx="17" cy="11.5" r="2"/>
+          </svg>
+        </a>
       )}
 
       {!cinemaMode && (
@@ -722,7 +1432,7 @@ function App() {
         </a>
       )}
 
-      {nav.level !== 'system' && (hideDetails || nav.level === 'mission' || !!tides.state) && (
+      {!worldDock && !visiting && nav.level !== 'system' && (hideDetails || nav.level === 'mission' || !!tides.state) && (
         <div className="app__cinema-nav">
           <button
             className="app__cinema-nav-btn"
@@ -792,7 +1502,7 @@ function App() {
         <PlanetDetail
           planet={currentPlanet}
           onDiscoverCompanion={!quasiOpen && currentPlanet.id === 'earth' && mode !== 'sky' && !orreryMissionActive ? () => openQuasi() : undefined}
-          onClose={handleClose}
+          onClose={() => setFactsFor(null)}
           onMoonClick={handleMoonClick}
         />
       )}
@@ -800,12 +1510,11 @@ function App() {
       {!hideDetails && nav.level === 'moon' && currentPlanet && currentMoon && (
         <MoonDetail
           moon={currentMoon}
-          onClose={handleClose}
-          onBack={handleBack}
+          onClose={() => setFactsFor(null)}
         />
       )}
 
-      {!quasiOpen && mode !== 'artistic' && (
+      {!dock && !quasiOpen && mode !== 'artistic' && (
         <TimeControls
           missionActive={orreryMissionActive}
           onReplayMission={startOrreryMission}
@@ -813,43 +1522,56 @@ function App() {
       )}
       {mode === 'sky' && (
         <>
-          <ObserverPicker />
-          {!cinemaMode && <SkyFinder planets={planets} onFind={findInSky} />}
-          {deviceOrientation.supported && (
-            <button
-              className={`app__device-orient-btn${deviceOrientation.active ? ' app__device-orient-btn--active' : ''}`}
-              onClick={deviceOrientation.active ? deviceOrientation.stop : deviceOrientation.start}
-              type="button"
-              title={deviceOrientation.active ? 'Disable compass tracking' : 'Point phone at sky'}
-              aria-label={deviceOrientation.active ? 'Disable compass tracking' : 'Point phone at sky'}
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill={deviceOrientation.active ? 'currentColor' : 'none'} />
-              </svg>
-              <span>{deviceOrientation.active ? 'Tracking' : 'Compass'}</span>
-            </button>
-          )}
-          {deviceOrientation.denied && (
-            <div className="app__device-orient-denied">
-              Compass access denied. Enable in browser settings.
+          {!cinemaMode && moonJump && moonJump.site === observer && rate === 0 && displayTime.getTime() === moonJump.time && (
+            <div className="moon-jump">
+              <button aria-label="Dismiss Moon suggestion" onClick={() => setMoonJump(null)}>×</button>
+              The Moon is below the horizon here.
+              {moonJump.next && <button onClick={() => seeMoon(moonJump.next!.getTime())}>
+                Jump to 10° above the horizon · {moonJump.next.toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC
+              </button>}
             </div>
           )}
         </>
       )}
-      <ModeToggle />
+      {!dock && !(visiting && cinemaMode) && <ModeToggle />}
 
+      </>}
       <Analytics />
       <SpeedInsights />
     </div>
   );
 }
 
+const PilotScene = memo(lazy(()=>import('./features/pilot/PilotScene')));
+function readExpedition(): Expedition | 'orbit' | null {
+  const scene = new URLSearchParams(location.search).get('scene');
+  if(scene==='orbit' && orbitAt(location.pathname))return 'orbit';
+  return isExpedition(scene) ? scene : null;
+}
+const prototype = new URLSearchParams(location.search).get('pilot')==='1';
 function AppWithProviders() {
+  const [lab, setLabTime] = useState(() => readMoonScene(location.hash));
+  useEffect(() => {
+    const sync = () => setLabTime(readMoonScene(location.hash));
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  function setLab(time: number | null) {
+    const url = new URL(location.href);
+    url.hash = time === null ? '' : moonHash(time);
+    if (time !== null && lab === null) {
+      history.pushState({...history.state, fromMoonPicker: true}, '', url);
+    } else {
+      const state = {...history.state};
+      if (time === null) delete state.fromMoonPicker;
+      history.replaceState(state, '', url);
+    }
+    setLabTime(time);
+  }
   return (
     <GraphicsQualityProvider>
-      <AstronomyProvider>
-        <App />
+      <AstronomyProvider initialExplore={prototype} suspended={!prototype && lab !== null}>
+        <App lab={lab} setLab={setLab} />
       </AstronomyProvider>
     </GraphicsQualityProvider>
   );

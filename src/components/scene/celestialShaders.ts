@@ -13,6 +13,7 @@ export const celestialVertex = /* glsl */ `
 
 export const galaxyFragment = /* glsl */ `
   uniform sampler2D uMap;
+  uniform bool uSystem;
   uniform float uOpacity;
   uniform bool uHorizon;
   varying vec3 vDirection;
@@ -22,7 +23,22 @@ export const galaxyFragment = /* glsl */ `
     vec3 direction = normalize(vDirection);
     vec2 uv = vec2(atan(direction.z, direction.x) / 6.28318530718 + 0.5,
                    asin(clamp(direction.y, -1.0, 1.0)) / 3.14159265359 + 0.5);
-    gl_FragColor = vec4(texture2D(uMap, uv).rgb, uOpacity);
+    // Avoid a dark mipmap seam as the flight pans through ±180°.
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    dx.x -= floor(dx.x + .5);
+    dy.x -= floor(dy.x + .5);
+    vec3 light = textureGrad(uMap, uv, dx, dy).rgb;
+    if (uSystem) {
+      // Keep the broad dust lanes while suppressing magnified raster
+      // noise. Apply exposure before output conversion so the sky stays
+      // consistent with and without the bloom render target.
+      vec3 diffuse = textureGrad(uMap, uv, 7.0*dx, 7.0*dy).rgb;
+      light = mix(diffuse, light, .33);
+      float density = dot(light, vec3(.2126, .7152, .0722));
+      vec3 tint = mix(vec3(.36,.53,1.), vec3(1.,.87,.80), smoothstep(.06,.34,density));
+      light = vec3(.00045,.00083,.0022) + light*tint*(.035+.25*density);
+    }
+    gl_FragColor = vec4(light, uOpacity);
     #include <colorspace_fragment>
   }
 `;

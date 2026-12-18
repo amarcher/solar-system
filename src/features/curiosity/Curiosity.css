@@ -1,0 +1,126 @@
+.news-reader.news-reader--mars {
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: #281b15;
+  overflow: hidden;
+}
+.curiosity,
+.curiosity__image {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+}
+.curiosity__image {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.curiosity__image:active {
+  cursor: grabbing;
+}
+.curiosity__image img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.curiosity nav {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.curiosity nav button {
+  background: #19151499;
+  border: 1px solid #ffffff42;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(14px);
+  transition: opacity 0.25s;
+}
+.curiosity nav button:first-child {
+  margin-right: auto;
+  font-size: 29px;
+}
+.curiosity nav button:hover {
+  background: #1a1411dd;
+}
+.curiosity[data-idle='true'] nav button:not(:hover, :focus-visible, [aria-label='End conversation']) {
+  opacity: 0;
+  pointer-events: none;
+}
+#mars-credit {
+  border: 1px solid #ffffff39;
+  border-radius: 20px;
+  max-width: min(320px, 80vw);
+  padding: 22px;
+  background: #1c1715ee;
+  color: white;
+  margin: auto;
+  font: 500 15px/1.5 system-ui;
+}
+#mars-credit a,
+.curiosity__error {
+  font-size: 13px;
+  color: #ffdea7;
+}
+.curiosity__error {
+  position: absolute;
+  bottom: 20px;
+  left: 18px;
+  padding: 12px;
+  background: #1a1411dd;
+  border-radius: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .curiosity nav button {
+    transition: none;
+  }
+}
+.curiosity__strip {
+  position: absolute;
+  width: min(68vw, 310px);
+
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  border-radius: 10px;
+  border: 1px solid #ffffff55;
+  overflow: hidden;
+  background: #161312 center/100% 100% no-repeat;
+  box-shadow: 0 2px 15px #0006;
+  touch-action: none;
+  cursor: crosshair;
+}
+.curiosity__strip div {
+  position: absolute;
+  outline: 2px solid #ffe3a3;
+  box-shadow: 0 0 0 350px #130b095e;
+  pointer-events: none;
+}
+.curiosity[data-idle='true'] .curiosity__strip:not(:hover, :focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .curiosity__strip {
+    transition: opacity 0.25s;
+  }
+}
+@media (hover: none) {
+  .curiosity[data-idle='true'] nav button:not(:focus-visible, [aria-label='End conversation']),
+  .curiosity[data-idle='true'] .curiosity__strip:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

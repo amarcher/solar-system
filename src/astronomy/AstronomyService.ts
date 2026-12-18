@@ -162,3 +162,63 @@ export function getSiderealTime(time: Date): number {
 export function getEarthEquatorialRotation(time: Date): number[][] {
   return astroModule!.Rotation_EQD_ECL(time).rot;
 }
+
+export function getMoonIllumination(time: Date): number {
+  const A = astroModule!;
+  return A.Illumination(A.Body.Moon, time).phase_fraction;
+}
+
+// SkyScene reaches full night at a solar altitude of −12°. Search in
+// the observer's frame, independent of the device's timezone.
+export const skyNightAltitude = -12;
+
+export function nextDarkSky(date: Date, observer: ObserverLocation): Date | null {
+  const A = loadedEngine();
+  const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
+  if (getHorizontalPosition('sun', date, observer).altitude <= skyNightAltitude + 0.001) return null;
+  // SearchAltitude is geometric. Sky's displayed altitude includes refraction.
+  const altitude = skyNightAltitude + A.InverseRefraction('normal', skyNightAltitude);
+  return A.SearchAltitude(A.Body.Sun, site, -1, date, 1, altitude)?.date ?? null;
+}
+
+/** Rising through 10° geometric altitude, within one lunar cycle. */
+export function nextHighMoon(date: Date, observer: ObserverLocation): Date | null {
+  const A = astroModule!;
+  const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
+  return A.SearchAltitude(A.Body.Moon, site, 1, date, 30, 10)?.date ?? null;
+}
+
+/** Next upper-limb moonrise including refraction at the selected site. */
+export function nextMoonrise(date: Date, observer: ObserverLocation): Date | null {
+  return nextRise('moon', date, observer);
+}
+
+export const risingBodies = ['moon','mercury','venus','mars','jupiter','saturn','uranus','neptune','pluto'] as const;
+export type RiseBody = typeof risingBodies[number];
+export function isRiseBody(id: string): id is RiseBody {
+  return risingBodies.some(body => id === body);
+}
+
+export function nextRise(body: RiseBody, date: Date, observer: ObserverLocation): Date | null {
+  const A = astroModule!;
+  const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
+  return A.SearchRiseSet(resolveBody(body), site, 1, date, 32)?.date ?? null;
+}
+
+export function getVisualMagnitude(id: string, date: Date) {
+  return loadedEngine().Illumination(resolveBody(id), date).mag;
+}
+
+/** Synchronous access for render loops after preload(). */
+export function loadedEngine() {
+  if (!astroModule) throw new Error('Astronomy engine has not been loaded');
+  return astroModule;
+}
+
+// IAU pole of date in the same J2000 ecliptic coordinates as the planets.
+export function planetPole(id:string,date:Date) {
+  const engine = loadedEngine();
+  const pole=engine.RotationAxis(resolveBody(id),date).north;
+  const v=engine.RotateVector(engine.Rotation_EQJ_ECL(),pole);
+  return {x:v.x,y:v.z,z:-v.y};
+}

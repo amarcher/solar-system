@@ -1,0 +1,5 @@
+{
+ "name":"get_astronomy_news","type":"client","expects_response":true,"response_timeout_secs":10,
+ "description":"For current astronomy news or a recent discovery, get recent dated NASA Science items. Credit NASA and state the publication date. If unavailable, say so.",
+ "parameters":{"type":"object","properties":{},"required":[]}
+}

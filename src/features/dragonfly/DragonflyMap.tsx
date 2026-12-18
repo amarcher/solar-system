@@ -1,0 +1,295 @@
+import { useEffect, useRef, useState } from 'react';
+import { icons } from '../pilot/icons';
+import { Coast, type CoastControl } from './Coast';
+import { canyons, huygens, coastSource, isRadar, radarSource, vimsSource, seas, type Sea, source, type MapView } from './mission';
+import './map.css';
+export function DragonflyMap({
+  view,
+  coastMemory,
+  choose,
+  back,
+  land,
+  flyover,
+  voice,
+  talking,
+  notice,
+  report,
+}: {
+  view: MapView;
+  coastMemory: CoastControl;
+  choose: (view: MapView) => void;
+  back: () => void;
+  land: () => void;
+  flyover: () => void;
+  voice?: () => void;
+  talking: boolean;
+  notice?: string;
+  report: (status: 'ready' | 'failed') => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    (el.querySelector<HTMLElement>('.dragonfly-map__coast') ?? el).focus();
+    return () => el.close();
+  }, []);
+  const control = (icon: keyof typeof icons, name: string, press: () => void) => (
+    <button className="dragonfly-map__icon" aria-label={name} title={name} onClick={press}>
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={icons[icon]} />
+      </svg>
+    </button>
+  );
+  const guiding = view === 'survey';
+  const aerial = view === 'aerial' || guiding;
+  const toggleRoute = () => choose(guiding ? 'aerial' : 'survey');
+  const coast = view === 'coast' || aerial;
+  // Reveal on intentional input without changing the camera crop. Keep
+  // focused controls reachable by Tab even after the pointer fades.
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (!aerial || !ready || failed || notice) return;
+    let timer = 0;
+    const wake = () => {
+      clearTimeout(timer);
+      delete dialog.dataset.resting;
+      timer = window.setTimeout(() => { dialog.dataset.resting = 'true'; }, 2400);
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && !e.buttons) wake();
+    };
+    wake();
+    dialog.addEventListener('pointermove', move);
+    dialog.addEventListener('pointerdown', wake);
+    dialog.addEventListener('keydown', wake, true);
+    dialog.addEventListener('focusin', wake);
+    return () => {
+      clearTimeout(timer);
+      delete dialog.dataset.resting;
+      dialog.removeEventListener('pointermove', move);
+      dialog.removeEventListener('pointerdown', wake);
+      dialog.removeEventListener('keydown', wake, true);
+      dialog.removeEventListener('focusin', wake);
+    };
+  }, [aerial, guiding, ready, failed, notice]);
+  const channels = view === 'canyons' || view === 'branches';
+  const surface = view === 'huygens' || view === 'pebbles';
+  const frame = huygens.frame;
+  const radar = isRadar(view);
+  const vims = view === 'vims' || view === 'glint';
+  const global = view === 'vims' || view === 'titan' || view === 'polar';
+  const zoom = () => {
+    if (channels) choose('branches');
+    if (surface) choose('pebbles');
+    if (view === 'kraken') choose('coast');
+    if (global) choose(vims ? 'glint' : radar ? 'kraken' : 'region');
+  };
+  return (
+    <dialog
+      ref={ref}
+      aria-label={
+        channels ? canyons.label : surface ? 'Huygens surface photograph' : vims
+          ? 'Cassini near-infrared view of Titan'
+          : aerial ? 'Illustrated aerial view of Titan' : radar || coast
+            ? 'Cassini radar of Titan'
+            : 'Dragonfly landing region'
+      }
+      className="dragonfly-map"
+      data-view={view}
+      data-coast={coast || undefined}
+      data-talking={talking || undefined}
+      onCancel={(e) => {
+        e.preventDefault();
+        back();
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (aerial && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+          e.preventDefault();
+          if (!e.repeat) toggleRoute();
+        }
+        if (e.key === '+' || e.key === '=') zoom();
+        if (e.key === '-') back();
+      }}
+    >
+      <header>
+        {control(
+          'back',
+          channels ? (view === 'branches' ? 'Show full image' : 'Close image') : surface ? (view === 'pebbles' ? 'Show full photo' : 'Close photo') : vims
+            ? global
+              ? 'Close photo'
+              : 'Show full photo'
+            : global
+              ? 'Close map'
+              : aerial ? 'Return to radar' : coast ? 'Show labels' : radar
+                ? 'Show northern seas'
+                : 'Show Titan',
+          back,
+        )}
+        <strong>
+          {channels ? canyons.label : surface ? huygens.label : vims
+            ? global
+              ? 'Titan · Near infrared'
+              : 'Kraken Mare · Glint'
+            : aerial ? 'Titan · Illustration' : coast ? 'Titan · Cassini radar' : radar
+              ? view === 'polar'
+                ? 'Titan · Cassini radar'
+                : seas[view]
+              : global
+                ? 'Dragonfly · Titan'
+                : view === 'selk'
+                  ? 'Selk Crater'
+                  : 'Ahmakiq Undae'}
+        </strong>
+        {voice && control('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
+      </header>
+      <div className="dragonfly-map__stage">
+        {channels ? (
+          <button className="dragonfly-map__channels" aria-label={view === 'branches' ? 'Zoom out' : 'Inspect channels'}
+            onClick={view === 'branches' ? back : zoom}>
+            <img src={canyons.src} draggable={false}
+              alt="Dark channels branch across the upper left of Cassini’s radar image and join Ligeia Mare on the right."
+              onLoad={()=>{setReady(true);report('ready')}}
+              onError={()=>{setFailed(true);report('failed')}} />
+          </button>
+        ) : surface ? (
+          <button className="dragonfly-map__huygens" aria-label={view === 'pebbles' ? 'Zoom out' : 'Inspect pebbles'}
+            onClick={view === 'pebbles' ? back : zoom}>
+            <img src={huygens.src} draggable={false}
+              alt="Processed color photograph of rounded objects on Titan’s surface beneath a hazy orange horizon."
+              style={{width: frame.fullWidth/frame.width*100+'%', left: -frame.x/frame.width*100+'%', top: -frame.y/frame.height*100+'%'}}
+              onLoad={()=>{setReady(true);report('ready')}}
+              onError={()=>{setFailed(true);report('failed')}} />
+          </button>
+        ) : coast ? (
+          <Coast aerial={aerial} guiding={guiding} hold={() => choose('aerial')} fallback={() => choose('coast')} memory={coastMemory} report={status => {
+            setReady(status === 'ready');
+            setFailed(status === 'failed');
+            report(status);
+          }} />
+        ) : vims ? (
+          <div className="dragonfly-map__vims">
+            <img
+              src="/scenes/PIA18432.jpg"
+              alt="Cassini’s near-infrared mosaic of Titan. Sunlight reflects off Kraken Mare at upper left."
+              onLoad={() => {
+                setReady(true);
+                report('ready');
+              }}
+              onError={() => {
+                setFailed(true);
+                report('failed');
+              }}
+            />
+            {ready &&
+              (global ? (
+                <button className="dragonfly-map__spark" aria-label="Zoom to the sunglint" onClick={zoom} />
+              ) : (
+                <button className="dragonfly-map__wide" aria-label="Zoom out" onClick={back} />
+              ))}
+          </div>
+        ) : radar ? (
+          <div className="dragonfly-map__radar">
+            <img
+              src="/scenes/PIA17655.jpg"
+              alt="Cassini radar in false color. Dark seas surround Titan’s north pole. Kraken Mare stretches toward the lower right."
+              onLoad={() => {
+                setReady(true);
+                report('ready');
+              }}
+              onError={() => {
+                setFailed(true);
+                report('failed');
+              }}
+            />
+            {ready &&
+              global &&
+              (Object.keys(seas) as Sea[]).map((sea) => (
+                <button key={sea} data-sea={sea} aria-label={'Zoom to ' + seas[sea]} onClick={() => choose(sea)} />
+              ))}
+            {ready && !global && <button className="dragonfly-map__wide" aria-label="Zoom out" onClick={back} />}
+          </div>
+        ) : (
+          <div className="dragonfly-map__plate">
+            <img
+              src="/scenes/ahmakiq.webp"
+              alt="Titan with a yellow box locating Dragonfly’s destination. In the enlargement the purple dunes lie below Selk Crater."
+              onLoad={() => {
+                setReady(true);
+                report('ready');
+              }}
+              onError={() => {
+                setFailed(true);
+                report('failed');
+              }}
+            />
+            {ready &&
+              (global ? (
+                <button
+                  className="dragonfly-map__overview"
+                  aria-label="Zoom to Ahmakiq Undae"
+                  onClick={() => choose('region')}
+                />
+              ) : (
+                <>
+                  <button
+                    className="dragonfly-map__dunes"
+                    aria-label="Land in the illustrated dunes"
+                    onClick={land}
+                  />
+                  <button
+                    className="dragonfly-map__crater"
+                    aria-label="Locate Selk Crater"
+                    onClick={() => choose(view === 'selk' ? 'region' : 'selk')}
+                  />
+                </>
+              ))}
+          </div>
+        )}
+        {failed && <p role="alert">{vims || surface ? 'Image unavailable' : 'Map unavailable'}</p>}
+        {!failed && !ready && <p role="status">Loading Titan…</p>}
+      </div>
+      <footer>
+        <a href={channels ? canyons.source : surface ? huygens.source : coast ? coastSource : vims ? vimsSource : radar ? radarSource : source} target="_blank" rel="noreferrer">
+          {channels ? canyons.credit : surface ? huygens.credit : vims
+            ? 'NASA/JPL-Caltech/Univ. Arizona/Univ. Idaho'
+            : radar || coast
+              ? 'NASA/JPL-Caltech/ASI/USGS'
+              : 'NASA / Jason Barnes'}{' '}
+          ↗
+        </a>
+        {notice && <span role="alert">{notice}</span>}
+        {aerial && ready && control(guiding ? 'pause' : 'play', guiding ? 'Pause coastal flight' : 'Follow Kraken Mare coastline', toggleRoute)}
+        {view === 'coast' && ready && control('sunrise', 'Tilt into illustrated aerial view', () => choose('aerial'))}
+        {view === 'ligeia' && control('photo', 'Vid Flumina canyons', () => choose('canyons'))}
+        {channels && control('radar', 'Locate Ligeia Mare', () => choose('ligeia'))}
+        {view === 'kraken' && ready && control('lens', 'Explore coastline without labels', zoom)}
+        {view === 'kraken' && control('photo', 'Cassini sunglint', () => choose('vims'))}
+        {vims && control('radar', 'Kraken Mare on radar', () => choose('kraken'))}
+        {vims && global && ready && control('lens', 'Enlarge reflection', zoom)}
+        {(view === 'kraken' || coast || view === 'glint') && <small>Illustrated flight</small>}
+        {radar && !failed && global && control('lens', 'Zoom into Kraken Mare', zoom)}
+        {(view === 'kraken' || coast || view === 'glint') && control('fly', 'Fly over Kraken Mare', flyover)}
+        {!channels && !surface && !vims && !radar && !coast && !global && <small>Illustrated dune landing</small>}
+        {!channels && !surface && !vims &&
+          !radar && !coast &&
+          !failed &&
+          (global
+            ? control('lens', 'Zoom into landing region', () => choose('region'))
+            : control('land', 'Start illustrated landing', land))}
+      </footer>
+    </dialog>
+  );
+}

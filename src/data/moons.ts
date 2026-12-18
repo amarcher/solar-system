@@ -174,7 +174,8 @@ export const moons: Moon[] = [
       "It was the last moon in the solar system discovered by direct visual observation — Barnard spotted it in 1892 using the Lick Observatory's 36-inch refractor.",
       "Amalthea's two largest craters are named Pan and Gaea, both roughly 90 km across.",
     ],
-    orbitRadius: 1.5,
+    // Leave room for the enlarged mesh between Jupiter and Io in Explore.
+    orbitRadius: 1.19,
     shape: 'irregular',
   },
   // Captured outer moons. Orbits are JPL mean elements (JUP347, ecliptic frame):
@@ -471,7 +472,7 @@ export const moons: Moon[] = [
     yearDiscovered: 1787,
     notableFeature: 'Largest moon of Uranus, laced with enormous fault canyons',
     summary:
-      "Titania is the largest of Uranus's 28 known moons and is named after the queen of the fairies in Shakespeare's A Midsummer Night's Dream. Its surface is crisscrossed by massive fault scarps and canyons, indicating past geological stretching. It likely has a mantle of water ice surrounding a rocky core.",
+      "Titania is the largest of Uranus's moons and is named after the queen of the fairies in Shakespeare's A Midsummer Night's Dream. Its surface is crisscrossed by massive fault scarps and canyons, indicating past geological stretching. It likely has a mantle of water ice surrounding a rocky core.",
     funFacts: [
       "Titania's largest canyon, Messina Chasma, is nearly 1,500 km long.",
       "All of Uranus's large moons are named after characters from Shakespeare or Alexander Pope's poetry.",

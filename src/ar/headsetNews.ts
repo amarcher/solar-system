@@ -1,0 +1,279 @@
+import { asksPerseverance } from '../features/curiosity/singing';
+import { romanChoices, romanFirst, romanChoice, requestsRomanViews } from '../voice/romanViews';
+import { headlineBrief, headlinePage, headlineTurn } from '../voice/headlines';
+import { marsCommand, marsReport } from '../features/curiosity/mars';
+import { bennuReport } from '../data/bennu';
+import { bennuCommand, sampleRequest } from '../features/bennu/model';
+import { flybyRequest } from '../features/clipper/model';
+import { clipperCommand, clipperReport } from '../voice/clipper';
+import { terraReport, terraDates, terraCommand, terraDateQuestion } from '../voice/terra';
+import { betaReport, coronagraphRequest } from '../voice/coronagraph';
+import { releasePhotoRequest, reportImage } from '../features/atlas/targets';
+import { voyagerReport } from '../data/voyager';
+import { voyagerRequest } from '../features/voyager/model';
+import { changePeriod, newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
+import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
+import { newsBrief, recentNews, type NewsItem } from '../voice/news';
+import { newsFollowUp, newsWorlds, returnToReport } from '../voice/newsWorlds';
+
+// One spoken story at a time. Keep the current model in place and never
+// open the desktop dialog on top of an immersive session.
+export function headsetNews(visit: (id: string) => boolean, load = recentNews, photo?: (id?: string) => boolean) {
+  let items: NewsItem[] = [];
+  let index = 0;
+  let headlines = false;
+  let period: PublicationWindow | undefined;
+  let snapshot: { all: NewsItem[]; topic?: string } | undefined;
+  let choosing = false;
+  let archiveTopic: string | undefined;
+  let saved: NewsItem[] | undefined;
+  let generation = 0;
+  let answer: Promise<string> | undefined;
+
+  function describe() {
+    if (headlines && items.length) return publicationBrief(period) + headlineBrief(items,index);
+    const story = items[index];
+    if (!story) return newsBrief([]) + archiveHint(archiveTopic);
+    const names = newsWorlds(story.title).map((world) => world.name);
+    return [
+      'Spoken report ' +
+        (index + 1) +
+        ' of ' +
+        items.length +
+        '. The model has not moved. No news panel or telescope photo is visible.',
+      items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
+      story.archived === 'dragonfly' && photo ? landingOffer : '',
+      story.link === marsReport.link && photo ? 'Offer “show me the panorama” to see Mishe Mokwa with Curiosity or “show me Singing Canyon” for Perseverance.' : '',
+      story.link === bennuReport.link ? 'Offer “show me Bennu” to inspect the asteroid or “show me the sample site” to see Nightingale.' : '',
+      story.link === voyagerReport.link
+        ? 'Offer “send a signal to Voyager” to open the interactive model.'
+        : '',
+      story.link === romanFirst.link && photo ? romanChoices : '',
+      names.length ? 'Related models available on request: ' + names.join(', ') + '.' : '',
+      story.link === clipperReport.link && photo ? 'Offer “compare both images” to see Earth through Europa Clipper’s thermal camera or “show me the flyby” to see the predicted path.' : '',
+      story.link === terraReport.link ? terraDates + (photo ? ' Offer “compare the images” for the two Terra views.' : '') : '',
+      photo && story.link === betaReport.link ? 'Offer “play the video” for the NASA coronagraph sequence.' : '',
+      photo && reportImage(story.link) ? 'Offer “show me the image” for the matching telescope photo.' : '',
+      publicationBrief(period) + newsBrief([story]),
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  function open(topic?: string, dates?: PublicationWindow, list = false) {
+    if (!answer) saved = undefined;
+    const current = generation;
+    return (answer ??= load().then((reports) => {
+      if (current !== generation) return 'The visitor moved on. Do not report outdated results.';
+      archiveTopic = topic;
+      snapshot = reports.length ? { all: reports, topic } : undefined;
+      period = dates;
+      items = selectReports(reports, topic, period);
+      headlines = list && items.length > 1;
+      index = 0;
+      choosing = false;
+      return reports.length && !items.length ? publicationBrief(period) + noReport(newsFilter(topic, period)) + archiveHint(topic) : describe();
+    }));
+  }
+
+  function romanTurn(message: string) {
+    const debut = !headlines && items[index]?.link === romanFirst.link;
+    if (requestsRomanViews(message)) {
+      if (!debut) {
+        const archive = storyArchive();
+        const entry = archive.findIndex((item) => item.link === romanFirst.link);
+        if (entry < 0) return;
+        photo?.();
+        items = archive;
+        index = entry;
+        period = snapshot = saved = undefined;
+        choosing = headlines = false;
+      }
+      return describe();
+    }
+    const choice = debut && romanChoice(message);
+    if (!choice) return;
+    if (choice === 'list') return romanChoices;
+    if (!photo?.(choice)) return 'That view is unavailable. Stay with the story.';
+    saved = items;
+    items = [];
+    return 'Opening the selected Roman observation. Wait for confirmation. Offer “back to the story”.';
+  }
+
+  function begin(message: string, requested: boolean, keep = false, focusId?: string | null) {
+    generation++;
+    answer = undefined;
+    const roman = romanTurn(message);
+    if (roman) return (answer = Promise.resolve(roman));
+    if (snapshot && items.length && /^(?:back to|list) (?:the )?headlines[.!?]?$/i.test(message.trim())) {
+      headlines = true;
+      choosing = false;
+      index = headlinePage(index, items.length);
+      answer = Promise.resolve(describe());
+      return answer;
+    }
+    if (headlines && items.length) {
+      const action = headlineTurn(message,index,items.length);
+      if (action) {
+        if (action.page !== undefined) index = action.page;
+        if (action.index !== undefined) {
+          headlines = false;
+          index = action.index;
+        }
+        answer = Promise.resolve(action.error ?? describe());
+        return answer;
+      }
+      if (!keep || requested) items = [];
+      else if (!changePeriod(message) && !newsTopic(message, focusId) && !wantsStoryArchive(message)) return;
+    }
+    headlines = false;
+    if (wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
+      photo?.();
+      snapshot = undefined;
+      period = undefined;
+      saved = undefined;
+      choosing = false;
+      index = 0;
+      items = storyArchive(dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      if (dragonflyStoryRequest(message) && items[0]?.archived !== 'dragonfly') items = [];
+      answer = Promise.resolve(items.length ? describe() : 'No archived stories available for this date.');
+      return answer;
+    }
+    if (saved && returnToReport(message)) {
+      photo?.();
+      items = saved;
+      saved = undefined;
+      choosing = false;
+      answer = Promise.resolve(describe());
+      return answer;
+    }
+    const topic = newsTopic(message, focusId);
+    if (requested || topic) {
+      photo?.();
+      saved = undefined;
+      items = [];
+      snapshot = undefined;
+      return open(topic, newsQuery(message).period, /\bheadlines\b/i.test(message));
+    }
+    if (snapshot && !saved) {
+      const dates = changePeriod(message);
+      const clear = /^(?:(?:show|read) (?:me |us )?)?all (?:the )?(?:stories|headlines|reports)[.!?]?$/i.test(message.trim());
+      if (dates || clear) {
+        const current = items[index];
+        const subject = clear ? undefined : snapshot.topic;
+        snapshot.topic = subject;
+        period = dates;
+        items = selectReports(snapshot.all, subject, dates);
+        index = clear ? Math.max(0, items.indexOf(current)) : 0;
+        choosing = false;
+        answer = Promise.resolve(items.length ? describe() : publicationBrief(period) + noReport(newsFilter(subject, period)) + archiveHint(subject));
+        return answer;
+      }
+    }
+    const story = items[index];
+    if (!story) {
+      if (!keep && !saved) snapshot = undefined;
+      return;
+    }
+    if (photo && story.archived === 'dragonfly' && landingMapRequest(message)) {
+      if (!photo('landingMap')) return Promise.resolve('The landing map is unavailable. Stay with the story.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve('Opening the NASA landing map. Wait for confirmation. Offer “back to the story”.');
+      return answer;
+    }
+    const singing=asksPerseverance(message);
+    if (photo && story.link === marsReport.link && (singing || marsCommand(message,true,false) || releasePhotoRequest(message))) {
+      if (!photo(singing?'perseverance':'curiosity')) return Promise.resolve('The panorama is unavailable. Stay with the story.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve(singing?'Opening Perseverance’s panorama. Wait for loading confirmation.':'Opening Curiosity’s panorama. Wait for loading confirmation.');
+      return answer;
+    }
+    if (story.link === bennuReport.link && (bennuCommand(message,true) || sampleRequest(message))) {
+      if (!visit(sampleRequest(message) ? 'nightingale' : 'bennu')) return Promise.resolve('The asteroid is unavailable. Stay with the story.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve('Opening the laser model of Bennu. Wait for confirmation.');
+      return answer;
+    }
+    if (photo && story.link === clipperReport.link && flybyRequest(message,true)) {
+      if (!photo('clipper-flyby')) return Promise.resolve('The flyby is unavailable. Stay with the report.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve('Opening the JPL prediction in the room. Offer “back to the story”.');
+      return answer;
+    }
+    if (photo && story.link === clipperReport.link && (clipperCommand(message, true, false) !== undefined || releasePhotoRequest(message))) {
+      if (!photo('clipper-earth')) return Promise.resolve('The scan is unavailable. Stay with the report.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve('Opening the Europa Clipper comparison. Wait for the scan to load.');
+      return answer;
+    }
+    if (story.link === terraReport.link) {
+      if (terraDateQuestion(message)) return Promise.resolve(terraDates);
+      if (photo && (terraCommand(message, true) || releasePhotoRequest(message))) {
+        if (!photo('terra')) return Promise.resolve('The comparison is unavailable. Stay with the report.');
+        saved = items;
+        items = [];
+        answer = Promise.resolve('Opening the Terra comparison. Wait for both images to load.');
+        return answer;
+      }
+    }
+    if (photo && (story.link === betaReport.link || story.link === romanFirst.link) && coronagraphRequest(message, true, false) === 'open') {
+      if (!photo('beta-carinae')) return Promise.resolve('The video is unavailable. Stay with the report.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve('Opening the NASA sequence. Wait for playback confirmation.');
+      return answer;
+    }
+    if (photo && releasePhotoRequest(message)) {
+      const image = reportImage(story.link);
+      if (!image || !photo(image.id))
+        return Promise.resolve('No matching telescope photo is available here. Stay with the report.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve('Opening the matched telescope photo. Wait for loading confirmation.');
+      return answer;
+    }
+    if (story.link === voyagerReport.link && voyagerRequest(message, true)) {
+      if (!visit('voyager')) return Promise.resolve('The model is unavailable.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve(
+        'Opening Voyager 1. Offer “back to the story” to hear this NASA report again.',
+      );
+      return answer;
+    }
+    const action = newsFollowUp(message, newsWorlds(story.title), choosing);
+    choosing = false;
+    if (!action) {
+      if (!keep) { items = []; snapshot = undefined; }
+      return;
+    }
+    if (action.delta !== undefined) {
+      index = (index + action.delta + items.length) % items.length;
+      answer = Promise.resolve(describe());
+    } else if (action.target) {
+      const target = action.target;
+      const opened = visit(target.id);
+      if (opened) {
+        saved = items;
+        items = [];
+      }
+      answer = Promise.resolve(
+        opened
+          ? 'Opening a related model of ' +
+              target.name +
+              '. Offer “back to the story” to hear the same NASA report.'
+          : 'The model is unavailable. Keep the current view.',
+      );
+    } else {
+      choosing = true;
+      answer = Promise.resolve(action.question);
+    }
+    return answer;
+  }
+  return { begin, open, viewingDragonfly: () => items[index]?.archived === 'dragonfly', viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
+}

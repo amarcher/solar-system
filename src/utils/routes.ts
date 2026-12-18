@@ -75,7 +75,7 @@ export function pathToNav(pathname: string): NavigationState {
   const moonMatch = path.match(/^\/planets\/([^/]+)\/moons\/([^/]+)$/);
   if (moonMatch) {
     const [, planetId, moonId] = moonMatch;
-    if (planets.some((p) => p.id === planetId) && getMoonById(moonId)) {
+    if (planets.some((p) => p.id === planetId) && getMoonById(moonId)?.parentPlanetId === planetId) {
       return { level: 'moon', planetId, moonId };
     }
   }

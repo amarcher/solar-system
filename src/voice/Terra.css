@@ -1,0 +1,133 @@
+.news-reader.news-reader--terra {
+  margin: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #060b15;
+}
+.terra,
+.terra__screen,
+.terra__layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.terra__screen {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  outline: none;
+}
+.terra__screen:active {
+  cursor: grabbing;
+}
+.terra__layer {
+  pointer-events: none;
+}
+.terra__layer img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  max-height: none;
+}
+.terra__divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 5px #142340aa;
+  cursor: ew-resize;
+}
+.terra__divider:before {
+  content: '';
+  position: absolute;
+  inset: 0 -22px;
+}
+.terra__divider span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  transform: translate(-50%, -50%);
+  font: 24px system-ui;
+  color: white;
+  background: #060c19ab;
+  backdrop-filter: blur(12px);
+}
+.terra__divider:focus-visible span {
+  outline: 3px solid #ffce74;
+}
+.terra nav,
+.terra__dates {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid #ffffff42;
+  border-radius: 32px;
+  background: #081323c9;
+  backdrop-filter: blur(18px);
+  color: white;
+}
+.terra nav {
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+}
+.terra__dates,
+.terra [role='status'] {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(18px, env(safe-area-inset-bottom));
+}
+.terra [role='status'] {
+  position: absolute;
+  bottom: 50%;
+}
+.terra button {
+  display: grid;
+  place-items: center;
+}
+.news-reader .terra__dates button {
+  font-size: 16px;
+  min-width: 68px;
+  font-weight: 600;
+}
+.terra__dates button:nth-child(2) {
+  font-size: 22px;
+  min-width: 44px;
+}
+.terra__dates button[aria-pressed='true'] {
+  background: #fcce83;
+  color: #071020;
+}
+#terra-note {
+  background: #101826ef;
+  backdrop-filter: blur(16px);
+  color: #e7edfa;
+  border: 1px solid #ffffff24;
+  border-radius: 20px;
+  padding: 22px;
+  width: min(300px, 74vw);
+  font-size: 15px;
+}
+#terra-note small {
+  display: block;
+  color: #b4c2da;
+  margin-bottom: 18px;
+}
+#terra-note a {
+  color: #ffda93;
+}

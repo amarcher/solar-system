@@ -8,7 +8,7 @@ const MODES: { value: ViewMode; label: string; title: string }[] = [
   { value: 'sky', label: 'Sky', title: 'Night sky — see the real sky from Earth' },
 ];
 
-export function ModeToggle() {
+export function ModeToggle({ onSelect }: { onSelect?: () => void } = {}) {
   const { mode, setMode } = useAstronomy();
 
   return (
@@ -17,7 +17,7 @@ export function ModeToggle() {
         <button
           key={m.value}
           className={`mode-toggle__btn${mode === m.value ? ' mode-toggle__btn--active' : ''}`}
-          onClick={() => setMode(m.value)}
+          onClick={() => { setMode(m.value); onSelect?.(); }}
           role="radio"
           aria-checked={mode === m.value}
           title={m.title}

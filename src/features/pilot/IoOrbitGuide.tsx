@@ -1,0 +1,294 @@
+import { useEffect, useRef, type PointerEvent } from 'react';
+import type { ResonanceClock } from './alignment';
+import { relativeTide } from './moonReading';
+import { phaseAt } from './orbitDrag';
+import { beats, conjunctionStrength, type ResonantMoon } from './resonance';
+import './IoOrbitGuide.css';
+
+const tau = Math.PI * 2;
+const moons = ['io', 'europa', 'ganymede'] as const;
+const radius = { io: 35, europa: 54, ganymede: 73 };
+const size = { io: 6.6, europa: 5, ganymede: 5.4 };
+const pairs = [
+  ['io', 'europa'],
+  ['europa', 'ganymede'],
+] as const;
+
+// These rings use diagram spacing. Preserve each orbit's true longitude,
+// including Europa's reversed apsides and the transition to circles.
+function distance(id: ResonantMoon, angle: number, e: number) {
+  return (radius[id] * (1 - e * e)) / (1 + e * Math.cos(angle - beats[id].peri));
+}
+
+const names = { io: 'Io', europa: 'Europa', ganymede: 'Ganymede' };
+
+export function IoOrbitGuide({
+  clock,
+  focus,
+  source,
+  compare,
+  follow,
+}: {
+  clock: ResonanceClock;
+  focus: ResonantMoon;
+  source?: ResonantMoon | 'jupiter';
+  compare: (id: ResonantMoon | 'jupiter') => void;
+  follow: (id?: ResonantMoon) => void;
+}) {
+  const svg = useRef<SVGSVGElement>(null);
+  const hold = useRef<number | undefined>(undefined);
+  const drag = useRef<{
+    pointer: number;
+    id?: ResonantMoon;
+    startX: number;
+    startY: number;
+    tap: boolean;
+    held?: boolean;
+  } | null>(null);
+  const centers = useRef(new Map<ResonantMoon, { x: number; y: number }>());
+  const eccentricity = useRef({ io: 0, europa: 0, ganymede: 0 });
+  useEffect(() => {
+    const root = svg.current!;
+    const bodies = new Map(
+      moons.map((id) => {
+        const group = root.querySelector<SVGGElement>('[data-moon="' + id + '"]')!;
+        return [
+          id,
+          {
+            group,
+            point: group.querySelector('ellipse')!,
+            track: root.querySelector<SVGEllipseElement>('[data-orbit="' + id + '"]')!,
+            angle: 0,
+            x: 0,
+            y: 0,
+          },
+        ];
+      }),
+    );
+    const links = pairs.map(([a, b]) => ({
+      a,
+      b,
+      line: root.querySelector<SVGLineElement>('[data-link="' + a + '"]')!,
+    }));
+    const spoke = root.querySelector<SVGLineElement>('[data-spoke]')!;
+    const link = root.querySelector<SVGLineElement>('[data-tide-link]')!;
+    const companion = source && source !== 'jupiter' ? source : undefined;
+    const unsubscribe = clock.observeMoons((id, x, z, e, stretch) => {
+      const body = bodies.get(id)!;
+      const angle = Math.atan2(-z, x);
+      const d = distance(id, angle, e);
+      if (e !== eccentricity.current[id]) {
+        body.track.setAttribute('cx', String(-radius[id] * e * Math.cos(beats[id].peri)));
+        body.track.setAttribute('ry', String(radius[id] * Math.sqrt(1 - e * e)));
+        eccentricity.current[id] = e;
+      }
+      body.angle = angle;
+      body.x = d * Math.cos(angle);
+      body.y = -d * Math.sin(angle);
+      centers.current.set(id, body);
+      body.group.setAttribute('transform', 'rotate(' + (-angle * 360) / tau + ')');
+      body.point.setAttribute('cx', String(d));
+      body.point.setAttribute('rx', String(size[id] * stretch));
+      body.point.setAttribute('ry', String(size[id] / Math.sqrt(stretch)));
+      for (const { a, b, line } of links) {
+        if (id !== a && id !== b) continue;
+        const left = bodies.get(a)!,
+          right = bodies.get(b)!;
+        const delta = left.angle - right.angle;
+        const intensity = conjunctionStrength(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))));
+        line.setAttribute('opacity', String(intensity));
+        if (intensity > 0) {
+          line.setAttribute('x1', String(left.x));
+          line.setAttribute('y1', String(left.y));
+          line.setAttribute('x2', String(right.x));
+          line.setAttribute('y2', String(right.y));
+        }
+      }
+      if (companion && (id === focus || id === companion)) {
+        const a = bodies.get(focus)!, b = bodies.get(companion)!;
+        link.setAttribute('x1', String(a.x));
+        link.setAttribute('y1', String(a.y));
+        link.setAttribute('x2', String(b.x));
+        link.setAttribute('y2', String(b.y));
+        // Diagram spacing is compressed. Use the same angular separation
+        // and mean radii as the 3D arrows for the varying emphasis.
+        const strength = relativeTide(focus, companion, b.angle - a.angle);
+        link.setAttribute('opacity', String(.42 + .58 * Math.sqrt(strength)));
+      }
+      if (id !== focus) return;
+      spoke.setAttribute('transform', 'rotate(' + (-angle * 360) / tau + ')');
+      spoke.setAttribute('x2', String(d));
+      root.setAttribute('aria-valuenow', String(Math.round((((angle + tau) % tau) * 360) / tau) % 360));
+    });
+    return unsubscribe;
+  }, [clock, focus, source]);
+
+  useEffect(() => {
+    function cancel() {
+      clearTimeout(hold.current);
+      if (drag.current) clock.endScrub();
+      drag.current = null;
+    }
+    window.addEventListener('blur', cancel);
+    return () => {
+      window.removeEventListener('blur', cancel);
+      cancel();
+    };
+  }, [clock, focus]);
+  function seek(e: PointerEvent<SVGSVGElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const scale = 168 / rect.width;
+    const x = (e.clientX - rect.left - rect.width / 2) * scale;
+    const y = (e.clientY - rect.top - rect.height / 2) * scale;
+    const r = Math.hypot(x, y);
+    const angle = Math.atan2(-y, x);
+    if (!drag.current) {
+      // Pick the nearest visible disk before resolving the nearest track.
+      // A press on a moving disk must not seek until it becomes a drag.
+      const gap = (id: ResonantMoon) => Math.abs(distance(id, angle, eccentricity.current[id]) - r);
+      let id: ResonantMoon | undefined;
+      let closest = Infinity;
+      for (const [moon, center] of centers.current) {
+        const d = Math.hypot(center.x - x, center.y - y);
+        if (d < closest) {
+          id = moon;
+          closest = d;
+        }
+      }
+      const hit = id !== undefined && closest <= (e.pointerType === 'touch' ? 12 : 9);
+      if (!hit) id = moons.reduce((a, b) => (gap(a) < gap(b) ? a : b));
+      drag.current = {
+        pointer: e.pointerId,
+        id: r < 18 ? undefined : id,
+        startX: e.clientX,
+        startY: e.clientY,
+        tap: hit || r < 18,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      // Capture the moon at press time. Its orbit keeps advancing under
+      // a stationary finger, including while the field changes.
+      const pressed = drag.current;
+      if (pressed.tap && pressed.id !== focus) {
+        hold.current = window.setTimeout(() => {
+          if (drag.current !== pressed || !pressed.tap) return;
+          pressed.held = true;
+          compare(pressed.id ?? 'jupiter');
+        }, 450);
+      }
+    }
+    const gesture = drag.current;
+    if (gesture.tap && Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) < 5) return;
+    clearTimeout(hold.current);
+    gesture.tap = false;
+    const { id } = gesture;
+    if (!id || r < 18) return;
+    clock.scrubPhase(phaseAt(id, clock.current, angle, eccentricity.current[id]));
+  }
+  function release(e: PointerEvent<SVGSVGElement>) {
+    if (drag.current?.pointer !== e.pointerId) return;
+    clearTimeout(hold.current);
+    const { tap, held, id } = drag.current;
+    drag.current = null;
+    clock.endScrub();
+    if (e.type === 'pointerup' && tap && !held) follow(id);
+  }
+  return (
+    <svg
+      ref={svg}
+      className="io-orbit-guide"
+      viewBox="-84 -84 168 168"
+      role="slider"
+      aria-label={names[focus] + ' orbital longitude in degrees'}
+      aria-description="Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide."
+      data-tide-source={source}
+      onContextMenu={e => e.preventDefault()}
+      data-follow={focus}
+      aria-valuemin={0}
+      aria-valuemax={359}
+      aria-valuenow={0}
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (['PageUp', 'PageDown', 'Enter'].includes(e.key)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const next = moons.indexOf(focus) + (e.key === 'PageUp' ? 1 : -1);
+          follow(e.key === 'Enter' ? undefined : moons[(next + moons.length) % moons.length]);
+          return;
+        }
+        const direction = (
+          { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 } as Record<string, number>
+        )[e.key];
+        if (!direction && e.key !== 'Home' && e.key !== 'End') return;
+        e.preventDefault();
+        e.stopPropagation();
+        const degrees = Number(e.currentTarget.getAttribute('aria-valuenow'));
+        const next =
+          e.key === 'Home' ? 0 : e.key === 'End' ? 359 : degrees + direction * (e.shiftKey ? 15 : 1);
+        clock.scrubPhase(phaseAt(focus, clock.current, (next * tau) / 360, eccentricity.current[focus]));
+        clock.endScrub();
+      }}
+      onPointerDown={(e) => {
+        if (!e.isPrimary) {
+          clearTimeout(hold.current);
+          if (drag.current) drag.current.tap = false;
+          return;
+        }
+        if (e.button !== 0 || drag.current !== null) return;
+        seek(e);
+      }}
+      onPointerMove={(e) => {
+        if (drag.current?.pointer === e.pointerId) seek(e);
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
+    >
+      <title>Tap to follow, drag to change time, or hold another moon or Jupiter to toggle its tide</title>
+      <defs>
+        <radialGradient id="io-map-shadow" cx="65%" cy="30%" r="70%">
+          <stop offset="30%" stopColor="#fff" stopOpacity=".05" />
+          <stop offset="80%" stopColor="#171325" stopOpacity=".42" />
+          <stop offset="100%" stopColor="#050814" stopOpacity=".95" />
+        </radialGradient>
+        <clipPath id="io-map-disk">
+          <circle r="16" />
+        </clipPath>
+      </defs>
+      {moons.map((id) => (
+        <ellipse
+          key={id}
+          data-orbit={id}
+          rx={radius[id]}
+          ry={radius[id]}
+          fill="none"
+          stroke={beats[id].color}
+          strokeWidth="1.15"
+          opacity={id === focus ? 0.84 : 0.52}
+        />
+      ))}
+      <line data-spoke="" x1="15" x2={radius[focus]} stroke={beats[focus].color} strokeWidth="1.6" pointerEvents="none" />
+      {pairs.map(([a]) => (
+        <line key={a} data-link={a} stroke="#ffcb71" strokeWidth="2.5" opacity={0} />
+      ))}
+      <line data-tide-link="" stroke="#42ffcb" strokeWidth="2.2" strokeDasharray="4 2.5"
+        visibility={source && source !== 'jupiter' ? 'visible' : 'hidden'} pointerEvents="none" />
+      {moons.map((id) => (
+        <g key={id} data-moon={id} data-active={id === focus}>
+          <ellipse
+            cx={radius[id]}
+            rx={size[id]}
+            ry={size[id]}
+            fill={beats[id].color}
+            stroke={id === source ? '#42ffcb' : '#fff5db'}
+            strokeWidth={id === source ? 2.4 : id === focus ? 1.2 : 0.65}
+          />
+        </g>
+      ))}
+      <g clipPath="url(#io-map-disk)">
+        <image href="/textures/2k/jupiter_diffuse.jpg" x="-36" y="-16" width="64" height="32" />
+        <circle r="16" fill="url(#io-map-shadow)" />
+      </g>
+      {source === 'jupiter' && <circle r="16" fill="none" stroke="#ffcb71" strokeWidth="2" />}
+    </svg>
+  );
+}

@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 
 /**
  * Module-level store for live planet/moon world positions.
@@ -20,7 +20,15 @@ export function getPlanetPosition(id: string): Vector3 | undefined {
   return positions.get(id);
 }
 
-export function setMoonPosition(id: string, x: number, y: number, z: number) {
+const moonOrientations = new Map<string, Quaternion>();
+export function getMoonOrientation(id:string) { return moonOrientations.get(id); }
+
+export function setMoonPosition(id: string, x: number, y: number, z: number, orientation?: Quaternion) {
+  if(orientation) {
+    let q=moonOrientations.get(id);
+    if(!q)moonOrientations.set(id,q=new Quaternion());
+    q.copy(orientation);
+  } else moonOrientations.delete(id);
   let v = moonPositions.get(id);
   if (!v) {
     v = new Vector3();

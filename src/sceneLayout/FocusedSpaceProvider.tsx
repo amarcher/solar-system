@@ -5,7 +5,7 @@ import type { Moon, NavigationState, Planet } from '../types/celestialBody';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { setPlanetPosition } from '../utils/planetPositions';
-import { advanceFocusSpace, createFocusSpace, focusedParent, localSystemExtent, requiredExpansion } from './focusedSpace';
+import { MAX_FOCUS_EXPANSION, advanceFocusSpace, createFocusSpace, focusedParent, localSystemExtent, requiredExpansion } from './focusedSpace';
 import { FocusedSpaceContext } from './useFocusedSpace';
 
 export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActive, children }: {
@@ -25,7 +25,13 @@ export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActiv
     const planet = planets.find(p => p.id === id);
     const extent = planet ? localSystemExtent(planet, moonsByPlanet[planet.id] ?? [], mode) : 0;
     const scale = id ? requiredExpansion(id, extent, planets, space.raw, space.paths) : 1;
-    advanceFocusSpace(space, id, scale, extent, delta, reducedMotion || mode === 'sky' || missionActive || nav.level === 'mission');
+    // The first Orrery frame after a sky launch is already a close-up.
+    // Resolve spacing before drawing so the Sun doesn't sweep past the target.
+    const launch = mode === 'orrery' && id ? camera.userData.skyScale ?? 1 : 1;
+    // Keep the surrounding system outside the foreground Earth during
+    // ascent. Only the heliocentric frame expands, never satellite orbits.
+    const spacing = Math.min(MAX_FOCUS_EXPANSION, scale * launch);
+    advanceFocusSpace(space, id, spacing, extent, delta, launch > 1 || reducedMotion || mode === 'sky' || missionActive || nav.level === 'mission');
     setPlanetPosition('sun', space.offset.x, space.offset.y, space.offset.z);
     if (camera instanceof PerspectiveCamera) {
       let radius = 40;

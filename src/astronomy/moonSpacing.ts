@@ -16,25 +16,50 @@ function bodyExtent(moon: Moon): number {
   return orreryMoonBodyRadius(moon) * (moon.shape === 'irregular' ? 2.6 : 1);
 }
 
+// Keep the innermost moon at its physical distance in equatorial radii.
+// Beyond it, compress each doubling and allow for both modes' enlarged
+// moon meshes. Neither a pilot camera nor a lens may shrink the orbits.
+const equatorialKm: Record<string, number> = { saturn: 60268, uranus: 25559 };
+export function ringSystem(id: string) {
+  return Object.hasOwn(equatorialKm, id);
+}
+
 const profiles = new Map<string, { orbit: number; hitLimit: number }>();
 for (const planet of planets) {
   const system = getMoonsByPlanet(planet.id).sort((a, b) => a.distanceFromPlanet - b.distanceFromPlanet);
   const orbits: number[] = [];
+  const ringed = ringSystem(planet.id);
+  const extent = (moon: Moon) =>
+    ringed
+      ? Math.max(
+          bodyExtent(moon),
+          Math.max(0.04, moon.diameter / 25000) * (moon.shape === 'irregular' ? 2.6 : 1),
+        )
+      : bodyExtent(moon);
   system.forEach((moon, index) => {
     const spread = Math.log2(moon.distanceFromPlanet / system[0].distanceFromPlanet) * MOON_LOG_SPREAD;
-    const desired = planetDisplayExtent(planet) + planet.visualRadius * (1.25 + spread);
-    const clearance = index === 0 ? 0 : orbits[index - 1] + bodyExtent(system[index - 1]) + bodyExtent(moon) + planet.visualRadius * 0.1;
+    const desired = ringed
+      ? planet.visualRadius * (system[0].distanceFromPlanet / equatorialKm[planet.id] + spread * 1.25)
+      : planetDisplayExtent(planet) + planet.visualRadius * (1.25 + spread);
+    const clearance =
+      index === 0
+        ? 0
+        : orbits[index - 1] + extent(system[index - 1]) + extent(moon) + planet.visualRadius * 0.1;
     orbits.push(Math.max(desired, clearance));
   });
   system.forEach((moon, index) => {
     const neighborLimit = (otherIndex: number) => {
       if (otherIndex < 0 || otherIndex >= system.length) return Infinity;
       const gap = Math.abs(orbits[index] - orbits[otherIndex]);
-      return gap * bodyExtent(moon) / (bodyExtent(moon) + bodyExtent(system[otherIndex])) * 0.95;
+      return ((gap * bodyExtent(moon)) / (bodyExtent(moon) + bodyExtent(system[otherIndex]))) * 0.95;
     };
     profiles.set(moon.id, {
       orbit: orbits[index],
-      hitLimit: Math.min(orbits[index] - planet.visualRadius - 0.02, neighborLimit(index - 1), neighborLimit(index + 1)),
+      hitLimit: Math.min(
+        orbits[index] - planetDisplayExtent(planet) - 0.02,
+        neighborLimit(index - 1),
+        neighborLimit(index + 1),
+      ),
     });
   });
 }
@@ -53,4 +78,8 @@ export function orreryMoonOrbitRadius(moon: Moon): number {
 /** Keep enlarged touch targets clear of the parent and adjacent moon orbits. */
 export function orreryMoonHitRadius(moon: Moon, visualRadius: number): number {
   return Math.min(Math.max(visualRadius * 3, 0.3), profile(moon).hitLimit);
+}
+
+export function exploreMoonOrbitRadius(moon: Moon, spacing = 1) {
+  return ringSystem(moon.parentPlanetId) ? profile(moon).orbit : moon.orbitRadius * spacing;
 }

@@ -1,0 +1,78 @@
+import { expect, it, vi } from 'vitest';
+import { storyArchive, wantsStoryArchive } from './storyArchive';
+import { newsBrief, recentNews } from './news';
+import { headsetNews } from '../ar/headsetNews';
+
+const now = Date.parse('2026-12-17T18:00Z');
+
+it('keeps the release date separate from observation time and the fresh feed', () => {
+  const stories = storyArchive('Mars', now);
+  expect(new Set(stories.map(item => item.link)).size).toBe(12);
+  expect(stories[0].published).toBe('2026-12-08');
+  expect(stories[0].excerpt).toContain('2025');
+  expect(newsBrief(stories)).toContain('Never present it as current news');
+  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name']);
+  expect(storyArchive(undefined, Date.parse('2025-01-01'))).toEqual([]);
+});
+
+it('only opens the archive on explicit requests', () => {
+  expect(wantsStoryArchive('Stella, show me the NASA archive.')).toBe(true);
+  expect(wantsStoryArchive('Read us archived stories')).toBe(true);
+  for (const text of ['NASA news', 'What happened today?', 'Never open the NASA archive', 'Open the telescope archive'])
+    expect(wantsStoryArchive(text)).toBe(false);
+});
+
+it('separates archived stories from network metadata even for the same item', async () => {
+  const [item] = storyArchive(undefined, now);
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json([item])));
+  try {
+    const [fresh] = await recentNews();
+    expect(fresh.link).toBe(item.link);
+    expect(fresh.archived).toBeUndefined();
+    expect(newsBrief([fresh])).toContain('NASA Science feed');
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps the headset in the archive through an image visit and fetches again for news', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    const load = vi.fn(async () => []);
+    const photo = vi.fn(() => true);
+    const guide = headsetNews(() => false, load, photo);
+    expect(await guide.begin('Space news', true)).toContain('feed is unavailable');
+    const story = await guide.begin('Open the NASA archive', false);
+    expect(story).toContain('NASA archive');
+    await guide.begin('Show me the image', false);
+    expect(photo).toHaveBeenCalledWith('sn2023ono');
+    expect(await guide.begin('Back to the story', false)).toBe(story);
+    expect(await guide.begin('Next story', false)).toContain('Valle Grande');
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(await guide.begin('Space news', true)).toContain('feed is unavailable');
+    expect(load).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it('offers the dated Dragonfly report separately and returns from its map', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    for (const topic of ['Titan','Dragonfly']) {
+      const photo = vi.fn(() => true);
+      const guide = headsetNews(() => false, async () => [storyArchive('Mars', now)[0]], photo);
+      expect(await guide.open(topic)).toContain('September 2, 2026');
+      expect(photo).not.toHaveBeenCalled();
+      const story = await guide.begin('Open the NASA archive', false);
+      expect(story).toContain('Ahmakiq Undae');
+      await guide.begin('Show me the landing map', false);
+      expect(photo).toHaveBeenLastCalledWith('landingMap');
+      expect(await guide.begin('Back to the story', false)).toBe(story);
+    }
+  } finally {
+    vi.restoreAllMocks();
+  }
+});

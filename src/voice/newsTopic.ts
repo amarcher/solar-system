@@ -1,0 +1,161 @@
+import { planets } from '../data/planets';
+import { moons } from '../data/moons';
+import type { NewsItem } from './news';
+
+// Only local vocabulary reaches the reader. No transcript is sent to the
+// feed, interpolated into a regular expression or repeated in a tool reply.
+const subjects = [
+  ...planets.map((p) => p.name),
+  ...moons.map((m) => m.name.replace(/^The /, '')),
+  'Sun',
+  'Terra',
+  'Bennu',
+  'Voyager',
+  'Voyager 1',
+  'Voyager 2',
+  'Dragonfly',
+  'Curiosity',
+  'Perseverance',
+  'Europa Clipper',
+  'Hubble',
+  'Webb',
+  'Roman',
+  'Beta Carinae',
+  'Fornax A',
+  'Abell 3128',
+  'Orion',
+  'Milky Way',
+  'Northern Coalsack',
+  'black holes',
+  'supernovae',
+  'asteroids',
+  'comets',
+  'exoplanets',
+  'galaxies',
+  'nebulae',
+  'stars',
+];
+const aliases: Record<string, string> = {
+  'voyager one': 'Voyager 1',
+  'voyager two': 'Voyager 2',
+  'ngc 1316': 'Fornax A',
+  jwst: 'Webb',
+  'james webb': 'Webb',
+  'james webb space telescope': 'Webb',
+  'hubble space telescope': 'Hubble',
+  'roman space telescope': 'Roman',
+  'orion nebula': 'Orion',
+  'black hole': 'black holes',
+  supernova: 'supernovae',
+  supernovas: 'supernovae',
+  'exploding stars': 'supernovae',
+  asteroid: 'asteroids',
+  comet: 'comets',
+  exoplanet: 'exoplanets',
+  galaxy: 'galaxies',
+  nebula: 'nebulae',
+  star: 'stars',
+  "earth's moon": 'Moon',
+};
+// The feed supplies UTC publication days. Use the real clock even while
+// a visitor is travelling through the past or future in the Orrery.
+export type PublicationWindow = { first: string; last: string; label: string };
+const dayMs = 86400000;
+export function newsQuery(message: string, now = Date.now()) {
+  const clean = message.toLowerCase().replace(/’/g, "'").replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/ please$/, '');
+  const suffix = clean.match(/ (?:from |in |over |for )?(today|yesterday|this week|(?:the )?(?:last|past) (?:seven|7) days)$/);
+  const prefix = clean.match(/\b(today|yesterday|this week)'s /);
+  const when = suffix ?? prefix;
+  if (!when || (suffix && prefix)) return { text: clean };
+  const today = new Date(now);
+  const day = (ago: number) => new Date(now - ago * dayMs).toISOString().slice(0,10);
+  const last = day(when[1] === 'yesterday' ? 1 : 0);
+  const first = when[1] === 'this week' ? day((today.getUTCDay() + 6) % 7)
+    : when[1].endsWith('days') ? day(6) : last;
+  const label = when[1] === 'this week' ? 'This week' : when[1].endsWith('days') ? 'Last 7 days'
+    : when[1] === 'today' ? 'Today' : 'Yesterday';
+  return { text: clean.replace(when[0], '').trim(), period: { first, last, label } };
+}
+// Only a reader with a verified snapshot should interpret a short follow-up.
+export function changePeriod(message: string) {
+  const { text, period } = newsQuery(message);
+  if (period && /^(?:(?:what|how) about|and|just|only|show me|try)$/.test(text)) return period;
+}
+export function newsFilter(topic?: string, period?: PublicationWindow) {
+  return [topic, period && period.label + ' UTC'].filter(Boolean).join(' · ');
+}
+export function publicationBrief(period?: PublicationWindow) {
+  if (!period) return '';
+  return 'Requested NASA publication dates in UTC: ' + period.first +
+    (period.first === period.last ? '' : ' through ' + period.last) +
+    '. These dates describe when the reports appeared. Do not imply the events happened then. ';
+}
+export function generalNews(message: string) {
+  const {text,period} = newsQuery(message);
+  return (!!period && /^what(?:'s| is| was) new$/.test(text)) ||
+    /^what(?:'s| is| was) (?:new in (?:space|astronomy)|the latest (?:in|from) (?:space|astronomy|nasa))$/.test(text) ||
+    /^(?:(?:show|give|read|tell|open|get|hear|see|check|share)(?: (?:me|us))? )?(?:the |some |any )?(?:latest |recent )?(?:(?:space|astronomy|science|nasa) )?(?:news|discoveries|headlines)$/.test(text);
+}
+export function newsTopic(message: string, focusId?: string | null) {
+  const text = newsQuery(message).text
+    .replace(/^(?:hey )?stella /, '')
+    .replace(/^(?:please )?(?:can|could|will|would) (?:you|we|i) /, '')
+    .replace(/^please /, '')
+    .replace(/ please$/, '')
+    .replace(/^(?:show|give|read|tell|open|get|hear|see|check|share)(?: (?:me|us))? /, '');
+  const query =
+    text.match(
+      /^(?:what(?:'s| is| was) (?:new|the latest)|(?:is there )?(?:the |some |any )?(?:latest |recent |new )?(?:nasa |space |astronomy )?(?:news|discoveries|headlines)) (?:on|about|from|for|with|in) (?:the )?(.+)$/,
+    )?.[1] ?? text.match(/^(?:the |any )?(?:latest |recent )?(?:the )?(.+) (?:news|headlines)$/)?.[1];
+  if (!query) return;
+  if (focusId && /^(?:this|that) (?:world|moon|planet)$/.test(query)) {
+    const moon = moons.find((m) => m.id === focusId);
+    const planet = planets.find((p) => p.id === focusId);
+    if (query.endsWith('planet') && !planet) return;
+    if (query.endsWith('moon') && !moon) return;
+    return (moon ?? planet)?.name.replace(/^The /, '');
+  }
+  return (
+    subjects.find((name) => name.toLowerCase() === query) ??
+    (Object.hasOwn(aliases, query) ? aliases[query] : undefined)
+  );
+}
+
+const terms: Record<string, RegExp> = {
+  Moon: /\b(?:lunar|earth's moon|the moon)\b/i,
+  Sun: /\b(?:sun|sunspots?|solar (?:flare|storm|wind|corona)\w*)\b/i,
+  Mars: /\b(?:mars|martian)\b/i,
+  Webb: /\b(?:webb|jwst)\b/i,
+  'black holes': /\bblack holes?\b/i,
+  supernovae: /\b(?:supernovae?|supernovas|exploding stars?)\b/i,
+  asteroids: /\basteroids?\b/i,
+  comets: /\bcomets?\b/i,
+  exoplanets: /\bexoplanets?\b/i,
+  galaxies: /\bgalax(?:y|ies)\b/i,
+  nebulae: /\bnebulae?\b/i,
+  stars: /\b(?:stars?|stellar)\b/i,
+};
+export function selectReports(items: NewsItem[], topic?: string, period?: PublicationWindow) {
+  if (period) items = items.filter(({published}) => published >= period.first && published <= period.last);
+  if (!topic) return items;
+  const match = terms[topic];
+  return items.filter((item) => {
+    const text = (item.title + ' ' + item.excerpt)
+      .replace(/’/g, "'")
+      .replace(/\b(?:Earth|Mars|Jupiter|Neptune|Saturn|Venus)[- ](?:like|sized?|mass|class)\b/gi, '')
+      .replace(/\b(?:super|near)[- ]Earth\b/gi, '');
+    return match
+      ? match.test(text)
+      : (' ' + text.toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ').includes(
+          ' ' + topic.toLowerCase() + ' ',
+        );
+  });
+}
+export function noReport(topic: string) {
+  return (
+    'No match for ' +
+    topic +
+    ' in the available NASA headlines and summaries. Do not infer there is no news elsewhere. Offer “space news” for all available stories.'
+  );
+}

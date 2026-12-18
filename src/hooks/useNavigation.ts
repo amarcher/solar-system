@@ -9,7 +9,11 @@ import { navToPath, navToTitle, pathToLandingIntent, pathToNav, quasiMoonPath } 
  */
 function initialNavFromUrl(): NavigationState {
   if (typeof window === 'undefined') return { level: 'system' };
-  return pathToNav(window.location.pathname);
+  const nav = pathToNav(window.location.pathname);
+  const shot = new URLSearchParams(window.location.search).get('shot');
+  if (nav.level === 'planet' && nav.planetId === 'earth' && (shot === 'night' || shot === 'day'))
+    return { ...nav, earthView: shot };
+  return nav;
 }
 
 export function useNavigation(companionView: 'earth' | 'sun' | null = null) {
@@ -42,7 +46,23 @@ export function useNavigation(companionView: 'earth' | 'sun' | null = null) {
       const replace = isFirstSync.current || (fromCompanion && nav.level === 'system');
       const state = companionView ? { companionView } : {};
       if (replace) window.history.replaceState(state, '', targetPath);
-      else window.history.pushState(state, '', targetPath);
+      else {
+        // Count only consecutive world visits. Overlays manage their own history.
+        const previous = history.state;
+        const route = previous?.skyRoute;
+        const onward = route?.path === currentPath && !previous.fromExplorer && !previous.fromGallery &&
+          !previous.fromMoonPicker && (nav.level === 'planet' || nav.level === 'moon' || nav.level === 'sun');
+        window.history.pushState(onward
+          ? { skyRoute: { ...route, path: targetPath, steps: route.steps + 1 } }
+          : state, '', targetPath);
+      }
+    }
+    if (nav.level === 'planet' && nav.planetId === 'earth' && nav.earthView) {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('shot') !== nav.earthView) {
+        url.searchParams.set('shot', nav.earthView);
+        window.history.replaceState(window.history.state, '', url);
+      }
     }
     isFirstSync.current = false;
   }, [nav, companionView]);
@@ -51,7 +71,7 @@ export function useNavigation(companionView: 'earth' | 'sun' | null = null) {
   useEffect(() => {
     const handler = () => {
       skipNextUrlSync.current = true;
-      setNav(pathToNav(window.location.pathname));
+      setNav(initialNavFromUrl());
     };
     window.addEventListener('popstate', handler);
     return () => window.removeEventListener('popstate', handler);
@@ -66,14 +86,14 @@ export function useNavigation(companionView: 'earth' | 'sun' | null = null) {
     trackSunView();
   }, []);
 
-  const goToPlanet = useCallback((planetId: string) => {
-    setNav({ level: 'planet', planetId });
+  const goToPlanet = useCallback((planetId: string, earthView?: 'night' | 'day') => {
+    setNav({ level: 'planet', planetId, earthView });
     trackPlanetView(planetId);
     trackExplorationMilestone(planetId);
   }, []);
 
-  const goToMoon = useCallback((planetId: string, moonId: string) => {
-    setNav({ level: 'moon', planetId, moonId });
+  const goToMoon = useCallback((planetId: string, moonId: string, initialSpectrum?: 'infrared' | 'haze') => {
+    setNav({ level: 'moon', planetId, moonId, initialSpectrum });
     trackMoonView(planetId, moonId);
   }, []);
 

@@ -1,0 +1,339 @@
+.dragonfly-map[open] {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: black;
+  color: #f8f8ff;
+  overflow: hidden;
+  font:
+    500 17px 'Space Grotesk',
+    sans-serif;
+}
+.dragonfly-map:focus {
+  outline: none;
+}
+.dragonfly-map header,
+.dragonfly-map footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
+}
+.dragonfly-map header {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+.dragonfly-map footer {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.dragonfly-map strong,
+.dragonfly-map a {
+  margin-right: auto;
+}
+.dragonfly-map a {
+  font-size: 13px;
+  color: #ccd2dc;
+  text-decoration: none;
+}
+.dragonfly-map button {
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  color: inherit;
+  border: none;
+  background: none;
+  padding: 0;
+}
+.dragonfly-map button:focus-visible {
+  outline: 2px solid #ffd58d;
+}
+.dragonfly-map button.dragonfly-map__icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff35;
+  background: #101723;
+}
+.dragonfly-map footer button.dragonfly-map__icon {
+  color: #17141d;
+  background: #ffd48f;
+}
+.dragonfly-map__stage {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+/* Preserve the source aspect ratio. Frame the inset between (53.6%,1.6%)
+   and (94.7%,29.3%) without stretching or redrawing the boundaries. */
+.dragonfly-map__plate {
+  position: absolute;
+  width: min(100cqw, 101cqh);
+  aspect-ratio: 7000/6929;
+  clip-path: inset(0);
+}
+.dragonfly-map__plate img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dragonfly-map__plate button {
+  position: absolute;
+}
+.dragonfly-map button.dragonfly-map__overview {
+  inset: 0;
+  cursor: zoom-in;
+}
+.dragonfly-map:not([data-view='titan']) .dragonfly-map__plate {
+  width: min(237cqw, 356cqh);
+  transform: translate(-24.15%, 34.55%);
+  clip-path: inset(1.6% 5.3% 70.7% 53.6%);
+}
+.dragonfly-map__dunes {
+  left: 61.2%;
+  top: 7%;
+  width: 28.8%;
+  height: 16.5%;
+  clip-path: polygon(
+    0% 62%,
+    5% 52%,
+    20% 44%,
+    18% 33%,
+    26% 18%,
+    36% 12%,
+    37% 1%,
+    53% 5%,
+    64% 24%,
+    74% 25%,
+    100% 43%,
+    96% 58%,
+    81% 71%,
+    47% 89%,
+    45% 99%,
+    33% 88%,
+    20% 90%,
+    5% 77%
+  );
+}
+.dragonfly-map__crater {
+  left: 77%;
+  top: 3.4%;
+  width: 9%;
+  height: 8%;
+  border-radius: 50%;
+}
+.dragonfly-map__crater:after {
+  content: '';
+  position: absolute;
+  inset: 8% 13%;
+  border-radius: 50%;
+  border: 2px solid transparent;
+}
+.dragonfly-map[data-view='selk'] .dragonfly-map__crater:after,
+.dragonfly-map__crater:hover:after {
+  border-color: #ffd087;
+  box-shadow: 0 0 6px black;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dragonfly-map__plate {
+    transition:
+      width 0.85s cubic-bezier(0.3, 0, 0.15, 1),
+      transform 0.85s cubic-bezier(0.3, 0, 0.15, 1),
+      clip-path 0.85s cubic-bezier(0.3, 0, 0.15, 1);
+  }
+}
+
+.dragonfly-map small {
+  color: #ffda99;
+  font-size: 13px;
+}
+@media (max-width: 430px) {
+  .dragonfly-map footer {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  .dragonfly-map footer :is(small, a) {
+    font-size: 11px;
+  }
+  .dragonfly-map header {
+    gap: 8px;
+    font-size: 15px;
+  }
+}
+
+/* Centers measured on NASA PIA17655. Zoom the entire plate so neighboring
+   coastlines remain visible and the overview never needs a second asset. */
+.dragonfly-map__radar {
+  position: absolute;
+  width: min(100cqw, 102.24cqh);
+  aspect-ratio: 1920/1878;
+}
+.dragonfly-map__radar img { display: block; width: 100%; }
+.dragonfly-map__radar button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: max(13%, 44px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: zoom-in;
+  box-shadow: 0 0 0 1px #ffeaabbd, 0 0 0 2px #311e0c66;
+}
+.dragonfly-map__radar [data-sea='kraken'] { left: 69%; top: 66%; width: 21%; }
+.dragonfly-map__radar [data-sea='ligeia'] { left: 62%; top: 45%; }
+.dragonfly-map__radar [data-sea='punga'] { left: 51.7%; top: 55%; }
+.dragonfly-map__radar button.dragonfly-map__wide {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: zoom-out;
+}
+[data-view='kraken'] .dragonfly-map__radar { width: min(310cqw, 290cqh); transform: translate(max(-19%, calc(50cqw - 50%)), -16%); }
+[data-view='ligeia'] .dragonfly-map__radar { width: min(565cqw, 575cqh); transform: translate(-12%, 5%); }
+[data-view='punga'] .dragonfly-map__radar { width: min(790cqw, 800cqh); transform: translate(-1.7%, -5%); }
+@media (prefers-reduced-motion: no-preference) {
+  .dragonfly-map__radar { transition: width .7s ease, transform .7s ease; }
+}
+
+/* The specular patch in PIA18432 is around (636, 378) of 2002². */
+.dragonfly-map__vims {
+  position: absolute;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+}
+.dragonfly-map__vims img { width: 100%; display: block; }
+.dragonfly-map__vims button.dragonfly-map__spark {
+  position: absolute;
+  left: 31.8%;
+  top: 18.9%;
+  transform: translate(-50%, -50%);
+  width: max(13%, 48px);
+  aspect-ratio: 1;
+  cursor: zoom-in;
+  border-radius: 50%;
+  border: 1px solid #fff8c782;
+}
+.dragonfly-map__vims .dragonfly-map__wide {
+  position: absolute;
+  inset: 0;
+  cursor: zoom-out;
+}
+[data-view='glint'] .dragonfly-map__vims {
+  width: min(360cqw, 400cqh);
+  transform: translate(18.2%, 31.1%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dragonfly-map__vims { transition: width .85s ease, transform .85s ease; }
+}
+.dragonfly-map button.dragonfly-map__icon { flex-shrink: 0; }
+.dragonfly-map footer button.dragonfly-map__icon:not(:last-child) {
+  background: #101723;
+  color: #f8f8ff;
+}
+.dragonfly-map footer a { overflow-wrap: anywhere; }
+.dragonfly-map__coast {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  outline-offset: -2px;
+}
+.dragonfly-map__coast:active { cursor: grabbing; }
+.dragonfly-map__coast img { position: absolute; pointer-events: none; }
+.dragonfly-map__coast canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+
+/* Keep radar and its aerial interpretation in one full-bleed frame. */
+.dragonfly-map[data-coast] .dragonfly-map__stage {
+  position: absolute;
+  inset: 0;
+}
+.dragonfly-map[data-coast] :is(header, footer) {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 5px #000;
+}
+.dragonfly-map[data-coast] header {
+  top: 0;
+  background: linear-gradient(#080a10bd, transparent);
+}
+.dragonfly-map[data-coast] footer {
+  bottom: 0;
+  background: linear-gradient(transparent, #080a10db);
+}
+.dragonfly-map[data-coast] :is(header, footer) :is(button, a) {
+  pointer-events: auto;
+}
+.dragonfly-map[data-coast] footer a { color: #fff; }
+.dragonfly-map[data-coast][data-resting]:not(:has(:is(button,a):focus-visible)) :is(header, footer) {
+  opacity: 0;
+}
+.dragonfly-map[data-coast][data-resting]:not(:has(:is(button,a):focus-visible)) :is(header, footer) :is(button,a) {
+  pointer-events: none;
+}
+.dragonfly-map[data-coast][data-resting] .dragonfly-map__coast { cursor: none; }
+/* Preserve the microphone stop action throughout a voice session. */
+.dragonfly-map[data-coast][data-talking][data-resting]:not(:has(:is(button,a):focus-visible)) header {
+  opacity: 1;
+  background: none;
+}
+.dragonfly-map[data-coast][data-talking][data-resting]:not(:has(:is(button,a):focus-visible)) header > :not(:last-child) {
+  opacity: 0;
+}
+.dragonfly-map[data-coast][data-talking][data-resting]:not(:has(:is(button,a):focus-visible)) header button:last-child {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dragonfly-map[data-coast] :is(header,footer) { transition: opacity .25s ease; }
+}
+
+.dragonfly-map__huygens {
+  position: relative;
+  width: min(100cqw, 49.68cqh);
+  aspect-ratio: 310 / 624;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.dragonfly-map__huygens img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+}
+[data-view='pebbles'] .dragonfly-map__huygens img {
+  transform-origin: 47% 64%;
+  transform: scale(1.8);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dragonfly-map__huygens img { transition: transform .45s ease; }
+}
+
+.dragonfly-map button.dragonfly-map__channels {
+  width: min(100cqw, 177.66cqh);
+  aspect-ratio: 1400 / 788;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.dragonfly-map__channels img {
+  display: block;
+  width: 100%;
+  transform-origin: 18% 16%;
+}
+[data-view='branches'] .dragonfly-map__channels img {
+  transform: scale(2.5);
+  cursor: zoom-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dragonfly-map__channels img { transition: transform .55s ease; }
+}

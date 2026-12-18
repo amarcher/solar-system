@@ -1,6 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
-import { Vector3 } from 'three';
+import { useMemo } from 'react';
 import type { Moon, NavigationState, Planet } from '../../types/celestialBody';
 import type { Mission } from '../../types/mission';
 import { SunMesh } from './Sun';
@@ -15,11 +13,11 @@ import * as AstronomyService from '../../astronomy/AstronomyService';
 import { scaleAUVector } from '../../astronomy/realisticScale';
 import { HeliocentricOrbit } from '../../sceneLayout/HeliocentricOrbit';
 import { HeliocentricOrigin } from '../../sceneLayout/HeliocentricOrigin';
-import { getPlanetPosition } from '../../utils/planetPositions';
 
 const ORBIT_SAMPLE_EPOCH_MS = Date.now();
 
 interface RealisticSceneProps {
+  stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   planets: Planet[];
   moonsByPlanet: Record<string, Moon[]>;
   nav: NavigationState;
@@ -27,6 +25,7 @@ interface RealisticSceneProps {
   onMoonClick: (planetId: string, moonId: string) => void;
   onSunClick: () => void;
   showLabels: boolean;
+  teachingPhases?: boolean;
   showBelts?: boolean;
   showConstellations: boolean;
   activeMission?: Mission;
@@ -68,74 +67,9 @@ function OrbitPath({ planet }: { planet: Planet }) {
   return <HeliocentricOrbit id={planet.id} points={positions} />;
 }
 
-/** How close (in px) two labels may get before the lower-priority one hides. */
-const LABEL_COLLISION_PX = 56;
-/** How often the collision pass runs, in ms. */
-const LABEL_PASS_INTERVAL_MS = 250;
-
-/**
- * Screen-space label collision pass. Inner planets cluster around the Sun at
- * system zoom (and Saturn/Neptune genuinely conjunct in 2026), piling labels
- * on top of each other. Larger bodies win; hidden labels come back as soon as
- * the camera gives them room.
- */
-function useLabelCollisions(planets: Planet[], enabled: boolean): Set<string> {
-  const { camera, size } = useThree();
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
-  const lastRun = useRef(0);
-  const projected = useRef(new Vector3());
-
-  useFrame(({ clock }) => {
-    if (!enabled) return;
-    const nowMs = clock.elapsedTime * 1000;
-    if (nowMs - lastRun.current < LABEL_PASS_INTERVAL_MS) return;
-    lastRun.current = nowMs;
-
-    // Priority order: Sun first (always wins), then planets by visual size.
-    const placed: { x: number; y: number }[] = [];
-    const nextHidden = new Set<string>();
-
-    const project = (x: number, y: number, z: number) => {
-      const v = projected.current.set(x, y, z).project(camera);
-      if (v.z > 1) return null; // behind the camera
-      return {
-        x: (v.x * 0.5 + 0.5) * size.width,
-        y: (-v.y * 0.5 + 0.5) * size.height,
-      };
-    };
-
-    const sun = getPlanetPosition('sun');
-    const sunPt = project(sun?.x ?? 0, sun?.y ?? 0, sun?.z ?? 0);
-    if (sunPt) placed.push(sunPt);
-
-    const byPriority = [...planets].sort((a, b) => b.visualRadius - a.visualRadius);
-    for (const planet of byPriority) {
-      const pos = getPlanetPosition(planet.id);
-      if (!pos) continue;
-      const pt = project(pos.x, pos.y, pos.z);
-      if (!pt) continue;
-      const collides = placed.some(
-        (p) => Math.hypot(p.x - pt.x, p.y - pt.y) < LABEL_COLLISION_PX,
-      );
-      if (collides) {
-        nextHidden.add(planet.id);
-      } else {
-        placed.push(pt);
-      }
-    }
-
-    setHidden((prev) => {
-      if (prev.size === nextHidden.size && [...nextHidden].every((id) => prev.has(id))) {
-        return prev; // no change — avoid re-render
-      }
-      return nextHidden;
-    });
-  });
-
-  return hidden;
-}
 
 export function RealisticScene({
+  stormGuide,
   planets,
   moonsByPlanet,
   nav,
@@ -144,40 +78,43 @@ export function RealisticScene({
   onSunClick,
   showLabels,
   showConstellations,
+  teachingPhases = false,
   showBelts = false,
   activeMission,
   paused = false,
   rubin = null,
 }: RealisticSceneProps) {
+  const { engineReady } = useAstronomy();
   const isZoomedIn = nav.level === 'planet' || nav.level === 'moon' || nav.level === 'sun';
   // Keep the real solar-system geometry visible around a focused planet or
   // moon. This lets the camera reveal the Sun and neighboring bodies in their
   // actual relative directions while detail UI is open.
   const hidesSystemContext = nav.level === 'sun';
   const focusedPlanetId = (nav.level === 'planet' || nav.level === 'moon') ? nav.planetId : null;
-  const collidingLabels = useLabelCollisions(planets, showLabels && !isZoomedIn);
 
   return (
     <>
-      <CelestialLayers frame="ecliptic" showConstellations={showConstellations} showNames={showLabels} />
-      <HeliocentricOrigin>
+      <CelestialLayers frame="ecliptic" showConstellations={!teachingPhases && showConstellations} showNames={showLabels} />
+      {!teachingPhases && <HeliocentricOrigin>
         <SunMesh
           onClick={onSunClick}
           showLabel={showLabels && !isZoomedIn}
           paused={paused}
         />
-      </HeliocentricOrigin>
+      </HeliocentricOrigin>}
 
-      {showBelts && !hidesSystemContext && !activeMission && <DebrisBelts paused={paused} showLabels={showLabels && !isZoomedIn} />}
+      {!teachingPhases && showBelts && !hidesSystemContext && !activeMission && <DebrisBelts paused={paused} showLabels={showLabels && !isZoomedIn} />}
 
       {/* Orbit paths preserve spatial context around a focused planet/moon. */}
-      <group visible={!hidesSystemContext}>
+      <group visible={!hidesSystemContext && !teachingPhases}>
         {planets.map((planet) => (
           <OrbitPath key={planet.id} planet={planet} />
         ))}
       </group>
 
-      {planets.map((planet) => {
+      {/* Until the first ephemeris sample, every body's default transform
+          would stack it at the origin and expose incorrect tap targets. */}
+      {engineReady && planets.map((planet) => {
         const isFocused = focusedPlanetId === planet.id;
         // Hide Earth's moons when Artemis mission is active — it renders its own Moon
         const missionHidesMoons = activeMission?.frame.kind === 'planet-local'
@@ -186,6 +123,8 @@ export function RealisticScene({
         return (
           <group key={planet.id} visible={isVisible}>
             <RealisticPlanet
+              stormGuide={isFocused ? stormGuide : undefined}
+              teachingPhases={teachingPhases && isFocused}
               planet={planet}
               moons={moonsByPlanet[planet.id] || []}
               onClick={isVisible ? () => onPlanetClick(planet.id) : undefined}
@@ -193,7 +132,6 @@ export function RealisticScene({
               showLabel={
                 showLabels
                 && (!isZoomedIn || isFocused)
-                && !(collidingLabels.has(planet.id) && !isZoomedIn)
               }
               showMoons={isFocused && !missionHidesMoons}
               showMoonLabels={showLabels}
@@ -207,7 +145,7 @@ export function RealisticScene({
         <RealisticMissionTrajectory mission={activeMission} />
       )}
 
-      {rubin && !hidesSystemContext && (
+      {!teachingPhases && rubin && !hidesSystemContext && (
         <RubinAsteroids
           asteroids={rubin.asteroids}
           selectedId={rubin.selectedId}

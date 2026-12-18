@@ -1,0 +1,139 @@
+.app:has(.bennu[open]) > :not(.bennu, [data-solar-canvas]),
+.app:has(.bennu[open]) [data-solar-canvas] :is(button, .scene-label) {
+  visibility: hidden;
+}
+.bennu[open] {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  background: transparent;
+  color: #eff5ff;
+  font:
+    500 16px 'Space Grotesk',
+    sans-serif;
+}
+.bennu::backdrop {
+  background: transparent;
+}
+.bennu__stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.bennu__stage:active {
+  cursor: grabbing;
+}
+.bennu header,
+.bennu footer {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bennu header {
+  top: max(16px, env(safe-area-inset-top));
+  left: 16px;
+  right: 16px;
+  pointer-events: none;
+}
+.bennu strong {
+  margin-right: auto;
+  text-shadow: 0 1px 5px black;
+}
+.bennu button {
+  display: grid;
+  place-items: center;
+  background: #0b1423c9;
+  border: 1px solid #d8e9ff42;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  cursor: pointer;
+  color: inherit;
+  pointer-events: auto;
+}
+.bennu button:is(:focus-visible, :hover) {
+  color: #ffcb7e;
+  border-color: currentColor;
+}
+.bennu footer {
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+}
+.bennu aside,
+.bennu p {
+  position: absolute;
+  right: 16px;
+  top: 80px;
+  background: #0a1221eb;
+  border-radius: 18px;
+  padding: 18px;
+  max-width: min(300px, 80vw);
+  line-height: 1.5;
+}
+.bennu aside a {
+  display: block;
+  color: #ffcb7e;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.bennu p {
+  inset: 45% auto auto 50%;
+  transform: translateX(-50%);
+}
+
+.bennu:focus {
+  outline: none;
+}
+.bennu button[aria-label='End conversation'] {
+  background: #993544;
+}
+.bennu footer,
+.bennu header {
+  transition: opacity 0.25s;
+}
+.bennu[data-idle]:not([data-pinned]) :is(footer, header):not(:hover):not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+.bennu[data-idle]:not([data-pinned]) :is(footer, header):not(:hover):not(:has(:focus-visible)) button {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bennu footer,
+  .bennu header {
+    transition: none;
+  }
+}
+.bennu__mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #ffda87;
+  box-shadow:
+    0 0 5px #000,
+    inset 0 0 5px #000;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: nightingale-mark 3s forwards;
+}
+@keyframes nightingale-mark {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

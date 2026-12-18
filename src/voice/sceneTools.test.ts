@@ -117,3 +117,74 @@ describe('Stella scene tools', () => {
     expect(parseTimeRate('1 month')).toBe(2592000);
   });
 });
+
+it('opens only known immersive scenes and respects availability',()=>{
+  const {state,handlers}=setup();
+  const onExpedition=vi.fn();
+  const tools=createSceneTools(()=>state,()=>({...handlers,onExpedition}));
+  tools.explore_scene({scene:'titan'});
+  expect(onExpedition).not.toHaveBeenCalled();
+  state.canExplore=true;
+  tools.explore_scene({scene:'unknown'});
+  expect(onExpedition).not.toHaveBeenCalled();
+  tools.explore_scene({scene:'titan'});
+  tools.explore_scene({scene:'resonance'});
+  expect(tools.explore_scene({scene:'eclipse'})).toMatch(/Tycho/);
+  expect(onExpedition.mock.calls).toEqual([['titan'],['resonance'],['eclipse']]);
+});
+
+it('can open an orbit from a selected world and avoids recursive entry',()=>{
+  const {state,handlers}=setup();
+  const onExpedition=vi.fn();
+  const tools=createSceneTools(()=>state,()=>({...handlers,onExpedition}));
+  state.canExplore=true;
+  tools.explore_scene({scene:'orbit'});
+  expect(onExpedition).not.toHaveBeenCalled();
+  state.nav={level:'moon',planetId:'jupiter',moonId:'europa'};
+  tools.explore_scene({scene:'orbit'});
+  expect(onExpedition).toHaveBeenCalledWith('orbit');
+  state.expedition='Europa';
+  const onFlightAction = vi.fn(() => 'In the current scene');
+  const active = createSceneTools(() => state, () => ({...handlers, onExpedition, onFlightAction}));
+  expect(active.explore_scene({scene:'orbit'})).toBe('In the current scene');
+  expect(onFlightAction).toHaveBeenLastCalledWith('orbit');
+  active.explore_scene({scene:'return-site'});
+  expect(onFlightAction).toHaveBeenLastCalledWith('return-site');
+  expect(onExpedition).toHaveBeenCalledTimes(1);
+});
+
+it('chooses discovery from the selected world or live flight only when available', () => {
+  const { state, handlers } = setup();
+  const onExpedition = vi.fn();
+  const tools = createSceneTools(() => state, () => ({ ...handlers, onExpedition }));
+  const discover = () => tools.explore_scene({ scene: 'discover' });
+  discover();
+  expect(onExpedition).not.toHaveBeenCalled();
+  state.canExplore = true;
+  state.nav = { level: 'planet', planetId: 'jupiter' };
+  expect(discover()).toContain('shadow');
+  expect(onExpedition).toHaveBeenLastCalledWith('io-transit');
+  state.discovery = 'io-flex';
+  expect(discover()).toContain('outline');
+  expect(onExpedition).toHaveBeenLastCalledWith('io-flex');
+  expect(onExpedition).toHaveBeenCalledTimes(2);
+});
+
+it('directs the Titan camera only in available screen views', () => {
+  const { state, handlers } = setup();
+  const onTitanSpectrum = vi.fn();
+  const tools = createSceneTools(() => state, () => ({ ...handlers, onTitanSpectrum }));
+  const infrared = () => tools.explore_scene({ scene: 'titan-infrared' });
+  expect(infrared()).toContain('Return to Explore');
+  state.canExplore = true;
+  state.mode = 'sky';
+  infrared();
+  state.mode = 'orrery';
+  state.missionActive = true;
+  infrared();
+  expect(onTitanSpectrum).not.toHaveBeenCalled();
+  state.missionActive = false;
+  expect(infrared()).toContain('Wait');
+  tools.explore_scene({ scene: 'titan-haze' });
+  expect(onTitanSpectrum.mock.calls).toEqual([['infrared'], ['haze']]);
+});

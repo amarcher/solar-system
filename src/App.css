@@ -1,5 +1,4 @@
 /* Global styles */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 *,
 *::before,
@@ -51,11 +50,13 @@ body {
 
 /* Only shown in a mixed-reality headset's browser */
 .app__room-link {
+  display: grid;
+  place-items: center;
   position: fixed;
   top: 16px;
   left: 16px;
   z-index: 110;
-  padding: 10px 22px;
+  padding: 10px;
   border: 1px solid color-mix(in srgb, #ffbe5a 70%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, #0c122c 85%, transparent);
@@ -198,62 +199,6 @@ body {
 }
 
 /* Device orientation compass button — appears in sky mode next to observer picker */
-.app__device-orient-btn {
-  position: fixed;
-  bottom: 100px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 130;
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  padding: 5px 12px;
-  color: rgba(255, 255, 255, 0.6);
-  font-family: 'Inter', sans-serif;
-  font-size: 0.7rem;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
-}
-
-.app__device-orient-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
-
-.app__device-orient-btn--active {
-  color: hsl(200, 90%, 65%);
-  border-color: hsla(200, 90%, 65%, 0.4);
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.app__device-orient-denied {
-  position: fixed;
-  bottom: 135px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 130;
-  font-family: 'Inter', sans-serif;
-  font-size: 0.65rem;
-  color: rgba(255, 100, 100, 0.8);
-  white-space: nowrap;
-}
-
-@media (max-width: 899px) {
-  .app__device-orient-btn {
-    bottom: 92px;
-  }
-
-  .app__device-orient-denied {
-    bottom: 125px;
-  }
-}
-
 /* Credits attribution link — fixed bottom-right, low-opacity so it's
    discoverable without competing with the 3D scene. Required for CC BY 4.0
    compliance on bundled textures and the Orion 3D model. */
@@ -504,6 +449,20 @@ body {
   }
 }
 
+/* Keep every command reachable on a phone turned sideways. */
+@media (max-width: 1023px) and (max-height: 540px) {
+  .app__toolbar--open .app__toolbar-items {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    gap: 4px;
+  }
+
+  .app__toolbar-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 @media (max-height: 500px) {
   .app-header {
     padding: 4px 12px 2px;
@@ -518,3 +477,37 @@ body {
 .app__toolbar-btn[data-resting] {
   opacity: 0.45;
 }
+
+.moon-jump {
+  position: fixed;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  z-index: 126;
+  width: min(350px, 92vw);
+  padding: 14px;
+  background: #0d1a2ef5;
+  border: 1px solid #40536e;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.moon-jump button {
+  display: block;
+  color: #ffd082;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 10px 0 0;
+  text-align: left;
+}
+.moon-jump button:first-child { float: right; padding: 0 4px; font-size: 20px; }
+
+/* A tap anywhere on the canvas brings the sky controls back. */
+.app[data-sky-idle] .overview__strip > button:not(.app__toolbar-btn--voice-on) {
+  visibility: hidden;
+  transition: opacity .32s, visibility 0s .32s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app[data-sky-idle] .overview__strip > button { transition: none; }
+}
+.app:has(.overview[data-sky] [aria-expanded=true]) .moon-jump { display: none; }

@@ -1,5 +1,7 @@
 import type { Planet } from '../types/celestialBody';
 
+// Satellite counts checked against https://ssd.jpl.nasa.gov/sats/discovery.html
+// on 2026-12-17. Counts include moons beyond the illustrated selection.
 export const planets: Planet[] = [
   {
     id: 'mercury',
@@ -137,16 +139,17 @@ export const planets: Planet[] = [
     orbitalPeriod: 4332.59,
     rotationPeriod: 9.93,
     distanceFromSun: 5.203,
-    numberOfMoons: 95,
+    numberOfMoons: 115,
     hasRings: true,
     axialTilt: 3.13,
     atmosphereComposition: '89% hydrogen, 10% helium, trace methane, ammonia, water vapor',
     discoveredBy: null,
     yearDiscovered: null,
     summary:
-      'Jupiter is the fifth planet from the Sun and by far the largest planet in the solar system — more than twice as massive as all other planets combined. It is a gas giant with no solid surface, home to the famous Great Red Spot storm that has raged for hundreds of years. Jupiter has 95 known moons, including some of the most scientifically fascinating worlds in the solar system.',
+      'Jupiter is the fifth planet from the Sun and by far the largest planet in the solar system — more than twice as massive as all other planets combined. It is a gas giant with no solid surface, home to a giant storm called the Great Red Spot. Its moons include volcanic Io and ice-covered Europa.',
     funFacts: [
-      'Jupiter\'s Great Red Spot is a storm that has been swirling for at least 350 years — it is so enormous that three Earths could fit inside it!',
+      // https://science.nasa.gov/missions/hubble/nasas-hubble-watches-jupiters-great-red-spot-behave-like-a-stress-ball/
+      'Astronomers have watched the Great Red Spot for at least 150 years. The storm is wider than Earth, and Hubble saw its shape change over just 90 days!',
       'Jupiter spins faster than any other planet, completing one rotation in just under 10 hours, which causes it to bulge out at the equator.',
       'Jupiter acts like a giant vacuum cleaner for the solar system — its enormous gravity pulls in comets and asteroids that might otherwise hit Earth.',
       'Jupiter\'s moon Io is the most volcanically active world in the solar system, with hundreds of volcanoes constantly erupting sulfur into space.',
@@ -168,14 +171,14 @@ export const planets: Planet[] = [
     orbitalPeriod: 10759.22,
     rotationPeriod: 10.66,
     distanceFromSun: 9.537,
-    numberOfMoons: 274,
+    numberOfMoons: 293,
     hasRings: true,
     axialTilt: 26.73,
     atmosphereComposition: '96.3% hydrogen, 3.25% helium, trace methane, ammonia, ethane',
     discoveredBy: null,
     yearDiscovered: null,
     summary:
-      'Saturn is the sixth planet from the Sun and the second largest in the solar system. It is famous for its stunning ring system, made of billions of chunks of ice and rock. Saturn is the least dense planet — it is so light that it would float on water if there were an ocean big enough to hold it. It has 274 known moons, more than any other planet.',
+      'Saturn is the sixth planet from the Sun and the second largest in the solar system. It is famous for its stunning ring system, made of billions of chunks of ice and rock. Saturn is the least dense planet — it is so light that it would float on water if there were an ocean big enough to hold it. It has more known moons than any other planet.',
     funFacts: [
       'Saturn is the only planet in the solar system that could float on water — it is less dense than water, like a giant cosmic pool toy!',
       'Saturn\'s rings are incredibly wide — stretching nearly 300,000 km across — but also incredibly thin, often less than 100 metres thick, like a piece of paper.',
@@ -199,7 +202,7 @@ export const planets: Planet[] = [
     orbitalPeriod: 30688.5,
     rotationPeriod: -17.24,
     distanceFromSun: 19.191,
-    numberOfMoons: 28,
+    numberOfMoons: 29,
     hasRings: true,
     axialTilt: 97.77,
     atmosphereComposition: '82.5% hydrogen, 15.2% helium, 2.3% methane',
@@ -211,7 +214,7 @@ export const planets: Planet[] = [
       'Uranus is tipped over so far on its side that its poles actually face the Sun — scientists think a massive collision long ago knocked it sideways.',
       'The methane in Uranus\'s atmosphere absorbs red light and reflects blue-green light, giving the planet its distinctive cyan color.',
       'The coldest temperature ever measured at any planet was recorded at Uranus: a bone-chilling −224 °C! On average, though, faraway Neptune is slightly colder.',
-      'All 28 of Uranus\'s known moons are named after characters from the plays of William Shakespeare and the poems of Alexander Pope — including Titania, Oberon, and Puck.',
+      'Many of Uranus\'s moons are named after characters from the plays of William Shakespeare and the poems of Alexander Pope — including Titania, Oberon, and Puck.',
     ],
     orbitRadius: 33,
     orbitSpeed: 0.034,

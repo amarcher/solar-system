@@ -1,0 +1,36 @@
+.flyby footer {
+  width: min(620px, 92vw);
+  padding: 4px;
+  box-sizing: border-box;
+}
+.flyby input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #ffc16b;
+  cursor: ew-resize;
+  height: 40px;
+}
+.flyby__time {
+  position: absolute;
+  bottom: 100%;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  justify-content: space-between;
+  text-shadow: 0 1px 6px #000;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(12px, 3vw, 15px);
+}
+.flyby__time span {
+  color: #ffd18b;
+}
+.flyby aside {
+  max-height: calc(100dvh - 200px);
+  overflow: auto;
+  font-size: 14px;
+}
+.flyby aside div {
+  margin: 10px 0;
+  color: #ffd18b;
+  font-variant-numeric: tabular-nums;
+}

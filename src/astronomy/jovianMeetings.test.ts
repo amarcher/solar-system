@@ -1,0 +1,45 @@
+import { beforeAll, it, expect } from 'vitest';
+import { preload } from './AstronomyService';
+import { meetingRequest, nextMeeting, meetingDistance, separation, pairs } from './jovianMeetings';
+import { referencePole, moonOrbitShape, moonOrbitPoint } from './moonOrbitShape';
+import { getMoonById } from '../data/moons';
+import { sampleGalileanOrbit } from './galileanOrbit';
+
+beforeAll(async () => {
+  await preload();
+});
+const day = 86400000;
+it.each(['inner', 'outer'] as const)('finds successive %s meetings in the rendered orbit frame', (pair) => {
+  const pole = referencePole('jupiter');
+  for (const year of [1999, 2026, 2050]) {
+    let start = Date.UTC(year, 11, 17, 5, 30);
+    for (let i = 0; i < 4; i++) {
+      const t = nextMeeting(pair, start)!;
+      expect(t).toBeGreaterThan(start);
+      const days = (t - start) / day;
+      expect(days).toBeLessThan(pair === 'inner' ? 3.7 : 7.3);
+      if (i) expect(days).toBeGreaterThan(pair === 'inner' ? 3.3 : 6.8);
+      expect(separation(pair, t - 1)).toBeLessThan(0);
+      expect(separation(pair, t)).toBeGreaterThanOrEqual(0);
+      expect(nextMeeting(pair, t - 1)).toBe(t);
+      const [a, b] = pairs[pair].map((id) => {
+        const shape = moonOrbitShape(getMoonById(id)!, 'orrery');
+        sampleGalileanOrbit(shape, id, t);
+        return moonOrbitPoint(shape, 2, shape.mean, pole.clone()).applyQuaternion(shape.frame).projectOnPlane(pole);
+      });
+      expect(a.angleTo(b)).toBeLessThan(1e-6);
+      expect(meetingDistance(pair, t)).toBeGreaterThan(pair === 'inner' ? 220000 : 370000);
+      expect(meetingDistance(pair, t)).toBeLessThan(pair === 'inner' ? 270000 : 430000);
+      start = t;
+    }
+  }
+});
+it('distinguishes forecasts and playback and leaves unspecified pairs alone', () => {
+  expect(meetingRequest('When will Europa and Io line up?')).toEqual({ action: 'predict', pair: 'inner' });
+  expect(meetingRequest('Show us the next Europa and Ganymede alignment')).toEqual({
+    action: 'watch',
+    pair: 'outer',
+  });
+  expect(meetingRequest('Do not show me the next Io and Europa alignment')).toBeUndefined();
+  expect(meetingRequest('Show me the next Io and Ganymede alignment')).toBeUndefined();
+});

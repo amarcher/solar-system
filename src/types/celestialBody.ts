@@ -76,6 +76,6 @@ export interface SunLayer {
 export type NavigationState =
   | { level: 'system' }
   | { level: 'sun' }
-  | { level: 'planet'; planetId: string }
-  | { level: 'moon'; planetId: string; moonId: string }
+  | { level: 'planet'; planetId: string; earthView?: 'night' | 'day' }
+  | { level: 'moon'; planetId: string; moonId: string; initialSpectrum?: 'infrared' | 'haze' }
   | { level: 'mission'; missionId: string };

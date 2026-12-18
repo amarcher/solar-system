@@ -1,4 +1,4 @@
-const {chromium}=require('/Users/archer/Programs/storybook-studio/node_modules/playwright');
+const {chromium}=require('playwright-core');
 const fs=require('node:fs'),path=require('node:path');
 const BASE=process.env.QUASI_BASE || 'http://127.0.0.1:5178';
 const OUT=path.resolve(process.env.QUASI_OUT || 'docs/quasi-moon/in-system');fs.mkdirSync(OUT,{recursive:true});
@@ -43,14 +43,16 @@ const OUT=path.resolve(process.env.QUASI_OUT || 'docs/quasi-moon/in-system');fs.
   const overflow=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth);if(overflow)throw Error('Horizontal overflow');
   if(name==='desktop') {
    await p.goto(BASE+'/planets/earth');
-   const clue=p.locator('[data-earth-companion]');
+   const earth=p.getByRole('button',{name:'Explore scenes at Earth'});
+   await earth.click();
+   const clue=p.getByRole('button',{name:'Earth’s companion'});
    await clue.click();
    await p.waitForURL('**/companions/kamo-oalewa');
    await p.getByRole('button',{name:'Solar system',exact:true}).click();
    await p.waitForURL('**/companions/kamo-oalewa/solar-system');
    await p.goBack();
    await p.waitForURL('**/planets/earth');
-   await clue.waitFor();
+   await earth.waitFor();
    await p.locator('[data-quasi-marker]').waitFor({state:'detached'});
    await p.goForward();
    await p.getByRole('button',{name:'Solar system',pressed:true}).waitFor();

@@ -1,0 +1,142 @@
+dialog.news-reader--clipper {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  border: 0;
+  background: #000;
+}
+.clipper {
+  box-sizing: border-box;
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto 1fr auto;
+  place-items: center;
+  padding: max(4px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+}
+.clipper header,
+.clipper footer {
+  width: 100%;
+  border: none;
+}
+.clipper header {
+  gap: 8px;
+}
+.clipper header button:first-child {
+  margin: 0;
+}
+.clipper footer {
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+}
+.clipper footer a {
+  font: 11px system-ui;
+  color: #aeb8c8;
+}
+.clipper footer div {
+  display: flex;
+  align-items: center;
+}
+.clipper footer button {
+  font-size: 13px;
+  padding: 0 10px;
+}
+.clipper footer button[aria-pressed='true'] {
+  color: #ffda98;
+}
+.clipper footer button:nth-child(2) {
+  font-size: 20px;
+}
+.clipper__disk {
+  position: relative;
+  width: min(94vw, calc(100dvh - 145px), 920px);
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.clipper__disk div,
+.clipper__disk input {
+  position: absolute;
+  inset: 0;
+}
+/* Center each 800 x 900 panel of PIA26821 on the same square. */
+.clipper__disk img {
+  position: absolute;
+  width: 200%;
+  max-width: none;
+  height: auto;
+  left: -100%;
+  top: -6.25%;
+  pointer-events: none;
+}
+/* The right limb spans y=101..795, the left y=97..795. Scale
+   about the bottom edge for a visual match, not scientific registration. */
+.clipper__disk > img {
+  transform-origin: 75% 88.33%;
+  transform: scale(1.006);
+}
+.clipper__disk div img {
+  left: 0;
+}
+.clipper__disk input {
+  cursor: ew-resize;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  touch-action: none;
+}
+.clipper__disk:has(:focus-visible) {
+  outline: 2px solid #ffda98;
+}
+.clipper__disk i {
+  position: absolute;
+  inset-block: 5%;
+  width: 1px;
+  background: #fffa;
+  box-shadow: 0 0 4px #0009;
+  pointer-events: none;
+}
+.clipper__disk i::after {
+  content: '‹ ›';
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #050912ae;
+  border: 1px solid #fffb;
+  color: white;
+  border-radius: 50%;
+  font: 20px/34px system-ui;
+  width: 34px;
+  text-align: center;
+}
+
+.clipper__disk[data-full] i {
+  opacity: 0;
+}
+
+.clipper header button.news-reader__hangup {
+  margin-left: 0;
+}
+#clipper-note {
+  margin: auto;
+  box-sizing: border-box;
+  width: min(355px, 90vw);
+  max-height: 85dvh;
+  padding: 22px;
+  background: #0d1420f7;
+  border: 1px solid #ffffff36;
+  border-radius: 22px;
+  color: white;
+  font-size: 15px;
+}
+#clipper-note strong {
+  font-size: 19px;
+}
+#clipper-note small {
+  color: #aeb8c8;
+}
+#clipper-note::backdrop {
+  background: #0006;
+}

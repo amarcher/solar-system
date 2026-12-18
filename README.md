@@ -49,6 +49,14 @@ npm install
 npm run dev
 ```
 
+### Regression checks
+
+Use Node 24 and installed Google Chrome. Run `npm ci` in a clean checkout, then `npm test` and `npm run test:explorer`. Pull requests run these checks on Linux with read-only repository access.
+
+The explorer check type-checks the app and builds both browser and headset pages into a temporary directory. It starts a private loopback preview on a free port and verifies both HTML responses against that build. It leaves the normal preview running. The browser checks exercise mouse, keyboard, simulated touch, the Earth pin and Sky round trip, and installed headset launch and recovery using IWER. No ElevenLabs key or physical microphone is needed.
+
+For release review, also check on a physical phone and Quest with real input and live Stella. The automated run cannot assess headset comfort, microphone behavior or frame rate on those devices.
+
 ### Voice Agent Setup
 
 1. Create an agent at [ElevenLabs](https://elevenlabs.io) → Conversational AI
@@ -99,6 +107,24 @@ Orrery mode uses true `astronomy-engine` heliocentric ephemeris vectors, then ma
 
 ## Credits
 
+**[Dragonfly on Titan](/?scene=titan)** places a stationary rotorcraft on an imagined interdune plain. The [mission map](/?observation=dragonfly) shows the [planned landing region](https://science.nasa.gov/blogs/dragonfly/2026/09/02/nasas-dragonfly-gets-wired-up-while-titan-landing-area-is-named/) using imagery credited to NASA / Jason Barnes. The local terrain, spacecraft placement, colors, materials and light are illustrative. The foreground stones draw inspiration from Huygens at another site.
+
+[Dragonfly LV](https://science.nasa.gov/3d-resources/dragonfly/) by Gary Allen Backus / Backus Creative Imaging, provided by NASA. We assembled twelve exterior parts of the 1:23.5 print kit into an approximately life-size model, simplified them and added surface colors, occlusion and a soft projected shadow. The attachment positions are visual fits. To reproduce the model, download the [STL archive](https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/dragonfly/Dragonfly%20%28STL%29.zip), install the dependencies in [the build script](scripts/assets/dragonfly.py), and run `python scripts/assets/dragonfly.py "Dragonfly (STL).zip"` from the repository root.
+
+**[Voyager 1 · One light-day](/?observation=voyager)** illustrates the [November 18, 2026 distance milestone](https://www.nasa.gov/news-release/nasas-voyager-1-makes-history-reaching-one-light-day-from-earth/). A visible pulse represents a radio command and a hypothetical immediate reply at a fixed distance. Each eight seconds represents one day. The size, separation, light and orientation of the two objects are illustrative. Drag across the scene (up on a phone) to scrub, use the magnifier to inspect the dish, or ask Stella to “send a signal to Voyager”, “show me the arrival” or “send a reply”. The archived scene remains available after the dated NASA report leaves the recent feed.
+
+In AR or VR, focus Earth and select the radio dish, or ask Stella to send a signal to Voyager. Select Earth again to send a new signal. Hold and drag horizontally to scrub. Select Voyager to inspect it. Move one held controller to rotate the model or spread two to change size. Select the spacecraft again to return to the same moment. The back arrow restores the prior model.
+
+The [spacecraft model](https://science.nasa.gov/resource/voyager-3d-model/) is by NASA Visualization Technology Applications and Development (VTAD). The [original GLB](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/v/Voyager.glb) is stored unchanged. Its metal surfaces are brightened in the renderer. Earth and cloud textures are by [Solar System Scope](https://www.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+**Flying among the giant planets’ clouds** — An artist’s impression inspired by NASA’s descriptions of [Jupiter](https://science.nasa.gov/jupiter/facts/), [Saturn](https://science.nasa.gov/saturn/facts/), [Uranus](https://science.nasa.gov/uranus/facts/) and [Neptune](https://science.nasa.gov/neptune/facts/). These atmospheric flights use simulated winds and cloud forms, enhanced color and compressed distances. They do not depict measured weather, spacecraft footage or a solid surface.
+
+**Jupiter’s cloud belts** — [2019 Hubble OPAL map](https://science.nasa.gov/asset/hubble/jupiter-global-map-2019/), NASA, ESA, A. Simon (Goddard Space Flight Center), and M.H. Wong (University of California, Berkeley). [ESA/Hubble heic1914b](https://esahubble.org/images/heic1914b/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app blends this historical mosaic into the Solar System Scope illustration toward the poles, adjusts color, contrast and limb shading, and aligns the storm with the illustrated rotation. At high magnification, procedural filaments follow the brightness of the photographed belts. These fine wisps are artistic detail. The map does not predict the weather or storm longitude for the selected date. The original [NASA PNG](https://assets.science.nasa.gov/content/dam/science/missions/hubble/releases/2019/08/STScI-01EVSV9A3VN7VYXN5H6Z1GDG93.tif/jcr:content/renditions/Full%20Res.png) is stored unchanged.
+
+**Solar system overview** — Explore is an artist’s representation with circular paths and accelerated motion. Its worlds grow as you pull back so they remain visible on small screens. The Orrery uses dated positions with compressed distances. Both views exaggerate body sizes and brighten shadowed surfaces for visibility. When you select a planet, small moons grow to make them easier to spot. Their centers stay on the displayed paths. Use the listed diameters to compare sizes.
+
+**Headset controllers** — The headset view serves [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets) layouts and controller models from the app origin. The build includes the MIT license at `/xr-input/LICENSE.md` (© 2019 Amazon). Individual headsets load their matching assets on demand.
+
 **Planet, Sun, Earth, and Moon textures** — [Solar System Scope](https://www.solarsystemscope.com/textures/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (Mercury, Venus, Earth, Moon, Mars, Jupiter, Saturn, Uranus, Neptune, Sun; unmodified).
 
 **Pluto, Ceres, and most moon textures** — Public-domain NASA, USGS Astrogeology, and NASA Planetary Data System mosaics: NASA/JHUAPL/SwRI (Pluto, Charon); NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Ceres); NASA/JPL/USGS (Io, Europa, Ganymede, Callisto); NASA/JPL-Caltech/Univ. Arizona (Titan); NASA/JPL-Caltech/SSI/LPI, Paul Schenk (Enceladus, Mimas, Rhea, Dione, Tethys, Iapetus, Triton); Stooke, P., *Stooke Small Bodies Maps V2.0*, NASA PDS (Phobos, Deimos). Resized; some colors toned down, grayscale mosaics tinted, and unimaged areas shown in plain gray. [Sources, terms, and processing](docs/assets/public-domain-maps.md).
@@ -115,6 +141,10 @@ Orrery mode uses true `astronomy-engine` heliocentric ephemeris vectors, then ma
 
 
 **Milky Way starfield backdrop** — Solar System Scope · CC BY 4.0. The bundled 8K source was verified byte-for-byte against the publisher. Automatic/Smoother use 2K; More detail uses a 4K derivative. See `docs/assets/sky-quality.md` for the conversion and source hash.
+
+**Earth's local sky** — The horizon is an artist’s representation. Regional land and water directions use [Natural Earth land](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/) and [lake polygons](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-lakes/) at 1:10 million. The terrain’s roughness comes from NOAA National Centers for Environmental Information (2022), [ETOPO 2022 Global Relief Model](https://doi.org/10.25921/fd45-gt74), 60 arc-second ice surface grid, accessed December 17, 2026. The [conversion script](scripts/build-sky-coast.py) reduces elevation to regional height ranges. The scene invents individual ridges, colors and ripples. It omits buildings, vegetation, weather and local obstructions. Small islands and coastal edges may be misplaced. The observer’s coordinates are evaluated on the device against one shared map, loaded on demand in Sky. A generic inland horizon is used while loading or offline.
+
+**Sky telescope** — An artist’s visualization using Solar System Scope maps (credited above) and the app’s Saturn ring bands. Astronomy Engine supplies topocentric planet directions, pole orientations and Galilean moon positions evaluated at Jupiter’s emission time. The local horizon transform applies the same atmospheric bending to each small system. At high magnification Jupiter uses its calculated angular radius and an oblate silhouette. Saturn and its rings are enlarged 3×. Jupiter’s cloud shader models the four moons blocking sunlight, with a softened penumbra. The Io shadow replay searches up to 30 days ahead for a central pass with Jupiter above 10° and the Sun below −6° at the start, middle and end of a 100-minute window. The moon centers use their calculated offsets, with enlarged dots for legibility. The cloud maps, brightness, limb shading and rotation phase are illustrative. The view does not model eclipses of Jupiter’s moons or predict contact times.
 
 **Orrery and Sky Milky Way background** — NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC. Derived from the [NASA SVS celestial Milky Way-only map](https://svs.gsfc.nasa.gov/4851/) under its [public-domain reuse policy](https://svs.gsfc.nasa.gov/help/). Exposure and display tone curve adjusted; [source hashes and conversion](docs/assets/nasa-celestial-sky.md). Bright stars are rendered separately. Constellation lines are optional Western sky figures, independently controlled from labels.
 

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as Astronomy from 'astronomy-engine';
 import { Vector3 } from 'three';
-import { celestialRotationMatrix, equatorialToCartesian, equatorialToSkyUV, starAppearance } from './celestialCoordinates';
+import { celestialRotationMatrix, equatorialToCartesian, equatorialToSkyUV, galacticToEquatorial, starAppearance } from './celestialCoordinates';
 import { getCelestialRotation, getHeliocentricPosition, preload } from './AstronomyService';
 
 beforeAll(preload);
@@ -99,5 +99,18 @@ describe('shared celestial coordinates', () => {
     expect(starAppearance(-30)).toEqual(bright);
     expect(starAppearance(30)).toEqual(faint);
     expect(faint.size).toBeGreaterThanOrEqual(1);
+  });
+
+  it('converts galactic coordinates to J2000 at the standard anchors', () => {
+    // Galactic centre (l=0, b=0) and the galactic north pole, IAU J2000 definitions.
+    const [centreRa, centreDec] = galacticToEquatorial(0, 0);
+    expect(centreRa).toBeCloseTo(266.40499, 3);
+    expect(centreDec).toBeCloseTo(-28.93617, 3);
+    const [, poleDec] = galacticToEquatorial(123, 90);
+    expect(poleDec).toBeCloseTo(27.12825, 4);
+    // Sgr A* sits just off the origin; the shared Galactic center anchor above agrees.
+    const [sgrRa, sgrDec] = galacticToEquatorial(-0.055752, -0.046159);
+    expect(sgrRa).toBeCloseTo(266.41683, 3);
+    expect(sgrDec).toBeCloseTo(-29.00781, 3);
   });
 });
