@@ -321,16 +321,28 @@ function Panel({ texture, aimTarget, hint, meters = 0, aspect = 1, size, place, 
   );
 }
 
-function BodyLabel({ body, large, arrows, returnToJupiter }: { arrows: boolean; body: Body; large: boolean; returnToJupiter?: () => void }) {
+function BodyLabel({ body, large, arrows, source, returnToJupiter }: {
+  arrows: boolean;
+  source?: TideSource['source'];
+  body: Body;
+  large: boolean;
+  returnToJupiter?: () => void;
+}) {
   const interactive = !!returnToJupiter;
-  const texture = useMemo(() => interactive ? createLabelTexture('↩ Jupiter', {button:true}) : createLabelTexture(body.name), [body.name, interactive]);
+  // The source can be behind the viewer. Keep both names on the same
+  // world-space label, leaving Io's interactive return target unchanged.
+  const comparison = !!source && !interactive;
+  const title = interactive ? '↩ Jupiter'
+    : source ? skyNames[source] + '’s tide on ' + body.name : body.name;
+  const texture = useMemo(() => createLabelTexture(title, { button: interactive, wide: comparison }),
+    [title, interactive, comparison]);
   return (
     <Panel
       texture={texture}
       key={interactive ? 'return' : 'label'}
       onClick={returnToJupiter}
-      meters={large ? FOCUSED_LABEL_METERS : LABEL_METERS}
-      aspect={LABEL_ASPECT}
+      meters={comparison ? .09 : large ? FOCUSED_LABEL_METERS : LABEL_METERS}
+      aspect={comparison ? 6 : LABEL_ASPECT}
       place={(panel, height) => {
         const position = bodyPosition(body.id);
         panel.position.copy(position).addScaledVector(live.up, -(visibleRadius(body) * (arrows ? 1.4 : 1) + height * 0.65));
@@ -2848,7 +2860,16 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
             }} onHover={(over) => setHoveredId((current) => (over ? body.id : current === body.id ? null : current))} />
         ))}
         {/* The name grows when pointed at, so it is clear what a tap will choose. */}
-        {tappable.filter(body=>!session || body.id===focusId || body.id===pointedId || body.id===hoveredId).map((body) => <BodyLabel key={body.id} arrows={tidalView && tides && body.id===focusId} body={body} returnToJupiter={inspecting && body.id==='io' ? back : undefined} large={body.id === focusId || body.id === pointedId || body.id === hoveredId} />)}
+        {tappable.filter(body=>!session || body.id===focusId || body.id===pointedId || body.id===hoveredId).map(body => (
+          <BodyLabel
+            key={body.id}
+            body={body}
+            arrows={tidalView && tides && body.id === focusId}
+            source={body.id === tideSource?.target ? tideSource.source : undefined}
+            returnToJupiter={inspecting && body.id === 'io' ? back : undefined}
+            large={body.id === focusId || body.id === pointedId || body.id === hoveredId}
+          />
+        ))}
         {pickMoon && markedSpot && <MoonMarker spot={markedSpot}/>}
         {marked && <HeatReading arrows={tidalView && tides} site={marked}/>}
         <AimDot />

@@ -259,13 +259,19 @@ try {
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
     if (process.env.DIRECT_TIDE) {
       await p.waitForFunction(() => window.guide);
+      const label = title => p.waitForFunction(title => {
+        const visible = Object.keys(panels()).filter(name => name.includes('’s tide on '));
+        return visible.length === 1 && visible[0] === title;
+      }, title);
       await say('Show me Europa’s tide on Io');
       await p.waitForFunction(() => scene.getObjectByName('europa tidal field')?.material.uniforms.companion.value);
+      await label('Europa’s tide on Io');
       await say('Show the strongest tide');
       await p.waitForFunction(() => messages.some(m => m.includes('Held at strongest modeled tide between Io and Europa')));
       await p.waitForFunction(() => scene.getObjectByName('europa tidal field').material.uniforms.strength.value > .99999);
       await say('Show me Io’s tide on Europa');
       await p.waitForFunction(() => scene.getObjectByName('io tidal field')?.material.uniforms.strength.value > .99999);
+      await label('Io’s tide on Europa');
       await say('Show the weakest tide');
       await p.waitForFunction(() => messages.some(m => m.includes('Held at weakest modeled tide between Io and Europa')));
       await p.waitForFunction(() => scene.getObjectByName('io tidal field').material.uniforms.strength.value < .012);
@@ -3151,9 +3157,11 @@ try {
       assert.deepEqual(errors,[]);
       // Android forwards Uri.getPath() alone. No search string, session
       // flags or app state from the sender reach the installed session.
-      for (const [path, name] of [
-        ['/view/tide-lineup/1,0,0,1,1,16,1,0,0,16/jiram/map/', 'Tide portrait io'],
-        ['/view/kraken/1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0/coast/2/', 'Kraken relief'],
+      for (const [path, name, back, target] of [
+        ['/view/resonance/1,0,0,1,1,13,0,0,0/pull/tides/tideSource/europa/pace/2/follow/ganymede/outline/1/lap/13/',
+          'europa tidal field', 'Fly home', 'target-jupiter'],
+        ['/view/tide-lineup/1,0,0,1,1,16,1,0,0,16/jiram/map/', 'Tide portrait io', 'Back to orbits', 'target-io'],
+        ['/view/kraken/1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0/coast/2/', 'Kraken relief', 'Back to model', 'target-titan'],
       ]) {
         await page.goto('/ar?launch=app&link=' + encodeURIComponent(path));
         await page.waitForFunction(()=>window.xr?.isPresenting && panels()['Loading the solar system…']);
@@ -3162,15 +3170,18 @@ try {
         await page.waitForFunction(id=>{
           const model=scene.getObjectByName(id);
           if (!model) return false;
+          if (id === 'europa tidal field') {
+            const labeled = panels()['Europa’s tide on Ganymede'];
+            // Reference strength from the copied web view at phase 13.
+            return labeled && Math.abs(model.material.uniforms.strength.value - .14604503357) < 1e-6;
+          }
           return id==='Kraken relief' ? model.material.uniforms.lift.value===1
             : !!model.getObjectByName('JIRAM 4.8 μm');
         },name);
         assert.equal(await page.evaluate(()=>starts.length),1);
         await page.screenshot({path:'/tmp/installed-'+name.split(' ')[0]+'.jpg'});
-        const coast = name === 'Kraken relief';
         // Controls may have faded by the time a software renderer finishes
         // drawing the relief. Look down to recall them like a headset user.
-        const back = coast ? 'Back to model' : 'Back to orbits';
         const before = await page.evaluate(() => {
           device.quaternion.set(-Math.sin(.22), 0, 0, Math.cos(.22));
           return draws;
@@ -3178,7 +3189,9 @@ try {
         await page.waitForFunction(([button,n]) => draws >= n+4 && !!panels()[button], [back,before]);
         await pressController(back);
         await page.waitForFunction(([name,target]) => !scene.getObjectByName(name) &&
-          scene.getObjectByName(target) && xr.isPresenting, [name,coast?'target-titan':'target-io']);
+          scene.getObjectByName(target) && xr.isPresenting, [name,target]);
+        // The controller aims in tracking space. Finish the flight before aiming again.
+        if (back === 'Fly home') await page.waitForFunction(() => Math.abs(eye.parent.scale.x - 40) < .001);
         await leaveWithController();
         await page.waitForFunction(()=>window.shellExits===1);
         console.log('Installed shared view', name, 'and Leave passed');
