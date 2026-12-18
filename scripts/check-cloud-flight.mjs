@@ -373,6 +373,17 @@ try {
         console.log('Fixed-pose mean change', drift);
         assert.ok(drift < 0.35);
       }
+      if (!rock) {
+        await dock('More');
+        await press('About this scene');
+        const note = page.locator('.pilot-note');
+        await note.first().waitFor({ state: 'visible' });
+        const text = (await note.allInnerTexts()).join(' ');
+        assert.match(text, /artist’s impression/i);
+        assert.doesNotMatch(text, /Hubble/);
+        assert.ok(await note.locator('a[href^="https://science.nasa.gov/"]').count());
+        await press('Close');
+      }
       if (!touch && !rock) assert.ok(still.at(-1).clock > still[2].clock);
       await dock('Fly');
       await page.keyboard.press('e');

@@ -2,6 +2,7 @@ import { stretchLapRequest } from './portraitGuide';
 import { MelasMap } from './MelasMap';
 import { melasPair, reliefBrief, type Relief } from '../../ar/melasModel';
 import { melasSite, melasRoute } from './melas';
+import { cloudWorld } from './cloudWorld';
 import { RockyCredit } from '../../components/detail/RockyCredit';
 import { planetFlight, rockyWorld, melasGrid, loadTerrain, type FlightPlanet } from './rockyWorld';
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
@@ -348,6 +349,7 @@ function Flight({ host, saved }: FlightProps) {
   const planetFootprint = useMemo(() => place.level === 'sky' && planetFlight(place.planet)
     ? [] as number[] : undefined, [place]);
   const world = place.moon ?? place.planet;
+  const cloudFlight = place.level === 'sky' && cloudWorld(world);
   const galileanSky = useMemo(() => galilean(world) ? new GalileanSky(world) : undefined, [world]);
   const flying = entry.aim.cruise?.moving;
   // Keep the last observation scoped to this landing. The renderer
@@ -2540,7 +2542,15 @@ function Flight({ host, saved }: FlightProps) {
                     </a>
                   </small>
                 )}
-                {!lineup && place.planet === 'jupiter' && <small className="pilot-note"><JupiterCredit /></small>}
+                {cloudFlight && world !== 'neptune' && (
+                  <small className="pilot-note">
+                    Artist’s impression of {current.name}’s cloud tops. The shapes, colors and wind speeds are illustrative.{' '}
+                    <a href={`https://science.nasa.gov/${world}/facts/`} target="_blank" rel="noreferrer">
+                      NASA · {current.name}
+                    </a>
+                  </small>
+                )}
+                {!lineup && place.planet === 'jupiter' && !cloudFlight && <small className="pilot-note"><JupiterCredit /></small>}
                 {!lineup && place.planet === 'neptune' && <small className="pilot-note"><NeptuneCredit /></small>}
                 </Notes>
                 {lineup ? <small>Voyager and Galileo mosaics · NASA/JPL/USGS</small> : <small>{info ? info.diameter.toLocaleString() + ' km across' : 'Our star'}</small>}
