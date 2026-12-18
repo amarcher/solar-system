@@ -1,6 +1,6 @@
 import { lunarArt } from './lunarGuide';
 import { TychoCredit } from './TychoCredit';
-import { stretchLapRequest } from './portraitGuide';
+import { sizeRequest, stretchLapRequest } from './portraitGuide';
 import { MelasMap } from './MelasMap';
 import { melasPair, reliefBrief, type Relief } from '../../ar/melasModel';
 import { melasSite, melasRoute } from './melas';
@@ -1596,6 +1596,7 @@ function Flight({ host, saved }: FlightProps) {
       return;
     }
     const answer=surfaceAnswer(text) ?? sceneReading(text) ?? ioReadingAnswer(text,world==='io',showingHeat?selected?.hotSpot:undefined);
+    if (answer && lineup && sizeRequest(text)) { close(); return; }
     if(answer){setMessage(answer);return;}
     if(locateHeat(text))return;
     const parsed = parseCommand(text);
@@ -2467,7 +2468,7 @@ function Flight({ host, saved }: FlightProps) {
                   </small>
                 )}
                 {lineup && portraitHeat && <small className="pilot-note"><IoHeatCredit /></small>}
-                {lineup && <small className="pilot-note">Io, Europa and Ganymede shown at equal size. Each dot tracks one orbit. Play one lap to fill a dot for each completed orbit. Drag sideways to rewind or advance. Shared links hold the count. The dashed circles show spheres of equal volume. Stretch is magnified separately for each moon. Lighting is illustrative.</small>}
+                {lineup && <small className="pilot-note">Io, Europa and Ganymede normally appear at equal size. Ask “show me their real sizes” for a ten-second comparison using <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">JPL mean radii</a>. Each dot tracks one orbit. Play one lap to fill a dot for each completed orbit. Drag sideways to rewind or advance. Shared links hold the count. The dashed circles show spheres of equal volume. Stretch is magnified separately for each moon. Lighting is illustrative.</small>}
                 {!lineup && resonance && place.planet === 'jupiter' && place.level === 'orbit' && (
                   <small className="pilot-note">
                     {!place.moon && 'Drag a moon along its orbit to move all three. Each bright arc covers the same time. '}

@@ -7,6 +7,7 @@ import { ganymedeBalance } from '../../components/scene/ganymedeBalance';
 import { usePlanetTexture } from '../../utils/textures';
 import type { ResonanceClock } from './alignment';
 import { beats, type ResonantMoon } from './resonance';
+import { meanRadius } from './portraitGuide';
 import { lineupMoons, tideLayout } from './tideLayout';
 
 // A common orthographic side view isolates the shape of all three bodies.
@@ -104,18 +105,19 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
   useFrame(({ size }) => {
     const { x, y, radius } = tideLayout(size.width, size.height, id);
     const { angle, stretch } = clock.figures[id];
+    const mix = clock.portraits.sizeMix(reduced);
+    const factor = 1 + (meanRadius[id] / meanRadius.ganymede - 1) * mix;
     if (grab) group.current!.position.set((lineupMoons.indexOf(id) - 1) * 2.96, 0, 0);
-    else {
-      group.current!.position.set(x - size.width / 2, size.height / 2 - y, 0);
-      group.current!.scale.setScalar(radius);
-    }
-    const side = 1 / Math.sqrt(stretch);
-    globe.current!.scale.set(stretch, side, side);
+    else group.current!.position.set(x - size.width / 2, size.height / 2 - y, 0);
+    group.current!.scale.setScalar((grab ? 1 : radius) * factor);
+    const length = 1 + (stretch - 1) * (1 - mix);
+    const side = 1 / Math.sqrt(length);
+    globe.current!.scale.set(length, side, side);
     if (ink.current) {
       ink.current.uniforms.highlight.value = clock.portraits.strength(id, reduced, clock.stretchLight(id) * .76);
       ink.current.uniforms.completed.value = clock.completedOrbits(id);
       ink.current.uniforms.angle.value = angle;
-      ink.current.uniforms.pixel.value = grab ? .014 : 1 / radius;
+      ink.current.uniforms.pixel.value = (grab ? .014 : 1 / radius) / factor;
     }
   });
   return (

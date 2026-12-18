@@ -88,3 +88,31 @@ it('preserves a requested stretching guide through pause and replay without chan
   clock.clearLap();
   expect(clock.stretchLight('europa')).toBe(0);
 });
+
+it('compares mean diameters on request without advancing the orbital clock', () => {
+  const { ask, clock, follow } = setup();
+  const time = vi.spyOn(performance, 'now').mockReturnValue(500);
+  expect(ask('Are they really the same size?')).toContain('Ganymede is largest');
+  expect(ask('Do they really stretch that much?')).toContain('timing');
+  expect(ask('Do not show me their real sizes')).toBeUndefined();
+  expect(clock.portraits.sizeMix(false)).toBe(0);
+  expect(ask('Stella, can we see them to scale?')).toContain('relative sizes');
+  expect(clock.portraits.sizeMix(true)).toBe(1);
+  time.mockReturnValue(800);
+  expect(clock.portraits.sizeMix(false)).toBeCloseTo(.5);
+  time.mockReturnValue(6500);
+  expect(clock.portraits.sizeMix(false)).toBe(1);
+  expect(ask('Is this to scale?')).toContain('mean diameters');
+  time.mockReturnValue(10500);
+  expect(clock.portraits.sizeMix(true)).toBe(0);
+  expect(clock.portraits.sizeMix(false)).toBe(0);
+  expect(follow).not.toHaveBeenCalled();
+});
+
+it('identifies the size extremes without resizing or navigating', () => {
+  const { ask, clock, follow } = setup();
+  expect(ask('Which moon is the biggest?')).toMatch(/^Ganymede/);
+  expect(ask('Which one is smallest?')).toMatch(/^Europa/);
+  expect(clock.portraits.sizeMix(true)).toBe(0);
+  expect(follow).not.toHaveBeenCalled();
+});

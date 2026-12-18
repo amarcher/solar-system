@@ -76,7 +76,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
   const { place, aim } = pilot;
   const name = place.moon ?? place.planet;
   if (place.feature === 'tide-lineup' && pilot.alignmentClock)
-    return '[Tidal comparison] Equal-sized portraits in order, across or down: Io, Europa, Ganymede. Fixed light and orientation. Shapes are exaggerated independently, so compare timing only. ' +
+    return '[Tidal comparison] Portraits are equal in size by default. Order across or down: Io, Europa, Ganymede. Fixed light and orientation. Shapes are exaggerated independently, so compare timing only. ' +
       (pilot.cinema ? 'Guides hidden. ' : 'Dashes mark equal-volume spheres. Gold, blue and violet dots show orbital longitude around Jupiter. ') +
       (pilot.circular ? 'Circular comparison. Shapes stay steady as the dots orbit.' : 'Oval orbits. In one violet lap Io stretches four times, Europa twice, Ganymede once. The moons help maintain eccentricity and Jupiter drives the flexing.') +
       ' ' + (pilot.cinema ? '' : portraitHint + ' ') + portraitBrief(!!pilot.portraitHeat) + ' ' +
