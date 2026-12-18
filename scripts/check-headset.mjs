@@ -3898,13 +3898,27 @@ try {
       await page.waitForFunction(()=>scene.getObjectByName('Nightingale guide')?.visible);
       await click('Back to model');
       await page.waitForFunction(()=>!scene.getObjectByName('Bennu exhibit'));
-      // Leaving Bennu changes the row layout. Aim at the restored action.
-      await page.waitForFunction(() => {
-        if (!panels().Leave) return false;
-        aimAt('Leave');
-        return scene.getObjectsByProperty('name', 'Control hint')
-          .some(m => m.visible && m.material.map.image._label === 'Leave');
-      });
+      // Let XR publish the restored row before aiming. Hold the pointing
+      // pose still for the label dwell, as a visitor would.
+      const restored = await page.evaluate(() => draws);
+      await page.waitForFunction(n => draws >= n + 4 && panels()['Fly home'] && panels().Leave, restored);
+      for (const hand of ['left','right']) {
+        await page.evaluate(hand => {
+          for (const side of ['left','right']) {
+            const controller = device.controllers[side];
+            controller.position.set(side === 'left' ? -.22 : .22, 1.35, -.23);
+            const target = side === hand ? panels().Leave : scene.getObjectByName('target-earth');
+            const point = target.getWorldPosition(scene.position.clone());
+            const dir = eye.parent.worldToLocal(point).sub(controller.position).normalize();
+            controller.quaternion.set(dir.y, -dir.x, 0, 1-dir.z).normalize();
+          }
+        }, hand);
+        const start = await page.evaluate(() => draws);
+        await page.waitForFunction(n => draws >= n + 4, start);
+        await page.waitForFunction(() => scene.getObjectsByProperty('name', 'Control hint')
+          .some(m => m.visible && m.material.map.image._label === 'Leave'));
+        console.log(mode, hand, 'Leave hint with the other controller on Earth');
+      }
       assert.deepEqual(errors,[]);
       await pressController('Leave');
       await entry.waitFor();

@@ -194,9 +194,16 @@ const visibleRadius = (body: Body) =>
 /** Where a hand or controller is pointing right now, in scene units. */
 const aim = { hardware: false, point: new Vector3(), target: null as object | null };
 const setAim = (point: Vector3, target: object) => { aim.hardware = false; aim.point.copy(point); aim.target = target; };
-const clearAim = (target: object) => { if (aim.target === target) aim.target = null; };
-const pointAt = (target: object, inspect = false) => ({
+// A second ray can rest on a planet while the first points at a control.
+// Keep the control dwell independent of the order of pointer-move events.
+let aimedControl: object | null = null;
+const clearAim = (target: object) => {
+  if (aim.target === target) aim.target = null;
+  if (aimedControl === target) aimedControl = null;
+};
+const pointAt = (target: object, inspect = false, control = false) => ({
   onPointerMove: (e: Parameters<typeof craftContact>[0]) => {
+    if (control) aimedControl = target;
     setAim(e.point, target);
     aim.hardware = inspect && !!craftContact(e);
   },
@@ -289,7 +296,7 @@ function DuneMarker({ site, land }: { site: {x:number;z:number}; land: () => voi
  */
 function Panel({ texture, aimTarget, hint, meters = 0, aspect = 1, size, place, additive = false, onClick }: PanelProps) {
   const ref = useRef<Mesh>(null);
-  const aiming = useMemo(() => pointAt(aimTarget ?? {}), [aimTarget]);
+  const aiming = useMemo(() => pointAt(aimTarget ?? {}, false, !!aimTarget), [aimTarget]);
   useEffect(() => () => texture.dispose(), [texture]);
   useFrame(({ camera }) => {
     const panel = ref.current;
@@ -401,7 +408,7 @@ function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceF
     [flightHint, label]);
   const button = useRef<Mesh | null>(null);
   const since = useRef<number | null>(null);
-  const highlighted = () => voiceFocus ? voiceFocus === label : aim.target === target;
+  const highlighted = () => voiceFocus ? voiceFocus === label : aimedControl === target;
   useEffect(() => () => clearAim(target), [target]);
   return (
     <>
@@ -409,6 +416,7 @@ function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceF
         place={panel => {
           button.current = panel;
           place(panel);
+          if (!panel.visible || panel.pointerEvents === 'none') clearAim(target);
           const pointed = panel.visible && highlighted();
           if (!pointed) since.current = null;
           else since.current ??= performance.now();
@@ -2027,7 +2035,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
   const compact = !!scope && picker === scope;
   const browsing = compact || !!(sea && !active && surface?.browsing);
   function pointedChoice() {
-    const target = aim.target;
+    const target = aimedControl;
     return target && 'previewScope' in target && target.previewScope === scope && 'label' in target
       ? choices.findIndex(item => item.label === target.label) : -1;
   }
