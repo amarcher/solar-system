@@ -383,6 +383,20 @@ try {
       await say('Take me to Kraken Mare');
       await context('Go to space');
       assert.ok(!await p.evaluate(() => !!scene.getObjectByName('Titan surface')));
+      for (const command of ['Land beside Dragonfly', 'Fly over Io', 'Visit the surface of Ganymede',
+        'Fly over Callisto', 'Land on Europa']) {
+        const before = await p.evaluate(() => messages.length);
+        await say(command);
+        await p.waitForFunction(n => messages.length > n && messages.at(-1).includes('Select the star icon')
+          && !!panels()['Go to space'], before);
+      }
+      await press('Go to space');
+      await context('[Go to space active]');
+      await say('Land on Europa');
+      await context('[VR · Europa] Hovering');
+      await p.waitForFunction(() => scene.getObjectByName('surface-tiles-europa'));
+      await press('Back to my room');
+      await p.waitForFunction(() => !scene.getObjectByName('surface-tiles-europa'));
       assert.ok(await p.evaluate(() => !window.finished && guide === originalCall &&
         xr.getSession() === originalSession && xr.isPresenting));
       assert.deepEqual(guideErrors, []);
@@ -727,7 +741,7 @@ try {
       await context('gold ring points into');
       await p.waitForFunction(()=>scene.getObjectByName('Telescope photograph')?.material.map);
       await say('Land there');
-      if (room) await context('Surface visits require VR');
+      if (room) await context('Select the star icon');
       else {
         await context('back to the map');
         await p.waitForFunction(()=>scene.getObjectByName('Titan surface')?.visible);
@@ -2018,7 +2032,7 @@ try {
       });
       if (room) {
         await say('Land there');
-        await context('Surface visits require VR');
+        await context('Select the star icon');
         assert.ok(await p.evaluate(() => !scene.getObjectByName('Titan surface') && !panels()['Visit illustrated dunes']));
       } else {
         await say('Land there');
