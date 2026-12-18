@@ -10,7 +10,7 @@ Existing time tools now reject Explore and invalid/non-finite rates. Sun peeling
 
 The Solar System Explorer Guide had 15 attached client tools. The agent’s ID list and prompt matched the tracked configuration before the local prompt edits on this date. Reading each tool by ID confirmed the four navigation actions, mission tracking, Sun layers, view mode, time and speed, Earth tides, constellation lines, display quality, both Rubin actions and Earth’s companion. This supersedes the September 12-tool rollout notes.
 
-The account tool list had no additional pages and contained neither `explore_scene` nor `get_astronomy_news`. Their schemas in this checkout are local. The browser and headset can also recognize supported requests directly from user transcripts and send Stella scene updates. The headset supplies one dated report at a time without opening a panel. A subsequent turn or disconnect suppresses a late report. Direct transcript handling depends on receiving the transcript and cannot guarantee the timing of a live spoken response.
+The account tool list had no additional pages and contained neither `explore_scene` nor `get_astronomy_news`. Both were added on December 18. The browser and headset can also recognize supported requests directly from user transcripts and send Stella scene updates. The headset supplies one dated report at a time without opening a panel. A subsequent turn or disconnect suppresses a late report. Direct transcript handling depends on receiving the transcript and cannot guarantee the timing of a live spoken response.
 
 ## Sharing a telescope detail on screen
 
@@ -40,19 +40,19 @@ The December 2026 live-feed integration check is `PHOTOS=1 XR_GUIDE=http://local
 
 Run `node --env-file=.env.local scripts/voice/check-stella.mjs` with the agent read key in `ELEVENLABS_AGENTS_API_KEY` and the intended `VITE_ELEVENLABS_AGENT_ID`. It only reads the agent, registry and individual tool definitions. It compares the staged prompt, attachments and client contracts. A nonzero exit reports mismatches or a failed read. An unattached definition and an absent definition require different follow-up. Keep private exports and credentials out of the repository.
 
-On December 18, 2026 all 15 existing definitions matched the local contracts. The staged prompt differed and the registry lacked both `explore_scene` and `get_astronomy_news`. The new scene choices include Earth's day and night sides, Sky from a marked point, inspecting Dragonfly and returning to it.
+On December 18, 2026 the live main branch received the reviewed prompt, `explore_scene` and `get_astronomy_news`. Readback confirmed all 17 attached tools matched their tracked definitions. The original 15 attachments and unrelated settings were preserved. The new scene choices include Earth's day and night sides, Sky from a marked point, inspecting Dragonfly and returning to it.
 
 Run `STELLA_TOOLS=1 node scripts/check-guide.mjs` with the scripted agent dev server to exercise these client actions directly. This checks the rendered app without transcript shortcuts. The check does not establish whether the live agent chooses the tool or speaks the expected answer.
 
 ### Filtered NASA tool calls
 
-The staged `get_astronomy_news` accepts optional `topic`, `period` and `headlines`. For example, use `{"topic":"Mars","period":"yesterday","headlines":true}` to offer the matching stories in publication order. Periods use the current UTC calendar even in a historical Orrery. Topics are matched locally against known astronomy subjects. The feed request carries no topic or transcript. Unknown subjects require clarification. An empty result means no matching item in the available feed.
+`get_astronomy_news` accepts optional `topic`, `period` and `headlines`. For example, use `{"topic":"Mars","period":"yesterday","headlines":true}` to offer the matching stories in publication order. Periods use the current UTC calendar even in a historical Orrery. Topics are matched locally against known astronomy subjects. The feed request carries no topic or transcript. Unknown subjects require clarification. An empty result means no matching item in the available feed.
 
 Run `NEWS_TOOL=1 node scripts/check-guide.mjs` with the scripted server. In the combined headset checkout run `NEWS_TOOL=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` and repeat with `ROOM_GUIDE=1`. The fixture mixes topics and dates. The tests invoke the tool directly and check the selected article or spoken choices. Verify both clients before enabling the new schema.
 
 ## Scoped deployment
 
-1. Release and verify the browser and headset handlers before attaching new tools. Use the shared space-content playbook. The local prompt revision and new tools have not been published.
+1. Release and verify the browser and headset handlers before attaching new tools. Use the shared space-content playbook.
 2. Read the live agent again, verify the individual tool definitions, and reconcile any intervening changes. Only add canonical IDs to the tracked list after verifying the new definitions on the server. Do not attach unrelated account tools.
 3. Rehearse with `node --env-file=.env.local scripts/voice/check-stella.mjs --candidate`. This reads the live settings, merges the reviewed prompt and attachments in memory and checks the result against the registry. It makes no writes. It reports the planned changes and fails if a required definition is missing, mismatched or unattached in the candidate. Recheck the live state separately without the flag. A successful rehearsal does not confirm that the update was deployed.
 4. Run `node scripts/voice/prepare-stella-update.mjs FRESH_BASELINE.local CANDIDATE.local` with a fresh private agent export and an unused output path. Compare the candidate with the export. Only the intended prompt text and reviewed attachments should change. The minimal tracked configuration omits private settings and is unsuitable for upload.
