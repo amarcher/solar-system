@@ -151,7 +151,7 @@ While the choices are visible, Stella can act on a transcript such as “open th
 
 On the Jupiter or Titan model, look down and select the folded map, or ask “Show me nearby scenes”. Point briefly to reveal a name. Select a preview or say “open the second one”. “Go back” dismisses an open preview row. A level gaze lets it fade. Session exit and the active microphone remain available. On the tide comparison the previews follow the same left-to-right order as on screen. A paused comparison stays at the same phase when you follow a moon and return.
 
-Room AR keeps Titan exploration on the model, with Cassini radar, a wavelength switch and the Dragonfly miniature. VR also supports surface views. On Kraken Mare the map shows four passages, and a jump opens a stationary view. Use Previous viewpoint to return.
+Room AR keeps Titan exploration on the model, with Cassini radar, a wavelength switch and the Dragonfly miniature. Select the star icon **Go to space** to enable surface visits in the same call. The browser’s VR entry also supports those visits. On Kraken Mare the map shows four passages, and a jump opens a stationary view. Use Previous viewpoint to return.
 
 Run `XR_NEARBY=1 node scripts/check-headset.mjs` against the local production preview for controller navigation in both modes. For scripted transcripts add `XR_GUIDE=http://localhost:4324` against a dev server using the local scripted session ID, and set `ROOM_GUIDE=1` for the AR run.
 
