@@ -5,7 +5,7 @@ import { ACESFilmicToneMapping } from 'three';
 import { ArScene } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
 import { linkedBodyId } from './arLink';
-import { fromAppShell, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
+import { fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
 import { allowMicrophone, useArStella, type ArControls } from './useArStella';
 import './ArApp.css';
@@ -177,7 +177,7 @@ export default function ArApp() {
   const entered = useRef(false);
   useEffect(() => {
     if (active) { entered.current = true; return; }
-    if (!entered.current || !fromAppShell) return;
+    if (!entered.current || !fromAppShell || givenWay()) return;
     note('closing the app');
     window.close();
   }, [active]);

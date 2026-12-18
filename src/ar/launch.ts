@@ -127,21 +127,27 @@ export function startLaunch() {
   ask('on load');
 }
 
+let standingDown = false;
+/** True once this copy of the app's page has given way to a newer one, and must leave the app open for it. */
+export const givenWay = () => standingDown;
+
 /**
- * The headset opens a fresh copy of the app's page for every link it hands over, and can leave an
- * earlier copy running behind it. Only one copy can hold the headset, and two drawing at once halve
- * the frame rate, so the newest copy wins: earlier ones give up their session and close.
+ * The headset can leave an earlier copy of the app's page running behind a new one. Only one copy can
+ * hold the headset, and two drawing at once cut the frame rate, so the newest copy wins. An earlier
+ * copy gives up its session and goes blank. It must not close itself: the headset shows both copies
+ * through the one window, and closing the old copy takes the new one down with it.
  */
 function makeWayForNewerCopies() {
   if (!fromAppShell || !('BroadcastChannel' in window)) return;
   const copies = new BroadcastChannel('ar-app-copies');
   copies.addEventListener('message', (event) => {
-    if (event.data === 'closed') { ask('an earlier copy closed'); return; }
-    if (event.data !== 'opened') return;
-    note('a newer copy of the app opened; closing this one');
-    const close = () => { copies.postMessage('closed'); window.close(); };
-    if (session) session.end().then(close, close);
-    else close();
+    if (event.data === 'closed') { ask('an earlier copy stood down'); return; }
+    if (event.data !== 'opened' || standingDown) return;
+    standingDown = true;
+    note('a newer copy of the app opened; this one is standing down');
+    const blank = () => { copies.postMessage('closed'); window.location.replace('about:blank'); };
+    if (session) session.end().then(blank, blank);
+    else blank();
   });
   copies.postMessage('opened');
 }
