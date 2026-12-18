@@ -1,11 +1,62 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { stretchLapRequest } from '../features/pilot/portraitGuide';
+import { EclipseGuide } from '../features/pilot/EclipseGuide';
+import { eclipsePoint } from '../features/pilot/europaEclipse';
+import { europaObserver } from '../features/pilot/flight';
+import { eclipseVisit } from './eclipseVisit';
+import { SurfaceSun } from './EuropaEclipse';
+import { melasLink } from './melasModel';
+import { marsCommand } from '../features/curiosity/mars';
+import { RoomFlyby } from '../features/clipper/FlybyLayer';
+import { Flyby, closest } from '../features/clipper/model';
+import { Bennu } from '../features/bennu/model';
+import { RoomBennu } from './RoomBennu';
+import { craftContact } from '../features/dragonfly/contact';
+import type { TitanView } from './titanView';
+import type { jupiterLesson } from './jupiterLesson';
+import { recordCenter } from '../features/pilot/recordPick';
+import { compareMist } from '../features/pilot/titanMist';
+import { ringAnswer, RingPointer, traceBand, type RingContact } from '../components/scene/ringShadow';
+import { craftReading, type CraftPart } from '../features/dragonfly/parts';
+import { StormGuide } from '../features/pilot/stormGuide';
+import { NewsPhoto } from './NewsPhoto';
+import { coastView } from './cassini';
+import { clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
+import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
+import { orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
+import { terrainMark, stepOnMoon, markedView, moonSite, moonSpot, saveMoonView, type MoonSpot } from './moonSite';
+import { GalileanSky, markedSkyQuestion, galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
+import { getMoonOrientation } from '../utils/planetPositions';
+import { RoomDragonfly } from './RoomDragonfly';
+import { craftGrip, roomDragonfly, type RoomCraft, type CraftStatus } from './rotorcraft';
+import {Signal} from '../features/voyager/model';
+import {VoyagerRig} from '../features/voyager/VoyagerLayer';
+import {SignalClock} from './SignalClock';
+import { Portrait } from '../features/pilot/TideLineup';
+import { lineupMoons } from '../features/pilot/tideLayout';
+import { grabFocusedMoon, grabMoon, grabPortrait } from './moonGrab';
+import { headsetControls, headsetRows } from './headsetControls';
+import { ioTurn } from './ioTurn';
+import { ioContact } from './ioContact';
+import { ioPhoto } from '../features/pilot/ioPhotos';
+import { portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } from '../features/pilot/ioHeat';
+import type { Points } from 'three';
+import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading';
+import { lander, nearLander, duneHeight } from '../features/pilot/titan';
+import { TitanGround } from '../features/pilot/TitanLandscape';
+import { enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
+import { transitFrame } from './transitSunlight';
+import { TransitGuide } from './TransitGuide';
+import { transitRadius } from '../features/pilot/ioTransit';
+import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
+import {resonant} from '../features/pilot/resonance';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { XROrigin, useXR } from '@react-three/xr';
 import { note } from './launch';
 import type { SceneStatus } from './sceneStatus';
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Quaternion, Vector3,
-  type Group, type Mesh, type MeshBasicMaterial, type PointsMaterial, type Texture, type WebGLRenderer,
+  Camera, Color, Group, Mesh, type MeshBasicMaterial, type PointsMaterial, type Texture, type WebGLRenderer,
 } from 'three';
 import { planets } from '../data/planets';
 import { getMoonsByPlanet, moons } from '../data/moons';
@@ -17,13 +68,23 @@ import { GraphicsQualityContext, type GraphicsQuality } from '../performance/use
 import { QUALITY_SETTINGS } from '../performance/qualityPolicy';
 import { PlanetOrbit } from '../components/scene/PlanetOrbit';
 import { SunMesh } from '../components/scene/Sun';
-import { MilkyWay } from '../components/scene/CelestialLayers';
-import { RealisticStarField } from '../components/scene/RealisticStarField';
+import { celestialVertex } from '../components/scene/celestialShaders';
+import { FlightSky } from '../components/scene/CelestialLayers';
 import {
   anchorInFront, arcAround, copyView, hazardsFor, type Hazard, createGrab, createView, dragView, flightView, focusScale, keepClear, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
-  FOCUS_PLACEMENT, PREVIEW_FOCUS_PLACEMENT, PREVIEW_PLACEMENT, ROOM_PLACEMENT, SAFE_SPOT, UNITS_PER_METER,
+  FOCUS_PLACEMENT, PREVIEW_FOCUS_PLACEMENT, PREVIEW_PLACEMENT, ROOM_PLACEMENT, SAFE_SPOT, UNITS_PER_METER, ROOM_RADIUS_BOOST,
 } from './arPlacement';
 import { SpaceHands } from './SpaceHands';
+import type { OrbitMode } from './arVoice';
+import { photographic } from '../features/pilot/kraken';
+import {tidePair,seekTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,type TideSource} from '../features/pilot/tideSource';
+import { nextPullPair, pairLabel, followsPull, tidalRequest, pullExplanation, pullComparison, pullRequest, type PullPair } from '../features/pilot/pullGuide';
+import { animatePoster, useHeadsetPreview } from './sceneClips';
+import { galleryCue } from '../voice/discovery';
+import { nearbyTitles, galleryRequest } from '../features/pilot/nearby';
+import { passageName, passageStops, type Passage } from '../features/pilot/flightControls';
+import { useTexturePath } from '../utils/textures';
+import { controlIcon, passagePoster, type ControlIcon } from './controlIcon';
 import { LABEL_ASPECT, createGlowTexture, createLabelTexture } from './textSprite';
 import { FINGERTIP, POKE_JOINTS, TOUCH_HOVER_METERS, TOUCH_REACH_METERS, bodyInReach, isPoking } from './arTouch';
 import type { ArControls, StellaState } from './useArStella';
@@ -34,7 +95,7 @@ const SUN_RADIUS = 2;
 const LABEL_METERS = 0.035;
 const FOCUSED_LABEL_METERS = 0.07;
 /** The row of buttons that floats below the view and follows the viewer round the room. */
-const BAR = { distance: 0.9, drop: 0.6, buttonHeight: 0.055, spacing: 0.24 };
+const BAR = { distance: 0.9, drop: 0.6, buttonHeight: 0.074, spacing: 0.09 };
 /** How far the viewer can turn, in radians, or stray, in metres, before the buttons come back in front of them. */
 const BAR_SLACK = { angle: 0.7, distance: 0.45 };
 /** The dot shown where a hand or controller is pointing, in real metres across. */
@@ -58,12 +119,30 @@ const SKY_DARKNESS = 0.55;
 const FLIGHT_SECONDS = 2.8;
 /** How long the room takes to give way to full space, and to come back. */
 const SPACE_FADE_SECONDS = 1.5;
-/** The real sky is mapped with the celestial pole upwards; this tips it so the planets' paths lie flat. */
-const ECLIPTIC_TILT = -23.44 * Math.PI / 180;
 /** How far a pinching hand must travel, in metres, before the pinch is a drag and not a tap. */
 const DRAG_START_METERS = 0.025;
 /** Or how far a wrist must turn, in radians, while both hands are pinching. */
 const DRAG_START_TURN = 0.2;
+const TIDE_HOLD_MS = 500;
+const TIDE_HOLD_TURN = .12;
+
+type Grip = {
+  start: Vector3;
+  now: Vector3;
+  turnStart: Quaternion;
+  turnNow: Quaternion;
+  placed: boolean;
+  tideHold?: { target: string; source: string; since: number };
+};
+
+function cancelTideHold(grip: Grip) {
+  if (!grip.tideHold) return;
+  grip.tideHold = undefined;
+  // A tracking interruption must not turn a hold into a flight or
+  // an empty-space release that opens the controls.
+  takeTap();
+  pressedButton(true);
+}
 
 /** Planets are seen close up after a flight, so the headset gets the sharper textures. */
 const HEADSET_QUALITY: GraphicsQuality = {
@@ -90,6 +169,7 @@ const BODIES: Body[] = [
 const MOON_BODIES: Body[] = moons.map((moon) => ({
   id: moon.id, name: moon.name, radius: moonVisualRadius(moon.diameter, moon.id), parentId: moon.parentPlanetId,
 }));
+const transitMoons = getMoonsByPlanet('jupiter').filter(m => m.id === 'io' || m.id === 'europa');
 const BODY_BY_ID = new Map([...BODIES, ...MOON_BODIES].map((body) => [body.id, body]));
 
 const SUN_POSITION = new Vector3();
@@ -106,23 +186,30 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Scene units per metre right now. Written once a frame by the scene, read by every panel. */
-const live = { scale: UNITS_PER_METER, up: new Vector3(0, 1, 0) };
+const live = { radiusBoost: ROOM_RADIUS_BOOST, scale: UNITS_PER_METER, up: new Vector3(0, 1, 0) };
+const visibleRadius = (body: Body) =>
+  body.radius + (body.parentId || body.id === 'sun' ? 0 : live.radiusBoost);
+
 
 /** Where a hand or controller is pointing right now, in scene units. */
-const aim = { point: new Vector3(), target: null as object | null };
-const setAim = (point: Vector3, target: object) => { aim.point.copy(point); aim.target = target; };
+const aim = { hardware: false, point: new Vector3(), target: null as object | null };
+const setAim = (point: Vector3, target: object) => { aim.hardware = false; aim.point.copy(point); aim.target = target; };
 const clearAim = (target: object) => { if (aim.target === target) aim.target = null; };
-const pointAt = (target: object) => ({
-  onPointerMove: (e: { point: Vector3 }) => setAim(e.point, target),
+const pointAt = (target: object, inspect = false) => ({
+  onPointerMove: (e: Parameters<typeof craftContact>[0]) => {
+    setAim(e.point, target);
+    aim.hardware = inspect && !!craftContact(e);
+  },
   onPointerOut: () => clearAim(target),
 });
 
 /**
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
- * drag of the whole scene if it moves first. A tap is held here until then.
+ * drag of the selected resonant moon or the whole scene if it moves first.
  */
-const pinch = { pendingTap: null as string | null, onButton: false };
-const holdTap = (id: string) => { pinch.pendingTap = id; };
+type Tap = { id: string; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+const pinch = { pendingTap: null as Tap | null, onButton: false };
+const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
 const pressedButton = (pressed: boolean) => { pinch.onButton = pressed; };
 
@@ -150,6 +237,8 @@ const STAR_GEOMETRY = (() => {
 
 interface PanelProps {
   texture: Texture;
+  aimTarget?: object;
+  hint?: boolean;
   /** Height in real metres; the width follows from `aspect`. */
   meters?: number;
   aspect?: number;
@@ -161,14 +250,46 @@ interface PanelProps {
   onClick?: () => void;
 }
 
+function TerrainMarker({id, point, confirm}: {id: Companion; point: Vector3; confirm: () => void}) {
+  const {scene, camera} = useThree();
+  const texture = useMemo(() => controlIcon('land', 'Step to marker', true), []);
+  return <group name="Moon terrain marker">
+    <Panel texture={texture} meters={.28} onClick={confirm} place={panel => {
+      const terrain = scene.getObjectByName('surface-tiles-' + id);
+      panel.visible = !!terrain?.visible;
+      if (!terrain?.visible) return;
+      terrain.localToWorld(panel.position.copy(point));
+      const distance = panel.position.distanceTo(camera.getWorldPosition(viewerPosition));
+      const scale = Math.max(.25 * live.scale, distance * .067);
+      panel.scale.set(scale, scale, 1);
+      panel.position.addScaledVector(live.up, .1 * live.scale + scale * .6);
+    }}/>
+  </group>;
+}
+
+function DuneMarker({ site, land }: { site: {x:number;z:number}; land: () => void }) {
+  const camera = useThree(state => state.camera);
+  const texture = useMemo(() => controlIcon('land', 'Land at marker', true), []);
+  const ground = duneHeight(site.x, site.z);
+  return <group name="Dune marker">
+    <Panel texture={texture} meters={.28} onClick={land} place={panel => {
+      panel.position.set(site.x, ground, site.z);
+      const distance = panel.position.distanceTo(camera.getWorldPosition(viewerPosition));
+      const scale = Math.max(.25, distance * .067);
+      panel.scale.set(scale, scale, 1);
+      panel.position.y += .1 + scale * .6;
+    }} />
+  </group>;
+}
+
 /**
  * A flat textured panel that faces the viewer and stays upright. Sprites are
  * not used: three.js sizes them in view space, so under a scaled viewer origin
  * they come out many times too large in the headset.
  */
-function Panel({ texture, meters = 0, aspect = 1, size, place, additive = false, onClick }: PanelProps) {
+function Panel({ texture, aimTarget, hint, meters = 0, aspect = 1, size, place, additive = false, onClick }: PanelProps) {
   const ref = useRef<Mesh>(null);
-  const aiming = useMemo(() => pointAt({}), []);
+  const aiming = useMemo(() => pointAt(aimTarget ?? {}), [aimTarget]);
   useEffect(() => () => texture.dispose(), [texture]);
   useFrame(({ camera }) => {
     const panel = ref.current;
@@ -183,6 +304,10 @@ function Panel({ texture, meters = 0, aspect = 1, size, place, additive = false,
   return (
     <mesh
       ref={ref}
+      // A new control may mount between XR frames. Its first placement
+      // sets both visibility and input after it has a room-space target.
+      {...(aimTarget || hint ? { visible: false, pointerEvents: 'none' as const } : {})}
+      name={hint ? 'Control hint' : aimTarget ? 'Control icon' : undefined}
       geometry={UNIT_PLANE}
       // Panels without a tap action never take input, so they cannot swallow a tap aimed at a planet.
       raycast={onClick ? undefined : ignoreRaycast}
@@ -196,19 +321,40 @@ function Panel({ texture, meters = 0, aspect = 1, size, place, additive = false,
   );
 }
 
-function BodyLabel({ body, large }: { body: Body; large: boolean }) {
-  const texture = useMemo(() => createLabelTexture(body.name), [body.name]);
+function BodyLabel({ body, large, arrows, returnToJupiter }: { arrows: boolean; body: Body; large: boolean; returnToJupiter?: () => void }) {
+  const interactive = !!returnToJupiter;
+  const texture = useMemo(() => interactive ? createLabelTexture('↩ Jupiter', {button:true}) : createLabelTexture(body.name), [body.name, interactive]);
   return (
     <Panel
       texture={texture}
+      key={interactive ? 'return' : 'label'}
+      onClick={returnToJupiter}
       meters={large ? FOCUSED_LABEL_METERS : LABEL_METERS}
       aspect={LABEL_ASPECT}
       place={(panel, height) => {
         const position = bodyPosition(body.id);
-        panel.position.copy(position).addScaledVector(live.up, -(body.radius + height * 0.65));
+        panel.position.copy(position).addScaledVector(live.up, -(visibleRadius(body) * (arrows ? 1.4 : 1) + height * 0.65));
       }}
     />
   );
+}
+
+function RingReading({ body, contact }: { body: Body; contact: RingContact }) {
+  const {ring,feature}=contact;
+  const texture=useMemo(()=>createLabelTexture(feature.label,{wide:true}),[feature]);
+  return <Panel texture={texture} meters={.084} aspect={6}
+    place={(panel,height)=>{
+      const opacity=ring.material.uniforms.cueOpacity.value;
+      panel.visible=ring.userData.band===feature && opacity>0;
+      (panel.material as MeshBasicMaterial).opacity=opacity;
+      panel.position.copy(bodyPosition(body.id)).addScaledVector(live.up,visibleRadius(body)*2.4+height*.65);
+    }}/>;
+}
+
+function HeatReading({ site, arrows }: { site: IoSite; arrows: boolean }) {
+  const texture = useMemo(() => createLabelTexture(site.name + ' · ' + measurement(site), {wide:true}), [site]);
+  return <Panel texture={texture} meters={.105} aspect={6}
+    place={(panel,height) => panel.position.copy(bodyPosition('io')).addScaledVector(live.up,visibleRadius(BODY_BY_ID.get('io')!)*(arrows ? 1.4 : 1)+height*.8)} />;
 }
 
 const STELLA_TEXT: Record<StellaState, string> = {
@@ -219,10 +365,53 @@ const STELLA_TEXT: Record<StellaState, string> = {
   error: 'Stella can’t talk now',
 };
 
-/** One of the buttons in the row below the view. Sits under the viewer's origin, so it is sized in metres. */
-function BarButton({ text, place, onClick }: { text: string; place: (panel: Mesh) => void; onClick: () => void }) {
-  const texture = useMemo(() => createLabelTexture(text, { button: true }), [text]);
-  return <Panel texture={texture} size={BAR.buttonHeight} aspect={LABEL_ASPECT} onClick={onClick} place={place} />;
+type BarAction = { icon: ControlIcon; label: string; selected?: boolean; press: () => void; fixed?: boolean };
+
+type BarButtonProps = { voiceFocus?: string; clip?: ReturnType<typeof useHeadsetPreview>['playing']; previewScope?: string; hintBelow?:boolean; action: BarAction; place: (panel: Mesh) => void };
+
+function SceneButton({ path, ...props }: BarButtonProps & { path: string }) {
+  const poster = useTexturePath('/scenes/' + path);
+  return <BarButton {...props} image={poster?.image instanceof HTMLImageElement ? poster.image : undefined} />;
+}
+
+function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceFocus }: BarButtonProps & { image?: CanvasImageSource }) {
+  const { icon, label, selected, press } = action;
+  const target = useMemo(() => ({ label, previewScope }), [label, previewScope]);
+  const texture = useMemo(
+    () => image ? passagePoster(image, label) : controlIcon(icon, label, !!selected),
+    [icon, label, selected, image],
+  );
+  useEffect(() => {
+    if (clip?.id && image) return animatePoster(texture, image, clip.id);
+  }, [clip, image, texture]);
+  const hint = useMemo(() => createLabelTexture(label, { wide: true }), [label]);
+  const button = useRef<Mesh | null>(null);
+  const since = useRef<number | null>(null);
+  const highlighted = () => voiceFocus ? voiceFocus === label : aim.target === target;
+  useEffect(() => () => clearAim(target), [target]);
+  return (
+    <>
+      <Panel texture={texture} size={image ? .092 : BAR.buttonHeight} aspect={image ? 1.6 : 1} aimTarget={target} onClick={press}
+        place={panel => {
+          button.current = panel;
+          place(panel);
+          const pointed = panel.visible && highlighted();
+          if (!pointed) since.current = null;
+          else since.current ??= performance.now();
+          if (pointed) panel.scale.multiplyScalar(1.1);
+        }} />
+      <Panel hint texture={hint} size={.047} aspect={6} place={panel => {
+        panel.pointerEvents = 'none';
+        const source = button.current;
+        panel.visible = !!source?.visible && highlighted() &&
+          since.current !== null && performance.now() - since.current > 280;
+        if (!panel.visible || !source) return;
+        panel.position.copy(source.position);
+        panel.position.y += hintBelow ? -.09 : .09;
+        (panel.material as MeshBasicMaterial).opacity = (source.material as MeshBasicMaterial).opacity;
+      }} />
+    </>
+  );
 }
 
 /** A glowing dot where the hand or controller is pointing, so it is clear what a pinch will choose. */
@@ -236,6 +425,7 @@ function AimDot() {
       place={(panel) => {
         panel.visible = aim.target != null;
         panel.position.copy(aim.point);
+        (panel.material as MeshBasicMaterial).color.setHex(aim.hardware ? 0x20ffff : 0xffffff);
       }}
     />
   );
@@ -245,26 +435,130 @@ function AimDot() {
  * An invisible ball around a body that takes the taps for it. The planets are
  * a centimetre or two across in the room view, far too small to point at.
  */
-function TapTarget({ body, onTap, onHover }: { body: Body; onTap: () => void; onHover: (over: boolean) => void }) {
+function TapTarget({ body, precise, ioMap, onTap, onHover }: { body: Body; precise: boolean; ioMap?: RefObject<Points | null>; onTap: (point:Vector3,normal?:Vector3) => void; onHover: (over: boolean) => void }) {
   const ref = useRef<Mesh>(null);
   const aiming = useMemo(() => pointAt({}), []);
   useFrame(() => {
     if (!ref.current) return;
+    if (ioMap?.current) {
+      const map = ioMap.current;
+      map.updateWorldMatrix(true,false);
+      map.matrixWorld.decompose(ref.current.position,ref.current.quaternion,ref.current.scale);
+      return;
+    }
+    const frame = precise && getMoonOrientation(body.id);
+    if (frame) {
+      // The enlarged selection halo would shift a chosen site near the limb.
+      ref.current.position.copy(bodyPosition(body.id));
+      ref.current.quaternion.copy(frame);
+      ref.current.scale.setScalar(body.radius);
+      return;
+    }
+    ref.current.quaternion.identity();
     ref.current.position.copy(bodyPosition(body.id));
-    ref.current.scale.setScalar(Math.max(body.radius * 1.25, TAP_RADIUS_METERS * live.scale));
+    // Preserve generous small targets, but cap the halo on a nearby
+    // planet so its invisible edge cannot swallow a passing moon.
+    const radius = visibleRadius(body);
+    const halo = Math.min(radius * .25, .01 * live.scale);
+    ref.current.scale.setScalar(Math.max(radius + halo, TAP_RADIUS_METERS * live.scale));
   });
   return (
     <mesh
       ref={ref}
-      onPointerDown={(e) => { e.stopPropagation(); onTap(); }}
-      onPointerOver={() => onHover(true)}
-      onPointerMove={aiming.onPointerMove}
+      name={`target-${body.id}`}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        // XR records the contact before the orbit advances. A previous
+        // world-space intersection can now be several volcanoes away.
+        const local = 'localPoint' in e ? e.localPoint as Vector3 : undefined;
+        onTap(ioMap?.current && local ? ioMap.current.localToWorld(local.clone()) : e.point, precise ? local?.clone().normalize() : undefined);
+      }}
+      // A moon can pass behind its parent. Match the press handler's
+      // first hit so neither the label nor the aiming dot leaks through.
+      onPointerOver={(e) => { e.stopPropagation(); onHover(true); }}
+      onPointerMove={(e) => { e.stopPropagation(); aiming.onPointerMove(e); }}
       onPointerOut={() => { aiming.onPointerOut(); onHover(false); }}
     >
-      <sphereGeometry args={[1, 16, 12]} />
+      <sphereGeometry args={ioMap || precise ? [1,64,48] : [1,16,12]} />
       <meshBasicMaterial colorWrite={false} depthWrite={false} />
     </mesh>
   );
+}
+
+// Outside the illustration's non-interactive group, like the body targets.
+// Size by apparent angle and require a visible diamond in at least one eye.
+function RecordTarget({ inner }: { inner: 'io' | 'europa' }) {
+  const ref = useRef<Mesh>(null);
+  const aiming = useMemo(() => pointAt({}), []);
+  const view = useMemo(() => new Camera(), []);
+  const viewer = useMemo(() => new Vector3(), []);
+  useFrame(({ gl, scene, camera }) => {
+    const target = ref.current;
+    if (!target) return;
+    const line = scene.getObjectByName('Conjunction count ' + inner);
+    const eyes = gl.xr.getCamera().cameras;
+    target.visible = false;
+    target.pointerEvents = 'none';
+    if (!(line instanceof Mesh) || !line.visible || !target.parent || !eyes.length) return;
+    const origin = camera.parent;
+    if (!origin) return;
+    origin.updateWorldMatrix(true, false);
+    // Eye poses are in tracking metres until Three renders the frame.
+    // Compose a scratch view without mutating either runtime camera.
+    const eye = eyes.find(cam => {
+      view.matrixWorld.multiplyMatrices(origin.matrixWorld, cam.matrix);
+      view.matrixWorldInverse.copy(view.matrixWorld).invert();
+      view.projectionMatrix.copy(cam.projectionMatrix);
+      const m = cam.projectionMatrix.elements;
+      return recordCenter(line, view, 2 / (.0028 * m[0]), 2 / (.0028 * m[5]));
+    });
+    if (!eye) return;
+    line.getWorldPosition(target.position);
+    target.scale.setScalar(.034 * target.position.distanceTo(viewer.setFromMatrixPosition(view.matrixWorld)));
+    target.parent.worldToLocal(target.position);
+    target.pointerEvents = 'auto';
+    target.visible = true;
+  });
+  return (
+    <mesh ref={ref} name={'Gold mark ' + inner} {...aiming}
+      onPointerDown={e => {
+        if (!ref.current?.visible) return;
+        e.stopPropagation();
+        holdTap({ id: 'record', record: inner });
+      }}>
+      <sphereGeometry args={[1, 12, 8]} />
+      <meshBasicMaterial colorWrite={false} depthWrite={false} />
+    </mesh>
+  );
+}
+
+function MoonMarker({spot}: {spot:MoonSpot}) {
+  const ref = useRef<Group>(null);
+  const axis = useMemo(()=>new Vector3(0,0,1),[]);
+  useFrame(()=>{
+    const marker = ref.current;
+    const rotation = getMoonOrientation(spot.id);
+    const center = getMoonPosition(spot.id);
+    if (!marker || !rotation || !center) return;
+    const radius = BODY_BY_ID.get(spot.id)!.radius;
+    marker.position.copy(spot.normal).applyQuaternion(rotation).multiplyScalar(radius*1.004).add(center);
+    marker.quaternion.setFromUnitVectors(axis,spot.normal).premultiply(rotation);
+    marker.scale.setScalar(radius*.052);
+  });
+  return <group ref={ref} name="Moon site marker" pointerEvents="none">
+    <mesh raycast={ignoreRaycast}>
+      <ringGeometry args={[.6,1.08,48]}/>
+      <meshBasicMaterial color="#161017" toneMapped={false}/>
+    </mesh>
+    <mesh position-z={.015} raycast={ignoreRaycast}>
+      <ringGeometry args={[.72,.98,48]}/>
+      <meshBasicMaterial color="#ffcc72" toneMapped={false}/>
+    </mesh>
+    <mesh raycast={ignoreRaycast}>
+      <sphereGeometry args={[.28,12,8]}/>
+      <meshBasicMaterial color="#fff3cc" toneMapped={false}/>
+    </mesh>
+  </group>;
 }
 
 function SunGlow() {
@@ -273,6 +567,7 @@ function SunGlow() {
 }
 
 const forward = new Vector3();
+const roomHead = new Vector3();
 const fingertip = new Vector3();
 const fingerJoints = POKE_JOINTS.map(() => new Vector3());
 /** Stands for a fingertip in the aiming-dot bookkeeping, one per hand. */
@@ -286,8 +581,10 @@ const createFlight = () => ({
   space: 0,
   spot: new Vector3(),
   /** The hands or controllers pinching now, where each began, and whether they have moved enough to be dragging. */
-  grips: new Map<XRInputSource, { start: Vector3; now: Vector3; turnStart: Quaternion; turnNow: Quaternion; placed: boolean }>(),
+  grips: new Map<XRInputSource, Grip>(),
+  earthView: undefined as { yaw: number; goal: Quaternion } | undefined,
   dragging: false,
+  moonGrab: undefined as ReturnType<typeof grabMoon>,
   /** Set when the hands holding the scene change, so the drag carries on from where things are. */
   regrip: true,
   grabStart: createGrab(),
@@ -344,32 +641,192 @@ const createFlight = () => ({
  * ordinary on-screen preview before a session starts.
  */
 interface ArSceneProps {
+  linkedCoast?: boolean;
+  eclipseLink?: string;
+  titan?: TitanView;
+  lesson?: ReturnType<typeof jupiterLesson>;
   /** Filled in by the scene so the voice guide can fly the viewer around. */
   controlsRef: RefObject<ArControls | null>;
   stella: StellaState;
   /** Kept up to date so the page can say how far the scene has got. */
   statusRef: RefObject<SceneStatus>;
   onStellaTap: () => void;
-  /** Called when a visit begins or ends, with the body visited or null. */
+  /** Refresh the guide on focus, headset mode or comparison changes. */
   onFocusChange: (id: string | null) => void;
   /** Ends the headset session. */
   onLeave: () => void;
+  onRoute: (link?: string) => void;
 }
 
-export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave }: ArSceneProps) {
+export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave, onRoute }: ArSceneProps) {
   const origin = useRef<Group>(null);
   const system = useRef<Group>(null);
-  const sky = useRef<MeshBasicMaterial>(null);
+  const sky = useMemo(() => ({
+    tint: { value: new Color('#02030a') }, opacity: { value: 0 },
+  }), []);
   const stars = useRef<PointsMaterial>(null);
   const skyGroup = useRef<Group>(null);
   const realSky = useRef<Group>(null);
   const camera = useThree((state) => state.camera);
+  const xr = useThree((state) => state.gl.xr);
   const session = useXR((xr) => xr.session);
+  const virtual=useXR(xr=>xr.mode==='immersive-vr');
+  const [infrared, setInfrared] = useState(false);
+  const [displayedIR, setDisplayedIR] = useState(false);
+  const [orbits,setOrbits]=useState<OrbitMode>('all');
   const reducedMotion = useReducedMotion();
 
   // A visit belongs to the session it began in; starting or ending a session returns to the room.
   const [visit, setVisit] = useState<{ id: string; session: typeof session } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
+  type ModelExhibit = {session:typeof session} & (
+    {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+  );
+  type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
+  const [exhibit,setExhibit]=useState<Exhibit>();
+  const active=session && exhibit?.session===session ? exhibit : undefined;
+  const display = active && 'photo' in active ? active : undefined;
+  const photo = display?.photo;
+  useEffect(() => {
+    if (session && photo?.relief) onRoute(melasLink(photo.relief));
+  }, [session, photo?.relief, onRoute]);
+  const changePhoto = (view: PhotoView) => {
+    if (display) setExhibit({...display, photo:view});
+  };
+  const reportPhoto = useCallback((image: PhotoView['image'], status: PhotoView['status'], playback?:PhotoView['playback'],grid?:DataView) => {
+    setExhibit(prev => prev && 'photo' in prev && prev.photo.image === image
+      ? { ...prev, photo: { ...prev.photo, status, relief:prev.photo.relief && {...prev.photo.relief,grid}, playback:playback ?? prev.photo.playback } } : prev);
+  }, []);
+  const asteroid = active && 'rock' in active ? active : undefined;
+  const rock = asteroid?.rock;
+  const signal=active && 'model' in active ? active : undefined;
+  const craft=active && 'craft' in active ? active.craft : undefined;
+  const [craftStatus,setCraftStatus]=useState<CraftStatus>('loading');
+  const showingCraft=!!craft && craftStatus==='ready';
+  const [craftId,setCraftId]=useState(0);
+  const [moveCraft]=useState(craftGrip);
+  useEffect(()=>{if(craft)return ()=>clearAim(craft)},[craft]);
+  const [idleSignal]=useState(()=>new Signal());
+  const liveModel=photo?.rover ?? rock ?? signal?.model ?? idleSignal;
+  const modelStatus=useSyncExternalStore(liveModel.subscribe,liveModel.snapshot);
+  const rhythm = orbits !== 'all' && !!focusId && (focusId==='jupiter' || resonant(focusId));
+  const [field,setField]=useState<TideSource>();
+  const [tides,setTides] = useState(false);
+  const [stormGuide] = useState(() => new StormGuide());
+  const [gravity,setGravity] = useState<PullPair>();
+  const [comparison,setComparison] = useState<{session:typeof session; turn:Quaternion; portraitHeat?:boolean; following?:string}>();
+  const row = useRef<Group>(null);
+  const [lampTarget] = useState(() => new Group());
+  const [vehicleReady,setVehicleReady]=useState(false);
+  const [moonEye] = useState(()=>new Vector3());
+  const [moonSun] = useState(()=>new Vector3());
+  const [lunar,setLunar] = useState<{session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]}>();
+  const moon = virtual && session && lunar?.session === session ? lunar : undefined;
+  const visiting = moon && !signal && !photo && !rock ? moon : undefined;
+  const onMoon = !!visiting;
+  const scene = useThree(state=>state.scene);
+  useLayoutEffect(() => {
+    if (!onMoon) return;
+    // R3F uses the ArrayCamera as the user camera. Three's final
+    // updateMatrixWorld removes the origin scale from its shared culling
+    // matrix, while the two eyes still operate in metres. Restore the
+    // same units for culling without touching either eye or projection.
+    const previous = scene.onBeforeRender;
+    scene.onBeforeRender = function(...args) {
+      previous.apply(this,args);
+      const viewer = args[2];
+      if (viewer === xr.getCamera()) viewer.matrixWorldInverse.copy(viewer.matrixWorld).invert();
+    };
+    return () => {scene.onBeforeRender=previous};
+  },[scene,xr,onMoon]);
+  type Landing = {
+    session: typeof session;
+    site: TitanSite;
+    anchor: ReturnType<typeof titanAnchor>;
+    paused: boolean;
+    clock: { value: number };
+    previous?: Saved;
+    saved?: boolean;
+    browsing?: boolean;
+    departure?: Saved;
+    dune?: {x:number;z:number};
+    trail?: Saved[];
+    fromMap?: { display: NonNullable<typeof display>; site?: Landing; moon?: typeof moon };
+  };
+  const [landing, setLanding] = useState<Landing>();
+  const localSite = virtual && landing?.session === session ? landing : undefined;
+  const comparisonHere = rhythm && session && comparison?.session===session ? comparison : undefined;
+  const lineup = comparisonHere && !comparisonHere.following && focusId==='jupiter' && !active && !visiting ? comparisonHere : undefined;
+  const fromRow = !!comparisonHere?.following && comparisonHere.following===focusId;
+  const saved = localSite?.saved ? localSite : undefined;
+  const surface = photo || rock || localSite?.saved ? undefined : localSite;
+  const tidalView = rhythm && !!focusId && resonant(focusId) && !active && !lineup && !visiting && !surface;
+  const tideSource=tidalView && tides && field?.target===focusId ? field : undefined;
+  const activeTidePair = tidePair(tideSource);
+  const nextField=tidalView ? nextSource(focusId,tideSource) : undefined;
+  const overviewGravity = rhythm && focusId === 'jupiter' && !active && !lineup && !visiting && !surface;
+  const [pin,setPin] = useState<{session:typeof session;spot:MoonSpot}>();
+  const pickMoon = virtual && !active && !surface && !visiting && !rhythm && focusId && galilean(focusId) ? focusId : undefined;
+  // Keep selection on the stretched globe available for Juno data.
+  // A saved surface pose is independent of that exaggerated mesh.
+  const cycleMoon = virtual && rhythm && !active && !visiting && focusId && resonant(focusId) ? focusId : undefined;
+  const landingMoon = pickMoon ?? cycleMoon;
+  const savedSpot = landingMoon && pin?.session === session && pin?.spot.id === landingMoon ? pin.spot : undefined;
+  const byVehicle=!!surface?.previous;
+  const [mark, setMark] = useState<{ model: object; part?: CraftPart }>();
+  const inspected = showingCraft ? craft : byVehicle ? surface?.anchor : undefined;
+  const component = inspected && mark?.model === inspected ? mark.part : undefined;
+  const selectable=vehicleReady && !signal && surface?.site==='titan' && surface.anchor.motion==='ground' &&
+    (byVehicle || Math.hypot(surface.anchor.x-lander.x,surface.anchor.z-lander.z)<24);
+  useEffect(()=>{
+    if(selectable && surface)return ()=>clearAim(surface.anchor);
+  },[selectable,surface]);
+  const ioMap = useRef<Points>(null);
+  const contacts = useMemo(() => ioContact(), []);
+  // Two layers of the same tracked model. Switching never restarts the
+  // orbital clock, refits the globe, or rotates the visitor's view.
+  const [ioFlex, setIoFlex] = useState(false);
+  const inspecting = !ioFlex && rhythm && focusId === 'io' && !surface;
+  const [reading,setReading] = useState<{site:IoSite; visible:boolean; turn?:ReturnType<typeof ioTurn>; arriving?:boolean; instant?:boolean}>();
+  const skyOffset = useMemo(()=>new Quaternion(),[]);
+  const guideHead = useMemo(()=>new Vector3(),[]);
+  const observation = inspecting ? reading : undefined;
+  const ioSelection = landingMoon === 'io' ? observation?.site : undefined;
+  const markedSpot = useMemo<MoonSpot | undefined>(
+    () => ioSelection ? { id: 'io', normal: ioNormal(ioSelection) } : savedSpot,
+    [ioSelection, savedSpot],
+  );
+  const marked = observation?.visible ? observation.site : undefined;
+  useEffect(() => {
+    if (!reading?.visible || reading.arriving) return;
+    const timer = window.setTimeout(()=>setReading(prev=>prev===reading ? {...prev,visible:false} : prev), 4500);
+    return () => window.clearTimeout(timer);
+  },[reading]);
+  const [controls] = useState(headsetControls);
+  // A short-lived row belongs to the view where it was requested. Never
+  // let an ordinal spoken in another view operate a hidden destination.
+  const [picker, setPicker] = useState<string>();
+
+  const [table,setTable]=useState<{session:typeof session; frame:ReturnType<typeof eclipseVisit>['frame']; offset:Vector3; paused:boolean}>();
+  const eclipse = session && !virtual && table?.session===session && focusId==='europa' && !rhythm ? table : undefined;
+  const passCounter = useRef(0);
+  const [passState,setPass] = useState<{id:number; bearing:Vector3; sunlight:Vector3; paused:boolean; status:string}>();
+  const pass = focusId === 'jupiter' && !rhythm ? passState : undefined;
+  const transit = pass ? (pass.paused ? 'Paused. ' : 'Playing. ') + pass.status : '';
+  const [clock]=useState(()=>new ResonanceClock());
+  useEffect(() => clock.keepTidePair(activeTidePair), [clock, activeTidePair]);
+  const pace=useSyncExternalStore(clock.subscribe,clock.pace);
+  const gesture=useSyncExternalStore(clock.subscribe,clock.gesture);
+  const countable = !!lineup || overviewGravity || tidalView;
+  // Keep the same counted clock overhead on a surface visit and across
+  // temporary exhibits, even while the orbit markers are hidden.
+  useEffect(()=>{ if (!rhythm) clock.clearLap(); },[rhythm,clock]);
+  useEffect(() => {
+    if (overviewGravity) return clock.followMeetings(pair => setGravity(active => active && pair));
+  }, [clock, overviewGravity]);
+  const alignment=useSyncExternalStore(clock.subscribe,clock.snapshot);
+  useEffect(()=>{if(!rhythm){clock.release();clock.setPace('normal-speed');}},[clock,rhythm]);
+  const visibleOrbits = rhythm ? orbits : 'all';
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // The planet whose moons are drawn: the last one visited, so they do not vanish mid-flight on the way out.
   const [moonsOf, setMoonsOf] = useState<string | null>(null);
@@ -394,15 +851,26 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
 
   const flightRef = useRef(createFlight());
 
+  const placeControl = (panel:Mesh, fixed=false) => {
+    const opacity = fixed ? 1 : controls.opacity;
+    panel.visible = flightRef.current.placed && opacity > .03;
+    (panel.material as MeshBasicMaterial).opacity = opacity;
+    panel.pointerEvents = opacity > .35 ? 'auto' : 'none';
+  };
+
   // Re-place the system in front of the viewer whenever a session starts or ends.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const flight = flightRef.current;
+    flight.earthView = undefined;
+    skyOffset.identity();
     flight.placed = false;
+    flight.awaitedId = null;
     flight.frames = 0;
     flight.waited = 0;
     statusRef.current.placed = false;
+    statusRef.current.tracked = false;
     if (system.current) system.current.visible = false;
-  }, [session, statusRef]);
+  }, [session, skyOffset, statusRef]);
 
   useEffect(() => {
     const status = statusRef.current;
@@ -410,6 +878,15 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
     note('scene loaded');
     return () => { status.mounted = false; };
   }, [statusRef]);
+
+  // The aggregate stereo camera can be offset from the physical head.
+  // Use the midpoint in tracking space for both placement and interaction.
+  const trackedHead = (target = new Vector3()) => {
+    const eyes = xr.getCamera().cameras;
+    return session && eyes.length === 2
+      ? target.copy(eyes[0].position).lerp(eyes[1].position, .5)
+      : target.copy(camera.position);
+  };
 
   const heading = () => forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
 
@@ -424,11 +901,13 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
     flight.regrip = true;
     flight.fromDarkness = flight.darkness;
     flight.elapsed = 0;
+    controls.collapse();
+    controls.show((reducedMotion ? 0 : FLIGHT_SECONDS) + 3);
     if (body) {
       flight.targetId = body.id;
       flight.to.scale = focusScale(body.radius);
       flight.to.turn.copy(flight.from.turn);
-      anchorInFront(camera.position, heading(), session ? FOCUS_PLACEMENT : PREVIEW_FOCUS_PLACEMENT, flight.to.anchor);
+      anchorInFront(trackedHead(), heading(), session ? FOCUS_PLACEMENT : PREVIEW_FOCUS_PLACEMENT, flight.to.anchor);
       flight.toDarkness = SKY_DARKNESS;
     } else {
       flight.targetId = 'sun';
@@ -443,29 +922,253 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
     const family = body ? body.parentId ?? body.id : null;
     const drawn = [...BODIES, ...MOON_BODIES.filter((moon) => moon.parentId === family && getMoonPosition(moon.id))]
       .map((other) => ({ centre: positionOf(other), radius: other.radius }));
-    flight.inTheWay = hazardsFor(flight.from, flight.to, flight.head.copy(camera.position), drawn);
+    flight.inTheWay = hazardsFor(flight.from, flight.to, trackedHead(flight.head), drawn);
     arcAround(flight.from, flight.to, flight.head, flight.inTheWay, flight.arc);
   };
 
   /** Fly to a body, or back to the room view when no body is given. */
-  const flyTo = (body: Body | null) => {
+  const flyTo = (body: Body | null, instant = false) => {
     const flight = flightRef.current;
     if (!flight.placed) return false;
     if (!body) setMoved(false);
+    setCue(undefined);
+    setComparison(undefined);
+    setExhibit(undefined);
+    setReading(undefined);
+    setIoFlex(false);
+    setInfrared(false);
+    setDisplayedIR(false);
+    setLanding(undefined);setLunar(undefined);
+    flight.earthView = undefined;
+    setField(undefined);
+    if (overviewGravity && body && followsPull(gravity, body.id)) setTides(true);
+    else if (!body || !resonant(body.id)) setTides(false);
+    setPass(undefined);
+    setTable(undefined);
+    if(!focusId || !body || (body.id!=='jupiter' && !resonant(body.id)))setOrbits('all');
     if (body) setMoonsOf(body.parentId ?? body.id);
+    setPin(undefined);
     setVisit(body && { id: body.id, session });
-    onFocusChange(body?.id ?? null);
     // A moon is only given a place once its planet's moons are drawn, a frame or two from now.
-    if (body?.parentId && !getMoonPosition(body.id)) { flight.awaitedId = body.id; flight.awaitedFrames = 0; }
+    // A linked surface or lesson owns the final heading and skips transit.
+    // Install its target now so a late moon position cannot restart the flight.
+    if (!instant && body?.parentId && !getMoonPosition(body.id)) { flight.awaitedId = body.id; flight.awaitedFrames = 0; }
     else takeOff(body);
     return true;
   };
+
+  const setPortraitHeat = (portraitHeat: boolean) =>
+    setComparison(current => current && { ...current, portraitHeat });
+  const compareTides = () => {
+    if (!session || !flyTo(BODY_BY_ID.get('jupiter')!)) return false;
+    const flight = flightRef.current;
+    const direction = heading();
+    const yaw = Math.atan2(-direction.x, -direction.z);
+    const turn = flight.to.turn.clone().invert().multiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw));
+    setComparison({session,turn,portraitHeat: fromRow && comparisonHere?.portraitHeat});
+    if (!rhythm) setOrbits('eccentric');
+    return true;
+  };
+  const openBennu = (site = false) => {
+    if (!session || !flightRef.current.placed) return false;
+    holdTravel();
+    takeTap();
+    const {anchor,yaw} = placePhoto(trackedHead(),heading());
+    const right = new Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    const model = new Bennu();
+    if (site) model.aim(true);
+    const spot = asteroid?.spot ?? display?.spot ?? (surface ? titanSpot(surface.anchor,trackedHead()) : undefined);
+    setExhibit({session,rock:model,anchor,right,yaw,spot});
+    controls.show(3);
+    return true;
+  };
+  const openSignal=()=>{
+    if(!session || !flightRef.current.placed)return false;
+    const head=trackedHead();
+    const anchor=anchorInFront(head,heading(),{distance:1.5,drop:.06});
+    const right=new Vector3(head.z-anchor.z,0,anchor.x-head.x).normalize();
+    setExhibit({session,model:new Signal(),anchor,right,yaw:Math.atan2(-right.z,right.x)});
+    setHoveredId(null);
+    takeTap();
+    controls.show(4);
+    return true;
+  };
+  function showCraft(){
+    if(!session || focusId!=='titan'||surface||!flightRef.current.placed)return false;
+    openMiniature(roomDragonfly(trackedHead(),heading()), craft && mark?.model === craft ? mark.part : undefined);
+    return true;
+  }
+  function openMiniature(model: RoomCraft, part?: CraftPart) {
+    setCraftId(n=>n+1);
+    setCraftStatus('loading');
+    setExhibit({session,craft:model});
+    setMark(part ? {model,part} : undefined);
+    setHoveredId(null);
+    takeTap();
+    controls.show(2);
+  }
+  function stepToMarker() {
+    if (!surface?.dune || signal || surface.anchor.motion !== 'ground' || byVehicle) return false;
+    const {anchor,previous} = stepToDune(surface.anchor, trackedHead(), surface.dune);
+    setLanding({...surface, anchor, dune:undefined, trail:[...(surface.trail ?? []),previous]});
+    controls.show(3);
+    return true;
+  }
+  function previousDune() {
+    const last = surface?.trail?.at(-1);
+    if (!surface || !last) return false;
+    const anchor = titanAnchor('titan',trackedHead(),heading(),last);
+    setLanding({...surface,anchor,dune:undefined,trail:surface.trail?.slice(0,-1)});
+    controls.show(3);
+    return true;
+  }
+  function inspectDragonfly(part?: CraftPart){
+    if(!surface)return showCraft();
+    if(!selectable || !surface || byVehicle)return false;
+    const step=stepToDragonfly(surface.anchor,trackedHead());
+    if(!step)return false;
+    if (part) setMark({model:step.anchor,part});
+    setLanding({...surface,...step,dune:undefined});
+    controls.show(2);
+    return true;
+  }
+  function leaveDragonfly(){
+    if(!surface?.previous)return false;
+    const anchor=titanAnchor('titan',trackedHead(),heading(),surface.previous);
+    setLanding({...surface,anchor,previous:undefined});
+    controls.show(2);
+    return true;
+  }
+  function openEclipse(head=trackedHead(), direction=heading(), link?: string) {
+    if (!session) return false;
+    const yaw=Math.atan2(-direction.x,-direction.z);
+    const {anchor, frame} = eclipseVisit(head,direction,link);
+    const europa=BODY_BY_ID.get('europa')!;
+    if (!flyTo(europa,true)) return false;
+    setOrbits('all');
+    flightRef.current.elapsed = FLIGHT_SECONDS;
+    const paused=!!link || reducedMotion;
+    if(virtual) setLunar({session,anchor,moving:false,eclipse:{frame,paused}});
+    else {
+      const view=flightRef.current.to;
+      view.scale=.62;
+      view.turn.setFromAxisAngle(new Vector3(0,1,0),yaw-.27)
+        .multiply(new Quaternion().setFromAxisAngle(new Vector3(1,0,0),1.05));
+      const offset=new Vector3().fromArray(europaObserver(anchor.cruise)).multiplyScalar(europa.radius);
+      setTable({session,frame,offset,paused});
+    }
+    return true;
+  }
+  function pauseEclipse(paused:boolean) {
+    if(eclipse)setTable({...eclipse,paused});
+    if(visiting?.eclipse)setLunar({...visiting,eclipse:{...visiting.eclipse,paused}});
+  }
+  const visitMoon = (id: Companion) => {
+    if (!virtual || !session || !flyTo(BODY_BY_ID.get(id)!)) return false;
+    // flyTo keeps the clock only within the resonant Jupiter family.
+    setLunar({
+      session, anchor:moonSite(id,trackedHead(),heading(),markedSpot), moving:false,
+      ioOrigin: id === 'io' ? ioSelection : undefined,
+    });
+    return true;
+  };
+  function confirmMoonStep() {
+    if (!visiting?.marker || visiting.moving || !origin.current) return false;
+    const id = visiting.anchor.id;
+    const center = getMoonPosition(id);
+    const rotation = getMoonOrientation(id);
+    if (!center || !rotation) return false;
+    const {anchor,previous} = stepOnMoon(id,origin.current,trackedHead(),visiting.marker,
+      center,rotation,BODY_BY_ID.get(id)!.radius);
+    setLunar({...visiting,anchor,marker:undefined,trail:[...(visiting.trail ?? []),previous]});
+    return true;
+  }
+  function undoMoonStep() {
+    if (!visiting) return false;
+    if (visiting.marker) {
+      setLunar({...visiting,marker:undefined});
+      return true;
+    }
+    const last = visiting.trail?.at(-1);
+    if (!last) return false;
+    const anchor = moonSite(last.id,trackedHead(),new Vector3(0,0,-1),last);
+    setLunar({...visiting,anchor,moving:false,trail:visiting.trail?.slice(0,-1)});
+    return true;
+  }
+  const steerMoon = (moving:boolean) => {
+    if (!visiting || !visiting.anchor.steer(moving,heading())) return false;
+    setLunar({...visiting,moving,marker:undefined});
+    return true;
+  };
+  const land = (site:TitanSite, restore = false, passage?: Passage, fromMap?: Landing['fromMap']) => {
+    if (!virtual || !session || !flightRef.current.placed) return false;
+    setExhibit(undefined);
+    controls.show(3);
+    setLunar(undefined);
+    const head=trackedHead();
+    // Re-anchor to the current physical pose, even if the visitor moved
+    // while inspecting the model. Preserve wave phase across unmounts.
+    const previous = restore && saved?.site === site ? saved : undefined;
+    setLanding({
+      session, site, anchor: titanAnchor(site, head, heading(),previous?.anchor,passage),
+      fromMap: fromMap ?? previous?.fromMap ?? surface?.fromMap,
+      trail: previous?.trail,
+      departure: passage && surface?.anchor.mare ? titanSpot(surface.anchor, head) : previous?.departure,
+      paused: previous?.paused ?? (site===surface?.site?surface.paused:reducedMotion),
+      clock: previous?.clock ?? (site===surface?.site?surface.clock:{value:0}),
+    });
+    setHoveredId(null);
+    takeTap();
+    return true;
+  };
+  const visitMap = () => {
+    if (!display || !virtual) return false;
+    const site = titanPhotoSite(display.photo);
+    if (!site) return false;
+    // Stationary on arrival. Do not resume or advance the origin's clock
+    // until the visitor has closed the image and returned to that site.
+    return land(site, false, site === 'kraken' ? 'headland' : undefined, {
+      display, site: localSite, moon,
+    });
+  };
+  const restoreMap = (savedMap: NonNullable<Landing['fromMap']>) => {
+    const { display, site, moon } = savedMap;
+    // Recenter at the visitor's current physical pose, preserving crop,
+    // credits and marker. The texture must report ready after remount.
+    setLanding(site);
+    setLunar(moon);
+    setExhibit({ ...display, photo: { ...display.photo, ...placePhoto(trackedHead(), heading()), status: 'loading' } });
+    takeTap();
+    controls.show(3);
+    return true;
+  };
+  const openPass = () => {
+    setExhibit(undefined);
+    setLanding(undefined);setLunar(undefined);
+    if (focusId !== 'jupiter' && !flyTo(BODY_BY_ID.get('jupiter')!)) return false;
+    const flight = flightRef.current;
+    const right = flight.barRight.clone().applyQuaternion(flight.now.turn.clone().invert());
+    setOrbits('all');
+    setPass({id:++passCounter.current,...transitFrame(right),paused:reducedMotion,status:'Preparing the alignment.'});
+    return true;
+  };
+  const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused});
 
   // Runs after the planets have moved this frame and before the panels are laid out.
   useFrame(({ gl, camera: viewer }, delta, frame: XRFrame | undefined) => {
     const flight = flightRef.current;
     if (!origin.current || !system.current) return;
+    // The first stereo frame can arrive before React receives the XR
+    // session. Never show the flat preview at its old room coordinates.
+    if (gl.xr.isPresenting && gl.xr.getSession() !== session) {
+      flight.placed = false;
+      statusRef.current.placed = false;
+      system.current.visible = false;
+      return;
+    }
     if (!flight.placed) {
+      let head = viewer.position;
+      let direction = heading();
       if (session) {
         if (!gl.xr.isPresenting) return;
         const space = gl.xr.getReferenceSpace();
@@ -475,9 +1178,15 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
         // Until the head is tracked its position is a guess, and the system would be left wherever that guess pointed.
         if (!tracked && ++flight.waited < TRACKING_PATIENCE_FRAMES) { flight.frames = 0; return; }
         if (++flight.frames < SETTLE_FRAMES) return;
+        // The renderer's aggregate camera can sit at one eye. Anchor
+        // both the room and the controls to the viewer's central pose.
+        if (pose) {
+          head = new Vector3().copy(pose.transform.position);
+          direction = new Vector3(0,0,-1).applyQuaternion(new Quaternion().copy(pose.transform.orientation));
+        } else head = trackedHead();
       }
-      anchorInFront(viewer.position, heading(), session ? ROOM_PLACEMENT : PREVIEW_PLACEMENT, flight.home);
-      flight.bar.copy(anchorInFront(viewer.position, heading(), BAR, flight.barTarget));
+      anchorInFront(head, direction, session ? ROOM_PLACEMENT : PREVIEW_PLACEMENT, flight.home);
+      flight.bar.copy(anchorInFront(head, direction, BAR, flight.barTarget));
       flight.targetId = 'sun';
       flight.to.scale = UNITS_PER_METER;
       flight.to.turn.identity();
@@ -488,6 +1197,60 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
       flight.placed = true;
       statusRef.current.placed = true;
       note(session ? 'solar system placed in the room' : 'solar system placed on the page');
+      controls.show(4.5);
+      if (session && eclipseLink) {
+        openEclipse(head,direction,eclipseLink);
+        system.current.visible = false;
+        return;
+      }
+      if (session && titan) {
+        flight.now.turn.identity();
+        flyTo(BODY_BY_ID.get('titan')!,true);
+        flight.elapsed = FLIGHT_SECONDS;
+        if (virtual) {
+          const visit = enterTitan(titan, head, direction);
+          setLanding({
+            session, site: titan.site, ...visit,
+            paused: titan.paused || reducedMotion, clock: { value: titan.seconds },
+          });
+          if (titan.inspection?.part) setMark({model: visit.anchor, part: titan.inspection.part});
+        } else if (titan.inspection) {
+          openMiniature(roomDragonfly(head, direction, titan.inspection), titan.inspection.part);
+        } else if (linkedCoast) {
+          // The installed shell opens in passthrough. Keep the room visible
+          // and present the Cassini coast model with its route stopped.
+          const view = photoView('aerial', head, direction);
+          if (view) setExhibit({session, photo: view});
+        }
+        system.current.visible = false;
+        return;
+      }
+      if (session && lesson) {
+        // Wait for a tracked pose before placing the lesson. Skip the
+        // flight from the Sun and let the moon meshes mount before reveal.
+        flight.now.turn.identity();
+        if (lesson.lineup) { compareTides(); setPortraitHeat(lesson.portraitHeat); }
+        else {
+          flyTo(BODY_BY_ID.get(lesson.target)!,true);
+          // Open the orbit gaps relative to the visitor's initial bearing.
+          // Turn the whole model once. Leave the eyes and tracking alone.
+          const yaw = Math.hypot(direction.x, direction.z) < 1e-6 ? 0 : Math.atan2(-direction.x, -direction.z);
+          flight.to.turn.setFromAxisAngle(new Vector3(0, 1, 0), yaw)
+            .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), .64));
+        }
+        setOrbits(lesson.circular ? 'circular' : 'eccentric');
+        setGravity(lesson.gravity);
+        setTides(lesson.tides);
+        setField(lesson.tideSource);
+        setIoFlex(lesson.flex);
+        if (lesson.site) {
+          setReading({site: lesson.site, visible: true, turn: ioTurn(lesson.site.index), arriving: true, instant: true});
+        }
+        clock.restoreSnapshot(lesson.phase, lesson.elapsed, lesson.pace);
+        flight.elapsed = FLIGHT_SECONDS;
+        system.current.visible = false;
+        return;
+      }
       system.current.visible = true;
     }
 
@@ -499,6 +1262,30 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
     // The destination keeps orbiting during and after the flight, and the view follows it. The start of
     // the flight is carried along with it, or the destination would drift sideways on its way in.
     flight.to.focus.copy(bodyPosition(flight.targetId));
+    if(eclipse) flight.to.focus.x+=.23;
+    if (flight.dragging || flight.targetId !== 'earth') flight.earthView = undefined;
+    const earth = flight.earthView;
+    if (earth && progress === 1) {
+      // Rotate the model around its anchor. Keep the original viewing
+      // direction so leaning or walking around the globe still works.
+      const sun = Math.atan2(-flight.to.focus.x, -flight.to.focus.z);
+      earth.goal.setFromAxisAngle(guideHead.set(0, 1, 0), earth.yaw - sun);
+      if (reducedMotion) flight.to.turn.copy(earth.goal);
+      else flight.to.turn.rotateTowards(earth.goal, Math.min(1.45 * delta, .12));
+      if (realSky.current) skyOffset.copy(flight.to.turn).invert().multiply(realSky.current.quaternion);
+    }
+    const guide = inspecting && !active && marked && reading?.turn;
+    const map=ioMap.current;
+    if(guide && map && progress===1 && !flight.dragging){
+      const eyes=xr.getCamera().cameras;
+      if(eyes.length===2)guideHead.copy(eyes[0].position).lerp(eyes[1].position,.5);
+      else guideHead.copy(viewer.position);
+      const arrived=guide(map,flight.to,guideHead,delta,reducedMotion || reading.instant,heading());
+      // Do not carry the background sky around the visitor during an
+      // automated turn. Keep the offset when manual manipulation resumes.
+      if(realSky.current)skyOffset.copy(flight.to.turn).invert().multiply(realSky.current.quaternion);
+      if(arrived && reading.arriving)setReading({...reading,arriving:false});
+    }
     if (flight.elapsed < FLIGHT_SECONDS) {
       // A moon that is no longer drawn has no place; the flight leaves from where it last was.
       const leaving = BODY_BY_ID.get(flight.leavingId);
@@ -520,36 +1307,65 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
     }
     originForView(view, origin.current.position);
     origin.current.quaternion.copy(view.turn).invert();
-    live.up.set(0, 1, 0).applyQuaternion(origin.current.quaternion);
+    if (row.current) row.current.position.copy(bodyPosition('jupiter'));
+    system.current.visible = !photo && !rock && !surface && !signal && !showingCraft;
+    if(surface && !signal){
+      const before=surface.anchor.motion;
+      const a=surface.anchor;
+      const blocked=!a.mare && nearLander(a.x,a.z);
+      advanceTitan(a,delta);
+      if(before!==a.motion || (!a.mare && blocked!==nearLander(a.x,a.z)))setLanding({...surface});
+      origin.current.position.copy(surface.anchor.position);
+      origin.current.quaternion.copy(surface.anchor.turn);
+    }
     // The real sky keeps its place against the planets, so it turns and tips with them.
-    realSky.current?.quaternion.copy(view.turn);
-    origin.current.scale.setScalar(view.scale);
-    live.scale = view.scale;
+    if(realSky.current){
+      realSky.current.quaternion.copy(view.turn).multiply(skyOffset);
+    }
+    live.scale = surface && !signal ? 1 : view.scale;
+    if (visiting) {
+      const id = visiting.anchor.id;
+      const rotation = getMoonOrientation(id);
+      const center = getMoonPosition(id);
+      if (rotation && center) {
+        live.scale = visiting.anchor.update(origin.current,center,rotation,BODY_BY_ID.get(id)!.radius,delta);
+        realSky.current?.quaternion.copy(origin.current.quaternion).invert();
+      }
+    }
+    live.up.set(0, 1, 0).applyQuaternion(origin.current.quaternion);
+    origin.current.scale.setScalar(live.scale);
 
     // The buttons stay put while the viewer looks around, and drift back in
     // front once the viewer has turned or walked away from them.
-    const ideal = anchorInFront(viewer.position, heading(), BAR, barIdeal);
+    const head = trackedHead(roomHead);
+    if (visiting) origin.current.localToWorld(moonEye.copy(head));
+    const ideal = anchorInFront(head, heading(), BAR, barIdeal);
     // Looking steeply down, at the buttons themselves, gives no reliable heading; leave them be.
+    controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!visiting, byVehicle);
+    if (picker && (!compact || controls.opacity < .03)) setPicker(undefined);
+    if (surface?.browsing && controls.opacity < .03) setLanding({ ...surface, browsing: false });
     const level = forward.setY(0).lengthSq() > 0.1;
-    const turned = toBar.copy(flight.barTarget).sub(viewer.position).setY(0).angleTo(forward) > BAR_SLACK.angle;
+    const turned = toBar.copy(flight.barTarget).sub(head).setY(0).angleTo(forward) > BAR_SLACK.angle;
     if (level && (turned || ideal.distanceTo(flight.barTarget) > BAR.distance + BAR_SLACK.distance || Math.abs(ideal.y - flight.barTarget.y) > BAR_SLACK.distance / 2)) {
       flight.barTarget.copy(ideal);
     }
     flight.bar.lerp(flight.barTarget, reducedMotion ? 1 : 1 - Math.exp(-delta * 5));
     // To the viewer's right: for a level heading (x, 0, z) that is (-z, 0, x).
-    toBar.copy(flight.bar).sub(viewer.position).setY(0).normalize();
+    toBar.copy(flight.bar).sub(head).setY(0).normalize();
     flight.barRight.set(-toBar.z, 0, toBar.x);
 
     flight.darkness = flight.fromDarkness + (flight.toDarkness - flight.fromDarkness) * progress;
+    live.radiusBoost = ROOM_RADIUS_BOOST * (1 - flight.darkness / SKY_DARKNESS);
+    if (!focusId && flight.elapsed >= FLIGHT_SECONDS && moonsOf) setMoonsOf(null);
     // Full space only holds on the viewer's spot: step off it and the room comes back.
     const fade = reducedMotion ? 1 : delta / SPACE_FADE_SECONDS;
     flight.space = Math.min(Math.max(flight.space + Math.min(Math.max((spaceOn ? 1 : 0) - flight.space, -fade), fade), 0), 1);
-    const strayed = Math.hypot(viewer.position.x - flight.spot.x, viewer.position.z - flight.spot.z);
-    const immersion = flight.space * (1 - roomReveal(strayed));
-    const skyOpacity = flight.darkness + (1 - flight.darkness) * immersion;
-    if (sky.current) sky.current.opacity = skyOpacity;
+    const strayed = Math.hypot(head.x - flight.spot.x, head.z - flight.spot.z);
+    const immersion = virtual?1:flight.space * (1 - roomReveal(strayed));
+    const skyOpacity = (rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
+    sky.opacity.value = skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = (!surface || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
@@ -561,8 +1377,8 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
     // A headset measures the clip range in metres. On a flat screen three.js
     // ignores the origin's scale for the view, so the range is in scene units.
     const unit = session ? 1 : view.scale;
-    const near = CLIP_RANGE_METERS[0] * unit;
-    const far = CLIP_RANGE_METERS[1] * unit;
+    const near = visiting ? .16 : CLIP_RANGE_METERS[0] * unit;
+    const far = visiting ? 250 / live.scale : CLIP_RANGE_METERS[1] * unit;
     if ('near' in viewer && (viewer.near !== near || viewer.far !== far)) {
       viewer.near = near;
       viewer.far = far;
@@ -577,12 +1393,177 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
 
   const focused = focusId ? BODY_BY_ID.get(focusId) : undefined;
   // While visiting a planet or one of its moons, that planet's moons can be chosen too.
+  const [cue, setCue] = useState<{id: string}>();
+  const chartOpen = session && !active && !pass && !rhythm && !visiting && !surface && !focused?.parentId;
+  useEffect(() => {
+    if (!cue) return;
+    const timer = window.setTimeout(() => setCue(undefined), orbitDuration);
+    return () => window.clearTimeout(timer);
+  }, [cue]);
+  const pointedId = chartOpen ? cue?.id ?? hoveredId : null;
   const family = focused ? focused.parentId ?? focused.id : null;
-  const tappable = family ? [...BODIES, ...MOON_BODIES.filter((moon) => moon.parentId === family)] : BODIES;
+  const tappable = eclipse || lineup || visiting || surface || active ? [] : family ? [...(pass && focused ? [focused] : BODIES), ...MOON_BODIES
+    .filter(moon => moon.parentId === family && (!rhythm || resonant(moon.id)) && (!pass || moon.id==='io' || moon.id==='europa'))
+    .map(moon => pass && moon.id === 'io'
+      ? {...moon, radius: transitRadius(moons.find(m=>m.id==='io')!.diameter)}
+      : moon)] : BODIES;
   /** One step back: from a moon to its planet, from anything else to the room. */
-  const back = () => flyTo(focused?.parentId ? BODY_BY_ID.get(focused.parentId) ?? null : null);
-  // Tapping the body being visited steps back; tapping any other flies there.
-  const tap = (id: string) => (id === focusId ? back() : flyTo(BODY_BY_ID.get(id) ?? null));
+  const leaveGravity = () => {
+    clock.clearPullStop();
+    setGravity(undefined);
+    controls.show();
+  };
+  const back = (toReport = false) => {
+    if (photo?.flyby && !toReport) {
+      changePhoto({...photo, flyby:undefined, status:'loading'});
+      controls.show();
+      return true;
+    }
+    if (browsing) { dismissPicker(); return true; }
+    if (overviewGravity && gravity) { leaveGravity(); return true; }
+    if (craft || photo || rock) {
+      const savedSpot = asteroid?.spot ?? display?.spot;
+      if (savedSpot && localSite && !localSite.saved) {
+        const anchor = titanAnchor(localSite.site, trackedHead(), heading(), savedSpot);
+        setLanding({...localSite, anchor, browsing:false});
+      }
+      setExhibit(display?.previous);
+      controls.show();
+      return true;
+    }
+    if(signal){
+      if(signal.model.inspect)signal.model.toggleInspect();
+      else setExhibit(undefined);
+      controls.show();
+      return true;
+    }
+    if (visiting) {
+      const id = visiting.anchor.id;
+      const center = getMoonPosition(id);
+      const rotation = getMoonOrientation(id);
+      const view = origin.current;
+      if (center && rotation && view) {
+        const eye = view.localToWorld(trackedHead().clone());
+        const direction = heading().clone().applyQuaternion(view.quaternion);
+        const spot = saveMoonView(id,eye,direction,center,rotation,BODY_BY_ID.get(id)!.radius);
+        setPin({session,spot});
+      }
+      // The model can still be interpolating from an old orbital position
+      // when the visitor leaves a short visit. Finish in the current frame
+      // and bring the moon in front of the actual tracked head.
+      const flight = flightRef.current;
+      flight.elapsed = FLIGHT_SECONDS;
+      anchorInFront(trackedHead(),heading(),FOCUS_PLACEMENT,flight.to.anchor);
+      setLunar(undefined);
+      controls.show(3);
+      return true;
+    }
+    if (byVehicle)return leaveDragonfly();
+    if (surface?.dune) { setLanding({...surface,dune:undefined}); return true; }
+    if (previousDune()) return true;
+    if (surface?.fromMap) return restoreMap(surface.fromMap);
+    if (surface) { setLanding({...surface, saved:true}); controls.show(3); return true; }
+    if (eclipse) return flyTo(BODY_BY_ID.get('europa')!);
+    if (pass) { setPass(undefined); return true; }
+    if (lineup) { setComparison(undefined); controls.show(); return true; }
+    if (fromRow) return compareTides();
+    return flyTo(focused?.parentId ? BODY_BY_ID.get(focused.parentId) ?? null : null);
+  };
+  // Resolve the surface feature on press. Release may come several frames later.
+  const targetAt = (id:string, point:Vector3, normal?:Vector3):Tap => {
+    if (pickMoon && id === pickMoon) {
+      const rotation = getMoonOrientation(id);
+      if (normal) return {id,spot:{id:pickMoon,normal}};
+      if (rotation) return {id,spot:moonSpot(pickMoon,point,bodyPosition(id),rotation)};
+    }
+    const map=ioMap.current;
+    if (id==='io' && inspecting && map) {
+      const viewer=camera.getWorldPosition(viewerPosition);
+      return {id,site:contacts.pick(map,point,viewer,live.scale)};
+    }
+    return {id};
+  };
+  const pan = useRef<{start: NonNullable<PhotoView['detail']>; center: NonNullable<PhotoView['detail']>} | undefined>(undefined);
+  const [bandReading,setBandReading] = useState<RingContact>();
+  const ringId=chartOpen && (focusId==='saturn'||focusId==='uranus') ? focusId : null;
+  const ringPointer=useMemo(()=>{
+    if(!ringId)return null;
+    const token={};
+    return {
+      id:ringId as typeof ringId,
+      leave:()=>clearAim(token),
+      move:(point:Vector3)=>setAim(point,token),
+      press:(band:RingContact)=>holdTap({id:ringId,band}),
+    };
+  },[ringId]);
+  const tap = ({id,site,spot,detail,band,record,part,seconds}:Tap) => {
+    if (photo?.flyby) {
+      if (id==='flyby') controlFlyby(seconds);
+      return;
+    }
+    if (record) {
+      if (overviewGravity) clock.revisit(record);
+      return;
+    }
+    if(band){
+      if(ringId && id===ringId){
+        traceBand(band.ring,ringId,band.feature);
+        setBandReading(band);
+      }
+      return;
+    }
+    if (rock) {
+      if (id === 'bennu') rock.aim(rock.site === 'orbit');
+      return;
+    }
+    if (photo) {
+      if (photo.relief && detail) {
+        const marks = photo.relief.marks.length === 1 ? [...photo.relief.marks, detail] : [detail];
+        return changePhoto({...photo, relief:{...photo.relief,marks}});
+      }
+      if (photo.rover && detail) return photo.rover.tap(detail,reducedMotion);
+      if (photo.coast) return showPhoto(photo.coast.mode === 'coast' ? 'aerial' : 'coast');
+      if (photo.player) return photo.player.run('toggle');
+      if (detail) changePhoto({...photo, galaxy:undefined, credits:false, marker: undefined, detail: photo.detail ? undefined : detail});
+      return;
+    }
+    if (spot) {
+      if (spot.id === pickMoon && spot.normal.lengthSq() > .99) {
+        setPin({session,spot});
+        controls.show(5);
+      }
+      return;
+    }
+    if ((part || component) && inspected && (id === 'miniature' || id === 'dragonfly')) {
+      setMark({ model: inspected, part: component === part ? undefined : part });
+      return;
+    }
+    if(craft){if(id==='miniature')back();return}
+    if(id==='dragonfly'){
+      if(byVehicle)leaveDragonfly();
+      else inspectDragonfly();
+      return;
+    }
+    if(signal){
+      if(id==='voyager')signal.model.toggleInspect();
+      else if(id==='transmit')signal.model.command('replay');
+      controls.show();
+      return;
+    }
+    if (lineup && resonant(id)) {
+      if (flyTo(BODY_BY_ID.get(id)!)) {
+        setIoFlex(id === 'io' && !lineup.portraitHeat);
+        setComparison({...lineup, following:id});
+      }
+      return;
+    }
+    if (id==='io' && inspecting) {
+      setReading(site ? {site,visible:true} : undefined);
+      return;
+    }
+    if (id===focusId) back();
+    else flyTo(BODY_BY_ID.get(id) ?? null);
+  };
 
   /** A poke with an outstretched index finger chooses a body, the same as pointing and pinching. */
   const touchWithFingers = (gl: WebGLRenderer, flight: ReturnType<typeof createFlight>, scale: number) => {
@@ -605,47 +1586,145 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
       if (tracked && isPoking(fingerJoints) && flight.elapsed >= FLIGHT_SECONDS && !flight.dragging) {
         // Joints come in room metres.
         scenePosition(flight.now, fingerJoints[FINGERTIP], fingertip);
-        touched = bodyInReach(fingertip, tappable, positionOf, TOUCH_REACH_METERS * scale);
-        near = touched != null || bodyInReach(fingertip, tappable, positionOf, TOUCH_HOVER_METERS * scale) != null;
+        touched = bodyInReach(fingertip, tappable, positionOf, TOUCH_REACH_METERS * scale, visibleRadius);
+        if (inspecting && ioMap.current && (!touched || touched.id==='io'))
+          touched = contacts.gap(ioMap.current,fingertip) <= TOUCH_REACH_METERS*scale ? focused! : null;
+        near = touched != null || bodyInReach(fingertip, tappable, positionOf, TOUCH_HOVER_METERS * scale, visibleRadius) != null;
       }
       if (near) setAim(fingertip, aimToken);
       else clearAim(aimToken);
       const id = touched?.id ?? null;
-      if (id && id !== flight.touching[hand]) tap(id);
+      if (id && id !== flight.touching[hand]) tap(targetAt(id,fingertip));
       flight.touching[hand] = id;
     }
   };
-  /**
-   * Pinch and move to take hold of the scene: one hand slides it, two hands
-   * stretch it bigger or smaller and turn it. Works anywhere, not just on a body.
-   */
+  const dropMoon = useCallback(() => {
+    const flight = flightRef.current;
+    if (!flight.moonGrab) return;
+    flight.moonGrab = undefined;
+    clock.endScrub();
+    flight.regrip = true;
+  }, [clock]);
+  // One hand on a resonant moon moves the clock. Elsewhere it slides
+  // the scene. A second hand always takes over model scale and rotation.
+  const radioGrip=useRef({x:0,y:0,yaw:0,pitch:0,hours:0,span:0,zoom:1});
   const dragWithHands = (gl: WebGLRenderer, flight: ReturnType<typeof createFlight>) => {
     const frame = gl.xr.getFrame() as XRFrame | null;
     const space = gl.xr.getReferenceSpace();
     if (!frame || !space || flight.grips.size === 0) return;
     // Nothing can be dragged mid-flight, or by a hand that is holding a button.
+    const focusedDrag = tidalView && !photo && (flight.moonGrab || pinch.pendingTap?.id === focusId);
+    const canScrub = !signal && !photo && (overviewGravity || lineup || focusedDrag) && flight.grips.size === 1 && !pinch.onButton && flight.elapsed >= FLIGHT_SECONDS;
+    if (!canScrub) dropMoon();
     if (pinch.onButton || flight.elapsed < FLIGHT_SECONDS) { flight.regrip = true; return; }
-    type Grip = typeof flight.grips extends Map<XRInputSource, infer G> ? G : never;
     let first: Grip | null = null;
     let second: Grip | null = null;
     for (const [source, grip] of flight.grips) {
       const pose = frame.getPose(source.gripSpace ?? source.targetRaySpace, space);
-      if (!pose) { flight.regrip = true; return; }
+      if (!pose) { cancelTideHold(grip); flight.regrip = true; return; }
       grip.now.copy(pose.transform.position);
       grip.turnNow.copy(pose.transform.orientation);
       if (!grip.placed) { grip.start.copy(grip.now); grip.turnStart.copy(grip.turnNow); grip.placed = true; }
       const moving = grip.now.distanceTo(grip.start) > DRAG_START_METERS
         || (flight.grips.size > 1 && grip.turnNow.angleTo(grip.turnStart) > DRAG_START_TURN);
+      // A brief press still travels. Holding the original hit selects its
+      // tide even if the moon moves away from the ray as time advances.
+      const id = pinch.pendingTap?.id;
+      if (tidalView && focused && id && id !== focusId && (id === 'jupiter' || resonant(id)) &&
+          !flight.dragging && !moving && !browsing && flight.grips.size === 1 && origin.current &&
+          session?.visibilityState === 'visible' && grip.turnNow.angleTo(grip.turnStart) < TIDE_HOLD_TURN) {
+        const pointer = frame.getPose(source.targetRaySpace, space);
+        if (!pointer) { cancelTideHold(grip); return; }
+        if (grip.tideHold?.target !== focusId || grip.tideHold.source !== id)
+          grip.tideHold = { target: focusId, source: id, since: performance.now() };
+        if (performance.now() - grip.tideHold.since >= TIDE_HOLD_MS) {
+          const showing = tides && id === (tideSource?.source ?? 'jupiter');
+          setTides(!showing);
+          setField(!showing && resonant(id) ? { target: focusId, source: id } : undefined);
+          takeTap();
+          flight.dragging = true;
+          // The observer follows the target. Use the visible globe as
+          // the drag ruler, with the source's orbital period.
+          const center = origin.current.worldToLocal(bodyPosition(focusId).clone());
+          flight.moonGrab = grabFocusedMoon(id === 'jupiter' ? focusId : id, center,
+            focused.radius / live.scale, trackedHead(), clock, pointer);
+          grip.tideHold = undefined;
+          return;
+        }
+      } else if (grip.tideHold && !moving && flight.grips.size === 1) {
+        cancelTideHold(grip);
+        return;
+      } else grip.tideHold = undefined;
+      if (canScrub && system.current && origin.current && (flight.moonGrab || (!flight.dragging && pinch.pendingTap))) {
+        const pointer = frame.getPose(source.targetRaySpace, space);
+        if (!pointer) return;
+        if (!flight.moonGrab) {
+          if (focusedDrag && focusId && focused) {
+            const center = origin.current.worldToLocal(bodyPosition(focusId).clone());
+            flight.moonGrab = grabFocusedMoon(focusId, center, focused.radius / live.scale, trackedHead(), clock, pointer);
+          } else {
+            flight.moonGrab = row.current ? grabPortrait(row.current, origin.current, clock, pointer)
+              : grabMoon(pinch.pendingTap!.id, system.current, origin.current, clock, pointer);
+          }
+        }
+        if (flight.moonGrab) {
+          if (flight.moonGrab(pointer, moving || flight.dragging)) {
+            if (!flight.dragging && observation?.turn) setReading({site:observation.site,visible:observation.visible});
+            flight.dragging = true;
+            takeTap();
+          }
+          return;
+        }
+      }
       if (!flight.dragging && moving) {
+        if(observation?.turn)setReading({site:observation.site,visible:observation.visible});
         flight.dragging = true;
         flight.regrip = true;
         takeTap();
-        if (!focused) setMoved(true);
+        if (!focused && !signal) { setMoved(true); controls.show(); }
       }
       if (!first) first = grip;
       else if (!second) second = grip;
     }
     if (!flight.dragging || !first) return;
+    if(craft){
+      moveCraft(craft,first.now,second?.now,flight.regrip);
+      flight.regrip=false;
+      return;
+    }
+    if (asteroid) {
+      const model = asteroid.rock;
+      const state = radioGrip.current;
+      const x = first.now.dot(asteroid.right), y = first.now.y;
+      const span = second ? second.now.distanceTo(first.now) : 0;
+      if (flight.regrip) {
+        model.release();
+        model.command('pause');
+        Object.assign(state,{x,y,span,yaw:model.yaw,pitch:model.pitch,zoom:model.zoom});
+        flight.regrip=false;
+      }
+      if (second && state.span>.04) model.zoom = Math.max(.7, Math.min(32,state.zoom*span/state.span));
+      model.yaw=state.yaw+(x-state.x)*5/model.zoom;
+      model.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,state.pitch+(state.y-y)*5/model.zoom));
+      return;
+    }
+    if(signal){
+      const state=radioGrip.current;
+      const model=signal.model;
+      const x=first.now.dot(signal.right);
+      const y=first.now.y;
+      const span=second?second.now.distanceTo(first.now):0;
+      if(flight.regrip){
+        Object.assign(state,{x,y,span,yaw:model.yaw,pitch:model.pitch,hours:model.hours,zoom:model.zoom});
+        flight.regrip=false;
+      }
+      if(model.inspect){
+        model.yaw=state.yaw+(x-state.x)*6;
+        model.pitch=state.pitch+(state.y-y)*6;
+        if(second&&state.span>.04)model.zoom=Math.max(.6,Math.min(1.25,state.zoom*span/state.span));
+      }else model.seek(state.hours+(x-state.x)*72);
+      return;
+    }
     if (flight.regrip) {
       // Start again from how the hands are now.
       first.turnStart.copy(first.turnNow);
@@ -666,137 +1745,1113 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
 
   // After the view has been worked out for this frame.
   useFrame(({ gl }) => {
+    if(photo || visiting || (surface && !signal)) return;
     dragWithHands(gl, flightRef.current);
+    if(active)return;
     touchWithFingers(gl, flightRef.current, live.scale);
   }, -1);
 
   // A pinch that ends without having moved is a tap on whatever it began on.
   const tapRef = useRef(tap);
+  const terrainTap = useRef<(event: XRInputSourceEvent) => boolean>(() => false);
+  const holdTravel = useCallback(() => {
+    setLunar(prev => {
+      if (!prev?.moving) return prev;
+      prev.anchor.steer(false,forward);
+      return {...prev,moving:false};
+    });
+    setLanding(prev => {
+      if (!prev || prev.saved || !['flight','landing'].includes(prev.anchor.motion)) return prev;
+      return {...prev, anchor: {...prev.anchor, motion:'hover',speed:0,vertical:0}};
+    });
+  }, []);
   useEffect(() => {
     if (!session) return;
     const flight = flightRef.current;
     const start = (event: XRInputSourceEvent) => {
       if (flight.grips.size === 0) { takeTap(); pressedButton(false); flight.dragging = false; }
+      dropMoon();
       flight.grips.set(event.inputSource, { start: new Vector3(), now: new Vector3(), turnStart: new Quaternion(), turnNow: new Quaternion(), placed: false });
       flight.regrip = true;
     };
     const end = (event: XRInputSourceEvent) => {
+      dropMoon();
       flight.grips.delete(event.inputSource);
       flight.regrip = true;
       if (flight.grips.size > 0) return;
       const id = takeTap();
+      if (flight.dragging) controlsRef.current?.rock?.changed();
       if (id && !flight.dragging) tapRef.current(id);
+      else if (!pinch.onButton && !flight.dragging) {
+        if (!terrainTap.current(event)) {
+          holdTravel();
+          controls.expand();
+        }
+      }
       flight.dragging = false;
       pressedButton(false);
     };
+    // Losing a tracked hand can remove the source without a selectend.
+    // Cancel the gesture without treating the loss as a tap.
+    const removed = (event: XRInputSourcesChangeEvent) => {
+      for (const source of event.removed) {
+        if (!flight.grips.delete(source)) continue;
+        dropMoon();
+        takeTap();
+        flight.regrip = true;
+        if (!flight.grips.size) {
+          flight.dragging = false;
+          pressedButton(false);
+        }
+      }
+    };
+    const visibility = () => {
+      if (session.visibilityState !== 'visible') {
+        holdTravel();
+        for (const grip of flight.grips.values()) cancelTideHold(grip);
+      }
+    };
+    session.addEventListener('visibilitychange', visibility);
+    session.addEventListener('inputsourceschange', removed);
     session.addEventListener('selectstart', start);
     session.addEventListener('selectend', end);
     return () => {
+      session.removeEventListener('visibilitychange', visibility);
+      session.removeEventListener('inputsourceschange', removed);
       session.removeEventListener('selectstart', start);
       session.removeEventListener('selectend', end);
+      dropMoon();
       flight.grips.clear();
       flight.dragging = false;
       takeTap();
       pressedButton(false);
     };
-  }, [session]);
+  }, [session,controls,dropMoon,holdTravel,controlsRef]);
 
   const toggleSpace = () => {
     if (!spaceOn) {
-      flightRef.current.spot.copy(camera.position);
+      trackedHead(flightRef.current.spot);
       setSkyWanted(true);
     }
     setSpace(spaceOn ? null : { session });
   };
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
-  const buttons: Array<'home' | 'space' | 'stella' | 'leave'> = [];
-  if (focused || moved) buttons.push('home');
-  if (session) buttons.push('space');
-  if (session && stella !== 'unavailable') buttons.push('stella');
-  if (session) buttons.push('leave');
-  const pressButton = { home: () => void flyTo(null), space: toggleSpace, stella: onStellaTap, leave: onLeave };
-  const buttonText = { home: focused ? 'Fly home' : 'Put it back', space: spaceOn ? 'Back to my room' : 'Go to space', stella: STELLA_TEXT[stella], leave: 'Leave' };
+  const pauseSea = (paused:boolean) => {
+    if(paused)holdTravel();
+    setLanding(prev=>prev && {...prev,paused});
+  };
+  const titanAction = (action:TitanAction) => {
+    if(!surface)return false;
+    const before=surface.anchor.motion;
+    if(!steerTitan(surface.anchor,action,heading())){
+      // A rejected descent above Dragonfly can still brake into hover.
+      if(before!==surface.anchor.motion)setLanding({...surface});
+      return false;
+    }
+    setLanding({...surface,previous:undefined,dune:undefined});
+    controls.show(2);
+    return true;
+  };
+  const returnToSite = () => {
+    if (!byVehicle && previousDune()) return true;
+    if (surface?.departure) {
+      const anchor = titanAnchor('kraken', trackedHead(), heading(), surface.departure);
+      setLanding({ ...surface, anchor, browsing: false, departure: undefined });
+      controls.show(3);
+      return true;
+    }
+    return markedSpot?.view ? visitMoon(markedSpot.id) : leaveDragonfly() || !!saved && land(saved.site, true);
+  };
+  const orbitTitan = () => {
+    if (!surface || !flyTo(BODY_BY_ID.get('titan')!)) return false;
+    setLanding({...surface, previous:undefined, saved:true});
+    return true;
+  };
+  function earthView(side: 'night' | 'day') {
+    const flight = flightRef.current;
+    if (!session || signal || flight.dragging || !flight.placed) return false;
+    if (focusId !== 'earth' || photo || surface || visiting || showingCraft) {
+      if (!flyTo(BODY_BY_ID.get('earth')!)) return false;
+    }
+    const towardViewer = trackedHead().sub(flight.to.anchor);
+    const yaw = Math.atan2(towardViewer.x, towardViewer.z) - (side === 'night' ? 2.24 : .55);
+    flight.earthView = { yaw, goal: new Quaternion() };
+    return true;
+  }
+  function spectrum(showIR: boolean) {
+    setExhibit(undefined);
+    if (surface) {
+      if (!orbitTitan()) return false;
+    } else if (focusId !== 'titan' && !flyTo(BODY_BY_ID.get('titan')!)) return false;
+    setInfrared(showIR);
+    controls.show();
+    return true;
+  }
+  function controlFlyby(seconds?:number) {
+    if (!photo?.flyby) return;
+    if (seconds !== undefined) photo.flyby.seek(seconds);
+    else if (photo.flyby.playing) photo.flyby.playing=false;
+    else photo.flyby.play();
+    changePhoto({...photo});
+  }
+  function showPhoto(id: string, fromReport = false) {
+    if (!session || !flightRef.current.placed) return false;
+    const encounter = id==='clipper-flyby';
+    const view = encounter && photo?.image===clipperPair ? {...photo} : photoView(encounter?'clipper-earth':id, trackedHead(), heading(), fromReport);
+    if (!view) return false;
+    if (encounter) view.flyby=new Flyby(reducedMotion,true);
+    if (photo) {
+      view.anchor.copy(photo.anchor);
+      view.yaw = photo.yaw;
+      if (view.image === photo.image) {
+        if (photo.relief) return true;
+        if (photo.player) { photo.player.run('replay'); return true; }
+        if (view.coast) view.coast = coastView(view.coast.mode, photo.coast);
+        view.status = photo.status;
+      }
+    }
+    holdTravel();
+    takeTap();
+    const previous = active && 'photo' in active ? active.previous : active;
+    // Keep the spot across plate switches, even if the visitor walks
+    // around the room while studying the image. Return at rest.
+    const spot = display?.spot ?? (surface ? titanSpot(surface.anchor, trackedHead()) : undefined);
+    setExhibit({ session, photo: view, previous, spot });
+    controls.show(3);
+    return true;
+  }
+  const resonance: ArControls['resonance'] = (request = 'jupiter', pair) => {
+    setField(undefined);
+    const target = request === 'io-flex' ? 'io' : request;
+    // Use the normal ascent to save the current tracked pose, including
+    // any travel since landing, before switching to the same moon's tides.
+    if (visiting && visiting.anchor.id === target && focusId === target) back();
+    if (focusId !== target && !flyTo(BODY_BY_ID.get(target)!)) return false;
+    setExhibit(undefined);
+    setLanding(undefined);
+    setLunar(undefined);
+    setPass(undefined);
+    if (target === 'io') {
+      setIoFlex(request === 'io-flex');
+      if (request === 'io-flex') setReading(undefined);
+    }
+    if (pair) {
+      if (gravity !== pair) clock.clearPullStop();
+      setGravity(pair);
+    }
+    if (target === 'jupiter') setComparison(undefined);
+    else if (lineup) setComparison({ ...lineup, following: target });
+    // Changing the focus must preserve a held conjunction, a moving
+    // approach, and the visitor's circular comparison.
+    if (!rhythm) setOrbits('eccentric');
+    return true;
+  };
+  const sea = surface?.anchor.mare && photographic;
+  // Describe the same actions that will appear after focus changes. Only
+  // the rendered row invokes them, with the new tracked pose and focus.
+  function choicesFor(target: string | null) {
+    const choices: (BarAction & { path?: string; cue?: string })[] = [];
+    if (!session || active || visiting || pass || eclipse || byVehicle) return choices;
+    if (sea) {
+      for (const stop of passageStops) choices.push({
+        path: 'kraken-' + stop + '.webp', icon: 'shore', label: passageName(stop), cue:'An illustrated stop along Kraken Mare. The shore and waves are imagined.',
+        press: () => land('kraken', false, stop),
+      });
+    } else if (surface?.site === 'titan' || (!surface && (target === 'titan' || target === 'saturn'))) {
+      const saturn = !surface && target === 'saturn';
+      if (!surface && virtual && !saved)
+        choices.push({path:'titan.webp', icon:'land', label:nearbyTitles.titan, press:()=>land('titan')});
+      if (virtual && !saved)
+        choices.push({path:'kraken.webp', icon:'waves', label:nearbyTitles.kraken, press:()=>land('kraken')});
+      choices.push({path:'PIA17655.jpg', icon:'radar', label:nearbyTitles.radar, cue:'The Cassini radar map shows the outlines of the northern seas on Titan.', press:()=>showPhoto('polar')});
+      if (saturn || surface || !virtual || saved)
+        choices.push({path:'ahmakiq.webp', icon:'photo', label:nearbyTitles.landingMap, cue:'See the region chosen for Dragonfly on Titan.', press:()=>showPhoto('landingMap')});
+      if (surface || (saturn && (!virtual || saved))) choices.push({path:'PIA07232.jpg',icon:'photo',label:nearbyTitles.huygens, cue:'See the stones at the Huygens landing site on Titan.', press:()=>showPhoto('huygens')});
+      if (!surface && !saturn) {
+        choices.push({icon:infrared?'light':'lens', label:infrared?'Visible haze':'Cassini infrared', cue:'Switch how the globe of Titan is shown without landing.', press:()=>spectrum(!infrared)});
+        if (!virtual || saved) choices.push({path:'titan.webp',icon:'rotor',label:'Inspect Dragonfly', cue:'Inspect a scale model of the rotorcraft.', press:showCraft});
+      }
+    } else if (!surface && target === 'mars') {
+      choices.push({icon:'room',label:'Valles Marineris',cue:'Compare elevations in a 3D map of Melas Chasma.',press:()=>showPhoto('melas')});
+      choices.push({path:'perseverance.webp',icon:'photo',label:'Perseverance panorama',press:()=>showPhoto('perseverance')});
+      choices.push({path:'curiosity.webp',icon:'photo',label:'Curiosity panorama',press:()=>showPhoto('curiosity')});
+    } else if (!surface && target === 'earth' && !signal) {
+      choices.push({ path: 'earth-night.webp', icon: 'lens', label: 'Earth at night', press: () => earthView('night') });
+      choices.push({ path: 'earth-day.webp', icon: 'light', label: 'Earth by day', press: () => earthView('day') });
+      choices.push({ path: 'terra/preview.jpg', icon: 'photo', label: 'Terra comparison', cue:'Compare two Terra views of the Gulf Coast.', press: () => showPhoto('terra') });
+      choices.push({ path: clipperPair.src.slice('/scenes/'.length), icon: 'photo', label: 'Europa Clipper infrared', cue:'Compare thermal views of Earth from the Europa Clipper spacecraft.', press: () => showPhoto('clipper-earth') });
+      choices.push({path:'bennu.webp', icon:'pinpoint', label:'Explore Bennu',press:()=>openBennu()});
+    } else if (!surface && target && (target === 'jupiter' || resonant(target))) {
+      if (!lineup && !rhythm && resonant(target)) {
+        const key = `${target}-flex` as const;
+        choices.push({path:key+'.webp', icon:'stretch', label:nearbyTitles[key],
+          press:()=>resonance(target === 'io' ? 'io-flex' : target)});
+      }
+      if (!lineup) choices.push({path:'tide-lineup.webp',icon:'lineup',label:nearbyTitles['tide-lineup'],press:compareTides});
+      if (lineup || rhythm) {
+        for (const id of lineupMoons) {
+          if (id === target) continue;
+          const key = `${id}-flex` as const;
+          choices.push({path:key+'.webp', icon:'stretch', label:nearbyTitles[key],
+            press:()=>resonance(id === 'io' ? 'io-flex' : id)});
+        }
+      } else choices.push({path:'io-transit.webp',icon:'transit',label:nearbyTitles['io-transit'],press:openPass});
+      if (!lineup && !rhythm)
+        choices.push({path:'europa-eclipse.webp',icon:'transit',label:nearbyTitles['europa-eclipse'],press:()=>openEclipse()});
+      if (lineup || !rhythm || target !== 'jupiter')
+        choices.push({path:'resonance.webp',icon:'resonance',label:nearbyTitles.resonance,press:()=>resonance()});
+    }
+    return choices;
+  }
+  function pickerScope(id: string | null, items: BarAction[]) {
+    return items.length ? [id, surface?.site, ...items.map(c=>c.label)].join('/') : undefined;
+  }
+  const choices = choicesFor(focusId);
+  const scope = pickerScope(focusId, choices);
+  const compact = !!scope && picker === scope;
+  const browsing = compact || !!(sea && !active && surface?.browsing);
+  function pointedChoice() {
+    const target = aim.target;
+    return target && 'previewScope' in target && target.previewScope === scope && 'label' in target
+      ? choices.findIndex(item => item.label === target.label) : -1;
+  }
+  const clips = useHeadsetPreview(session, browsing ? scope : undefined,
+    () => controls.opacity > .35 ? choices[pointedChoice()] : undefined, () => controls.show(10));
+  const dismissPicker = () => {
+    setPicker(undefined);
+    if (compact) controls.hide();
+    if (surface?.browsing) setLanding({...surface,browsing:false});
+  };
+  const openPicker = () => {
+    controls.show(10);
+    setPicker(scope);
+  };
+  function inquireWorld(id: string, open: boolean) {
+    const body = BODY_BY_ID.get(id);
+    if (!body || !chartOpen || browsing) return;
+    const items = choicesFor(id);
+    const next = pickerScope(id, items);
+    if (!next) return 'No scene previews for ' + body.name + ' in this headset view. Stay here.';
+    const label = id === 'saturn' ? 'Titan, a moon of Saturn' : body.name;
+    const list = items.map(item => item.label).join(', ');
+    if (!open) return 'Available at ' + label + ': ' + list +
+      '. Stay here. Offer “show me the scenes there”. Wait for a choice.';
+    if (!flyTo(body)) return 'The model is not ready. Stay here.';
+    controls.show(10);
+    setPicker(next);
+    return 'Opening ' + body.name + ' scenes. Left to right: ' + list +
+      '. Point and select or say “open the first one”. No further navigation needed.';
+  }
+  const choose = (choice: BarAction) => {
+    dismissPicker();
+    choice.press();
+  };
+  const buttons: BarAction[] = [];
+  const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
+    buttons.push({ icon, label, press, selected, fixed });
+  const motion = (paused: boolean, toggle: () => void) =>
+    add(paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause', toggle);
+  if (rock) {
+    add('back', 'Back to model', back);
+    if (rock.status === 'failed') add('replay','Retry Bennu',()=>openBennu());
+    if (rock.status === 'ready') {
+      const wide = rock.site === 'orbit' && rock.zoom < 2;
+      add(wide?'pinpoint':'up', wide?'Nightingale sample site':'Whole asteroid',()=>rock.aim(wide));
+      add('light','Change the light',()=>rock.command('change the light'));
+      motion(rock.paused,()=>rock.command(rock.paused?'resume':'pause'));
+    }
+  } else if (photo?.flyby) {
+    add('back', 'Back to infrared', () => back());
+    add('pinpoint','Closest approach',()=>controlFlyby(closest));
+    motion(!photo.flyby.playing,()=>controlFlyby());
+    add('replay','Replay flyby',()=>{photo.flyby!.command('replay');changePhoto({...photo});});
+  } else if (photo) {
+    add('back', (display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
+    // Avoid implying that Kraken is the highlighted site on other seas.
+    if (photo.image===clipperPair) add('orbit','Earth flyby',()=>showPhoto('clipper-flyby'));
+    const otherSea = photo.marker && (photo.feature === 'Punga Mare' || photo.feature === 'Ligeia Mare');
+    const site = virtual && !otherSea && titanPhotoSite(photo);
+    if (site) add(site === 'titan' ? 'land' : 'waves',
+      site === 'titan' ? 'Visit illustrated dunes' : 'Hover over Kraken Mare', visitMap);
+    const cassini = 'instrument' in photo.image;
+    if (!cassini) add('previousPhoto', 'Previous photo', () => showPhoto(adjacentPhoto(photo, -1)));
+    const feature = landmark(photo);
+    if (feature) add('pinpoint', feature, () => {
+      const next = pointOut(photo, 'Find ' + feature);
+      if (next) changePhoto(next);
+    });
+    if (photo.relief) {
+      const relief = photo.relief;
+      if (photo.status === 'ready') {
+        add('room', relief.raised ? 'True scale' : 'Raise terrain', ()=>changePhoto({...photo,relief:{...relief,raised:!relief.raised}}));
+        if (relief.marks.length) add('replay','Clear points',()=>changePhoto({...photo,relief:{...relief,marks:[]}}));
+      }
+    } else if (photo.rover) {
+      const rover = photo.rover;
+      if (photo.status === 'ready') {
+        add('previousPhoto','Pan left',()=>rover.go('left',reducedMotion));
+        if(rover.singing)add('photo','Wheel tracks',()=>rover.go('tracks',reducedMotion));
+        add('home',rover.singing?'Singing Canyon':'Mishe Mokwa',()=>rover.go('home',reducedMotion));
+        add('nextPhoto','Pan right',()=>rover.go('right',reducedMotion));
+      }
+    } else if (photo.player) {
+      const player = photo.player;
+      if (photo.status === 'ready') {
+        if (photo.playback === 'last') add('replay','Replay sequence',()=>player.run('replay'));
+        else motion(photo.playback !== 'playing',()=>player.run('toggle'));
+      }
+    } else if (photo.divider) {
+      if (photo.status === 'ready') add('photo', photo.image === clipperPair ? 'Compare both wavelengths' : 'Compare both years', () => changePhoto({...photo, divider:{value:.5}}));
+    } else if (photo.coast) {
+      const mode = photo.coast.mode;
+      if (mode === 'coast') add('room', 'Raise coastline', () => showPhoto('aerial'));
+      else add('radar', 'Flatten to radar', () => showPhoto('coast'));
+      add(mode === 'survey' ? 'pause' : 'play', mode === 'survey' ? 'Pause route' : 'Follow coast', () => showPhoto(mode === 'survey' ? 'aerial' : 'survey'));
+      add('pinpoint', 'Locate Kraken Mare', () => showPhoto('kraken'));
+    } else if ('instrument' in photo.image && (photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
+      if (!photo.detail && photo.status === 'ready') add('lens', 'Zoom in', () => {
+        const next = pointOut(photo, 'Zoom in');
+        if (next) changePhoto(next);
+      });
+    } else if (photo.image !== opal && 'instrument' in photo.image) {
+      const radar = photo.image.instrument === 'radar';
+      if (radar && photo.feature === 'Ligeia Mare' && photo.marker)
+        add('photo', 'Vid Flumina canyons', () => showPhoto('canyons'));
+      if (radar && !otherSea) add('room', 'Kraken relief map', () => showPhoto('aerial'));
+      add(radar ? 'photo' : 'radar', radar ? 'Cassini sunglint' : 'Cassini radar', () => showPhoto(adjacentPhoto(photo, 1)));
+    } else if (photo.image !== opal) add('nextPhoto', 'Next photo', () => showPhoto(adjacentPhoto(photo, 1)));
+    if (photo.status === 'ready')
+      add('info', photo.credits ? 'Hide credits' : photo.relief ? 'Terrain credits' : 'Photo credits', () => changePhoto({...photo, credits:!photo.credits}), photo.credits);
+    if (photo.detail) add('lens', 'Full image', () => changePhoto({...photo,galaxy:undefined,credits:false,marker:undefined,detail:undefined}));
+  } else if(craft){
+    add('back','Back to Titan',back);
+    if(craftStatus==='failed')add('replay','Retry Dragonfly',showCraft);
+    if(craftStatus==='ready')add('home','Recenter Dragonfly',()=>{
+      Object.assign(craft,roomDragonfly(trackedHead(),heading()));
+    });
+    if(spaceOn&&!virtual)add('room','Back to my room',toggleSpace,false,true);
+  }else if(signal){
+    const model=signal.model;
+    add('back',model.inspect?'Back to signal':'Back to model',back);
+    if(!model.inspect && model.status==='ready'){
+      add('lens','Inspect Voyager',()=>model.toggleInspect());
+      add('replay','Send again',()=>model.command('replay'));
+      if(model.hours<48)motion(model.paused,()=>model.play(model.paused));
+    }
+    if(spaceOn&&!virtual)add('room','Back to my room',toggleSpace,false,true);
+  } else if (eclipse) {
+    if(spaceOn)add('room','Back to my room',toggleSpace,false,true);
+    add('back','Back to Europa',back);
+    add('replay','Replay Europa eclipse',()=>openEclipse());
+    motion(eclipse.paused,()=>pauseEclipse(!eclipse.paused));
+  } else if (visiting) {
+    if (visiting.marker || visiting.trail?.length)
+      add('back',visiting.marker ? 'Cancel marker' : 'Back to my spot',undoMoonStep);
+    else add('up','Back to model',back);
+    add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
+    if (visiting.eclipse) {
+      add('replay','Replay Europa eclipse',()=>openEclipse());
+      motion(visiting.eclipse.paused,()=>pauseEclipse(!visiting.eclipse!.paused));
+    }
+    if (visiting.moving) add('hover','Hover',()=>steerMoon(false));
+    else add('fly','Start flying',()=>steerMoon(true));
+    if (rhythm && !reducedMotion) {
+      motion(clock.held, () => clock.held ? clock.release() : clock.pause());
+      add('slow', pace === 1 ? 'Half speed' : 'Normal speed',
+        () => clock.setPace(pace === 1 ? 'half-speed' : 'normal-speed'), pace !== 1);
+    }
+  } else if (surface) {
+    const returning = byVehicle || !!surface.trail?.length;
+    add(surface.dune || returning || surface.fromMap ? 'back' : 'up',
+      surface.dune ? 'Cancel marker' : returning ? 'Back to my spot' : surface.fromMap ? 'Back to map' : 'Back to model', back);
+    if(selectable&&!byVehicle)add('lens','Inspect Dragonfly',()=>inspectDragonfly());
+    const state=surface.anchor.motion;
+    if(state==='flight'||state==='landing')add('hover','Hover',()=>titanAction('hover'));
+    else add('fly',surface.anchor.mare?'Fly over Kraken Mare':'Fly over dunes',()=>titanAction('fly'));
+    if (surface.anchor.mare) {
+      if (photographic) {
+        add('passages', surface.browsing ? 'Close passages' : 'Browse passages',
+          () => setLanding({ ...surface, browsing: !surface.browsing }), surface.browsing);
+        if (surface.departure) add('back', 'Previous viewpoint', returnToSite);
+      }
+      add('radar','Cassini radar',()=>showPhoto('polar'));
+      if(state!=='ground')add('shore','Return to bank',()=>land('kraken'));
+      add('dunes', 'Titan dunes', () => land('titan'));
+      motion(surface.paused, () => pauseSea(!surface.paused));
+    } else {
+      if(!selectable && !byVehicle)add('rotor','Return to Dragonfly',()=>land('titan'));
+      if((state==='flight'||state==='hover') && !nearLander(surface.anchor.x,surface.anchor.z))
+        add('land','Land here',()=>titanAction('touchdown'));
+      add('waves', 'Kraken Mare', () => land('kraken'));
+    }
+  } else if (overviewGravity && gravity) {
+    add('back', 'Hide gravity arrows', leaveGravity);
+    add('pair', pairLabel(gravity), () => {
+      clock.clearPullStop();
+      setGravity(nextPullPair(gravity));
+      controls.show();
+    });
+    add('strongPull', 'Show strongest pull', () => clock.seekPull(gravity, 'strongest', visibleOrbits === 'circular', reducedMotion));
+    add('weakPull', 'Show weakest pull', () => clock.seekPull(gravity, 'weakest', visibleOrbits === 'circular', reducedMotion));
+    if (!reducedMotion || clock.counting) motion(clock.held, () => clock.held ? clock.release() : clock.pause());
+    if (!virtual && spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
+  } else {
+    if (session && !focused) {
+      add('photo', 'Telescope photos', () => showPhoto(archive[0]));
+      add('play','Roman coronagraph sequence',()=>showPhoto('beta-carinae'));
+    }
+    if (landingMoon) {
+      add('up',fromRow?'Back to comparison':'Back to Jupiter',back);
+      add('land', observation ? 'Land at ' + observation.site.name : markedSpot?.view ? 'Return to my spot' : markedSpot ? 'Visit marked site' :
+        'Visit '+skyNames[landingMoon]+' surface',()=>visitMoon(landingMoon),!!markedSpot);
+    }
+    if (fromRow && !landingMoon) add('back','Back to comparison',back);
+    if (observation && ioPhoto(observation.site.code))
+      add('photo', 'Spacecraft image of ' + observation.site.name, () => showPhoto(observation.site.code));
+    else if (session && !lineup && !pass && (focusId === 'jupiter' || (focusId && galilean(focusId))))
+      add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
+    if(session && focusId==='titan')add('radar','Cassini radar',()=>showPhoto('polar'));
+    if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
+    if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
+    if (focusId === 'saturn')
+      add('lens', 'Focus Titan', () => flyTo(BODY_BY_ID.get('titan')!));
+    if (focusId === 'titan')
+      add(infrared ? 'light' : 'lens', infrared ? 'Visible haze' : 'Cassini infrared', () => spectrum(!infrared));
+    if (virtual && saved)
+      add(saved.anchor.mare ? 'shore' : 'dunes', saved.anchor.mare ? (saved.anchor.motion==='ground'?'Return to shore':'Return to hover') : 'Return to dunes', returnToSite);
+    else if (virtual && (focusId === 'saturn' || focusId === 'titan'))
+      add('land', 'Land on Titan', () => land('titan'));
+    if (virtual && !saved && (focusId === 'titan' || focusId === 'saturn'))
+      add('waves', 'Kraken Mare', () => land('kraken'));
+    if (!lineup && !pass && (focused || moved)) add('home', focused ? 'Fly home' : 'Put it back', () => flyTo(null));
+    if ((!pass || spaceOn) && session && !virtual)
+      add(spaceOn ? 'room' : 'stella', spaceOn ? 'Back to my room' : 'Go to space', toggleSpace, false, spaceOn);
+    if (pass) {
+      add('back', 'All moons', () => setPass(undefined));
+      add('replay', 'Replay', openPass);
+      motion(pass.paused, () => setPassPaused(!pass.paused));
+    } else if (focusId === 'jupiter') {
+      if (lineup) {
+        add('back','Back to orbits',back);
+        add('heat','Juno infrared hot spots',()=>setPortraitHeat(!lineup.portraitHeat),false,!!lineup.portraitHeat);
+      }
+      else if (rhythm) {
+        add('back', 'All moons', () => setOrbits('all'));
+        if (overviewGravity) add('gravity', 'Show gravity arrows', () => setGravity(clock.heldPair ?? 'io-europa'));
+        if (session) add('lineup','Compare tides',compareTides);
+      }
+      else {
+        add('resonance', '4 : 2 : 1 resonance', () => setOrbits('eccentric'));
+        add('transit', 'Io transit', openPass);
+      }
+    }
+    if (!rhythm && focusId && resonant(focusId)) {
+      add('stretch', skyNames[focusId] + '’s tides', () => resonance(focusId === 'io' ? 'io-flex' : focusId));
+      add('resonance', '4 : 2 : 1 resonance', () => {
+        if (flyTo(BODY_BY_ID.get('jupiter')!)) setOrbits('eccentric');
+      });
+      if (focusId !== 'ganymede') add('transit', 'Io transit', openPass);
+    }
+    if (rhythm) {
+      if (tidalView && focusId === 'io')
+        add(ioFlex ? 'heat' : 'stretch', ioFlex ? 'Juno infrared hot spots' : 'Watch Io flex',
+          () => resonance(ioFlex ? 'io' : 'io-flex'));
+      if (tidalView) add('tidal', tides ? 'Hide tidal arrows' : 'Show tidal arrows', () => {setField(undefined);setTides(!tides);}, tides);
+      if (tideSource) {
+        add('strongPull', 'Show strongest tide', () => seekTide(clock,tideSource,'strongest',visibleOrbits === 'circular',reducedMotion));
+        add('weakPull', 'Show weakest tide', () => seekTide(clock,tideSource,'weakest',visibleOrbits === 'circular',reducedMotion));
+      }
+      if (tidalView && tides) add('pair',sourceLabel(focusId,nextField),()=>setField(nextField));
+      for (const mode of ['eccentric', 'circular'] as const) {
+        if (lineup && mode === visibleOrbits) continue;
+        const round = mode === 'circular';
+        add(round ? 'circle' : 'oval', round ? 'Circular orbits' : 'Eccentric orbits', () => {
+          if (clock.ioExtreme) clock.release();
+          if (mode !== visibleOrbits) clock.clearPullStop();
+          setOrbits(mode);
+        }, visibleOrbits === mode);
+      }
+      if (!lineup && !reducedMotion) add('slow', pace === 1 ? 'Half speed' : 'Normal speed',
+        () => clock.setPace(pace === 1 ? 'half-speed' : 'normal-speed'), pace !== 1);
+      if (countable) {
+        if (clock.counting) add('replay', 'Replay this lap', () => clock.playLap('replay'));
+        else add('lap', 'Play one Ganymede lap', () => clock.playLap());
+      }
+      if (lineup && (!reducedMotion || clock.counting)) motion(clock.held,()=>clock.held ? clock.release() : clock.pause());
+      else if (clock.held && (!reducedMotion || clock.counting)) add('play', 'Resume', () => clock.release());
+      else add('alignment', 'Align moons', () => clock.seek('alignment', reducedMotion));
+    }
+  }
+  if (browsing) {
+    // Keep the second row clear for scene and passage previews.
+    const fixed = buttons.filter(b => b.fixed);
+    buttons.length = 0;
+    add('close', compact ? 'Close scenes' : 'Close passages', dismissPicker);
+    buttons.push(...fixed);
+  } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
+  if (session && stella !== 'unavailable') {
+    const active = stella === 'on' || stella === 'connecting';
+    const icon = stella === 'on' ? 'stop' : stella === 'connecting' ? 'more' : stella === 'error' ? 'muted' : 'voice';
+    add(icon, STELLA_TEXT[stella], onStellaTap, active, active);
+  }
+  if (session) add('exit', 'Leave', onLeave, false, true);
 
+  const {primary,secondary} = headsetRows(buttons);
+  if (secondary.length) {
+    const slot = primary.findIndex(b => b.icon === 'voice' || b.icon === 'muted' || b.icon === 'stop' || b.icon === 'exit');
+    primary.splice(slot < 0 ? primary.length : slot, 0, {
+      icon:'more', label:'More controls',
+      press: () => controls.expanded ? controls.collapse() : controls.expand(),
+    });
+  }
+  const pointOrbit = useMemo(() => chartOpen && !browsing
+    ? createOrbitGuide(focusId ?? undefined, id => {
+        setCue({id});
+        return 'Tracing its orbit in gold for a few seconds. The viewer may need to look around. Do not assume the body is visible.';
+      }) : undefined, [chartOpen, browsing, focusId]);
   // The voice guide flies the viewer with the same moves as a tap.
   useEffect(() => {
     tapRef.current = tap;
+    terrainTap.current = event => {
+      if (!visiting && (surface?.site !== 'titan' || surface.anchor.motion !== 'ground' || signal || byVehicle || browsing)) return false;
+      const space = xr.getReferenceSpace();
+      if (!space) return false;
+      const pose = event.frame.getPose(event.inputSource.targetRaySpace, space);
+      if (!pose) return false;
+      if (visiting) {
+        if (visiting.moving || !origin.current) return false;
+        const terrain = scene.getObjectByName('surface-tiles-' + visiting.anchor.id);
+        if (!terrain?.visible) return false;
+        const marker = terrainMark(terrain,origin.current,new Vector3().copy(pose.transform.position),
+          new Quaternion().copy(pose.transform.orientation));
+        if (!marker) return false;
+        setLunar({...visiting,marker});
+        return true;
+      }
+      if (!surface) return false;
+      const site = pointDune(surface.anchor, new Vector3().copy(pose.transform.position),
+        new Quaternion().copy(pose.transform.orientation));
+      if (!site) return false;
+      setLanding({...surface, dune:site});
+      return true;
+    };
     controlsRef.current = {
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
       back,
       focusId: () => focusId,
+      pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
+      lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
+      gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tides ? fieldBrief(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
+      rock,openBennu,signal:signal?.model,openSignal,
+      photo,
+      refreshFlyby:()=>{if(photo?.flyby)changePhoto({...photo});},
+      visitMap,
+      fromMap: !!surface?.fromMap && !byVehicle,
+      locatePhoto(message) {
+        if (photo?.rover && photo.status === 'ready') {
+          const action = marsCommand(message,true,true,photo.rover.singing);
+          if (action) {
+            photo.rover.go(action,reducedMotion);
+            return true;
+          }
+        }
+        const next = photo && pointOut(photo, message);
+        if (!next) return false;
+        changePhoto(next);
+        return true;
+      },
+      showPhoto,
+      craftStatus:craft?craftStatus:undefined, component,
+      earthView,
+      spectrum,
+      titanIR: displayedIR,
+      nearby: () => {
+        if (scope) {
+          openPicker();
+          return 'Left to right: ' + choices.map(c=>c.label).join(', ') +
+            '. Point and select, say “open the second one”, or say “go back” to dismiss.';
+        }
+        controls.expand();
+        return buttons.filter(b => !b.fixed).map(b => b.label).join(', ');
+      },
+      choosePreview: browsing ? message => {
+        if (controls.opacity <= .35) return;
+        if (/^(?:go back|back|close (?:the )?(?:scenes|choices|previews))[.!]?$/i.test(message.trim())) {
+          dismissPicker();
+          return 'Closed choices. Stay here.';
+        }
+        const focus = clips.playing?.voice ? choices.findIndex(c=>c.label === clips.playing?.label) : pointedChoice();
+        const request = galleryRequest(message, choices.length, focus);
+        if (!request) return;
+        const item = choices[request.index];
+        if (request.describe || request.preview) {
+          controls.show(10);
+          if (request.preview && clips.start(item))
+            return 'Requested a silent preview of ' + item.label + '. Stay here. Wait for a selection.';
+          const cue = item.cue ?? galleryCue(item.path?.replace(/\.webp$/, '') ?? '');
+          return 'Answer in place. Choice ' + (request.index + 1) + ' is ' + item.label +
+            '. ' + cue + (request.preview ? ' Use the still picture.' : '') + ' Wait for an explicit selection.';
+        }
+        choose(item);
+        return 'Requested ' + item.label + '. Wait for confirmation.';
+      } : undefined,
+      requestControls: action => {
+        dismissPicker();
+        if (action === 'show') controls.expand();
+        else controls.hide();
+      },
+      observation, ioFlex,
+      markSite: site => {
+        setIoFlex(false);
+        setReading({site,visible:true,turn:ioTurn(site.index),arriving:true});
+      },
+      virtual,
+      orbits:signal?"all":visibleOrbits,
+      surface:signal?undefined:surface?.site,
+      markHorizon: () => {
+        if (!pickMoon || !origin.current) return false;
+        const geometry=siteGeometry(pickMoon);
+        if (!geometry) return false;
+        const towardViewer=origin.current.localToWorld(trackedHead().clone()).sub(geometry.center)
+          .applyQuaternion(geometry.rotation.clone().invert()).normalize();
+        const normal=horizonSite(pickMoon,geometry,.002,towardViewer);
+        if(!normal)return false;
+        setPin({session,spot:{id:pickMoon,normal}});
+        controls.show(5);
+        return true;
+      },
+      eclipsePaused:visiting?.eclipse?.paused ?? eclipse?.paused,openEclipse:()=>openEclipse(),pauseEclipse,
+      moonMarker:!!visiting?.marker,moonReturn:!!visiting?.trail?.length,confirmMoonStep,undoMoonStep,
+      moonPin:markedSpot,ioOrigin:visiting?.ioOrigin,moonSite:visiting?.anchor.id,moonMoving:visiting?.moving,visitMoon,steerMoon,
+      titanAction,inspectDragonfly,byVehicle,selectable,
+      titanMotion:surface?.anchor.motion,
+      savedSite:saved?.site,
+      previousPassage: !!surface?.departure,
+      duneMarker: !signal && !!surface?.dune,
+      duneReturn: !signal && !!surface?.trail?.length,
+      returnToSite,
+      orbitTitan,
+      seaPaused:surface?.paused,
+      land: (site, passage) => land(site, false, passage),
+      pauseSea,
+      transit:signal?"":transit,
+      openPass,
+      setPassPaused,
+      pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
+      sceneReading: question => {
+        if (lineup) {
+          if (stretchLapRequest(question)) return clock.playLap(question, true);
+          const answer = clock.portraits.answer(question, {
+            count: id => clock.completedOrbits(id), follow: id => tap({id}),
+          }) ?? portraitReading(question, !!lineup.portraitHeat, setPortraitHeat);
+          if (answer) return answer;
+        }
+        const shadows = chartOpen && !browsing && ringAnswer(question,focusId ?? undefined,system.current);
+        if (shadows) return shadows;
+        if (countable && oneLapRequest(question)) return clock.playLap(question);
+        const tally = countable && clock.lapReading(question);
+        if (tally) return tally;
+        if (!active && !lineup && family === 'jupiter') {
+          const storm = stormGuide.answer(question);
+          if (storm) return storm;
+        }
+        if (surface?.dune && !signal && !inspected) {
+          if (/^(?:fly there|take me there|land there|land at (?:the )?marker)[.!?]?$/i.test(question.trim()))
+            return stepToMarker() ? 'Moved to the marked dune. Head tracking remains active.' : 'Staying here.';
+          if (/^(?:cancel|clear|remove) (?:the )?marker[.!?]?$/i.test(question.trim())) {
+            setLanding({...surface,dune:undefined});
+            return 'Marker cleared.';
+          }
+        }
+        if (surface && !photo && !signal && !inspected) {
+          if (surface.anchor.mare) {
+            const comparison = compareMist(question,surface.clock,reducedMotion);
+            if(comparison) return comparison;
+          }
+          const answer = titanSurfaceAnswer(question, surface.anchor.mare);
+          if (answer) return answer.answer;
+        }
+        if (visiting?.anchor.id === 'io') {
+          const answer = ioSurfaceAnswer(question)?.answer;
+          if (answer) return answer;
+        }
+        if (tidalView || overviewGravity) {
+          const change=sourceRequest(question,focusId ?? undefined);
+          if(change){
+            if(change.target!==focusId && !resonance(change.target==='io'?'io-flex':change.target))return;
+            setTides(true);
+            setField(change.field);
+            return fieldBrief(change.field);
+          }
+        }
+        if (tideSource) {
+          const stop = tideStopRequest(question);
+          if (stop === 'compare') return tideRange(tideSource);
+          if (stop) return seekTide(clock,tideSource,stop,visibleOrbits === 'circular',reducedMotion);
+        }
+        if (tidalView) {
+          const request = tidalRequest(question);
+          if (request === 'explain') return tides ? fieldBrief(tideSource) : undefined;
+          if (request) {
+            setField(undefined);
+            setTides(request === 'on');
+            return request === 'on' ? fieldBrief() : 'Tidal arrows hidden.';
+          }
+        }
+        if (overviewGravity) {
+          const comparison = pullComparison(question, gravity ?? clock.heldPair);
+          if (comparison) {
+            setGravity(comparison.pair);
+            return clock.seekPull(comparison.pair, comparison.stop, visibleOrbits === 'circular', reducedMotion);
+          }
+          const request = pullRequest(question, gravity, clock.heldPair);
+          if (request === 'explain') return gravity ? pullExplanation(gravity) : undefined;
+          if (request) {
+            if (gravity !== request) clock.clearPullStop();
+            setGravity(request === 'off' ? undefined : request);
+            return request === 'off' ? 'Gravity guide hidden.' : pullExplanation(request);
+          }
+        }
+        if ((inspected || surface?.site === 'titan') && !signal && !photo) {
+          const answer = craftReading(question, component,
+            inspected ? part => setMark({ model: inspected, part }) : undefined,
+            !inspected && surface?.site === 'titan' ? part => {
+              if (!inspectDragonfly(part)) return 'Land near Dragonfly and wait for the model to appear first.';
+            } : undefined);
+          if (answer) return answer;
+        }
+        if (signal || pass || craft) return;
+        if (eclipse && /sun|shadow|eclipse|dark/i.test(question)) {
+          const eye=eclipsePoint(eclipse.offset,new Vector3());
+          const io=getMoonPosition('io');
+          if(!eye || !io)return;
+          const sky=new GalileanSky('europa');
+          const up=eye.clone().sub(bodyPosition('europa')).normalize();
+          sky.frame(eye,up,new Quaternion(),bodyPosition('jupiter'),visibleRadius(BODY_BY_ID.get('jupiter')!),scene,moonSun);
+          sky.record('io',io,BODY_BY_ID.get('io')!.radius);
+          return sky.answer(question);
+        }
+        const preview = (visiting || markedSpot) && markedSkyQuestion(question);
+        if (preview && visiting && !visiting.marker)
+          return 'Select nearby terrain to mark a spot first.';
+        const site = visiting?.anchor.id ?? (preview ? markedSpot?.id : undefined);
+        if (site && origin.current) {
+          const sky = new GalileanSky(site);
+          const rotation = getMoonOrientation(site);
+          const center = getMoonPosition(site);
+          if (!rotation || !center) return 'Wait for the moon to appear.';
+          const view = preview && !visiting && markedSpot
+            ? markedView(markedSpot,center,rotation,BODY_BY_ID.get(site)!.radius)
+            : origin.current;
+          const eye = preview && !visiting ? view.position : view.localToWorld(trackedHead().clone());
+          const up = new Vector3(0,1,0).applyQuaternion(view.quaternion);
+          const attitude = preview ? view.quaternion : view.quaternion.clone().multiply(camera.quaternion);
+          const parent = bodyPosition('jupiter');
+          const sunlight = bodyPosition('sun').clone().sub(parent);
+          sky.frame(eye, up, attitude, parent, visibleRadius(BODY_BY_ID.get('jupiter')!), scene, sunlight);
+          for (const id of sky.companions) {
+            const position = getMoonPosition(id);
+            if (position) sky.record(id, position, BODY_BY_ID.get(id)!.radius);
+          }
+          if (preview && visiting?.marker) {
+            // The visitor may walk or turn between marking and asking.
+            // Evaluate the same placement as confirmation on a spare origin.
+            const head = trackedHead().clone();
+            const radius = BODY_BY_ID.get(site)!.radius;
+            const {anchor} = stepOnMoon(site,view,head,visiting.marker,center,rotation,radius);
+            const destination = new Group();
+            destination.scale.setScalar(anchor.update(destination,center,rotation,radius,0));
+            return sky.atWaypoint(destination.localToWorld(head),
+              new Vector3(0,1,0).applyQuaternion(destination.quaternion),
+              destination.quaternion.clone().multiply(camera.quaternion),preview);
+          }
+          if (preview) return sky.answer(preview,true);
+          return sky.answer(question) ?? (rhythm ? clock.answer(question, site, reducedMotion, 'surface') : undefined);
+        }
+        if (surface) return titanReading(question, () => {
+          const a = surface.anchor;
+          // Include tracked movement in eye height and bearing. Report only
+          // simulated motion for speed, never the visitor's physical steps.
+          const head = trackedHead().clone().applyQuaternion(a.turn).add(a.position);
+          const view = heading().clone().applyQuaternion(a.turn);
+          return {
+            x: head.x, z: head.z, height: head.y, mare: a.mare, speed: a.speed,
+            yaw: Math.atan2(-view.x, -view.z),
+            course: a.motion === 'flight' ? Math.atan2(-a.course.x, -a.course.z) : undefined,
+          };
+        });
+        if (rhythm) return clock.answer(question, focusId ?? undefined, reducedMotion, 'orbit', overviewGravity ? gravity : undefined);
+      },
+      paceStatus: rhythm ? clock.paceBrief() : '',
+      alignment:rhythm?alignment:'',
+      geometry: rhythm && (clock.held || reducedMotion) && !clock.scrubbing
+        ? pausedGeometry(clock.current, visibleOrbits === 'circular') : '',
+      align:(request)=>{
+        if(signal && isNamedStop(request))setExhibit(undefined);
+        if (!rhythm && isNamedStop(request)) {
+          const target = isIoExtreme(request) ? 'io' : 'jupiter';
+          if (!flyTo(BODY_BY_ID.get(target)!)) return 'Wait for the model to finish moving.';
+          setOrbits('eccentric');
+          return clock.stage(request, reducedMotion);
+        }
+        if(!rhythm)return 'Open the 4:2:1 view of Jupiter first.';
+        if(request==='pause'){
+          clock.pause();
+          return 'Moon orbits paused.';
+        }
+        if(request==='play'){
+          clock.release();
+          return reducedMotion && !clock.counting?'Reduced motion is on.':'Resuming the moon orbits.';
+        }
+        if(isIoExtreme(request)){
+          if((visiting || focusId!=='io') && !flyTo(BODY_BY_ID.get('io')!))return 'Wait for the model to finish moving.';
+          setOrbits('eccentric');
+        } else if (focusId !== 'jupiter' && !flyTo(BODY_BY_ID.get('jupiter')!)) {
+          return 'Wait for the model to finish moving.';
+        }
+        return clock.seek(request,reducedMotion);
+      },
+      compare:(mode)=>{
+        if(signal||!rhythm)return false;
+        if(clock.ioExtreme)clock.release();
+        if(mode!==visibleOrbits)clock.clearPullStop();
+        setOrbits(mode);
+        return true;
+      },
+      resonance,
     };
     return () => { controlsRef.current = null; };
   });
+
+  useEffect(() => {
+    onFocusChange(focusId);
+  }, [component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, eclipse, visiting, markedSpot, surface, saved, observation, onFocusChange]);
 
   return (
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}
         <group ref={skyGroup} visible={false}>
-          <mesh renderOrder={-110} raycast={ignoreRaycast}>
+          {/* Like the galaxy, place the backdrop at infinity per eye. A
+              finite dome clips into patches at miniature surface scales. */}
+          <mesh frustumCulled={false} renderOrder={-110} raycast={ignoreRaycast}>
             <sphereGeometry args={[SKY_RADIUS_METERS, 24, 16]} />
-            <meshBasicMaterial ref={sky} color="#02030a" side={BackSide} transparent opacity={0} depthWrite={false} toneMapped={false} />
+            <shaderMaterial uniforms={sky} vertexShader={celestialVertex} fragmentShader={`
+              uniform vec3 tint;
+              uniform float opacity;
+              void main() {
+                gl_FragColor = vec4(tint, opacity);
+                #include <colorspace_fragment>
+              }
+            `} side={BackSide} transparent depthWrite={false} toneMapped={false} />
           </mesh>
           <points renderOrder={-9} geometry={STAR_GEOMETRY} raycast={ignoreRaycast}>
             <pointsMaterial ref={stars} color="#dfe6ff" size={2} sizeAttenuation={false} transparent opacity={0} depthWrite={false} toneMapped={false} />
           </points>
           {/* Full space: the real Milky Way and the real bright stars, where they are in the sky. */}
-          {skyWanted && (
-            <group ref={realSky}>
-              <group rotation={[ECLIPTIC_TILT, 0, 0]}>
-                <MilkyWay dimRef={spaceDim} opacity={0.4} />
-                <RealisticStarField dimRef={spaceDim} />
-              </group>
+          {(virtual||skyWanted) && (
+            <group ref={realSky} name="Room star field">
+              <FlightSky headset dimRef={spaceDim} />
             </group>
           )}
         </group>
+        {photo?.flyby && <group position={photo.anchor} rotation-y={photo.yaw}>
+          <RoomFlyby view={photo.flyby} press={seconds=>holdTap({id:'flyby',seconds})} ended={()=>changePhoto({...photo})}/>
+        </group>}
+        {photo && !photo.flyby && <NewsPhoto key={photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
+          select={detail => {
+            photo.rover?.press(detail);
+            pan.current = photo.detail && { start: detail, center: photo.detail.clone().clampScalar(detailSpan(photo)/2,1-detailSpan(photo)/2) };
+            holdTap({id:'photograph',detail});
+          }}
+          drag={uv => {
+            const flight = flightRef.current;
+            const grip = pan.current;
+            if (photo.rover) {
+              const start = pinch.pendingTap?.detail;
+              if (!start || flight.grips.size !== 1) return;
+              if (!flight.dragging && start.distanceTo(uv)<.012) return;
+              flight.dragging=true;
+              photo.rover.drag(uv);
+              return;
+            }
+            if (photo.divider && !photo.detail) {
+              const start = pinch.pendingTap?.detail;
+              if (!start || flight.grips.size !== 1) return;
+              if (!flight.dragging && Math.abs(uv.x - start.x) < .018) return;
+              flight.dragging = true;
+              const value = Math.max(.01, Math.min(.99, uv.x));
+              if (photo.divider.value === 0 || photo.divider.value === 1)
+                changePhoto({...photo, divider:{value}});
+              else photo.divider.value = value;
+              return;
+            }
+            if (photo.player) {
+              const start = pinch.pendingTap?.detail;
+              if (!start || flight.grips.size !== 1) return;
+              if (!flight.dragging && Math.abs(uv.x-start.x)<.025) return;
+              flight.dragging=true;
+              photo.player.seek(uv.x);
+              return;
+            }
+            if (!grip || !photo.detail || flight.grips.size !== 1 || pinch.pendingTap?.id !== 'photograph') return;
+            if (!flight.dragging && grip.start.distanceTo(uv) < .018) return;
+            flight.dragging = true;
+            const detail = panDetail(grip.center, grip.start, uv, detailSpan(photo));
+            if (photo.marker) changePhoto({...photo, detail, marker:undefined});
+            else photo.detail.copy(detail);
+          }} />}
+        {craft && <group visible={showingCraft} onPointerDown={e=>{e.stopPropagation();holdTap({id:'miniature', part: craftContact(e)})}} {...pointAt(craft, true)}>
+          <RoomDragonfly part={component} key={craftId} craft={craft} report={setCraftStatus}/>
+        </group>}
+        {asteroid && <group position={asteroid.anchor} rotation-y={asteroid.yaw} name="Bennu exhibit">
+          <RoomBennu view={asteroid.rock} tap={()=>holdTap({id:'bennu'})}/>
+        </group>}
+        {signal && <group position={signal.anchor} rotation-y={signal.yaw} name="Voyager station">
+          <group scale={.078} pointerEvents="none"><VoyagerRig view={signal.model} stereo/></group>
+          <SignalClock view={signal.model}/>
+          {signal.model.status==='ready' && (signal.model.inspect?['voyager']:['voyager','transmit']).map(id=>
+            <mesh key={id} name={'target-'+id} position-x={signal.model.inspect?0:id==='voyager'?.42:-.624}
+              onPointerDown={e=>{e.stopPropagation();holdTap({id})}} {...pointAt(signal.model)}>
+              <sphereGeometry args={[signal.model.inspect?.31:id==='voyager'?.19:.295,24,16]}/>
+              <meshBasicMaterial transparent opacity={0} depthWrite={false}/>
+            </mesh>)}
+        </group>}
         <SpaceHands hiddenRef={spaceDim} />
         <mesh ref={spot} visible={false} rotation={[-Math.PI / 2, 0, 0]} raycast={ignoreRaycast}>
           <ringGeometry args={[SAFE_SPOT.radius - 0.02, SAFE_SPOT.radius, 64]} />
           <meshBasicMaterial ref={spotMaterial} color="#7fb4ff" transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
-        {buttons.map((button, index) => (
-          <BarButton
-            key={button}
-            text={buttonText[button]}
-            onClick={pressButton[button]}
-            place={(panel) => {
+        {browsing && choices.map((choice, index) => {
+          const props: BarButtonProps = {
+            previewScope: scope,
+            voiceFocus: clips.playing?.voice ? clips.playing.label : undefined,
+            hintBelow: true,
+            clip: clips.playing?.label === choice.label ? clips.playing : undefined,
+            action: {...choice, press:()=>choose(choice)},
+            place: panel => {
               const flight = flightRef.current;
-              panel.visible = flight.placed;
-              panel.position.copy(flight.bar).addScaledVector(flight.barRight, (index - (buttons.length - 1) / 2) * BAR.spacing);
+              placeControl(panel);
+              const offset = (index - (choices.length - 1) / 2) * .17;
+              panel.position.copy(flight.bar).addScaledVector(flight.barRight, offset);
+              panel.position.y += .19;
+            },
+          };
+          return choice.path
+            ? <SceneButton key={choice.label} path={choice.path} {...props} />
+            : <BarButton key={choice.label} {...props} />;
+        })}
+        {[primary,secondary].map((row, level) => row.map((action, index) => (
+          <BarButton
+            key={action.label}
+            hintBelow={!level && !!secondary.length}
+            action={{...action, press: () => { controls.show(); action.press(); }}}
+            place={panel => {
+              const flight = flightRef.current;
+              placeControl(panel, action.fixed);
+              if (level && !controls.expanded) {
+                panel.visible = false;
+                panel.pointerEvents = 'none';
+              }
+              const offset = (index - (row.length - 1) / 2) * BAR.spacing;
+              panel.position.copy(flight.bar).addScaledVector(flight.barRight, offset);
+              if (level) panel.position.y += .13;
+              // Leave the skids clear even with the controls revealed.
+              if(byVehicle && !signal)panel.position.y-=.33;
             }}
           />
-        ))}
+        )))}
       </XROrigin>
+      {(signal||showingCraft||selectable)&&<AimDot/>}
+      {visiting?.marker && <TerrainMarker id={visiting.anchor.id} point={visiting.marker} confirm={confirmMoonStep}/>}
+      {surface?.dune && !signal && <DuneMarker site={surface.dune} land={stepToMarker} />}
+      {surface && !signal && <ambientLight intensity={1.2} />}
+      {surface && !signal && <group {...pointAt(surface.anchor, byVehicle)} onPointerDown={e=>{
+        if(!selectable)return;
+        e.stopPropagation();
+        holdTap({id:'dragonfly', part: byVehicle ? craftContact(e) : undefined});
+      }}>
+        <TitanGround part={component} anchor={surface.anchor} mare={surface.anchor.mare} paused={surface.paused}
+          clock={surface.clock} selectable={selectable} onVehicle={setVehicleReady}/>
+      </group>}
       <group ref={system} visible={false}>
+        {lineup && <group name="Tide comparison" ref={row} quaternion={lineup.turn}
+          scale={BODY_BY_ID.get('jupiter')!.radius * .58}>
+          <ambientLight intensity={.46} color="#d5e0ff"/>
+          <primitive object={lampTarget}/>
+          <directionalLight target={lampTarget} position={[-4,3,3]} intensity={4.2} color="#fff8ee"/>
+          {lineupMoons.map(id=><Portrait key={id} id={id} heat={lineup.portraitHeat} clock={clock} cinema={false}
+            grab={moon=>holdTap({id:moon})}/>)}
+        </group>}
+        <group visible={!lineup}>
         {/* Brighter than the flat-screen app: in a lit room an unlit night side reads as a black hole. */}
-        <ambientLight intensity={0.7} />
-        <pointLight position={[0, 0, 0]} intensity={1.0} color="#fff8ee" decay={0} />
-        <SunGlow />
+        <ambientLight intensity={eclipse ? .75 : visiting ? .24 : pass ? 0.95 : 0.7} />
+        {eclipse ? <EclipseGuide offset={eclipse.offset} axis={moonSun} radius={BODY_BY_ID.get('io')!.radius}/> : visiting ? <SurfaceSun eye={moonEye} axis={moonSun}/> : pass
+          ? <directionalLight name="Transit sunlight" position={pass.sunlight} intensity={3.5} color="#fff8ee" />
+          : <pointLight position={[0, 0, 0]} intensity={1.0} color="#fff8ee" decay={0} />}
+        {!pass && !eclipse && !visiting && <SunGlow />}
         {/* The bodies bring hit areas of their own from the flat-screen app, some larger than the
             tap targets below and so in front of them. Here the tap targets alone take input. */}
         <group pointerEvents="none">
-        <SunMesh showLabel={false} paused={reducedMotion} />
+        {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight}
+          report={status=>setPass(prev=>prev?.id===pass.id?{...prev,status}:prev)} />}
+        <group visible={!pass && !eclipse && !visiting}><SunMesh showLabel={false} paused={reducedMotion} /></group>
+        <RingPointer.Provider value={ringPointer}>
         {planets.map((planet) => (
           <PlanetOrbit
             key={planet.id}
             planet={planet}
-            moons={planet.id === moonsOf ? getMoonsByPlanet(planet.id) : undefined}
+            roomSite={planet.id==='jupiter' ? visiting?.anchor.id : undefined}
+            roomFrame={planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame : undefined}
+            roomSun={planet.id==='jupiter' && (visiting || eclipse) ? moonSun : undefined}
+            room={live}
+            pointedId={!focused || focused.id === planet.id ? pointedId : null}
+            stormGuide={planet.id==='jupiter' && !active && !lineup ? stormGuide : undefined}
+            roomPass={planet.id==='jupiter'?pass:undefined}
+            visible={(!pass && !eclipse && !visiting) || planet.id==='jupiter'}
+            moons={planet.id === moonsOf ? (pass || eclipse ? transitMoons : getMoonsByPlanet(planet.id)) : undefined}
             showMoons={planet.id === moonsOf}
             showMoonLabels={false}
+            alignmentClock={rhythm && planet.id==='jupiter'?clock:undefined}
+            circularOrbits={visibleOrbits==='circular'}
+            ioMap={planet.id==='jupiter' ? ioMap : undefined}
+            ioFlex={ioFlex}
+            ioSpot={marked?.index}
+            headsetSpectrum={planet.id === 'saturn' && moonsOf === 'saturn'
+              ? { infrared: focusId === 'titan' && infrared, reducedMotion, displayedIR, displayed: setDisplayedIR }
+              : undefined}
+            selectedMoonId={focusId === 'titan' || (rhythm && focusId && resonant(focusId)) ? focusId : undefined}
+            tideSource={tideSource}
+            tidalArrows={tidalView && tides && planet.id === 'jupiter'}
+            pullPair={overviewGravity && planet.id==='jupiter' ? gravity : undefined}
+            showResonance={rhythm && !visiting && family==='jupiter' && planet.id==='jupiter'}
             moonsInteractive={false}
-            paused={reducedMotion}
+            paused={eclipse && planet.id==='jupiter' ? !!active || eclipse.paused : moon?.eclipse && planet.id==='jupiter' ? !visiting || moon.eclipse.paused : pass && planet.id==='jupiter' ? pass.paused : (reducedMotion && !(planet.id==='jupiter' && countable && clock.counting)) || (rhythm && planet.id==='jupiter' && clock.held)}
             showLabel={false}
           />
         ))}
+        </RingPointer.Provider>
         </group>
+        {ringId && focused && bandReading && bandReading.ring.userData.destination.id===ringId && <RingReading body={focused} contact={bandReading}/>}
+        {overviewGravity && clock.counting && <>
+          <RecordTarget inner="io" />
+          <RecordTarget inner="europa" />
+        </>}
         {tappable.map((body) => (
-          <TapTarget key={body.id} body={body} onTap={() => (flightRef.current.grips.size > 0 ? holdTap(body.id) : void tap(body.id))} onHover={(over) => setHoveredId((current) => (over ? body.id : current === body.id ? null : current))} />
+          <TapTarget key={body.id} body={body} precise={pickMoon===body.id} ioMap={inspecting && body.id==='io' ? ioMap : undefined}
+            onTap={(point,normal)=>{
+              const target=targetAt(body.id,point,normal);
+              if (flightRef.current.grips.size > 0) holdTap(target);
+              else tap(target);
+            }} onHover={(over) => setHoveredId((current) => (over ? body.id : current === body.id ? null : current))} />
         ))}
         {/* The name grows when pointed at, so it is clear what a tap will choose. */}
-        {tappable.map((body) => <BodyLabel key={body.id} body={body} large={body.id === focusId || body.id === hoveredId} />)}
+        {tappable.filter(body=>!session || body.id===focusId || body.id===pointedId || body.id===hoveredId).map((body) => <BodyLabel key={body.id} arrows={tidalView && tides && body.id===focusId} body={body} returnToJupiter={inspecting && body.id==='io' ? back : undefined} large={body.id === focusId || body.id === pointedId || body.id === hoveredId} />)}
+        {pickMoon && markedSpot && <MoonMarker spot={markedSpot}/>}
+        {marked && <HeatReading arrows={tidalView && tides} site={marked}/>}
         <AimDot />
+        </group>
       </group>
     </GraphicsQualityContext.Provider>
   );

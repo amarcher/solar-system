@@ -1,7 +1,33 @@
+import { earthNightMap } from '../data/textureManifest';
+import { mistBrief } from '../features/pilot/titanMist';
+import { ganymedeMapNote } from '../data/textureManifest';
+import { photographic } from '../features/pilot/kraken';
+import { pullBrief } from '../features/pilot/moonReading';
+import { titanReadingBrief } from '../features/pilot/titanReading';
+import type { TitanSite } from './titanSite';
+import {alignmentBrief} from '../features/pilot/alignment';
+import { ioHeatBrief, siteBrief, type IoSite } from '../features/pilot/ioHeat';
+import { resonant, sweepBrief } from '../features/pilot/resonance';
 import { planets } from '../data/planets';
 import { getMoonById, getMoonsByPlanet, moons } from '../data/moons';
 import { sun } from '../data/sun';
 import { categoryLabels } from '../utils/colors';
+
+// Explicit headset visits open in hover. A moon name alone still focuses
+// the floating model, and a question should never start a flight.
+export function moonVisitRequest(message: string) {
+  const match = /^(?:hey )?(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you|i) )?(?:land (?:me |us )?on|visit the surface of|fly (?:me |us )?(?:over|across)) (io|europa|ganymede|callisto)(?: please)?[.!?]?$/.exec(
+    message.trim().toLowerCase().replace(/\s+/g, ' '),
+  );
+  switch (match?.[1]) {
+    case 'europa': return 'europa';
+    case 'io': return 'io-plains';
+    case 'ganymede': return 'ganymede-grooves';
+    case 'callisto': return 'callisto-basin';
+  }
+}
+
+export type OrbitMode = 'all' | 'eccentric' | 'circular';
 
 /**
  * What Stella, the voice guide, is told about the headset view, and how the
@@ -17,7 +43,7 @@ export const UNSUPPORTED_TOOLS = [
 
 export const UNSUPPORTED_REPLY = 'That is not available in the headset view. Here you can fly to the Sun, a planet or a moon, or go back.';
 
-export const FIRST_MESSAGE = 'Hi! I’m Stella. The solar system is floating right here in your room. Where shall we fly first?';
+export const FIRST_MESSAGE = 'Hi! I’m Stella. The solar system is floating right here in your room. Name a world or say “surprise me”.';
 
 /** The body a spoken name refers to: 'sun', a planet id, or null. */
 export function findBodyId(spoken: unknown): string | null {
@@ -45,15 +71,56 @@ const SETTING = [
   'A planet\'s moons appear around it once they fly to that planet, and each moon can be visited too.',
   'They can also pinch and move a hand to slide the whole model, or pinch with both hands to stretch it bigger or smaller and turn it.',
   'A "Go to space" button below their view swaps the room for a full sky of real stars and the Milky Way. You cannot press it for them. If they step off their spot the room comes back, for safety.',
-  'There are no detail panels, fact cards, time controls or other view modes here. Nothing is written on screen except name labels, so say facts aloud instead of pointing to text.',
+  'There are no detail panels or fact cards here. Say facts aloud.',
 ].join('\n');
 
 /** What the child is looking at right now, for the guide. */
-export function arSceneContext(focusId: string | null): string {
-  if (!focusId) return `${SETTING}\n\n[NOW] They are in the room view, looking at the whole solar system on a tabletop scale.`;
+export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMode='all',alignment='',transit='',surface?:TitanSite,seaPaused=false,observation?:{site:IoSite;visible:boolean;arriving?:boolean},savedSite?:TitanSite,titanMotion:import('./titanSite').TitanMotion='ground',titanIR=false,ioFlex=false):string {
+  const rhythm = orbits!=='all' && !!focusId && (focusId==='jupiter' || resonant(focusId));
+  const controls = 'Offer “surprise me” to choose one scene or “show me nearby scenes” to reveal available icons. Point at an icon briefly to see its name. The exit arrow stays available. Select the three dots, look down, pinch or click in empty space, or say “show controls” to reveal extra actions. ';
+  const motion={
+    flight:'Flying over the dunes on a fixed heading. Looking around does not steer. Select empty space to hover. Offer “hover” or “land here”.',
+    hover:'Hovering over the dunes. Face a direction and say “start flying” to set a new course, or “land here”.',
+    landing:'Descending vertically to the dunes. Say “hover” to hold position.',
+    ground:'Stationary surface view. Face the desired direction and say “start flying” to lift off. Wait for an explicit request.'
+  };
+  const coast=titanMotion==='ground'?'On a rocky bank of Kraken Mare. Face a direction and say “start flying” to lift off. Wait for an explicit request.':
+    (titanMotion==='flight'?'Flying at Kraken Mare on a fixed heading. Look around freely. Select empty space or say “hover” to stop.':'Hovering at Kraken Mare. Face a direction and say “start flying” to change course.')+
+    ' Offer “take me to the shore” to return to the original bank. No landing on liquid. ';
+  if(virtual && surface)return controls+'[VR · Titan] '+(surface==='titan'?motion[titanMotion]:coast)+
+    (surface === 'kraken' && photographic ? mistBrief+' The map icon opens four coastal previews. Select a picture or say “show me the narrows” to jump to a stationary hover. The headland, islands and basin are other artistic viewpoints.' : '') +
+    ' The visitor can look around by turning their head. ' +
+    (surface==='titan'
+      ? 'Illustrated organic dunes inspired by Ahmakiq Undae, the Dragonfly landing region south of Selk Crater. No exact landing point is shown. Offer “show me Dragonfly’s landing map” for the region. The dark stones recall Huygens. Offer “Show me the Huygens photo” for the real surface at a different site. A parked Dragonfly model marks the starting area. Its finish and position are illustrative. Fly clear before landing. Offer “take me back to Dragonfly” for a stationary return to the starting site, or “show me Kraken Mare”.'
+      : 'Liquid methane and ethane. Wave amplitudes are illustrative. Offer “show me Cassini radar” or “show me Cassini’s glint” to inspect observations. Travel stops while viewing them. '+(seaPaused?'Waves paused.':'Waves moving.')+' Offer “land on Titan” for the dunes.') +
+    ' '+titanReadingBrief+' Saturn is hidden by haze. Artist’s impression, no mission footage or surveyed landing site. Offer “show me this from orbit” to focus Titan on the floating model.';
+  const restore = virtual && savedSite
+    ? 'Saved Titan viewpoint at ' + (savedSite === 'kraken' ? 'Kraken Mare' : 'the dunes') +
+      '. Offer “take me back to my spot” to return. ' : '';
+  const headset=controls+restore+(virtual?'[VR] A handheld-scale solar system floats against the stars. Point and select to focus. On a focused Galilean moon, select a point to mark it or use the up arrow to return to Jupiter. In the Juno view selection reads a hot spot. On other bodies select again to return. The viewer stays in place. Only the headset Leave control exits VR. No passthrough. Offer “land on Titan” for a stationary dunes view or “show me Kraken Mare” for the shore. Offer “show me Jupiter from Europa” or “fly over Io”, Ganymede or Callisto. These open in hover. Wait for “start flying” to move.':SETTING);
+  if (transit && focusId==='jupiter') return headset + ' Jupiter’s clouds use a historical map, with simulated lighting and illustrated fine wisps at high magnification.' +
+    '\n[Io transit] The gold cone spans Jupiter’s disk from Europa. Blue follows the light blocked by Io when the shadow center hits Jupiter. The visitor sees Jupiter, Io and Europa from outside. The observer for these readings is on Europa, independent of the headset. Other bodies are hidden during this illustration. ' +
+    'From the ice on Europa: ' + transit + ' Io orbits closer to Jupiter and overtakes Europa. ' +
+    'Staged with enlarged bodies, compressed distances and accelerated time. No date prediction. ' +
+    'Offer pause, resume, replay the Io transit or go back to Jupiter. Do not claim the visitor has landed.';
+  const clouds = focusId === 'jupiter' || (focusId && getMoonById(focusId)?.parentPlanetId === 'jupiter')
+    ? ' Jupiter uses Hubble’s June 2019 cloud map with illustrated poles when available. Fine wisps at high magnification are artistic detail. This is historical weather. Shadows are simulated separately.' : '';
+  const setting = headset + clouds + (rhythm
+    ? '\n'+pullBrief+alignmentBrief(alignment)+'\n[4:2:1 illustration] Only Io, Europa and Ganymede are shown around Jupiter. Gold links mark conjunctions. ' +
+      (focusId==='jupiter' ? sweepBrief + 'Hold the trigger or pinch on a moon and trace its orbit to move all three through time. Release to continue if playing. A quick press focuses the moon. ' : 'Offer “play one lap”. During a count dots above the focused moon fill once per orbit. Hold the trigger or pinch on the focused moon and drag sideways to move all three through time. Drag one moon width to advance half its orbit. Release to continue if playing. Drag empty space to reposition the model. ') + 'Orbit shapes and tidal deformation are exaggerated. Shadows are brightened. The circle and ellipse controls change the orbits while keeping the rhythm. ' +
+      (virtual && focusId !== 'jupiter' ? 'The landing icon opens a stationary viewpoint on this moon with the same orbital clock. Wait for a request. ' : '') +
+      (focusId==='europa'||focusId==='ganymede' ? 'The dashed outline is a sphere with the same volume. On oval tracks Europa flexes twice and Ganymede once per Ganymede orbit. The magnification differs for each moon. ' : '') +
+      (focusId==='io' && ioFlex ? 'The dashed outline marks a sphere of equal volume. The change in shape is magnified. Repeated flexing heats Io’s interior and powers volcanoes. Offer “show Io at its closest” or “show me Io’s volcanoes” to add historical Juno measurements. Never imply an eruption occurs at each closest approach. ' :
+        focusId==='io' ? ioHeatBrief+' Say “watch Io flex” for the dashed reference without the lights. Offer “show Io at its closest” or “show Io at its farthest” to hold the illustrated tide. On this globe select individual lights or ask to find Pele or Loki Patera. Use the Jupiter arrow below Io to return. A named request turns the model to show the site. Touching a visible glow keeps the current angle. Both leave headset tracking and playback unchanged. ' +
+        (observation ? (observation.arriving ? 'Turning the model to the selected reading. Wait for arrival. ' : observation.visible ? 'Reading displayed. ' : 'Previous reading, label hidden. ') + siteBrief(observation.site)+' ' : '') : '') +
+      (orbits==='circular'
+        ? 'Circular comparison. Distance to Jupiter stays constant for each moon. The bulge remains steady. Offer to restore eccentric orbits.'
+        : 'Eccentric orbits. Mutual tugs help sustain eccentricity. Jupiter’s differential pull varies with distance, flexing the moons. Offer to compare circular orbits.')
+    : '\nAt Jupiter, Io transit stages the crossing seen from Europa. The orbit icon opens the 4 : 2 : 1 resonance illustration. You can use explore_scene with resonance.');
+  if (!focusId) return `${setting}\n\n[NOW] They are in the ${virtual?'VR overview':'room view'}, looking at the whole solar system on a tabletop scale. The overview enlarges planets for visibility and compresses distances. The extra enlargement fades out on approach. Offer “open the telescope archive” for Hubble and Roman photographs, available with the camera icon.`;
   if (focusId === 'sun') {
     return [
-      SETTING, '',
+      setting, '',
       `[NOW] They just flew to the Sun and it fills the view in front of them.`,
       `Surface temperature: ${sun.surfaceTemperature}°C. Diameter: ${sun.diameter.toLocaleString()} km. Age: ${sun.age}.`,
       sun.summary, '', '[FACTS — not displayed]',
@@ -64,8 +131,19 @@ export function arSceneContext(focusId: string | null): string {
   if (moon) {
     const parent = planets.find((p) => p.id === moon.parentPlanetId);
     return [
-      SETTING, '',
+      setting, '',
       `[NOW] They just flew to ${moon.name}, a moon of ${parent?.name ?? 'a planet'}. It floats in front of them with ${parent?.name ?? 'its planet'} looming nearby.`,
+      ...(virtual && !rhythm && moon.parentPlanetId==='jupiter' && ['io','europa','ganymede','callisto'].includes(focusId)
+        ? ['Select a point on the globe to mark it. The land icon opens the marked spot or a preset view if none is marked. Offer “find a spot with Jupiter on the horizon” to mark a location. Wait for an explicit request.']
+        : []),
+      ...(focusId === 'io' && !rhythm ? ['The stretch icon opens Io’s tides. Use the volcano icon there to see Juno readings. The orbit icon opens the three-moon resonance.'] : []),
+      ...(focusId === 'ganymede' ? [ganymedeMapNote] : []),
+      ...(focusId === 'titan' ? [
+        titanIR ? 'Cassini infrared selected. The warm-tinted 938 nm image reveals the surface beneath the haze. Offer “bring the haze back”.'
+          : 'Illustrated visible haze hides the ground. Offer “show me Titan in infrared” to see the Cassini surface mosaic.',
+        'Offer “show me Cassini radar” to find Titan’s seas or “show me Cassini’s glint” to see reflected sunlight. Offer “inspect Dragonfly” to open a floating rotorcraft model. Select it again to return.',
+        'The lens and sunlight icons switch wavelengths without moving the viewer. Scaling the model does not change the spectrum.'
+      ] : []),
       `Diameter: ${moon.diameter.toLocaleString()} km. Gravity: ${moon.gravity} m/s². Mean temperature: ${moon.meanTemperature}°C.`,
       `It circles ${parent?.name ?? 'its planet'} every ${moon.orbitalPeriod} Earth days. ${moon.notableFeature}.`,
       moon.summary, '', '[FACTS — not displayed]',
@@ -73,12 +151,14 @@ export function arSceneContext(focusId: string | null): string {
     ].join('\n');
   }
   const planet = planets.find((p) => p.id === focusId);
-  if (!planet) return SETTING;
-  const planetMoons = getMoonsByPlanet(planet.id);
+  if (!planet) return setting;
+  const planetMoons = getMoonsByPlanet(planet.id).filter(m=>!rhythm||resonant(m.id));
   return [
-    SETTING, '',
+    setting, '',
     `[NOW] They just flew to ${planet.name} and it floats in front of them.`,
     `It is a ${categoryLabels[planet.category]}, #${planet.orderFromSun} from the Sun.`,
+    ...(planet.id === 'mars' ? ['Offer “show me Valles Marineris” to measure elevations on a tabletop map of Melas Chasma.'] : []),
+    ...(planet.id === 'earth' ? [earthNightMap.coverage!, 'Offer “Show me Earth at night” or “Show me the day side” to turn the floating model.'] : []),
     `Diameter: ${planet.diameter.toLocaleString()} km. Gravity: ${planet.gravity} m/s². Mean temperature: ${planet.meanTemperature}°C.`,
     `Day length: ${Math.abs(planet.rotationPeriod)} hours. Year length: ${planet.orbitalPeriod} Earth days.`,
     planetMoons.length

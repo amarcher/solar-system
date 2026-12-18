@@ -12,6 +12,8 @@
   bottom: max(24px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: min(92vw, 520px);
+  max-height: calc(100dvh - 52px);
+  overflow: auto;
   box-sizing: border-box;
   padding: 20px 24px 24px;
   border: 1px solid rgb(255 255 255 / 0.16);
@@ -83,6 +85,12 @@
   outline-offset: 3px;
 }
 
+.ar-page__modes { display:flex; justify-content:center; flex-wrap:wrap; gap:12px; margin-bottom:16px }
+.ar-page__guide { font-size:.88rem; color:#c3cee2; line-height:1.45; }
+.ar-page__guide a { color:#ffcf86; }
+.ar-page__guide summary { cursor:pointer; padding:8px }
+.ar-page__guide p { margin-top:8px; }
+
 .ar-page__log {
   margin: 0;
   font-size: 0.8rem;
@@ -90,4 +98,11 @@
   text-align: left;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.ar-page__route {
+  display: inline-flex;
+  align-items: center;
+  margin: 8px auto 16px;
+  text-decoration: none;
 }
