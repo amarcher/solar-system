@@ -1,3 +1,5 @@
+import { lunarArt } from './lunarGuide';
+import { TychoCredit } from './TychoCredit';
 import { stretchLapRequest } from './portraitGuide';
 import { MelasMap } from './MelasMap';
 import { melasPair, reliefBrief, type Relief } from '../../ar/melasModel';
@@ -1881,7 +1883,7 @@ function Flight({ host, saved }: FlightProps) {
       if (
         (matchMedia('(hover:hover)').matches && document.querySelector('.pilot-panel button:hover')) ||
         document.querySelector(
-          '.pilot-panel:has(:focus-visible, .pilot-hint), .tycho-eclipse:is(:hover,:focus-visible), .tycho-eclipse :focus-visible',
+          '.pilot-panel:has(:focus-visible, .pilot-hint), .tycho-eclipse:is(:hover,:focus-visible), .tycho-eclipse :focus-visible, .tycho-reading',
         )
       )
         timeout = window.setTimeout(fade, 600);
@@ -2427,6 +2429,11 @@ function Flight({ host, saved }: FlightProps) {
                 {profile && <summary className="pilot-sources">Model &amp; sources</summary>}
                 {place.level === 'sky' && rockyWorld(world) && (
                   <small className="pilot-note"><RockyCredit id={world} /></small>
+                )}
+                {place.level === 'surface' && world === 'moon' && selected.id === world && (
+                  <small className="pilot-note">
+                    {tycho ? <TychoCredit photo={!dated && !entry.aim.sunrise} /> : lunarArt}
+                  </small>
                 )}
                 {place.ioOrigin && <small className="pilot-note">
                   Started at {place.ioOrigin.name} · {place.ioOrigin.code}. Juno measured infrared emission here.

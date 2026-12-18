@@ -1,3 +1,4 @@
+import { eclipseSite, lunarArt, tychoRelief } from './lunarGuide';
 import { portraitHint } from './portraitGuide';
 import { rockyWorld, rocks, terrainSource } from './rockyWorld';
 import { cloudWorld, weather } from './cloudWorld';
@@ -87,12 +88,11 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       (paused ? 'Paused. ' : 'Playing. ') + pilot.alignmentClock.paceBrief() + ' ' + pullBrief;
   if (aim.dated || aim.sunrise)
     return (
-      '[Lunar surface] Tycho crater. ' +
+      '[Lunar surface] Tycho crater. ' + tychoRelief + ' Lighting is simulated. ' +
       (aim.eclipse
         ? (skyDate ?? '14 March 2025') + ' lunar eclipse replay. Earth crosses the Sun. The atmospheric glow is illustrative. City lights, when visible, use enhanced NASA Black Marble 2016 imagery. ' +
-          (aim.eclipse === 'telephoto'
-            ? 'Peak slope, telephoto.'
-            : 'Crater floor, ' + aim.eclipse + ' lens.') +
+          eclipseSite(aim.eclipse) + ', ' + aim.eclipse + ' lens. ' +
+          'Telephoto moves to the peak slope to frame the ridge. Other lenses use the floor. ' +
           (eclipseStatus ? ' ' + eclipseStatus + '.' : '') +
           (skyDate ? ' Same clock as the Earth view. Offer “back to Earth” to watch the Moon from the original site.'
             : ' The visitor can tap the link icon beside the lenses to share a paused view of this moment.')
@@ -179,7 +179,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene +=
       ' — ' +
       (aim.cruise?.moving ? 'flying over' : 'looking out over') +
-      (place.feature === 'tycho' ? ' Tycho crater.' : ' illustrative lunar terrain.') +
+      (place.feature === 'tycho' ? ' Tycho crater. ' + tychoRelief + ' Peak photographs retain their original shadows.' : ' illustrative lunar terrain. ' + lunarArt) +
       ' Earth is enlarged. Offer “start flying” or “hover”.';
   if (pilot.horizon && place.level === 'surface') {
     const parent = galilean(name) ? 'Jupiter' : 'Earth';
