@@ -31,7 +31,7 @@ export function useSkyApproach(
   // The Moon starts as a finder-sized disc. Keep distant planets
   // separated from it without expanding the local satellite orbit.
   const spacing = lunar ? 8 : 1;
-  const far = planet ? Math.min(base * 7.5, Math.max(base * 3.5, planet.visualRadius * 85)) : gap;
+  const far = planet ? Math.min(base * 7.5, Math.max(base * 3.5, planet.visualRadius * 85)) : lunar ? gap : base * 5;
   const departure = useRef(1);
   const route = useRef({
     phase: 'idle' as 'idle' | 'in' | 'out' | 'done',
@@ -124,6 +124,11 @@ export function useSkyApproach(
             ? referencePole(planet.id)
             : new Vector3(0, 1, 0);
         s.direction.copy(planetChartDirection(pole, light, portrait));
+      } else if (!lunar) {
+        // Approach the sunlit side from above the Jovian orbital plane.
+        // Even at conjunction the path clears Jupiter and the other moons.
+        const pole = referencePole('jupiter');
+        s.direction.copy(light).projectOnPlane(pole).normalize().add(pole).normalize();
       } else if ('aspect' in camera) {
         void c.zoomTo(Math.min(0.72, 0.95 * camera.aspect), false);
       }

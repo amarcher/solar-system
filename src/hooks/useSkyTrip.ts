@@ -1,3 +1,4 @@
+import { isSatellite } from '../astronomy/telescope';
 import type { SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -9,7 +10,7 @@ export type SkyTrip = React.RefObject<{ id: string; started?: boolean; retreat?:
 
 function journey(target: NavigationState | null) {
   if (target?.level === 'planet') return { id: target.planetId };
-  if (target?.level === 'moon' && target.moonId === 'moon') return { id: target.moonId };
+  if (target?.level === 'moon' && (target.moonId === 'moon' || isSatellite(target.moonId))) return { id: target.moonId };
   return null;
 }
 

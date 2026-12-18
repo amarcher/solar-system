@@ -94,9 +94,13 @@ export function CameraRig({ locate, meeting, skyTrip, onWide, nav, planets, orre
   const { size, camera } = useThree();
   const home = systemFraming(mode === 'orrery', size.width / size.height, camera instanceof PerspectiveCamera ? camera.fov : 50);
   const focus = !orreryMissionId && nav.level==='planet' ? planets.find(p=>p.id===nav.planetId) : undefined;
-  const lunar = skyTrip && nav.level === 'moon' && nav.moonId === 'moon' ? getMoonById('moon') : undefined;
-  const destination = focus ?? lunar;
+  const skyMoon = skyTrip && nav.level === 'moon' ? getMoonById(nav.moonId) : undefined;
+  const destination = focus ?? skyMoon;
   const base = focus ? Math.max(focus.visualRadius*5+2,planetChartDistance(focus,size.width,size.height,mode)) : 1;
+  const arrivalRange = skyMoon
+    ? moonFocusDistance(moonVisualRadius(skyMoon.diameter, skyMoon.id, mode),
+        camera instanceof PerspectiveCamera ? camera.fov : 50, size.width, size.height)
+    : base;
   const lastBase = useRef(base);
   const initialShot = useRef(new URLSearchParams(location.search).get('shot') === 'solar-orbit' && location.pathname === '/planets/'+focus?.id);
   const pairedShot = useRef<{ pair: Pair; previous: Vector3 } | null>(null);
@@ -104,7 +108,7 @@ export function CameraRig({ locate, meeting, skyTrip, onWide, nav, planets, orre
   const framedView = useRef<{ navKey: string; mode: string } | null>(null);
   const reducedMotion = useReducedMotion();
   // With reduced motion, camera transitions snap instead of flying.
-  const approach = useSkyApproach(skyTrip, destination, controlsRef, reducedMotion, base, size.width < size.height);
+  const approach = useSkyApproach(skyTrip, destination, controlsRef, reducedMotion, arrivalRange, size.width < size.height);
   const flightSmoothTime = reducedMotion ? 0.05 : 1.0;
 
   const trackingPlanetId = useRef<string | null>(null);
@@ -256,10 +260,10 @@ export function CameraRig({ locate, meeting, skyTrip, onWide, nav, planets, orre
     if (!controls) return;
     if (focus?.id !== 'jupiter') pairedShot.current = null;
     if (destination) {
-      const center = lunar ? getMoonPosition(lunar.id) : getPlanetPosition(destination.id);
+      const center = skyMoon ? getMoonPosition(skyMoon.id) : getPlanetPosition(destination.id);
       if (center && approach.advance(center,delta)) {
         // Keep the pullback guide dormant while the range is scripted.
-        flyInDone.current = !!lunar || controls.distance <= base * 1.001;
+        flyInDone.current = !!skyMoon || controls.distance <= base * 1.001;
         settled.current = true;
         initialShot.current = false;
         return;

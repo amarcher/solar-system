@@ -27,12 +27,35 @@ try {
       new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort(),
     );
     await page.addInitScript(() => {
+      // Keep the last composited frame available to the pixel comparisons.
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, options) {
+        return getContext.call(this, type,
+          type === 'webgl2' ? { ...options, preserveDrawingBuffer: true } : options);
+      };
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
         if (detail.isScene)
           detail.onBeforeRender = (_r, _s, camera) => {
             if (camera.isPerspectiveCamera) {
               window.lens = camera.zoom;
+              const earth = window.approach && detail.getObjectByName('earth-departure');
+              if (earth) {
+                let globe;
+                detail.traverse(obj => {
+                  if (obj.userData.satelliteId === window.approach)
+                    globe = obj.children.find(child => child.isGroup)?.children.find(child => child.isMesh);
+                });
+                if (globe) {
+                  const center = globe.getWorldPosition(camera.position.clone());
+                  const range = center.distanceTo(camera.position);
+                  center.project(camera);
+                  window.framesSeen.push({
+                    range, error: Math.hypot(center.x, center.y),
+                    departure: earth.visible ? earth.material.uniforms.progress.value : 1,
+                  });
+                }
+              }
               window.skyScene = detail;
               window.skyCamera = camera;
             }
@@ -181,7 +204,7 @@ try {
         const [x, y] = await point(name.toLowerCase());
         console.log({ name, x, y });
         if (touch) await page.touchscreen.tap(x, y);
-        else await page.mouse.click(x, y);
+        else await page.mouse.click(x, y, { delay: 85 });
         await rocket(name).waitFor();
         assert.equal(new URL(page.url()).pathname, '/');
         await page.waitForTimeout(450);
@@ -194,13 +217,28 @@ try {
       await rocket('Callisto').waitFor();
       await page.waitForTimeout(450);
       await center('Callisto');
+      await page.evaluate(() => {
+        window.framesSeen = [];
+        window.approach = 'callisto';
+      });
       await press(rocket('Callisto'));
       await page.waitForURL('**/planets/jupiter/moons/callisto');
       await page.waitForFunction(() => window.lens === 1);
-      await page.waitForTimeout(1600);
+      await page.waitForFunction(() => window.framesSeen.some(f => f.departure < 1) &&
+        window.framesSeen.at(-1)?.range < window.framesSeen[0].range * 0.21);
+      await page.waitForTimeout(450);
+      const frames = await page.evaluate(() => window.framesSeen);
+      const worst = Math.max(...frames.map(f => f.error));
+      console.log({ start: frames[0], end: frames.at(-1), worst, count: frames.length });
+      assert.ok(worst < 0.01, 'moon left the center of the view');
+      assert.ok(frames.some(f => f.departure > 0.25 && f.departure < 0.75));
+      assert.ok(frames.at(-1).range < frames[0].range * 0.21);
       await page.screenshot({ path: '/tmp/sky-moon-away-' + touch + '.jpg', quality: 95 });
       if (touch) await page.goBack();
-      else await press(button('Go back'));
+      else {
+        await page.mouse.move(215, 230); // Reveal controls after the flight.
+        await press(button('Go back'));
+      }
       await rocket('Callisto').waitFor();
       await page.waitForTimeout(850);
       assert.ok(Math.abs((await page.evaluate(() => window.lens)) - zoom) < 1);

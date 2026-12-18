@@ -1190,7 +1190,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         } : undefined}
         skyTarget={skyTarget}
         skyLook={skyLook}
-        skyTrip={(nav.level === 'planet' && skyTarget === nav.planetId) || (nav.level === 'moon' && nav.moonId === 'moon' && skyTarget === 'moon') ? trip : undefined}
+        skyTrip={(nav.level === 'planet' && skyTarget === nav.planetId) || (nav.level === 'moon' && nav.moonId === skyTarget) ? trip : undefined}
         orreryMission={orreryMissionActive ? getMissionById('artemis-2') : undefined}
         cinematicShot={tour.phase === 'idle' ? null : tourShot}
         rubin={showRubin ? { asteroids: rubinAsteroids, selectedId: rubinSelectedId, view: rubinView, onSelect: selectRubinFromScene } : null}

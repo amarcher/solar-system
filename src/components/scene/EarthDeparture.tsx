@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Vector3, type Mesh, type Texture } from 'three';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { getHorizontalPosition } from '../../astronomy/AstronomyService';
+import { skyDirection } from '../../astronomy/telescope';
 import { departureBasis, departureView } from '../../sceneLayout/departure';
 import { earthNightMap } from '../../data/textureManifest';
 import { usePlanetTexture, useTexturePath } from '../../utils/textures';
@@ -125,7 +126,7 @@ export function EarthDeparture({ id, progress }: { id: string; progress: RefObje
       state.observer = observer;
       state.time = timeRef.current;
       const date = new Date(state.time);
-      const target = getHorizontalPosition(id, date, observer);
+      const target = skyDirection(id, date, observer);
       const basis = departureBasis(observer, target, getHorizontalPosition('sun', date, observer));
       state.altitude = basis.altitude;
       u.up.value.copy(basis.up);
