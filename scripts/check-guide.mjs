@@ -956,6 +956,39 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.FEATURED_VOICE) {
+    await p.goto('/');
+    await p.getByRole('button', { name: 'Explore scenes', exact: true }).click();
+    const titles = await p.locator('.scene-picker__shot').evaluateAll(links =>
+      Object.fromEntries(links.map(link => [link.dataset.sceneId, link.dataset.sceneTitle])));
+    await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).click();
+    await p.waitForFunction(() => window.session);
+    for (const [id, context] of [
+      ['titan', 'organic dunes'],
+      ['kraken', 'Kraken Mare, Titan'],
+      ['tide-lineup', '[Tidal comparison]'],
+      ['resonance', 'Ganymede (violet)'],
+    ]) {
+      await say(titles[id]);
+      await wait(context);
+      await p.waitForURL(url => url.searchParams.get('scene') === id);
+      const duplicate = await p.evaluate(() => session.clientTools.navigate_to_planet({ name: 'Mars' }));
+      assert.match(duplicate, /already handled/);
+      console.log(titles[id], 'opened', id);
+    }
+    await p.waitForFunction(() => scenes.some(scene => scene.getObjectByName('resonance-plane-io')));
+    const orbit = p.url();
+    for (const phrase of ['Are the moons in resonance?', 'Don’t fly over Kraken Mare']) {
+      await say(phrase);
+      const late = await p.evaluate(() => session.clientTools.navigate_to_moon({ name: 'Titan' }));
+      assert.match(late, /No change made/);
+      assert.equal(p.url(), orbit);
+    }
+    assert.deepEqual(errors, []);
+    await browser.close();
+    process.exit(0);
+  }
   await p.goto(process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
   await p.locator('.pilot').waitFor({ state: 'attached' });
   await p.keyboard.press('v');
