@@ -1,6 +1,6 @@
 import { melasSite } from './melas';
 import { RockyCredit } from '../../components/detail/RockyCredit';
-import { planetFlight, rockyWorld } from './rockyWorld';
+import { planetFlight, rockyWorld, type FlightPlanet } from './rockyWorld';
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
 import { source as grainSource } from '../curiosity/mars';
 import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
@@ -45,7 +45,7 @@ import { passageStops, passageName } from './flightControls';
 import { PassageStrip } from './PassageStrip';
 import { FlightPanel } from './FlightPanel';
 import { shoreline, coastContext } from './coastalGuide';
-import { guideRequest, nearbyRequest } from '../../voice/guideRequests';
+import { guideRequest, namedFlight, nearbyRequest } from '../../voice/guideRequests';
 import { oneLapRequest, isNamedStop, openingStop, stopScene, isIoExtreme, ResonanceClock, type AlignmentRequest } from './alignment';
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { commandShortcut, runFlightAction } from './flightAction';
@@ -113,6 +113,17 @@ type SpeechCtor = new () => Speech;
 const browser = window as Window & { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
 const Recognizer = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
 type MapOrigin = { view: MapView; paused: boolean; seconds: number };
+function planetArrival(planet: FlightPlanet, reduced: boolean): { place: Place; aim: Aim } {
+  const place: Place = { planet, level: 'sky' };
+  if (planet === 'mars') {
+    const cruise = { ...launch(planet), height: .0005, clearance: .0005, moving: !reduced, tilt: 1 };
+    return {
+      place: { ...place, melas: true, site: melasSite() },
+      aim: { ...neutral(), cruise, yaw: -1.73, pitch: .045, zoom: .6 },
+    };
+  }
+  return { place, aim: reduced ? neutral() : { ...neutral(), cruise: launch(planet) } };
+}
 type Entry = { fromMap?: MapOrigin; fromSite?: boolean; place: Place; aim: Aim; step: number };
 // A staged Explore alignment, independent of the dated Orrery.
 const ringPlane = new URLSearchParams(location.search).get('shot') === 'ring-plane';
@@ -286,15 +297,7 @@ function Flight({ host, saved }: FlightProps) {
       case 'orbit': {
         const orbit = orbitAt(location.pathname)!;
         if (!orbit.moon && planetFlight(orbit.planet) && new URLSearchParams(location.search).get(rockyWorld(orbit.planet) ? 'terrain' : 'clouds') === '1') {
-          if (orbit.planet === 'mars') {
-            const cruise = { ...launch('mars'), height: .0005, clearance: .0005, moving: !reduced, tilt: 1 };
-            return {
-              step: 0, place: { ...orbit, level: 'sky', melas: true, site: melasSite() },
-              aim: { ...neutral(), cruise, yaw: -1.73, pitch: .045, zoom: .6 },
-            };
-          }
-          return { step: 0, place: { ...orbit, level: 'sky' },
-            aim: reduced ? neutral() : { ...neutral(), cruise: launch(orbit.planet) } };
+          return { step: 0, ...planetArrival(orbit.planet, reduced) };
         }
         return {step:0, place: saved ? {...orbit,level:'surface'} : orbit,aim:saved?.aim ?? neutral()};
       }
@@ -1466,7 +1469,25 @@ function Flight({ host, saved }: FlightProps) {
       return titanMeter.answer(question, !!entry.aim.mare);
     }
   }
+  function startPlanetFlight(planet: FlightPlanet) {
+    if (place.level === 'sky' && place.planet === planet) {
+      if (!entry.aim.cruise?.moving) {
+        send('fly');
+        return 'Resuming flight from this site. Wait for the flight update.';
+      }
+      return 'Already flying here. Keep the current viewpoint.';
+    }
+    const arrival = planetArrival(planet, reducedMotion);
+    move(arrival.place, arrival.aim);
+    close();
+    return 'Opening the illustrated flight at ' + planet + '. Wait for the new viewpoint before describing motion.';
+  }
   function command(text: string) {
+    const planet = namedFlight(text);
+    if (planet && !dated && !shared) {
+      startPlanetFlight(planet);
+      return;
+    }
     const suggestion = suggestions.reply(text, {platform:'screen',world,current:isExpedition(destination)?destination:undefined});
     if (suggestion && 'message' in suggestion) {
       const preview = suggestion.preview === 'polar' ? 'radar' : suggestion.preview;
@@ -1995,6 +2016,7 @@ function Flight({ host, saved }: FlightProps) {
     siteView,
     canReturnToSite: entry.fromSite,
     planetFootprint,
+    startPlanetFlight: dated || shared ? undefined : startPlanetFlight,
     reportHorizon: watchSky ? (band: string) => setReading({ place, band }) : undefined,
     landingTarget: place.level === 'orbit' &&
       (place.moon ? landingTarget.site : planetFlight(place.planet) && !place.feature)

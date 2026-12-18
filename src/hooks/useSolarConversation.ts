@@ -3,7 +3,7 @@ import { earthNightMap } from '../data/textureManifest';
 import { ioReadingAnswer } from '../features/pilot/ioHeat';
 import { newsQuery, newsTopic } from '../voice/newsTopic';
 import { subscribeSpectrum, titanViewBrief } from '../utils/titanSpectrum';
-import {terrainRequest,cloudRequest,nearbyRequest,earthRequest,titanRequest,keepView,guideRequest,guideBrief,createTurnGuard} from '../voice/guideRequests';
+import {namedFlight,terrainRequest,cloudRequest,nearbyRequest,earthRequest,titanRequest,keepView,guideRequest,guideBrief,createTurnGuard} from '../voice/guideRequests';
 import { asksAboutLunarPhases } from '../voice/lunarQuestion';
 import type { MoonFrame } from '../features/moonLab/scene';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -636,6 +636,13 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
             if (sky) {
               turn.begin('sky-action');
               convRef.current?.sendContextualUpdate(sky);
+              return;
+            }
+            const destination = m.message && !lunarRef.current.active && state.startPlanetFlight
+              ? namedFlight(m.message) : undefined;
+            if (destination && state.startPlanetFlight) {
+              turn.begin('planet-flight');
+              convRef.current?.sendContextualUpdate(state.startPlanetFlight(destination));
               return;
             }
             const suggest = suggestions.reply(m.message ?? '', state.canExplore && !state.atlas &&

@@ -132,6 +132,9 @@ export function VisitRig({
   const sightline = useRef<SightlineMesh>(null);
   const beacon = useRef<Mesh>(null);
   const returnPin = useRef<Mesh>(null);
+  // A default landing is picked on the daylight side only once. Preserve
+  // the flight basis with each history entry so Back follows planetary spin.
+  const landingFrames = useRef(new WeakMap<import('../pilot/model').Place, { site: Vector3; heading: Vector3 }>());
   const departureFrame = useRef<number[] | undefined>(undefined);
   const sun = useRef<Group>(null);
   const dawnDisc = useRef<Mesh>(null);
@@ -502,7 +505,12 @@ export function VisitRig({
     // Express the initial site and its compass bearing once in body coordinates.
     // Thereafter only the mesh rotation moves this observer, including on pause.
     const { site, heading, local, eye, focus } = scratch;
-    if (stage.point) {
+    const planetView = visit.view === 'sky' && !stage.point ? visit.pilot?.place : undefined;
+    const remembered = planetView && landingFrames.current.get(planetView);
+    if (remembered) {
+      site.copy(remembered.site);
+      heading.copy(remembered.heading);
+    } else if (stage.point) {
       site.fromArray(stage.point);
       heading.set(0, 1, 0).cross(site).normalize();
       if (!heading.lengthSq()) heading.set(1, 0, 0);
@@ -520,6 +528,9 @@ export function VisitRig({
       heading.copy(axis);
       if (rock) heading.applyAxisAngle(radial.copy(site).applyQuaternion(rotationRef.current), 1.23);
       heading.applyQuaternion(local);
+    }
+    if (planetView && !remembered) {
+      landingFrames.current.set(planetView, { site: site.clone(), heading: heading.clone() });
     }
     eye.copy(center).addScaledVector(normal, radius).addScaledVector(axis, offset);
     if (crater.current) crater.current.visible = false;

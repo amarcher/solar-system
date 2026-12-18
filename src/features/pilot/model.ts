@@ -86,6 +86,7 @@ export type Pilot = {
   seaClock?: { value: number };
   canReturnToSite?: boolean;
   planetFootprint?: number[];
+  startPlanetFlight?: (world: import('./rockyWorld').FlightPlanet) => string;
   siteView?: (action: 'orbit' | 'return-site') => string;
   landingPreview?: number[];
   markHorizon?: () => string;

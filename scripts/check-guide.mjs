@@ -48,6 +48,92 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
+  if (process.env.NAMED_FLIGHT) {
+    const say = message => p.evaluate(message => session.onMessage({source:'user', message}), message);
+    const wait = phrase => p.waitForFunction(phrase => updates.at(-1)?.includes(phrase), phrase);
+    const visible = name => p.waitForFunction(name => window.scenes.some(scene => {
+      const layer = scene.getObjectByName(name);
+      return layer?.visible && (layer.children.length || layer.material?.uniforms?.opacity?.value > .9);
+    }), name);
+    for (const [origin, ask, id, mode] of [
+      ['/', 'Fly through Valles Marineris', 'mars', 'terrain'],
+      ['/planets/venus', 'Please take me through Neptune’s clouds', 'neptune', 'clouds'],
+    ]) {
+      await p.goto(origin);
+      await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+      await p.waitForFunction(()=>window.session);
+      if (id==='neptune') {
+        await say('Switch to Orrery');
+        await p.evaluate(()=>session.clientTools.switch_view_mode({mode:'orrery'}));
+        await p.waitForTimeout(1500);
+        await p.getByRole('button',{name:'Time controls',exact:true}).waitFor();
+      }
+      const start = p.url();
+      const depth = await p.evaluate(()=>history.length);
+      await say('What would it be like to fly over Mars?');
+      const held = await p.evaluate(()=>session.clientTools.navigate_to_planet({name:'Mars'}));
+      assert.match(held,/No change/);
+      assert.equal(p.url(),start);
+      await say(ask);
+      const duplicate = await p.evaluate(()=>session.clientTools.navigate_to_planet({name:'Mars'}));
+      assert.match(duplicate,/already handled/);
+      await p.waitForURL(url=>url.pathname==='/planets/'+id && url.searchParams.get(mode)==='1');
+      await wait(id==='mars'?'Melas Chasma':'Flying in an illustrated atmosphere');
+      await visible((id==='mars'?'surface-tiles-':'weather-')+id);
+      await p.waitForTimeout(1500);
+      assert.equal(await p.evaluate(()=>history.length), depth+1);
+      await p.screenshot({path:'/tmp/named-'+id+'.jpg'});
+      console.log('Opened',ask,p.url());
+      if (id==='neptune') {
+        const normal = () => p.evaluate(() => {
+          for (const scene of window.scenes) {
+            const deck = scene.getObjectByName('weather-neptune');
+            if (deck?.visible) return deck.material.uniforms.eye.value.clone().normalize().toArray();
+          }
+        });
+        await say('Hover');
+        await wait('Hovering in an illustrated atmosphere');
+        await p.waitForTimeout(500);
+        const before = await normal();
+        await say('Take me to Melas Chasma');
+        await wait('Melas Chasma');
+        await visible('surface-tiles-mars');
+        await p.waitForTimeout(1800);
+        await say('Go back');
+        await p.evaluate(()=>session.clientTools.go_back({}));
+        await wait('Hovering in an illustrated atmosphere');
+        await visible('weather-neptune');
+        await p.waitForTimeout(2100);
+        const after = await normal();
+        const drift = Math.hypot(...after.map((x,i)=>x-before[i]));
+        console.log('Neptune hover drift',drift);
+        assert.ok(drift < 1e-5);
+      }
+      if (id==='mars') {
+        await say('Hover');
+        await wait('Hovering above Mars');
+        await say('Fly into the clouds of Jupiter');
+        await wait('sky at jupiter');
+        await visible('weather-jupiter');
+        await p.waitForTimeout(2000);
+        await p.screenshot({path:'/tmp/named-jupiter.jpg'});
+        await say('Go back');
+        await p.evaluate(()=>session.clientTools.go_back({}));
+        await wait('Hovering above Mars');
+        await visible('surface-tiles-mars');
+        console.log('Restored hover on Mars');
+      }
+      await say('Go back');
+      await p.evaluate(()=>session.clientTools.go_back({}));
+      await p.waitForURL(start);
+      await p.locator('.pilot').waitFor({state:'detached'});
+      if (id==='neptune') await p.getByRole('button',{name:'Time controls',exact:true}).waitFor();
+      console.log('Back to',start);
+    }
+    assert.deepEqual(errors,[]);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.CLOUD_FLIGHT || process.env.ROCK_FLIGHT) {
     const rocky=!!process.env.ROCK_FLIGHT;
     await p.goto(rocky?'/planets/mars':'/planets/neptune');

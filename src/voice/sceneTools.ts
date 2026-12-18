@@ -20,6 +20,7 @@ import { aphelionAu, COMPOSITION_NOTES, getRubinAsteroidById, RUBIN_KIND_LABELS,
 export interface SceneVoiceState {
   expedition?: string;
   flightWorld?: string;
+  startPlanetFlight?: (world: import('../features/pilot/rockyWorld').FlightPlanet) => string;
   choosePreview?: (message: string) => string | undefined;
   pointOrbit?: PointOrbit;
   skyAction?: (message: string) => string | undefined;
@@ -191,6 +192,7 @@ export function createSceneTools(read: () => SceneVoiceState, handlers: () => Sc
 export function buildSceneContext(state: SceneVoiceState): string {
   if (state.quasiMoon) return `[CURRENT SCENE FEATURES] Kamoʻoalewa is highlighted in the ordinary Orrery alongside the Sun and all the planets, with a gold solar orbit and an enlarged marker. All bodies share a dated replay that starts 8 Nov 2026 and keeps moving forward until paused. The asteroid uses saved daily JPL states through 8 Nov 2027, then a continuous two-body orbit approximation; the planets use the Orrery ephemeris. Distances are compressed and body sizes exaggerated. ${state.nav.level === 'system' ? `Camera: ${state.quasiMoon === 'earth' ? 'following the companion, still in the solar system' : 'whole solar system'}. The compact replay card has Solar system, Follow companion, pause, date picker and close controls.` : 'The visitor is exploring another body with the normal navigation. The companion remains in the scene; return to the solar-system overview to see its replay card.'} There is no isolated Earth-centered rotating-frame diagram. It is a solar-orbiting asteroid, not an Earth-captured moon or a visible second Moon. Mean diameter estimated at 18 ± 2 metres; discovered 27 Apr 2016. The replay drives the shared date; voice set_time/set_time_speed do not control it. show_earth_companion can open or reframe the illustration, but pause and date remain manual controls. Canonical link: /companions/kamo-oalewa. Normal planet navigation remains available.`;
   const lines = ['[CURRENT SCENE FEATURES]', `View: ${state.mode === 'artistic' ? 'Explore' : state.mode === 'orrery' ? 'Orrery' : 'Sky'}. Display preference: ${state.quality}.`];
+  if (state.startPlanetFlight) lines.push('On a direct visitor request the app can fly over Mercury, Venus or Mars, or through the clouds of Jupiter, Saturn, Uranus or Neptune. Offer “Fly through Valles Marineris” or “Fly through Neptune’s clouds”. Wait for the flight context. These are illustrated views.');
   if (state.pointOrbit) lines.push(orbitHint);
   if (state.pointOrbit && state.nav.level==='planet' && ['saturn','uranus'].includes(state.nav.planetId)) lines.push(ringHint);
   lines.push('Earth’s Kamoʻoalewa companion illustration is available through show_earth_companion (default Follow companion framing) and at /companions/kamo-oalewa. It is separate from the 2025 PN7 quasi-moon find.');

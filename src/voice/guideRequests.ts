@@ -1,4 +1,4 @@
-import { rockyWorld } from '../features/pilot/rockyWorld';
+import { rockyWorld, type FlightPlanet } from '../features/pilot/rockyWorld';
 import { cloudWorld } from '../features/pilot/cloudWorld';
 import { mutualPullRequest } from '../features/pilot/pullGuide';
 import { isSkyTurn, type SkyTurn } from '../features/pilot/galileanSky';
@@ -50,6 +50,19 @@ export function skyRequest(message: string) {
   if (/^show (?:me |us )?(?:tonight's (?:sky|highlight)|the (?:night )?sky tonight|what(?:'s| is) up tonight)$/.test(command)) return { kind: 'tonight' } as const;
   const match = /^(find|locate|point(?: (?:me|us|the camera))? (?:at|to|towards?)|look at|show(?: me| us)?) (?:the )?(sun|moon|io|europa|ganymede|callisto|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|ceres)(?: (?:in (?:my|the|our) (?:night )?sky|right now|overhead))?$/.exec(command);
   if (match) return { kind: 'find', id: match[2] } as const;
+}
+
+// Names are required for a jump between worlds. Unqualified commands
+// like “fly through the clouds” still belong to the focused world.
+export function namedFlight(message: string): FlightPlanet | undefined {
+  const command = globeCommand(message);
+  if (/^(?:fly|take|bring) (?:(?:me|us) )?(?:through|into|over|to) (?:valles marineris|melas chasma)(?: on mars)?$/.test(command))
+    return 'mars';
+  const ground = /^(?:fly|take|bring) (?:(?:me|us) )?over (?:the (?:terrain|surface) of )?(mercury|venus|mars)(?:'s (?:terrain|surface))?$/.exec(command);
+  if (rockyWorld(ground?.[1])) return ground[1];
+  const clouds = /^(?:fly|take|bring) (?:(?:me|us) )?(?:through|over|into) (?:the )?(?:(jupiter|saturn|uranus|neptune)'s (?:clouds|cloud tops)|(?:clouds|cloud tops) (?:of|on) (jupiter|saturn|uranus|neptune))$/.exec(command);
+  const giant = clouds?.[1] ?? clouds?.[2];
+  if (cloudWorld(giant)) return giant;
 }
 
 export function terrainRequest(message: string, world?: string, atDock = true) {
@@ -258,7 +271,7 @@ export function keepView(message: string) {
 // One transcript can also cause the remote agent to call an older navigation
 // tool. A late fallback must not pull the visitor out of the requested scene.
 export function createTurnGuard() {
-  type Request = 'sky-action' | 'nearby' | GuideRequest | EarthRequest | TitanRequest | 'controls' | 'atlas' | 'stay';
+  type Request = 'planet-flight' | 'sky-action' | 'nearby' | GuideRequest | EarthRequest | TitanRequest | 'controls' | 'atlas' | 'stay';
   let intercepted: Request | undefined;
   return {
     begin(request?: Request) {
@@ -267,7 +280,7 @@ export function createTurnGuard() {
     holding() { return intercepted === 'stay'; },
     duplicate(name: string) {
       if (!intercepted) return false;
-      if (intercepted === 'sky-action') return true;
+      if (intercepted === 'planet-flight' || intercepted === 'sky-action') return true;
       if (intercepted === 'earth-site' || intercepted === 'earth-night' || intercepted === 'earth-day') return true;
       if (intercepted === 'titan-infrared' || intercepted === 'titan-haze') return true;
       if (intercepted === 'nearby' || intercepted === 'discover') return true;

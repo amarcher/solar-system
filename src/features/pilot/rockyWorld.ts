@@ -1,5 +1,5 @@
 import { loadMelas, melasMeters } from './melas';
-import { cloudWorld } from './cloudWorld';
+import { cloudWorld, type CloudWorld } from './cloudWorld';
 export const rocks = {
   mercury: {
     name: 'Mercury',
@@ -33,7 +33,8 @@ export type RockyWorld = keyof typeof rocks;
 export function rockyWorld(id?: string): id is RockyWorld {
   return !!id && Object.hasOwn(rocks, id);
 }
-export function planetFlight(id: string) {
+export type FlightPlanet = RockyWorld | CloudWorld;
+export function planetFlight(id: string): id is FlightPlanet {
   return rockyWorld(id) || cloudWorld(id);
 }
 let melas: DataView | undefined;

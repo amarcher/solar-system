@@ -704,6 +704,23 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return runFlightAction(flight.pilot, action);
     },
     scene: {
+      startPlanetFlight: !canExplore || news.reader || news.atlas || opal.brief || dragonfly.brief
+        ? undefined : expedition ? flight?.pilot.startPlanetFlight : planet => {
+          sceneChoices.current?.close();
+          gallery.current?.close();
+          // Set the destination path and flight flags in one history entry.
+          // Back must return to the actual origin, without an intermediate dock.
+          const url = new URL(navToPath({ level: 'planet', planetId: planet }), location.origin);
+          url.searchParams.set('scene', 'orbit');
+          url.searchParams.set(rockyWorld(planet) ? 'terrain' : 'clouds', '1');
+          history.pushState({ fromExplorer: true }, '', url);
+          goToPlanet(planet);
+          setFactsFor(null);
+          setToolbarOpen(false);
+          setFlight(null);
+          setExpedition('orbit');
+          return 'Opening the illustrated flight at ' + planet + '. Wait for the new viewpoint before describing motion.';
+        },
       skyAction: shadow.surface ? message => {
         if (!eclipseSideRequest(message, 'earth')) return;
         backFromFlight();
