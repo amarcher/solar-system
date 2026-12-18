@@ -1,3 +1,4 @@
+import { prepareAudioTest } from './check-stella-audio.mjs';
 import { checkNewsTool } from './check-news-tool.mjs';
 import { checkPortraitGuide } from './check-portrait-guide.mjs';
 import {checkPullTransition} from './check-pull-transition.mjs';
@@ -108,12 +109,13 @@ try {
     const guide = new URL(process.env.XR_GUIDE);
     assert.ok(['localhost', '127.0.0.1'].includes(guide.hostname));
     const p = await browser.newPage({ baseURL: guide.href, viewport: process.env.ARCHIVE ? { width: 4000, height: 2000 } : { width: 1400, height: 700 } });
-    p.setDefaultTimeout(12000);
+    p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
     const room=!!process.env.ROOM_GUIDE;
     await p.addInitScript({ content: runtime + '\n;(' + install.toString() + ')('+ !room +')' });
-    await p.addInitScript(() =>
+    const audio = process.env.XR_AUDIO ? await prepareAudioTest(p) : null;
+    if (!audio) await p.addInitScript(() =>
       Object.defineProperty(navigator, 'mediaDevices', {
         value: {
           getUserMedia: async () => ({ getTracks: () => [] }),
@@ -122,7 +124,11 @@ try {
     );
     await p.route('**/*', (route) => {
       const url = new URL(route.request().url());
-      if (url.origin !== guide.origin) return route.abort();
+      if (url.origin !== guide.origin) {
+        audio?.external.push(url.hostname);
+        return route.abort();
+      }
+      if (audio) return route.continue();
       if (url.pathname.endsWith('/@elevenlabs_client.js'))
         return route.fulfill({
           contentType: 'application/javascript',
@@ -134,7 +140,7 @@ try {
         });
       return route.continue();
     });
-    await p.routeWebSocket(/^wss:/, (ws) => ws.close());
+    if (!audio) await p.routeWebSocket(/^wss:/, (ws) => ws.close());
     // Exercise the XR library's generic-trigger fallback on the dev
     // server, in addition to the matched Quest profiles in the build.
     const fallback = [];
@@ -162,6 +168,13 @@ try {
         await p.waitForFunction((label) => panels()[label]?.visible, label);
         await p.evaluate((label) => aimAt(label), label);
       }
+      if (audio) {
+        for (const value of [null, 1, 0]) {
+          const start = await p.evaluate(v => { if (v !== null) trigger(v); return draws; }, value);
+          await p.waitForFunction(n => draws >= n + 3, start);
+        }
+        return;
+      }
       await p.waitForTimeout(160);
       await p.evaluate(() => trigger(1));
       await p.waitForTimeout(130);
@@ -169,7 +182,7 @@ try {
     };
     await p.waitForFunction(() => window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 65);
     await p.waitForTimeout(1250);
-    if (process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    if (audio || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -278,6 +291,12 @@ try {
       assert.deepEqual(swapped.angles, paired.angles);
       console.log('Short press reached Europa with Io’s tide at the same alignment');
       assert.deepEqual(guideErrors,[]);
+      await browser.close();
+      process.exit(0);
+    }
+    if (audio) {
+      await audio.verify(select);
+      assert.deepEqual(guideErrors, []);
       await browser.close();
       process.exit(0);
     }

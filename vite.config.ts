@@ -76,6 +76,10 @@ export default defineConfig(({ mode }) => ({
   // `npm run dev:headset` serves over HTTPS on the local network. A headset
   // only allows mixed reality on a secure page, so plain http://<this-mac> will
   // not do; the certificate is self-signed and the headset asks once to accept it.
+  // Both ElevenLabs audio paths import this helper by relative name.
+  resolve: {
+    alias: [{ find: /^\.\/addLibsamplerateModule\.js$/, replacement: resolve('src/voice/localResampler.ts') }],
+  },
   plugins: [react(), arPage(), xrProfiles(), newsApi(), ...(mode === 'headset' ? [basicSsl()] : [])],
   // The early XR launcher loads ArApp dynamically. Keep the main entry's
   // root mount and analytics out of the resulting shared dependencies.
