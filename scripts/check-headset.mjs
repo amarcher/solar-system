@@ -3188,12 +3188,13 @@ try {
       }
       assert.deepEqual(requests.filter(url=>/\/assets\/main-|posthog|analytics|googletag/.test(url)),[]);
       assert.deepEqual(errors,[]);
-      // Android forwards Uri.getPath() alone. No search string, session
-      // flags or app state from the sender reach the installed session.
+      // The v2 shell appends the encoded path and query as a single link.
+      // Check a tagged social URL, a legacy query snapshot and a clean path.
       for (const [path, name, back, target] of [
-        ['/view/resonance/1,0,0,1,1,13,0,0,0/pull/tides/tideSource/europa/pace/2/follow/ganymede/outline/1/lap/13/',
+        ['/view/resonance/1,0,0,1,1,13,0,0,0/pull/tides/tideSource/europa/pace/2/follow/ganymede/outline/1/lap/13/?utm_source=instagram&pace=1&scene=titan',
           'europa tidal field', 'Fly home', 'target-jupiter'],
-        ['/view/tide-lineup/1,0,0,1,1,16,1,0,0,16/jiram/map/', 'Tide portrait io', 'Back to orbits', 'target-io'],
+        ['/?scene=tide-lineup&viewpoint=1%2C0%2C0%2C1%2C1%2C16%2C1%2C0%2C0%2C16&jiram=map&launch=browser', 'Tide portrait io', 'Back to orbits', 'target-io'],
+        ['/?scene=titan&utm_source=instagram', 'Dragonfly miniature', 'Back to Titan', 'target-titan'],
         ['/view/kraken/1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0/coast/2/', 'Kraken relief', 'Back to model', 'target-titan'],
       ]) {
         await page.goto('/ar?launch=app&link=' + encodeURIComponent(path));
@@ -3208,6 +3209,7 @@ try {
             // Reference strength from the copied web view at phase 13.
             return labeled && Math.abs(model.material.uniforms.strength.value - .14604503357) < 1e-6;
           }
+          if (id === 'Dragonfly miniature') return model.getObjectByName('Room rotorcraft')?.visible;
           return id==='Kraken relief' ? model.material.uniforms.lift.value===1
             : !!model.getObjectByName('JIRAM 4.8 μm');
         },name);

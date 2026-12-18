@@ -6,6 +6,7 @@ import { sharedViewLink, sharedViewSearch } from './sharedView';
 function throughShell(search: string) {
   const copied = new URL(sharedViewLink('https://example.org/' + search));
   expect(copied.search).toBe('');
+  expect(sharedViewSearch(copied.pathname.replaceAll(',', '%2C'))).toBe(sharedViewSearch(copied.pathname));
   const launch = new URL('https://example.org/ar?launch=app');
   launch.searchParams.set('link', decodeURIComponent(copied.pathname));
   return sharedViewSearch(launch.searchParams.get('link'))!;

@@ -1,4 +1,4 @@
-import { sharedViewSearch } from '../utils/sharedView';
+import { installedView } from './installedView';
 import { source as grainSource } from '../features/curiosity/mars';
 import { titanView } from './titanView';
 import { jupiterLesson } from './jupiterLesson';
@@ -132,7 +132,7 @@ function LaunchSession() {
 export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
   const vrSupported = useXRSessionModeSupported('immersive-vr');
-  const [sceneSearch] = useState(() => sharedViewSearch(linkedPath) ?? location.search);
+  const [sceneSearch] = useState(() => installedView(linkedPath) ?? location.search);
   const [eclipseLink] = useState(()=>new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined);
   const [titan] = useState(() => titanView(sceneSearch));
   const [lesson] = useState(() => jupiterLesson(sceneSearch));
