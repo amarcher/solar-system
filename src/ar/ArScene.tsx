@@ -2476,14 +2476,15 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
           const answer = ioSurfaceAnswer(question)?.answer;
           if (answer) return answer;
         }
-        if (tidalView || overviewGravity) {
-          const change=sourceRequest(question,focusId ?? undefined);
-          if(change){
-            if(change.target!==focusId && !resonance(change.target==='io'?'io-flex':change.target))return;
-            setTides(true);
-            setField(change.field);
-            return fieldBrief(change.field);
-          }
+        const change = sourceRequest(question, focusId ?? undefined);
+        if (change) {
+          // A focused moon may still be in the ordinary orbit or surface view.
+          // Use the same ascent and tracking handoff as the tidal portrait.
+          if ((!tidalView || change.target !== focusId) &&
+              !resonance(change.target === 'io' ? 'io-flex' : change.target)) return;
+          setTides(true);
+          setField(change.field);
+          return fieldBrief(change.field);
         }
         if (tideSource) {
           const stop = tideStopRequest(question);
