@@ -10,6 +10,7 @@ export type Place = {
   level: 'system' | 'orbit' | 'sky' | 'surface';
   moon?: string;
   site?: number[];
+  melas?: boolean;
   ioOrigin?: import('./ioHeat').IoSite;
   feature?: 'tide-lineup' | 'tycho' | 'io-transit' | 'europa-eclipse';
   // Stable across camera changes. Only a new staging or replay resets the moons.

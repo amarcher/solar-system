@@ -629,7 +629,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
             const topic = m.message ? newsTopic(m.message, focus) : undefined;
             const request = !m.message || lunarRef.current.active ? undefined
               : topic ? 'news' : nearbyRequest(m.message) ? 'nearby'
-              : terrainRequest(m.message, focus) ?? cloudRequest(m.message, focus) ?? earthRequest(m.message, focus === 'earth' && !state.expedition) ?? titanRequest(m.message, atTitan) ?? guideRequest(m.message, !!state.expedition, state.surfaceParent, state.transit);
+              : terrainRequest(m.message, focus, !state.expedition) ?? cloudRequest(m.message, focus) ?? earthRequest(m.message, focus === 'earth' && !state.expedition) ?? titanRequest(m.message, atTitan) ?? guideRequest(m.message, !!state.expedition, state.surfaceParent, state.transit);
             turn.begin(m.message && keepView(m.message) ? 'stay' : undefined);
             currentNews=undefined;
             const sky = m.message && !lunarRef.current.active && state.skyAction?.(m.message);

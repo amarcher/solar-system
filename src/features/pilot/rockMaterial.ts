@@ -47,11 +47,19 @@ const patterns = {
   `,
   mars: `
     // Drifts collect in patches with a steep lee face.
-    float sand=.29+.71*smoothstep(-.36,.21,fold+.2*chips);
-    vec3 wind=vec3(4.8,10.7,2.9);
+    // Keep wind ripples on gentle ground. Use height to trace eroded
+    // beds across steeper faces rather than painting dunes up the wall.
+    vec3 upView=mat3(viewMatrix)*normalize(localPoint-localParent.xyz);
+    float cliff=1.-smoothstep(.93,.995,dot(normal,upView));
+    float level=(length(patchPoint)/max(localParent.w,.0001)-1.)*38000.+fold*1.4+.24*chips;
+    float beds=crystals(vec3(level*.35,fold,2.))+crystals(vec3(level*.92,fold,7.))*.38;
+    float ledges=(1.-smoothstep(.14,.8,fwidth(level)))*cliff;
+    pigment*=mix(vec3(1.),vec3(.68,.60,.54),cliff)*(1.+.57*ledges*beds);
+    float sand=(1.-cliff)*(.14+.58*smoothstep(-.36,.21,fold+.2*chips));
+    vec3 wind=vec3(8.7,6.7,2.9);
     float phase=dot(p,wind)+10.*fold+3.5*crystals(p*.88)+.29*chips;
     float dune=sin(phase+.62*sin(phase));
-    slope=wind*sand*.028*cos(phase+.62*sin(phase))*(1.+.62*cos(phase));
+    slope=wind*sand*.018*cos(phase+.62*sin(phase))*(1.+.62*cos(phase));
     pigment*=mix(vec3(.60,.50,.46),vec3(1.24,1.35,1.36),sand)*(.93+.33*sand*dune+.29*chips);
   `,
 };

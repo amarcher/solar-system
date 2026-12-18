@@ -203,7 +203,9 @@ export function buildSceneContext(state: SceneVoiceState): string {
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && state.nav.planetId==='earth')
     lines.push('Tap a spot on Earth to mark it, then say “show me the sky from there” or choose Sky here. The compass opens Local sky for the usual observer.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && rockyWorld(state.nav.planetId))
-    lines.push('Offer “fly over the terrain” for an illustrated flight. Wait for an explicit request.');
+    lines.push(state.nav.planetId === 'mars'
+      ? 'Offer “fly through Valles Marineris” for an southward flight along the wall of Melas Chasma. Wait for an explicit request.'
+      : 'Offer “fly over the terrain” for an illustrated flight. Wait for an explicit request.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && cloudWorld(state.nav.planetId))
     lines.push('Offer “fly through the clouds” for a close atmospheric flight. It is an artist’s impression. Wait for an explicit request.');
   if(state.canExplore && (state.nav.level==='planet'||state.nav.level==='moon'))lines.push('Tap the focused globe again or say “show me nearby scenes” for choices. Tap empty space or move the mouse to reveal controls. Select the world name beside the info icon for facts, the chevron to go back, the compass for local scenes, and the clock in Orrery for time. For the selected world offer “explore this orbit”. It opens the illustrated orbit view. A tap focuses a body and landing is a separate choice.');

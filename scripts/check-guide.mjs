@@ -58,7 +58,8 @@ try {
     await say(rocky?'What would it be like to fly over Mars?':'What makes the clouds on Neptune so bright?');
     await p.waitForTimeout(300);
     assert.equal(new URL(p.url()).search, '');
-    await say(rocky?'Fly over Mars':'Fly through the clouds');
+    await say(rocky?'Fly through Valles Marineris':'Fly through the clouds');
+    if(rocky) await context('Melas Chasma');
     await context(rocky?'Flying over Mars':'Flying in an illustrated atmosphere');
     await say('Hover');
     await context(rocky?'Hovering above Mars':'Hovering in an illustrated atmosphere');

@@ -1,0 +1,48 @@
+// Southbound along the southern scarp of Melas Chasma, Valles Marineris.
+// ESA Mars Express orbit 360 provides regional context. Heights in the
+// viewer come from our MOLA grid, not the higher resolution HRSC stereo pair.
+export const melasSource =
+  'https://www.esa.int/articles/about-us/directorates/science/mars-express/view-of-deposits-in-melas-chasma-on-mars';
+const rad = Math.PI / 180;
+const lat = -10.61 * rad;
+const lon = 284.98 * rad;
+
+export function melasSite() {
+  return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)];
+}
+
+// Stage a morning approach once in Explore. Leave the orbit, Sun and
+// spin axis alone, then let the planet turn under the existing clock.
+export function melasSpin(sunX: number, sunZ: number) {
+  return Math.atan2(-sunZ, sunX) - lon - 48 * rad;
+}
+
+export async function loadMelas() {
+  const response = await fetch('/terrain/melas.bin', { signal: AbortSignal.timeout(8000) });
+  if (!response.ok || !response.body) throw Error('No Melas terrain');
+  const bytes = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  if (bytes.byteLength !== 768 * 512 * 2) throw Error('Invalid Melas terrain');
+  return new DataView(bytes);
+}
+
+// Blend at the boundary of the high resolution crop. Input longitude is
+// signed and east-positive. Keep the same blend for mesh and camera.
+export function melasWeight(longitude: number, latitude: number) {
+  const x = longitude / rad + 77;
+  const y = -latitude / rad - 9;
+  const edge = Math.min(x, y, 6 - x, 4 - y);
+  const t = Math.min(1, Math.max(0, edge * 3));
+  return t * t * (3 - 2 * t);
+}
+export function melasMeters(grid: DataView, longitude: number, latitude: number, coarse: number) {
+  const blend = melasWeight(longitude, latitude);
+  if (!blend) return coarse;
+  const x = Math.max(0, Math.min(766.99999, (longitude / rad + 77) * 128 - 0.5));
+  const y = Math.max(0, Math.min(510.99999, (-latitude / rad - 9) * 128 - 0.5));
+  const i = (Math.floor(y) * 768 + Math.floor(x)) * 2;
+  const u = x - Math.floor(x),
+    v = y - Math.floor(y);
+  const north = (1 - u) * grid.getInt16(i) + u * grid.getInt16(i + 2);
+  const south = (1 - u) * grid.getInt16(i + 1536) + u * grid.getInt16(i + 1538);
+  return coarse + blend * ((1 - v) * north + v * south - coarse);
+}

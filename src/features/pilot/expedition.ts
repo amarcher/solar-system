@@ -148,6 +148,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
           (pilot.ioCrossing ?? 'wait for geometry.')
         : '');
   if (place.level === 'sky' && rockyWorld(place.planet)) {
+    if (place.melas) scene += ' The flight starts at the southern scarp of Melas Chasma in Valles Marineris, heading south. Morning light and spin are staged. The visitor can steer away. ';
     scene += (aim.cruise?.moving ? ' Flying over ' : ' Hovering above ') + rocks[place.planet].name +
       '. ' + terrainSource(place.planet) + ' The ' + rocks[place.planet].detail +
       ' are artistic details. Do not identify these as specific mapped features. Light and sky are illustrated. Offer “start flying” or “hover”.';

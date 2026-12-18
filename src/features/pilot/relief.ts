@@ -1,3 +1,4 @@
+import { melasWeight } from './melas';
 import { rockyWorld, rocks, terrainMeters, type RockyWorld } from './rockyWorld';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Companion } from './galileanSky';
@@ -201,7 +202,8 @@ const body = new Vector3();
 function sample(p: Vector3, id: TerrainId, color: Color) {
   if (rockyWorld(id)) {
     const q = toBody(p, body);
-    const meters = terrainMeters(id, Math.atan2(-q.z, q.x), Math.asin(MathUtils.clamp(q.y, -1, 1)));
+    const lon = Math.atan2(-q.z, q.x), lat = Math.asin(MathUtils.clamp(q.y, -1, 1));
+    const meters = terrainMeters(id, lon, lat);
     // Lift the entire datum above the base globe. Sub-grid relief and colours
     // are illustrative and fixed to the same body frame as the altimetry.
     const floor = .002 + (meters - rocks[id].base) / rocks[id].radius;
@@ -219,7 +221,7 @@ function sample(p: Vector3, id: TerrainId, color: Color) {
     }
     const bluff = smooth(plain + .18*(bed-.5), .46, .64);
     color.setRGB(.34,.112,.049).multiplyScalar(.63 + .55*dust + .36*bed - .48*bluff);
-    return floor + .00082*bluff + grain*.72;
+    return floor + (1-melasWeight(lon,lat))*(.00082*bluff + grain*.72);
   }
   if (id !== 'moon' && id !== 'europa') return jovianGround(p, id, color);
   const europa = id === 'europa';

@@ -1,3 +1,4 @@
+import { loadMelas, melasMeters } from './melas';
 import { cloudWorld } from './cloudWorld';
 export const rocks = {
   mercury: {
@@ -20,7 +21,7 @@ export const rocks = {
   },
   mars: {
     name: 'Mars',
-    detail: 'wind-shaped sand drifts',
+    detail: 'wind-shaped sand drifts and rock layers',
     url: 'https://pds-geosciences.wustl.edu/missions/mgs/megdr.html',
     source: 'MOLA',
     base: -8400,
@@ -35,10 +36,12 @@ export function rockyWorld(id?: string): id is RockyWorld {
 export function planetFlight(id: string) {
   return rockyWorld(id) || cloudWorld(id);
 }
+let melas: DataView | undefined;
 const maps = new Map<RockyWorld, Uint8Array | null>();
 const pending = new Map<RockyWorld, Promise<void>>();
 export function terrainSource(id: RockyWorld) {
   const grid = maps.get(id);
+  if (id === 'mars' && grid && melas) return 'MOLA regional elevations include the 128-sample-per-degree Melas Chasma grid.';
   if (grid === null) return 'The regional map was unavailable. All terrain is simulated.';
   return grid
     ? 'Regional elevations use ' + rocks[id].source + '.'
@@ -59,6 +62,7 @@ export function loadTerrain(id: RockyWorld) {
             await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
           );
           if (grid.length !== 2880 * 1440) throw Error('Unexpected terrain dimensions');
+          if (id === 'mars') melas = await loadMelas().catch(() => undefined);
           maps.set(id, grid);
         } catch {
           // Pin the fallback for this session. Never replace the ground mid-flight.
@@ -85,5 +89,8 @@ export function terrainMeters(id: RockyWorld, longitude: number, latitude: numbe
     (grid[i + a] * (1 - f) + grid[i + b] * f) * (1 - g) + (grid[j + a] * (1 - f) + grid[j + b] * f) * g;
   // Converge to one height at each pole.
   const polar = Math.abs(v - y) * 2;
-  return rocks[id].base + rocks[id].step * (h + (grid[i] - h) * polar);
+  const coarse = rocks[id].base + rocks[id].step * (h + (grid[i] - h) * polar);
+  return id === 'mars' && melas && grid === maps.get(id)
+    ? melasMeters(melas, longitude > Math.PI ? longitude - 2*Math.PI : longitude, latitude, coarse)
+    : coarse;
 }

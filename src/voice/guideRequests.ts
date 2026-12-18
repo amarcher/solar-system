@@ -52,7 +52,9 @@ export function skyRequest(message: string) {
   if (match) return { kind: 'find', id: match[2] } as const;
 }
 
-export function terrainRequest(message: string, world?: string) {
+export function terrainRequest(message: string, world?: string, atDock = true) {
+  if (atDock && world === 'mars' &&
+    /^(?:fly|take|bring) (?:(?:me|us) )?(?:through|into|over|to) (?:valles marineris|melas chasma)(?: on mars)?$/.test(globeCommand(message))) return 'fly';
   if (!rockyWorld(world)) return;
   const request = /^(?:fly|take) (?:(?:me|us) )?over (?:the (?:surface|terrain)(?: of (mercury|venus|mars))?|(mercury|venus|mars))$/.exec(globeCommand(message));
   if (request && (!request[1] || request[1] === world) && (!request[2] || request[2] === world)) return 'fly';

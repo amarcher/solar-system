@@ -144,3 +144,17 @@ Run `uv run scripts/build-rocky-terrain.py` to rebuild the three gzip files from
 | mars.bin | [Mars Global Surveyor, MOLA MEGDR](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) | 120b − 8400 |
 
 The 2880 × 1440 grids average each eighth of a degree, north first from 0° east, with samples at cell centres. Magellan gaps are interpolated along parallels and empty polar rows use the nearest populated latitude. The viewer interpolates heights, closes the poles and adds a constant lift above the base sphere. Close relief, rocks, colour, sky, light and flight speed are artistic. The spin phase and orbital imagery are illustrative. A synthetic landscape stands in if an elevation file cannot load.
+
+### Valles Marineris
+
+Run `python3 scripts/build-melas.py` to reproduce `melas.bin` from
+[MGS MOLA MEGDR MEGT00N270HB](https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/meg128/megt00n270hb.xml).
+This gzip stream preserves the signed big-endian metre samples between
+283–289° E and 9–13° S, north first, 128 pixels per degree. The source
+grid contains interpolated bins where laser tracks are sparse. A cell
+is about 463 m north to south. Mesh spacing and source spacing differ.
+
+The outer third of a degree blends into the global grid before takeoff.
+A failed local download retains the global grid. The scene starts near
+10.61° S, 284.98° E and faces south along the wall of Melas Chasma.
+The sky, spin rate, fine rock layers and sand are illustrated.

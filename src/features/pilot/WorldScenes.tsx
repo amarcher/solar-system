@@ -133,11 +133,11 @@ export function WorldScenes({
             </button>
             {rockyWorld(world.id) && (
               <button type="button" className="world-scenes__sky" onClick={() => choose(terrain)}
-                aria-label={'Fly over ' + world.name}>
+                aria-label={world.id === 'mars' ? 'Fly through Valles Marineris on Mars' : 'Fly over ' + world.name}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                   <path d="M2 19 9 5l4 8 3-5 6 11zM6 11l3 2 3-2"/>
                 </svg>
-                Terrain
+                {world.id === 'mars' ? 'Valles Marineris' : 'Terrain'}
               </button>
             )}
             {cloudWorld(world.id) && (

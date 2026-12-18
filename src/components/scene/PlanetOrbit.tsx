@@ -137,7 +137,7 @@ export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pu
       // Keep the accelerated Explore year from sweeping the terminator
       // across Tycho during a single descent. Orbits continue to advance.
       const slowRotatorVisit = visit?.pilot && visit.view === 'sky' &&
-        (visit.pilot.place.planet === 'mercury' || visit.pilot.place.planet === 'venus');
+        (visit.pilot.place.melas || visit.pilot.place.planet === 'mercury' || visit.pilot.place.planet === 'venus');
       const lunarVisit = visit?.pilot && visit.moonId === 'moon' &&
         (visit.view === 'orbit' || visit.pilot.place.feature === 'tycho');
       // The overview camera follows the Sun's bearing. Keep the plane
@@ -176,7 +176,7 @@ export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pu
       {/* Planet group (orbiting) */}
       <group ref={groupRef}>
         <group ref={globe} visible={!visit?.pilot?.aim.dated}>
-        <PlanetMesh stormGuide={planet.id==='jupiter' ? stormGuide ?? visit?.pilot?.stormGuide : undefined} skyFrame={planet.id==='jupiter'?skyFrame:undefined} lighting={lighting} rotationRef={rotationRef} timeScale={rotationRef ? .68 : 1} teachingPhases={!!visit && showMoons} planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
+        <PlanetMesh melas={planet.id === 'mars' && visit?.pilot?.place.melas} stormGuide={planet.id==='jupiter' ? stormGuide ?? visit?.pilot?.stormGuide : undefined} skyFrame={planet.id==='jupiter'?skyFrame:undefined} lighting={lighting} rotationRef={rotationRef} timeScale={rotationRef ? .68 : 1} teachingPhases={!!visit && showMoons} planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
 
         </group>
         {/* Moons orbiting this planet */}

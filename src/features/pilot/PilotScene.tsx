@@ -1,3 +1,4 @@
+import { melasSite } from './melas';
 import { RockyCredit } from '../../components/detail/RockyCredit';
 import { planetFlight, rockyWorld } from './rockyWorld';
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
@@ -284,9 +285,17 @@ function Flight({ host, saved }: FlightProps) {
     switch (host.start) {
       case 'orbit': {
         const orbit = orbitAt(location.pathname)!;
-        if (!orbit.moon && planetFlight(orbit.planet) && new URLSearchParams(location.search).get(rockyWorld(orbit.planet) ? 'terrain' : 'clouds') === '1')
+        if (!orbit.moon && planetFlight(orbit.planet) && new URLSearchParams(location.search).get(rockyWorld(orbit.planet) ? 'terrain' : 'clouds') === '1') {
+          if (orbit.planet === 'mars') {
+            const cruise = { ...launch('mars'), height: .0005, clearance: .0005, moving: !reduced, tilt: 1 };
+            return {
+              step: 0, place: { ...orbit, level: 'sky', melas: true, site: melasSite() },
+              aim: { ...neutral(), cruise, yaw: -1.73, pitch: .045, zoom: .6 },
+            };
+          }
           return { step: 0, place: { ...orbit, level: 'sky' },
             aim: reduced ? neutral() : { ...neutral(), cruise: launch(orbit.planet) } };
+        }
         return {step:0, place: saved ? {...orbit,level:'surface'} : orbit,aim:saved?.aim ?? neutral()};
       }
       case 'link':

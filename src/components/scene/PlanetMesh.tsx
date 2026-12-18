@@ -1,3 +1,4 @@
+import { melasSpin } from '../../features/pilot/melas';
 import { EarthSitePin } from './EarthSitePin';
 import { EarthSiteContext } from './earthSiteContext';
 import { earthSite } from '../../astronomy/earthSite';
@@ -30,6 +31,7 @@ import { useLabelBelow } from './useLabelBelow';
 import './SceneLabels.css';
 
 interface PlanetMeshProps {
+  melas?: boolean;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   skyFrame?: import('../../features/pilot/skyFrame').SkyFrame;
   lighting?: LocalLight;
@@ -52,7 +54,8 @@ interface PlanetMeshProps {
 
 const TWO_PI = Math.PI * 2;
 
-export function PlanetMesh({ stormGuide, skyFrame, lighting, rotationRef, background, teachingPhases, planet, onClick, showLabel = true, showMoons = false, paused = false, timeScale = 1, useRealRotation = false, timeRef }: PlanetMeshProps) {
+export function PlanetMesh({ melas, stormGuide, skyFrame, lighting, rotationRef, background, teachingPhases, planet, onClick, showLabel = true, showMoons = false, paused = false, timeScale = 1, useRealRotation = false, timeRef }: PlanetMeshProps) {
+  const morningSet = useRef(false);
   const hitRadius = Math.max(planet.visualRadius * 3, 1);
   const sizing = useContext(GlobeSizing);
   const mark = useRef<Mesh>(null);
@@ -181,7 +184,7 @@ export function PlanetMesh({ stormGuide, skyFrame, lighting, rotationRef, backgr
       if (cloudRef.current) cloudRef.current.rotation.y += simDelta * angularVel * direction;
     } else {
       // Artistic rotation (explore mode)
-      const scaledDelta = delta * timeScale;
+      const scaledDelta = delta * timeScale * (melas ? .12 : 1);
       if (meshRef.current) {
         const speed = planet.rotationPeriod !== 0 ? 0.3 / Math.abs(planet.rotationPeriod / 24) : 0.1;
         const direction = spinSign;
@@ -195,6 +198,15 @@ export function PlanetMesh({ stormGuide, skyFrame, lighting, rotationRef, backgr
     }
   }, rotationRef ? -1.8 : 0);
   useFrame(() => {
+    if (!melas) morningSet.current = false;
+    if (melas && !morningSet.current && !useRealRotation && axisRef.current && meshRef.current) {
+      const sun = getPlanetPosition('sun');
+      if (sun) {
+        const local = axisRef.current.worldToLocal(new Vector3().copy(sun));
+        meshRef.current.rotation.y = melasSpin(local.x, local.z);
+        morningSet.current = true;
+      }
+    }
     if (skyFrame && meshRef.current)
       meshRef.current.rotation.y = skyFrame.angle('jupiter-spin', meshRef.current.rotation.y);
     if (rotationRef) meshRef.current?.getWorldQuaternion(rotationRef.current);

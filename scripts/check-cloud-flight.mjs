@@ -151,7 +151,13 @@ try {
       assert.ok(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
       );
-      await press(rock ? 'Fly over ' + world : 'Fly through ' + world + '’s clouds');
+      await press(
+        id === 'mars'
+          ? 'Fly through Valles Marineris on Mars'
+          : rock
+            ? 'Fly over ' + world
+            : 'Fly through ' + world + '’s clouds',
+      );
       await page.waitForURL(
         (url) =>
           url.pathname === '/planets/' + id &&
@@ -240,6 +246,14 @@ try {
       }
       const end = samples.at(-1);
       console.log(id, { first: samples[0], end });
+      if (id === 'mars') {
+        const [x, y, z] = samples[0].normal;
+        const east = 360 + (Math.atan2(-z, x) * 180) / Math.PI;
+        const south = (-Math.asin(y) * 180) / Math.PI;
+        console.log('Melas', { east, south });
+        assert.ok(Math.abs(east - 284.98) < 0.06 && Math.abs(south - 10.61) < 0.24);
+        assert.ok(end.normal[1] < y - 0.007 && metrics.warmth > 40);
+      }
       if (rock) {
         const gaps = samples.filter((_, i) => i % 6 === 0).map((s) => s.clearance);
         console.log('range above mesh', Math.min(...gaps), Math.max(...gaps));
@@ -268,7 +282,7 @@ try {
           const last = await read();
           let delta = 0;
           for (let i = 1; i < first.length; i += 4) delta += Math.abs(first[i] - last[i]);
-          return delta * 4 / first.length;
+          return (delta * 4) / first.length;
         });
         console.log('Fixed-pose mean change', drift);
         assert.ok(drift < 0.35);
