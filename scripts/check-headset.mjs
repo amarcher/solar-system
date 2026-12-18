@@ -3163,7 +3163,7 @@ try {
       await page.waitForFunction(()=>window.xr?.isPresenting && window.panels().Leave);
       // Android opens another page for a link. Exercise real same-origin
       // BroadcastChannels. The middle page is still waiting for the device
-      // when a third arrives. Neither retiring page may close the shared window.
+      // when a third arrives. Each retired page asks to close once, then falls back to blank if refused.
       const waiting = await page.context().newPage();
       waiting.on('pageerror', error=>errors.push(error.message));
       await waiting.route('**/*', r => {
@@ -3206,8 +3206,8 @@ try {
         return stale;
       }),false);
       const retired=await page.evaluate(()=>['activeExit','pendingExit'].map(k=>JSON.parse(localStorage.getItem(k))));
-      assert.deepEqual(retired[0],{ended:true,closed:0});
-      assert.equal(retired[1].closed,0);
+      assert.deepEqual(retired[0],{ended:true,closed:1});
+      assert.equal(retired[1].closed,1);
       assert.equal(retired[1].before,retired[1].after,'retired page tried to regain the headset');
       assert.equal(await page.evaluate(()=>starts.length),1);
       await waiting.close();
