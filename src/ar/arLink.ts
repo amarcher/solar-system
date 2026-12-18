@@ -1,0 +1,16 @@
+import { findBodyId, findMoonId } from './arVoice';
+
+/**
+ * The body a link to the main site points at, for the installed headset app.
+ * The headset hands the app every link to the site, and the app opens the room
+ * view with the link's path attached, so a link to Mars flies to Mars. Links
+ * to anything the room view cannot show give null: the room view as it is.
+ */
+export function linkedBodyId(path: string | null): string | null {
+  const parts = (path ?? '').split(/[?#]/)[0].toLowerCase().split('/').filter(Boolean);
+  if (parts.length === 1 && parts[0] === 'sun') return 'sun';
+  if (parts[0] !== 'planets') return null;
+  if (parts.length === 2) return findBodyId(parts[1]) === 'sun' ? null : findBodyId(parts[1]);
+  if (parts.length === 4 && parts[2] === 'moons') return findMoonId(parts[3]);
+  return null;
+}

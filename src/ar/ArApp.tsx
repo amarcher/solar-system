@@ -4,7 +4,8 @@ import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import { ACESFilmicToneMapping } from 'three';
 import { ArScene } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
-import { launchUnderWay, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
+import { linkedBodyId } from './arLink';
+import { fromAppShell, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
 import { allowMicrophone, useArStella, type ArControls } from './useArStella';
 import './ArApp.css';
@@ -157,6 +158,29 @@ export default function ArApp() {
   }, []);
 
   useEffect(() => { if (active) note('session running in the scene'); }, [active]);
+
+  // A link to a planet, moon or the Sun that the headset handed to the app flies there once the scene is placed.
+  const linked = useRef(linkedBodyId(linkedPath));
+  useEffect(() => {
+    if (!active || !linked.current) return;
+    const timer = setInterval(() => {
+      if (!linked.current || !controls.current?.flyTo(linked.current)) return;
+      note(`flying to the linked page: ${linked.current}`);
+      linked.current = null;
+      clearInterval(timer);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [active]);
+
+  // Leaving the room is leaving the app: in the headset the page behind the session is never shown,
+  // so staying on it would strand the viewer in an empty room with nothing to press.
+  const entered = useRef(false);
+  useEffect(() => {
+    if (active) { entered.current = true; return; }
+    if (!entered.current || !fromAppShell) return;
+    note('closing the app');
+    window.close();
+  }, [active]);
 
   if (showingLaunchLog) {
     return (

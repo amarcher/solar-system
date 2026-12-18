@@ -27,7 +27,9 @@ const SESSION_INIT: XRSessionInit = { requiredFeatures: ['local-floor'], optiona
  * True when the page was opened at the app's own start address, or handed over by an Android app.
  * The browser can also carry the purchases service, so its visits are logged apart from the app's.
  */
-const fromAppShell = params.get('launch') === 'app' || document.referrer.startsWith('android-app://');
+export const fromAppShell = params.get('launch') === 'app' || document.referrer.startsWith('android-app://');
+/** The main-site address the app was opened with, when the headset handed it a link. */
+export const linkedPath = fromAppShell ? params.get('link') : null;
 const LOG_KEY = fromAppShell ? 'ar-launch-log-app' : 'ar-launch-log-browser';
 const LOG_KEYS = [['The app', 'ar-launch-log-app'], ['The browser', 'ar-launch-log-browser']] as const;
 const LOG_LIMIT = 80;
