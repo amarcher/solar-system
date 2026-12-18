@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { enterTitan, titanAnchor } from './titanSite';
-import { titanView } from './titanView';
+import { advanceTitan, enterTitan, steerTitan, titanAnchor } from './titanSite';
+import { titanReturn, titanView } from './titanView';
 import { titanFloor } from '../features/pilot/titan';
 
 const link = '?scene=kraken&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0';
@@ -54,4 +54,39 @@ it('faces the selected side of Dragonfly while keeping the pre-inspection hover 
   expect(target.length()).toBeCloseTo(3.35, 7);
   expect(titanView(link.replace('skids','unknown'))?.inspection?.part).toBeUndefined();
   expect(titanView(link.replace('3,6,12', '100,6,12'))).toBeUndefined();
+});
+
+it('keeps a held Kraken view independent of room orientation and eye height', () => {
+  const saved = titanView(link)!;
+  for (const y of [0, 1.2, 1.9]) {
+    const head = new Vector3(.45,y,-1.4);
+    const anchor = enterTitan(saved, head, new Vector3(1,0,0)).anchor;
+    const route = titanReturn('https://example.org/ar?launch=app&private=secret', anchor, 73.45, false)!;
+    expect(route.href).not.toMatch(/launch|private|secret/);
+    expect(titanView(new URL(route.href).search)).toEqual(saved);
+  }
+});
+
+it('restores the simulated course and wave time without starting another flight', () => {
+  const anchor = enterTitan(titanView(link)!, new Vector3(0,1.6,0), new Vector3(0,0,-1)).anchor;
+  steerTitan(anchor,'fly',new Vector3(.2,0,-1));
+  for (let n=0;n<90;n++) advanceTitan(anchor,1/30);
+  const route = titanReturn('https://example.org',anchor,82.5,false)!;
+  const next = titanView(new URL(route.href).search)!;
+  expect(next).toMatchObject({site:'kraken',seconds:82.5,grounded:false,paused:true});
+  expect(next.yaw).toBeCloseTo(Math.atan2(-anchor.course.x,-anchor.course.z),5);
+  expect(next.x).toBeCloseTo(anchor.x,5);
+  expect(next.z).toBeCloseTo(anchor.z,5);
+  expect(anchor.motion).toBe('flight');
+  expect(titanReturn('https://example.org',anchor,NaN,false)).toBeUndefined();
+});
+
+it('preserves Dragonfly hardware only in a close inspection', () => {
+  const anchor = titanAnchor('titan', new Vector3(0,1.6,0), new Vector3(0,0,-1));
+  const read = (inspecting:boolean) => {
+    const route=titanReturn('https://example.org',anchor,0,inspecting,'skids')!;
+    return titanView(new URL(route.href).search)!;
+  };
+  expect(read(true)).toMatchObject({grounded:true,inspection:{part:'skids'}});
+  expect(read(false).inspection).toBeUndefined();
 });

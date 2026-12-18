@@ -13,7 +13,7 @@ import { Flyby, closest } from '../features/clipper/model';
 import { Bennu } from '../features/bennu/model';
 import { RoomBennu } from './RoomBennu';
 import { craftContact } from '../features/dragonfly/contact';
-import type { TitanView } from './titanView';
+import { titanReturn, type TitanView } from './titanView';
 import type { jupiterLesson } from './jupiterLesson';
 import { recordCenter } from '../features/pilot/recordPick';
 import { compareMist } from '../features/pilot/titanMist';
@@ -657,6 +657,7 @@ const createFlight = () => ({
   touching: { left: null as string | null, right: null as string | null, none: null as string | null },
 });
 
+export type WebReturn = { href: string; label: string };
 type SharedSky = { frame: SkyFrame; paused: boolean };
 
 /**
@@ -682,7 +683,7 @@ interface ArSceneProps {
   onFocusChange: (id: string | null) => void;
   /** Ends the headset session. */
   onLeave: () => void;
-  onRoute: (route?: { href: string; moon?: Companion }) => void;
+  onRoute: (route?: WebReturn) => void;
 }
 
 export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave, onRoute }: ArSceneProps) {
@@ -717,7 +718,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   useEffect(() => {
     if (session && photo?.relief) {
       const href = melasLink(photo.relief);
-      onRoute(href ? { href } : undefined);
+      onRoute(href ? { href, label: 'Fly this route · Mars' } : undefined);
     }
   }, [session, photo?.relief, onRoute]);
   const changePhoto = (view: PhotoView) => {
@@ -815,7 +816,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!returnFrame) return;
     const source = returnSite ?? (roomPin && moonLink ? { id: moonLink.id, cruise: moonLink.site } : undefined);
     if (!source) return;
-    return () => onRoute(moonReturn(location.origin, source.id, source.cruise, returnFrame));
+    return () => {
+      const route = moonReturn(location.origin, source.id, source.cruise, returnFrame);
+      onRoute(route && { href: route.href, label: 'Continue on ' + skyNames[route.moon] });
+    };
   }, [returnFrame, returnSite, roomPin, moonLink, onRoute]);
   function pauseSharedSky(paused: boolean) {
     if (!sharedSky) return;
@@ -827,6 +831,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [mark, setMark] = useState<{ model: object; part?: CraftPart }>();
   const inspected = showingCraft ? craft : byVehicle ? surface?.anchor : undefined;
   const component = inspected && mark?.model === inspected ? mark.part : undefined;
+  const titanSite = surface?.anchor;
+  const titanClock = surface?.clock;
+  useLayoutEffect(() => {
+    if (!titanSite || !titanClock) return;
+    return () => onRoute(titanReturn(location.origin, titanSite, titanClock.value, byVehicle, component));
+  }, [titanSite, titanClock, byVehicle, component, onRoute]);
   const selectable=vehicleReady && !signal && surface?.site==='titan' && surface.anchor.motion==='ground' &&
     (byVehicle || Math.hypot(surface.anchor.x-lander.x,surface.anchor.z-lander.z)<24);
   useEffect(()=>{

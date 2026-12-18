@@ -8,7 +8,7 @@ export type TitanSite = 'titan' | 'kraken';
 export type TitanAction = 'fly' | 'hover' | 'touchdown';
 export type TitanMotion = 'ground' | 'flight' | 'hover' | 'landing';
 
-export type Saved = { x: number; z: number; height: number; motion: TitanMotion; turn: Quaternion };
+export type Saved = { x: number; z: number; height: number; motion: TitanMotion; turn: Quaternion; bearing: number; screenEye?: number };
 
 // Preserve the terrain position on return, even if the visitor shifted
 // in the room. Never resume artificial motion just by entering a scene.
@@ -45,6 +45,10 @@ export function titanAnchor(site: TitanSite, head: Vector3, forward: Vector3, sa
     offset,
     height,
     motion: motion as TitanMotion,
+    // Keep the simulated heading separate from room alignment. Retain
+    // the original screen height until the visitor starts moving.
+    bearing: saved ? ('turn' in saved ? saved.bearing : saved.yaw) : 0,
+    screenEye: saved && hover ? ('eye' in saved ? saved.eye : saved.screenEye) : undefined,
     course: new Vector3(),
     speed: 0,
     vertical: 0,
@@ -67,9 +71,12 @@ export function steerTitan(a: TitanAnchor, action: TitanAction, forward: Vector3
     const course = forward.clone().setY(0);
     if (course.lengthSq() < 0.01) return false;
     a.course.copy(course.normalize().applyQuaternion(a.turn));
+    a.bearing = Math.atan2(-a.course.x, -a.course.z);
+    a.screenEye = undefined;
     a.motion = 'flight';
   } else {
     if (a.motion === 'ground') return false;
+    if (action === 'touchdown') a.screenEye = undefined;
     a.motion = action === 'hover' ? 'hover' : 'landing';
   }
   a.speed = a.vertical = 0;
@@ -148,6 +155,8 @@ export function titanSpot(anchor: TitanAnchor, head: Vector3): Saved {
     height: anchor.height,
     motion: anchor.motion,
     turn: anchor.turn.clone(),
+    bearing: anchor.bearing,
+    screenEye: anchor.screenEye,
   };
 }
 

@@ -1,5 +1,5 @@
 import { moonView } from './moonView';
-import { skyNames, type Companion } from '../features/pilot/galileanSky';
+import { skyNames } from '../features/pilot/galileanSky';
 import { installedView } from './installedView';
 import { source as grainSource } from '../features/curiosity/mars';
 import { titanView } from './titanView';
@@ -12,7 +12,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ControllerGrip } from './ControllerGrip';
 import { XR, DefaultXRController, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import { ACESFilmicToneMapping } from 'three';
-import { ArScene } from './ArScene';
+import { ArScene, type WebReturn } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
 import { linkedBodyId } from './arLink';
 import { finishLaunch, retryOnFirstFrame, subscribeLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
@@ -140,7 +140,7 @@ export default function ArApp() {
   const [titan] = useState(() => titanView(sceneSearch));
   const [lesson] = useState(() => jupiterLesson(sceneSearch));
   const active = useSyncExternalStore(store.subscribe, inSession);
-  const [route,setRoute] = useState<{ href: string; moon?: Companion }>();
+  const [route,setRoute] = useState<WebReturn>();
   useEffect(()=>{ if(active) setRoute(undefined); },[active]);
   const [error, setError] = useState<string | null>(null);
   const controls = useRef<ArControls | null>(null);
@@ -274,7 +274,7 @@ export default function ArApp() {
         <main className="ar-page__panel">
           <h1 className="ar-page__title">{moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route.href}>
-            {route.moon ? 'Continue on ' + skyNames[route.moon] : 'Fly this route · Mars'}
+            {route.label}
           </a>}
           {supported === false && vrSupported === false ? (
             <p className="ar-page__text">

@@ -33,6 +33,13 @@ function install(vrOnly) {
           window.webMoon = {scene:s, camera:cam};
         }
       }
+      if (location.pathname === '/' && cam.isPerspectiveCamera) {
+        const u = s.getObjectByName('Dragonfly LV')?.material.uniforms;
+        if (u?.alpha.value === 1) window.titanWeb = {
+          position: cam.position.toArray(), yaw: cam.rotation.y,
+          seconds: u.seconds.value, part: u.craftFocus.value, mare: !!u.mare.value,
+        };
+      }
       if (location.pathname==='/planets/mars') {
         const ground=s.getObjectByName('surface-tiles-mars');
         if (ground?.visible && cam.isPerspectiveCamera) {
@@ -3588,6 +3595,23 @@ try {
       await browser.close();
       process.exit(0);
     }
+    async function returnTitan(label) {
+      await glance();
+      await click('Leave');
+      await page.waitForFunction(()=>!xr.isPresenting);
+      const link = page.getByRole('link', { name: label, exact: true });
+      await link.waitFor();
+      const url = new URL(await link.getAttribute('href'));
+      assert.equal(url.origin,base.origin);
+      assert.equal(url.searchParams.has('launch'),false);
+      await link.click();
+      await page.waitForFunction(()=>window.titanWeb);
+      await page.waitForTimeout(950);
+      const result = await page.evaluate(()=>titanWeb);
+      console.log('Web return',result);
+      await shot('return-'+titanLink);
+      return result;
+    }
     if (titanLink === 'craft') {
       assert.equal(new URL(page.url()).searchParams.get('part'),'rotors');
       const name = mode === 'ar' ? 'Room rotorcraft' : 'Dragonfly LV';
@@ -3602,6 +3626,13 @@ try {
       await page.waitForFunction(()=>window.highlight===2);
       await page.waitForTimeout(550);
       await shot('craft-transfer-'+mode);
+      if (mode === 'vr' && process.env.DIRECT_EXIT) {
+        const result = await returnTitan('Inspect Dragonfly');
+        assert.equal(result.part,2);
+        assert.deepEqual(errors,[]);
+        await browser.close();
+        process.exit(0);
+      }
       await click(name, 0, [.85,.08,.4]);
       await page.waitForFunction(()=>window.highlight===3);
       await shot('craft-skids-'+mode);
@@ -3703,6 +3734,22 @@ try {
         const flying = await read();
         console.log('Flying',flying);
         assert.ok(Math.hypot(flying.pos[0]-start.pos[0],flying.pos[2]-start.pos[2])>1);
+        await glance();
+        await panel('Hover');
+        await click('Hover');
+        await panel(fly);
+        if (sea) {
+          await panel('Pause');
+          await click('Pause');
+          await panel('Resume');
+        }
+        const stop = await read();
+        const result = await returnTitan(sea ? 'Continue over Kraken Mare' : 'Continue on Titan');
+        assert.equal(result.mare,sea);
+        for (const i of [0,2]) assert.ok(Math.abs(result.position[i]-stop.pos[i])<.00001);
+        if (sea) assert.ok(Math.abs(result.seconds-stop.seconds)<.00001);
+        await page.waitForTimeout(650);
+        assert.deepEqual(await page.evaluate(()=>titanWeb),result);
       }
       assert.deepEqual(errors,[]);
       await browser.close();
