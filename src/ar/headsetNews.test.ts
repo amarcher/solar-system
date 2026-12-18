@@ -1,3 +1,4 @@
+import { goldReport } from '../voice/escapade';
 import { betaReport } from '../voice/coronagraph';
 import { voyagerReport } from '../data/voyager';
 import { expect, it, vi } from 'vitest';
@@ -214,4 +215,23 @@ it('numbers a partial final headline page locally and follows the same snapshot 
   expect(await news.begin('More headlines',false)).toEqual(first);
   expect(load).toHaveBeenCalledTimes(1);
   expect(visit).not.toHaveBeenCalled();
+});
+
+it('opens the requested Gold camera and restores the spoken report without another fetch', async () => {
+  const photo = vi.fn(() => true);
+  const load = vi.fn(async () => [{ ...goldReport, archived: undefined }]);
+  const news = headsetNews(() => false, load, photo);
+  const report = await news.begin('Any ESCAPADE news?', true);
+  expect(report).toContain('compare both images');
+  expect(await news.begin('When were these pictures taken?', false)).toContain('November 9, 2026');
+  for (const [message, id] of [
+    ['Show me infrared', 'escapade-ir'],
+    ['Show me visible light', 'escapade-visible'],
+    ['Compare both', 'escapade'],
+  ]) {
+    await news.begin(message, false);
+    expect(photo).toHaveBeenLastCalledWith(id);
+    expect(await news.begin('Back to the story', false)).toBe(report);
+  }
+  expect(load).toHaveBeenCalledTimes(1);
 });

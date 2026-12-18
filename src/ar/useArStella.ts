@@ -9,11 +9,12 @@ import { backToTitanMap } from '../features/dragonfly/mission';
 import { partBrief, type CraftPart } from '../features/dragonfly/parts';
 import { isPassage, type Passage } from '../features/pilot/flightControls';
 import { flybyRequest } from '../features/clipper/model';
+import { goldCommand, goldDates } from '../voice/escapade';
 import { clipperCommand } from '../voice/clipper';
 import { terraDates, terraDateQuestion, terraCommand } from '../voice/terra';
 import { photographic } from '../features/pilot/kraken';
 import { jupiterPhotoRequest } from '../features/pilot/opal';
-import { clipperPair, terraPair, opal, photoVisitRequest, titanPhotoSite, archiveRequest, photoBrief, type PhotoView } from './photoView';
+import { goldPair, clipperPair, terraPair, opal, photoVisitRequest, titanPhotoSite, archiveRequest, photoBrief, type PhotoView } from './photoView';
 import { flyoverIds, flyoverWorld, isFlyover } from '../features/pilot/expedition';
 import { galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
 import {voyagerRequest,type Signal} from '../features/voyager/model';
@@ -510,6 +511,16 @@ export function useArStella(controls: RefObject<ArControls | null>) {
               turn.begin('atlas');
               return;
             }
+          }
+          if (view?.photo?.image === goldPair && terraDateQuestion(message)) {
+            turn.begin('stay');
+            conversation.current?.sendContextualUpdate('Answer in place. ' + goldDates);
+            return;
+          }
+          if (view?.photo?.image !== goldPair && !news.viewingGold() &&
+              goldCommand(message, false) !== undefined && view?.showPhoto('escapade')) {
+            turn.begin('atlas');
+            return;
           }
           if (view?.photo?.image !== clipperPair && !news.viewingClipper() && clipperCommand(message, false, false) !== undefined && view?.showPhoto('clipper-earth')) {
             turn.begin('atlas');

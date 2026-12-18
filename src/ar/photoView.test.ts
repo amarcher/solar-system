@@ -196,6 +196,25 @@ it('keeps the Vid Flumina radar image separate from the Kraken flight site', () 
   expect(pointOut(view, 'Zoom in')?.detail).toEqual(new Vector2(.3, .72));
 });
 
+it('keeps the VISIONS crop when changing wavelengths and handles missing layers', () => {
+  const view = ready('escapade');
+  expect(landmark(view)).toBeUndefined();
+  expect(titanPhotoSite(view)).toBeUndefined();
+  expect(adjacentPhoto(view, 1)).toBe('escapade');
+  expect(archiveRequest('Next photo', view)).toBeUndefined();
+  expect(photoBrief({...view,status:'failed'})).toContain('unavailable');
+  expect(photoBrief({...view,status:'loading'})).toContain('Loading both');
+  const detail = pointOut(view, 'Zoom in')!;
+  const infrared = pointOut(detail, 'Show me infrared')!;
+  expect(infrared.divider).toEqual(ready('escapade-ir').divider);
+  expect(photoBrief(infrared)).toContain('Thermal infrared.');
+  const visible = pointOut(infrared, 'Show me visible light')!;
+  expect(visible.divider).toEqual(ready('escapade-visible').divider);
+  expect(visible.detail).toEqual(detail.detail);
+  expect(pointOut(visible, 'Compare both')!.divider).toEqual({value:.5});
+  expect(pointOut(visible, 'Show me 2000')).toBeUndefined();
+});
+
 it('keeps the Terra crop registered across year switches without offering a Titan landing', () => {
   const view = ready('terra');
   expect(titanPhotoSite(view)).toBeUndefined();

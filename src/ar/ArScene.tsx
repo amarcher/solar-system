@@ -20,7 +20,7 @@ import { craftReading, type CraftPart } from '../features/dragonfly/parts';
 import { StormGuide } from '../features/pilot/stormGuide';
 import { NewsPhoto } from './NewsPhoto';
 import { coastView } from './cassini';
-import { clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
+import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
 import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
 import { orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
 import { terrainMark, stepOnMoon, markedView, moonSite, moonSpot, saveMoonView, type MoonSpot } from './moonSite';
@@ -1995,6 +1995,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       choices.push({ path: 'earth-day.webp', icon: 'light', label: 'Earth by day', press: () => earthView('day') });
       choices.push({ path: 'terra/preview.jpg', icon: 'photo', label: 'Terra comparison', cue:'Compare two Terra views of the Gulf Coast.', press: () => showPhoto('terra') });
       choices.push({ path: clipperPair.src.slice('/scenes/'.length), icon: 'photo', label: 'Europa Clipper infrared', cue:'Compare thermal views of Earth from the Europa Clipper spacecraft.', press: () => showPhoto('clipper-earth') });
+      choices.push({ path: goldPair.src.slice('/scenes/'.length), icon: 'photo', label: 'ESCAPADE Earth', cue: 'Compare infrared and visible light from Gold.', press: () => showPhoto('escapade') });
       choices.push({path:'bennu.webp', icon:'pinpoint', label:'Explore Bennu',press:()=>openBennu()});
     } else if (!surface && target && (target === 'jupiter' || resonant(target))) {
       if (!lineup && !rhythm && resonant(target)) {
@@ -2116,7 +2117,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
         else motion(photo.playback !== 'playing',()=>player.run('toggle'));
       }
     } else if (photo.divider) {
-      if (photo.status === 'ready') add('photo', photo.image === clipperPair ? 'Compare both wavelengths' : 'Compare both years', () => changePhoto({...photo, divider:{value:.5}}));
+      if (photo.status === 'ready') add('photo', photo.image === clipperPair || photo.image === goldPair ? 'Compare both wavelengths' : 'Compare both years', () => changePhoto({...photo, divider:{value:.5}}));
     } else if (photo.coast) {
       const mode = photo.coast.mode;
       if (mode === 'coast') add('room', 'Raise coastline', () => showPhoto('aerial'));

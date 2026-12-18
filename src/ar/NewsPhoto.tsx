@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SRGBColorSpace, TextureLoader, type Texture, Vector2 } from 'three';
 import { abell } from '../features/atlas/abell';
 import { galaxyShader, useGalaxyDetails } from '../features/atlas/GalaxyDetails';
-import { clipperPair, terraPair, opal, detailSpan, landmarkOffset, type PhotoView } from './photoView';
+import { goldPair, clipperPair, terraPair, opal, detailSpan, landmarkOffset, type PhotoView } from './photoView';
 import { createLabelTexture, finish } from './textSprite';
 
 // At headset scale a single compressed credit line can be unreadable.
@@ -70,7 +70,10 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
   const frame = image === huygens ? huygens.frame : undefined;
   const details = useGalaxyDetails(image, view.status === 'ready');
   const clipper = image === clipperPair;
-  const caption = clipper
+  const gold = image === goldPair;
+  const caption = gold
+    ? view.divider?.value === 0 ? 'Gold · Visible' : view.divider?.value === 1 ? 'Gold · Infrared' : image.label
+    : clipper
     ? view.divider?.value === 0 ? 'Longer wavelength' : view.divider?.value === 1 ? 'Two bands' : image.label
     : view.divider?.value === 0 ? 'Terra · 2026' : view.divider?.value === 1 ? 'Terra · 2000' : image.label;
   const text = view.relief ? view.status === 'failed' ? 'Terrain unavailable' : reliefCaption(view.relief) : view.status === 'failed' ? 'Image unavailable' : view.coast && view.coast.mode !== 'coast' ? 'Kraken · Imagined relief' : caption;
@@ -90,7 +93,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
       return ()=>{live=false;};
     }
     const loader = new TextureLoader();
-    if (image === terraPair) {
+    if (image === terraPair || image === goldPair) {
       // Publish a comparison only after both registered layers arrive.
       const first = loader.loadAsync(image.src);
       const last = loader.loadAsync(image.later);
@@ -139,7 +142,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
 
   const height = image === abell ? 1.16 : 1.51;
   const creditHeight = 1.28 * attribution.image.height / attribution.image.width;
-  const width = clipper ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
+  const width = clipper || gold ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
   return <group position={view.anchor} rotation-y={view.yaw}>
     {view.relief?.grid && <MelasRelief view={{...view.relief,grid:view.relief.grid}} press={select}/>}
     {map && view.coast && <KrakenRelief map={map} coast={view.coast} press={()=>select(new Vector2(.5,.5))} finish={finishRoute}/>}
@@ -147,7 +150,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
     {map && !view.rover && !view.coast && <mesh name="Telescope photograph" {...pointer}>
       <planeGeometry args={[width, height]} />
       <meshBasicMaterial map={map} toneMapped={false}
-        customProgramCacheKey={() => clipper ? 'clipper-comparison' : later ? 'terra-comparison' : details ? image.src : 'photo'}
+        customProgramCacheKey={() => gold ? 'gold-comparison' : clipper ? 'clipper-comparison' : later ? 'terra-comparison' : details ? image.src : 'photo'}
         onBeforeCompile={shader => {
           if (clipper || later) {
             shader.uniforms.terraLater = {value:later ?? map};
@@ -159,7 +162,17 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
             );
             shader.fragmentShader = 'varying float plateX; uniform sampler2D terraLater; uniform float terraSplit;\n' +
               shader.fragmentShader.replace('#include <map_fragment>', `
-                ${clipper ? `
+                ${gold ? `
+                  // VISIONS. Match the measured limb crops in ClipperEarth.css.
+                  // Texture coordinates start at the bottom of each full frame.
+                  // Leave black on the night side, but expose the sky beyond the limb.
+                  if (distance(vMapUv,vec2(.5)) > .456) discard;
+                  vec2 offset = (vMapUv - .5) / .45;
+                  vec2 thermal = (vec2(746., 1705.-717.) + offset*254.) / vec2(2160.,1705.);
+                  vec2 visible = (vec2(535., 1999.-830.) + offset*364.) / vec2(2000.,1999.);
+                  diffuseColor.rgb = texture2D(map,thermal).rgb;
+                  vec3 recent = texture2D(terraLater,visible).rgb;
+                ` : clipper ? `
                   // Match ClipperEarth.css. Register the two square crops
                   // of PIA26821 about the lower limb of the right disk.
                   // Leave the background visible outside the black margin.
@@ -196,7 +209,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
       <ringGeometry args={image === opal ? [.287, .294, 96] : [.057, .063, 64]} />
       <meshBasicMaterial color="#ffcf75" toneMapped={false} />
     </mesh>}
-    {view.credits && <mesh name="Photo attribution" position={frame ? [0, (height + creditHeight) / 2 + .04, 0] : view.relief ? [0,.61,.02] : view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
+    {view.credits && <mesh name="Photo attribution" position={frame || gold ? [0, (height + creditHeight) / 2 + .04, 0] : view.relief ? [0,.61,.02] : view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
       <planeGeometry args={[1.28, creditHeight]} />
       <meshBasicMaterial map={attribution} transparent depthWrite={false} toneMapped={false} />
     </mesh>}

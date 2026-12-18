@@ -1,3 +1,4 @@
+import { goldBrief, goldCommand, goldCredit, goldInfrared, goldReport, goldVisible } from '../voice/escapade';
 import type { Flyby } from '../features/clipper/model';
 import { melasPlate, reliefBrief, reliefView } from './melasModel';
 import { RoverView, roverImage, singingImage } from './roverView';
@@ -26,6 +27,15 @@ export const clipperPair = {
   src: clipperImage,
   credit: 'NASA/JPL-Caltech/ASU · PIA26821 · Assigned colors · Approximate visual alignment',
   source: clipperReport.link,
+} as const;
+
+export const goldPair = {
+  instrument: 'visions',
+  label: 'Infrared · Gold · Visible',
+  src: goldInfrared,
+  later: goldVisible,
+  credit: 'VISIONS · 9 Nov 2026 · Approximate visual alignment · ' + goldCredit,
+  source: goldReport.link,
 } as const;
 
 export const terraPair = {
@@ -73,15 +83,16 @@ export function placePhoto(head: Vector3, heading: Vector3) {
 }
 
 export function photoView(id: string, head: Vector3, heading: Vector3, fromReport = false) {
+  const goldSplit = id === 'escapade-ir' ? 1 : id === 'escapade-visible' ? 0 : id === 'escapade' ? .5 : undefined;
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
+  const image = id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === terraPair || image === clipperPair ? {value: .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
+  return { flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
     playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
@@ -94,6 +105,7 @@ export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   if (image === singingImage) return 'perseverance';
   if (image === roverImage) return 'curiosity';
   if (image === clipperPair) return 'clipper-earth';
+  if (image === goldPair) return 'escapade';
   if (image === terraPair) return 'terra';
   if ('instrument' in image && image.instrument === 'io') return image.code;
   if ('instrument' in image) return image.instrument === 'radar' ? 'vims' : 'polar';
@@ -114,7 +126,7 @@ export function archiveRequest(message:string, current?:PhotoView) {
   const image = current?.image;
   if (image === opal || image === coronagraph) return telescopeRequest(message);
   if (image && 'instrument' in image) {
-    if (image.instrument === 'mastcam' || image.instrument === 'io' || image.instrument === 'modis' || image.instrument === 'e-themis') return;
+    if (image.instrument === 'mastcam' || image.instrument === 'io' || current?.divider) return;
     if (/^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return image.instrument === 'radar' ? 'vims' : 'polar';
     return telescopeRequest(message);
   }
@@ -133,6 +145,13 @@ export function photoBrief(view: PhotoView) {
       if(view.rover?.singing && view.status!=='ready') return view.status==='failed' ? 'Perseverance panorama unavailable.' : 'Loading Perseverance’s panorama.';
       if (view.status !== 'ready') return view.status === 'failed' ? 'Curiosity panorama unavailable.' : 'Loading Curiosity’s panorama.';
       return view.rover!.brief + ' A curved photograph. Drag across the view to pan or tap a detail to magnify. ' + view.rover!.snapshot();
+    }
+    if (image.instrument === 'visions') {
+      if (view.status !== 'ready') return view.status === 'failed'
+        ? 'ESCAPADE image comparison unavailable. Offer Back.' : 'Loading both ESCAPADE images.';
+      return goldBrief(view.divider!.value * 100) +
+        (view.detail ? ' Drag to pan or zoom out to compare.' : ' Drag to compare. Select a detail to enlarge it.') +
+        (view.fromReport ? ' Offer “back to the story”.' : '');
     }
     if (image.instrument === 'e-themis') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Europa Clipper scan unavailable.' : 'Loading Europa Clipper’s infrared scan of Earth.';
@@ -224,10 +243,10 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
     return { ...view, credits: false, detail: undefined, marker: undefined, galaxy: undefined };
   if (view.player || view.coast || view.rover) return;
   if ('instrument' in view.image) {
-    if (view.image.instrument === 'e-themis') {
+    if (view.image.instrument === 'visions' || view.image.instrument === 'e-themis') {
       if (/^(?:zoom in|get closer)$/.test(text))
         return {...view, credits:false, detail:view.detail ?? new Vector2(.43,.5)};
-      const split = clipperCommand(message, true, true);
+      const split = view.image.instrument === 'visions' ? goldCommand(message, true) : clipperCommand(message, true, true);
       if (split === undefined) return;
       return {...view, credits:false, divider:{value:split / 100}};
     }

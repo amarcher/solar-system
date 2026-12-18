@@ -153,7 +153,7 @@ try {
     };
     await p.waitForFunction(() => window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 65);
     await p.waitForTimeout(1250);
-    if (process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    if (process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -677,13 +677,15 @@ try {
       await browser.close();
       process.exit(0);
     }
-    if (process.env.TERRA || process.env.CLIPPER) {
+    if (process.env.ESCAPADE || process.env.TERRA || process.env.CLIPPER) {
+      const gold = !!process.env.ESCAPADE;
       const clipper = !!process.env.CLIPPER;
       const liveClipper = process.env.CLIPPER === 'live';
-      const title = liveClipper ? 'Europa Clipper Snaps Earth Images' : clipper ? 'Earth in infrared from Europa Clipper' : 'Terra’s Parting Shot';
+      const title = gold ? process.env.ESCAPADE === 'live' ? 'A Gold View of the Blue Planet' : 'ESCAPADE’s farewell view' : liveClipper ? 'Europa Clipper Snaps Earth Images' : clipper ? 'Earth in infrared from Europa Clipper' : 'Terra’s Parting Shot';
       await p.waitForFunction(() => window.guide);
-      if (liveClipper) await say('Any news about Europa Clipper?');
-      else if (clipper || process.env.TERRA !== 'live') {
+      if (process.env.ESCAPADE === 'live') await say('Any ESCAPADE news?');
+      else if (liveClipper) await say('Any news about Europa Clipper?');
+      else if (gold || clipper || process.env.TERRA !== 'live') {
         // Exercise the archive after Terra rotates out of the 30-day feed.
         await say('Open the NASA archive');
         await p.waitForFunction(()=>window.messages?.at(-1)?.includes('NASA archive'));
@@ -702,14 +704,14 @@ try {
       }
       if (!clipper) {
         await say('When were these images taken?');
-        await context('November 30, 2026');
+        await context(gold ? 'November 9, 2026' : 'November 30, 2026');
       }
       await say('Compare the images');
-      await context(clipper ? 'PIA26821' : 'Terra MODIS Gulf Coast comparison');
+      await context(gold ? '[ESCAPADE · Earth]' : clipper ? 'PIA26821' : 'Terra MODIS Gulf Coast comparison');
       const captures = {};
       const snap = async name => {
         await p.waitForTimeout(350);
-        const path = process.env.SHOTS ? '/tmp/'+(clipper?'clipper17-':'terra17-')+(room?'AR':'VR')+name+'.png' : undefined;
+        const path = process.env.SHOTS ? '/tmp/'+(gold?'gold-':clipper?'clipper17-':'terra17-')+(room?'AR':'VR')+name+'.png' : undefined;
         captures[name] = (await p.screenshot({path})).toString('base64');
       };
       if (clipper) {
@@ -736,7 +738,10 @@ try {
         console.log('3D flyby, closest approach, controller playback, path selection and return passed');
       }
       await snap('pair');
-      for (const [side,subject,description] of clipper ? [
+      for (const [side,subject,description] of gold ? [
+        ['left','infrared','Thermal infrared.'],
+        ['right','visible light','Visible light.'],
+      ] : clipper ? [
         ['left','South America','Only the two-band view'],
         ['right','the atmosphere','Only the longer wavelength'],
       ] : [['left',2000,'Only 2000 is visible.'],['right',2026,'Only 2026 is visible.']]) {
@@ -745,7 +750,7 @@ try {
         await snap(side);
       }
       await say(clipper ? 'Compare both views' : 'Compare both');
-      await context(clipper ? 'Left is the two-band view' : '2000 is on the left');
+      await context(gold ? 'Infrared on the left' : clipper ? 'Left is the two-band view' : '2000 is on the left');
       await p.evaluate(()=>aimAt('Telescope photograph'));
       await p.waitForTimeout(250);
       await p.evaluate(()=>trigger(1));
@@ -3385,7 +3390,7 @@ try {
       await glance();
       await panel(id);
     }
-    if (titanLink) return pressController(id, lift, local);
+    if (titanLink || process.env.EARTH_LIGHT) return pressController(id, lift, local);
     await page.evaluate(([id, lift, local]) => aimAt(id, lift, false, .22, local), [id, lift, local]);
     await page.waitForTimeout(140);
     await page.evaluate(() => trigger(1));
@@ -3759,6 +3764,7 @@ try {
         window.xr?.isPresenting &&
         eye.cameras?.length === 2 &&
         panels().Leave &&
+        !panels()['Loading the solar system…'] &&
         scene.getObjectByName('target-jupiter'),
     );
     await page.waitForTimeout(1200);
@@ -3868,7 +3874,7 @@ try {
         }, label === 'Earth at night');
         console.log(mode, label, 'controller selection passed');
       }
-      for (const [label,width] of [['Terra comparison',2877],['Europa Clipper infrared',1600]]) {
+      for (const [label,width] of [['Terra comparison',2877],['Europa Clipper infrared',1600],['ESCAPADE Earth',2160]]) {
         await glance();
         await panel('Nearby scenes');
         await page.waitForTimeout(300);
@@ -3892,8 +3898,15 @@ try {
       await page.waitForFunction(()=>scene.getObjectByName('Nightingale guide')?.visible);
       await click('Back to model');
       await page.waitForFunction(()=>!scene.getObjectByName('Bennu exhibit'));
+      // Leaving Bennu changes the row layout. Aim at the restored action.
+      await page.waitForFunction(() => {
+        if (!panels().Leave) return false;
+        aimAt('Leave');
+        return scene.getObjectsByProperty('name', 'Control hint')
+          .some(m => m.visible && m.material.map.image._label === 'Leave');
+      });
       assert.deepEqual(errors,[]);
-      await click('Leave');
+      await pressController('Leave');
       await entry.waitFor();
       continue;
     }
