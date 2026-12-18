@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
 import {
-  anchorInFront, blendViews, createGrab, createView, dragView, focusScale, measureGrab, originForView, roomPosition, roomReveal, rollAbout, scenePosition, sharedRoll,
+  anchorInFront, arcAround, blendViews, createGrab, createView, dragView, flightView, focusScale, hazardsFor, keepClear, measureGrab, originForView, roomPosition, roomReveal, rollAbout, scenePosition, sharedRoll,
   FOCUS_RADIUS_METERS, SAFE_SPOT, SCALE_LIMITS, UNITS_PER_METER, type View,
 } from './arPlacement';
 
@@ -179,5 +179,97 @@ describe('roomReveal', () => {
       expect(reveal).toBeGreaterThanOrEqual(previous);
       previous = reveal;
     }
+  });
+});
+
+describe('flying round what is in the way', () => {
+  const head = new Vector3(0, 1.5, 0);
+  const viewAt = (x: number, radius: number) => {
+    const view = createView();
+    view.scale = focusScale(radius);
+    view.focus.set(x, 0, 0);
+    view.anchor.set(0, 1.35, -1.6);
+    return view;
+  };
+  /** The closest the viewer comes to a point over a whole flight, in scene units. */
+  const closest = (from: ReturnType<typeof createView>, to: ReturnType<typeof createView>, arc: Vector3, centre: Vector3) => {
+    let least = Infinity;
+    const view = createView();
+    for (let step = 0; step <= 200; step++) {
+      least = Math.min(least, scenePosition(flightView(from, to, step / 200, arc, head, view), head).distanceTo(centre));
+    }
+    return least;
+  };
+
+  it('leaves a clear flight straight', () => {
+    const arc = arcAround(viewAt(10, 0.32), viewAt(20, 0.9), head, hazardsFor(viewAt(10, 0.32), viewAt(20, 0.9), head, [{ centre: new Vector3(15, 0, 30), radius: 0.9 }]));
+    expect(arc.length()).toBe(0);
+  });
+
+  it('swings out to miss a planet on the straight line', () => {
+    const from = viewAt(10, 0.32);
+    const to = viewAt(30, 0.04);
+    // Squarely on the viewer's straight path, half way.
+    const start = scenePosition(from, head);
+    const end = scenePosition(to, head);
+    const planet = { centre: start.clone().lerp(end, 0.5), radius: 0.9 };
+    expect(closest(from, to, new Vector3(), planet.centre)).toBeLessThan(planet.radius);
+    const arc = arcAround(from, to, head, hazardsFor(from, to, head, [planet]));
+    expect(arc.length()).toBeGreaterThan(0);
+    expect(closest(from, to, arc, planet.centre)).toBeGreaterThan(planet.radius * 1.5);
+  });
+
+  it('starts and ends where a straight flight would', () => {
+    const from = viewAt(10, 0.32);
+    const to = viewAt(30, 0.04);
+    const arc = new Vector3(0, 5, 0);
+    expect(flightView(from, to, 1, arc, head, createView()).focus.distanceTo(to.focus)).toBeLessThan(1e-9);
+    expect(flightView(from, to, 0, arc, head, createView()).focus.distanceTo(from.focus)).toBeLessThan(1e-9);
+  });
+
+  it('does not try to avoid a body the viewer starts inside', () => {
+    const from = viewAt(10, 0.9);
+    const around = { centre: scenePosition(from, head), radius: 0.9 };
+    expect(hazardsFor(from, viewAt(30, 0.04), head, [around])).toEqual([]);
+  });
+
+  it('does not come closer to a body it starts beside than it began', () => {
+    const from = viewAt(10, 0.32);
+    const to = viewAt(30, 0.04);
+    const start = scenePosition(from, head);
+    const end = scenePosition(to, head);
+    // Just ahead of the viewer on the way out: nearer than the usual clearance allows.
+    const beside = { centre: start.clone().lerp(end, 0.06), radius: 0.9 };
+    const began = start.distanceTo(beside.centre);
+    expect(began).toBeLessThan(beside.radius * 1.8);
+    expect(closest(from, to, new Vector3(), beside.centre)).toBeLessThan(beside.radius * 0.5);
+    const least = closest(from, to, arcAround(from, to, head, hazardsFor(from, to, head, [beside])), beside.centre);
+    expect(least).toBeGreaterThan(began * 0.85);
+    expect(least).toBeGreaterThan(beside.radius);
+  });
+});
+
+describe('keepClear', () => {
+  const planet = { centre: new Vector3(10, 0, 0), radius: 1, keepOut: 1.8, planOut: 2.25 };
+
+  it('asks for nothing when the viewer is clear', () => {
+    expect(keepClear(new Vector3(10, 3, 0), [planet]).length()).toBe(0);
+  });
+
+  it('pushes the viewer straight out of a body that has drifted into the way', () => {
+    const push = keepClear(new Vector3(10, 0.5, 0), [planet]);
+    expect(push.x).toBeCloseTo(0);
+    expect(push.y).toBeCloseTo(1.3);
+  });
+
+  it('asks less of a flight that ends close beside a body', () => {
+    const from = createView();
+    const to = createView();
+    to.focus.set(20, 0, 0);
+    const head = new Vector3();
+    const end = scenePosition(to, head);
+    const [beside] = hazardsFor(from, to, head, [{ centre: end.clone().add(new Vector3(0, 1.2, 0)), radius: 1 }]);
+    expect(beside.keepOut).toBeCloseTo(1.2 * 0.95);
+    expect(keepClear(end, [beside]).length()).toBe(0);
   });
 });

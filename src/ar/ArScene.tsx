@@ -10,7 +10,7 @@ import {
 import { planets } from '../data/planets';
 import { getMoonsByPlanet, moons } from '../data/moons';
 import { sun } from '../data/sun';
-import { getMoonPosition, getPlanetPosition } from '../utils/planetPositions';
+import { forgetMoonPosition, getMoonPosition, getPlanetPosition } from '../utils/planetPositions';
 import { moonVisualRadius } from '../utils/moonFraming';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { GraphicsQualityContext, type GraphicsQuality } from '../performance/useGraphicsQuality';
@@ -20,7 +20,7 @@ import { SunMesh } from '../components/scene/Sun';
 import { MilkyWay } from '../components/scene/CelestialLayers';
 import { RealisticStarField } from '../components/scene/RealisticStarField';
 import {
-  anchorInFront, blendViews, copyView, createGrab, createView, dragView, focusScale, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
+  anchorInFront, arcAround, copyView, hazardsFor, type Hazard, createGrab, createView, dragView, flightView, focusScale, keepClear, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
   FOCUS_PLACEMENT, PREVIEW_FOCUS_PLACEMENT, PREVIEW_PLACEMENT, ROOM_PLACEMENT, SAFE_SPOT, UNITS_PER_METER,
 } from './arPlacement';
 import { SpaceHands } from './SpaceHands';
@@ -102,6 +102,7 @@ const positionOf = (body: Body): Vector3 => {
 const bodyPosition = (id: string) => { const body = BODY_BY_ID.get(id); return body ? positionOf(body) : SUN_POSITION; };
 const ignoreRaycast = () => null;
 const keepInPlace = () => {};
+const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Scene units per metre right now. Written once a frame by the scene, read by every panel. */
@@ -127,6 +128,9 @@ const pressedButton = (pressed: boolean) => { pinch.onButton = pressed; };
 
 const UNIT_PLANE = new PlaneGeometry(1, 1);
 const viewerPosition = new Vector3();
+const viewerNow = new Vector3();
+const drift = new Vector3();
+const neededNudge = new Vector3();
 
 /** Stars for the dark sky, scattered evenly. The same sky every time. */
 const STAR_GEOMETRY = (() => {
@@ -303,6 +307,27 @@ const createFlight = () => ({
   to: createView(),
   now: createView(),
   targetId: 'sun',
+  /** A moon the viewer has asked for that is not drawn yet; the flight starts when it is. */
+  awaitedId: null as string | null,
+  awaitedFrames: 0,
+  /**
+   * Both ends of a flight keep orbiting while it is under way. It sets out in step with the body it is
+   * leaving, so that body does not slide away underfoot, and is in step with its destination by half way,
+   * so the destination glides in straight instead of swinging sideways as it orbits.
+   */
+  leavingId: 'sun',
+  /** Where the flight began, measured from the body it is leaving, and where both bodies were then and are now. */
+  leavingOffset: new Vector3(),
+  leavingThen: new Vector3(),
+  leavingNow: new Vector3(),
+  arrivingThen: new Vector3(),
+  /** How far the flight swings out to pass round anything in its way, in scene units. */
+  arc: new Vector3(),
+  /** Where the viewer's head was, in room metres, when the flight was planned. */
+  head: new Vector3(),
+  /** What the flight must not pass through, and the push that is keeping it out of anything that has drifted into its way. */
+  inTheWay: [] as Hazard[],
+  nudge: new Vector3(),
   fromDarkness: 0,
   toDarkness: 0,
   darkness: 0,
@@ -388,11 +413,14 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
 
   const heading = () => forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
 
-  /** Fly to a body, or back to the room view when no body is given. */
-  const flyTo = (body: Body | null) => {
+  /** Starts the flight itself, once the destination's place is known. */
+  const takeOff = (body: Body | null) => {
     const flight = flightRef.current;
-    if (!flight.placed) return false;
+    flight.awaitedId = null;
     copyView(flight.now, flight.from);
+    flight.leavingId = flight.targetId;
+    flight.leavingThen.copy(flight.leavingNow.copy(flight.to.focus));
+    flight.leavingOffset.subVectors(flight.from.focus, flight.leavingThen);
     flight.regrip = true;
     flight.fromDarkness = flight.darkness;
     flight.elapsed = 0;
@@ -408,11 +436,28 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
       flight.to.turn.identity();
       flight.to.anchor.copy(flight.home);
       flight.toDarkness = 0;
-      setMoved(false);
     }
+    flight.arrivingThen.copy(flight.to.focus.copy(bodyPosition(flight.targetId)));
+    // Everything drawn at the destination is something not to fly through, the destination included:
+    // the flight ends beside it, and must not cut through it to get there.
+    const family = body ? body.parentId ?? body.id : null;
+    const drawn = [...BODIES, ...MOON_BODIES.filter((moon) => moon.parentId === family && getMoonPosition(moon.id))]
+      .map((other) => ({ centre: positionOf(other), radius: other.radius }));
+    flight.inTheWay = hazardsFor(flight.from, flight.to, flight.head.copy(camera.position), drawn);
+    arcAround(flight.from, flight.to, flight.head, flight.inTheWay, flight.arc);
+  };
+
+  /** Fly to a body, or back to the room view when no body is given. */
+  const flyTo = (body: Body | null) => {
+    const flight = flightRef.current;
+    if (!flight.placed) return false;
+    if (!body) setMoved(false);
     if (body) setMoonsOf(body.parentId ?? body.id);
     setVisit(body && { id: body.id, session });
     onFocusChange(body?.id ?? null);
+    // A moon is only given a place once its planet's moons are drawn, a frame or two from now.
+    if (body?.parentId && !getMoonPosition(body.id)) { flight.awaitedId = body.id; flight.awaitedFrames = 0; }
+    else takeOff(body);
     return true;
   };
 
@@ -446,11 +491,33 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
       system.current.visible = true;
     }
 
+    // If a moon is never drawn, the flight goes to where its planet is rather than never leaving.
+    if (flight.awaitedId && (getMoonPosition(flight.awaitedId) || ++flight.awaitedFrames > 120)) takeOff(BODY_BY_ID.get(flight.awaitedId) ?? null);
+
     flight.elapsed = reducedMotion ? FLIGHT_SECONDS : Math.min(flight.elapsed + delta, FLIGHT_SECONDS);
     const progress = easeInOut(flight.elapsed / FLIGHT_SECONDS);
-    // The destination keeps orbiting during and after the flight, and the view follows it.
+    // The destination keeps orbiting during and after the flight, and the view follows it. The start of
+    // the flight is carried along with it, or the destination would drift sideways on its way in.
     flight.to.focus.copy(bodyPosition(flight.targetId));
-    const view = blendViews(flight.from, flight.to, progress, flight.now);
+    if (flight.elapsed < FLIGHT_SECONDS) {
+      // A moon that is no longer drawn has no place; the flight leaves from where it last was.
+      const leaving = BODY_BY_ID.get(flight.leavingId);
+      if (leaving && (!leaving.parentId || getMoonPosition(leaving.id))) flight.leavingNow.copy(positionOf(leaving));
+      const inStep = smooth(Math.min(Math.max((progress - 0.25) / 0.5, 0), 1));
+      flight.from.focus.copy(flight.leavingNow).add(flight.leavingOffset)
+        .addScaledVector(drift.subVectors(flight.to.focus, flight.arrivingThen).sub(flight.leavingNow).add(flight.leavingThen), inStep);
+    }
+    const view = flightView(flight.from, flight.to, progress, flight.arc, flight.head, flight.now);
+    // The route was planned with everything where it was at take-off; this keeps it clear of what has moved since.
+    if (flight.elapsed < FLIGHT_SECONDS) {
+      // It lets go over the last of the flight, so the arrival is exactly where the viewer was promised.
+      const needed = keepClear(scenePosition(view, flight.head, viewerNow), flight.inTheWay, neededNudge)
+        .multiplyScalar(1 - smooth(Math.max((progress - 0.85) / 0.15, 0)));
+      flight.nudge.lerp(needed, 1 - Math.exp(-delta * 30));
+      view.focus.add(flight.nudge);
+    } else {
+      flight.nudge.set(0, 0, 0);
+    }
     originForView(view, origin.current.position);
     origin.current.quaternion.copy(view.turn).invert();
     live.up.set(0, 1, 0).applyQuaternion(origin.current.quaternion);
@@ -502,6 +569,11 @@ export function ArScene({ controlsRef, stella, statusRef, onStellaTap, onFocusCh
       viewer.updateProjectionMatrix();
     }
   }, -1);
+
+  // Moons that are no longer drawn have no place; one kept from an earlier visit would send a flight astray.
+  useEffect(() => () => {
+    if (moonsOf) for (const moon of getMoonsByPlanet(moonsOf)) forgetMoonPosition(moon.id);
+  }, [moonsOf]);
 
   const focused = focusId ? BODY_BY_ID.get(focusId) : undefined;
   // While visiting a planet or one of its moons, that planet's moons can be chosen too.

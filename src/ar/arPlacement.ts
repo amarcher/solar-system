@@ -89,6 +89,152 @@ export function blendViews(from: View, to: View, progress: number, out: View): V
   return out;
 }
 
+/** Something a flight must not pass through: a body's centre and radius, in scene units. */
+export interface Obstacle {
+  centre: Vector3;
+  radius: number;
+}
+
+/** A flight keeps this many radii from the centre of anything it passes, where its two ends allow. */
+const CLEARANCE_RADII = 1.8;
+/** The route is planned a little wider than that, because everything moves on while the flight is under way. */
+const PLANNING_MARGIN = 1.25;
+const ARC_SAMPLES = 96;
+/** Sideways swings to try, in multiples of the size of whatever is in the way. */
+const ARC_REACH = [1.5, 3, 6, 12];
+
+const sample = createView();
+const viewer = new Vector3();
+const previous = new Vector3();
+const step = new Vector3();
+const nearest = new Vector3();
+const chord = new Vector3();
+const side = new Vector3();
+const candidate = new Vector3();
+const flightStart = new Vector3();
+const flightEnd = new Vector3();
+const UP = new Vector3(0, 1, 0);
+
+/**
+ * The view part-way through a flight that swings out by `arc` (scene units) on
+ * the way. The swing follows how far the viewer has travelled, not how long
+ * the flight has run: widest half way there, none at either end. `head` is the
+ * viewer's head in room metres.
+ */
+export function flightView(from: View, to: View, progress: number, arc: Vector3, head: Vector3, out: View): View {
+  blendViews(from, to, progress, out);
+  if (arc.lengthSq() === 0) return out;
+  scenePosition(from, head, flightStart);
+  scenePosition(to, head, flightEnd);
+  chord.subVectors(flightEnd, flightStart);
+  const length = chord.lengthSq();
+  if (length < 1e-12) return out;
+  const travelled = Math.min(Math.max(scenePosition(out, head, viewer).sub(flightStart).dot(chord) / length, 0), 1);
+  out.focus.addScaledVector(arc, Math.sin(Math.PI * travelled));
+  return out;
+}
+
+/** How close the straight line from `a` to `b` comes to `point`. */
+function reachOfSegment(a: Vector3, b: Vector3, point: Vector3): number {
+  step.subVectors(b, a);
+  const length = step.lengthSq();
+  const along = length < 1e-12 ? 0 : Math.min(Math.max(nearest.subVectors(point, a).dot(step) / length, 0), 1);
+  return nearest.copy(a).addScaledVector(step, along).distanceTo(point);
+}
+
+/** An obstacle, with how far a particular flight must stay from its centre, in scene units. */
+export interface Hazard extends Obstacle {
+  keepOut: number;
+  /** The route is planned to pass this far out instead, where the flight's ends allow, as everything moves on meanwhile. */
+  planOut: number;
+}
+
+/**
+ * What a flight has to keep clear of, worked out once at take-off. A flight that starts or ends close beside a
+ * body cannot keep the full distance from it, only not come closer; one that starts or ends inside a body is
+ * past helping. `head` is the viewer's head in room metres.
+ */
+export function hazardsFor(from: View, to: View, head: Vector3, obstacles: Obstacle[]): Hazard[] {
+  scenePosition(from, head, flightStart);
+  scenePosition(to, head, flightEnd);
+  return obstacles.flatMap(({ centre, radius }): Hazard[] => {
+    const nearestEnd = Math.min(flightStart.distanceTo(centre), flightEnd.distanceTo(centre));
+    if (nearestEnd <= radius) return [];
+    const most = nearestEnd * 0.95;
+    return [{ centre, radius, keepOut: Math.min(radius * CLEARANCE_RADII, most), planOut: Math.min(radius * CLEARANCE_RADII * PLANNING_MARGIN, most) }];
+  });
+}
+
+/**
+ * How badly a flight with this swing crowds what it passes: the worst shortfall, in radii of the body crowded,
+ * and that body's radius. Zero when the way is clear. The viewer covers most of the distance in a small part
+ * of the flight, so the stretches between samples are checked, not just the samples.
+ */
+function crowding(from: View, to: View, head: Vector3, arc: Vector3, hazards: Hazard[], out = { shortfall: 0, radius: 0 }) {
+  out.shortfall = 0;
+  out.radius = 0;
+  scenePosition(from, head, previous);
+  for (let index = 1; index <= ARC_SAMPLES; index++) {
+    const current = scenePosition(flightView(from, to, index / ARC_SAMPLES, arc, head, sample), head, new Vector3());
+    for (const hazard of hazards) {
+      const shortfall = (hazard.planOut - reachOfSegment(previous, current, hazard.centre)) / hazard.radius;
+      if (shortfall > out.shortfall) { out.shortfall = shortfall; out.radius = hazard.radius; }
+    }
+    previous.copy(current);
+  }
+  return out;
+}
+
+/**
+ * How far a flight should swing out, in scene units, so the viewer never
+ * passes through a body on the way. A clear straight flight is left straight.
+ * Otherwise the flight rises over the plane the planets lie in, or failing
+ * that goes round to one side. `head` is the viewer's head in room metres.
+ */
+export function arcAround(from: View, to: View, head: Vector3, hazards: Hazard[], out = new Vector3()): Vector3 {
+  out.set(0, 0, 0);
+  const start = scenePosition(from, head, new Vector3());
+  const end = scenePosition(to, head, new Vector3());
+  const straight = crowding(from, to, head, out, hazards);
+  if (straight.shortfall === 0) return out;
+  side.subVectors(end, start).cross(UP);
+  if (side.lengthSq() < 1e-9) side.set(1, 0, 0);
+  side.normalize();
+  const directions = [UP, side.clone(), side.clone().negate(), new Vector3(0, -1, 0)];
+  let least = straight.shortfall;
+  const tried = { shortfall: 0, radius: 0 };
+  for (const reach of ARC_REACH) {
+    for (const direction of directions) {
+      candidate.copy(direction).multiplyScalar(straight.radius * reach);
+      crowding(from, to, head, candidate, hazards, tried);
+      if (tried.shortfall === 0) return out.copy(candidate);
+      // Nothing may clear everything; the swing that crowds least is kept.
+      if (tried.shortfall < least) { least = tried.shortfall; out.copy(candidate); }
+    }
+  }
+  return out;
+}
+
+const away = new Vector3();
+
+/**
+ * Bodies keep moving while a flight is under way, so the route planned at
+ * take-off can drift into one. This is the push, in scene units, that takes
+ * the viewer back out of anything they have come too close to. Zero when all is clear.
+ */
+export function keepClear(viewerNow: Vector3, hazards: Hazard[], out = new Vector3()): Vector3 {
+  out.set(0, 0, 0);
+  for (const { centre, keepOut } of hazards) {
+    away.copy(viewerNow).add(out).sub(centre);
+    const distance = away.length();
+    if (distance >= keepOut) continue;
+    if (distance < 1e-6) away.copy(UP);
+    else away.divideScalar(distance);
+    out.addScaledVector(away, keepOut - distance);
+  }
+  return out;
+}
+
 /** Where the viewer's origin must sit to give this view. */
 export function originForView(view: View, target = new Vector3()): Vector3 {
   offset.copy(view.anchor).applyQuaternion(back.copy(view.turn).invert());

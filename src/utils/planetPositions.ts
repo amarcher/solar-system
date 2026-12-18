@@ -33,6 +33,11 @@ export function getMoonPosition(id: string): Vector3 | undefined {
   return moonPositions.get(id);
 }
 
+/** Drops a moon's last known position once it is no longer drawn, so nothing steers by a stale one. */
+export function forgetMoonPosition(id: string) {
+  moonPositions.delete(id);
+}
+
 const smallBodyPositions = new Map<string, Vector3>();
 
 /** Live world positions of small bodies (Rubin finds) for camera tracking. */
