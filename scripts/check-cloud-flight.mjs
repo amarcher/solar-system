@@ -194,7 +194,10 @@ try {
       } else await press('Explore scenes at ' + world);
       const dialog = page.getByRole('dialog', { name: world + ' scenes' });
       await dialog.waitFor();
-      await page.waitForTimeout(320);
+      // A fixed delay can sample the translated panel mid-reveal under
+      // GPU load. Measure its resting bounds after the finite animations.
+      await dialog.evaluate(el => Promise.all(el.getAnimations({ subtree: true })
+        .filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished)));
       assert.ok(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
       );
@@ -291,7 +294,7 @@ try {
               return ctx.getImageData(10, 155, 380, 85).data;
             };
             const before = await sample();
-            mat.fragmentShader = shader.replace('lit*=1.-.86*shadow;', '');
+            mat.fragmentShader = shader.replace('sunlight=1.-.86*shadow;', '');
             mat.needsUpdate = true;
             const after = await sample();
             mat.fragmentShader = shader;
@@ -349,7 +352,7 @@ try {
       await dock('Hover');
       const { samples: still } = await run(26);
       assert.ok(travel(still[2], still.at(-1)) < 0.00005);
-      if (rock) {
+      {
         // No clock advance. Repeated draws at the same pose must be stable.
         const drift = await page.evaluate(async () => {
           const canvas = document.createElement('canvas');
@@ -369,6 +372,17 @@ try {
         });
         console.log('Fixed-pose mean change', drift);
         assert.ok(drift < 0.35);
+      }
+      if (!rock) {
+        await dock('More');
+        await press('About this scene');
+        const note = page.locator('.pilot-note');
+        await note.first().waitFor({ state: 'visible' });
+        const text = (await note.allInnerTexts()).join(' ');
+        assert.match(text, /artist’s impression/i);
+        assert.doesNotMatch(text, /Hubble/);
+        assert.ok(await note.locator('a[href^="https://science.nasa.gov/"]').count());
+        await press('Close');
       }
       if (!touch && !rock) assert.ok(still.at(-1).clock > still[2].clock);
       await dock('Fly');
