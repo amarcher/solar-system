@@ -61,7 +61,7 @@ export function newsItems(xml: string, now = Date.now()) {
       summary(field(item, 'description')) ||
       summary(field(item, 'content:encoded').slice(0, 1200));
     if (
-      !/\b(voyager|dragonfly|bennu|earth|sun|moons?|planet\w*|asteroid\w*|comet\w*|exoplanet\w*|solar|stars?|stellar|starlight|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|titan|europa|enceladus|webb|hubble|galax\w+|black hole|cosmic|supernova|nebula|space telescope|universe)\b/i.test(
+      !/\b(voyager|dragonfly|bennu|earth|sun|lunar|moons?|planet\w*|asteroid\w*|comet\w*|exoplanet\w*|solar|stars?|stellar|starlight|mercury|venus|mars|martian|jupiter|saturn|uranus|neptune|pluto|titan|europa|enceladus|webb|hubble|galax\w+|black hole|cosmic|supernova|nebula|space telescope|universe)\b/i.test(
         title + ' ' + excerpt,
       )
     )

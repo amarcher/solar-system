@@ -117,7 +117,9 @@ try {
       await p.route('**/api/astronomy-news',r=>r.fulfill({json:[{
         title:'A Gold View of the Blue Planet', published: date, link,
         excerpt:'ESCAPADE flew past Earth en route to the Red Planet.',
-      }]}));
+      }, ...['The moon Titan', 'Lunar terrain', 'Martian dunes'].map((title,i) => ({
+        title, published: date, excerpt:'Test fixture.', link:'https://science.nasa.gov/missions/test-'+i+'/',
+      }))]}));
     }
     await p.goto('/');
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
@@ -163,6 +165,27 @@ try {
     await p.goBack();
     await article.waitFor();
     await p.keyboard.press('Escape');
+    if (process.env.NEWS_WORLDS !== 'live') {
+      for (const [topic, title, request, path] of [
+        ['lunar', 'Lunar terrain', 'Fly me to the Moon', '/planets/earth/moons/moon'],
+        ['Titan', 'The moon Titan', 'Take me to that moon', '/planets/saturn/moons/titan'],
+        ['Martian', 'Martian dunes', 'Fly me to Mars', '/planets/mars'],
+      ]) {
+        await say('Any ' + topic + ' news?');
+        if (topic === 'Martian') {
+          await article.waitFor();
+          await say('Next story');
+        }
+        const headline = reader.getByRole('link', {name:title, exact:true});
+        await headline.waitFor({timeout:5000});
+        await say(request);
+        await p.waitForURL('**' + path, {timeout:5000});
+        await say('Back to the story');
+        await headline.waitFor({timeout:5000});
+        await p.keyboard.press('Escape');
+        console.log(topic, 'report round trip passed');
+      }
+    }
     await p.getByRole('button',{name:'Time controls',exact:true}).click();
     assert.match(await p.locator('.time-controls__display').innerText(),/2040.*03:04 UTC/s);
     assert.deepEqual(errors,[]);

@@ -1,3 +1,4 @@
+import { reportSubjects } from './newsTopic';
 import { planets } from '../data/planets';
 import { moons } from '../data/moons';
 import type { NewsItem } from './news';
@@ -14,21 +15,18 @@ export function newsWorlds(title: string, excerpt = ''): Destination[] {
 }
 
 function destinations(text: string): Destination[] {
-  const title = text.replace(/\bthe Red Planet\b/g, 'Mars')
-    .replace(/\bEarth Observatory\b/gi, '');
-  const names =
-    title
-      .replace(/\b(?:Earth|Mars|Jupiter|Neptune|Saturn|Venus)[- ](?:like|size[d]?|mass|class)\b/gi, '')
-      .replace(/\b(?:super|near)[- ]Earth\b/gi, '')
-      .toLowerCase()
-      .match(/[a-z]+/g) ?? [];
+  // Only count the specific occurrence of Earth's Moon. A different
+  // satellite may appear earlier in the same headline.
+  const names = reportSubjects(text).toLowerCase().match(/\bthe moon\b|[a-z]+/g) ?? [];
   const result: Destination[] = [];
-  for (const name of names) {
+  for (const token of names) {
+    if (token === 'moon') continue;
+    const name = token === 'the moon' ? 'moon' : token;
     const planet = planets.find((p) => p.id === name);
     const moon = moons.find((m) => m.id === name);
     if (result.some((d) => d.id === name)) continue;
     if (planet) result.push({ kind: 'planet', id: name, name: planet.name });
-    else if (moon && (name !== 'moon' || /\b(?:the moon|earth[’']s moon)\b/i.test(title)))
+    else if (moon)
       result.push({ kind: 'moon', id: name, name: moon.name });
   }
   return result.slice(0, 3);
@@ -67,7 +65,7 @@ export function newsFollowUp(message: string, worlds: Destination[], offered?: D
   if (page) return { delta: page[1] === 'next' ? 1 : -1 };
   const there = /^(?:(?:take|bring) (?:me|us)|go|fly(?: me| us)?) there$/.test(command);
   const place = there ? 'there' :
-    command.match(/^(?:show (?:me|us)|(?:take|bring) (?:me|us) to|(?:go|fly) to|visit|explore|see) (.+)$/)?.[1] ??
+    command.match(/^(?:show (?:me|us)|(?:take|bring|fly) (?:me|us) to|(?:go|fly) to|visit|explore|see) (.+)$/)?.[1] ??
     (offered ? command : undefined);
   if (!place) return;
 

@@ -6,6 +6,13 @@ import { newsWorlds, newsFollowUp, publicationAnswer } from './newsWorlds';
 it.each([
   ['Jupiter’s icy moon Europa', ['jupiter', 'europa']],
   ['Moon phases on the Moon', ['moon']],
+  ['Lunar craters', ['moon']],
+  ['Martian ice', ['mars']],
+  ['The moon Titan', ['titan']],
+  ['Saturn’s moon Titan and the Moon', ['saturn', 'titan', 'moon']],
+  ['The moon of Saturn', ['saturn']],
+  ['The Moon and the moon Titan', ['moon', 'titan']],
+  ['A lunar eclipse seen from Earth', ['moon', 'earth']],
   ['Saturn’s moon Titan and Titan’s dunes', ['saturn', 'titan']],
   ['A near-Earth asteroid', []],
   ['A super-Earth and a Neptune-sized planet', []],
@@ -86,4 +93,20 @@ it('resolves a trip only against the requested story and spoken options', () => 
   expect(newsFollowUp('Go there', [])?.question).toContain('No matching');
   for (const question of ['Do not take me there', 'How long to fly there?', 'Is the first one bigger?'])
     expect(newsFollowUp(question, worlds, options)).toBeUndefined();
+});
+
+it('keeps lunar and Titan reports distinct through a headset visit and return', async () => {
+  const fly = vi.fn(() => true);
+  const news = headsetNews(fly, async () => [
+    { ...story, title: 'The moon Titan', excerpt: '', link: 'https://science.nasa.gov/missions/test-titan/' },
+    { ...story, title: 'Lunar terrain', excerpt: '', link: 'https://science.nasa.gov/missions/test-moon/' },
+  ]);
+  expect(await news.begin('Any lunar news?', true)).toContain('Lunar terrain');
+  expect(fly).not.toHaveBeenCalled();
+  expect(await news.begin('Fly me to the Moon', false)).toContain('related model');
+  expect(fly).toHaveBeenCalledWith('moon');
+  expect(await news.begin('Back to the story', false)).toContain('Lunar terrain');
+  expect(await news.begin('Any Titan news?', true)).toContain('The moon Titan');
+  expect(await news.begin('Take me to that moon', false)).toContain('related model');
+  expect(fly).toHaveBeenLastCalledWith('titan');
 });

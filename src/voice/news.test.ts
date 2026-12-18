@@ -26,6 +26,11 @@ it('selects dated NASA items, rejects impersonation and removes markup', () => {
     },
   ]);
 });
+it.each(['Lunar ice', 'Martian dunes'])('admits %s without a second topic keyword', title => {
+  const xml = report().replace('Jupiter &amp; Io', title);
+  expect(newsItems(xml, Date.parse(date)).map(item => item.title)).toEqual([title]);
+});
+
 it('avoids making news claims when offline', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
   try {

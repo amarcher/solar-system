@@ -38,6 +38,8 @@ const subjects = [
 ];
 const aliases: Record<string, string> = {
   'red planet': 'Mars',
+  martian: 'Mars',
+  lunar: 'Moon',
   'voyager one': 'Voyager 1',
   'voyager two': 'Voyager 2',
   'ngc 1316': 'Fornax A',
@@ -148,10 +150,25 @@ export function newsTool(
   };
 }
 
+// Use the same subjects for filtering and visiting. A generic satellite
+// reference ("the moon Titan") must not introduce Earth's Moon.
+const satelliteNames = new Set(moons.map(m => m.id));
+export function reportSubjects(text: string) {
+  return text
+    .replace(/’/g, "'")
+    .replace(/\bthe moon\s+(\w+)/gi, (phrase, next: string) =>
+      satelliteNames.has(next.toLowerCase()) || next.toLowerCase() === 'of' ? next : phrase)
+    .replace(/\b(?:the moon|earth's moon|lunar)\b/gi, 'the Moon')
+    .replace(/\bthe Red Planet\b/g, 'Mars')
+    .replace(/\bmartian\b/gi, 'Mars')
+    .replace(/\bEarth Observatory\b/gi, '')
+    .replace(/\b(?:Earth|Mars|Jupiter|Neptune|Saturn|Venus)[- ](?:like|sized?|mass|class)\b/gi, '')
+    .replace(/\b(?:super|near)[- ]Earth\b/gi, '');
+}
+
 const terms: Record<string, RegExp> = {
-  Moon: /\b(?:lunar|earth's moon|the moon)\b/i,
+  Moon: /\bthe moon\b/i,
   Sun: /\b(?:sun|sunspots?|solar (?:flare|storm|wind|corona)\w*)\b/i,
-  Mars: /\b(?:mars|martian)\b/i,
   Webb: /\b(?:webb|jwst)\b/i,
   'black holes': /\bblack holes?\b/i,
   supernovae: /\b(?:supernovae?|supernovas|exploding stars?)\b/i,
@@ -167,11 +184,7 @@ export function selectReports(items: NewsItem[], topic?: string, period?: Public
   if (!topic) return items;
   const match = terms[topic];
   return items.filter((item) => {
-    const text = (item.title + ' ' + item.excerpt)
-      .replace(/\bthe Red Planet\b/g, 'Mars')
-      .replace(/’/g, "'")
-      .replace(/\b(?:Earth|Mars|Jupiter|Neptune|Saturn|Venus)[- ](?:like|sized?|mass|class)\b/gi, '')
-      .replace(/\b(?:super|near)[- ]Earth\b/gi, '');
+    const text = reportSubjects(item.title) + ' ' + reportSubjects(item.excerpt);
     return match
       ? match.test(text)
       : (' ' + text.toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ').includes(
