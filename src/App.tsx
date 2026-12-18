@@ -1123,6 +1123,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       </>}
       <WorldPeek scope={holdScope} open={inspectWorld}>
       <SolarSystemScene
+        titanEntry={expedition === 'kraken' || expedition === 'titan'}
         meeting={meetings.pair}
         stormGuide={storm}
         orbitGuide={orbitGuide}

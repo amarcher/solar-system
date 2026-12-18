@@ -11,7 +11,8 @@ import type { Destination } from '../../features/visit/picking';
 import { TideLineup } from '../../features/pilot/TideLineup';
 import { VisitRig } from '../../features/visit/VisitRig';
 import type { Visit } from '../../features/visit/model';
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { DeferTextures } from '../../utils/textures';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { MoonFrame } from '../../features/moonLab/scene';
 import { Canvas, events, useThree, useFrame } from '@react-three/fiber';
 import { Vector3, Quaternion, ACESFilmicToneMapping, DirectionalLight } from 'three';
@@ -81,6 +82,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 }
 
 interface SolarSystemSceneProps {
+  titanEntry?: boolean;
   meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
@@ -156,10 +158,18 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ titanEntry, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  // A direct Titan link starts with a full-screen landscape. Preserve the
+  // orbits behind it for ascent. Once revealed, keep maps through later descents.
+  const [coldTitan, setColdTitan] = useState(!!titanEntry);
+  const site = visit?.settings.pilot?.place;
+  const covered = coldTitan && titanEntry && (!visit || (site?.level === 'surface' && site.moon === 'titan'));
+  useEffect(() => {
+    if (coldTitan && !covered) setColdTitan(false);
+  }, [coldTitan, covered]);
   const planetRotation = useRef(new Quaternion());
   const satelliteZoom = useRef(96);
   const rubinSelection = rubin?.asteroids.find((a) => a.id === rubin.selectedId);
@@ -229,7 +239,8 @@ function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atl
         <EarthSiteContext.Provider value={earthPicker}>
         <MeetingPair.Provider value={meeting}>
         <SystemLabels orbitGuide={orbitGuide} parent={moonChart} overview={overviewLighting && !visit && !moonFrame && mode!=='sky'} explore={mode === 'artistic'} planets={planets} enabled={showLabels && !visit && !moonFrame && mode !== 'sky' && (!isZoomedIn || !!moonChart)}>
-        <group>
+        <DeferTextures.Provider value={!!covered}>
+        <group visible={!covered}>
         {!visit && !moonFrame && mode !== 'sky' && (
           <>
             <ambientLight intensity={overviewLighting ? 0.48 : isZoomedIn ? 0.2 : 0.1} />
@@ -321,6 +332,7 @@ function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atl
         )}
 
         </group>
+        </DeferTextures.Provider>
         {meeting && <JovianMeeting pair={meeting} />}
         </SystemLabels>
         </MeetingPair.Provider>
