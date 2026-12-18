@@ -12,7 +12,7 @@ export interface Destination {
   site?: number[];
   hotSpot?: IoSite;
   craftPart?: import('../dragonfly/parts').CraftPart;
-  feature?: 'tycho'|'dragonfly';
+  feature?: 'tycho'|'dragonfly'|'return-site';
 }
 
 // Test the rendered surfaces, excluding the enlarged invisible hit spheres,

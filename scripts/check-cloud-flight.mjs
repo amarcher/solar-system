@@ -60,6 +60,11 @@ try {
           }
           const layer = scene.getObjectByName('weather-' + id);
           if (layer) window.deck = layer;
+          const pin = scene.getObjectByName('Return to departure site');
+          if (pin && (layer || tiles)) {
+            window.pin = pin;
+            window.view = camera;
+          }
         };
       });
       window.run = async (frames, record) => {
@@ -292,9 +297,60 @@ try {
       await page.keyboard.press('e');
       const higher = await run(36);
       if (!rock) assert.ok(higher.samples.at(-1).height > end.height + 0.001);
+      await dock('Hover');
+      const before = (await run(10)).samples.at(-1);
       await page.keyboard.press('ArrowUp');
       await run(80);
       assert.ok(await page.evaluate(() => !deck.visible), 'clouds still visible in orbit');
+      const position = () =>
+        page.evaluate((normal) => {
+          const point = pin.position.clone().project(view);
+          // Compare the screen position, since the pin is lifted along the
+          // sightline to clear the globe. Reproject the actual point left behind.
+          const r = deck.material
+            ? deck.geometry.parameters.radius / 1.25
+            : deck.parent.geometry.parameters.radius;
+          const actual = deck
+            .localToWorld(pin.position.clone().fromArray(normal).multiplyScalar(r))
+            .project(view);
+          return {
+            visible: pin.visible,
+            x: (innerWidth * (point.x + 1)) / 2,
+            y: (innerHeight * (1 - point.y)) / 2,
+            error: Math.hypot(
+              ((point.x - actual.x) * innerWidth) / 2,
+              ((point.y - actual.y) * innerHeight) / 2,
+            ),
+          };
+        }, before.normal);
+      await page.keyboard.press('c');
+      await run(6);
+      assert.ok(!(await position()).visible, 'marker in cinema mode');
+      await page.keyboard.press('c');
+      await run(6);
+      if (!touch && id === 'mars') {
+        for (const [from, to] of [
+          [130, 650],
+          [650, 130],
+        ]) {
+          await page.mouse.move(from, 202);
+          await page.mouse.down();
+          await page.mouse.move(to, 202, { steps: 12 });
+          await page.mouse.up();
+          await run(8);
+          assert.equal((await position()).visible, to === 130, 'far-side marker');
+        }
+      }
+      const spot = await position();
+      console.log('Departure', spot);
+      await page.screenshot({ path: '/tmp/return-' + id + '-' + touch + '.png' });
+      assert.ok(spot.visible && spot.error < 1);
+      if (touch) await page.touchscreen.tap(spot.x, spot.y);
+      else await page.mouse.click(spot.x, spot.y);
+      const after = (await run(62)).samples.at(-1);
+      console.log('Return drift', travel(before, after), before.height - after.height);
+      assert.ok(await page.evaluate(() => deck.visible && !pin.visible));
+      assert.ok(travel(before, after) < 0.00001 && Math.abs(before.height - after.height) < 0.00001);
       assert.deepEqual(errors, []);
     } catch (e) {
       console.error(world, errors, await page.locator('body').innerText());

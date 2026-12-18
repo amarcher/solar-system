@@ -125,6 +125,8 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       : ' Offer “find a spot with Jupiter on the horizon” to mark one without descending.';
   if (pilot.returnToMap)
     scene += ' Offer “back to the map” to restore the previous Titan image and zoom.';
+  if (pilot.canReturnToSite && place.departure && !pilot.cinema)
+    scene += ' A gold ring marks the departure point when it faces you in close orbit. Tap the ring to return.';
   if (pilot.canReturnToSite)
     scene += ' The previous viewpoint is saved. Offer “take me back to my spot” to restore it.';
   if (galilean(name) && name !== 'europa' && place.level === 'surface') {

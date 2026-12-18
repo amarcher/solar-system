@@ -131,6 +131,8 @@ export function VisitRig({
     : undefined, [siteOffset, eclipseSite, iceFlight]);
   const sightline = useRef<SightlineMesh>(null);
   const beacon = useRef<Mesh>(null);
+  const returnPin = useRef<Mesh>(null);
+  const departureFrame = useRef<number[] | undefined>(undefined);
   const sun = useRef<Group>(null);
   const dawnDisc = useRef<Mesh>(null);
   const eclipseDisc = useRef<Mesh>(null);
@@ -222,7 +224,18 @@ export function VisitRig({
     const hit = createPicker(scene, camera, el);
     const pick = (x: number, y: number): Destination | undefined => {
       const site = titan.current;
-      if (site.amount <= 0) return hit(x, y);
+      if (site.amount <= 0) {
+        const body = hit(x, y);
+        const pin = returnPin.current;
+        if (pin?.visible && body?.kind === 'planet' && body.id === pilotRef.current?.place.planet) {
+          const rect = el.getBoundingClientRect();
+          const point = pin.position.clone().project(camera);
+          const dx = x - rect.left - (point.x + 1) * rect.width / 2;
+          const dy = y - rect.top - (1 - point.y) * rect.height / 2;
+          if (Math.hypot(dx, dy) <= 22) return { ...body, feature: 'return-site' };
+        }
+        return body;
+      }
       if (!prototype || site.amount < 1 || site.mare || site.cruise?.moving || site.descending || !site.pick)
         return;
       const rect = el.getBoundingClientRect();
@@ -448,6 +461,11 @@ export function VisitRig({
       ? Number(visit.sunlight)
       : MathUtils.damp(reveal.current, Number(visit.sunlight), 10, dt);
     const offset = (1 - context) * reveal.current * mix(0.1, 1.55, wide) * r;
+    // Keep the same rotating approach frame until the descent has aligned
+    // to the terrain. Panning still turns the camera away from the site.
+    if (visit.view === 'orbit' || switchingPlanet || t === 1)
+      departureFrame.current = visit.pilot?.place.departure;
+    const departure = departureFrame.current;
     const alongRings = visit.pilot?.ringPlane && overview > 0 && !system;
     const fit = alongRings ? overview * Math.max(0.7, 1 / aspect) : overview / wide;
     const radius = Math.max(fit, (mix(7.2, 9.3, reveal.current) * r) / wide) * zoom;
@@ -475,6 +493,12 @@ export function VisitRig({
       .multiplyScalar(Math.cos(elevation))
       .addScaledVector(north, Math.sin(elevation));
     if (alongRings) normal.applyQuaternion(equator);
+    if (departure && !alongRings && !system) {
+      up.fromArray(departure).applyQuaternion(rotationRef.current);
+      const latitude = MathUtils.clamp(Math.asin(MathUtils.clamp(up.y, -1, 1)) + a.pitch, -1.48, 1.48);
+      const azimuth = Math.atan2(up.x, up.z) + a.yaw + .22;
+      normal.set(Math.sin(azimuth)*Math.cos(latitude), Math.sin(latitude), Math.cos(azimuth)*Math.cos(latitude));
+    }
     // Express the initial site and its compass bearing once in body coordinates.
     // Thereafter only the mesh rotation moves this observer, including on pause.
     const { site, heading, local, eye, focus } = scratch;
@@ -688,6 +712,10 @@ export function VisitRig({
       orientFlight(cruise, radial, gaze);
       if (cruise.peak) pitch += cruise.slope;
     }
+    if (visit.pilot?.planetFootprint && t === 1 && !transfer.current && !returning) {
+      up.copy(radial).applyQuaternion(local.copy(rotationRef.current).invert()).normalize()
+        .toArray(visit.pilot.planetFootprint);
+    }
     const time = timeRef.current;
     const observerSite = pose?.eclipse ? lenses[pose.eclipse].site : undefined;
     if (pose?.dated && (datedFrame.current?.time !== time || datedFrame.current.site !== observerSite))
@@ -880,6 +908,23 @@ export function VisitRig({
         }
       }
     }
+    if (returnPin.current) {
+      const pin = returnPin.current;
+      pin.visible = false;
+      if (departure && visit.view === 'orbit' && !visit.pilot?.cinema && !leg && t < .2 && context < .35) {
+        up.fromArray(departure).applyQuaternion(rotationRef.current);
+        pin.position.copy(center).addScaledVector(up, r);
+        right.subVectors(camera.position, pin.position);
+        const range = right.length();
+        pin.visible = right.normalize().dot(up) > .12;
+        // Lift along the sightline so the near limb cannot slice the ring.
+        pin.position.addScaledVector(right, r * .18);
+        const unit = 2 * (range - r*.18) * Math.tan(camera.fov * Math.PI / 360) / gl.domElement.clientHeight;
+        pin.scale.setScalar(Math.min(.18*r, unit*11)*(1-MathUtils.smoothstep(t,0,.2))*
+          (1-MathUtils.smoothstep(context,0,.35)));
+        pin.quaternion.copy(camera.quaternion);
+      }
+    }
     if (beacon.current) {
       const pin = beacon.current;
       const preview = visit.pilot?.landingPreview;
@@ -1065,6 +1110,16 @@ export function VisitRig({
             depthWrite={false}
             toneMapped={false}
           />
+        </mesh>
+      )}
+      {prototype && (
+        <mesh name="Return to departure site" ref={returnPin} visible={false}>
+          <ringGeometry args={[.57, 1.12, 48]} />
+          <meshBasicMaterial color="#291605" toneMapped={false} depthWrite={false} />
+          <mesh renderOrder={1}>
+            <ringGeometry args={[.69, 1, 48]} />
+            <meshBasicMaterial color="#ffd387" toneMapped={false} depthWrite={false} />
+          </mesh>
         </mesh>
       )}
       {prototype && (

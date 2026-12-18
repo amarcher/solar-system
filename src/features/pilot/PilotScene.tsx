@@ -338,6 +338,8 @@ function Flight({ host, saved }: FlightProps) {
     }
   });
   const { place } = entry;
+  const planetFootprint = useMemo(() => place.level === 'sky' && planetFlight(place.planet)
+    ? [] as number[] : undefined, [place]);
   const world = place.moon ?? place.planet;
   const galileanSky = useMemo(() => galilean(world) ? new GalileanSky(world) : undefined, [world]);
   const flying = entry.aim.cruise?.moving;
@@ -797,6 +799,10 @@ function Flight({ host, saved }: FlightProps) {
       if (intent === 'back') opal.close();
       return;
     }
+    if (intent === 'go' && target?.feature === 'return-site' && place.departure && entry.fromSite) {
+      siteView('return-site');
+      return;
+    }
     if (target?.feature === 'dragonfly' && (intent === 'go' || intent === 'inspect')) {
       if (entry.aim.dragonfly && (intent === 'inspect' || target.craftPart || entry.aim.dragonfly.part)) {
         const part = target.craftPart === entry.aim.dragonfly.part ? undefined : target.craftPart;
@@ -926,6 +932,10 @@ function Flight({ host, saved }: FlightProps) {
         if (zoom) setEntry({ ...entry, aim: { ...neutral(), zoom } });
         else if (place.level === 'surface' || place.level === 'sky') {
           const next = pullBack(place);
+          if (planetFootprint?.length === 3) {
+            next.departure = [...planetFootprint];
+            if (place.melas) next.melas = true;
+          }
           if (pass || mutual) next.observerOffset = europaObserver(entry.aim.cruise);
           move(next, undefined, !dated && !entry.aim.sunrise);
         } else if (place.level !== 'system') move(pullBack(place));
@@ -1984,6 +1994,7 @@ function Flight({ host, saved }: FlightProps) {
     lookParent: watchSky ? lookParent : undefined,
     siteView,
     canReturnToSite: entry.fromSite,
+    planetFootprint,
     reportHorizon: watchSky ? (band: string) => setReading({ place, band }) : undefined,
     landingTarget: place.level === 'orbit' &&
       (place.moon ? landingTarget.site : planetFlight(place.planet) && !place.feature)

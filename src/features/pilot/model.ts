@@ -11,6 +11,8 @@ export type Place = {
   moon?: string;
   site?: number[];
   melas?: boolean;
+  // Body-fixed radial at the moment the viewer left a planet.
+  departure?: number[];
   ioOrigin?: import('./ioHeat').IoSite;
   feature?: 'tide-lineup' | 'tycho' | 'io-transit' | 'europa-eclipse';
   // Stable across camera changes. Only a new staging or replay resets the moons.
@@ -83,6 +85,7 @@ export type Pilot = {
   sceneReading?: (question: string) => string | undefined;
   seaClock?: { value: number };
   canReturnToSite?: boolean;
+  planetFootprint?: number[];
   siteView?: (action: 'orbit' | 'return-site') => string;
   landingPreview?: number[];
   markHorizon?: () => string;
