@@ -27,7 +27,7 @@ try {
     const u = new URL(route.request().url());
     if (u.origin !== base.origin) return route.abort();
     if (u.pathname === '/api/stella-status') return route.fulfill({ json: { available: true } });
-    if (u.pathname.endsWith('/@elevenlabs_client.js'))
+    if (u.pathname.endsWith('/@elevenlabs/client/dist/platform/web/index.js'))
       return route.fulfill({
         contentType: 'application/javascript',
         body: `

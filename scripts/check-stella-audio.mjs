@@ -31,6 +31,10 @@ export async function prepareAudioTest(page) {
     });
   });
   await page.routeWebSocket(/.*/, ws => {
+    if (new URL(ws.url()).host === new URL(page.url()).host) {
+      ws.connectToServer(); // Vite hot reload
+      return;
+    }
     socket = ws;
     ws.onMessage(raw => {
       const packet = JSON.parse(raw);
@@ -61,6 +65,31 @@ export async function prepareAudioTest(page) {
       }));
       assert.equal(status.converters, 2, JSON.stringify({...status, messages: [...messages]}));
       assert.ok(messages.has('audio') && messages.has('contextual_update'), 'audio startup failed');
+      // Follow a short, quiet test signal through the actual SDK decoder,
+      // resampler and playback stream. An open socket alone can be silent.
+      await page.evaluate(async () => {
+        const element = Array.from(document.querySelectorAll('audio'))
+          .find(audio => audio.srcObject instanceof MediaStream);
+        if (!element) throw Error('Missing Stella playback stream');
+        const context = new AudioContext();
+        await context.resume();
+        const analyser = context.createAnalyser();
+        context.createMediaStreamSource(element.srcObject).connect(analyser);
+        window.playback = { context, element, analyser, samples: new Float32Array(analyser.fftSize) };
+      });
+      const pcm = Buffer.alloc(16000);
+      for (let i = 0; i < pcm.length; i += 2)
+        pcm.writeInt16LE(Math.round(512 * Math.sin(i * Math.PI / 32)), i);
+      socket.send(JSON.stringify({
+        type: 'audio', audio_event: {event_id: 1, audio_base_64: pcm.toString('base64')},
+      }));
+      await page.waitForFunction(() => {
+        const {element, analyser, samples} = playback;
+        analyser.getFloatTimeDomainData(samples);
+        return !element.paused && !element.muted && element.volume > 0 &&
+          element.currentTime > 0 && samples.some(x => Math.abs(x) > .005);
+      });
+      await page.evaluate(() => playback.context.close());
       socket.send(JSON.stringify({
         type: 'client_tool_call',
         client_tool_call: { tool_name: 'navigate_to_planet', tool_call_id: 'local', parameters: {name:'Jupiter'} },
@@ -73,7 +102,7 @@ export async function prepareAudioTest(page) {
         sink.stream.getAudioTracks().every(track => track.readyState === 'ended')));
       await page.evaluate(() => Promise.all(audioInputs.map(({context}) => context.close())));
       assert.ok(messages.has('client_tool_result'));
-      console.log('Local voice worklets, silent input, Jupiter navigation and hangup passed');
+      console.log('Local voice worklets, silent input, incoming playback, Jupiter navigation and hangup passed');
     },
   };
 }

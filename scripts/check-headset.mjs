@@ -129,7 +129,7 @@ try {
         return route.abort();
       }
       if (audio) return route.continue();
-      if (url.pathname.endsWith('/@elevenlabs_client.js'))
+      if (url.pathname.endsWith('/@elevenlabs/client/dist/platform/web/index.js'))
         return route.fulfill({
           contentType: 'application/javascript',
           body: `export const Conversation={async startSession(opts){
