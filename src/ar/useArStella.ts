@@ -28,6 +28,7 @@ import { keepView, nearbyRequest, earthRequest, titanRequest, guideRequest, crea
 import { coronagraphRequest } from '../voice/coronagraph';
 import { returnToReport } from '../voice/newsWorlds';
 import { headsetNews } from './headsetNews';
+import { newsTool } from '../voice/newsTopic';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { orbitHint, type PointOrbit } from '../voice/orbitGuide';
 import { Conversation } from '@elevenlabs/client';
@@ -352,7 +353,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         overrides: { agent: { firstMessage: controls.current?.virtual ? 'Hi, I’m Stella. Name a world or say “surprise me”.' : FIRST_MESSAGE } },
         clientTools: {
           ...unsupported,
-          get_astronomy_news:()=>news.open(),
+          get_astronomy_news:newsTool(news.open),
           explore_scene:({scene}:{scene?:string})=>turn.holding()?stay:turn.duplicate('explore_scene')?'Scene already handled.':explore(scene),
           navigate_to_planet: (params: { name?: unknown }) => {
             const id = findBodyId(params?.name);
