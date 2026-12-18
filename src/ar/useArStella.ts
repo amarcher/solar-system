@@ -181,7 +181,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
   return [scene,view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
 }
 
-export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error';
+export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error' | 'blocked';
 
 const AGENT_ID = import.meta.env.VITE_ELEVENLABS_AGENT_ID as string | undefined;
 
@@ -198,6 +198,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
   const activeCall = useRef<symbol | null>(null);
 
   const stop = useCallback(() => {
+    if (activeCall.current) note('Stella: call stopped');
     activeCall.current = null;
     const live = conversation.current;
     conversation.current = null;
@@ -209,6 +210,8 @@ export function useArStella(controls: RefObject<ArControls | null>) {
     if (!AGENT_ID || activeCall.current) return;
     const token = Symbol();
     activeCall.current = token;
+    let speakingStarted = false;
+    let allowed = false;
     setState('connecting');
     try {
       // Ask for the microphone first so a refusal is reported plainly.
@@ -217,6 +220,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       note('Stella: asking for the microphone');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((track) => track.stop());
+      allowed = true;
       note('Stella: microphone allowed, connecting');
 
       if (activeCall.current !== token) return;
@@ -661,13 +665,22 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             conversation.current?.sendContextualUpdate(explore(request));
           }
         },
-        onDisconnect: () => {
+        onModeChange: ({ mode }) => {
+          if (activeCall.current !== token || speakingStarted || mode !== 'speaking') return;
+          speakingStarted = true;
+          note('Stella: first speaking event');
+        },
+        onDisconnect: (details) => {
           if (activeCall.current !== token) return;
           activeCall.current = null;
           conversation.current = null;
-          setState((current) => (current === 'on' || current === 'connecting' ? 'off' : current));
+          const failed = !speakingStarted || details?.reason === 'error';
+          note(failed ? 'Stella: call failed' : 'Stella: call ended');
+          setState(failed ? 'error' : 'off');
         },
-        onError: (error: unknown) => console.error('[stella] session error:', error),
+        onError: () => {
+          if (activeCall.current === token) note('Stella: session error');
+        },
       });
       if (activeCall.current !== token) {
         await live.endSession().catch(() => {});
@@ -681,9 +694,9 @@ export function useArStella(controls: RefObject<ArControls | null>) {
     } catch (error) {
       if (activeCall.current !== token) return;
       stop();
-      console.error('[stella] could not start:', error);
-      note(`Stella: could not start: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
-      setState('error');
+      const blocked = !allowed && error instanceof Error && error.name === 'NotAllowedError';
+      note(blocked ? 'Stella: microphone denied' : allowed ? 'Stella: connection failed' : 'Stella: microphone unavailable');
+      setState(blocked ? 'blocked' : 'error');
     }
   }, [controls, stop]);
 

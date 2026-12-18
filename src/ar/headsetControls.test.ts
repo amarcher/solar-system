@@ -95,3 +95,18 @@ it('keeps navigation, playback, microphone and passthrough reachable on a crowde
   const small = buttons.slice(-5);
   expect(headsetRows(small)).toEqual({primary:small,secondary:[]});
 });
+
+it('keeps the aimed mic available after a glance and still honors hide', () => {
+  const bar = headsetControls();
+  const lookUp = (aim: boolean) => bar.update(0, 3, true, true, false, false, aim);
+  bar.update(-.6, .01, true, true, false);
+  lookUp(true);
+  lookUp(true);
+  expect(bar.opacity).toBe(1);
+  lookUp(false);
+  expect(bar.opacity).toBe(0);
+  bar.show();
+  bar.hide();
+  lookUp(true);
+  expect(bar.opacity).toBe(0);
+});

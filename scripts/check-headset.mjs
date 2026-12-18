@@ -176,6 +176,13 @@ try {
           aimAt(name);
           return panels()[name].scale.z > 1;
         }, label);
+        if (label === 'Talk to Stella') {
+          // Look back up at the planets while keeping the controller on the mic.
+          await p.evaluate(() => device.quaternion.set(0,0,0,1));
+          await p.waitForTimeout(3000);
+          assert.ok(await p.evaluate(() => panels()['Talk to Stella']?.scale.z > 1),
+            'The microphone disappeared under the controller');
+        }
         for (const value of [1, 0]) {
           const start = await p.evaluate(v => { trigger(v); return draws; }, value);
           await p.waitForFunction(n => draws >= n + 3, start);
@@ -304,7 +311,17 @@ try {
       process.exit(0);
     }
     if (audio) {
-      await audio.verify(select);
+      await p.evaluate(() => {
+        const get = navigator.mediaDevices.getUserMedia;
+        navigator.mediaDevices.getUserMedia = async () => {
+          navigator.mediaDevices.getUserMedia = get;
+          throw new DOMException('Denied for test', 'NotAllowedError');
+        };
+      });
+      await select('Talk to Stella');
+      await p.waitForFunction(() => !!panels()['Allow mic · Retry']);
+      assert.equal(await p.evaluate(() => audioInputs.length), 0);
+      await audio.verify(select, 'Allow mic · Retry');
       assert.deepEqual(guideErrors, []);
       await browser.close();
       process.exit(0);
