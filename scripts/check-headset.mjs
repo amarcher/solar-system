@@ -269,7 +269,10 @@ try {
       await say('Show the strongest tide');
       await p.waitForFunction(() => messages.some(m => m.includes('Held at strongest modeled tide between Io and Europa')));
       await p.waitForFunction(() => scene.getObjectByName('europa tidal field').material.uniforms.strength.value > .99999);
-      await say('Show me Io’s tide on Europa');
+      await say('Which way is stronger?');
+      await context('1.86 times as strong');
+      await label('Europa’s tide on Io');
+      await say('Show me the reverse');
       await p.waitForFunction(() => scene.getObjectByName('io tidal field')?.material.uniforms.strength.value > .99999);
       await label('Io’s tide on Europa');
       await say('Show the weakest tide');
@@ -277,6 +280,9 @@ try {
       await p.waitForFunction(() => scene.getObjectByName('io tidal field').material.uniforms.strength.value < .012);
       await say('How much does it change?');
       await context('84 times as strong');
+      await say('Swap the moons');
+      await label('Europa’s tide on Io');
+      await p.waitForFunction(() => scene.getObjectByName('europa tidal field')?.material.uniforms.strength.value < .012);
       assert.deepEqual(guideErrors, []);
       console.log(room ? 'AR' : 'VR', 'Direct tides, held reversal and range passed');
       await browser.close();

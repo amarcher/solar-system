@@ -26,6 +26,17 @@ function separationSquared(a: ResonantMoon, b: ResonantMoon, angle: number) {
 // The leading axial gradient is 2 GM / d³. Compare its magnitude across
 // the SAME target so both its diameter and the factor of two cancel.
 const gm = { jupiter: 126686531.9003704, io: 5959.91547, europa: 3202.7121, ganymede: 9887.83275 };
+
+// Reverse the ordered pair at the same separation. The common 2 / d³
+// cancels for gradients per unit length, even while the moons move.
+export function reciprocalGradient(a: ResonantMoon, b: ResonantMoon) {
+  const [heavy, light] = gm[a] > gm[b] ? [a, b] : [b, a];
+  const ratio = Number((gm[heavy] / gm[light]).toFixed(2));
+  return names[heavy] + ' raises a tidal gradient on ' + names[light] +
+    ' about ' + ratio + ' times as strong as the one ' + names[light] + ' raises on ' +
+    names[heavy] + '. The two moons pull on each other with equal force, but the more massive moon creates a steeper change in gravity across the other. Compare tidal acceleration per kilometer along their line of centers, not actual deformation or heat. Each arrow field is scaled separately.';
+}
+
 const trio: ResonantMoon[] = ['io', 'europa', 'ganymede'];
 
 function directTide(text: string, focus?: string) {

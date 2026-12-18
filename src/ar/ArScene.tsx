@@ -77,7 +77,7 @@ import {
 import { SpaceHands } from './SpaceHands';
 import type { OrbitMode } from './arVoice';
 import { photographic } from '../features/pilot/kraken';
-import {tidePair,seekTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,type TideSource} from '../features/pilot/tideSource';
+import {tidePair,seekTide,reciprocalTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,tideGuide,type TideSource} from '../features/pilot/tideSource';
 import { nextPullPair, pairLabel, followsPull, tidalRequest, pullExplanation, pullComparison, pullRequest, type PullPair } from '../features/pilot/pullGuide';
 import { animatePoster, useHeadsetPreview } from './sceneClips';
 import { galleryCue } from '../voice/discovery';
@@ -2365,7 +2365,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       focusId: () => focusId,
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
       lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
-      gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tides ? fieldBrief(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
+      gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
       rock,openBennu,signal:signal?.model,openSignal,
       photo,
       refreshFlyby:()=>{if(photo?.flyby)changePhoto({...photo});},
@@ -2499,7 +2499,9 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
           const answer = ioSurfaceAnswer(question)?.answer;
           if (answer) return answer;
         }
-        const change = sourceRequest(question, focusId ?? undefined);
+        const reverse = reciprocalTide(question, tideSource);
+        if (reverse?.answer) return reverse.answer;
+        const change = reverse?.change ?? sourceRequest(question, focusId ?? undefined);
         if (change) {
           // A focused moon may still be in the ordinary orbit or surface view.
           // Use the same ascent and tracking handoff as the tidal portrait.
