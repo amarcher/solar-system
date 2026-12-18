@@ -1583,6 +1583,14 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       setReading(site ? {site,visible:true} : undefined);
       return;
     }
+    // A completed hold already consumed the tap. A quick selection of
+    // the active source instead follows it and preserves the comparison.
+    if (tideSource && id === tideSource.source) {
+      const { source, target } = tideSource;
+      if (resonance(source === 'io' ? 'io-flex' : source))
+        setField({ target: source, source: target });
+      return;
+    }
     if (id===focusId) back();
     else flyTo(BODY_BY_ID.get(id) ?? null);
   };
@@ -2365,7 +2373,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       focusId: () => focusId,
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
       lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
-      gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
+      gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
       rock,openBennu,signal:signal?.model,openSignal,
       photo,
       refreshFlyby:()=>{if(photo?.flyby)changePhoto({...photo});},

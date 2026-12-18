@@ -135,11 +135,13 @@ try {
       : lesson === 'lineup' ? '/ar?scene=tide-lineup&viewpoint=1,0,0,1,1,16,1,0,0,16'
       : lesson ? '/ar?scene=resonance&pull=europa-ganymede&pace=0.5&lap=16&viewpoint=1,0,0,1,1,16,0,0,0'
       : '/ar');
+    const enter = p.getByRole('button', { name: room ? 'In my room' : 'In space · VR' });
+    await enter.waitFor();
     await p.evaluate(() => {
       for (const controller of Object.values(device.controllers))
         Object.defineProperty(controller.inputSource, 'profiles', { value: ['unrecognized-controller'] });
     });
-    await p.getByRole('button', { name: room?'In my room':'In space · VR' }).click();
+    await enter.click();
     const select = async (label, local) => {
       if (local) await p.evaluate(([name,point]) => aimAt(name,0,false,.22,point),[label,local]);
       else {
@@ -178,6 +180,7 @@ try {
           };
           const project=id=>eye.cameras.map(cam=>point(id).project(cam).toArray());
           return {angles:['io','europa','ganymede'].map(angle), io:project('io'), europa:project('europa'),
+            reverse:scene.getObjectByName('io tidal field')?.material.uniforms.strength.value,
             field:scene.getObjectByName('europa tidal field')?.material.uniforms.strength.value};
         };
       });
@@ -244,11 +247,22 @@ try {
       checkFrame(await read());
       await aim();
       await press(1);
+      await p.waitForTimeout(800);
+      await press(0);
+      await p.waitForTimeout(400);
+      const paired = await read();
+      assert.ok(paired.field > .999);
+      await aim();
+      await press(1);
       await p.waitForTimeout(140);
       await press(0);
       await p.waitForTimeout(3200);
-      assert.ok((await read()).europa.every(([x,y])=>Math.hypot(x,y)<.15));
-      console.log('Short press reached Europa');
+      const swapped = await read();
+      assert.ok(swapped.europa.every(([x,y])=>Math.hypot(x,y)<.15));
+      assert.ok(swapped.reverse > .999, 'Io must raise the tide on Europa after following the source');
+      assert.equal(swapped.field, undefined);
+      assert.deepEqual(swapped.angles, paired.angles);
+      console.log('Short press reached Europa with Io’s tide at the same alignment');
       assert.deepEqual(guideErrors,[]);
       await browser.close();
       process.exit(0);
