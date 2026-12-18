@@ -157,6 +157,7 @@ export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMod
     setting, '',
     `[NOW] They just flew to ${planet.name} and it floats in front of them.`,
     `It is a ${categoryLabels[planet.category]}, #${planet.orderFromSun} from the Sun.`,
+    ...(planet.id === 'mars' ? ['Offer “show me Valles Marineris” to measure elevations on a tabletop map of Melas Chasma.'] : []),
     ...(planet.id === 'earth' ? [earthNightMap.coverage!, 'Offer “Show me Earth at night” or “Show me the day side” to turn the floating model.'] : []),
     `Diameter: ${planet.diameter.toLocaleString()} km. Gravity: ${planet.gravity} m/s². Mean temperature: ${planet.meanTemperature}°C.`,
     `Day length: ${Math.abs(planet.rotationPeriod)} hours. Year length: ${planet.orbitalPeriod} Earth days.`,

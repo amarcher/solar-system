@@ -684,9 +684,9 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
   const changePhoto = (view: PhotoView) => {
     if (display) setExhibit({...display, photo:view});
   };
-  const reportPhoto = useCallback((image: PhotoView['image'], status: PhotoView['status'], playback?:PhotoView['playback']) => {
+  const reportPhoto = useCallback((image: PhotoView['image'], status: PhotoView['status'], playback?:PhotoView['playback'],grid?:DataView) => {
     setExhibit(prev => prev && 'photo' in prev && prev.photo.image === image
-      ? { ...prev, photo: { ...prev.photo, status, playback:playback ?? prev.photo.playback } } : prev);
+      ? { ...prev, photo: { ...prev.photo, status, relief:prev.photo.relief && {...prev.photo.relief,grid}, playback:playback ?? prev.photo.playback } } : prev);
   }, []);
   const asteroid = active && 'rock' in active ? active : undefined;
   const rock = asteroid?.rock;
@@ -1491,6 +1491,10 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
       return;
     }
     if (photo) {
+      if (photo.relief && detail) {
+        const marks = photo.relief.marks.length === 1 ? [...photo.relief.marks, detail] : [detail];
+        return changePhoto({...photo, relief:{...photo.relief,marks}});
+      }
       if (photo.rover && detail) return photo.rover.tap(detail,reducedMotion);
       if (photo.coast) return showPhoto(photo.coast.mode === 'coast' ? 'aerial' : 'coast');
       if (photo.player) return photo.player.run('toggle');
@@ -1866,6 +1870,7 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
       view.anchor.copy(photo.anchor);
       view.yaw = photo.yaw;
       if (view.image === photo.image) {
+        if (photo.relief) return true;
         if (photo.player) { photo.player.run('replay'); return true; }
         if (view.coast) view.coast = coastView(view.coast.mode, photo.coast);
         view.status = photo.status;
@@ -1933,6 +1938,7 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
         if (!virtual || saved) choices.push({path:'titan.webp',icon:'rotor',label:'Inspect Dragonfly', cue:'Inspect a scale model of the rotorcraft.', press:showCraft});
       }
     } else if (!surface && target === 'mars') {
+      choices.push({icon:'room',label:'Valles Marineris',cue:'Compare elevations in a 3D map of Melas Chasma.',press:()=>showPhoto('melas')});
       choices.push({path:'curiosity.webp',icon:'photo',label:'Curiosity panorama',press:()=>showPhoto('curiosity')});
     } else if (!surface && target === 'earth' && !signal) {
       choices.push({ path: 'earth-night.webp', icon: 'lens', label: 'Earth at night', press: () => earthView('night') });
@@ -2033,7 +2039,13 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
       const next = pointOut(photo, 'Find ' + feature);
       if (next) changePhoto(next);
     });
-    if (photo.rover) {
+    if (photo.relief) {
+      const relief = photo.relief;
+      if (photo.status === 'ready') {
+        add('room', relief.raised ? 'True scale' : 'Raise terrain', ()=>changePhoto({...photo,relief:{...relief,raised:!relief.raised}}));
+        if (relief.marks.length) add('replay','Clear points',()=>changePhoto({...photo,relief:{...relief,marks:[]}}));
+      }
+    } else if (photo.rover) {
       const rover = photo.rover;
       if (photo.status === 'ready') {
         add('previousPhoto','Pan left',()=>rover.go('left',reducedMotion));
@@ -2067,7 +2079,7 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
       add(radar ? 'photo' : 'radar', radar ? 'Cassini sunglint' : 'Cassini radar', () => showPhoto(adjacentPhoto(photo, 1)));
     } else if (photo.image !== opal) add('nextPhoto', 'Next photo', () => showPhoto(adjacentPhoto(photo, 1)));
     if (photo.status === 'ready')
-      add('info', photo.credits ? 'Hide credits' : 'Photo credits', () => changePhoto({...photo, credits:!photo.credits}), photo.credits);
+      add('info', photo.credits ? 'Hide credits' : photo.relief ? 'Terrain credits' : 'Photo credits', () => changePhoto({...photo, credits:!photo.credits}), photo.credits);
     if (photo.detail) add('lens', 'Full image', () => changePhoto({...photo,galaxy:undefined,credits:false,marker:undefined,detail:undefined}));
   } else if(craft){
     add('back','Back to Titan',back);

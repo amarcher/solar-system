@@ -1,3 +1,6 @@
+import { MelasRelief } from './MelasRelief';
+import { melasPlate, reliefCaption } from './melasModel';
+import { loadMelas } from '../features/pilot/melas';
 import { RoverArc } from './RoverArc';
 import { fornax, fornaxSpan } from '../features/atlas/fornax';
 import { huygens } from '../features/dragonfly/mission';
@@ -42,7 +45,7 @@ function creditTexture(text: string) {
 export function NewsPhoto({ view, report, select, drag, finishRoute }: {
   view: PhotoView;
   finishRoute: () => void;
-  report: (image: PhotoView['image'], status: PhotoView['status'], playback?:PhotoView['playback']) => void;
+  report: (image: PhotoView['image'], status: PhotoView['status'], playback?:PhotoView['playback'],grid?:DataView) => void;
   drag: (point: Vector2) => void;
   select: (point: Vector2) => void;
 }) {
@@ -70,7 +73,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
   const caption = clipper
     ? view.divider?.value === 0 ? 'Longer wavelength' : view.divider?.value === 1 ? 'Two bands' : image.label
     : view.divider?.value === 0 ? 'Terra · 2026' : view.divider?.value === 1 ? 'Terra · 2000' : image.label;
-  const text = view.status === 'failed' ? 'Image unavailable' : view.coast && view.coast.mode !== 'coast' ? 'Kraken · Imagined relief' : caption;
+  const text = view.relief ? view.status === 'failed' ? 'Terrain unavailable' : reliefCaption(view.relief) : view.status === 'failed' ? 'Image unavailable' : view.coast && view.coast.mode !== 'coast' ? 'Kraken · Imagined relief' : caption;
   const attribution = useMemo(() => creditTexture(image.credit), [image]);
   useEffect(() => () => attribution.dispose(), [attribution]);
   const credit = useMemo(() => createLabelTexture(text, { wide: true }), [text]);
@@ -79,6 +82,11 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
   useEffect(() => {
     if(player) return player.attach(setMap, playback=>report(image,playback==='failed'?'failed':'ready',playback));
     let live = true;
+    if (image === melasPlate) {
+      loadMelas().then(grid=>{ if(live) report(image,'ready',undefined,grid); },
+        ()=>{ if(live) report(image,'failed'); });
+      return ()=>{live=false;};
+    }
     const loader = new TextureLoader();
     if (image === terraPair) {
       // Publish a comparison only after both registered layers arrive.
@@ -130,6 +138,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
   const height = image === abell ? 1.16 : 1.51;
   const width = clipper ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
   return <group position={view.anchor} rotation-y={view.yaw}>
+    {view.relief?.grid && <MelasRelief view={{...view.relief,grid:view.relief.grid}} press={select}/>}
     {map && view.coast && <KrakenRelief map={map} coast={view.coast} press={()=>select(new Vector2(.5,.5))} finish={finishRoute}/>}
     {map && view.rover && <RoverArc view={view.rover} preview={map} pointer={pointer}/>}
     {map && !view.rover && !view.coast && <mesh name="Telescope photograph" {...pointer}>
@@ -184,11 +193,11 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
       <ringGeometry args={image === opal ? [.287, .294, 96] : [.057, .063, 64]} />
       <meshBasicMaterial color="#ffcf75" toneMapped={false} />
     </mesh>}
-    {view.credits && <mesh name="Photo attribution" position={view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
+    {view.credits && <mesh name="Photo attribution" position={view.relief ? [0,.61,.02] : view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
       <planeGeometry args={[1.28, 1.28 * attribution.image.height / attribution.image.width]} />
       <meshBasicMaterial map={attribution} transparent depthWrite={false} toneMapped={false} />
     </mesh>}
-    {(!map || !view.rover) && <mesh position-y={map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
+    {(!map || !view.rover) && <mesh position-y={view.relief?.grid ? .45 : map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
       <planeGeometry args={[.88, .88 / 6]} />
       <meshBasicMaterial map={credit} transparent depthWrite={false} toneMapped={false} />
     </mesh>}

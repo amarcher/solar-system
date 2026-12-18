@@ -145,7 +145,7 @@ try {
     };
     await p.waitForFunction(() => window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 65);
     await p.waitForTimeout(1250);
-    if (lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    if (process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -249,6 +249,56 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if(process.env.MELAS) {
+      await p.waitForFunction(()=>window.guide);
+      if (room) {
+        await say('Go to Mars');
+        await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Mars'}));
+        await p.waitForTimeout(1500);
+        await select('Nearby scenes');
+        await select('Valles Marineris');
+      } else await say('Fly through Valles Marineris');
+      await p.waitForTimeout(1400);
+      console.log(await p.evaluate(()=>[messages.at(-1)?.slice(0,480),Object.keys(panels())]));
+      await context('Melas Chasma in Valles Marineris');
+      const name='Melas Chasma';
+      const shot = async tag => p.screenshot({path:'/tmp/melas-'+(room?'ar':'vr')+'-'+tag+'.jpg',quality:94});
+      await p.waitForFunction(()=>scene.getObjectByName('Melas Chasma')?.parent.scale.z>4.99);
+      await shot('model');
+      for(const index of [56,120]){
+        const point=await p.evaluate(index=>{
+          const mesh=scene.getObjectByName('Melas Chasma');
+          return mesh.position.clone().fromBufferAttribute(mesh.geometry.attributes.position,104*256+index).toArray();
+        },index);
+        await select(name,point);
+        await p.waitForTimeout(420);
+        console.log(await p.evaluate(()=>[messages.at(-1)?.slice(0,460),Object.keys(panels())]));
+      }
+      await context('selected points differ by about 5.63 km');
+      const comparison = () => p.evaluate(()=>{
+        const bar = scene.getObjectByName('Elevation comparison');
+        const points = bar.geometry.attributes.position;
+        return (points.getZ(2)-points.getZ(3)) * 463.0576672 / .006;
+      });
+      assert.ok(Math.abs(await comparison()-5630)<.01);
+      await shot('raised');
+      if(room) { await say('Show controls'); await p.waitForTimeout(500); await select('True scale'); } else await say('True scale');
+      await p.waitForFunction(()=>scene.getObjectByName('Melas Chasma')?.parent.scale.z<1.01);
+      await context('Height at map scale');
+      await context('5.63 km');
+      assert.ok(Math.abs(await comparison()-5630)<.01);
+      await shot('scale');
+      await say('Clear points');
+      await p.waitForFunction(()=>!scene.getObjectByName('Elevation comparison'));
+      await say('Show credits');
+      await p.waitForFunction(()=>scene.getObjectByName('Photo attribution')?.visible);
+      await say('Back');
+      await p.waitForFunction(()=>!scene.getObjectByName('Melas Chasma'));
+      assert.deepEqual(guideErrors,[]);
+      console.log('Melas relief passed',room?'AR':'VR');
+      await browser.close();
+      process.exit(0);
+    }
     if (lesson) {
       await p.waitForFunction(()=>window.guide);
       if (process.env.SUGGEST && lesson==='titan') {

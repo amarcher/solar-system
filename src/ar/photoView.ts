@@ -1,3 +1,4 @@
+import { melasPlate, reliefBrief, reliefView } from './melasModel';
 import { RoverView, roverImage } from './roverView';
 import { marsBrief } from '../features/curiosity/mars';
 import { clipperBrief, clipperCommand, clipperImage, clipperReport } from '../voice/clipper';
@@ -74,13 +75,13 @@ export function placePhoto(head: Vector3, heading: Vector3) {
 export function photoView(id: string, head: Vector3, heading: Vector3, fromReport = false) {
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
+  const image = id === 'melas' ? melasPlate : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { rover: image === roverImage ? new RoverView() : undefined, divider: image === terraPair || image === clipperPair ? {value: .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
+  return { relief: image === melasPlate ? reliefView() : undefined, rover: image === roverImage ? new RoverView() : undefined, divider: image === terraPair || image === clipperPair ? {value: .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
     playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
@@ -89,6 +90,7 @@ export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   const {image} = view;
   if (image === coronagraph) return 'beta-carinae';
   if (image === opal) return 'opal';
+  if (image === melasPlate) return 'melas';
   if (image === roverImage) return 'curiosity';
   if (image === clipperPair) return 'clipper-earth';
   if (image === terraPair) return 'terra';
@@ -98,6 +100,8 @@ export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
 }
 
 export function archiveRequest(message:string, current?:PhotoView) {
+  if (/^(?:hey )?(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you|i) )?(?:show|see|explore|open|fly|take|bring) (?:(?:me|us) )?(?:(?:to|through|over|into) )?(?:the )?(?:valles marineris|melas chasma)(?: on mars)?[.!?]?$/i.test(message.trim())) return 'melas';
+  if (current?.relief && /^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return;
   const command = mapCommand(message, current?.coast?.mode ?? (current?.feature === 'Kraken Mare' ? 'kraken' : undefined));
   if (current?.coast && (command === 'back' && /zoom out|pull back/i.test(message) || /^(?:show (?:me )?(?:the )?(?:whole|full) (?:image|photo|map)|locate kraken mare)[.!?]?$/i.test(message.trim()))) return 'kraken';
   if (command === 'coast' || command === 'aerial' || command === 'survey') return command;
@@ -119,6 +123,10 @@ export function archiveRequest(message:string, current?:PhotoView) {
 export function photoBrief(view: PhotoView) {
   const {image} = view;
   if ('instrument' in image) {
+    if (image.instrument === 'mola') {
+      if (view.status !== 'ready') return view.status === 'failed' ? 'Melas elevation data unavailable. Offer Back.' : 'Loading the Mars elevation model.';
+      return reliefBrief(view.relief!);
+    }
     if (image.instrument === 'mastcam') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Curiosity panorama unavailable.' : 'Loading Curiosity’s panorama.';
       return marsBrief + ' A curved photograph. Drag across the view to pan or tap a detail to magnify. ' + view.rover!.snapshot();
@@ -201,6 +209,14 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
   const text = message.trim().toLowerCase().replace(/^stella,? /, '').replace(/[.?!]+$/, '');
   if (/^(?:show|hide) (?:the )?(?:image |photo )?credits$/.test(text))
     return { ...view, credits: text.startsWith('show') };
+  if (view.relief) {
+    if (/^(?:show )?(?:me )?(?:the )?(?:true scale|actual height|real height)$/.test(text))
+      return {...view, relief:{...view.relief, raised:false}};
+    if (/^(?:raise the terrain|exaggerate (?:the )?height)$/.test(text))
+      return {...view, relief:{...view.relief, raised:true}};
+    if (/^clear (?:the )?(?:points|markers)$/.test(text)) return {...view,relief:{...view.relief,marks:[]}};
+    return;
+  }
   if (/^(?:show (?:me )?(?:the )?(?:whole|full) (?:image|photo)|zoom out)$/.test(text))
     return { ...view, credits: false, detail: undefined, marker: undefined, galaxy: undefined };
   if (view.player || view.coast || view.rover) return;
@@ -284,7 +300,7 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
 
 export function landmark(view: PhotoView) {
   if (view.status !== 'ready') return;
-  if (view.rover || view.player || view.coast || view.divider) return;
+  if (view.relief || view.rover || view.player || view.coast || view.divider) return;
   if ('instrument' in view.image) {
     if (view.image.instrument === 'io' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
     if (view.image.instrument === 'opal') return view.marker ? undefined : 'Great Red Spot';
@@ -324,7 +340,7 @@ export function landmarkOffset(uv: number, span: number) {
 // never supplies a landing coordinate, even when the image is enlarged.
 export function titanPhotoSite(view: PhotoView) {
   if (!('instrument' in view.image) || view.status !== 'ready') return;
-  if (view.rover || view.divider || view.player || view.image.instrument === 'io' || view.image.instrument === 'opal' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
+  if (view.relief || view.rover || view.divider || view.player || view.image.instrument === 'io' || view.image.instrument === 'opal' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
   return view.image.instrument === 'landing' ? 'titan' : 'kraken';
 }
 
