@@ -12,7 +12,7 @@ import { ACESFilmicToneMapping } from 'three';
 import { ArScene } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
 import { linkedBodyId } from './arLink';
-import { finishLaunch, mayRetryLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
+import { finishLaunch, retryOnFirstFrame, subscribeLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
 import { allowMicrophone, useArStella, type ArControls } from './useArStella';
 import './ArApp.css';
@@ -159,9 +159,18 @@ export default function ArApp() {
 
   const leave = () => void store.getState().session?.end();
 
-  const enter = () => {
+  const automatic = useSyncExternalStore(subscribeLaunch, launchUnderWay);
+  const [entering, setEntering] = useState(false);
+  const enter = (vr: boolean) => {
+    if (entering || launchUnderWay() || givenWay()) return;
+    // A deliberate choice supersedes any pending automatic retry.
+    finishLaunch();
+    setEntering(true);
     setError(null);
-    store.enterAR().catch(() => setError('The headset did not start mixed reality. Please try again.'));
+    const request = vr ? store.enterVR() : store.enterAR();
+    request.catch(() => setError(vr ? 'VR did not start. Please try again.'
+      : 'The headset did not start mixed reality. Please try again.'))
+      .finally(() => setEntering(false));
   };
 
   // An installed app goes straight into the room, as headset apps are expected
@@ -170,13 +179,9 @@ export default function ArApp() {
   const launched = useRef(false);
   const [drawing, setDrawing] = useState(false);
   useEffect(() => {
-    if (supported !== true || !drawing || launched.current || !mayRetryLaunch()) return;
+    if (supported !== true || !drawing || launched.current) return;
     launched.current = true;
-    note('asking for the session after the first frame');
-    store.enterAR().catch((reason: unknown) => {
-      note(`session refused after the first frame: ${String(reason)}`);
-      console.warn('[ar] could not start on launch; the button is still there:', reason);
-    });
+    retryOnFirstFrame();
   }, [supported, drawing]);
 
   // An installed app's page may never be shown on a screen, and the canvas only sets itself up when it
@@ -273,11 +278,8 @@ export default function ArApp() {
                 ? 'Opens paused at your selected moment. Pinch or pull the trigger to explore.'
                 : 'Pinch or pull the trigger to focus. Select again to go back.'}</p>
               <div className="ar-page__modes">
-              {supported && <button type="button" className="ar-page__enter" disabled={!drawing} onClick={enter}>In my room</button>}
-              {vrSupported && <button type="button" className="ar-page__enter" disabled={!drawing} onClick={()=>{
-                setError(null);
-                store.enterVR().catch(()=>setError('VR did not start. Please try again.'));
-              }}>In space · VR</button>}
+              {supported && <button type="button" className="ar-page__enter" disabled={!drawing || automatic || entering} onClick={() => enter(false)}>In my room</button>}
+              {vrSupported && <button type="button" className="ar-page__enter" disabled={!drawing || automatic || entering} onClick={() => enter(true)}>In space · VR</button>}
               </div>
               <p className="ar-page__text">Clear your space and stay in place. {vrSupported && 'VR hides your surroundings. '}Look down and select the exit arrow to leave.</p>
               {stella.state !== 'unavailable' && (

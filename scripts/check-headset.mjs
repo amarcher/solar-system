@@ -3031,6 +3031,10 @@ try {
       window.rates = [];
       navigator.xr.requestSession = async (mode, options) => {
         starts.push({mode, canvas:!!document.querySelector('canvas'), options});
+        if (location.search.includes('busy')) {
+          if (starts.length === 1) throw new DOMException('Session still releasing','InvalidStateError');
+          if (starts.length === 2) await new Promise(resolve => { window.releaseRequest = resolve; });
+        }
         if(location.search.includes('refuse') && starts.length===1)
           throw new DOMException('Simulated refusal','NotAllowedError');
         const session = await start(mode, options);
@@ -3145,6 +3149,21 @@ try {
         await page.waitForFunction(()=>window.shellExits===1);
         console.log('Installed shared view', name, 'and Leave passed');
       }
+      // Simulate an old session releasing slowly. A grant during the
+      // first-frame retry must not race it for the same headset.
+      await page.goto('/ar?launch=app&busy');
+      await page.waitForFunction(()=>window.releaseRequest && window.draws>2);
+      await page.evaluate(()=>navigator.xr.dispatchEvent(new Event('sessiongranted')));
+      await page.waitForTimeout(1600);
+      assert.equal(await page.evaluate(()=>starts.length),2,'overlapping XR requests');
+      for (const name of ['In my room','In space · VR'])
+        assert.ok(await page.getByRole('button',{name}).isDisabled());
+      await page.evaluate(()=>releaseRequest());
+      await page.waitForFunction(()=>window.xr?.isPresenting && panels().Leave);
+      assert.equal(await page.evaluate(()=>starts.length),2);
+      await leaveWithController();
+      await page.waitForFunction(()=>window.shellExits===1);
+      console.log('Busy headset retry, concurrent grant and Leave passed');
       await page.goto('/ar?launch=app&refuse');
       await page.waitForFunction(()=>window.draws>20);
       assert.equal(await page.evaluate(()=>starts.length),1);

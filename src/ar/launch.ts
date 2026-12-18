@@ -90,12 +90,22 @@ const describe = (reason: unknown) => (reason instanceof Error ? `${reason.name}
 let session: XRSession | null = null;
 let asking = false;
 let finished = false;
+let retry: ReturnType<typeof setTimeout> | undefined;
+const listeners = new Set<() => void>();
+export function subscribeLaunch(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function notify() {
+  for (const listener of listeners) listener();
+}
 const granted = () => ask('granted by the headset');
 
 // A grant is useful only until a session starts. A late event after
 // Leave must never take the viewer back into immersive mode.
 export function finishLaunch() {
   finished = true;
+  clearTimeout(retry);
   navigator.xr?.removeEventListener('sessiongranted', granted);
 }
 
@@ -109,12 +119,15 @@ let retries = 0;
 
 function ask(why: string) {
   if (finished || asking || session || !navigator.xr) return;
+  clearTimeout(retry);
   asking = true;
+  notify();
   note(`asking for the session (${why}); page ${document.visibilityState}, go-ahead ${navigator.userActivation?.isActive ?? 'unknown'}`);
   navigator.xr.requestSession('immersive-ar', SESSION_INIT).then(
     (started) => {
       asking = false;
       if (finished) {
+        notify();
         void started.end().catch(()=>{});
         return;
       }
@@ -124,18 +137,20 @@ function ask(why: string) {
       started.addEventListener('end', () => {
         note('session ended');
         if (session === started) session = null;
+        notify();
       });
       take?.(started);
     },
     (reason: unknown) => {
       asking = false;
+      notify();
       if (finished) return;
       // A refusal is final for automatic attempts. Leave both manual
       // entry buttons available without asking for permission twice.
       if (reason instanceof DOMException && reason.name === 'NotAllowedError') finishLaunch();
       note(`session refused: ${describe(reason)}`);
       // An earlier copy of the app may still be letting go of the headset.
-      if (!finished && fromAppShell && retries++ < 3) setTimeout(() => ask('again'), 1500);
+      if (!finished && fromAppShell && retries++ < 3) retry = setTimeout(() => ask('again'), 1500);
     },
   );
 }
@@ -195,4 +210,8 @@ export function takeLaunchSession(receive: (session: XRSession) => void): () => 
 
 /** True while a launch session is being asked for or is running, so the page does not ask for a second one. */
 export const launchUnderWay = () => asking || session != null;
-export const mayRetryLaunch = () => openedAsApp && !finished && !launchUnderWay();
+// The first frame, sessiongranted, timer and takeover messages can all
+// arrive before requestSession resolves. They must share one pending request.
+export function retryOnFirstFrame() {
+  if (openedAsApp) ask('after the first frame');
+}
