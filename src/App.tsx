@@ -651,7 +651,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   });
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
-    const tide = canExplore && !expedition && !opal.brief && sourceRequest(message);
+    const tide = canExplore && !expedition && !opal.brief && sourceRequest(message, currentMoon?.id);
     if (tide) {
       sceneChoices.current?.close();
       openFlight(flexScenes[tide.target], undefined, undefined, undefined, tide);

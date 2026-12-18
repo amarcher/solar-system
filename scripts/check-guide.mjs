@@ -967,6 +967,19 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.MOON_TIDE) {
+    await p.goto('/planets/jupiter/moons/europa');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
+    await p.waitForFunction(() => window.session);
+    await say('Show me Io’s tide on this moon');
+    await wait('Io’s direct tide on Europa');
+    await p.waitForFunction(() => scenes.some(s =>
+      s.getObjectByName('io tidal field')?.material.uniforms.companion.value));
+    assert.deepEqual(errors, []);
+    console.log('Stella used the current Europa focus for Io’s tide');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.DIRECT_TIDE) {
     await p.goto('/');
     await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
@@ -979,6 +992,16 @@ try {
     await wait('Held at weakest modeled tide between Io and Europa');
     await say('How much does it change?');
     await wait('84 times as strong');
+    const held = source => p.waitForFunction(source => scenes.some(s =>
+      s.getObjectByName(source + ' tidal field')?.material.uniforms.strength.value < .012), source);
+    await held('europa');
+    await say('Which way is stronger?');
+    await wait('1.86 times as strong');
+    await held('europa');
+    await say('Show me the reverse');
+    await held('io');
+    await say('Swap the moons');
+    await held('europa');
     await say('Land on Titan');
     await wait('organic dunes');
     await say('Show me Io’s tide on Europa');

@@ -10,7 +10,7 @@ import { pullBrief } from './moonReading';
 import {mission} from '../dragonfly/mission';
 import { portraitBrief, ioHeatBrief,siteBrief } from './ioHeat';
 import { pathToNav } from '../../utils/routes';
-import { fieldBrief } from './tideSource';
+import { tideGuide } from './tideSource';
 import { pullExplanation } from './pullGuide';
 import { resonant, sweepBrief } from './resonance';
 import { alignmentBrief, pausedGeometry } from './alignment';
@@ -256,7 +256,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene += ' Offer “show me why Io has volcanoes” for a close-up of tidal flexing.';
   if (pilot.resonance && place.level === 'orbit' && place.planet === 'jupiter' && resonant(name) && !pilot.cinema)
     scene += (pilot.hotSpot ? '' : ' Hold another moon or Jupiter on the orbit map to toggle its direct tide without changing the camera. A dashed teal link identifies a moon pair.') +
-      (pilot.tidalArrows ? ' ' + fieldBrief(pilot.tideSource) : ' Offer “show tidal arrows” to see how Jupiter stretches both sides.');
+      (pilot.tidalArrows ? ' ' + tideGuide(pilot.tideSource) : ' Offer “show tidal arrows” to see how Jupiter stretches both sides.');
   if (pilot.ioHeat) {
     scene += ' ' + ioHeatBrief + ' Tap a glow or say “Show me Loki Patera” or “Find Pele”.';
     if (pilot.landingTarget?.hotSpot) scene += ' Offer “Can I see Jupiter from there?” to preview this detection’s sky, then “land here” for the illustrated landscape at its coordinates.';

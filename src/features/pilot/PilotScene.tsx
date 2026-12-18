@@ -41,7 +41,7 @@ import { eclipseFrame, europaEclipse } from './europaEclipse';
 import { SkyFrame } from './skyFrame';
 import { readView, viewLink } from './viewpoint';
 import { NearbyScenes } from './NearbyScenes';
-import {readSource,tidePair,seekTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,type TideSource} from './tideSource';
+import {readSource,tidePair,seekTide,reciprocalTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,type TideSource} from './tideSource';
 import { nextPullPair, pairLabel, mutualPullRequest, followsPull, tidalRequest, pullExplanation, pullComparison, type PullStop, pullRequest, readPull, type PullPair } from './pullGuide';
 import { relatedScenes, nearbyTitles, previewIndex, type Nearby } from './nearby';
 import { passageStops, passageName } from './flightControls';
@@ -1451,7 +1451,9 @@ function Flight({ host, saved }: FlightProps) {
         }
       }
     }
-    const change = !eclipse && sourceRequest(question, world);
+    const reverse = reciprocalTide(question, cinema || eclipse ? undefined : tideSource);
+    if (reverse?.answer) return reverse.answer;
+    const change = reverse?.change ?? (!eclipse && sourceRequest(question, world));
     if (change) {
       if (!tidalView || world !== change.target) explore(flexScenes[change.target]);
       setField(change.field);

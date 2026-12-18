@@ -1,6 +1,6 @@
 import { resonant, type ResonantMoon } from './resonance';
 import type { ResonanceClock } from './alignment';
-import { relativeTide } from './moonReading';
+import { reciprocalGradient, relativeTide } from './moonReading';
 import { namedPair, type PullStop, tidalExplanation } from './pullGuide';
 
 const names = { io: 'Io', europa: 'Europa', ganymede: 'Ganymede', jupiter: 'Jupiter' };
@@ -115,4 +115,21 @@ export function fieldBrief(field?: TideSource) {
     target +
     '”.'
   );
+}
+
+export function tideGuide(field?: TideSource) {
+  return fieldBrief(field) + (field ? ' Offer “show me the reverse” or “which way is stronger?” for this pair.' : '');
+}
+
+// Resolve pronouns only while a companion's field is actually visible.
+// An explanation must leave the camera and the simulation clock alone.
+export function reciprocalTide(message: string, field?: TideSource) {
+  if (!field) return;
+  const text = message.toLowerCase().trim().replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:can|could|would) (?:we|you) /, '').replace(/^please /, '');
+  if (/^(?:which (?:way|direction|tide) is stronger|which (?:one|moon) (?:raises|creates) the stronger tide|is (?:it|that|the tide) (?:the same|equal) (?:both ways|in both directions))$/.test(text))
+    return { answer: reciprocalGradient(field.source, field.target) };
+  if (/^(?:(?:show (?:me |us )?|see |watch )(?:the reverse|(?:it )?the other way(?: (?:a)?round)?|the reverse tide)|(?:swap|switch) (?:the |their )?(?:moons|roles|source and target)|reverse (?:it|the tide)|what about the other way(?: (?:a)?round)?)$/.test(text))
+    return { change: { target: field.source, field: { target: field.source, source: field.target } } };
 }
