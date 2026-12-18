@@ -251,6 +251,12 @@ try {
       process.exit(0);
     }
     if(process.env.SKY_RISE){
+      await check('When does Jupiter rise?', /Jupiter should rise.*UTC.*azimuth/);
+      await check('Watch Jupiter rise', /Playing Jupiter rising/);
+      await button('Find in sky').click();
+      await button('Restore time').waitFor();
+      await button('Find in sky').click();
+      await check('Restore my sky', /Restored the previous Sky time/);
       await check('When does the Moon rise?',/upper edge should rise.*UTC.*azimuth/);
       await button('Time controls').click();
       assert.match(await p.locator('.time-controls__display').innerText(),/13:00 UTC/);

@@ -7,6 +7,7 @@ import type { NavigationState, Planet } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
 import { moonlight } from '../../astronomy/moonlight';
+import { SkyPointLight } from './SkyPointLight';
 import { SkyPlanet } from './SkyPlanet';
 import { isDiscPlanet, lunarFrame, discRadius } from '../../astronomy/telescope';
 import { SkyGiant } from './SkyGiant';
@@ -69,10 +70,9 @@ function horizonToCartesian(altDeg: number, azDeg: number, radius: number): [num
 }
 
 /**
- * Visual size for a body dot in the sky, based on visual magnitude.
+ * Artistic footprint for picking and label placement at wide angles.
  */
 function magToSize(name: string): number {
-  // Simplified — just make recognizable dots
   const sizes: Record<string, number> = {
     sun: 3.0, moon: 2.5,
     venus: 1.2, jupiter: 1.0, mars: 0.9, saturn: 0.8,
@@ -304,7 +304,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
 
       {/* Planets as colored dots on the sky dome */}
       {planets.map((planet) => (
-        <group key={planet.id} ref={setBodyRef(planet.id)}>
+        <group key={planet.id} name={'Sky ' + planet.name} ref={setBodyRef(planet.id)}>
           {telescope && aboveHorizon.has(planet.id) && (planet.id === 'jupiter' || planet.id === 'saturn') ? (
             <SkyGiant
               id={planet.id}
@@ -315,10 +315,10 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
             />
           ) : telescope && selected === planet.id && isDiscPlanet(planet.id) && aboveHorizon.has(planet.id) ? (
             <SkyPlanet id={planet.id} sky={skyColor} select={() => onPlanetClick(planet.id)} />
-          ) : <mesh onClick={(e) => { e.stopPropagation(); onPlanetClick(planet.id); }}>
-            <sphereGeometry args={[magToSize(planet.id), 12, 12]} />
-            <meshBasicMaterial color={skyBodyColor(planet.id)} />
-          </mesh>}
+          ) : (
+            <SkyPointLight id={planet.id} radius={magToSize(planet.id)} daylight={daylightRef}
+              select={() => onPlanetClick(planet.id)} />
+          )}
           {/* A ring and a real <button>: a planet is a few pixels wide among
               thousands of stars, so the marker is what makes it findable and tappable. */}
           {showLabels && aboveHorizon.has(planet.id) && marker(planet.id,planet.name,()=>onPlanetClick(planet.id))}

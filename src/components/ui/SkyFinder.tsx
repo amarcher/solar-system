@@ -69,10 +69,24 @@ export function SkyFinder({
     const sorted = sortForFinder(bodies);
     return {
       up: sorted.filter((body) => body.altitude > 0),
-      down: sorted.filter((body) => body.altitude <= 0 && body.id !== 'sun'),
+      down: sorted.filter((body): body is SkyBody & { id: AstronomyService.RiseBody } =>
+        body.altitude <= 0 && AstronomyService.isRiseBody(body.id)),
     };
   }, [displayTime, observer, engineReady, planets, open, selected]);
 
+  // Search only while the finder is open. Reuse the same predictions
+  // until the minute changes, even when the clock is running.
+  const minute = Math.floor(+displayTime / 60000);
+  const rises = useMemo(() => {
+    const events = new Map<string, Date>();
+    if (open && engineReady) {
+      for (const id of AstronomyService.risingBodies) {
+        const rise = AstronomyService.nextRise(id, new Date(minute * 60000), observer);
+        if (rise) events.set(id, rise);
+      }
+    }
+    return events;
+  }, [open, engineReady, minute, observer]);
   const target = up.find((body) => body.id === selected);
   const dusk = useMemo(
     () => (engineReady && open ? AstronomyService.nextDarkSky(displayTime, observer) : null),
@@ -144,7 +158,41 @@ export function SkyFinder({
         <p className="sky-finder__empty">Nothing is above the horizon right now.</p>
       )}
       {down.length > 0 && (
-        <p className="sky-finder__below">Below the horizon: {down.map((body) => body.name).join(', ')}</p>
+        <section className="sky-finder__rises" aria-label="Below the horizon">
+          <div className="sky-finder__heading">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              <path d="M2 18h20M5 18a7 7 0 0 1 14 0M12 8V2m-3 3 3-3 3 3" />
+            </svg>
+            Next rise · UTC
+          </div>
+          <ul className="sky-finder__list">
+            {down.map(({id, name}) => {
+              const rise = rises.get(id);
+              const date = rise && new Date(+rise + 30000).toISOString();
+              const day = date && date.slice(0,10) !== displayTime.toISOString().slice(0,10);
+              const title = date ? date.slice(0,16).replace('T', ' ') + ' UTC' : 'No rise in the next 32 days';
+              return (
+                <li key={id}>
+                  <button type="button" className="sky-finder__chip" disabled={!rise}
+                    title={title} aria-label={id === 'moon' ? 'Watch moonrise' : 'Watch ' + name + ' rise'}
+                    aria-description={title}
+                    onClick={() => {
+                      const result = shadow.command('rise',id);
+                      setNotice(result.ok ? '' : result.message);
+                      if (result.ok) close();
+                    }}>
+                    <span className="sky-finder__dot" style={{ background: skyBodyColor(id) }} aria-hidden />
+                    {name}
+                    <span className="sky-finder__where">
+                      {day && <small>{date.slice(5,10)}<br /></small>}
+                      {date ? date.slice(11,16) : '—'}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       {(shadow.active || selected === 'moon' || (selected && (selected === 'jupiter' || isSatellite(selected)))) && (
         <div className="sky-finder__actions">
@@ -152,7 +200,7 @@ export function SkyFinder({
             type="button"
             className="sky-finder__chip"
             onClick={() => {
-              const result = shadow.command(shadow.kind ?? (selected === 'moon' ? 'lunar' : 'shadow'));
+              const result = shadow.command(shadow.kind ?? (selected === 'moon' ? 'lunar' : 'shadow'), shadow.riseBody);
               setNotice(result.ok ? '' : result.message);
               if (result.ok) close();
             }}
@@ -228,7 +276,7 @@ export function SkyFinder({
             Dusk
           </button>
         )}
-        {shadow.kind !== 'rise' && (
+        {shadow.riseBody !== 'moon' && !down.some(body => body.id === 'moon') && (
           <button
             className="sky-finder__chip"
             type="button"

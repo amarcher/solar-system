@@ -1,3 +1,4 @@
+import { isRiseBody } from '../astronomy/AstronomyService';
 import { rockyWorld, type FlightPlanet } from '../features/pilot/rockyWorld';
 import { cloudWorld } from '../features/pilot/cloudWorld';
 import { mutualPullRequest } from '../features/pilot/pullGuide';
@@ -44,6 +45,11 @@ export function skyRequest(message: string) {
   if (/^(?:show(?: me| us)?|watch|play|replay|find) (?:the |a |next )*(?:total lunar eclipse|lunar eclipse|blood moon)(?: from (?:here|earth))?$/.test(command)) return {kind:'lunar'} as const;
   if (/^(?:show(?: me| us)?|watch|play|replay|find) (?:the |an |a |next )*(?:io's shadow|io shadow transit|shadow of io)(?: (?:on|cross|crossing) jupiter)?$/.test(command)) return {kind:'shadow'} as const;
   if (/^(?:restore (?:my|the previous) (?:sky|time)|leave the shadow replay)$/.test(command)) return {kind:'restore'} as const;
+  const rise = /^(when does|when will|where does|where will|what time does|what time will|watch|show(?: me| us)?|see|play|replay|jump to|skip to) ([a-z]+) (?:next )?ris(?:e|ing)(?: from here)?$/.exec(command);
+  if (rise && rise[2] !== 'moon' && isRiseBody(rise[2])) {
+    const kind = /^(when|where|what)/.test(rise[1]) ? 'planetRiseTime' : 'planetRise';
+    return { kind, id: rise[2] } as const;
+  }
   if (/^(?:when (?:is|does)|what time (?:is|does)|where (?:is|does|will)) (?:the )?(?:next )?moon ?rise(?: from here)?$/.test(command)) return {kind:'riseTime'} as const;
   if (/^(?:watch|show(?: me| us)?|play|replay|jump to|skip to|see) (?:the )?(?:next )?moon ?rise(?: from here)?$/.test(command)) return {kind:'rise'} as const;
   if (/^(?:jump|skip|go|fast forward) to (?:dusk|nightfall|dark)$/.test(command)) return { kind: 'dusk' } as const;

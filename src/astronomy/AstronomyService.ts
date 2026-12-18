@@ -190,9 +190,23 @@ export function nextHighMoon(date: Date, observer: ObserverLocation): Date | nul
 
 /** Next upper-limb moonrise including refraction at the selected site. */
 export function nextMoonrise(date: Date, observer: ObserverLocation): Date | null {
+  return nextRise('moon', date, observer);
+}
+
+export const risingBodies = ['moon','mercury','venus','mars','jupiter','saturn','uranus','neptune','pluto'] as const;
+export type RiseBody = typeof risingBodies[number];
+export function isRiseBody(id: string): id is RiseBody {
+  return risingBodies.some(body => id === body);
+}
+
+export function nextRise(body: RiseBody, date: Date, observer: ObserverLocation): Date | null {
   const A = astroModule!;
   const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
-  return A.SearchRiseSet(A.Body.Moon, site, 1, date, 32)?.date ?? null;
+  return A.SearchRiseSet(resolveBody(body), site, 1, date, 32)?.date ?? null;
+}
+
+export function getVisualMagnitude(id: string, date: Date) {
+  return loadedEngine().Illumination(resolveBody(id), date).mag;
 }
 
 /** Synchronous access for render loops after preload(). */

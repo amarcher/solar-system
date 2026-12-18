@@ -2,6 +2,8 @@ import {
   getHorizontalPosition,
   getMoonIllumination,
   isReady,
+  isRiseBody,
+  type RiseBody,
   nextDarkSky,
   skyNightAltitude,
 } from '../astronomy/AstronomyService';
@@ -21,7 +23,7 @@ import { riseWindow } from '../astronomy/skyRise';
 import { skyRequest } from './guideRequests';
 
 interface Actions {
-  shadow(command: ShadowCommand): ShadowResult;
+  shadow(command: ShadowCommand, target?: RiseBody): ShadowResult;
   find(body: SkyBody): void;
   dusk(date: Date): void;
   launch(id: string): void;
@@ -95,6 +97,12 @@ export function guideSky(
   const request = skyRequest(message);
   if (!request) return;
   if (!isReady()) return 'Sky positions are loading. Stay here and try again shortly.';
+  if (request.kind === 'planetRise') return actions.shadow('rise', request.id).message;
+  if (request.kind === 'planetRiseTime') {
+    const event = riseWindow(now, observer, request.id);
+    return event ? event.description + ' Stay here. Offer “watch ' + request.id[0].toUpperCase() + request.id.slice(1) + ' rise”.'
+      : 'No rise found for ' + request.id + ' here in the next 32 days.';
+  }
   if (request.kind === 'riseTime') {
     const event = riseWindow(now, observer);
     return event ? event.description + ' Stay here. Offer “watch moonrise”.' : 'No moonrise found here in the next 32 days.';
@@ -149,7 +157,9 @@ export function guideSky(
     const body = { id, name: id[0].toUpperCase() + id.slice(1), ...skyDirection(id, now, observer) };
     if (body.altitude <= 0) {
       actions.clear();
-      return body.name + ' is at or below the horizon at the selected site and time. Stay here. No launch.';
+      const event = isRiseBody(id) ? riseWindow(now, observer, id) : null;
+      return body.name + ' is at or below the horizon at the selected site and time. Stay here. No launch.' +
+        (event ? ' ' + event.description + ' Offer “watch ' + body.name + ' rise”.' : '');
     }
     if (body.hidden) {
       actions.clear();

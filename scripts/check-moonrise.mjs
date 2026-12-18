@@ -17,7 +17,7 @@ try {
     });
     const errors = [],
       requests = [];
-    page.setDefaultTimeout(6500);
+    page.setDefaultTimeout(15000);
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (e) => {
       if (e.type() === 'error' && /shader|three\.|react/i.test(e.text())) errors.push(e.text());
@@ -27,7 +27,7 @@ try {
       if (url.pathname.includes('sky-coast')) requests.push(url.href);
       return url.origin === baseURL ? r.continue() : r.abort();
     });
-    await page.addInitScript(() => {
+    await page.addInitScript((planet) => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, options) {
         return getContext.call(
@@ -79,11 +79,11 @@ try {
             return;
           }
           window.site = u;
-          const moon = scene.getObjectByName('Sky Moon');
+          const moon = scene.getObjectByName(planet ? 'Sky Jupiter' : 'Sky Moon');
           if (window.track) {
             const p = moon.position.clone().project(eye);
             window.framesLog.push({
-              alt: moon.userData.altitude,
+              alt: planet ? Math.asin(moon.position.y / moon.position.length()) * 180 / Math.PI : moon.userData.altitude,
               visible: moon.visible,
               x: p.x,
               y: p.y,
@@ -94,7 +94,7 @@ try {
           }
         };
       });
-    });
+    }, !!process.env.PLANET_RISE);
     await page.clock.setFixedTime(new Date('2026-01-05T04:00:00Z'));
     await page.goto('/planets/earth', { waitUntil: 'networkidle' });
     assert.equal(requests.length, 0);
@@ -123,6 +123,43 @@ try {
       window.approach = [];
       window.track = true;
     });
+    if (process.env.PLANET_RISE) {
+      const press = (el) => phone ? el.tap() : el.click();
+      const rise = button('Watch Jupiter rise');
+      assert.match(await rise.innerText(),/04:29/);
+      await press(rise);
+      await page.waitForFunction(()=>framesLog.at(-1)?.zoom>1);
+      if (!phone) {
+        assert.ok(await page.evaluate(()=>framesLog.some(f=>f.zoom>1 && !f.visible)));
+      }
+      await page.waitForFunction(()=>framesLog.at(-1)?.alt>1.5);
+      const before = await page.evaluate(()=>framesLog.at(-1));
+      assert.ok(await page.evaluate(()=>framesLog.filter(f=>f.zoom>1).every(f=>
+        f.orientation.every((v,i)=>Math.abs(v-framesLog.at(-1).orientation[i])<.0001))));
+      assert.ok(before.visible && Math.abs(before.x)<1 && Math.abs(before.y)<1);
+      if (phone) await page.touchscreen.tap(55,222);
+      else await page.mouse.move(50,242);
+      await page.screenshot({path:'/tmp/jupiter-rise-'+phone+'.png'});
+      await press(button('Fly to Jupiter in the Orrery'));
+      await page.waitForURL('**/planets/jupiter');
+      await page.waitForTimeout(1800);
+      await press(button('Go back'));
+      await button('Find in sky').waitFor();
+      await page.waitForTimeout(700);
+      const after = await page.evaluate(()=>framesLog.at(-1));
+      console.log({phone,before,after});
+      assert.ok(before.orientation.every((v,i)=>Math.abs(v-after.orientation[i])<.0001));
+      assert.ok(Math.abs(before.zoom-after.zoom)<.001);
+      if (phone) assert.equal(before.alt,after.alt);
+      else assert.ok(after.alt>before.alt);
+      await press(button('Find in sky'));
+      await press(button('Restore time'));
+      await press(button('Time controls'));
+      assert.match(await page.locator('.time-controls__display').innerText(),/04:00 UTC/);
+      assert.deepEqual(errors,[]);
+      await page.close();
+      continue;
+    }
     const rise = button('Watch moonrise');
     await (phone ? rise.tap() : rise.click());
     await page.mouse.move(48, 200);

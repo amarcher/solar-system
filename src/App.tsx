@@ -336,15 +336,15 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const returning = lastSkyMode.current === 'orrery' && mode === 'sky';
     lastSkyMode.current = mode;
     if (!returning || !engineReady || !skyTarget || !history.state?.localSky) return;
-    if (skyTarget === 'moon' && shadow.riseCenter) {
-      const { azimuth } = getHorizontalPosition('moon', shadow.riseCenter, observer);
-      setSkyLook(previous => ({ id: 'moon', azimuth, altitude: 3, horizon: true, rise: true, immediate: true, key: (previous?.key ?? 0) + 1 }));
+    if (skyTarget === shadow.riseBody && shadow.riseCenter) {
+      const { azimuth } = getHorizontalPosition(skyTarget, shadow.riseCenter, observer);
+      setSkyLook(previous => ({ id: skyTarget, azimuth, altitude: 3, horizon: true, rise: true, immediate: true, key: (previous?.key ?? 0) + 1 }));
       return;
     }
     const position = skyDirection(skyTarget, new Date(timeRef.current), observer);
     if (!position.hidden && position.altitude > 0) setSkyLook(previous => ({ id: skyTarget, ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
     else setSkyTarget(null);
-  }, [mode, engineReady, skyTarget, timeRef, observer, shadow.riseCenter]);
+  }, [mode, engineReady, skyTarget, timeRef, observer, shadow.riseCenter, shadow.riseBody]);
 
   function selectSkyTarget(id: string) {
     if (!engineReady) return;

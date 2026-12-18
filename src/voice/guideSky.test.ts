@@ -129,3 +129,28 @@ it('answers moonrise questions in place and starts the horizon replay only on re
   expect(guideSky('Can we watch the Moon rise from here?', now, ocean, null, calls)).toBe('Playing');
   expect(calls.shadow).toHaveBeenCalledWith('rise');
 });
+
+it('previews planetary rises without moving and replays only the requested planet', () => {
+  const calls = actions();
+  const ocean = { latitude: 0, longitude: -150, elevation: 0 };
+  const now = new Date('2026-01-05T04:00:00Z');
+  const reply = (message:string) => guideSky(message, now, ocean, 'moon', calls);
+  expect(reply('When does Jupiter rise?')).toMatch(/Jupiter should rise.*04:29 UTC.*Twilight/);
+  expect(reply('Can we see Jupiter rise from here later this month?')).toBeUndefined();
+  expect(reply('Do not show Jupiter rising.')).toBeUndefined();
+  expect(calls.shadow).not.toHaveBeenCalled();
+  expect(calls.find).not.toHaveBeenCalled();
+  expect(calls.launch).not.toHaveBeenCalled();
+  calls.shadow.mockReturnValue({ok:true,message:'Playing'});
+  expect(reply('Can we watch Jupiter rise from here?')).toBe('Playing');
+  expect(calls.shadow).toHaveBeenCalledWith('rise','jupiter');
+  expect(reply('Show me Saturn rising')).toBe('Playing');
+  expect(calls.shadow).toHaveBeenLastCalledWith('rise','saturn');
+});
+
+it('reports when Jupiter stays below the horizon at a polar site', () => {
+  const calls = actions();
+  const reply=guideSky('When does Jupiter rise?',new Date('2026-01-05T04:00:00Z'),{...site,latitude:-88},null,calls);
+  expect(reply).toContain('No rise found');
+  expect(calls.shadow).not.toHaveBeenCalled();
+});

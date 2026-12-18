@@ -20,7 +20,8 @@ export function EarthCredit() {
       ). Black Marble guides the glow of populated areas when available. Distant ridges can use NOAA ETOPO 2022
       heights averaged over four arc minutes, shifted below the sky to keep rising objects visible.
       Trees and rock layers use regional colors as artistic cues. Individual lights, vegetation and foreground hills are illustrative. Moonlit water and terrain follow the Moon’s direction, phase and eclipse shadow.
-      Reflections, waves and brightness are illustrated. The Moon’s apparent size and orientation use the observing site and time. Its
+      The illustrated glow of each planet uses its calculated visual magnitude, with the range compressed
+      for legibility. Rise times assume a clear horizon. Reflections, waves and brightness are illustrated. The Moon’s apparent size and orientation use the observing site and time. Its
       surface map includes fixed shading. Earth’s shadow during lunar eclipses is modeled, with illustrative
       copper tones. From Tycho, city lights use enhanced Black Marble imagery when available. The telescope
       models planetary phases with fixed maps and illustrated Venus clouds. Sky’s telescope illustrates

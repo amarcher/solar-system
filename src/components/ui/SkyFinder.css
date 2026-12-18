@@ -118,3 +118,19 @@
 .overview[data-sky] .overview__strip:has(.sky-finder__launch) .overview__hint {
   bottom: calc(100% + 64px);
 }
+.sky-finder__rises {
+  margin-top: 8px;
+  border-top: 1px solid #cbe0ff24;
+}
+.sky-finder__heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #ffda9c;
+  padding: 6px;
+}
+.sky-finder__rises button:disabled {
+  opacity: .55;
+  cursor: default;
+}
