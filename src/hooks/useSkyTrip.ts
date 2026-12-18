@@ -6,9 +6,15 @@ import { navToPath, pathToNav } from '../utils/routes';
 
 export type SkyTrip = React.RefObject<{ id: string; started?: boolean; retreat?: () => boolean } | null>;
 
+function journey(target: NavigationState | null) {
+  if (target?.level === 'planet') return { id: target.planetId };
+  if (target?.level === 'moon' && target.moonId === 'moon') return { id: target.moonId };
+  return null;
+}
+
 // Keep observer coordinates out of browser history and shared URLs.
 export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationState) => void) {
-  const { mode, setMode, timeRef, setDate, setSite, visitingSite } = useAstronomy();
+  const { mode, setMode, setSite, visitingSite } = useAstronomy();
   // Only opaque visit numbers enter browser history. The locations stay
   // in this tab and the home observer is restored after leaving the trip.
   const sites = useRef(new Map<number, ObserverLocation>());
@@ -38,11 +44,10 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
     history.replaceState(origin, '');
     pending.current = path;
     setAway(true);
-    trip.current = target.level === 'planet' ? { id: target.planetId } : null;
+    trip.current = journey(target);
     // Carry the sky clock through launch, including its speed. A normal
     // mode switch would restore the earlier fast-forward Orrery.
-    setDate(new Date(timeRef.current));
-    setMode('orrery');
+    setMode('orrery', 'carry');
     navigate(target);
   };
 
@@ -68,7 +73,7 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
   const restore = useEffectEvent((event: PopStateEvent) => {
     setAway(event.state?.skyRoute?.session === session);
     const destination = event.state?.fromLocalSky ? pathToNav(location.pathname) : null;
-    trip.current = destination?.level === 'planet' ? { id: destination.planetId } : null;
+    trip.current = journey(destination);
     const site = sites.current.get(event.state?.skySite);
     if (site) setSite(site);
     if (site || event.state?.localSky) setMode('sky');

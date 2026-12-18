@@ -18,7 +18,10 @@ type Pass = {
 export type ShadowCommand = Pass['kind'] | 'restore';
 export type ShadowResult = { ok: boolean; message: string };
 
-export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter', rise?: boolean) => void) {
+export function useSkyShadow(
+  aim: (date: Date | null, target: 'moon' | 'jupiter', rise?: boolean) => void,
+  away: boolean,
+) {
   const { mode, timeRef, observer, rate, dateRevision, engineReady, saveClock, setDate, setRate } =
     useAstronomy();
   const reduced = useReducedMotion();
@@ -67,7 +70,7 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
         return;
       }
       // Changes to the site or clock take precedence over the replay.
-      if (mode !== 'sky' || dateRevision !== pass.revision || observer !== pass.site) {
+      if ((mode !== 'sky' && !away) || dateRevision !== pass.revision || observer !== pass.site) {
         if (pass.playing && rate === speed) setRate(0);
         setSurface(false);
         setPass(null);
@@ -91,7 +94,7 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [pass, surface, lunar, mode, rate, dateRevision, timeRef, setDate, setRate, observer]);
+  }, [pass, surface, lunar, mode, away, rate, dateRevision, timeRef, setDate, setRate, observer]);
 
   function command(action: ShadowCommand): ShadowResult {
     if (action === 'restore') {
@@ -169,5 +172,15 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
         '. Earth telescope view. The small dark spot on Jupiter is the modeled shadow. Io itself can be elsewhere in the field. Timings and shading are approximate. Offer “restore my sky”.',
     };
   }
-  return { active: !!pass, kind: pass?.kind, command, visitTycho, surface: surface ? lunar : undefined };
+  return {
+    riseCenter:
+      pass?.kind === 'rise' && pass.site === observer && pass.revision === dateRevision
+        ? pass.center
+        : undefined,
+    active: !!pass,
+    kind: pass?.kind,
+    command,
+    visitTycho,
+    surface: surface ? lunar : undefined,
+  };
 }

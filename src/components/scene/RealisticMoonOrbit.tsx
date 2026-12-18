@@ -219,11 +219,11 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
     if (pathMaterial.current) pathMaterial.current.opacity = !isEarthMoon ? .12 * (camera.userData.skyGuides ?? 1) : teachingPhases
       ? .25 * (1 - MathUtils.smoothstep(shot, 1.1, 1.4)) * (1 - MathUtils.smoothstep(moonFrame?.current?.landing ?? 0, .12, .5)) : .06;
     if (moon.id === 'moon') moonMeshRef.current?.scale.setScalar(lunarSize(shot));
-    if (moonMeshRef.current && teachingPhases && isEarthMoon) {
+    if (moonMeshRef.current && isEarthMoon) {
       // Keep the same face toward Earth, including while scrubbing backwards.
       const p = groupRef.current.position;
       moonMeshRef.current.rotation.set(0, Math.atan2(p.z, -p.x), -Math.asin(p.y / p.length()), 'YXZ');
-    } else if (moonMeshRef.current && rate !== 0 && (isEarthMoon || moon.chaoticRotation || moon.rotationUnknown || moon.rotationPeriod!==undefined)) {
+    } else if (moonMeshRef.current && rate !== 0 && (moon.chaoticRotation || moon.rotationUnknown || moon.rotationPeriod!==undefined)) {
       const simDelta = delta * rate; // sim-seconds this frame
       if (moon.chaoticRotation) {
         // Tumble about all three axes at the measured mean spin rate, in sim time.
@@ -248,6 +248,13 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
       }
     }
   }, -2);
+
+  // Apply after the flight camera updates. The ephemeris and orbit
+  // radius remain untouched, including when a gesture interrupts ascent.
+  useFrame(({ camera }) => {
+    if (isEarthMoon && moonMeshRef.current && camera.userData.lunarScale !== undefined)
+      moonMeshRef.current.scale.setScalar(camera.userData.lunarScale);
+  }, -0.4);
 
   return (
     <group ref={plane} userData={{ satelliteId: moon.id }}>

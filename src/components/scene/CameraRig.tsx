@@ -91,6 +91,8 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
   const { size, camera } = useThree();
   const home = systemFraming(mode === 'orrery', size.width / size.height, camera instanceof PerspectiveCamera ? camera.fov : 50);
   const focus = !orreryMissionId && nav.level==='planet' ? planets.find(p=>p.id===nav.planetId) : undefined;
+  const lunar = skyTrip && nav.level === 'moon' && nav.moonId === 'moon' ? getMoonById('moon') : undefined;
+  const destination = focus ?? lunar;
   const base = focus ? Math.max(focus.visualRadius*5+2,planetChartDistance(focus,size.width,size.height,mode)) : 1;
   const lastBase = useRef(base);
   const initialShot = useRef(new URLSearchParams(location.search).get('shot') === 'solar-orbit' && location.pathname === '/planets/'+focus?.id);
@@ -98,7 +100,7 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
   const framedView = useRef<{ navKey: string; mode: string } | null>(null);
   const reducedMotion = useReducedMotion();
   // With reduced motion, camera transitions snap instead of flying.
-  const approach = useSkyApproach(skyTrip, focus, controlsRef, reducedMotion, base, size.width < size.height);
+  const approach = useSkyApproach(skyTrip, destination, controlsRef, reducedMotion, base, size.width < size.height);
   const flightSmoothTime = reducedMotion ? 0.05 : 1.0;
 
   const trackingPlanetId = useRef<string | null>(null);
@@ -247,11 +249,11 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
   useFrame((_, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
-    if (focus) {
-      const center = getPlanetPosition(focus.id);
+    if (destination) {
+      const center = lunar ? getMoonPosition(lunar.id) : getPlanetPosition(destination.id);
       if (center && approach.advance(center,delta)) {
         // Keep the pullback guide dormant while the range is scripted.
-        flyInDone.current = controls.distance <= base * 1.001;
+        flyInDone.current = !!lunar || controls.distance <= base * 1.001;
         settled.current = true;
         initialShot.current = false;
         return;
@@ -516,7 +518,7 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
       maxPolarAngle={Math.PI * 0.85}
       draggingSmoothTime={0.1}
     />
-    {skyTrip && focus && !reducedMotion && <EarthDeparture key={focus.id} id={focus.id} progress={approach.departure} />}
+    {skyTrip && destination && !reducedMotion && <EarthDeparture key={destination.id} id={destination.id} progress={approach.departure} />}
     {focus && <PlanetPullback key={mode+focus.id} planet={focus} base={base} controls={controlsRef} approachSet={flyInDone} onWide={onWide}/>}
     </>
   );

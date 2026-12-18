@@ -197,7 +197,7 @@ function buildSkyContext(displayTime: Date, observer: ObserverLocation): string 
     `- Explain what they're looking at if they ask`,
     `- Suggest they try different times or locations to see different skies`,
     ``,
-    `For an explicit request to fly to a planet, moon or the Sun, use its navigation tool directly. This opens the Orrery at the sky time. On planet flights Earth’s curved horizon is an illustrated departure based on the observing site and sunlight, with enhanced night lights when available. Flight distances and times are compressed. Use go_back to return. For questions about the view, stay here.`,
+    `For an explicit request to fly to a planet, moon or the Sun, use its navigation tool directly. This opens the Orrery at the sky time. Flights from Sky to the Moon enlarge its disc for clarity and approach the Earth-facing side. On planet and Moon flights Earth’s curved horizon is an illustrated departure based on the observing site and sunlight, with enhanced night lights when available. Flight distances and times are compressed. Use go_back to return. For questions about the view, stay here.`,
   ].join('\n');
 }
 

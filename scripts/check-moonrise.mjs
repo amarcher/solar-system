@@ -44,7 +44,40 @@ try {
           s.traverse((o) => {
             if (o.material?.uniforms?.shores) u = o.material.uniforms;
           });
-          if (!u) return;
+          if (!u) {
+            if (!window.track) return;
+            const group = scene.getObjectByProperty('name', 'planet-axis-earth');
+            if (!group) return;
+            let body;
+            scene.traverse((m) => {
+              if (m.userData.satelliteId === 'moon') body = m;
+            });
+            if (!body) return;
+            const satellite = body.children.find((m) => m.isGroup);
+            const center = satellite?.getWorldPosition(eye.position.clone());
+            if (!center) return;
+            const range = center.distanceTo(eye.position);
+            const globe = (axis) => axis.getWorldPosition(eye.position.clone());
+            const earth = globe(group);
+            const toEarth = earth.clone().sub(center).normalize();
+            const near = eye.position
+              .clone()
+              .set(1, 0, 0)
+              .applyQuaternion(satellite.children.find((m) => m.isMesh).quaternion);
+            const facing = near.dot(toEarth);
+            const clearance = eye.position.distanceTo(earth);
+            center.project(eye);
+            window.approach.push({
+              facing,
+              clearance,
+              scale: eye.userData.lunarScale,
+              x: center.x,
+              y: center.y,
+              range,
+              progress: scene.getObjectByName('earth-departure')?.material.uniforms.progress.value,
+            });
+            return;
+          }
           window.site = u;
           const moon = scene.getObjectByName('Sky Moon');
           if (window.track) {
@@ -87,6 +120,7 @@ try {
     await page.screenshot({ path: '/tmp/rise-menu' + phone + '.png' });
     await page.evaluate(() => {
       window.framesLog = [];
+      window.approach = [];
       window.track = true;
     });
     const rise = button('Watch moonrise');
@@ -96,8 +130,49 @@ try {
     if (!phone) {
       await page.waitForFunction(() => window.framesLog.at(-1).alt > -0.12);
       await page.screenshot({ path: '/tmp/rise-contact.png' });
-      await page.waitForTimeout(21400);
+      if (!process.env.TRIP) await page.waitForTimeout(21400);
     } else await page.waitForTimeout(4800);
+    if (process.env.TRIP) {
+      await page.waitForFunction(() => window.framesLog.at(-1).alt > 0.6);
+      if (phone) await page.touchscreen.tap(55, 222);
+      else await page.mouse.move(50, 242);
+      const fly = button('Fly to Moon in the Orrery');
+      const press = (el) => (phone ? el.tap() : el.click());
+      await fly.waitFor();
+      const before = await page.evaluate(() => framesLog.at(-1));
+      await press(fly);
+      await page.waitForURL('**/planets/earth/moons/moon');
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: '/tmp/moon-depart' + phone + '.png' });
+      await page.waitForTimeout(1800);
+      await page.screenshot({ path: '/tmp/moon-orbit' + phone + '.png' });
+      await press(button('Go back'));
+      await button('Find in sky').waitFor();
+      await page.waitForTimeout(650);
+      const after = await page.evaluate(() => framesLog.at(-1));
+      const track = await page.evaluate(() => approach);
+      console.log({ before, after, first: track[0], last: track.at(-1), length: track.length });
+      assert.ok(track.length > 5);
+      assert.ok(track.every((f) => Math.hypot(f.x, f.y) < 0.005 && f.facing > 0.999 && f.clearance > 0.34));
+      assert.ok(before.orientation.every((v, i) => Math.abs(v - after.orientation[i]) < 0.0001));
+      assert.ok(Math.abs(before.zoom - after.zoom) < 0.001);
+      if (phone) {
+        assert.equal(before.alt, after.alt);
+        assert.ok(track.every((f) => f.scale === 1 && f.progress === undefined));
+      } else {
+        assert.ok(after.alt > before.alt + 1);
+        assert.ok(track.some((f) => f.scale === 1));
+        assert.ok(track[0].scale < 0.2 && track.at(-1).scale < 0.2);
+      }
+      await press(button('Find in sky'));
+      console.log(await page.locator('.sky-finder').innerText());
+      await press(button('Restore time'));
+      await press(button('Time controls'));
+      assert.match(await page.locator('.time-controls__display').innerText(), /04:00 UTC/);
+      assert.deepEqual(errors, []);
+      await page.close();
+      continue;
+    }
     await page.screenshot({ path: '/tmp/rise-end' + phone + '.png' });
     const results = await page.evaluate(() => {
       window.track = false;

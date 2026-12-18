@@ -326,7 +326,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       immediate:true,
       key:(previous?.key ?? 0)+1,
     }));
-  });
+  }, !!returnToObserver);
   const lastSkyMode = useRef(mode);
   // Reacquire the selected object once on return. The clock may have
   // advanced enough during the visit for it to set below the horizon.
@@ -334,10 +334,15 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const returning = lastSkyMode.current === 'orrery' && mode === 'sky';
     lastSkyMode.current = mode;
     if (!returning || !engineReady || !skyTarget || !history.state?.localSky) return;
+    if (skyTarget === 'moon' && shadow.riseCenter) {
+      const { azimuth } = getHorizontalPosition('moon', shadow.riseCenter, observer);
+      setSkyLook(previous => ({ id: 'moon', azimuth, altitude: 3, horizon: true, rise: true, immediate: true, key: (previous?.key ?? 0) + 1 }));
+      return;
+    }
     const position = skyDirection(skyTarget, new Date(timeRef.current), observer);
     if (!position.hidden && position.altitude > 0) setSkyLook(previous => ({ id: skyTarget, ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
     else setSkyTarget(null);
-  }, [mode, engineReady, skyTarget, timeRef, observer]);
+  }, [mode, engineReady, skyTarget, timeRef, observer, shadow.riseCenter]);
 
   function selectSkyTarget(id: string) {
     if (!engineReady) return;
@@ -1123,7 +1128,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         } : undefined}
         skyTarget={skyTarget}
         skyLook={skyLook}
-        skyTrip={nav.level === 'planet' && skyTarget === nav.planetId ? trip : undefined}
+        skyTrip={(nav.level === 'planet' && skyTarget === nav.planetId) || (nav.level === 'moon' && nav.moonId === 'moon' && skyTarget === 'moon') ? trip : undefined}
         orreryMission={orreryMissionActive ? getMissionById('artemis-2') : undefined}
         cinematicShot={tour.phase === 'idle' ? null : tourShot}
         rubin={showRubin ? { asteroids: rubinAsteroids, selectedId: rubinSelectedId, view: rubinView, onSelect: selectRubinFromScene } : null}

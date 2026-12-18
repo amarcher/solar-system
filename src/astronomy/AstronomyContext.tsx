@@ -103,8 +103,13 @@ export function AstronomyProvider({ children, initialExplore=false, suspended = 
   }, [ensureEngineReady, mode, suspended]);
 
   // Lazy-load the astronomy engine when switching away from artistic mode.
-  const setMode = useCallback((m: ViewMode) => {
-    if (m === 'sky' && !benchmarkEnabled && !customized.current && !beforeSky.current) {
+  const setMode = useCallback((m: ViewMode, clock?: 'carry') => {
+    if (clock === 'carry') {
+      // Launch is a camera change. It must not look like a manual seek
+      // to an event that is playing on the shared clock.
+      customized.current = true;
+      beforeSky.current = null;
+    } else if (m === 'sky' && !benchmarkEnabled && !customized.current && !beforeSky.current) {
       beforeSky.current = { time: timeRef.current, rate: rateRef.current };
       applyDate(new Date());
       applyRate(1);

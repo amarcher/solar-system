@@ -26,7 +26,8 @@ export function EarthCredit() {
       Jupiter and Saturn with fixed cloud maps, enhanced moon dots and enlarged Saturn rings. Modeled moon
       shadows and replay times are approximate. The simulation calculates the tilt of Saturn’s rings and the
       positions of Jupiter’s four largest moons. Flights from Sky use an artist’s view of the horizon from
-      your site, with compressed distances and time.
+      your site, with compressed distances and time. During the Moon flight, the disc grows from its Sky
+      size to the enlarged Orrery size. The Orrery keeps the near side facing Earth without modeling libration.
     </>
   );
 }

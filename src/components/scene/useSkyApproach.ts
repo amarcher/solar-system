@@ -6,21 +6,32 @@ import type { SkyTrip } from '../../hooks/useSkyTrip';
 import { planetChartDirection } from '../../sceneLayout/focusedSpace';
 import { referencePole } from '../../astronomy/moonOrbitShape';
 import { getPlanetPosition } from '../../utils/planetPositions';
-import type { Planet } from '../../types/celestialBody';
+import { LUNAR_ORRERY_RADIUS } from '../../astronomy/lunarOrrery';
+import { getPlanetById } from '../../data/planets';
+import type { Moon, Planet } from '../../types/celestialBody';
 
 // A match cut between two different projections. The local sky and the
 // compressed Orrery agree on the subject, not on distances or directions.
 // Transport the eye in target space, never through the Sun at scene origin.
 export function useSkyApproach(
   tripRef: SkyTrip | undefined,
-  planet: Planet | undefined,
+  target: Planet | Moon | undefined,
   controls: RefObject<CameraControls | null>,
   reduced: boolean,
-  base: number,
+  chartRange: number,
   portrait: boolean,
 ) {
   const { gl, camera } = useThree();
-  const far = planet ? Math.min(base * 7.5, Math.max(base * 3.5, planet.visualRadius * 85)) : base;
+  const planet = target && 'visualRadius' in target ? target : undefined;
+  const lunar = target?.id === 'moon';
+  // The compressed Earth-Moon gap cannot hold a distant camera. Stay
+  // between the globes and interpolate the display size during transit.
+  const gap = LUNAR_ORRERY_RADIUS - getPlanetById('earth')!.visualRadius * 1.12;
+  const base = lunar ? gap * 0.84 : chartRange;
+  // The Moon starts as a finder-sized disc. Keep distant planets
+  // separated from it without expanding the local satellite orbit.
+  const spacing = lunar ? 8 : 1;
+  const far = planet ? Math.min(base * 7.5, Math.max(base * 3.5, planet.visualRadius * 85)) : gap;
   const departure = useRef(1);
   const route = useRef({
     phase: 'idle' as 'idle' | 'in' | 'out' | 'done',
@@ -29,6 +40,7 @@ export function useSkyApproach(
     eye: new Vector3(),
     range: 0,
     returnFrom: 1,
+    startScale: 1,
   });
   // The chart becomes legible only after its moons have separated.
   const guides = useCallback(
@@ -44,10 +56,11 @@ export function useSkyApproach(
     const state = route.current;
     const journey = tripRef?.current;
     state.phase = 'idle';
-    if (!tripRef || !journey || !planet || journey.id !== planet.id) return;
+    if (!tripRef || !journey || !target || journey.id !== target.id) return;
+    const control = controls.current;
     if (!journey.started) {
       state.phase = 'in';
-      if (!reduced) guides(0, far / base);
+      if (!reduced || lunar) guides(reduced ? 1 : 0, lunar ? spacing : far / base);
     }
     state.elapsed = 0;
     const retreat = () => {
@@ -62,6 +75,7 @@ export function useSkyApproach(
       )
         return false;
       state.returnFrom = departure.current;
+      state.startScale = camera.userData.lunarScale ?? 1;
       state.phase = 'out';
       state.elapsed = 0;
       c.getPosition(state.direction, false).sub(c.getTarget(state.eye, false));
@@ -71,38 +85,48 @@ export function useSkyApproach(
     };
     tripRef.current = { ...journey, retreat };
     return () => {
+      if (lunar) {
+        delete camera.userData.lunarScale;
+        void control?.zoomTo(1, false);
+        camera.zoom = 1;
+        camera.updateProjectionMatrix();
+      }
       departure.current = 1;
       guides(1);
       state.phase = 'idle';
       if (tripRef.current?.retreat === retreat)
         tripRef.current = { id: journey.id, started: tripRef.current.started };
     };
-  }, [tripRef, planet, controls, reduced, base, far, guides]);
+  }, [tripRef, target, controls, reduced, base, far, guides, lunar, camera, spacing]);
 
   function cancel() {
     const s = route.current;
     if (s.phase !== 'in' && s.phase !== 'out') return false;
     s.phase = 'idle';
+    if (lunar) Object.assign(camera.userData, { lunarScale: undefined });
     departure.current = 1;
-    guides(1);
+    guides(1, spacing);
     return true;
   }
   function advance(center: Vector3, dt: number) {
     const s = route.current,
       c = controls.current;
-    if (!planet || !c || s.phase === 'idle' || !tripRef?.current || tripRef.current.id !== planet.id)
+    if (!target || !c || s.phase === 'idle' || !tripRef?.current || tripRef.current.id !== target.id)
       return false;
     if (s.phase === 'done') return true;
     const returning = s.phase === 'out';
     if (!returning && !s.elapsed) {
       const light = s.eye.subVectors(getPlanetPosition('sun') ?? new Vector3(), center);
       tripRef.current = { ...tripRef.current, started: true };
-      // The satellite catalogue has no pole for moonless worlds.
-      const pole =
-        planet.id === 'jupiter' || planet.category.endsWith('giant')
-          ? referencePole(planet.id)
-          : new Vector3(0, 1, 0);
-      s.direction.copy(planetChartDirection(pole, light, portrait));
+      if (planet) {
+        const pole =
+          planet.id === 'jupiter' || planet.category.endsWith('giant')
+            ? referencePole(planet.id)
+            : new Vector3(0, 1, 0);
+        s.direction.copy(planetChartDirection(pole, light, portrait));
+      } else if ('aspect' in camera) {
+        void c.zoomTo(Math.min(0.72, 0.95 * camera.aspect), false);
+      }
       s.range = base;
     }
     const duration = returning ? 1.18 : 1.95;
@@ -115,7 +139,17 @@ export function useSkyApproach(
     // Geometric interpolation gives a steady change in apparent diameter.
 
     const range = s.range * Math.pow(far / s.range, returning ? t : 1 - t);
-    guides(MathUtils.smoothstep(returning ? 1 - t : t, 0.53, 0.96), Math.max(1, range / base));
+    guides(
+      MathUtils.smoothstep(returning ? 1 - t : t, 0.53, 0.96),
+      lunar ? spacing : Math.max(1, range / base),
+    );
+    if (lunar) {
+      const earth = getPlanetPosition('earth');
+      if (!earth) return false;
+      if (!returning) s.direction.subVectors(earth, center).normalize();
+      const lunarScale = returning ? s.startScale * Math.pow(0.1 / s.startScale, t) : Math.pow(0.1, 1 - t);
+      Object.assign(camera.userData, { lunarScale });
+    }
     s.eye.copy(s.direction).multiplyScalar(range).add(center);
     void c.setLookAt(...s.eye.toArray(), ...center.toArray(), false);
     if (t === 1) {
