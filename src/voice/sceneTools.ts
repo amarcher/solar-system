@@ -203,7 +203,7 @@ export function buildSceneContext(state: SceneVoiceState): string {
   if (state.canExplore && state.nav.level === 'system' && !state.expedition && !state.atlas)
     lines.push('Offer “show me the scenes” to open the compass gallery and preview or open a choice by number.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && state.nav.planetId==='earth')
-    lines.push('Tap a spot on Earth to mark it, then say “show me the sky from there” or choose Sky here. The compass opens Local sky for the usual observer.');
+    lines.push('Tap a spot on Earth to mark it, then say “show me the sky from there” or choose Sky here. Local sky uses the chosen observer and simulation clock. Tonight picks a highlight for the real date at the pin or chosen site. Greenwich is the default.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && rockyWorld(state.nav.planetId))
     lines.push(state.nav.planetId === 'mars'
       ? 'Offer “fly through Valles Marineris” for an southward flight along the wall of Melas Chasma. Wait for an explicit request.'

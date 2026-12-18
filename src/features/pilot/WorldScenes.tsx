@@ -6,7 +6,7 @@ import { SceneShortcuts } from '../../components/ui/SceneShortcuts';
 import { NewsIcon } from './NewsIcon';
 import { ScenePreview } from './ScenePreview';
 import { useScenePreview, type GalleryChoice } from './useScenePreview';
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import type { Expedition } from './expedition';
 import './WorldScenes.css';
 
@@ -17,7 +17,7 @@ export function WorldScenes({
   facts,
   news,
   open,
-  site, tap, clearSite, localSky,
+  site, tap, clearSite, localSky, tonight,
   returnToObserver,
   terrain,
   clouds,
@@ -41,6 +41,7 @@ export function WorldScenes({
   tap: {x: number; y: number} | null;
   clearSite: () => void;
   localSky: () => void;
+  tonight: () => string | undefined;
   returnToObserver?: () => void;
   terrain: () => void;
   clouds: () => void;
@@ -55,6 +56,7 @@ export function WorldScenes({
   compare?: () => void;
   companion?: () => void;
 }) {
+  const [skyNotice, setSkyNotice] = useState('');
   const preview = useScenePreview(dialog, choice);
   const choices = nearby[world.id] ?? [];
   const flightInGallery = choices.some(id => id in flightTitles);
@@ -105,7 +107,7 @@ export function WorldScenes({
       </button>
       <SceneShortcuts choices={choices.slice(0,3).map(id => ({id, title: titles[id]}))} launch={launch} />
       <dialog
-        onClose={() => { preview.stop(); clearSite(); }}
+        onClose={() => { preview.stop(); clearSite(); setSkyNotice(''); }}
         ref={dialog}
         className="world-scenes"
         data-pin-south={tap && tap.y > window.innerHeight/2 ? '' : undefined}
@@ -157,7 +159,7 @@ export function WorldScenes({
               </button>
             )}
             {world.id === 'earth' && (
-              <button type="button" className="world-scenes__sky" onClick={() => choose(localSky)}>
+              <button type="button" className="world-scenes__sky" aria-label={site ? 'Sky here' : 'Local sky'} onClick={() => choose(localSky)}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                   <path d="m12 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM2 21q10-4 20 0" />
                 </svg>
@@ -204,7 +206,18 @@ export function WorldScenes({
               ))}
             </div>
           )}
+          {skyNotice && <small role="status">{skyNotice}</small>}
           <div className="world-scenes__links">
+            {world.id === 'earth' && (
+              <button className="world-scenes__action" type="button" aria-label="Show tonight’s sky"
+                title="Show tonight’s sky" onClick={() => setSkyNotice(tonight() ?? '')}>
+                <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+                  <path d="M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12Z" />
+                  <path d="m16 2 1.3 3.7L21 7l-3.7 1.3L16 12l-1.3-3.7L11 7l3.7-1.3Z" />
+                </svg>
+                Tonight
+              </button>
+            )}
             <button
               className="world-scenes__action"
               type="button"

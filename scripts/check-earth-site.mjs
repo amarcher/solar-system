@@ -107,6 +107,7 @@ try {
         await page.screenshot({ path: '/tmp/site-' + width + tag + '.jpg', quality: 95 });
     };
     try {
+      if (process.env.TONIGHT) await page.clock.setFixedTime(new Date('2026-12-17T13:00Z'));
       await page.goto('/planets/earth?shot=day', { waitUntil: 'networkidle' });
       const scene = button('Explore scenes at Earth');
       await ready(scene);
@@ -137,7 +138,7 @@ try {
           .locator('.world-scenes')
           .evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight),
       );
-      await press(sky);
+      await press(process.env.TONIGHT ? button('Show tonight’s sky') : sky);
       const site = button(coordinates);
       const verifySite = async () => {
         const pin = page.locator('.overview[data-sky] .observer-picker__toggle');
@@ -152,6 +153,12 @@ try {
       assert.ok(entry.skySite && !('latitude' in entry) && !('longitude' in entry));
       await page.waitForTimeout(500);
       await shot('sky');
+      if (process.env.TONIGHT) {
+        assert.ok(entry.tonight !== undefined);
+        const rocket = page.locator('.sky-finder__launch');
+        await ready(rocket);
+        console.log(width, await rocket.getAttribute('aria-label'));
+      }
       await press(button('Find in sky'));
       const candidate = button(/^Find (Jupiter|Venus|Mars|Mercury|Uranus|Neptune|Saturn),/).first();
       const name = (await candidate.getAttribute('aria-label')).split(',')[0].slice(5);

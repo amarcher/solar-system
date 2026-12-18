@@ -19,7 +19,7 @@ import { Conversation } from '@elevenlabs/client';
 import type { Planet, Moon, NavigationState } from '../types/celestialBody';
 import type { Mission } from '../types/mission';
 import type { ViewMode, ObserverLocation } from '../astronomy/types';
-import { getHorizontalPosition, getMoonIllumination, isReady } from '../astronomy/AstronomyService';
+import { getHorizontalPosition, getMoonIllumination, isReady, preload } from '../astronomy/AstronomyService';
 import { compassPoint, SKY_FINDER_ORDER } from '../astronomy/skyFinder';
 import { planets } from '../data/planets';
 import { getMoonsByPlanet, getMoonById } from '../data/moons';
@@ -531,6 +531,8 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     setSessionStarted(true);
     setRawStatus('connecting');
 
+    // Prepare local sky calculations while the voice session connects.
+    if (!isReady()) void preload().catch(() => {});
     trackVoiceAgentActivated();
     const session = { requestedAt: performance.now(), connectedAt: 0, userTurns: 0, agentTurns: 0 };
 

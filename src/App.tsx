@@ -49,7 +49,7 @@ import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
 import { returnSkyRequest, eclipseSideRequest } from './voice/guideRequests';
-import { guideSky, lightReading } from './voice/guideSky';
+import { guideSky, tonightPlan, tonightFromSpace, lightReading } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
 import { isSatellite, skyDirection } from './astronomy/telescope';
 import type { SkyLookRequest } from './components/scene/TerrestrialRig';
@@ -74,7 +74,7 @@ import { navToPath, pathToLandingIntent } from './utils/routes';
 import { REPLAY_START, type QuasiMoonView } from './features/quasiMoon/types';
 import './features/quasiMoon/quasiMoon.css';
 import { moonHash, readMoonScene, type MoonFrame } from './features/moonLab/scene';
-import { getHorizontalPosition, nextHighMoon } from './astronomy/AstronomyService';
+import { getHorizontalPosition, nextHighMoon, preload } from './astronomy/AstronomyService';
 
 const MoonLab = lazy(() => import('./features/moonLab/MoonLab'));
 const QuasiMoonPanel = lazy(() => import('./features/quasiMoon/QuasiMoonPanel'));
@@ -104,11 +104,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
   const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef } = useAstronomy();
-  const { launch, returnToSky, returnToObserver, trip, visitSite } = useSkyTrip(nav, target => {
+  const { launch, returnToSky, returnToObserver, trip, visitSite, visitTonight } = useSkyTrip(nav, target => {
     if (target.level === 'planet') goToPlanet(target.planetId);
     if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
     if (target.level === 'sun') goToSun();
-  });
+  }, aimTonight);
   const tides = useTidesLesson(nav);
   const graphics = useGraphicsQuality();
   const [quasiPlaying, setQuasiPlaying] = useState(false);
@@ -604,6 +604,30 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const sceneChoices = useRef<HTMLDialogElement>(null);
   const [marked, mark] = useState<{view: typeof nav; site: typeof observer; x: number; y: number} | null>(null);
   const earthSite = marked?.view === nav ? marked.site : null;
+  useEffect(() => {
+    if (world?.id === 'earth' && !engineReady) void preload().catch(() => {});
+  }, [world?.id, engineReady]);
+
+  function aimTonight(target?: SkyBody) {
+    setSkyTarget(target?.id ?? null);
+    setSkyLook(previous => target ? { ...target, immediate: true, key: (previous?.key ?? 0) + 1 } : null);
+  }
+  function showTonight(tonight: Date, dark: boolean, target?: SkyBody) {
+    if (earthSite && sceneChoices.current?.open) visitSite(earthSite);
+    mark(null);
+    sceneChoices.current?.close();
+    gallery.current?.close();
+    setFactsFor(null);
+    setToolbarOpen(false);
+    setCinemaMode(false);
+    goToSystem();
+    visitTonight(tonight, dark, target);
+  }
+  function openTonight() {
+    const plan = tonightPlan(new Date(), earthSite ?? observer);
+    if (typeof plan === 'string') return plan;
+    showTonight(plan.at, plan.dark, plan.target);
+  }
   function skyAtPoint() {
     if (!earthSite) return;
     visitSite(earthSite);
@@ -758,7 +782,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
                 if (!returnSkyRequest(message) || !returnToObserver()) return;
                 sceneChoices.current?.close();
                 return 'Returning to the original observing site on Earth at the current simulation time. Do not call another navigation tool.';
-              } : undefined,
+              } : canExplore && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !showRubin
+                ? message => {
+                  const pin = sceneChoices.current?.open ? earthSite : null;
+                  return tonightFromSpace(message, new Date(), observer, pin, showTonight);
+                } : undefined,
       pointOrbit: !opal.brief && canExplore && !cinemaMode && !wideOrbit && !expedition && !news.reader && !news.atlas &&
         !dragonfly.brief && (nav.level === 'planet' || (nav.level === 'system' && !(mode === 'orrery' && showRubin)))
         ? (message, session) => sceneChoices.current?.open || gallery.current?.open ? undefined : orbitGuide.current?.(message, session, inquireWorld) : undefined,
@@ -860,7 +888,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    <WorldScenes tonight={openTonight} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'

@@ -20,7 +20,8 @@ import type { ObserverLocation } from '../astronomy/types';
 import type { ShadowCommand, ShadowResult } from '../hooks/useSkyShadow';
 import type { LensRequest } from '../features/pilot/optics';
 import { riseWindow } from '../astronomy/skyRise';
-import { skyRequest } from './guideRequests';
+import { DEFAULT_OBSERVER } from '../astronomy/types';
+import { skyRequest, tonightRequest } from './guideRequests';
 
 interface Actions {
   shadow(command: ShadowCommand, target?: RiseBody): ShadowResult;
@@ -142,11 +143,6 @@ export function guideSky(
     }
     return 'Adjusting the simulated Sky lens. Stay on Earth. At telescope zoom Jupiter and Saturn have illustrated discs. Their rings or moons may be out of frame or hidden. Select Mercury, Venus, Mars, Uranus or Neptune to resolve its disc. Offer “panoramic” for the wide view.';
   }
-  const place = (id: string, at: Date): SkyBody => ({
-    id,
-    name: id[0].toUpperCase() + id.slice(1),
-    ...getHorizontalPosition(id, at, observer),
-  });
   if (request.kind === 'launch' || request.kind === 'find') {
     const id = request.kind === 'launch' ? selected : request.id;
     if (!id) return 'No marker selected. Ask which object to find. Stay in Sky.';
@@ -182,16 +178,36 @@ export function guideSky(
     return 'Aiming the simulated sky toward ' + describe(body) + '. Stay on Earth. Offer “fly there”.';
   }
 
-  const dark = place('sun', now).altitude <= skyNightAltitude + 0.001;
-  const at = dark ? now : nextDarkSky(now, observer);
-  if (!at)
-    return 'The Sun does not reach 12° below the horizon here in the next 24 simulated hours. Keep this time.';
+  const plan = tonightPlan(now, observer);
+  if (typeof plan === 'string') return plan;
+  const {dark,at,summary,target} = plan;
   if (request.kind === 'dusk') {
     if (dark) return 'It is already dark here at the selected time. No clock change.';
     actions.dusk(at);
     return 'Paused at dusk, ' + at.toISOString() + '. Looking toward the evening horizon.';
   }
 
+  if (request.kind === 'preview') return summary + ' No view or time change. Offer “show me tonight’s sky”.';
+  if (!dark) actions.dusk(at);
+  if (!target) {
+    actions.clear();
+    return summary + ' Stay in Sky. No target selected.';
+  }
+  actions.find(target);
+  return summary + ' Aiming at ' + target.name + ' from Earth. Offer “fly there”.';
+}
+
+export function tonightPlan(now: Date, observer: ObserverLocation) {
+  if (!isReady()) return 'Sky positions are loading. Try again shortly.';
+  const place = (id: string, at: Date): SkyBody => ({
+    id,
+    name: id[0].toUpperCase() + id.slice(1),
+    ...getHorizontalPosition(id, at, observer),
+  });
+  const dark = place('sun', now).altitude <= skyNightAltitude + 0.001;
+  const at = dark ? now : nextDarkSky(now, observer);
+  if (!at)
+    return 'The Sun does not reach 12° below the horizon here in the next 24 simulated hours. Keep this time.';
   // A short list for unaided viewing. Prefer a well-placed planet over a
   // nearly new Moon or a marker grazing the simulated horizon.
   const lit = getMoonIllumination(at);
@@ -211,12 +227,27 @@ export function guideSky(
       : ', no bright planet or substantially lit Moon in our shortlist is 10° up. Suggest exploring the stars.') +
     highlight +
     ' Actual visibility depends on local conditions.';
-  if (request.kind === 'preview') return summary + ' No view or time change. Offer “show me tonight’s sky”.';
-  if (!dark) actions.dusk(at);
-  if (!target) {
-    actions.clear();
-    return summary + ' Stay in Sky. No target selected.';
-  }
-  actions.find(target);
-  return summary + ' Aiming at ' + target.name + ' from Earth. Offer “fly there”.';
+  return {dark,at,summary,target};
+}
+
+// An accelerated Orrery can be years away from tonight. Only a direct
+// request to see the sky may borrow the clock or leave the current world.
+export function tonightFromSpace(
+  message: string, now: Date, observer: ObserverLocation, marked: ObserverLocation | null,
+  show: (at: Date, dark: boolean, target?: SkyBody) => void,
+) {
+  const request = tonightRequest(message);
+  if (!request) return;
+  if (request.there && !marked) return 'Tap a spot on Earth first. Stay here.';
+  const site = marked ?? observer;
+  const location = marked ? 'Using the marked spot on Earth. ' : site === DEFAULT_OBSERVER
+    ? 'Using the default site in Greenwich. Say this explicitly. The visitor can choose their location with the pin in Sky. '
+    : 'Using the selected observing site on Earth. ';
+  const plan = tonightPlan(now, site);
+  if (typeof plan === 'string') return location + plan;
+  const {at,dark,summary,target} = plan;
+  if (request.kind === 'preview') return location + summary + ' No view or time change. Offer “show me tonight’s sky”.';
+  show(at, dark, target);
+  return location + summary + (target ? ' Aiming at ' + target.name + ' from Earth. Offer “fly there”.'
+    : ' Opening Sky for the stars. No planet selected.');
 }

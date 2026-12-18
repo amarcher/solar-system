@@ -49,6 +49,78 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
+  if (process.env.TONIGHT) {
+    await p.clock.setFixedTime(new Date('2026-12-17T13:00Z'));
+    const button = name => p.getByRole('button',{name,exact:true});
+    const tool = (name,args) => p.evaluate(([n,args])=>session.clientTools[n](args),[name,args]);
+    const say = message => p.evaluate(message => {
+      session.onMessage({source:'user',message});
+      return updates.at(-1);
+    },message);
+    for (const pinned of [false,true]) {
+      const origin = pinned ? '/planets/earth?shot=day' : '/';
+      await p.goto(origin,{waitUntil:'networkidle'});
+      await button('Talk to Stella').first().click();
+      await p.waitForFunction(()=>window.session);
+      let site = 'Greenwich';
+      if (pinned) {
+        await p.waitForTimeout(2200);
+        await p.mouse.click(565,317);
+        site=await p.locator('.world-scenes__coords').innerText();
+      } else {
+        await tool('set_time_speed',{speed:'paused'});
+        await tool('set_time',{date:'2040-01-02T03:04:00Z'});
+        await p.waitForFunction(()=>updates.some(text=>text.includes('2040-01-02')));
+      }
+      const preview = await say(pinned ? 'What can we see tonight from there?' : 'What’s up tonight?');
+      console.log(preview);
+      assert.match(preview,pinned ? /marked spot/ : /Greenwich/);
+      assert.match(preview,/No view or time change/);
+      assert.match(preview,/2026-12-1[78]/);
+      assert.match(await tool('switch_view_mode',{mode:'sky'}),/already handled/);
+      assert.equal(await button('Find in sky').count(),0);
+      assert.equal(p.url(),new URL(origin,base).href);
+      const answer=await say(pinned ? 'Show me the sky tonight from there' : 'Show me tonight’s sky');
+      console.log(answer);
+      await button('Find in sky').waitFor();
+      await p.getByRole('button',{name:site}).waitFor();
+      assert.match(await tool('navigate_to_planet',{name:'Saturn'}),/already handled/);
+      const target = answer.match(/Aiming at (\w+)/)?.[1];
+      assert.ok(target);
+      await button('Fly to '+target+' in the Orrery').waitFor();
+      await p.waitForTimeout(450);
+      await p.screenshot({path:'/tmp/sky-tonight-'+pinned+'.jpg',quality:94});
+      assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(history.state)),/latitude|longitude/);
+      await say('Go back');
+      await tool('go_back',{});
+      await p.waitForFunction(()=>!document.querySelector('.overview[data-sky]'));
+      assert.equal(p.url(),new URL(origin,base).href);
+      if(!pinned) {
+        await button('Time controls').click();
+        assert.match(await p.locator('.time-controls__display').innerText(),/2040.*03:04 UTC/s);
+        assert.equal(await p.getByRole('radio',{name:'Paused'}).getAttribute('aria-checked'),'true');
+        await button('Time controls').click();
+        await p.goForward();
+        await button('Fly to '+target+' in the Orrery').waitFor();
+        await button('Time controls').click();
+        assert.match(await p.locator('.time-controls__display').innerText(),/2026.*17:18 UTC/s);
+      }
+    }
+    await p.goto('/',{waitUntil:'networkidle'});
+    await button('Talk to Stella').first().click();
+    await p.waitForFunction(()=>window.session);
+    await tool('switch_view_mode',{mode:'explore'});
+    await p.waitForFunction(()=>updates.some(text=>text.includes('View: Explore')));
+    assert.match(await say('Show me tonight’s sky'),/Aiming at Saturn/);
+    await button('Fly to Saturn in the Orrery').waitFor();
+    await p.goBack();
+    await p.waitForFunction(()=>!document.querySelector('.overview[data-sky]'));
+    assert.equal(await button('Time controls').count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('Forecast in place, tonight, marked site, duplicate commands and return passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.NAMED_FLIGHT) {
     const say = message => p.evaluate(message => session.onMessage({source:'user', message}), message);
     const wait = phrase => p.waitForFunction(phrase => updates.at(-1)?.includes(phrase), phrase);

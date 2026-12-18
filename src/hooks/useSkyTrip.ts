@@ -1,3 +1,4 @@
+import type { SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
@@ -13,7 +14,11 @@ function journey(target: NavigationState | null) {
 }
 
 // Keep observer coordinates out of browser history and shared URLs.
-export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationState) => void) {
+export function useSkyTrip(
+  nav: NavigationState,
+  navigate: (target: NavigationState) => void,
+  aimTonight: (body?: SkyBody) => void,
+) {
   const { mode, setMode, setSite, visitingSite } = useAstronomy();
   // Only opaque visit numbers enter browser history. The locations stay
   // in this tab and the home observer is restored after leaving the trip.
@@ -35,6 +40,19 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
   if (away && (nav.level === 'system' || nav.level === 'mission')) setAway(false);
   const trip: SkyTrip = useRef(null);
   const pending = useRef<string | null>(null);
+  const forecasts = useRef(new Map<number, { tonight: Date; dark: boolean; target?: SkyBody }>());
+  const openingTonight = useRef<number | null>(null);
+  function visitTonight(tonight: Date, dark: boolean, target?: SkyBody) {
+    history.replaceState({ ...history.state, globeMode: mode }, '');
+    // At the system overview Sky shares the same URL, so useNavigation
+    // won't create a destination entry for the Back gesture.
+    if (nav.level === 'system') history.pushState({}, '');
+    const key = crypto.getRandomValues(new Uint32Array(1))[0] + 1;
+    forecasts.current.set(key, { tonight, dark, target });
+    openingTonight.current = key;
+    setMode('sky', { tonight, dark });
+    aimTonight(target);
+  }
   const launch = (target: NavigationState) => {
     const path = navToPath(target);
     if (mode !== 'sky' || path === location.pathname) return;
@@ -53,6 +71,10 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
 
   // useNavigation has created the destination entry by this point.
   useEffect(() => {
+    if (openingTonight.current && mode === 'sky') {
+      history.replaceState({ ...history.state, tonight: openingTonight.current }, '');
+      openingTonight.current = null;
+    }
     if (pendingSite.current && mode === 'sky') {
       history.replaceState({ ...history.state, skySite: pendingSite.current }, '');
       pendingSite.current = null;
@@ -76,9 +98,15 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
     trip.current = journey(destination);
     const site = sites.current.get(event.state?.skySite);
     if (site) setSite(site);
-    if (site || event.state?.localSky) setMode('sky');
+    const forecast = forecasts.current.get(event.state?.tonight);
+    // Forward reopens the same forecast. Returning from a planet carries
+    // the running sky clock instead of rewinding to the start of the visit.
+    if (forecast && !event.state?.localSky) {
+      setMode('sky', forecast);
+      aimTonight(forecast.target);
+    } else if (site || event.state?.localSky) setMode('sky');
     else if (mode === 'sky' && event.state?.globeMode === 'artistic') setMode('artistic');
-    else if (event.state?.fromLocalSky || (mode === 'sky' && location.pathname !== '/')) setMode('orrery');
+    else if (event.state?.fromLocalSky || (mode === 'sky' && (location.pathname !== '/' || event.state?.globeMode === 'orrery'))) setMode('orrery');
   });
   useEffect(() => {
     window.addEventListener('popstate', restore);
@@ -86,7 +114,7 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
   }, []);
 
   const returnToSky = useCallback(() => {
-    if (mode === 'sky' && visitingSite && history.state?.skySite) {
+    if (mode === 'sky' && ((visitingSite && history.state?.skySite) || forecasts.current.has(history.state?.tonight))) {
       history.back();
       return true;
     }
@@ -106,6 +134,6 @@ export function useSkyTrip(nav: NavigationState, navigate: (target: NavigationSt
     return true;
   }
 
-  return { launch, returnToSky, trip, visitSite,
+  return { launch, returnToSky, trip, visitSite, visitTonight,
     returnToObserver: mode === 'orrery' && away ? returnToObserver : undefined };
 }

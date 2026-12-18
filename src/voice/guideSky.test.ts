@@ -1,7 +1,8 @@
 import { beforeAll, expect, it, vi } from 'vitest';
 import { getHorizontalPosition, preload } from '../astronomy/AstronomyService';
 import { createTurnGuard, skyRequest } from './guideRequests';
-import { guideSky } from './guideSky';
+import { DEFAULT_OBSERVER } from '../astronomy/types';
+import { guideSky, tonightFromSpace } from './guideSky';
 
 beforeAll(async () => {
   await preload();
@@ -153,4 +154,30 @@ it('reports when Jupiter stays below the horizon at a polar site', () => {
   const reply=guideSky('When does Jupiter rise?',new Date('2026-01-05T04:00:00Z'),{...site,latitude:-88},null,calls);
   expect(reply).toContain('No rise found');
   expect(calls.shadow).not.toHaveBeenCalled();
+});
+
+it('uses a marked Earth site for a forecast and waits for an explicit trip', () => {
+  const show = vi.fn();
+  const pin = { latitude: 28, longitude: -16, elevation: 0 };
+  const at = new Date('2020-12-21T13:00Z');
+  const ask = (message: string) => tonightFromSpace(message, at, DEFAULT_OBSERVER, pin, show);
+  expect(ask('What should I look for tonight from there?')).toMatch(/marked spot.*Jupiter and Saturn/);
+  expect(ask('Do not show me the sky tonight')).toBeUndefined();
+  expect(ask('What can I see tonight on Mars?')).toBeUndefined();
+  expect(show).not.toHaveBeenCalled();
+  expect(ask('Stella, show me tonight’s sky from that spot.')).toContain('Aiming at Jupiter');
+  expect(show).toHaveBeenCalledTimes(1);
+  const [dusk, dark, target] = show.mock.calls[0];
+  expect(dark).toBe(false);
+  expect(getHorizontalPosition('sun', dusk, pin).altitude).toBeCloseTo(-12, 2);
+  expect(target.id).toBe('jupiter');
+});
+
+it('names the default, declines an absent pin and leaves polar daylight alone', () => {
+  const show = vi.fn();
+  expect(tonightFromSpace('What’s up tonight?', day, DEFAULT_OBSERVER, null, show)).toContain('Greenwich');
+  expect(tonightFromSpace('Show me tonight’s sky from there', day, site, null, show)).toContain('Tap a spot');
+  expect(tonightFromSpace('Show me tonight’s sky', day, { ...site, latitude: -85 }, null, show))
+    .toContain('does not reach');
+  expect(show).not.toHaveBeenCalled();
 });

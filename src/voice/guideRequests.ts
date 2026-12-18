@@ -38,6 +38,16 @@ export function returnSkyRequest(message: string) {
     /^(?:(?:take|fly|bring) (?:me|us) back|go back|fly back|back|return) to (?:my|our|the|earth's) (?:local |night )?(?:sky|observing site|launch site)$/.test(command);
 }
 
+export function tonightRequest(message: string) {
+  const command = globeCommand(message);
+  const there = / (?:from|at|over) (?:there|that spot|the pin|the marked spot)$/.test(command);
+  const words = command.replace(/ (?:from|at|over) (?:here|there|that spot|the pin|the marked spot)$/, '');
+  if (/^(?:what(?:'s| is) (?:up|interesting|visible|worth seeing|in (?:my|the) sky)|what (?:can (?:i|we) see|should (?:i|we) look (?:for|at))) tonight$/.test(words))
+    return {kind:'preview', there} as const;
+  if (/^(?:show (?:me |us )?|see |look at )(?:tonight's (?:sky|highlight)|(?:my|the) (?:night )?sky tonight|what(?:'s| is) up tonight)$/.test(words))
+    return {kind:'tonight', there} as const;
+}
+
 export function skyRequest(message: string) {
   const lens = lensCommand(message);
   if (lens) return { kind: 'lens', lens } as const;
@@ -54,8 +64,8 @@ export function skyRequest(message: string) {
   if (/^(?:watch|show(?: me| us)?|play|replay|jump to|skip to|see) (?:the )?(?:next )?moon ?rise(?: from here)?$/.test(command)) return {kind:'rise'} as const;
   if (/^(?:jump|skip|go|fast forward) to (?:dusk|nightfall|dark)$/.test(command)) return { kind: 'dusk' } as const;
   if (/^(?:fly|take|launch|go) (?:me |us )?(?:there|to it)$/.test(command)) return { kind: 'launch' } as const;
-  if (/^(?:what(?:'s| is) (?:up|interesting|visible|worth seeing|in the sky)|what (?:can (?:i|we) see|should (?:i|we) look (?:for|at))) tonight$/.test(command)) return { kind: 'preview' } as const;
-  if (/^show (?:me |us )?(?:tonight's (?:sky|highlight)|the (?:night )?sky tonight|what(?:'s| is) up tonight)$/.test(command)) return { kind: 'tonight' } as const;
+  const tonight = tonightRequest(message);
+  if (tonight && !tonight.there) return { kind: tonight.kind } as const;
   const match = /^(find|locate|point(?: (?:me|us|the camera))? (?:at|to|towards?)|look at|show(?: me| us)?) (?:the )?(sun|moon|io|europa|ganymede|callisto|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|ceres)(?: (?:in (?:my|the|our) (?:night )?sky|right now|overhead))?$/.exec(command);
   if (match) return { kind: 'find', id: match[2] } as const;
 }
@@ -307,4 +317,4 @@ export function createTurnGuard() {
   };
 }
 export const guideBrief =
-  'For recent reports, offer “any news about Mars?” or another named subject. Keep the current view for fact questions or mentions of a world. Only move on request. On this device explicit visitor requests can open scenes directly. Offer “send a signal to Voyager” for a one-light-day radio trip. Offer “show me Curiosity’s panorama” or “show me Singing Canyon” for Mars through the eyes of Curiosity or Perseverance. Offer “show me Bennu” to explore the OSIRIS-REx laser model. On request “Find Loki Patera” or “Find Pele on Io” opens the Juno measurements. For an undecided visitor offer “surprise me”. The app chooses one scene at a time. Offer “Show me Titan in infrared” or “Show me Titan’s haze” for the same globe in different wavelengths. Offer “Show me Jupiter from Europa”, “Land on Titan”, “Show me Kraken Mare”, “Show me Io and Europa lining up”, “Show me the eclipse from the Moon”, or “Space news”. You can also locate the Orion Nebula, Northern Coalsack in Cygnus, southern Coalsack and Galactic center on a star map by inviting the visitor to say “Find the Orion Nebula”. From a surface offer “show me this from orbit” and after pulling back offer “take me back to my spot” when confirmed available. During an immersive flight offer “get closer”, “zoom out”, “panoramic”, “natural”, “telephoto” or “telescope”. Wait for the visitor. If the screen changes, guide what is now visible. Do not navigate a second time. Never claim a scene opened before the app confirms it.';
+  'From Explore or the Orrery, “What’s up tonight?” checks the selected Earth site without moving. “Show me tonight’s sky” enters Sky. The default site is Greenwich. Never assume it is the visitor’s location. For recent reports, offer “any news about Mars?” or another named subject. Keep the current view for fact questions or mentions of a world. Only move on request. On this device explicit visitor requests can open scenes directly. Offer “send a signal to Voyager” for a one-light-day radio trip. Offer “show me Curiosity’s panorama” or “show me Singing Canyon” for Mars through the eyes of Curiosity or Perseverance. Offer “show me Bennu” to explore the OSIRIS-REx laser model. On request “Find Loki Patera” or “Find Pele on Io” opens the Juno measurements. For an undecided visitor offer “surprise me”. The app chooses one scene at a time. Offer “Show me Titan in infrared” or “Show me Titan’s haze” for the same globe in different wavelengths. Offer “Show me Jupiter from Europa”, “Land on Titan”, “Show me Kraken Mare”, “Show me Io and Europa lining up”, “Show me the eclipse from the Moon”, or “Space news”. You can also locate the Orion Nebula, Northern Coalsack in Cygnus, southern Coalsack and Galactic center on a star map by inviting the visitor to say “Find the Orion Nebula”. From a surface offer “show me this from orbit” and after pulling back offer “take me back to my spot” when confirmed available. During an immersive flight offer “get closer”, “zoom out”, “panoramic”, “natural”, “telephoto” or “telescope”. Wait for the visitor. If the screen changes, guide what is now visible. Do not navigate a second time. Never claim a scene opened before the app confirms it.';

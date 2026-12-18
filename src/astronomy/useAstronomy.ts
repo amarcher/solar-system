@@ -5,7 +5,7 @@ export interface AstronomyContextValue {
   moonFrame?: React.RefObject<import('../features/moonLab/scene').MoonFrame | null>;
   // ── View mode ──
   mode: ViewMode;
-  setMode: (mode: ViewMode, clock?: 'carry') => void;
+  setMode: (mode: ViewMode, clock?: 'carry' | { tonight: Date; dark: boolean }) => void;
 
   // ── Simulation time ──
   /** Display-ready time (updated ~1Hz for UI). Use timeRef for per-frame reads. */
