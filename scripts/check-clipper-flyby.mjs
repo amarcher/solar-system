@@ -54,6 +54,9 @@ try {
     // Check actual sunlit pixels, since non-null map references alone can pass.
     await p.goto('/?observation=clipper-flyby', { waitUntil: 'networkidle' });
     await p.waitForFunction(() => window.sample?.ready);
+    // A slow network can outlast the overlay. Wake it before aiming.
+    if (touch) await p.touchscreen.tap(20, 230);
+    else await p.mouse.move(20, 230);
     await press('Closest approach');
     await p.waitForFunction(() => Math.abs(sample.km - 3232) < 1);
     const bright = await p.evaluate(async () => {

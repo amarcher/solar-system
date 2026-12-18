@@ -96,7 +96,7 @@ export class Flyby {
       (this.playing ? 'Playing. ' : 'Paused. ') +
       (this.aboard ? 'Illustrated view from Clipper. ' : 'Earth-centered view with enlarged gold marker. ') +
       (this.room
-        ? 'Room model. Tap Earth to pause or resume. Select a point along the path to seek. Offer “closest approach” or “back to the image”. Earth appearance is illustrated.'
+        ? 'Room model. Tap Earth to pause or resume. Select a point along the path to seek. Offer “closest approach” or “back to the image”. Earth appearance is illustrated. '
         : 'Offer “closest approach”, “ride with Clipper”, “show the whole path” or “back to the story”. ');
     if (!snapshot && this.playing) return context;
     const state = encounter(this.seconds);

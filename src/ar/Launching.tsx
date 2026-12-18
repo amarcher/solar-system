@@ -41,6 +41,7 @@ function Line({ text, row, onPress }: { text: string; row: number; onPress?: () 
 export function Launching({ statusRef, onLeave }: { statusRef: RefObject<SceneStatus>; onLeave: () => void }) {
   const group = useRef<Group>(null);
   const waited = useRef(0);
+  const [visible, setVisible] = useState(false);
   const shown = useRef<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
 
@@ -50,12 +51,16 @@ export function Launching({ statusRef, onLeave }: { statusRef: RefObject<SceneSt
     if (!notice) return;
     if (!gl.xr.isPresenting || status.placed) {
       notice.visible = false;
+      notice.pointerEvents = 'none';
+      if (visible) setVisible(false);
       waited.current = 0;
       return;
     }
     // Avoid flashing instructions during an ordinary short pose settle.
     waited.current += Math.min(delta, .1);
     notice.visible = !!status.error || waited.current > .5;
+    notice.pointerEvents = notice.visible ? 'auto' : 'none';
+    if (notice.visible !== visible) setVisible(notice.visible);
     if (!notice.visible) return;
     let next: string | null = null;
     if (status.error) next = `Problem: ${status.error.slice(0, MAX_ERROR_LENGTH)}`;
@@ -78,10 +83,16 @@ export function Launching({ statusRef, onLeave }: { statusRef: RefObject<SceneSt
   });
 
   return (
-    <group ref={group} visible={false}>
-      <Line text="Loading the solar system…" row={0} />
-      {reason && <Line text={reason} row={1} />}
-      <Line text="Leave" row={reason ? 2 : 1} onPress={onLeave} />
+    <group ref={group} visible={visible} pointerEvents={visible ? 'auto' : 'none'}>
+      {/* XR rays can intersect hidden meshes. Remove the loading exit
+          entirely before the visitor starts interacting with the scene. */}
+      {visible && (
+        <>
+          <Line text="Loading the solar system…" row={0} />
+          {reason && <Line text={reason} row={1} />}
+          <Line text="Leave" row={reason ? 2 : 1} onPress={onLeave} />
+        </>
+      )}
     </group>
   );
 }

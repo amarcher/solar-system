@@ -3175,6 +3175,13 @@ try {
       await waiting.waitForURL('about:blank');
       await page.evaluate(()=>{window.waitingForTracking=false;});
       await page.waitForFunction(()=>window.xr?.isPresenting && panels().Titan);
+      // Hidden geometry can still receive XR rays. Check all meshes,
+      // including those omitted from the visible controller inventory.
+      assert.equal(await page.evaluate(()=>{
+        let stale = false;
+        scene.traverse(m=>{if(m.renderOrder===1000 && m.material?.map?.image?._label==='Leave') stale=true;});
+        return stale;
+      }),false);
       const retired=await page.evaluate(()=>['activeExit','pendingExit'].map(k=>JSON.parse(localStorage.getItem(k))));
       assert.deepEqual(retired[0],{ended:true,closed:0});
       assert.equal(retired[1].closed,0);
