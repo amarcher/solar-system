@@ -956,6 +956,29 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.DIRECT_TIDE) {
+    await p.goto('/');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
+    await p.waitForFunction(() => window.session);
+    await say('Show me the tidal influence of Jupiter’s moons on one another');
+    await p.waitForFunction(() => scenes.some(scene =>
+      scene.getObjectByName('europa tidal field')?.material.uniforms.companion.value));
+    await wait('Europa’s direct tide on Io');
+    await say('Show me the weakest tide');
+    await wait('Held at weakest modeled tide between Io and Europa');
+    await say('How much does it change?');
+    await wait('84 times as strong');
+    await say('Land on Titan');
+    await wait('organic dunes');
+    await say('Show me Io’s tide on Europa');
+    await wait('Io’s direct tide on Europa');
+    await p.waitForFunction(() => scenes.some(scene =>
+      scene.getObjectByName('io tidal field')?.material.uniforms.companion.value));
+    assert.deepEqual(errors, []);
+    console.log('Direct tides from the overview, weak tide, range and reverse tide from Titan passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.FEATURED_VOICE) {
     await p.goto('/');
     await p.getByRole('button', { name: 'Explore scenes', exact: true }).click();

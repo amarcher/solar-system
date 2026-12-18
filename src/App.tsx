@@ -22,7 +22,8 @@ import {memo} from 'react';
 import { WorldScenes } from './features/pilot/WorldScenes';
 import { ScenePicker } from './features/pilot/ScenePicker';
 import type { PullPair } from './features/pilot/pullGuide';
-import {describeFlight,isExpedition,orbitAt,type Expedition,type FlightSettings} from './features/pilot/expedition';
+import { sourceRequest } from './features/pilot/tideSource';
+import {flexScenes,describeFlight,isExpedition,orbitAt,type Expedition,type FlightSettings} from './features/pilot/expedition';
 import { VisitControls } from './features/visit/VisitControls';
 import { planetVisit, readVisit, writeVisit, type Visit } from './features/visit/model';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -483,6 +484,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.delete('part');
       url.searchParams.delete('phases');
       url.searchParams.delete('pull');
+      url.searchParams.delete('tideSource');
       url.searchParams.delete('alignment');
       const state={...history.state};
       delete state.fromExplorer;
@@ -506,7 +508,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     return ()=>window.removeEventListener('popstate',restore);
   },[expedition]);
   const canExplore=canOpenLab && mode!=='sky' && !visiting;
-  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain', stop?: NamedStop, site?: IoSite, pair?: PullPair) => {
+  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain', stop?: NamedStop, site?: IoSite, pair?: PullPair, tide?: ReturnType<typeof sourceRequest>) => {
     if (!canExplore) return;
     const url=new URL(location.href);
     url.searchParams.delete('viewpoint');
@@ -530,7 +532,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     url.searchParams.set('scene',scene);
     if (next === 'io-heat' && site) url.searchParams.set('jiram', site.code);
     else url.searchParams.delete('jiram');
-    if (next === 'resonance' && pair) url.searchParams.set('pull', pair);
+    url.searchParams.delete('tideSource');
+    if (tide && next === flexScenes[tide.target]) {
+      url.searchParams.set('pull', 'tides');
+      if (tide.field) url.searchParams.set('tideSource', tide.field.source);
+    } else if (next === 'resonance' && pair) url.searchParams.set('pull', pair);
     else url.searchParams.delete('pull');
     if (stop) url.searchParams.set('alignment', stop);
     else url.searchParams.delete('alignment');
@@ -645,6 +651,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   });
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
+    const tide = canExplore && !expedition && !opal.brief && sourceRequest(message);
+    if (tide) {
+      sceneChoices.current?.close();
+      openFlight(flexScenes[tide.target], undefined, undefined, undefined, tide);
+      return 'Opening a direct tidal comparison. Wait for the scene to identify the source and target.';
+    }
     if (atJupiter && !opal.brief && !factsOpen && !gallery.current?.open) {
       const meeting = meetings.answer(message);
       if (meeting) return meeting;
@@ -799,7 +811,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       ioReading: flight?.pilot.lastSpot,
       choosePreview: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.choosePreview ??
         (message => galleryChoice.current?.(message) ?? localChoice.current?.(message)) : undefined,
-      sceneReading: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.sceneReading ?? (storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
+      sceneReading: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.sceneReading ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
       activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
