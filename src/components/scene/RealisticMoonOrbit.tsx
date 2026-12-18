@@ -1,3 +1,5 @@
+import { MeetingPair } from './labelLayout';
+import { pairs } from '../../astronomy/jovianMeetings';
 import { ganymedeBalance } from './ganymedeBalance';
 import { TitanHaze } from './TitanHaze';
 import { MoonMarker, MoonTrack } from './MoonTrack';
@@ -6,7 +8,7 @@ import { lunarDistance, lunarSize } from '../../features/moonLab/scene';
 import { MathUtils, type LineBasicMaterial } from 'three';
 import { orreryMoonOrbitRadius, orreryMoonHitRadius } from '../../astronomy/moonSpacing';
 import { moonVisualRadius } from '../../utils/moonFraming';
-import { useRef, useMemo, useEffect } from 'react';
+import { useContext, useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import './SceneLabels.css';
@@ -111,6 +113,8 @@ interface RealisticMoonOrbitProps {
 
 export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onClick, selected = false }: RealisticMoonOrbitProps) {
   const groupRef = useRef<Group>(null);
+  const pair = useContext(MeetingPair);
+  const opacity = pair ? (pairs[pair].some(id=>id===moon.id) ? .21 : .018) : .12;
   const moonMeshRef = useRef<Mesh>(null);
   const worldPos = useRef(new Vector3());
   const pathMaterial = useRef<LineBasicMaterial>(null);
@@ -216,7 +220,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
     setMoonPosition(moon.id, worldPos.current.x, worldPos.current.y, worldPos.current.z);
 
     // Self-rotation — physically accurate, tied to sim time rate
-    if (pathMaterial.current) pathMaterial.current.opacity = !isEarthMoon ? .12 * (camera.userData.skyGuides ?? 1) : teachingPhases
+    if (pathMaterial.current) pathMaterial.current.opacity = !isEarthMoon ? opacity * (camera.userData.skyGuides ?? 1) : teachingPhases
       ? .25 * (1 - MathUtils.smoothstep(shot, 1.1, 1.4)) * (1 - MathUtils.smoothstep(moonFrame?.current?.landing ?? 0, .12, .5)) : .06;
     if (moon.id === 'moon') moonMeshRef.current?.scale.setScalar(lunarSize(shot));
     if (moonMeshRef.current && isEarthMoon) {

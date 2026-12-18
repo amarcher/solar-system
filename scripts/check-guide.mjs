@@ -505,7 +505,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.JUPITER_CHART) {
+  if (process.env.JUPITER_CHART || process.env.JUPITER_MEET) {
     await p.addInitScript(()=>localStorage.setItem('graphics-quality','detailed'));
     await p.goto('/planets/jupiter');
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
@@ -515,6 +515,29 @@ try {
       return updates.at(-1);
     },message);
     const tool = (name,params)=>p.evaluate(([name,params])=>session.clientTools[name](params),[name,params]);
+    if (process.env.JUPITER_MEET) {
+      await tool('set_time_speed',{speed:'paused'});
+      await tool('set_time',{date:'2026-12-17T05:30:00Z'});
+      await p.waitForTimeout(500);
+      const forecast=await say('When will Io and Europa line up?');
+      console.log(forecast);
+      assert.match(forecast,/2026-12-19 00:34 UTC.*km apart/);
+      const active=()=>p.evaluate(()=>scenes.some(s=>s.getObjectByName('alignment-io')));
+      assert.equal(await active(),false);
+      const launch=await say('Show me the next Io and Europa alignment');
+      console.log(launch);
+      assert.match(launch,/Playing the approach/);
+      await p.waitForTimeout(750);
+      assert.ok(await active());
+      assert.match(await say('How far apart are they?'),/Io and Europa.*center to center/);
+      assert.ok(await active());
+      assert.match(await say('Restore my time'),/Restored the previous Orrery/);
+      await p.waitForTimeout(450);
+      assert.equal(await active(),false);
+      assert.deepEqual(errors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     const photo = p.locator('.jupiter-photo img');
     for (const mode of ['explore','orrery']) {
       if (mode==='orrery') {

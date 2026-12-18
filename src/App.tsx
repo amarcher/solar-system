@@ -1,3 +1,4 @@
+import { useJovianMeeting } from './hooks/useJovianMeeting';
 import { rockyWorld } from './features/pilot/rockyWorld';
 import { cloudWorld } from './features/pilot/cloudWorld';
 import { nearby, titles } from './features/pilot/worldShortcuts';
@@ -615,7 +616,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     sceneChoices.current?.close();
     setToolbarOpen(false);
   });
+  const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
+    if (atJupiter && !opal.brief && !factsOpen && !gallery.current?.open) {
+      const meeting = meetings.answer(message);
+      if (meeting) return meeting;
+    }
     if (mode === 'orrery' && !opal.brief && (nav.level === 'planet' || nav.level === 'moon') && nav.planetId === 'jupiter') {
       const reading = lightReading(message, new Date(timeRef.current), observer, nav.level === 'moon' ? nav.moonId : 'jupiter');
       if (reading) return reading;
@@ -1080,6 +1086,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       </>}
       <WorldPeek scope={holdScope} open={inspectWorld}>
       <SolarSystemScene
+        meeting={meetings.pair}
         stormGuide={storm}
         orbitGuide={orbitGuide}
         key="universe"
@@ -1157,6 +1164,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
 
       <div className={`app__toolbar${toolbarOpen ? ' app__toolbar--open' : ''}`}>
         {dock ? <OverviewDock key={mode + (world?.id ?? '')} sky={skyControls} scenes={skyDock ? null : worldScenes || scenes} stella={stellaButton}
+          meetings={atJupiter && mode === 'orrery' ? meetings : undefined}
           world={worldDock ? world.name : undefined}
           onBack={nav.level === 'moon' ? handleBack : handleClose}
           onFacts={() => { setToolbarOpen(false); setFactsFor(nav); }}

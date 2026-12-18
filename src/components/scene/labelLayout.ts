@@ -187,3 +187,5 @@ export function sameLayout(a: Placements, b: Placements) {
     })
   );
 }
+
+export const MeetingPair = createContext<import('../../astronomy/jovianMeetings').Pair | undefined>(undefined);

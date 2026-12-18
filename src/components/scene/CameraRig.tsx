@@ -1,3 +1,4 @@
+import { pairs, type Pair } from '../../astronomy/jovianMeetings';
 import { EarthDeparture } from './EarthDeparture';
 import { useSkyApproach } from './useSkyApproach';
 import { systemFraming } from '../../sceneLayout/systemFraming';
@@ -5,7 +6,7 @@ import { PlanetPullback } from '../../features/visit/PlanetPullback';
 import { orbitContextZoom, wholeOrbitZoom } from '../../features/pilot/model';
 import { useFocusedSpace } from '../../sceneLayout/useFocusedSpace';
 import {referencePole} from '../../astronomy/moonOrbitShape';
-import {ringSystem} from '../../astronomy/moonSpacing';
+import {orreryMoonOrbitRadius, ringSystem} from '../../astronomy/moonSpacing';
 import { focusLayoutShift, planetChartDistance, planetChartDirection } from '../../sceneLayout/focusedSpace';
 import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -25,6 +26,7 @@ import { benchmarkMode } from '../../performance/benchmark';
 import type CameraControlsImpl from 'camera-controls';
 
 interface CameraRigProps {
+  meeting?: Pair;
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
   onWide?: (wide:boolean)=>void;
   nav: NavigationState;
@@ -83,7 +85,7 @@ function frameTitan(controls: CameraControlsImpl, moon: Vector3, distance: numbe
   flyTo(controls, eye.toArray(), moon.toArray(), animate);
 }
 
-export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
+export function CameraRig({ meeting, skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
   const space = useFocusedSpace();
   const layoutScratch = useRef({ shift: new Vector3(), target: new Vector3(), end: new Vector3() });
   const controlsRef = useRef<CameraControlsImpl>(null);
@@ -96,6 +98,7 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
   const base = focus ? Math.max(focus.visualRadius*5+2,planetChartDistance(focus,size.width,size.height,mode)) : 1;
   const lastBase = useRef(base);
   const initialShot = useRef(new URLSearchParams(location.search).get('shot') === 'solar-orbit' && location.pathname === '/planets/'+focus?.id);
+  const pairedShot = useRef<{ pair: Pair; previous: Vector3 } | null>(null);
   const manualView = useRef(false);
   const framedView = useRef<{ navKey: string; mode: string } | null>(null);
   const reducedMotion = useReducedMotion();
@@ -249,6 +252,7 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
   useFrame((_, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
+    if (focus?.id !== 'jupiter') pairedShot.current = null;
     if (destination) {
       const center = lunar ? getMoonPosition(lunar.id) : getPlanetPosition(destination.id);
       if (center && approach.advance(center,delta)) {
@@ -362,7 +366,31 @@ export function CameraRig({ skyTrip, onWide, nav, planets, orreryMissionId, rubi
       const planet = planets.find(p => p.id === trackingPlanetId.current);
       const pos = getPlanetPosition(trackingPlanetId.current);
       if (planet && pos) {
-        if (planet.id === 'earth' && nav.level === 'planet' && nav.planetId === planet.id &&
+        if (planet.id === 'jupiter' && meeting !== pairedShot.current?.pair) {
+          // Frame the faster moon and its neighbour once. Orbit controls
+          // remain free during playback. Preserve the original offset across pairs.
+          const previous = pairedShot.current?.previous ??
+            controls.getPosition(new Vector3(), true).sub(controls.getTarget(new Vector3(), true));
+          let offset = previous.clone();
+          if (meeting) {
+            const outer = getMoonById(pairs[meeting][1])!;
+            const sun = getPlanetPosition('sun') ?? new Vector3();
+            const pole = referencePole('jupiter');
+            const light = new Vector3().subVectors(sun, pos);
+            if (pole.dot(light) < 0) pole.negate();
+            const tangent = light.projectOnPlane(pole).normalize();
+            const span = orreryMoonOrbitRadius(outer) + .26;
+            const aspect = size.width / size.height;
+            const angle = Math.atan(Math.min(.40, .46 * aspect));
+            offset = pole.addScaledVector(tangent, .46).normalize().multiplyScalar(span / Math.sin(angle));
+            pairedShot.current = { pair:meeting, previous };
+          } else pairedShot.current = null;
+          controls.smoothTime = .42;
+          flyTo(controls, offset.add(pos).toArray(), pos.toArray(), !reducedMotion);
+          flyInDone.current = true;
+          settled.current = false;
+          flyInTime.current = 0;
+        } else if (planet.id === 'earth' && nav.level === 'planet' && nav.planetId === planet.id &&
             nav.earthView && appliedEarthView.current !== nav) {
           const light = new Vector3().subVectors(getPlanetPosition('sun') ?? new Vector3(), pos);
           if (!light.lengthSq()) return;

@@ -166,7 +166,7 @@ function buildOrreryContext(displayTime: Date, nav: NavigationState): string {
     }
   }
   if ((nav.level === 'moon' || nav.level === 'planet') && nav.planetId === 'jupiter') {
-    parts.push('The Orrery uses the selected instant for the Galilean moons. The Earth telescope sees earlier light. Offer “How old is the light from Jupiter?” and use the app’s calculated value. The separate resonance lesson stages the rhythm and exaggerates orbit shapes.');
+    parts.push('The Orrery uses the selected instant for the Galilean moons. The Earth telescope sees earlier light. Offer “How old is the light from Jupiter?” and use the app’s calculated value. At Jupiter in the Orrery, offer “When will Io and Europa line up?” for a forecast or “Show me the next Europa and Ganymede alignment” for a timed approach. The separate resonance lesson stages the rhythm and exaggerates orbit shapes.');
   }
   parts.push(``, `You can navigate to any planet, moon, or the Sun — the navigation tools work in orrery mode too.`);
   parts.push(`You can also suggest they switch to Sky mode to see the night sky from Earth, or back to Explore mode for the playful view.`);

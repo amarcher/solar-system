@@ -1,3 +1,5 @@
+import { MeetingPair } from './labelLayout';
+import { JovianMeeting } from './JovianMeeting';
 import { EarthSiteContext, type EarthPicker } from './earthSiteContext';
 import {VoyagerLayer} from '../../features/voyager/VoyagerLayer';
 import { BennuLayer } from '../../features/bennu/BennuLayer';
@@ -78,6 +80,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 }
 
 interface SolarSystemSceneProps {
+  meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
   voyager?:import("../../features/voyager/model").Signal;
@@ -151,7 +154,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ meeting, stormGuide, orbitGuide, voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -222,6 +225,7 @@ function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, vis
         {benchmarkEnabled && <SceneBenchmark key={`${mode}:${JSON.stringify(nav)}:${benchmarkRun}`} scenario={`${mode}:${JSON.stringify(nav)}`} onReport={setBenchmarkReport} />}
         {/* Planets and rings shade each other analytically without shadow maps. */}
         <EarthSiteContext.Provider value={earthPicker}>
+        <MeetingPair.Provider value={meeting}>
         <SystemLabels orbitGuide={orbitGuide} parent={moonChart} overview={overviewLighting && !visit && !moonFrame && mode!=='sky'} explore={mode === 'artistic'} planets={planets} enabled={showLabels && !visit && !moonFrame && mode !== 'sky' && (!isZoomedIn || !!moonChart)}>
         <group>
         {!visit && !moonFrame && mode !== 'sky' && (
@@ -315,7 +319,9 @@ function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, vis
         )}
 
         </group>
+        {meeting && <JovianMeeting pair={meeting} />}
         </SystemLabels>
+        </MeetingPair.Provider>
         </EarthSiteContext.Provider>
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
@@ -332,7 +338,7 @@ function SceneCanvas({ stormGuide, orbitGuide, voyager,bennu, atlas, onWide, vis
             look={skyLook}
           />
         ) : (
-          <CameraRig skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
+          <CameraRig meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
         )}
 
         {(visit || (!reducedMotion && settings.bloom)) && (

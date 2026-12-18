@@ -1,0 +1,93 @@
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+const baseURL = process.env.BASE_URL || 'http://localhost:4318';
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+});
+try {
+  for (const phone of [false, true]) {
+    const page = await browser.newPage({
+      baseURL,
+      viewport: phone ? { width: 390, height: 844 } : { width: 1120, height: 720 },
+      reducedMotion: phone ? 'reduce' : 'no-preference',
+      isMobile: phone,
+      hasTouch: phone,
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.setDefaultTimeout(8000);
+    await page.route('**/*', (r) =>
+      new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort(),
+    );
+    await page.addInitScript(() => {
+      window.trace = [];
+      window.__THREE_DEVTOOLS__ = new EventTarget();
+      window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
+        if (s.isScene)
+          s.onBeforeRender = (_, scene, camera) => {
+            if (!camera.isPerspectiveCamera) return;
+            const center = scene.getObjectByName('planet-axis-jupiter');
+            const a = scene.getObjectByName('alignment-io') ?? scene.getObjectByName('alignment-ganymede');
+            const b = scene.getObjectByName('alignment-europa');
+            if (!a || !b || !center) return;
+            const j = center.getWorldPosition(camera.position.clone());
+            const pos = (g) => g.children[1].getWorldPosition(j.clone());
+            const bodies = {};
+            scene.traverse((o) => {
+              if (o.userData.satelliteId) {
+                const group = o.children.find((c) => c.isGroup);
+                if (group) bodies['alignment-' + o.userData.satelliteId] = group.getWorldPosition(j.clone());
+              }
+            });
+            const first = pos(a),
+              second = pos(b);
+            const u = first.clone().sub(j),
+              v = second.clone().sub(j);
+            trace.push({
+              error: Math.max(first.distanceTo(bodies[a.name]), second.distanceTo(bodies[b.name])),
+              angle: (u.angleTo(v) * 180) / Math.PI,
+              x: first.project(camera).x,
+              y: first.y,
+              other: second.project(camera).x,
+            });
+          };
+      });
+    });
+    await page.goto('/planets/jupiter', { waitUntil: 'networkidle' });
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    const press = (el) => (phone ? el.tap() : el.click());
+    const clock = async () => {
+      await page.mouse.move(90, 240);
+      if (phone) await page.touchscreen.tap(18, 241);
+      await press(button('Time controls'));
+    };
+    await page.waitForTimeout(1100);
+    await clock();
+    await press(page.getByRole('radio', { name: 'Paused' }));
+    await page.getByLabel('Jump to date').fill('2026-12-17');
+    await page.getByLabel('UTC time').fill('05:30');
+    await page.screenshot({ path: '/tmp/jmenu' + phone + '.png' });
+    await press(button('Next alignment of ' + (phone ? 'Europa and Ganymede' : 'Io and Europa')));
+    await page.waitForFunction(() => trace.length > 5);
+    await page.waitForTimeout(phone ? 800 : 8500);
+    await page.screenshot({ path: '/tmp/jmeet' + phone + '.png' });
+    const samples = await page.evaluate(() => trace);
+    console.log({ phone, count: samples.length, first: samples[0], last: samples.at(-1) }, errors);
+    await clock();
+    const time = await page.locator('.time-controls__display').innerText();
+    assert.match(time, phone ? /Dec 20, 2026\s+18:53 UTC/ : /Dec 19, 2026\s+00:34 UTC/);
+    assert.equal(await page.getByRole('radio', { name: 'Paused' }).getAttribute('aria-checked'), 'true');
+    assert.ok(samples.every((s) => s.error < 0.00001));
+    await press(button('Restore time'));
+    await clock();
+    assert.match(await page.locator('.time-controls__display').innerText(), /Dec 17, 2026\s+05:30 UTC/);
+    assert.deepEqual(errors, []);
+    assert.ok(samples.at(-1).angle < 1);
+    if (phone) assert.equal(samples[0].angle, samples.at(-1).angle);
+    else assert.ok(samples[0].angle > 10);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

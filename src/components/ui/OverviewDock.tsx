@@ -1,3 +1,4 @@
+import { pairNames } from '../../astronomy/jovianMeetings';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { ModeToggle } from './ModeToggle';
@@ -9,6 +10,7 @@ import './OverviewDock.css';
 
 type Panel = 'finder' | 'site' | 'clock' | 'mode' | 'more';
 interface Props {
+  meetings?: ReturnType<typeof import('../../hooks/useJovianMeeting').useJovianMeeting>;
   sky?: { idle: boolean; tracking: boolean; compass: ReactNode; finder: SkyFinderProps };
   world?: string;
   onFacts: () => void;
@@ -23,6 +25,7 @@ interface Props {
 
 export function OverviewDock({
   sky,
+  meetings,
   world,
   onFacts,
   onBack,
@@ -244,7 +247,27 @@ export function OverviewDock({
               <path d="M12 6v6l4 2" />
             </>,
           )}
-        {panel === 'clock' && <TimeControls precise={skyMode} moonrise={sky?.finder.shadow.kind === 'rise'} />}
+        {panel === 'clock' && <TimeControls precise={skyMode || !!meetings} moonrise={sky?.finder.shadow.kind === 'rise'}>
+          {meetings && <>
+            <div className="meeting-choices" role="group" aria-label="Next moon alignment">
+              {(['inner','outer'] as const).map(pair => (
+                <button type="button" key={pair} disabled={!meetings.ready}
+                  title={'Next alignment of '+pairNames[pair]}
+                  aria-label={'Next alignment of '+pairNames[pair]}
+                  onClick={()=>meetings.watch(pair, closeFinder)}>
+                  <svg width="27" height="16" viewBox="0 0 27 16" aria-hidden>
+                    <path d="M3 8h21" stroke="currentColor"/>
+                    <circle cx="4" cy="8" r="4" fill="#ffc672"/>
+                    <circle cx="21" cy="8" r="5" fill="#94ecff"/>
+                  </svg>
+                  {pairNames[pair].replace(' and ', ' · ')}
+                </button>
+              ))}
+            </div>
+            {meetings.notice && <span role="status">{meetings.notice}</span>}
+            {meetings.pair && <button className="time-controls__now-btn" type="button" onClick={()=>{meetings.restore();closeFinder();}}>Restore time</button>}
+          </>}
+        </TimeControls>}
         {button(
           'mode',
           'Change view',
