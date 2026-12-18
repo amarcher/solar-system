@@ -85,7 +85,7 @@ import { nearbyTitles, galleryRequest } from '../features/pilot/nearby';
 import { passageName, passageStops, type Passage } from '../features/pilot/flightControls';
 import { useTexturePath } from '../utils/textures';
 import { controlIcon, passagePoster, type ControlIcon } from './controlIcon';
-import { LABEL_ASPECT, createGlowTexture, createLabelTexture } from './textSprite';
+import { LABEL_ASPECT, createFlightHint, createGlowTexture, createLabelTexture } from './textSprite';
 import { FINGERTIP, POKE_JOINTS, TOUCH_HOVER_METERS, TOUCH_REACH_METERS, bodyInReach, isPoking } from './arTouch';
 import type { ArControls, StellaState } from './useArStella';
 
@@ -396,7 +396,9 @@ function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceF
   useEffect(() => {
     if (clip?.id && image) return animatePoster(texture, image, clip.id);
   }, [clip, image, texture]);
-  const hint = useMemo(() => createLabelTexture(label, { wide: true }), [label]);
+  const flightHint = icon === 'fly' || icon === 'hover';
+  const hint = useMemo(() => flightHint ? createFlightHint(label) : createLabelTexture(label, { wide: true }),
+    [flightHint, label]);
   const button = useRef<Mesh | null>(null);
   const since = useRef<number | null>(null);
   const highlighted = () => voiceFocus ? voiceFocus === label : aim.target === target;
@@ -412,14 +414,14 @@ function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceF
           else since.current ??= performance.now();
           if (pointed) panel.scale.multiplyScalar(1.1);
         }} />
-      <Panel hint texture={hint} size={.047} aspect={6} place={panel => {
+      <Panel hint texture={hint} size={flightHint ? .086 : .047} aspect={flightHint ? 4 : 6} place={panel => {
         panel.pointerEvents = 'none';
         const source = button.current;
         panel.visible = !!source?.visible && highlighted() &&
           since.current !== null && performance.now() - since.current > 280;
         if (!panel.visible || !source) return;
         panel.position.copy(source.position);
-        panel.position.y += hintBelow ? -.09 : .09;
+        panel.position.y += (hintBelow ? -1 : 1) * (flightHint ? .106 : .09);
         (panel.material as MeshBasicMaterial).opacity = (source.material as MeshBasicMaterial).opacity;
       }} />
     </>

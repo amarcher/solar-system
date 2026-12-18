@@ -2418,9 +2418,20 @@ try {
       });
       console.log('Huygens DISR image and crop',frame);
       assert.deepEqual(frame,[546,310/546,624/693]);
+      await select('Photo credits');
+      await p.waitForFunction(() => !!scene.getObjectByName('Photo attribution'));
+      assert.ok(await p.evaluate(() => {
+        const credit = scene.getObjectByName('Photo attribution');
+        const photo = scene.getObjectByName('Telescope photograph');
+        return credit.position.y - credit.geometry.parameters.height / 2 > photo.geometry.parameters.height / 2;
+      }), 'credits overlap the Huygens photograph');
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/huygens-credits.jpg',quality:95});
+      await select('Hide credits');
+      await p.waitForFunction(() => !scene.getObjectByName('Photo attribution'));
       await say('Zoom in');
       await context('Detail selected');
       await select('Full image');
+      await p.waitForFunction(() => !panels()['Full image'] && panels()['Back to surface']);
       await select('Back to surface');
       await context('[VR · Titan]');
       const here=await ask('Where is Dragonfly?');
@@ -3029,22 +3040,19 @@ try {
     if (response.url().includes('/xr-input/') && !response.ok())
       errors.push(response.status() + ' ' + response.url());
   });
+  // Wait for a controller poll between aim, press and release, even
+  // during startup or when a terrain frame takes longer than a press.
+  const pressController = async (id, lift = 0, local) => {
+    for (const step of ['aim', 1, 0]) {
+      const before = await page.evaluate(([step, id, lift, local]) => {
+        if (step === 'aim') aimAt(id, lift, false, .22, local);
+        else trigger(step);
+        return draws;
+      }, [step, id, lift, local]);
+      await page.waitForFunction(n => !xr.isPresenting || draws >= n + 3, before);
+    }
+  };
   if (process.env.XR_BOOT) {
-    // Wait for an actual controller poll between pose, press and release,
-    // even on a software renderer that draws slowly during startup.
-    const pressController = async (button) => {
-      const step = async (action) => {
-        const before = await page.evaluate(([action, button]) => {
-          if (action === 'aim') aimAt(button);
-          else trigger(action);
-          return draws;
-        }, [action, button]);
-        await page.waitForFunction(n => !xr.isPresenting || draws >= n + 3, before);
-      };
-      await step('aim');
-      await step(1);
-      await step(0);
-    };
     const leaveWithController = async () => {
       await pressController('Leave');
       await page.waitForFunction(() => !xr.isPresenting);
@@ -3377,6 +3385,7 @@ try {
       await glance();
       await panel(id);
     }
+    if (titanLink) return pressController(id, lift, local);
     await page.evaluate(([id, lift, local]) => aimAt(id, lift, false, .22, local), [id, lift, local]);
     await page.waitForTimeout(140);
     await page.evaluate(() => trigger(1));
@@ -3547,8 +3556,22 @@ try {
           assert.deepEqual(await read(),paused);
           await click('Resume');
         }
-        await click(sea ? 'Fly over Kraken Mare' : 'Fly over dunes');
-        await page.waitForTimeout(1350);
+        const fly = sea ? 'Fly over Kraken Mare' : 'Fly over dunes';
+        await glance();
+        await panel(fly);
+        await page.evaluate(label => aimAt(label), fly);
+        await page.waitForFunction(() => scene.getObjectsByProperty('name', 'Control hint')
+          .some(m => m.visible && m.material.map.image._label === 'Artist’s impression'));
+        await shot('credit-' + titanLink);
+        await click(fly);
+        await page.waitForFunction(() => !scene.getObjectsByProperty('name', 'Control hint')
+          .some(m => m.visible && m.material.map.image._label === 'Artist’s impression'));
+        // Verify actual travel in metres, regardless of the renderer's frame rate.
+        await page.waitForFunction(([x,,z]) => {
+          const [left,right] = eye.cameras.map(cam => scene.position.clone().setFromMatrixPosition(cam.matrixWorld));
+          const head = left.lerp(right,.5);
+          return Math.hypot(head.x-x,head.z-z)>1;
+        }, start.pos);
         const flying = await read();
         console.log('Flying',flying);
         assert.ok(Math.hypot(flying.pos[0]-start.pos[0],flying.pos[2]-start.pos[2])>1);
