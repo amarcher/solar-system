@@ -269,8 +269,9 @@ try {
     await more();
     await p.getByRole('button', { name: 'Copy view link' }).click();
     const link = await p.evaluate(() => window.link);
-    assert.ok(new URL(link).searchParams.has('phases'));
     await p.goto(link, { waitUntil: 'networkidle' });
+    const resolved = p.url();
+    assert.ok(new URL(resolved).searchParams.has('phases'));
     const restored = await step(82);
     assert.ok(Math.abs(restored.io - dark.io) < 0.0001);
     assert.match(await ask(), /Io blocked the Sun/);
@@ -281,7 +282,7 @@ try {
     const back = await step(10);
     assert.ok(Math.abs(back.io - dark.io) < 0.0001);
     console.log('Replayed, shared and returned to paused alignment', dark.io, restored.io, back.io);
-    assert.equal(p.url(), link);
+    assert.equal(p.url(), resolved);
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.goto(url.href, { waitUntil: 'networkidle' });
     const held = await step(30);

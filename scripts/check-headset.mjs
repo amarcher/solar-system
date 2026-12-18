@@ -2915,18 +2915,21 @@ try {
   if (process.env.XR_BOOT) {
     // Wait for an actual controller poll between pose, press and release,
     // even on a software renderer that draws slowly during startup.
-    const leaveWithController = async () => {
+    const pressController = async (button) => {
       const step = async (action) => {
-        const before = await page.evaluate((action) => {
-          if (action === 'aim') aimAt('Leave');
+        const before = await page.evaluate(([action, button]) => {
+          if (action === 'aim') aimAt(button);
           else trigger(action);
           return draws;
-        }, action);
+        }, [action, button]);
         await page.waitForFunction(n => !xr.isPresenting || draws >= n + 3, before);
       };
       await step('aim');
       await step(1);
       await step(0);
+    };
+    const leaveWithController = async () => {
+      await pressController('Leave');
       await page.waitForFunction(() => !xr.isPresenting);
     };
     // Main's temporary Quest diagnostics (#116) are restricted to installed
@@ -3029,6 +3032,32 @@ try {
       }
       assert.deepEqual(requests.filter(url=>/\/assets\/main-|posthog|analytics|googletag/.test(url)),[]);
       assert.deepEqual(errors,[]);
+      // Android forwards Uri.getPath() alone. No search string, session
+      // flags or app state from the sender reach the installed session.
+      for (const [path, name] of [
+        ['/view/tide-lineup/1,0,0,1,1,16,1,0,0,16/jiram/map/', 'Tide portrait io'],
+        ['/view/kraken/1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0/coast/2/', 'Kraken relief'],
+      ]) {
+        await page.goto('/ar?launch=app&link=' + encodeURIComponent(path));
+        await page.waitForFunction(()=>window.xr?.isPresenting && panels()['Loading the solar system…']);
+        assert.equal(await page.evaluate(id=>!!scene.getObjectByName(id),name),false);
+        await page.evaluate(()=>{window.waitingForTracking=false;});
+        await page.waitForFunction(id=>{
+          const model=scene.getObjectByName(id);
+          if (!model) return false;
+          return id==='Kraken relief' ? model.material.uniforms.lift.value===1
+            : !!model.getObjectByName('JIRAM 4.8 μm');
+        },name);
+        assert.equal(await page.evaluate(()=>starts.length),1);
+        await page.screenshot({path:'/tmp/installed-'+name.split(' ')[0]+'.jpg'});
+        const coast = name === 'Kraken relief';
+        await pressController(coast ? 'Back to model' : 'Back to orbits');
+        await page.waitForFunction(([name,target]) => !scene.getObjectByName(name) &&
+          scene.getObjectByName(target) && xr.isPresenting, [name,coast?'target-titan':'target-io']);
+        await leaveWithController();
+        await page.waitForFunction(()=>window.shellExits===1);
+        console.log('Installed shared view', name, 'and Leave passed');
+      }
       await page.goto('/ar?launch=app&refuse');
       await page.waitForFunction(()=>window.draws>20);
       assert.equal(await page.evaluate(()=>starts.length),1);

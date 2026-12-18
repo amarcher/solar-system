@@ -1,3 +1,4 @@
+import { sharedViewLink } from '../../utils/sharedView';
 import { useEffect, useState } from 'react';
 
 export function CopyView({ link }: { link: () => string | undefined }) {
@@ -9,8 +10,9 @@ export function CopyView({ link }: { link: () => string | undefined }) {
     return () => clearTimeout(timer);
   }, [copied]);
   async function copy() {
-    const url = link();
-    if (!url) return;
+    const snapshot = link();
+    if (!snapshot) return;
+    const url = sharedViewLink(snapshot);
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);

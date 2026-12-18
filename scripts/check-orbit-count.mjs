@@ -272,7 +272,7 @@ try {
     await p.waitForFunction(() => window.system);
     assert.deepEqual(await frames(16), [4, 2, 1]);
     assert.deepEqual(await marks(), [2,1]);
-    const start = Number(new URL(link).searchParams.get('viewpoint').split(',')[5]);
+    const start = Number(new URL(p.url()).searchParams.get('viewpoint').split(',')[5]);
     assert.ok(start >= 0 && start < 8);
     for (const [id, phase] of [['io',24], ['europa',16], ['io',8]]) {
       const expected = [8,16,32].map(period => Math.floor((phase-start)/period));

@@ -201,15 +201,16 @@ try {
     const href = await p.evaluate(() => window.copied);
     const orbitAtCopy = await p.evaluate(() => window.orbitAtCopy);
     console.log(href);
-    const url = new URL(href);
-    assert.equal(url.searchParams.get('jiram'), 'JRM173');
-    const phase = Number(url.searchParams.get('viewpoint').split(',')[5]);
     const distance = await p.evaluate(() => window.minDistance);
     console.log('closest camera in Jupiter radii', distance / 0.9);
     assert.ok(distance / 0.9 > 1.09);
     const portrait = !touch;
     await p.setViewportSize(portrait ? { width: 390, height: 844 } : { width: 1040, height: 650 });
     await p.goto(href);
+    const url = new URL(p.url());
+    assert.equal(url.searchParams.get('jiram'), 'JRM173');
+    const phase = Number(url.searchParams.get('viewpoint').split(',')[5]);
+
     await p.waitForFunction(() => window.map);
     await p.waitForTimeout(1200);
     assert.equal(await p.locator('.pilot-source strong').innerText(), 'Pele');

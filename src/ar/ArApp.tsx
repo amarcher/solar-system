@@ -1,3 +1,4 @@
+import { sharedViewSearch } from '../utils/sharedView';
 import { source as grainSource } from '../features/curiosity/mars';
 import { titanView } from './titanView';
 import { jupiterLesson } from './jupiterLesson';
@@ -121,9 +122,10 @@ function LaunchSession() {
 export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
   const vrSupported = useXRSessionModeSupported('immersive-vr');
-  const [eclipseLink] = useState(()=>new URLSearchParams(location.search).get('scene')==='europa-eclipse' ? location.search : undefined);
-  const [titan] = useState(() => titanView(location.search));
-  const [lesson] = useState(() => jupiterLesson(location.search));
+  const [sceneSearch] = useState(() => sharedViewSearch(linkedPath) ?? location.search);
+  const [eclipseLink] = useState(()=>new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined);
+  const [titan] = useState(() => titanView(sceneSearch));
+  const [lesson] = useState(() => jupiterLesson(sceneSearch));
   const active = useSyncExternalStore(store.subscribe, inSession);
   const [route,setRoute] = useState<string>();
   useEffect(()=>{ if(active) setRoute(undefined); },[active]);
@@ -243,7 +245,7 @@ export default function ArApp() {
           {/* The scene's pictures take a moment to load; the session need not wait for them. */}
           <SceneFailure statusRef={status}>
             <Suspense fallback={null}>
-              <ArScene onRoute={setRoute} eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
+              <ArScene linkedCoast={!!linkedPath && titan?.site === 'kraken'} onRoute={setRoute} eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
             </Suspense>
           </SceneFailure>
           <Launching statusRef={status} onLeave={leave} />

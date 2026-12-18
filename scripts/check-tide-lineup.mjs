@@ -149,8 +149,8 @@ try {
       await tap('Copy view link');
       const link = await p.evaluate(()=>window.copied);
       console.log('Rewound link', link);
-      if (process.env.HEAT) assert.equal(new URL(link).searchParams.get('jiram'),'map');
       await p.goto(link);
+      if (process.env.HEAT) assert.equal(new URL(p.url()).searchParams.get('jiram'),'map');
       await p.waitForLoadState('networkidle');
       await p.waitForFunction(()=>window.system && window.portraits);
       await frames(24);

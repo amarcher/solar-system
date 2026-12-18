@@ -29,6 +29,12 @@ For focus on Europa use `/planets/jupiter?pilot=1&moon=europa`. Append `&land=1`
 
 The screen pilot stays on screen. Open `/ar` in the headset browser to choose room AR or immersive VR when supported. The installed app starts at `/ar?launch=app` and requests room AR before the scene downloads. A shared scene such as `/ar?scene=europa-eclipse` keeps the mode choice. The room view shows the shadow on a miniature Europa. VR puts the viewer at the observer’s spot on the ice. Press play to move a shared eclipse.
 
+**Sharing a scene with a headset**
+
+In the screen view, use More → Copy view link. For Titan, Kraken Mare, Europa’s eclipse and Jupiter’s resonance and tide scenes, the copied URL carries the snapshot in its path. The installed app receives only that path. The browser resolves it to the usual query without adding a history step. Use the copy action again to send the view onward. Legacy query links still open on the web.
+
+In the installed room view, a Kraken Mare snapshot opens a raised Cassini coastline with illustrated relief. Back returns to Titan. A Dragonfly inspection opens the model with the selected part. A regular Titan snapshot focuses the moon. Use the browser’s VR option to stand at the saved Titan site. Jupiter comparisons open paused at the shared phase. Back returns to the orbits. The headset always controls the viewing direction.
+
 Try the following with a headset.
 
 1. Launch from the library. Turn before tracking settles and check the system appears in front of you. If startup takes time, try Leave during loading. No new session should appear after exit.

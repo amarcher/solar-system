@@ -196,7 +196,7 @@ try {
       await dock(recipient, 'More');
       await recipient.getByRole('button', {name: 'Half speed', exact:true}).waitFor();
       await recipient.getByRole('button', {name:'Copy view link'}).click();
-      assert.equal(new URL(await recipient.evaluate(() => window.shared.link)).searchParams.get('scene'),
+      assert.equal(new URL(await recipient.evaluate(() => window.shared.link)).pathname.split('/')[2],
         id === 'io' ? 'io-heat' : 'resonance');
     }
     await recipient.close();

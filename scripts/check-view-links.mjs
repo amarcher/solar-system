@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-const baseURL = 'http://localhost:4318';
+const baseURL = process.env.BASE_URL || 'http://localhost:4318';
 const b = await chromium.launch({
   channel: 'chrome',
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
@@ -86,7 +86,9 @@ try {
     const before = await read();
     const frame = await pixels();
     const href = await copy();
+    assert.ok(new URL(href).pathname.startsWith('/view/' + scene + '/'));
     await open(href);
+    assert.equal(new URL(p.url()).searchParams.get('scene'),scene);
     const after = await read();
     const target = await pixels();
     const delta = target.reduce((sum, v, i) => sum + Math.abs(v - frame[i]), 0) / target.length;
@@ -126,8 +128,8 @@ try {
   await button('Copy view link').click();
   const field = p.getByRole('textbox', { name: 'View link' });
   const url = new URL(await field.inputValue());
-  assert.equal(url.searchParams.get('scene'), 'kraken');
-  assert.ok(url.searchParams.has('viewpoint') && !url.searchParams.has('private'));
+  assert.match(url.pathname, /^\/view\/kraken\/1,/);
+  assert.ok(!url.href.includes('private') && !url.search);
   assert.ok(await field.evaluate((el) => el.selectionEnd === el.value.length && el.selectionStart === 0));
   await button('Flight controls').click();
   await button('Back').click();

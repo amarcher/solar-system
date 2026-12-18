@@ -638,6 +638,7 @@ const createFlight = () => ({
  * ordinary on-screen preview before a session starts.
  */
 interface ArSceneProps {
+  linkedCoast?: boolean;
   eclipseLink?: string;
   titan?: TitanView;
   lesson?: ReturnType<typeof jupiterLesson>;
@@ -654,7 +655,7 @@ interface ArSceneProps {
   onRoute: (link?: string) => void;
 }
 
-export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave, onRoute }: ArSceneProps) {
+export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave, onRoute }: ArSceneProps) {
   const origin = useRef<Group>(null);
   const system = useRef<Group>(null);
   const sky = useMemo(() => ({
@@ -1209,6 +1210,11 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
           if (titan.inspection?.part) setMark({model: visit.anchor, part: titan.inspection.part});
         } else if (titan.inspection) {
           openMiniature(roomDragonfly(head, direction, titan.inspection), titan.inspection.part);
+        } else if (linkedCoast) {
+          // The installed shell opens in passthrough. Keep the room visible
+          // and present the Cassini coast model with its route stopped.
+          const view = photoView('aerial', head, direction);
+          if (view) setExhibit({session, photo: view});
         }
         system.current.visible = false;
         return;
