@@ -7,7 +7,8 @@ import { EarthCredit } from '../components/detail/EarthCredit';
 import { IoHeatCredit } from '../features/pilot/IoHeatCredit';
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
+import { ControllerGrip } from './ControllerGrip';
+import { XR, DefaultXRController, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import { ACESFilmicToneMapping } from 'three';
 import { ArScene } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
@@ -48,6 +49,15 @@ const ray = {
   },
 } as const;
 
+function Controller() {
+  return (
+    <>
+      <DefaultXRController model={false} grabPointer={false} teleportPointer={false} rayPointer={ray} />
+      <Suspense fallback={null}><ControllerGrip /></Suspense>
+    </>
+  );
+}
+
 const store = createXRStore({
   baseAssetPath: new URL('/xr-input/', location.origin).href,
   offerSession: false,
@@ -55,7 +65,7 @@ const store = createXRStore({
   enterGrantedSession: false,
   // Passthrough already shows the viewer's real hands.
   hand: { model: false, grabPointer: false, touchPointer: false, teleportPointer: false, rayPointer: ray },
-  controller: { grabPointer: false, teleportPointer: false, rayPointer: ray },
+  controller: Controller,
   anchors: false,
   hitTest: false,
   planeDetection: false,

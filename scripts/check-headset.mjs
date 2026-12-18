@@ -1710,6 +1710,8 @@ try {
           return eye.cameras.map(c=>circle.getWorldPosition(scene.position.clone()).project(c).toArray());
         },name);
         assert.ok(views.length===2 && views.flat().every(v=>Math.abs(v)<1), JSON.stringify(views));
+        await p.waitForFunction(()=>['left','right'].every(side =>
+          scene.getObjectByName('Controller grip '+side)?.visible === false));
         if (process.env.SHOTS) await p.screenshot({path:'/tmp/'+name+(room?'AR':'VR')+'-tides.jpg',quality:94});
         console.log(room?'AR':'VR',name,views);
         await say('Hide the tidal arrows');
@@ -1741,11 +1743,22 @@ try {
           await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand));
         }
         await p.evaluate(hand=>pointAcross(0,hand),hand);
+        if (!hand) {
+          await p.waitForFunction(()=>scene.getObjectByName('Controller grip right')?.visible);
+          assert.equal(await p.evaluate(()=>scene.getObjectByName('Controller grip left').visible),false);
+          await p.waitForFunction(()=>!scene.getObjectByName('Controller grip right').visible);
+          // Rotate without translating, then let the grip disappear before selection.
+          await p.evaluate(()=>device.controllers.right.quaternion.set(0,1,0,0));
+          await p.waitForFunction(()=>scene.getObjectByName('Controller grip right').visible);
+          await p.evaluate(()=>pointAcross(0,false));
+          await p.waitForFunction(()=>!scene.getObjectByName('Controller grip right').visible);
+        }
         await p.waitForTimeout(450);
         const before = await read();
         const press = value => p.evaluate(([hand,v])=>hand ? device.hands.right.updatePinchValue(v) : trigger(v), [hand,value]);
         await press(1);
         await p.waitForTimeout(220);
+        if (!hand) assert.equal(await p.evaluate(()=>scene.getObjectByName('Controller grip right').visible),true);
         await p.evaluate(async hand=>{
           for(let i=1;i<=18;i++){
             pointAcross(i*.01,hand);
@@ -3087,6 +3100,8 @@ try {
       });
       const linkedLog = (await log()).split('---')[0];
       assert.equal(linkedLog.match(/flying to the linked page: titan/g)?.length,1);
+      await page.waitForFunction(()=>['left','right'].every(side =>
+        scene.getObjectByName('Controller grip '+side)?.visible === false));
       await page.screenshot({path:'/tmp/installed-ready.jpg'});
       await leaveWithController();
       await page.waitForFunction(()=>window.shellExits===1);
