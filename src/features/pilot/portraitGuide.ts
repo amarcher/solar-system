@@ -2,7 +2,7 @@ import { beats, type ResonantMoon } from './resonance';
 import { lineupMoons } from './tideLayout';
 
 export const portraitHint =
-  'Ask “Which one is Europa?” or “Which moon goes around fastest?” to briefly light its colored track without changing the clock. “Follow the blue one” selects Europa. “Show me one lap of stretching” lights the tracks with each moon’s own stretch over one counted lap.';
+  'On “show me their real sizes” the moons become spheres at their relative mean diameters for ten seconds, then the equal-size stretch comparison returns. Ask “Which one is Europa?” or “Which moon goes around fastest?” to briefly light its colored track without changing the clock. “Follow the blue one” selects Europa. “Show me one lap of stretching” lights the tracks with each moon’s own stretch over one counted lap.';
 
 function normalize(message: string) {
   return message
@@ -20,6 +20,13 @@ export function stretchLapRequest(message: string) {
   return /^(?:show(?: me| us)?|play|watch|replay) (?:one|a|the) (?:full )?(?:lap|orbit|cycle) of (?:tidal )?(?:stretching|flexing)$/.test(
     text,
   );
+}
+
+// JPL mean radii in kilometres. https://ssd.jpl.nasa.gov/sats/phys_par/
+export const meanRadius = { io: 1821.49, europa: 1560.80, ganymede: 2631.20 } as const;
+
+export function sizeRequest(message: string) {
+  return /^(?:show(?: me| us)?|compare|see) (?:their|the|these moons[’']?) (?:real|actual|relative|true) sizes?(?: please)?$|^(?:show(?: me| us)?|see) (?:them|these moons|the moons) (?:to scale|at (?:their )?(?:real|actual|relative) sizes?)$/.test(normalize(message));
 }
 
 const names = { io: 'Io', europa: 'Europa', ganymede: 'Ganymede' };
@@ -48,7 +55,20 @@ type Options = {
 export class PortraitGuide {
   private cue?: { id: ResonantMoon; until: number };
 
+  private sizeStart?: number;
+
+  // A visual cue, independent of orbital phase and simulation speed.
+  sizeMix(reduced: boolean) {
+    if (this.sizeStart === undefined) return 0;
+    const age = performance.now() - this.sizeStart;
+    if (age >= 10000) return 0;
+    if (reduced) return 1;
+    const t = Math.min(1, age / 600, (10000 - age) / 600);
+    return t * t * (3 - 2 * t);
+  }
+
   clear() {
+    this.sizeStart = undefined;
     this.cue = undefined;
   }
 
@@ -56,7 +76,7 @@ export class PortraitGuide {
     if (!this.cue) return stretch;
     const left = this.cue.until - performance.now();
     if (left <= 0) {
-      this.clear();
+      this.cue = undefined;
       return stretch;
     }
     // Fade the other tracks back to their normal contrast while pointing.
@@ -66,6 +86,16 @@ export class PortraitGuide {
 
   answer(question: string, { cinema, count, follow }: Options) {
     const text = normalize(question);
+    if (sizeRequest(text)) {
+      this.sizeStart = performance.now();
+      return 'Showing relative sizes for ten seconds. Ganymede is about 1.7 times as wide as Europa. The spheres use JPL mean radii. The rings show orbital timing. The stretching view returns automatically.';
+    }
+    if (/^(?:are (?:they|these moons|the moons) (?:really )?the same size|are (?:these|those) their (?:real|actual) sizes|is this to scale)$/.test(text)) {
+      if (this.sizeMix(true)) return 'The spheres show relative mean diameters. The rings show orbital timing only.';
+      return 'We show all three at equal size to compare timing. Ganymede is largest, then Io, then Europa. Say “show me their real sizes” to compare them.';
+    }
+    if (/^(?:is (?:the |this |that )?(?:stretching|flexing) real|do (?:they|the moons|these moons) really (?:stretch|flex)(?: (?:that|this) much)?)$/.test(text))
+      return 'Jupiter really does stretch these moons. The model magnifies each bulge separately so you can see when it changes. Use the timing to compare them.';
     const select = (moon: ResonantMoon) => {
       this.clear();
       follow(moon);
@@ -88,6 +118,8 @@ export class PortraitGuide {
         return select(id);
       }
     } else {
+      const size = /^which (?:one|moon|of them) is (?:really )?(?:the )?(biggest|largest|smallest)$/.exec(text);
+      if (size) id = size[1] === 'smallest' ? 'europa' : 'ganymede';
       const pace =
         /^which (?:one|moon|dot) (?:moves|orbits|goes around|goes around jupiter) (?:the )?(fastest|slowest)$/.exec(
           text,
