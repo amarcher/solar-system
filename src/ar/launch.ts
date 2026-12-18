@@ -133,9 +133,9 @@ export const givenWay = () => standingDown;
 
 /**
  * The headset can leave an earlier copy of the app's page running behind a new one. Only one copy can
- * hold the headset, and two drawing at once cut the frame rate, so the newest copy wins. An earlier
- * copy gives up its session and goes blank. It must not close itself: the headset shows both copies
- * through the one window, and closing the old copy takes the new one down with it.
+ * hold the headset, and two drawing at once cut the frame rate, so the newest copy wins: an earlier
+ * copy gives up its session and closes. Giving up the session also shuts the window the new copy is
+ * shown in; the app's shell sees its page die at once and starts once more, this time alone.
  */
 function makeWayForNewerCopies() {
   if (!fromAppShell || !('BroadcastChannel' in window)) return;
@@ -145,7 +145,12 @@ function makeWayForNewerCopies() {
     if (event.data !== 'opened' || standingDown) return;
     standingDown = true;
     note('a newer copy of the app opened; this one is standing down');
-    const blank = () => { copies.postMessage('closed'); window.location.replace('about:blank'); };
+    const blank = () => {
+      copies.postMessage('closed');
+      window.close();
+      // A copy the headset will not let close is at least left blank and idle.
+      setTimeout(() => window.location.replace('about:blank'), 500);
+    };
     if (session) session.end().then(blank, blank);
     else blank();
   });
