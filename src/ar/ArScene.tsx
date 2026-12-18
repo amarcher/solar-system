@@ -618,6 +618,7 @@ const createFlight = () => ({
   frames: 0,
   /** Frames spent waiting for the headset to find the viewer. */
   waited: 0,
+  provisional: null as null | { head: Vector3; forward: Vector3; frames: number },
   /** Where the Sun rests in the room view, in metres. */
   home: new Vector3(),
   /** The middle of the row of buttons, in metres, where it is heading, and which way the row runs. */
@@ -928,6 +929,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     flight.awaitedId = null;
     flight.frames = 0;
     flight.waited = 0;
+    flight.provisional = null;
     statusRef.current.placed = false;
     statusRef.current.tracked = false;
     if (system.current) system.current.visible = false;
@@ -1227,6 +1229,30 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       system.current.visible = false;
       return;
     }
+    // The app can be opened before the headset is worn. A provisional
+    // placement keeps three-degree-of-freedom devices usable. When real
+    // tracking arrives, align the room once without restarting the lesson,
+    // clock, or flight. Hands and eyes share the corrected reference space.
+    const provisional = flight.provisional;
+    if (session && provisional && flight.placed && gl.xr.isPresenting) {
+      const space = gl.xr.getReferenceSpace();
+      const pose = space && frame?.getViewerPose(space);
+      if (!pose || pose.emulatedPosition || session.visibilityState !== 'visible') {
+        provisional.frames = 0;
+      } else if (++provisional.frames >= SETTLE_FRAMES) {
+        const facing = new Vector3(0, 0, -1).applyQuaternion(new Quaternion().copy(pose.transform.orientation));
+        facing.y = 0;
+        if (facing.lengthSq() > 1e-4) {
+          const turn = new Quaternion().setFromUnitVectors(provisional.forward, facing.normalize());
+          const offset = new Vector3().copy(pose.transform.position).sub(provisional.head.applyQuaternion(turn));
+          gl.xr.setReferenceSpace(space.getOffsetReferenceSpace(new XRRigidTransform(offset, turn)));
+          flight.provisional = null;
+          statusRef.current.tracked = true;
+          controls.show(4.5);
+          note('room aligned to first tracked head pose');
+        }
+      }
+    }
     if (!flight.placed) {
       let head = viewer.position;
       let direction = heading();
@@ -1245,6 +1271,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           head = new Vector3().copy(pose.transform.position);
           direction = new Vector3(0,0,-1).applyQuaternion(new Quaternion().copy(pose.transform.orientation));
         } else head = trackedHead();
+        if (!tracked && !virtual) {
+          const flat = new Vector3(direction.x, 0, direction.z);
+          if (flat.lengthSq() < 1e-6) flat.set(0, 0, -1);
+          flight.provisional = { head: head.clone(), forward: flat.normalize(), frames: 0 };
+        }
       }
       anchorInFront(head, direction, session ? ROOM_PLACEMENT : PREVIEW_PLACEMENT, flight.home);
       flight.bar.copy(anchorInFront(head, direction, BAR, flight.barTarget));
@@ -1257,7 +1288,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       flight.elapsed = FLIGHT_SECONDS;
       flight.placed = true;
       statusRef.current.placed = true;
-      note(session ? 'solar system placed in the room' : 'solar system placed on the page');
+      note(!session ? 'solar system placed on the page'
+        : flight.provisional ? 'provisional room placement, waiting for head tracking'
+        : 'solar system placed in the room');
       controls.show(4.5);
       if (session && moonLink) {
         flight.now.turn.identity();
@@ -1864,6 +1897,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!session) return;
     const flight = flightRef.current;
     const start = (event: XRInputSourceEvent) => {
+      // Respect a visitor who has already begun manipulating the room.
+      flight.provisional = null;
       if (flight.grips.size === 0) { takeTap(); pressedButton(false); flight.dragging = false; }
       dropMoon();
       flight.grips.set(event.inputSource, { start: new Vector3(), now: new Vector3(), turnStart: new Quaternion(), turnNow: new Quaternion(), placed: false });
