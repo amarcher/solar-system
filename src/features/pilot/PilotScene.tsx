@@ -1879,6 +1879,7 @@ function Flight({ host, saved }: FlightProps) {
     let timeout = 0;
     function fade() {
       if (
+        (matchMedia('(hover:hover)').matches && document.querySelector('.pilot-panel button:hover')) ||
         document.querySelector(
           '.pilot-panel:has(:focus-visible, .pilot-hint), .tycho-eclipse:is(:hover,:focus-visible), .tycho-eclipse :focus-visible',
         )

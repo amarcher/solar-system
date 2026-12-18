@@ -159,7 +159,16 @@ try {
         await ready(rocket);
         console.log(width, await rocket.getAttribute('aria-label'));
       }
-      await press(button('Find in sky'));
+      const finder = button('Find in sky');
+      // Reawaken the dock after a slow Sky render. Mouse hover keeps it
+      // open while the site chip and the action row finish laying out.
+      if (process.env.SOFTWARE_RENDERING && !touch) {
+        await finder.focus();
+        const {x, y} = await point(finder);
+        await page.mouse.move(x, y);
+      }
+      await press(finder);
+      assert.equal(await finder.getAttribute('aria-expanded'), 'true', 'Sky finder did not open');
       const candidate = button(/^Find (Jupiter|Venus|Mars|Mercury|Uranus|Neptune|Saturn),/).first();
       const name = (await candidate.getAttribute('aria-label')).split(',')[0].slice(5);
       await press(candidate);

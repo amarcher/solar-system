@@ -169,6 +169,9 @@ try {
     const run = (n, save = false) => page.evaluate(([n, save]) => window.run(n, save), [n, save]);
     const dock = async (name) => {
       if (!(await button(name).isVisible())) await page.keyboard.press('m');
+      // After keyboard recall, focus keeps the toolbar available while
+      // software WebGL waits for stable frames before the pointer click.
+      if (smoke && process.env.SOFTWARE_RENDERING) await button(name).focus();
       await press(name);
     };
     try {
