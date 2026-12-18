@@ -1,5 +1,5 @@
 import { saturnBands, uranusBands, ringFrames } from '../data/ringBands';
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { createContext, useContext, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { TextureLoader, Texture, SRGBColorSpace, CanvasTexture, RepeatWrapping } from 'three';
 import { estimateTextureBytes, getBodyTexture, earthNightMap, jupiterCloudMap } from '../data/textureManifest';
 import type { TextureSelection } from '../data/textureManifest';
@@ -37,11 +37,15 @@ export function usePlanetTexture(planetId: string, options: TextureSelection = {
   return detailTexture ?? baseTexture;
 }
 
+// A covered scene still advances its transforms. Avoid acquiring its maps
+// until it can be seen. The covering scene lives outside this provider.
+export const DeferTextures = createContext(false);
+
 const emptySnapshot = () => null;
 
 /** Loads are shared by URL; every mounted consumer holds a reference. */
 export function useTexturePath(path: string): Texture | null {
-  const url = path.trim();
+  const url = useContext(DeferTextures) ? '' : path.trim();
   const subscribe = useCallback((notify: () => void) => textureStore.acquire(url, notify), [url]);
   const getSnapshot = useCallback(() => textureStore.getSnapshot(url), [url]);
   return useSyncExternalStore(subscribe, getSnapshot, emptySnapshot);

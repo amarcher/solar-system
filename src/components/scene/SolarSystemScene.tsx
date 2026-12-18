@@ -11,7 +11,8 @@ import type { Destination } from '../../features/visit/picking';
 import { TideLineup } from '../../features/pilot/TideLineup';
 import { VisitRig } from '../../features/visit/VisitRig';
 import type { Visit } from '../../features/visit/model';
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { DeferTextures } from '../../utils/textures';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { MoonFrame } from '../../features/moonLab/scene';
 import { Canvas, events, useThree, useFrame } from '@react-three/fiber';
 import { Vector3, Quaternion, ACESFilmicToneMapping, DirectionalLight } from 'three';
@@ -81,6 +82,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 }
 
 interface SolarSystemSceneProps {
+  deferOrbitMaps?: boolean;
   meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
@@ -156,10 +158,22 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  // Keep the simulation mounted behind direct links. Only defer maps on
+  // first entry, so a return from orbit never discards already visible maps.
+  const [initialEntry, setInitialEntry] = useState(!!deferOrbitMaps);
+  const pilot = visit?.settings.pilot;
+  const site = pilot?.place;
+  const lineup = site?.feature === 'tide-lineup' ? pilot?.alignmentClock : undefined;
+  const lunarLighting = pilot?.aim.sunrise || pilot?.aim.dated;
+  const covered = initialEntry && deferOrbitMaps && (!visit || (site?.level === 'surface' && site.moon === 'titan'));
+  const deferring = !!(initialEntry && deferOrbitMaps && (covered || lineup || lunarLighting));
+  useEffect(() => {
+    if (initialEntry && !deferring) setInitialEntry(false);
+  }, [initialEntry, deferring]);
   const planetRotation = useRef(new Quaternion());
   const satelliteZoom = useRef(96);
   const rubinSelection = rubin?.asteroids.find((a) => a.id === rubin.selectedId);
@@ -180,7 +194,6 @@ function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atl
   const moonChart = !visit && !moonFrame && !orreryMission && mode!=='sky' && nav.level==='planet'
     ? planets.find(p=>p.id===nav.planetId) : undefined;
   const overviewLighting = !isZoomedIn && !rubin && !quasiMoon && !orreryMission && !cinematicShot;
-  const lineup = visit?.settings.pilot?.place.feature === 'tide-lineup' ? visit.settings.pilot.alignmentClock : undefined;
   const paused = visit?.settings.paused || nav.level === 'mission' || (reducedMotion && !visit?.settings.pilot?.resumeSky);
 
   // Group missions by their frame planet so each PlanetOrbit gets only its own.
@@ -229,7 +242,8 @@ function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atl
         <EarthSiteContext.Provider value={earthPicker}>
         <MeetingPair.Provider value={meeting}>
         <SystemLabels orbitGuide={orbitGuide} parent={moonChart} overview={overviewLighting && !visit && !moonFrame && mode!=='sky'} explore={mode === 'artistic'} planets={planets} enabled={showLabels && !visit && !moonFrame && mode !== 'sky' && (!isZoomedIn || !!moonChart)}>
-        <group>
+        <DeferTextures.Provider value={!!covered}>
+        <group visible={!covered}>
         {!visit && !moonFrame && mode !== 'sky' && (
           <>
             <ambientLight intensity={overviewLighting ? 0.48 : isZoomedIn ? 0.2 : 0.1} />
@@ -267,26 +281,28 @@ function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atl
                 && planetMissions?.some((m) => m.id === nav.missionId);
               const visibleMissions = planetHostsActiveMission ? planetMissions : undefined;
               const showThisPlanetMoons = isFocused || !!planetHostsActiveMission;
-              const isVisible = !hidesSystemContext || isFocused || !!planetHostsActiveMission;
+              const isVisible = !lineup && (!hidesSystemContext || isFocused || !!planetHostsActiveMission)
+                && (!lunarLighting || isFocused);
               return (
-                <PlanetOrbit
-                  stormGuide={isFocused ? stormGuide : undefined}
-                  overview={!visit && !isZoomedIn}
-                  key={planet.id}
-                  planet={planet}
-                  moons={moonsByPlanet[planet.id] || []}
-                  missions={visibleMissions}
-                  visit={visit?.settings}
-                  rotationRef={visit && isFocused ? planetRotation : undefined}
-                  onClick={!visit && isVisible ? () => onPlanetClick(planet.id) : undefined}
-                  onMoonClick={(moonId) => onMoonClick(planet.id, moonId)}
-                  paused={paused}
-                  showLabel={!visit && showLabels && (!isZoomedIn || isFocused)}
-                  showMoonLabels={showLabels && isFocused && (!visit || visit.settings.view === 'orbit')}
-                  showMoons={showThisPlanetMoons}
-                  selectedMoonId={nav.level === 'moon' && isFocused ? nav.moonId : undefined}
-                  visible={!lineup && isVisible && (!(visit?.settings.pilot?.aim.sunrise || visit?.settings.pilot?.aim.dated) || isFocused)}
-                />
+                <DeferTextures.Provider key={planet.id} value={!!covered || (deferring && !isVisible)}>
+                  <PlanetOrbit
+                    stormGuide={isFocused ? stormGuide : undefined}
+                    overview={!visit && !isZoomedIn}
+                    planet={planet}
+                    moons={moonsByPlanet[planet.id] || []}
+                    missions={visibleMissions}
+                    visit={visit?.settings}
+                    rotationRef={visit && isFocused ? planetRotation : undefined}
+                    onClick={!visit && isVisible ? () => onPlanetClick(planet.id) : undefined}
+                    onMoonClick={(moonId) => onMoonClick(planet.id, moonId)}
+                    paused={paused}
+                    showLabel={!visit && showLabels && (!isZoomedIn || isFocused)}
+                    showMoonLabels={showLabels && isFocused && (!visit || visit.settings.view === 'orbit')}
+                    showMoons={showThisPlanetMoons}
+                    selectedMoonId={nav.level === 'moon' && isFocused ? nav.moonId : undefined}
+                    visible={isVisible}
+                  />
+                </DeferTextures.Provider>
               );
             })}
           </>
@@ -321,6 +337,7 @@ function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atl
         )}
 
         </group>
+        </DeferTextures.Provider>
         {meeting && <JovianMeeting pair={meeting} />}
         </SystemLabels>
         </MeetingPair.Provider>
