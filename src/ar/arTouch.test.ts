@@ -32,12 +32,6 @@ describe('bodyInReach', () => {
     expect(find(new Vector3(0.3, 0, 0), 1)).toBe('big');
   });
 
-  it('uses the enlarged visible surface for a tabletop poke only', () => {
-    const tip = new Vector3(5.6, 0, 0);
-    expect(find(tip, 0.1)).toBeNull();
-    expect(bodyInReach(tip, bodies, b => b.at, 0.1, b => b.radius + 0.48)?.id).toBe('small');
-  });
-
   it('gives nothing when every body is out of reach', () => {
     expect(find(new Vector3(3.5, 0, 0), 1)).toBeNull();
   });

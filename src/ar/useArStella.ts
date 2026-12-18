@@ -1,176 +1,15 @@
-import { portraitHint } from '../features/pilot/portraitGuide';
-import { asksPerseverance } from '../features/curiosity/singing';
-import { sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
-import { marsCommand } from '../features/curiosity/mars';
-import { bennuCommand, type Bennu } from '../features/bennu/model';
-import { ringHint } from '../components/scene/ringShadow';
-import { mutualPullRequest, pullExplanation, type PullPair } from '../features/pilot/pullGuide';
-import { backToTitanMap } from '../features/dragonfly/mission';
-import { partBrief, type CraftPart } from '../features/dragonfly/parts';
-import { isPassage, type Passage } from '../features/pilot/flightControls';
-import { flybyRequest } from '../features/clipper/model';
-import { clipperCommand } from '../voice/clipper';
-import { terraDates, terraDateQuestion, terraCommand } from '../voice/terra';
-import { photographic } from '../features/pilot/kraken';
-import { jupiterPhotoRequest } from '../features/pilot/opal';
-import { clipperPair, terraPair, opal, photoVisitRequest, titanPhotoSite, archiveRequest, photoBrief, type PhotoView } from './photoView';
-import { flyoverIds, flyoverWorld, isFlyover } from '../features/pilot/expedition';
-import { galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
-import {voyagerRequest,type Signal} from '../features/voyager/model';
-import { nextDiscovery, discoveryBrief } from '../voice/discovery';
-import { controlRequest } from './headsetControls';
-import { ioPhoto, ioPhotoRequest } from '../features/pilot/ioPhotos';
-import { portraitBrief, ioReadingAnswer, requestedSite, type IoSite } from '../features/pilot/ioHeat';
-import {isAlignment, isOrbitPace, type OrbitPace, type AlignmentRequest} from '../features/pilot/alignment';
-import type { OrbitMode } from './arVoice';
-import { keepView, nearbyRequest, earthRequest, titanRequest, guideRequest, createTurnGuard } from '../voice/guideRequests';
-import { coronagraphRequest } from '../voice/coronagraph';
-import { returnToReport } from '../voice/newsWorlds';
-import { headsetNews } from './headsetNews';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { orbitHint, type PointOrbit } from '../voice/orbitGuide';
 import { Conversation } from '@elevenlabs/client';
 import { note } from './launch';
-import { moonVisitRequest, FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, arSceneContext, bodyName, findBodyId, findMoonId } from './arVoice';
+import { FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, arSceneContext, bodyName, findBodyId, findMoonId } from './arVoice';
 
 /** What the scene lets the voice guide do. */
 export interface ArControls {
-  photo?: PhotoView;
-  visitMap: () => boolean;
-  fromMap: boolean;
-  locatePhoto: (message: string) => boolean;
-  showPhoto: (id: string, fromReport?: boolean) => boolean;
-  rock?:Bennu;
-  openBennu:(site?:boolean)=>boolean;
-  signal?:Signal;
-  craftStatus?:import('./rotorcraft').CraftStatus;
-  openSignal:()=>boolean;
-  nearby: () => string;
-  pointOrbit?: PointOrbit;
-  choosePreview?: (message: string) => string | undefined;
-  earthView: (side: 'day' | 'night') => boolean;
-  spectrum: (infrared: boolean) => boolean;
-  titanIR: boolean;
-  requestControls: (action:'show'|'hide')=>void;
-  virtual:boolean;
-  markHorizon:()=>boolean;
-  moonPin?: import('./moonSite').MoonSpot;
-  moonSite?: Companion;
-  moonMoving?: boolean;
-  eclipsePaused?: boolean;
-  openEclipse: () => boolean;
-  pauseEclipse: (paused: boolean) => void;
-  moonMarker?: boolean;
-  moonReturn?: boolean;
-  confirmMoonStep: () => boolean;
-  undoMoonStep: () => boolean;
-  ioOrigin?: IoSite;
-  visitMoon:(id:Companion)=>boolean;
-  steerMoon:(moving:boolean)=>boolean;
-  surface?:import('./titanSite').TitanSite;
-  previousPassage?: boolean;
-  duneMarker?: boolean;
-  duneReturn?: boolean;
-  savedSite?:import('./titanSite').TitanSite;
-  orbitTitan:()=>boolean;
-  returnToSite:()=>boolean;
-  inspectDragonfly:()=>boolean;
-  byVehicle:boolean;
-  component?: CraftPart;
-  selectable:boolean;
-  seaPaused?:boolean;
-  titanMotion?:import('./titanSite').TitanMotion;
-  titanAction:(action:import('./titanSite').TitanAction)=>boolean;
-  land:(site:import('./titanSite').TitanSite, passage?: Passage)=>boolean;
-  pauseSea:(paused:boolean)=>void;
-  observation?: {site:IoSite;visible:boolean};
-  markSite: (site:IoSite)=>void;
-  transit:string;
-  openPass:()=>boolean;
-  setPassPaused:(paused:boolean)=>void;
-  lineup:boolean;
-  portraitHeat?:boolean;
-  gravity?:string;
-  compareTides:()=>boolean;
-  ioFlex?:boolean;
-  resonance:(target?:'io-flex'|'io'|'europa'|'ganymede'|'jupiter', pair?: PullPair)=>boolean;
-  orbits: OrbitMode;
-  pace:(action:OrbitPace|'slower'|'faster')=>string;
-  paceStatus:string;
-  alignment:string;
-  geometry:string;
-  sceneReading?: (question:string) => string | undefined;
-  align:(request:AlignmentRequest|'pause'|'play')=>string;
-  compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
-  back: (toReport?:boolean) => boolean;
-  refreshFlyby?:()=>void;
+  back: () => boolean;
   focusId: () => string | null;
-}
-
-function headsetLocation(view:ArControls) {
-  const world = view.focusId() ?? undefined;
-  const surface = view.moonSite === 'europa' ? 'europa' :
-    flyoverIds.find(id => flyoverWorld[id] === view.moonSite);
-  const current = view.eclipsePaused !== undefined ? 'europa-eclipse' : surface ?? view.surface ?? (view.lineup ? 'tide-lineup' : view.transit ? 'io-transit' :
-    view.orbits !== 'all' ? (world === 'io' ? (view.ioFlex ? 'io-flex' : 'io-heat') : 'resonance') : undefined);
-  return {world,current} as const;
-}
-
-function sceneDescription(id: string | null, view: ArControls | null) {
-  if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
-  if (view?.photo) {
-    const site = view.virtual && titanPhotoSite(view.photo);
-    return photoBrief(view.photo) + (site === 'titan'
-      ? ' Offer “land there” to stand beside Dragonfly in illustrated dunes, away from the crater. Back returns to this map.'
-      : site === 'kraken' ? ' Offer “fly over Kraken Mare” to enter a stationary hover above an imagined coast. Back returns to this image.' : '');
-  }
-  if(view?.craftStatus){
-    if(view.craftStatus==='loading')return 'Preparing the Dragonfly miniature. Wait for confirmation.';
-    if(view.craftStatus==='failed')return 'Dragonfly could not load. Offer retry or back to Titan.';
-    return 'Dragonfly miniature ready. The floating model is adapted from NASA’s printable rotorcraft. Colors and size are illustrative. Drag to rotate, use two hands to reposition and resize. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to Titan”. ' + partBrief(view.component);
-  }
-  if(view?.signal)return view.signal.brief(true);
-  if(view?.lineup) return '[Tidal comparison] Three equal-sized portraits in space, Io, Europa and Ganymede from left to right on opening. The dashed circles show equal-volume spheres. Gold, blue and violet dots track orbital longitude. Each deformation is independently exaggerated under fixed lighting. Compare timing only. Offer “play one lap” to fill a dot below each moon per completed orbit and stop after one Ganymede lap. Select a moon to follow, drag one sideways to scrub, or go back to the orbits. ' +
-    (view.orbits==='circular' ? 'Circular comparison. All three shapes stay steady.' : 'Eccentric orbits. During one violet lap Io flexes four times, Europa twice and Ganymede once. Mutual tugs help sustain eccentricity. Jupiter drives the flexing.') +
-    ' ' + portraitHint + ' ' + portraitBrief(!!view.portraitHeat) + ' ' + [view.alignment,view.paceStatus,view.geometry].filter(Boolean).join(' ');
-  if(view?.eclipsePaused !== undefined && !view.moonSite) return '[AR · Europa eclipse] The gold dot marks the observer on Europa. The blue tube traces the path of blocked sunlight behind Io. Staged with enlarged moons and compressed distances. Offer “what’s blocking the Sun?” or “back”. ' +
-    (view.eclipsePaused ? 'Eclipse paused. Offer “resume”.' : 'Eclipse playing. Offer “pause” or “replay the Europa eclipse”.');
-  if(view?.moonSite) return '[VR · '+skyNames[view.moonSite]+'] '+(view.moonMoving
-    ? 'Flying on a fixed bearing. Look around freely. Say “hover” or squeeze the trigger on empty space to hold.'
-    : 'Hovering above the surface. Look in a level direction and say “start flying” to follow it.') +
-    (view.eclipsePaused !== undefined ? ' Staged solar eclipse on Europa. Io can block the Sun over the ice. Enlarged moons and compressed distances. ' +
-      (view.eclipsePaused ? 'Eclipse paused. Offer “resume”.' : 'Eclipse playing. Offer “pause” or “replay the Europa eclipse”.') : '') +
-    (view.moonMarker ? ' Terrain marked. Offer “Can I see Jupiter from there?” for a preview without moving. Select the icon or say “fly there” to step to the marker. Say “cancel marker” to stay.'
-      : view.moonMoving ? '' : ' Select nearby terrain to mark a destination.') +
-    (view.moonReturn ? ' Say “back to my spot” for the previous surface viewpoint.' : '') +
-    (view.moonSite === 'io' ? ' The lava is imagined. Offer “show me Io flex” to explain the heat, then “back to my spot” to return in hover.' : '') +
-    (view.ioOrigin ? ' Started at the coordinates of ' + view.ioOrigin.name + ' (' + view.ioOrigin.code + '). Juno measured infrared emission there.' : '') +
-    ' Offer “show me the original Hubble map” for Jupiter’s clouds. This is an artist’s impression with exaggerated terrain and enlarged bodies. The sky follows the accelerated model. Jupiter may be behind you or below the horizon. Offer “where is Jupiter?” or “which moons are above the horizon?” for the current viewpoint. Ask “What’s blocking the Sun?” about simulated eclipses. Face a disk and ask “What am I looking at?” to identify it by head direction. Say “go back to orbit” to leave.' +
-    (view.orbits === 'all' ? '' : ' The 4:2:1 cycle continues here on ' + view.orbits +
-      ' orbits. Stretching is visible only on the floating model. Hover stops travel. Pause holds the moons independently. ' +
-      [view.alignment, view.paceStatus, view.geometry].filter(Boolean).join(' '));
-  if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. Head tracking and scale are unchanged. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component);
-  const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
-    view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex) +
-      (view?.fromMap ? ' Say “back to the map” to restore the image and its zoom.' : '');
-  if (view?.duneMarker) return scene + ' Dune marked. Select the landing icon or say “land there” to step to it. Say “cancel marker” to stay.';
-
-  if (view?.duneReturn && view.titanMotion !== 'ground') return scene + ' Say “back to my spot” for the previous dune viewpoint.';
-  if(view?.previousPassage) return scene + ' The previous viewpoint arrow or “back to my spot” returns to the spot you left without starting flight.';
-  if(view?.moonPin && view.observation) return [scene,view.gravity,view.paceStatus,view.geometry,
-    'The selected Juno coordinates are available for a VR hover. Offer “Can I see Jupiter from there?” or “land here”. The landscape and lava are an artist’s impression.'].filter(Boolean).join(' ');
-  if(view?.moonPin) return scene + ' Offer “Can I see Jupiter from there?” to check the marked sky without travelling.' + (view.moonPin.view
-    ? ' Your last viewpoint on this moon is saved. Offer “take me back to my spot” to restore it in hover.'
-    : ' Site marked on the rotating moon. Offer “land here” to hover over the gold marker. It may have rotated out of view.');
-  if (view?.surface === 'titan' && view.titanMotion === 'ground') return scene +
-    (view.duneReturn ? ' Say “back to my spot” for the previous dune viewpoint.' : '') +
-    ' Select nearby sand to mark a spot, then select the marker to step there.' +
-    (view.selectable ? ' Select the parked vehicle or say “inspect Dragonfly” to step closer.' : '');
-  if(view?.selectable)return scene+' Select the parked vehicle or say “inspect Dragonfly” to step closer.';
-  return [scene,view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
 }
 
 export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error';
@@ -185,12 +24,9 @@ const AGENT_ID = import.meta.env.VITE_ELEVENLABS_AGENT_ID as string | undefined;
 export function useArStella(controls: RefObject<ArControls | null>) {
   const [state, setState] = useState<StellaState>(AGENT_ID ? 'off' : 'unavailable');
   const conversation = useRef<Conversation | null>(null);
-  // A session can end while the microphone prompt or connection is pending.
-  // Never let a late connection survive Leave or overwrite a newer call.
-  const activeCall = useRef<symbol | null>(null);
+  const busy = useRef(false);
 
   const stop = useCallback(() => {
-    activeCall.current = null;
     const live = conversation.current;
     conversation.current = null;
     live?.endSession().catch(() => { /* already closed */ });
@@ -198,149 +34,18 @@ export function useArStella(controls: RefObject<ArControls | null>) {
   }, []);
 
   const start = useCallback(async () => {
-    if (!AGENT_ID || activeCall.current) return;
-    const token = Symbol();
-    activeCall.current = token;
+    if (!AGENT_ID || busy.current || conversation.current) return;
+    busy.current = true;
     setState('connecting');
     try {
       // Ask for the microphone first so a refusal is reported plainly.
-      // Keep the microphone prompt in the user gesture, even when the
-      // headset's permissions API is slow or missing.
-      note('Stella: asking for the microphone');
+      const permission = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((status) => status.state, () => 'unknown');
+      note(`Stella: asking for the microphone (permission ${permission ?? 'unknown'})`);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((track) => track.stop());
       note('Stella: microphone allowed, connecting');
 
-      if (activeCall.current !== token) return;
-      const turn = createTurnGuard();
-      const suggestions = sceneSuggestions();
-      const news = headsetNews(id => id === 'bennu' || id === 'nightingale'
-        ? controls.current?.openBennu(id === 'nightingale') ?? false
-        : id === 'voyager'
-        ? controls.current?.openSignal() ?? false
-        : controls.current?.flyTo(id) ?? false, undefined, id => {
-          const view = controls.current;
-          if (!view) return false;
-          return id ? view.showPhoto(id, true) : !!(view.photo || view.rock) && view.back(true);
-        });
-      let sequence = 0;
-      const stay = 'Keep the current view. Answer in place. No movement requested.';
-      const explore = (scene?: string): string => {
-        if (activeCall.current !== token) return 'Session ended.';
-        const view = controls.current;
-        if(scene==='europa-eclipse') return view?.openEclipse()
-          ? 'Opening the staged eclipse over Europa’s ice. Wait for the playback state.' : 'Enter AR or VR first.';
-        if(view?.eclipsePaused !== undefined && (scene==='pause'||scene==='play')){
-          view.pauseEclipse(scene==='pause');
-          return scene==='pause'?'Holding the eclipse.':'Resuming the eclipse.';
-        }
-        if(scene==='jupiter-horizon') return view?.markHorizon()
-          ? 'Marked a site where Jupiter crosses the local horizon. Wait for “land here”.'
-          : 'Focus a Galilean moon in ordinary VR orbit view first.';
-        if(scene && (isFlyover(scene) || scene==='europa')) {
-          const moon = scene==='europa' ? scene : flyoverWorld[scene];
-          return view?.visitMoon(moon) ? 'Opening a stationary VR viewpoint. Wait for confirmation.' : UNSUPPORTED_REPLY;
-        }
-        if (view?.moonPin && (scene==='touchdown' || scene==='return-site')) {
-          return view.visitMoon(view.moonPin.id) ? 'Returning to the marked spot in hover.' : UNSUPPORTED_REPLY;
-        }
-        if(view?.moonSite) {
-          if(scene==='orbit') return view.back() ? 'Returning to the model.' : UNSUPPORTED_REPLY;
-          if(scene==='fly'||scene==='hover'||(scene==='pause' && view.orbits==='all')) return view.steerMoon(scene==='fly')
-            ? 'Check the new flight status.' : 'Check motion and look toward the horizon to choose a heading.';
-        }
-        if (scene === 'nearby') {
-          const items = controls.current?.nearby();
-          return items ? 'Showing headset choices below the model. Available now: ' + items : 'Focus a world first.';
-        }
-        if (scene === 'earth-night' || scene === 'earth-day') {
-          const side = scene === 'earth-night' ? 'night' : 'day';
-          if (!view?.earthView(side)) return 'Return to the floating model first.';
-          return 'Turning the model toward Earth’s ' + side + ' side. The clock is unchanged. Do not assume a particular city is visible.';
-        }
-        if (scene === 'titan-infrared' || scene === 'titan-haze') {
-          const view = controls.current;
-          const infrared = scene === 'titan-infrared';
-          const already = view?.focusId() === 'titan' && !view.surface && view.titanIR === infrared;
-          if (!view?.spectrum(infrared)) return 'Wait for the model to finish moving.';
-          if (already) return sceneDescription('titan', view);
-          return 'Switching the floating Titan globe. Wait for confirmation of its wavelength.';
-        }
-        if (scene === 'discover') {
-          const view = controls.current;
-          if (!view) return UNSUPPORTED_REPLY;
-          const {world,current} = headsetLocation(view);
-          const next = nextDiscovery(view.virtual ? 'vr' : 'ar', current, world);
-          const result = explore(next);
-          return result === UNSUPPORTED_REPLY ? result : result + ' ' + discoveryBrief(next);
-        }
-        if(scene==='return-dragonfly')return controls.current?.land('titan')
-          ? 'Returned to a stationary view at the illustrated Titan landing site.' : 'Open Titan’s dunes in VR first.';
-        if(scene==='inspect-dragonfly'){
-          if(controls.current?.craftStatus==='ready')return 'Already inspecting Dragonfly.';
-          if(controls.current?.byVehicle)return 'Already beside Dragonfly.';
-          const view=controls.current;
-          if(view?.inspectDragonfly())return view.surface?'Stepping closer on the dunes.':'Opening the Dragonfly miniature.';
-          return 'Focus Titan on the floating model or stand near Dragonfly on the dunes in VR first.';
-        }
-        if (scene==='orbit') return controls.current?.orbitTitan()
-          ? 'Focusing Titan on the floating model.' : 'No VR surface is active.';
-        if (scene==='return-site') return controls.current?.returnToSite()
-          ? 'Returning to the saved Titan viewpoint.' : 'No saved Titan viewpoint in this session.';
-        if (view?.photo && (scene === 'titan' || scene === 'kraken') && titanPhotoSite(view.photo) === scene)
-          return view.visitMap() ? 'Opening the illustrated surface. Wait for confirmation.' : 'Surface visits require VR.';
-        if(scene==='titan'||scene==='kraken')return controls.current?.land(scene)
-          ? 'Opening a stationary Titan view. Wait for confirmation.' : 'Surface views are available in VR. Keep the room model here.';
-        if(controls.current?.surface && (scene==='fly'||scene==='hover'||scene==='touchdown'||(controls.current.surface==='titan'&&scene==='pause'))){
-          if(scene==='touchdown' && controls.current.surface==='kraken'){
-            if (controls.current.titanMotion==='flight') controls.current.titanAction('hover');
-            return 'No water landing. Hold position and offer “take me to the shore”.';
-          }
-          const action=scene==='pause'?'hover':scene;
-          if(!controls.current.titanAction(action))return action==='touchdown'?'Check the current view. If hovering above Dragonfly, fly clear of the model to land.': 'No change. Check current motion and face a level direction before taking off.';
-          return 'Requested '+action+' over Titan. Wait for the scene confirmation.';
-        }
-        if (isPassage(scene) && controls.current?.surface === 'kraken' && photographic) {
-          return controls.current.land('kraken', scene)
-            ? 'Hovering over the ' + scene + ' in the illustrated Kraken Mare. Wait for a flight request.'
-            : 'The passage is unavailable.';
-        }
-        if (scene==='shore' && controls.current?.surface==='kraken') {
-          return controls.current.land('kraken')?'Returning to the starting bank.':'The shore is unavailable.';
-        }
-        if(controls.current?.surface && (scene==='pause'||scene==='play')){
-          if(controls.current.surface!=='kraken')return 'Say “start flying” to fly in the direction you are facing.';
-          controls.current.pauseSea(scene==='pause');
-          return scene==='pause'?'Pausing the waves.':'Resuming the waves.';
-        }
-        if(scene==='io-transit')return controls.current?.openPass()
-          ? 'Staging the transit on the floating model. Wait for the Europa sightline update.' : UNSUPPORTED_REPLY;
-        if(controls.current?.transit && (scene==='pause'||scene==='play')){
-          controls.current.setPassPaused(scene==='pause');
-          return scene==='pause'?'Holding the transit.':'Resuming the transit.';
-        }
-        if(isOrbitPace(scene)||scene==='slower'||scene==='faster')return controls.current?.pace(scene)??UNSUPPORTED_REPLY;
-        if(isAlignment(scene)||scene==='play'||scene==='pause')return controls.current?.align(scene)??UNSUPPORTED_REPLY;
-        if (scene==='circular' || scene==='eccentric') {
-          if (!controls.current?.compare(scene)) return 'Open the 4:2:1 view of Jupiter first.';
-          if (controls.current.moonSite) return 'Switched to ' + scene + ' orbits overhead. Return to the model to see tidal stretching.';
-          return scene==='circular'?'Circular comparison selected. Watch the steady bulges.':'Eccentric orbits restored. Watch the flexing.';
-        }
-        if(scene==='tide-lineup')return controls.current?.compareTides()
-          ? 'Opening the three tide portraits. Wait for confirmation.' : UNSUPPORTED_REPLY;
-        if(scene==='europa-flex'||scene==='ganymede-flex')return controls.current?.resonance(scene==='europa-flex'?'europa':'ganymede')
-          ? 'Opening an exaggerated tide. Compare the limb to the dashed circle.' : UNSUPPORTED_REPLY;
-        if(scene==='io-flex')return controls.current?.resonance('io-flex')
-          ? 'Opening the exaggerated tide on Io. Compare the limb with the dashed sphere. Offer “show Io at its closest”.' : UNSUPPORTED_REPLY;
-        if(scene==='io-heat')return controls.current?.resonance('io')
-          ? 'Opening Io with historical Juno infrared hot spots. Wait for the scene update.' : UNSUPPORTED_REPLY;
-        return scene==='resonance' && controls.current?.resonance()
-          ? 'Showing the exaggerated 4:2:1 illustration of Io, Europa and Ganymede.' : UNSUPPORTED_REPLY;
-      };
       const fly = (id: string | null) => {
-        if (activeCall.current !== token) return 'Session ended.';
-        if (turn.holding()) return stay;
-        if (turn.duplicate('navigate_to_planet')) return 'Scene already handled.';
         if (!controls.current?.flyTo(id)) return 'The solar system is not ready yet. Try again in a moment.';
         return id ? `Flying to ${bodyName(id)} now.` : 'Flying back to the room view.';
       };
@@ -348,11 +53,9 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       const live = await Conversation.startSession({
         agentId: AGENT_ID,
         connectionType: 'websocket',
-        overrides: { agent: { firstMessage: controls.current?.virtual ? 'Hi, I’m Stella. Name a world or say “surprise me”.' : FIRST_MESSAGE } },
+        overrides: { agent: { firstMessage: FIRST_MESSAGE } },
         clientTools: {
           ...unsupported,
-          get_astronomy_news:()=>news.open(),
-          explore_scene:({scene}:{scene?:string})=>turn.holding()?stay:turn.duplicate('explore_scene')?'Scene already handled.':explore(scene),
           navigate_to_planet: (params: { name?: unknown }) => {
             const id = findBodyId(params?.name);
             return id ? fly(id) : `No planet found matching "${String(params?.name ?? '')}".`;
@@ -362,319 +65,37 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             const id = findMoonId(params?.name);
             return id ? fly(id) : `No moon found matching "${String(params?.name ?? '')}".`;
           },
-          go_back: () => turn.holding()?stay:turn.duplicate('go_back') ? 'Scene already handled.' : (activeCall.current===token && (controls.current?.undoMoonStep() || controls.current?.back()) ? 'Going back one step.' : 'The solar system is not ready yet. Try again in a moment.'),
-        },
-        onMessage: ({source,message}) => {
-          if (source !== 'user' || activeCall.current !== token) return;
-          const current = ++sequence;
-          const request = (controls.current?.surface || controls.current?.moonSite) && /^(?:stella,? )?(?:please )?stop[.!]?$/i.test(message.trim())
-            ? 'hover' : moonVisitRequest(message) ?? guideRequest(message, true);
-          const hold = keepView(message);
-          turn.begin(hold ? 'stay' : undefined);
-          const here = controls.current;
-          if (request === 'europa-eclipse' || (here?.eclipsePaused !== undefined && (request === 'play' || request === 'pause'))) {
-            turn.begin(request);
-            conversation.current?.sendContextualUpdate(explore(request));
-            return;
-          }
-          if (here?.moonSite && (here.moonMarker || here.moonReturn)) {
-            const words = message.trim().replace(/^(?:stella,? )?(?:please )?/i,'').replace(/[.!?]+$/,'');
-            const step = here.moonMarker && /^(?:fly there|take me there|land there|step to (?:the )?marker)$/i.test(words);
-            const undo = /^(?:go )?back(?: to my spot)?$/i.test(words) ||
-              (here.moonMarker && /^(?:clear|cancel|remove) (?:the )?marker$/i.test(words));
-            if (step || undo) {
-              turn.begin('stay');
-              if (step) here.confirmMoonStep();
-              else here.undoMoonStep();
-              return;
-            }
-          }
-          const suggestion = suggestions.reply(message, here && !here.photo && !here.signal && !here.rock && !here.craftStatus
-            ? {platform:here.virtual?'vr':'ar',...headsetLocation(here)} : undefined);
-          if (suggestion) {
-            turn.begin('discover');
-            if ('message' in suggestion) {
-              conversation.current?.sendContextualUpdate(spokenSuggestion(suggestion.message));
-              return;
-            }
-            const id = suggestion.open;
-            const answer = id === 'polar' || id === 'clipper-earth' || id === 'curiosity'
-              ? here?.showPhoto(id) ? 'Opening the suggested image. Wait for confirmation.' : UNSUPPORTED_REPLY
-              : explore(id);
-            conversation.current?.sendContextualUpdate(answer);
-            return;
-          }
-          const selection = controls.current?.choosePreview?.(message);
-          if (selection) {
-            turn.begin('nearby');
-            conversation.current?.sendContextualUpdate(selection);
-            return;
-          }
-          const view = controls.current;
-          if (view?.photo?.flyby) {
-            const result = view.photo.flyby.command(message);
-            if(result) {
-              turn.begin('atlas');
-              view.refreshFlyby?.();
-              conversation.current?.sendContextualUpdate(result);
-              return;
-            }
-            if(/^(?:go )?back to (?:the )?(?:image|photo|infrared)[.!?]?$/i.test(message.trim())){
-              turn.begin('atlas');
-              view.back();
-              return;
-            }
-          }
-          if(view && !news.viewingClipper() && flybyRequest(message,view.photo?.image===clipperPair)){
-            turn.begin('atlas');
-            if(!view.showPhoto('clipper-flyby')) conversation.current?.sendContextualUpdate(UNSUPPORTED_REPLY);
-            return;
-          }
-          if (view?.rock && /^(?:(?:go )?back|back to (?:the )?model|close bennu)[.!?]?$/i.test(message.trim())) {
-            turn.begin('stay');
-            view.back();
-            return;
-          }
-          if (view?.rock?.command(message)) {
-            turn.begin('stay');
-            conversation.current?.sendContextualUpdate(view.rock.brief());
-            return;
-          }
-          if (!news.viewingBennu() && bennuCommand(message,false) && view?.openBennu()) {
-            turn.begin('stay');
-            return;
-          }
-          if (!news.viewingRover() && asksPerseverance(message) && view?.showPhoto('perseverance')) {
-            turn.begin('atlas');
-            return;
-          }
-          if ((!view?.photo?.rover || view.photo.rover.singing) && !news.viewingRover() && marsCommand(message,false,false) && view?.showPhoto('curiosity')) {
-            turn.begin('atlas');
-            return;
-          }
-          if (view?.photo?.rover && view.locatePhoto(message)) {
-            turn.begin('atlas');
-            return;
-          }
-          const cue = view?.pointOrbit?.(message, turn);
-          if (cue && typeof cue !== 'string') {
-            if ('rhythm' in cue) {
-              turn.begin('resonance');
-              conversation.current?.sendContextualUpdate(explore('resonance'));
-            } else {
-              turn.begin('stay');
-              conversation.current?.sendContextualUpdate(view?.flyTo(cue.visit.id)
-                ? 'Focusing ' + cue.visit.name + '. No more navigation needed.' : 'The view is not ready. Stay here.');
-            }
-            return;
-          }
-          if (cue) {
-            turn.begin('stay');
-            conversation.current?.sendContextualUpdate(cue);
-            return;
-          }
-          if (view?.photo && photoVisitRequest(view.photo, message)) {
-            turn.begin('atlas');
-            const result = view.visitMap() ? 'Opening the illustrated surface in VR. Wait for confirmation.'
-              : 'Surface visits require VR. Stay with the map in the room.';
-            conversation.current?.sendContextualUpdate(result);
-            return;
-          }
-          if (view?.fromMap && (backToTitanMap(message) || /^(?:go )?back[.!]?$/i.test(message.trim()))) {
-            turn.begin('atlas');
-            view.back();
-            return;
-          }
-          const focus = view?.focusId();
-          const siteCode = view?.observation?.site.code;
-          const plate = ioPhoto(siteCode);
-          if (view && !view.photo && siteCode && plate && ioPhotoRequest(message, plate) && view.showPhoto(siteCode)) {
-            turn.begin('atlas');
-            return;
-          }
-          if (view?.photo && 'instrument' in view.photo.image && view.photo.image.instrument === 'io' &&
-              /^(?:(?:go |take me )?back|return) to io[.!?]*$/i.test(message.trim())) {
-            turn.begin('atlas');
-            view.back();
-            return;
-          }
-          const inMap = view?.photo?.image === opal;
-          const jovian = focus === 'jupiter' || (focus && galilean(focus));
-          const map = inMap || (!view?.photo && (jovian || /\bjupiter\b/i.test(message)))
-            ? jupiterPhotoRequest(message, inMap) : undefined;
-          if (view && map) {
-            const handled = map === 'close' ? view.back()
-              : inMap ? view.locatePhoto(message)
-              : view.showPhoto(map === 'spot' ? 'red-spot' : 'opal');
-            if (handled) {
-              turn.begin('atlas');
-              return;
-            }
-          }
-          if (view?.photo?.image !== clipperPair && !news.viewingClipper() && clipperCommand(message, false, false) !== undefined && view?.showPhoto('clipper-earth')) {
-            turn.begin('atlas');
-            return;
-          }
-          if (view?.photo?.image === terraPair && terraDateQuestion(message)) {
-            turn.begin('stay');
-            conversation.current?.sendContextualUpdate('Answer in place. ' + terraDates);
-            return;
-          }
-          if (view?.photo?.image !== terraPair && !news.viewingTerra() && terraCommand(message, false) && view?.showPhoto('terra')) {
-            turn.begin('atlas');
-            return;
-          }
-          const player = view?.photo?.player;
-          const clip = coronagraphRequest(message, !!player, !!player);
-          if (view && player && clip && !(view.photo?.fromReport && returnToReport(message))) {
-            turn.begin('atlas');
-            if (clip === 'back') view.back();
-            else player.run(clip === 'open' ? 'replay' : clip);
-            return;
-          }
-          if (clip === 'open' && !news.viewingBeta() && view?.showPhoto('beta-carinae')) {
-            turn.begin('atlas');
-            return;
-          }
-          const image = archiveRequest(message, controls.current?.photo);
-          if (image && !(image === 'landingMap' && news.viewingDragonfly()) && controls.current?.showPhoto(image)) {
-            turn.begin('atlas');
-            return;
-          }
-          if (controls.current?.locatePhoto(message)) {
-            turn.begin('atlas');
-            return;
-          }
-          if (controls.current?.photo && /^(?:(?:go )?back|back to (?:the )?(?:model|surface)|close (?:the )?(?:photo|image|map))[.!?]?$/i.test(message.trim())) {
-            turn.begin('atlas');
-            controls.current.back();
-            return;
-          }
-          if(controls.current?.craftStatus && /^(?:(?:go )?back|(?:go )?back to (?:the )?(?:model|titan))[.!?]?$/i.test(message.trim())){
-            turn.begin('atlas');
-            controls.current.back();
-            return;
-          }
-          const model=controls.current?.signal;
-          if(model && /^(?:(?:go )?back|back to (?:the )?(?:model|signal))[.!?]?$/i.test(message.trim())){
-            turn.begin('atlas');
-            controls.current?.back();
-            return;
-          }
-          const radioAnswer=model?.command(message,true);
-          if(radioAnswer || (!news.viewingVoyager() && voyagerRequest(message,false))){
-            turn.begin('atlas');
-            const result=radioAnswer ?? (controls.current?.openSignal()?'Opening the Voyager signal in the headset.':UNSUPPORTED_REPLY);
-            conversation.current?.sendContextualUpdate(result);
-            return;
-          }
-          const report = news.begin(message, request === 'news', hold, controls.current?.surface ? 'titan' : controls.current?.focusId());
-          if (report) {
-            turn.begin('news');
-            void report.then(text => {
-              if (activeCall.current === token && sequence === current)
-                conversation.current?.sendContextualUpdate(text);
-            });
-            return;
-          }
-          if (controls.current?.moonSite && /^back to (?:the model|orbit)[.!]?$/i.test(message.trim())) {
-            turn.begin('orbit');
-            conversation.current?.sendContextualUpdate(explore('orbit'));
-            return;
-          }
-          if (request==='jupiter-horizon' || (controls.current?.moonPin && request==='touchdown') ||
-              (request && (isFlyover(request) || request === 'europa')) ||
-              (controls.current?.moonSite && request && ['fly','hover','pause','orbit'].includes(request))) {
-            turn.begin(request);
-            conversation.current?.sendContextualUpdate(explore(request));
-            return;
-          }
-          const band = titanRequest(message, controls.current?.focusId() === 'titan' && !controls.current.surface);
-          const earth = earthRequest(message, focus === 'earth' && !view?.surface && !view?.signal && !view?.photo);
-          const local = nearbyRequest(message) ? 'nearby' : earth ?? band;
-          if (local) {
-            turn.begin(local);
-            conversation.current?.sendContextualUpdate(explore(local));
-            return;
-          }
-          const action = controlRequest(message);
-          if(action && controls.current){
-            turn.begin('controls');
-            controls.current.requestControls(action);
-            conversation.current?.sendContextualUpdate(action==='show'
-              ? 'Revealing the headset controls below the scene.'
-              : 'Hiding optional controls. Session exit and microphone controls stay available.');
-            return;
-          }
-          const onIo=controls.current?.focusId()==='io' && !controls.current.signal && !controls.current.surface;
-          const selected=onIo?controls.current?.observation?.site:undefined;
-          const reading=controls.current?.sceneReading?.(message) ?? ioReadingAnswer(message,onIo,selected);
-          if(reading){
-            turn.begin('stay');
-            conversation.current?.sendContextualUpdate('Answer in place. '+reading);
-            return;
-          }
-          const pair = request === 'resonance' && mutualPullRequest(message);
-          if (pair && view?.resonance('jupiter', pair)) {
-            turn.begin('resonance');
-            conversation.current?.sendContextualUpdate(pullExplanation(pair));
-            return;
-          }
-          const site = requestedSite(message, onIo,selected);
-          if (site && controls.current) {
-            const view = controls.current;
-            if ((view.signal || view.focusId() !== 'io' || view.orbits === 'all' || view.surface || view.moonSite) && !view.resonance('io')) return;
-            turn.begin('io-heat');
-            view.markSite(site);
-            return;
-          }
-
-          if (controls.current?.surface && (request==='fly'||request==='hover'||request==='touchdown'||(controls.current.surface==='kraken'&&(request==='shore'||isPassage(request))))) {
-            turn.begin(request);
-            conversation.current?.sendContextualUpdate(explore(request));
-            return;
-          }
-          if (request==='return-dragonfly'||request==='inspect-dragonfly'||request==='discover' || (controls.current?.virtual && (request==='titan'||request==='kraken'||request==='orbit'||request==='return-site'))||(controls.current?.surface && (request==='pause'||request==='play'))||request==='io-transit'||(controls.current?.transit && (request==='pause'||request==='play'))||isOrbitPace(request)||((request==='slower'||request==='faster')&&controls.current&&controls.current.orbits!=='all')||isAlignment(request)||((request==='pause'||request==='play') && controls.current && controls.current.orbits!=='all')||request==='tide-lineup'||request==='io-flex'||request==='europa-flex'||request==='ganymede-flex'||request==='io-heat'||request==='resonance'||request==='circular'||request==='eccentric') {
-            turn.begin(request);
-            conversation.current?.sendContextualUpdate(explore(request));
-          }
+          go_back: () => (controls.current?.back() ? 'Going back one step.' : 'The solar system is not ready yet. Try again in a moment.'),
         },
         onDisconnect: () => {
-          if (activeCall.current !== token) return;
-          activeCall.current = null;
           conversation.current = null;
           setState((current) => (current === 'on' || current === 'connecting' ? 'off' : current));
         },
         onError: (error: unknown) => console.error('[stella] session error:', error),
       });
-      if (activeCall.current !== token) {
-        await live.endSession().catch(() => {});
-        return;
-      }
       conversation.current = live;
       setState('on');
       note('Stella: connected');
-      live.sendContextualUpdate('Offer “send a signal to Voyager” to watch a two-day radio round trip to a spacecraft one light-day away. Offer “space news” or “news about Mars” for one dated NASA report. Wait for a verified feed response before describing it. Keep the model still for questions. Only move on an explicit request.');
-      live.sendContextualUpdate(sceneDescription(controls.current?.focusId() ?? null, controls.current));
+      live.sendContextualUpdate(arSceneContext(controls.current?.focusId() ?? null));
     } catch (error) {
-      if (activeCall.current !== token) return;
-      stop();
       console.error('[stella] could not start:', error);
       note(`Stella: could not start: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
       setState('error');
+    } finally {
+      busy.current = false;
     }
-  }, [controls, stop]);
+  }, [controls]);
 
   const toggle = useCallback(() => {
-    if (activeCall.current) stop();
+    if (conversation.current) stop();
     else void start();
   }, [start, stop]);
 
   /** Tell Stella what the child is looking at now. */
   const describe = useCallback((focusId: string | null) => {
-    try { conversation.current?.sendContextualUpdate(sceneDescription(focusId, controls.current)); }
+    try { conversation.current?.sendContextualUpdate(arSceneContext(focusId)); }
     catch (error) { console.error('[stella] context update failed:', error); }
-  }, [controls]);
+  }, []);
 
   useEffect(() => stop, [stop]);
 
