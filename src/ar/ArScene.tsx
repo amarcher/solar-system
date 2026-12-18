@@ -6,6 +6,8 @@ import { eclipseVisit } from './eclipseVisit';
 import { SurfaceSun } from './EuropaEclipse';
 import { melasLink } from './melasModel';
 import { marsCommand } from '../features/curiosity/mars';
+import { RoomFlyby } from '../features/clipper/FlybyLayer';
+import { Flyby, closest } from '../features/clipper/model';
 import { Bennu } from '../features/bennu/model';
 import { RoomBennu } from './RoomBennu';
 import { craftContact } from '../features/dragonfly/contact';
@@ -205,7 +207,7 @@ const pointAt = (target: object, inspect = false) => ({
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
  * drag of the selected resonant moon or the whole scene if it moves first.
  */
-type Tap = { id: string; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+type Tap = { id: string; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
 const pinch = { pendingTap: null as Tap | null, onButton: false };
 const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
@@ -1408,7 +1410,12 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     setGravity(undefined);
     controls.show();
   };
-  const back = () => {
+  const back = (toReport = false) => {
+    if (photo?.flyby && !toReport) {
+      changePhoto({...photo, flyby:undefined, status:'loading'});
+      controls.show();
+      return true;
+    }
     if (browsing) { dismissPicker(); return true; }
     if (overviewGravity && gravity) { leaveGravity(); return true; }
     if (craft || photo || rock) {
@@ -1486,7 +1493,11 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       press:(band:RingContact)=>holdTap({id:ringId,band}),
     };
   },[ringId]);
-  const tap = ({id,site,spot,detail,band,record,part}:Tap) => {
+  const tap = ({id,site,spot,detail,band,record,part,seconds}:Tap) => {
+    if (photo?.flyby) {
+      if (id==='flyby') controlFlyby(seconds);
+      return;
+    }
     if (record) {
       if (overviewGravity) clock.revisit(record);
       return;
@@ -1874,10 +1885,19 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     controls.show();
     return true;
   }
+  function controlFlyby(seconds?:number) {
+    if (!photo?.flyby) return;
+    if (seconds !== undefined) photo.flyby.seek(seconds);
+    else if (photo.flyby.playing) photo.flyby.playing=false;
+    else photo.flyby.play();
+    changePhoto({...photo});
+  }
   function showPhoto(id: string, fromReport = false) {
     if (!session || !flightRef.current.placed) return false;
-    const view = photoView(id, trackedHead(), heading(), fromReport);
+    const encounter = id==='clipper-flyby';
+    const view = encounter && photo?.image===clipperPair ? {...photo} : photoView(encounter?'clipper-earth':id, trackedHead(), heading(), fromReport);
     if (!view) return false;
+    if (encounter) view.flyby=new Flyby(reducedMotion,true);
     if (photo) {
       view.anchor.copy(photo.anchor);
       view.yaw = photo.yaw;
@@ -2038,9 +2058,15 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       add('light','Change the light',()=>rock.command('change the light'));
       motion(rock.paused,()=>rock.command(rock.paused?'resume':'pause'));
     }
+  } else if (photo?.flyby) {
+    add('back', 'Back to infrared', () => back());
+    add('pinpoint','Closest approach',()=>controlFlyby(closest));
+    motion(!photo.flyby.playing,()=>controlFlyby());
+    add('replay','Replay flyby',()=>{photo.flyby!.command('replay');changePhoto({...photo});});
   } else if (photo) {
     add('back', (display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
     // Avoid implying that Kraken is the highlighted site on other seas.
+    if (photo.image===clipperPair) add('orbit','Earth flyby',()=>showPhoto('clipper-flyby'));
     const otherSea = photo.marker && (photo.feature === 'Punga Mare' || photo.feature === 'Ligeia Mare');
     const site = virtual && !otherSea && titanPhotoSite(photo);
     if (site) add(site === 'titan' ? 'land' : 'waves',
@@ -2316,6 +2342,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tides ? fieldBrief(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
       rock,openBennu,signal:signal?.model,openSignal,
       photo,
+      refreshFlyby:()=>{if(photo?.flyby)changePhoto({...photo});},
       visitMap,
       fromMap: !!surface?.fromMap && !byVehicle,
       locatePhoto(message) {
@@ -2626,7 +2653,10 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
             </group>
           )}
         </group>
-        {photo && <NewsPhoto key={photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
+        {photo?.flyby && <group position={photo.anchor} rotation-y={photo.yaw}>
+          <RoomFlyby view={photo.flyby} press={seconds=>holdTap({id:'flyby',seconds})} ended={()=>changePhoto({...photo})}/>
+        </group>}
+        {photo && !photo.flyby && <NewsPhoto key={photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
           select={detail => {
             photo.rover?.press(detail);
             pan.current = photo.detail && { start: detail, center: photo.detail.clone().clampScalar(detailSpan(photo)/2,1-detailSpan(photo)/2) };

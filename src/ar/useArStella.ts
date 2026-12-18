@@ -8,6 +8,7 @@ import { mutualPullRequest, pullExplanation, type PullPair } from '../features/p
 import { backToTitanMap } from '../features/dragonfly/mission';
 import { partBrief, type CraftPart } from '../features/dragonfly/parts';
 import { isPassage, type Passage } from '../features/pilot/flightControls';
+import { flybyRequest } from '../features/clipper/model';
 import { clipperCommand } from '../voice/clipper';
 import { terraDates, terraDateQuestion, terraCommand } from '../voice/terra';
 import { photographic } from '../features/pilot/kraken';
@@ -104,7 +105,8 @@ export interface ArControls {
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
-  back: () => boolean;
+  back: (toReport?:boolean) => boolean;
+  refreshFlyby?:()=>void;
   focusId: () => string | null;
 }
 
@@ -219,7 +221,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         : controls.current?.flyTo(id) ?? false, undefined, id => {
           const view = controls.current;
           if (!view) return false;
-          return id ? view.showPhoto(id, true) : !!(view.photo || view.rock) && view.back();
+          return id ? view.showPhoto(id, true) : !!(view.photo || view.rock) && view.back(true);
         });
       let sequence = 0;
       const stay = 'Keep the current view. Answer in place. No movement requested.';
@@ -409,6 +411,25 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return;
           }
           const view = controls.current;
+          if (view?.photo?.flyby) {
+            const result = view.photo.flyby.command(message);
+            if(result) {
+              turn.begin('atlas');
+              view.refreshFlyby?.();
+              conversation.current?.sendContextualUpdate(result);
+              return;
+            }
+            if(/^(?:go )?back to (?:the )?(?:image|photo|infrared)[.!?]?$/i.test(message.trim())){
+              turn.begin('atlas');
+              view.back();
+              return;
+            }
+          }
+          if(view && !news.viewingClipper() && flybyRequest(message,view.photo?.image===clipperPair)){
+            turn.begin('atlas');
+            if(!view.showPhoto('clipper-flyby')) conversation.current?.sendContextualUpdate(UNSUPPORTED_REPLY);
+            return;
+          }
           if (view?.rock && /^(?:(?:go )?back|back to (?:the )?model|close bennu)[.!?]?$/i.test(message.trim())) {
             turn.begin('stay');
             view.back();

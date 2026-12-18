@@ -645,6 +645,13 @@ try {
         }
       } else await say('Any news about Terra?');
       await context(title);
+      if (clipper) {
+        await say('Show me the flyby');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Room flyby'));
+        await say('Back to the story');
+        await context(title);
+        await p.waitForFunction(()=>!scene.getObjectByName('Room flyby'));
+      }
       if (!clipper) {
         await say('When were these images taken?');
         await context('November 30, 2026');
@@ -657,6 +664,29 @@ try {
         const path = process.env.SHOTS ? '/tmp/'+(clipper?'clipper17-':'terra17-')+(room?'AR':'VR')+name+'.png' : undefined;
         captures[name] = (await p.screenshot({path})).toString('base64');
       };
+      if (clipper) {
+        await select('Earth flyby');
+        await p.waitForFunction(()=>scene.getObjectByName('Clipper Earth')?.material.uniforms.surfaceMap.value);
+        await say('Closest approach');
+        await context('20:14:12 UTC');
+        const radius = () => p.evaluate(()=>scene.getObjectByName('Europa Clipper position').position.length());
+        await p.waitForTimeout(300);
+        assert.ok(Math.abs(await radius()-1.507)<.002);
+        await p.screenshot({path:'/tmp/flyby-'+(room?'ar':'vr')+'.jpg',quality:94});
+        await select('Flyby playback',[0,0,0]);
+        await p.waitForFunction(()=>scene.getObjectByName('Europa Clipper position').position.length()>1.525);
+        const point = await p.evaluate(()=>Array.from(scene.getObjectByName('Clipper trajectory').geometry.attributes.position.array.slice(270,273)));
+        await select('Flyby scrub',point);
+        await p.waitForTimeout(250);
+        const paused = await radius();
+        await p.waitForTimeout(160);
+        assert.equal(await radius(),paused);
+        assert.ok(paused>2.4 && paused<3.6);
+        await say('Back to the image');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Telescope photograph'));
+        await context('PIA26821');
+        console.log('3D flyby, closest approach, controller playback, path selection and return passed');
+      }
       await snap('pair');
       for (const [side,subject,description] of clipper ? [
         ['left','South America','Only the two-band view'],

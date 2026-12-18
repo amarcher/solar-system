@@ -4,6 +4,7 @@ import { headlineBrief, headlinePage, headlineTurn } from '../voice/headlines';
 import { marsCommand, marsReport } from '../features/curiosity/mars';
 import { bennuReport } from '../data/bennu';
 import { bennuCommand, sampleRequest } from '../features/bennu/model';
+import { flybyRequest } from '../features/clipper/model';
 import { clipperCommand, clipperReport } from '../voice/clipper';
 import { terraReport, terraDates, terraCommand, terraDateQuestion } from '../voice/terra';
 import { betaReport, coronagraphRequest } from '../voice/coronagraph';
@@ -48,7 +49,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         : '',
       story.link === romanFirst.link && photo ? romanChoices : '',
       names.length ? 'Related models available on request: ' + names.join(', ') + '.' : '',
-      story.link === clipperReport.link && photo ? 'Offer “compare both images” to see Earth through Europa Clipper’s thermal camera.' : '',
+      story.link === clipperReport.link && photo ? 'Offer “compare both images” to see Earth through Europa Clipper’s thermal camera or “show me the flyby” to see the predicted path.' : '',
       story.link === terraReport.link ? terraDates + (photo ? ' Offer “compare the images” for the two Terra views.' : '') : '',
       photo && story.link === betaReport.link ? 'Offer “play the video” for the NASA coronagraph sequence.' : '',
       photo && reportImage(story.link) ? 'Offer “show me the image” for the matching telescope photo.' : '',
@@ -185,6 +186,13 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       saved = items;
       items = [];
       answer = Promise.resolve('Opening the laser model of Bennu. Wait for confirmation.');
+      return answer;
+    }
+    if (photo && story.link === clipperReport.link && flybyRequest(message,true)) {
+      if (!photo('clipper-flyby')) return Promise.resolve('The flyby is unavailable. Stay with the report.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve('Opening the JPL prediction in the room. Offer “back to the story”.');
       return answer;
     }
     if (photo && story.link === clipperReport.link && (clipperCommand(message, true, false) !== undefined || releasePhotoRequest(message))) {

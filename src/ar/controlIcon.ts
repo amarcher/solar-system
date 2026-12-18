@@ -3,6 +3,7 @@ import { finish } from './textSprite';
 
 const paths = {
   ...icons,
+  orbit: 'M10 3a5 5 0 1 0 .01 0M2 14Q13 23 22 10M16 10h6v6',
   passages: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
   previousPhoto: 'M15 5l-7 7 7 7',
   nextPhoto: 'M9 5l7 7-7 7',

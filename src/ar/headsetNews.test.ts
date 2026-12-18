@@ -164,6 +164,9 @@ it('only opens the Clipper comparison on its own report and restores the story i
   expect(await news.begin('Compare both images', false)).toContain('Opening the Europa Clipper');
   expect(photo).toHaveBeenCalledWith('clipper-earth');
   expect(await news.begin('Back to the story', false)).toContain(clipperReport.link);
+  expect(await news.begin('Show me the flyby', false)).toContain('JPL prediction');
+  expect(photo).toHaveBeenCalledWith('clipper-flyby');
+  expect(await news.begin('Back to the story', false)).toContain(clipperReport.link);
   expect(await news.begin('Next story', false)).toContain(stories[1].link);
 });
 

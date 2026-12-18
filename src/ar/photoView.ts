@@ -1,3 +1,4 @@
+import type { Flyby } from '../features/clipper/model';
 import { melasPlate, reliefBrief, reliefView } from './melasModel';
 import { RoverView, roverImage, singingImage } from './roverView';
 import { clipperBrief, clipperCommand, clipperImage, clipperReport } from '../voice/clipper';
@@ -80,7 +81,7 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === terraPair || image === clipperPair ? {value: .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
+  return { flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === terraPair || image === clipperPair ? {value: .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
     playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
@@ -122,6 +123,7 @@ export function archiveRequest(message:string, current?:PhotoView) {
 
 export function photoBrief(view: PhotoView) {
   const {image} = view;
+  if (view.flyby) return view.flyby.brief(false);
   if ('instrument' in image) {
     if (image.instrument === 'mola') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Melas elevation data unavailable. Offer Back.' : 'Loading the Mars elevation model.';
@@ -134,7 +136,7 @@ export function photoBrief(view: PhotoView) {
     }
     if (image.instrument === 'e-themis') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Europa Clipper scan unavailable.' : 'Loading Europa Clipper’s infrared scan of Earth.';
-      return clipperBrief(view.divider!.value * 100) + ' ' + image.credit +
+      return clipperBrief(view.divider!.value * 100) + ' Offer “show me the flyby” to see the predicted path. ' + image.credit +
         (view.detail ? ' Enlarged crop. Drag to pan or say “zoom out” before moving the divider.' : ' Drag across Earth to compare. Select a detail to enlarge it.') +
         (view.fromReport ? ' Offer “back to the story”.' : '');
     }

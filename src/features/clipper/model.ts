@@ -66,7 +66,9 @@ export class Flyby {
   pitch = 0;
   zoom = 1;
   readonly reduced: boolean;
-  constructor(reduced: boolean) {
+  readonly room: boolean;
+  constructor(reduced: boolean, room = false) {
+    this.room = room;
     this.reduced = reduced;
     this.playing = !reduced;
   }
@@ -93,7 +95,9 @@ export class Flyby {
       'Europa Clipper Earth gravity assist on 3 December 2026. JPL Horizons prediction based on tracking through November 18. ' +
       (this.playing ? 'Playing. ' : 'Paused. ') +
       (this.aboard ? 'Illustrated view from Clipper. ' : 'Earth-centered view with enlarged gold marker. ') +
-      'Offer “closest approach”, “ride with Clipper”, “show the whole path” or “back to the story”. ';
+      (this.room
+        ? 'Room model. Tap Earth to pause or resume. Select a point along the path to seek. Offer “closest approach” or “back to the image”. Earth appearance is illustrated.'
+        : 'Offer “closest approach”, “ride with Clipper”, “show the whole path” or “back to the story”. ');
     if (!snapshot && this.playing) return context;
     const state = encounter(this.seconds);
     return (
@@ -117,9 +121,11 @@ export class Flyby {
       /^(?:ride with (?:europa )?clipper|show (?:me |us )?(?:earth |the view )?from (?:the spacecraft|clipper)|go on board)$/.test(
         q,
       )
-    )
+    ) {
+      if (this.room)
+        return 'The room model stays fixed so you can move around it. Select a point on the path or ask for closest approach.';
       this.camera(true);
-    else if (/^(?:show (?:me |us )?)?(?:the )?(?:whole path|whole trajectory|overview)$/.test(q))
+    } else if (/^(?:show (?:me |us )?)?(?:the )?(?:whole path|whole trajectory|overview)$/.test(q))
       this.camera(false);
     else if (/^(?:play|resume|continue)$/.test(q)) this.play();
     else if (/^(?:pause|stop|hold it there)$/.test(q)) this.playing = false;

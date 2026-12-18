@@ -5,6 +5,8 @@ import {
   AdditiveBlending,
   Group,
   Mesh,
+  Matrix4,
+  CatmullRomCurve3,
   Quaternion,
   PerspectiveCamera,
   Scene,
@@ -67,48 +69,15 @@ const positions = Float32Array.from(
 );
 
 export function FlybyLayer({ view }: { view: Flyby }) {
-  const glow = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext('2d')!;
-    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gradient.addColorStop(0, 'white');
-    gradient.addColorStop(0.25, 'rgba(255,255,255,.55)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 128, 128);
-    return new CanvasTexture(canvas);
-  }, []);
-  useEffect(() => () => glow.dispose(), [glow]);
   const scene = useMemo(() => new Scene(), []);
   const camera = useMemo(() => new PerspectiveCamera(40, 1, 0.01, 1500), []);
-  const body = useRef<Mesh>(null),
-    marker = useRef<Group>(null),
-    trail = useRef<Group>(null);
-  const day = usePlanetTexture('earth', { maxWidth: 4096 });
-  const night = useTexturePath(earthNightMap.variants[0].path);
-  const clouds = useTexturePath('/textures/2k/earth_clouds.jpg');
-  const sun = useMemo(() => new Vector3(), []);
-  const uniforms = useMemo(
-    () => ({
-      surfaceMap: { value: day },
-      lights: { value: night },
-      clouds: { value: clouds },
-      sun: { value: sun },
-    }),
-    [day, night, clouds, sun],
-  );
+
+  const trail = useRef<Group>(null);
+  const marker = useMemo(() => new Vector3(), []);
   const travel = useRef(0);
   const overview = useMemo(() => new Quaternion(), []);
   useFrame(({ gl, size }, dt) => {
-    if (!marker.current || !body.current || !trail.current) return;
-    view.advance(dt);
-    const frame = encounter(view.seconds);
-    sun.copy(frame.sun);
-    // Approximate Greenwich rotation in ICRF, neglecting nutation and precession.
-    const days = (Date.UTC(2026, 11, 3, 19, 30) + view.seconds * 1000 - Date.UTC(2000, 0, 1, 12)) / 86400000;
-    body.current.rotation.y = (((280.46061837 + 360.98564736629 * days) % 360) * Math.PI) / 180;
-    marker.current.position.copy(frame.position).divideScalar(radius);
+    if (!trail.current) return;
     const step = view.reduced ? 1 : Math.min(dt, 0.1) / 0.85;
     travel.current = Math.max(0, Math.min(1, travel.current + (view.aboard ? step : -step)));
     const t = travel.current ** 2 * (3 - 2 * travel.current);
@@ -124,15 +93,13 @@ export function FlybyLayer({ view }: { view: Flyby }) {
     );
     camera.lookAt(0, 0, 0);
     overview.copy(camera.quaternion);
-    camera.position.copy(marker.current.position);
+    camera.position.copy(marker);
     camera.up.copy(normal);
     camera.lookAt(0, 0, 0);
     // Interpolate the orientation and orbital radius separately so the
     // camera cannot cut through Earth even after orbiting to its far side.
     camera.quaternion.slerpQuaternions(overview, camera.quaternion.clone(), t);
-    camera.position
-      .set(0, 0, distance ** (1 - t) * marker.current.position.length() ** t)
-      .applyQuaternion(camera.quaternion);
+    camera.position.set(0, 0, distance ** (1 - t) * marker.length() ** t).applyQuaternion(camera.quaternion);
     camera.fov = 46 + ((portrait ? 96 : 72) - 46) * t;
     if (view.aboard) {
       camera.rotateY(view.yaw * t);
@@ -148,6 +115,128 @@ export function FlybyLayer({ view }: { view: Flyby }) {
     <>
       <color attach="background" args={['#02050c']} />
       <RealisticStarField sizeScale={1.4} />
+
+      <Encounter view={view} marker={marker} trail={trail} />
+    </>,
+    scene,
+  );
+}
+
+// In the room the model moves, never the headset camera. The path is
+// sampled uniformly in time, so the pickup tube's U is encounter time.
+const orientation = new Quaternion().setFromRotationMatrix(
+  new Matrix4().makeBasis(direction, radial.clone().negate(), normal).transpose(),
+);
+
+class TimedPath extends CatmullRomCurve3 {
+  override getPointAt(t: number, target?: Vector3) {
+    return this.getPoint(t, target);
+  }
+  override getTangentAt(t: number, target?: Vector3) {
+    return this.getTangent(t, target);
+  }
+}
+const timedPath = new TimedPath(
+  Array.from({ length: duration / 60 + 1 }, (_, i) => encounter(i * 60).position.divideScalar(radius)),
+);
+export function RoomFlyby({
+  view,
+  press,
+  ended,
+}: {
+  view: Flyby;
+  press: (seconds?: number) => void;
+  ended: () => void;
+}) {
+  const marker = useMemo(() => new Vector3(), []);
+  const trail = useRef<Group>(null);
+  return (
+    <group rotation-y={0.32} scale={0.19} name="Room flyby">
+      <group quaternion={orientation}>
+        <Encounter view={view} marker={marker} trail={trail} ended={ended} />
+        <mesh
+          name="Flyby playback"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            press();
+          }}
+        >
+          <sphereGeometry args={[1.02, 32, 24]} />
+          <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        </mesh>
+        <mesh
+          name="Flyby scrub"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            if (e.uv) press(e.uv.x * duration);
+          }}
+        >
+          <tubeGeometry args={[timedPath, 120, 0.19, 8, false]} />
+          <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+function Encounter({
+  view,
+  marker,
+  trail,
+  ended,
+}: {
+  view: Flyby;
+  marker: Vector3;
+  trail: React.RefObject<Group | null>;
+  ended?: () => void;
+}) {
+  const glow = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, 'white');
+    gradient.addColorStop(0.25, 'rgba(255,255,255,.55)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+    return new CanvasTexture(canvas);
+  }, []);
+  useEffect(() => () => glow.dispose(), [glow]);
+
+  const worldTurn = useMemo(() => new Quaternion(), []);
+  const body = useRef<Mesh>(null),
+    beacon = useRef<Group>(null);
+  const day = usePlanetTexture('earth', { maxWidth: view.room ? 2048 : 4096 });
+  const night = useTexturePath(earthNightMap.variants[0].path);
+  const clouds = useTexturePath('/textures/2k/earth_clouds.jpg');
+  const sun = useMemo(() => new Vector3(), []);
+  const uniforms = useMemo(
+    () => ({
+      surfaceMap: { value: day },
+      lights: { value: night },
+      clouds: { value: clouds },
+      sun: { value: sun },
+    }),
+    [day, night, clouds, sun],
+  );
+
+  useFrame((_, dt) => {
+    if (!body.current || !beacon.current) return;
+    const playing = view.playing;
+    view.advance(dt);
+    const frame = encounter(view.seconds);
+    sun.copy(frame.sun);
+    // Approximate Greenwich rotation in ICRF, neglecting nutation and precession.
+    const days = (Date.UTC(2026, 11, 3, 19, 30) + view.seconds * 1000 - Date.UTC(2000, 0, 1, 12)) / 86400000;
+    body.current.rotation.y = (((280.46061837 + 360.98564736629 * days) % 360) * Math.PI) / 180;
+    marker.copy(frame.position).divideScalar(radius);
+
+    beacon.current.position.copy(marker);
+    if (playing && !view.playing) ended?.();
+    if (view.room) sun.applyQuaternion(body.current.parent!.getWorldQuaternion(worldTurn));
+  });
+  return (
+    <group pointerEvents="none">
       <mesh name="Clipper Earth" ref={body}>
         <sphereGeometry args={[1, 160, 112]} />
         <shaderMaterial
@@ -169,23 +258,42 @@ export function FlybyLayer({ view }: { view: Flyby }) {
           </bufferGeometry>
           <lineBasicMaterial color="#ffd789" transparent opacity={0.72} toneMapped={false} />
         </lineSegments>
-        <group ref={marker} name="Europa Clipper position">
+        <group ref={beacon} name="Europa Clipper position">
           <mesh>
-            <sphereGeometry args={[0.049, 24, 16]} />
+            <sphereGeometry args={[view.room ? 0.074 : 0.049, 24, 16]} />
             <meshBasicMaterial color="#fff6dd" toneMapped={false} />
           </mesh>
-          <sprite scale={[0.52, 0.52, 1]}>
-            <spriteMaterial
-              transparent
-              blending={AdditiveBlending}
-              depthWrite={false}
-              color="#ffaf48"
-              map={glow}
-            />
-          </sprite>
+          {view.room ? (
+            <mesh>
+              <sphereGeometry args={[0.29, 32, 20]} />
+              <shaderMaterial
+                transparent
+                depthWrite={false}
+                blending={AdditiveBlending}
+                vertexShader={vertexShader}
+                fragmentShader={`
+                  varying vec3 n;
+                  varying vec3 v;
+                  void main(){
+                    float a=pow(max(0.,dot(normalize(n),normalize(v))),9.);
+                    gl_FragColor=vec4(1.,.65,.22,a);
+                  }
+                `}
+              />
+            </mesh>
+          ) : (
+            <sprite scale={[0.52, 0.52, 1]}>
+              <spriteMaterial
+                transparent
+                blending={AdditiveBlending}
+                depthWrite={false}
+                color="#ffaf48"
+                map={glow}
+              />
+            </sprite>
+          )}
         </group>
       </group>
-    </>,
-    scene,
+    </group>
   );
 }
