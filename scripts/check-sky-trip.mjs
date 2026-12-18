@@ -119,7 +119,13 @@ try {
       await press(launch);
       await page.waitForURL('**/planets/' + name.toLowerCase());
       await page.locator('[data-world="' + name.toLowerCase() + '"]').waitFor();
-      await page.waitForTimeout(2250);
+      // The approach caps simulation delta. Under load a wall-clock delay
+      // can put the last outward frames in the return measurements.
+      await page.waitForFunction(() =>
+        tripFrames.length > 5 && tripFrames.at(-1).guides === 1 &&
+        Math.abs(tripFrames.at(-1).range - tripFrames.at(-2).range) < 1e-5,
+      );
+      if (!touch) await page.mouse.move(147, 195);
       await shot('space');
       const samples = () => page.evaluate(() => tripFrames.splice(0));
       const checkTrack = (frames, back = false) => {
