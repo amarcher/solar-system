@@ -83,6 +83,7 @@ void main(){
  vec3 rgb=haze;
  #ifdef NEPTUNE
  float deckDistance=.22;
+ float sunlight=1.;
  #endif
  float base=length(eye)-1.;
  if(h<-.025 || base<.018){
@@ -114,10 +115,16 @@ void main(){
    }
    vec3 p=wind(eye+dir*hi);
    float height=billows(p);
+   float fine=1.-smoothstep(.018,.08,hi);
    // Deep banks scatter light into their shadow side. A fine, curved
    // veil breaks up the smooth close slopes as we skim the tops.
    float wisps=billows(3.4*p+vec3(4.,-7.,5.)*height);
-   height+=.15*(wisps-.5);
+   // Use a narrow frequency range here. Higher octaves cross several
+   // cells per frame during a fast flight and sparkle in the foreground.
+   vec3 curl=7.*p+vec3(-2.,1.5,3.)*wisps;
+   float tuft=noise(curl)-.5;
+   float lace=noise(curl*1.85+vec3(1.5,-1.,.8)*tuft)-.5;
+   height+=.155*(wisps-.5)+fine*(.074*tuft+.023*lace);
    float shade=.6*billows(p+.19*beam)+.4*billows(p+.53*beam);
    float lit=smoothstep(-.16,.26,height-shade+.10*solar);
    // Shadow from the next upstream bank, attenuated in thinner vapour.
@@ -133,20 +140,23 @@ void main(){
        float b=dot(bank,sun);
        float reach=-b+sqrt(b*b+frostRadius*frostRadius-dot(bank,bank));
        float shadow=ice(bank+sun*reach)*smoothstep(.0,.18,angle);
-       lit*=1.-.86*shadow;
+       sunlight=1.-.86*shadow;
+       lit*=sunlight;
      }
      crest=.32*crest+.68*smoothstep(.59,.8,.74*height+.26*belt);
    #endif
    vec3 baseColor=mix(deep,highCloud,crest);
    vec3 light=vec3(.075,.097,.18)+day*mix(vec3(1.39,1.51,1.68),vec3(1.65,1.38,1.14),gold.r)*(.15+.87*lit)+gold*dusk*(.08+.63*lit);
-   rgb=mix(sky,baseColor*light*(.72+.42*wisps),exp(-hi*5.8)*smoothstep(.0003,.0025,hi)*smoothstep(.025,.12,-h));
+   rgb=mix(sky,baseColor*light*(.70+.45*wisps+fine*(.135*tuft+.035*lace)),exp(-hi*5.8)*smoothstep(.0003,.0025,hi)*smoothstep(.025,.12,-h));
   }
   alpha=mix(alpha,1.,smoothstep(.025,.09,-h));
   }
   // Inside the weather layer, integrate extinction along the entire
   // sightline so banks slide past the sides and overhead as well.
   if(base<.018){
-   float weight=1.-smoothstep(.008,.018,base);
+   // Let a sunlit fringe veil a distant silhouette before entering the
+   // bank. Tie every sample to the moving wind field so a held view is still.
+   float weight=1.-smoothstep(.010,.018,base);
    float visibility=1.;
    vec3 scatterColor=vec3(0.);
    for(int i=0;i<18;i++){
@@ -156,12 +166,18 @@ void main(){
     if(z>.016 && h>0.)break;
     vec3 q=wind(eye+dir*t);
     float a=billows(q+z*vec3(16.,-28.,15.));
-    float density=smoothstep(-.09,.15,a-z*64.);
+    float wisp=noise(6.*q+vec3(2.,-3.,4.)*a)-.5;
+    float density=smoothstep(-.13,.15,a+.055*wisp-z*64.);
     if(density>.002){
      float lit=smoothstep(-.2,.35,a-billows(q+.35*beam)+solar*.16);
+     #ifdef NEPTUNE
+      // Nearby vapour shares the bank's shadow as it approaches the
+      // deck. Keep the ambient fill and overhead ice independently lit.
+      lit*=mix(1.,sunlight,smoothstep(.25,1.,t/deckDistance));
+     #endif
      vec3 tint=mix(deep,highCloud,smoothstep(.002,.012,z));
      vec3 value=tint*(vec3(.09,.11,.21)+day*(.31+lit)+gold*dusk*(.27+lit));
-     float absorb=density*.14;
+     float absorb=density*.215;
      scatterColor+=visibility*absorb*value;
      visibility*=1.-absorb;
     }
