@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
+import { riseRate, riseWindow } from '../astronomy/skyRise';
 import { halfPass, nextIoShadow, nextLunarPass, shadowRate } from '../astronomy/skyShadow';
 import type { ObserverLocation } from '../astronomy/types';
 import { useReducedMotion } from './useReducedMotion';
@@ -7,16 +8,17 @@ import { useReducedMotion } from './useReducedMotion';
 type Pass = {
   center: Date;
   half: number;
-  kind: 'shadow' | 'lunar';
+  kind: 'shadow' | 'lunar' | 'rise';
+  description?: string;
   site: ObserverLocation;
   restore: () => void;
   revision: number;
   playing: boolean;
 };
-export type ShadowCommand = 'shadow' | 'lunar' | 'restore';
+export type ShadowCommand = Pass['kind'] | 'restore';
 export type ShadowResult = { ok: boolean; message: string };
 
-export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter') => void) {
+export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter', rise?: boolean) => void) {
   const { mode, timeRef, observer, rate, dateRevision, engineReady, saveClock, setDate, setRate } =
     useAstronomy();
   const reduced = useReducedMotion();
@@ -48,6 +50,7 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
 
   useEffect(() => {
     if (!pass) return;
+    const speed = pass.kind === 'rise' ? riseRate : shadowRate;
     const end = +pass.center + pass.half;
     let frame: number;
     const tick = () => {
@@ -60,21 +63,21 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
         timeRef.current >= lunar.start &&
         timeRef.current <= lunar.end
       ) {
-        setPass({ ...pass, revision: dateRevision, playing: rate === shadowRate });
+        setPass({ ...pass, revision: dateRevision, playing: rate === speed });
         return;
       }
       // Changes to the site or clock take precedence over the replay.
       if (mode !== 'sky' || dateRevision !== pass.revision || observer !== pass.site) {
-        if (pass.playing && rate === shadowRate) setRate(0);
+        if (pass.playing && rate === speed) setRate(0);
         setSurface(false);
         setPass(null);
         return;
       }
       if (!pass.playing) {
-        if (rate === shadowRate) setPass({ ...pass, playing: true });
+        if (rate === speed) setPass({ ...pass, playing: true });
         return;
       }
-      if (rate !== shadowRate) {
+      if (rate !== speed) {
         setPass({ ...pass, playing: false });
         return;
       }
@@ -92,15 +95,42 @@ export function useSkyShadow(aim: (date: Date | null, target: 'moon' | 'jupiter'
 
   function command(action: ShadowCommand): ShadowResult {
     if (action === 'restore') {
-      if (!pass) return { ok: false, message: 'No shadow replay to leave.' };
+      if (!pass) return { ok: false, message: 'No Sky replay to leave.' };
       pass.restore();
       setPass(null);
-      aim(null, pass.kind === 'lunar' ? 'moon' : 'jupiter');
+      aim(null, pass.kind === 'shadow' ? 'jupiter' : 'moon');
       return { ok: true, message: 'Restored the previous Sky time and speed.' };
     }
     if (!engineReady) return { ok: false, message: 'Sky positions are loading.' };
     const now = new Date(timeRef.current);
     const replay = action === pass?.kind ? pass : null;
+    if (action === 'rise') {
+      const event = replay ?? riseWindow(now, observer);
+      if (!event) return { ok: false, message: 'No moonrise found here in the next 32 days.' };
+      const { center, half, description } = event;
+      setPass({
+        center,
+        half,
+        description,
+        kind: action,
+        site: observer,
+        restore: pass?.restore ?? saveClock(),
+        revision: dateRevision + 1,
+        playing: !reduced,
+      });
+      setDate(reduced ? center : new Date(+center - half));
+      setRate(reduced ? 0 : riseRate);
+      aim(center, 'moon', true);
+      return {
+        ok: true,
+        message:
+          (reduced
+            ? 'Paused 15 minutes after predicted moonrise. '
+            : 'Playing moonrise at 120× from ten minutes before it rises. ') +
+          description +
+          ' Offer “restore my sky” to return.',
+      };
+    }
     const lunar = action === 'lunar';
     const event = replay ?? (lunar ? nextLunarPass(now, observer) : null);
     if (lunar && !event)

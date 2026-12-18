@@ -116,3 +116,16 @@ it('reports the selected Venus crescent in arcseconds and percent without leavin
   expect(calls.lens).toHaveBeenCalledWith('telescope');
   expect(calls.launch).not.toHaveBeenCalled();
 });
+
+it('answers moonrise questions in place and starts the horizon replay only on request', () => {
+  const calls = actions();
+  const ocean = { latitude: 0, longitude: -150, elevation: 0 };
+  const now = new Date('2026-01-05T04:00:00Z');
+  expect(guideSky('When does the Moon rise?', now, ocean, null, calls)).toContain('2026-01-05 05:53 UTC');
+  expect(guideSky('Where is the next moonrise?', now, ocean, null, calls)).toContain('azimuth');
+  expect(guideSky("Don't show me moonrise", now, ocean, null, calls)).toBeUndefined();
+  expect(calls.shadow).not.toHaveBeenCalled();
+  calls.shadow.mockReturnValue({ok:true,message:'Playing'});
+  expect(guideSky('Can we watch the Moon rise from here?', now, ocean, null, calls)).toBe('Playing');
+  expect(calls.shadow).toHaveBeenCalledWith('rise');
+});

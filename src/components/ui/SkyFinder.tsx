@@ -228,6 +228,23 @@ export function SkyFinder({
             Dusk
           </button>
         )}
+        {shadow.kind !== 'rise' && (
+          <button
+            className="sky-finder__chip"
+            type="button"
+            aria-label="Watch moonrise"
+            onClick={() => {
+              const result = shadow.command('rise');
+              setNotice(result.ok ? '' : result.message);
+              if (result.ok) close();
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              <path d="M2 18h20M5 18a7 7 0 0 1 14 0M12 8V2m-3 3 3-3 3 3" />
+            </svg>
+            Moonrise
+          </button>
+        )}
         {onLab && (
           <button
             className="sky-finder__chip"

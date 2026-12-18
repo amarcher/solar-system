@@ -244,7 +244,7 @@ export function OverviewDock({
               <path d="M12 6v6l4 2" />
             </>,
           )}
-        {panel === 'clock' && <TimeControls precise={skyMode} />}
+        {panel === 'clock' && <TimeControls precise={skyMode} moonrise={sky?.finder.shadow.kind === 'rise'} />}
         {button(
           'mode',
           'Change view',

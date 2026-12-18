@@ -152,8 +152,9 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
           sunlight.current?.position.copy(frame.sunlight);
           // The local skyline masks the enlarged disk as it rises. Keep
           // drawing it until its upper edge clears the lowest ridge.
-          moonRef.current.visible = hor.altitude > (moonFrame ? -6 : 0);
-          if (moonRef.current.visible) nextAbove.add('moon');
+          moonRef.current.visible = hor.altitude > (moonFrame ? -6 : -frame.radius / DEG2RAD);
+          moonRef.current.userData.altitude = hor.altitude;
+          if (moonFrame ? moonRef.current.visible : hor.altitude > 0) nextAbove.add('moon');
         } catch { /* ignore */ }
       }
 
@@ -215,7 +216,11 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
       const resolved = telescope && selected === id && isDiscPlanet(id);
       const radius = (resolved && group.children[0]?.scale.x) || (telescope && group.userData.labelRadius) || magToSize(id);
       const distance = group.position.length();
-      const scale = Math.max(disc ? distance * group.userData.angularRadius / radius : 0, 1 / camera.zoom);
+      const actual = disc ? distance * group.userData.angularRadius / radius : 0;
+      // Keep the real limb at first contact. Ease in the wide-view size
+      // enhancement only after the disc clears the horizon.
+      const boost = id === 'moon' ? Math.min(1, Math.max(0, (group.userData.altitude - .3) / 3)) : 1;
+      const scale = actual + Math.max(0, 1 / camera.zoom - actual) * boost * boost * (3 - 2 * boost);
       group.scale.setScalar(scale);
       if (!showLabels) return;
       const pos = projected.current.copy(group.position).project(camera);

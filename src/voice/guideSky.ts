@@ -17,6 +17,7 @@ import { compassPoint, type SkyBody } from '../astronomy/skyFinder';
 import type { ObserverLocation } from '../astronomy/types';
 import type { ShadowCommand, ShadowResult } from '../hooks/useSkyShadow';
 import type { LensRequest } from '../features/pilot/optics';
+import { riseWindow } from '../astronomy/skyRise';
 import { skyRequest } from './guideRequests';
 
 interface Actions {
@@ -94,7 +95,11 @@ export function guideSky(
   const request = skyRequest(message);
   if (!request) return;
   if (!isReady()) return 'Sky positions are loading. Stay here and try again shortly.';
-  if (request.kind === 'shadow' || request.kind === 'lunar' || request.kind === 'restore')
+  if (request.kind === 'riseTime') {
+    const event = riseWindow(now, observer);
+    return event ? event.description + ' Stay here. Offer “watch moonrise”.' : 'No moonrise found here in the next 32 days.';
+  }
+  if (request.kind === 'rise' || request.kind === 'shadow' || request.kind === 'lunar' || request.kind === 'restore')
     return actions.shadow(request.kind).message;
   if (request.kind === 'lens') {
     actions.lens(request.lens);

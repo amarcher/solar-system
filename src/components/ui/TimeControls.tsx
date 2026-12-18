@@ -1,9 +1,11 @@
+import { riseRate } from '../../astronomy/skyRise';
 import { useCallback } from 'react';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import './TimeControls.css';
 
 interface TimeControlsProps {
   precise?: boolean;
+  moonrise?: boolean;
   children?: React.ReactNode;
   /** When set, shows a replay button for the mission */
   onReplayMission?: () => void;
@@ -13,6 +15,7 @@ interface TimeControlsProps {
 const SPEED_OPTIONS = [
   { label: 'Paused', rate: 0 },
   { label: '1x', rate: 1 },
+  { label: '2 min/s', rate: riseRate },
   { label: '10 min/s', rate: 600 },
   { label: '1 hr/s', rate: 3600 },
   { label: '1 day/s', rate: 86400 },
@@ -37,7 +40,7 @@ function formatTime(d: Date): string {
   });
 }
 
-export function TimeControls({ onReplayMission, missionActive, precise, children }: TimeControlsProps = {}) {
+export function TimeControls({ onReplayMission, missionActive, precise, moonrise, children }: TimeControlsProps = {}) {
   const { displayTime, rate, setDate, setRate } = useAstronomy();
 
   const handleNow = useCallback(() => {
@@ -124,7 +127,7 @@ export function TimeControls({ onReplayMission, missionActive, precise, children
       </div>
 
       <div className="time-controls__speed" role="radiogroup" aria-label="Time speed">
-        {SPEED_OPTIONS.map((opt) => (
+        {SPEED_OPTIONS.filter(opt => opt.rate !== riseRate || moonrise || rate === riseRate).map((opt) => (
           <button
             key={opt.rate}
             className={`time-controls__speed-btn${rate === opt.rate ? ' time-controls__speed-btn--active' : ''}`}

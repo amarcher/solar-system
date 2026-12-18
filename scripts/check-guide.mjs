@@ -198,7 +198,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
+  if (process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
     await p.clock.setFixedTime(new Date(process.env.SKY_PLANETS ? '2025-03-05T18:00:00Z' : process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
@@ -245,6 +245,20 @@ try {
         await check('Panoramic',/Sky lens/);
         await p.waitForFunction(()=>eye.zoom<1.1);
       }
+      assert.deepEqual(errors,[]);
+      await browser.close();
+      process.exit(0);
+    }
+    if(process.env.SKY_RISE){
+      await check('When does the Moon rise?',/upper edge should rise.*UTC.*azimuth/);
+      await button('Time controls').click();
+      assert.match(await p.locator('.time-controls__display').innerText(),/13:00 UTC/);
+      await button('Time controls').click();
+      await check('Watch the Moon rise',/Playing moonrise/);
+      await p.waitForTimeout(750);
+      await check('Restore my sky',/Restored the previous Sky time/);
+      await button('Time controls').click();
+      assert.match(await p.locator('.time-controls__display').innerText(),/13:00 UTC/);
       assert.deepEqual(errors,[]);
       await browser.close();
       process.exit(0);

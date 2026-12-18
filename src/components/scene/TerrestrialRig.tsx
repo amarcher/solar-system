@@ -20,7 +20,7 @@ const OPENING_BODIES = ['venus', 'jupiter', 'mars', 'saturn', 'moon', 'mercury']
 
 /** A request to turn the view toward a point in the sky. `key` changes per request. */
 export type SkyLookRequest =
-  | (SkyLook & { id?: string; shadow?: boolean; horizon?: boolean; immediate?: boolean; key: number })
+  | (SkyLook & { id?: string; shadow?: boolean; rise?: boolean; horizon?: boolean; immediate?: boolean; key: number })
   | { lens: LensRequest; key: number };
 
 const skyLenses = { wide: 1, natural: 2, telephoto: 10, telescope: 96 };
@@ -164,7 +164,11 @@ export function TerrestrialRig({
       );
     }
     const controls = controlsRef.current;
-    if (look.shadow && look.id === 'moon' && controls && 'fov' in controls.camera) {
+    if (look.rise && controls && 'fov' in controls.camera) {
+      const camera = controls.camera;
+      const tangent = Math.tan(camera.fov * Math.PI / 360);
+      controls.zoomTo(Math.max(1, Math.min(4, tangent / .14, camera.aspect * tangent / .125)), false);
+    } else if (look.shadow && look.id === 'moon' && controls && 'fov' in controls.camera) {
       const camera = controls.camera;
       const radius = discRadius('moon',new Date(timeRef.current),observer);
       controls.zoomTo(.76*Math.min(1,camera.aspect)*Math.tan(camera.fov*Math.PI/360)/radius,false);
