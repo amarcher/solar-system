@@ -16,6 +16,7 @@
     sans-serif;
   box-shadow: 0 12px 60px #0009;
 }
+.world-scenes:has(.world-scenes__shot:only-child),
 .world-scenes:not(:has(.world-scenes__gallery)) {
   width: min(360px, calc(100vw - 24px));
 }
@@ -269,6 +270,7 @@
   .world-scenes header .world-scenes__sky { padding: 0 2px; }
 }
 @media (max-height: 540px) and (min-width: 600px) {
+  .world-scenes:has(.world-scenes__shot:only-child),
   .world-scenes:has(.world-scenes__sky) {
     max-width: clamp(318px, 36vw, 360px);
   }

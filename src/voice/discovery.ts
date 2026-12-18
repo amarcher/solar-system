@@ -52,6 +52,10 @@ const cues: Record<Expedition, string> = {
 
 const galleryCues: Record<string, string> = {
   ...cues,
+  'mercury-flight': 'Skim crater rims and watch their shadows stretch across the ground.',
+  'venus-flight': 'Follow the ridges as they disappear into amber haze.',
+  'uranus-flight': 'Look for the pale turquoise glow along the cloud tops.',
+  'neptune-flight': 'Look up for a second layer of clouds above the blue deck.',
   survey: 'Follow a coastline traced from Cassini radar. The flight path and lighting are imagined.',
   phases: 'Move between orbit and the ground to see how much of the Moon’s sunlit half faces Earth.',
   perseverance: 'Find Perseverance’s wheel tracks near Singing Canyon.',

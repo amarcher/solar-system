@@ -60,13 +60,13 @@ export function PlanetMesh({ melas, stormGuide, skyFrame, lighting, rotationRef,
   const sizing = useContext(GlobeSizing);
   const mark = useRef<Mesh>(null);
   const hold = useContext(WorldHold);
-  const indicate = sizing ? (e: ThreeEvent<PointerEvent>) => {
+  const indicate = sizing || (showMoons && hold) ? (e: ThreeEvent<PointerEvent>) => {
     if (e.intersections[0]?.object !== e.object) return;
     if (e.type === 'pointermove' && e.buttons) return;
     const canvas = e.nativeEvent.target;
     if (canvas instanceof Element && canvas.closest('.app--cinema')) return;
     if (e.type === 'pointerdown') hold?.(planet.id, e.nativeEvent);
-    sizing.indicate(planet.id, e.pointerType === 'touch' ? 700 : 900);
+    sizing?.indicate(planet.id, e.pointerType === 'touch' ? 700 : 900);
   } : undefined;
   const leave = () => sizing?.leave(planet.id);
   const sitePicker = useContext(EarthSiteContext);
@@ -356,7 +356,7 @@ export function PlanetMesh({ melas, stormGuide, skyFrame, lighting, rotationRef,
               className={`scene-label scene-label--${leader ? 'leader' : side ?? 'below'}`}
               style={leaderStyle(leader)}
               aria-label={`Explore ${planet.name}`}
-              onPointerDown={e => sizing && hold?.(planet.id, e.nativeEvent)}
+              onPointerDown={e => (sizing || showMoons) && hold?.(planet.id, e.nativeEvent)}
               onPointerEnter={() => sizing?.indicate(planet.id, 900)}
               onPointerLeave={leave}
               onFocus={() => sizing?.indicate(planet.id, 1400)}

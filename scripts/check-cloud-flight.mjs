@@ -1,30 +1,46 @@
 // Real GPU frames at fixed simulation intervals. Read the planet-local eye
 // from the weather shader or the rotating terrain group (ROCK_FLIGHT=1).
-const rock = !!process.env.ROCK_FLIGHT;
+const smoke = process.argv.includes('--smoke');
+const rocky = ['Mercury', 'Venus', 'Mars'];
+const giants = ['Saturn', 'Uranus', 'Neptune', 'Jupiter'];
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 const baseURL = process.env.BASE_URL || 'http://localhost:4318';
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+  args: process.env.SOFTWARE_RENDERING
+    ? ['--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader', '--disable-gpu-compositing']
+    : process.platform === 'darwin'
+      ? ['--use-angle=metal']
+      : ['--enable-unsafe-swiftshader'],
 });
 try {
-  const worlds = rock ? ['Mercury', 'Venus', 'Mars'] : ['Saturn', 'Uranus', 'Neptune', 'Jupiter'];
+  const worlds = smoke ? [...rocky, ...giants] : process.env.ROCK_FLIGHT ? rocky : giants;
   if (process.env.WORLD) assert.ok(worlds.includes(process.env.WORLD), 'Unknown flight target');
   for (const world of worlds) {
+    const rock = rocky.includes(world);
     const id = world.toLowerCase();
     if (process.env.WORLD && process.env.WORLD !== world) continue;
     const touch = !!process.env.TOUCH;
     const page = await browser.newPage({
       baseURL,
-      viewport: touch ? { width: 390, height: 844 } : { width: 800, height: 500 },
+      viewport:
+        smoke && !touch
+          ? { width: 600, height: 480 }
+          : touch
+            ? { width: 390, height: 844 }
+            : { width: 800, height: 500 },
       isMobile: touch,
       hasTouch: touch,
-      reducedMotion: touch ? 'reduce' : 'no-preference',
+      reducedMotion: smoke || touch ? 'reduce' : 'no-preference',
     });
     const errors = [];
-    page.setDefaultTimeout(20000);
+    const assets = new Set();
+    page.on('response', (res) => {
+      if (res.ok()) assets.add(new URL(res.url()).pathname);
+    });
+    page.setDefaultTimeout(smoke ? 45000 : 20000);
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
       if (m.type() === 'error' && /shader|THREE|react/i.test(m.text())) errors.push(m.text().slice(0, 360));
@@ -36,7 +52,7 @@ try {
       await page.route('**/probe.js', (r) =>
         r.fulfill({ path: 'node_modules/three/build/three.core.js', contentType: 'application/javascript' }),
       );
-    await page.addInitScript((id) => {
+    await page.addInitScript(({ id, smoke }) => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, options) {
         return getContext.call(
@@ -51,6 +67,13 @@ try {
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
         s.onBeforeRender = (_, scene, camera) => {
+          if (smoke && camera.isPerspectiveCamera && !window.deck) {
+            scene.traverseVisible((obj) => {
+              if (obj.userData.destination?.id !== id) return;
+              const p = obj.getWorldPosition(obj.position.clone()).project(camera);
+              window.center = [((p.x + 1) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2];
+            });
+          }
           const tiles = scene.getObjectByName('surface-tiles-' + id);
           if (tiles) {
             window.deck = tiles;
@@ -140,7 +163,7 @@ try {
             : null,
         };
       };
-    }, id);
+    }, { id, smoke });
     const button = (name) => page.getByRole('button', { name, exact: true });
     const press = async (name) => (touch ? button(name).tap() : button(name).click());
     const run = (n, save = false) => page.evaluate(([n, save]) => window.run(n, save), [n, save]);
@@ -150,8 +173,24 @@ try {
     };
     try {
       await page.goto('/planets/' + id, { waitUntil: 'networkidle' });
-      await press('Explore scenes at ' + world);
+      if (smoke) {
+        await page.waitForFunction(() => window.center);
+        const [x, y] = await page.evaluate(() => window.center);
+        const finger = touch ? await page.context().newCDPSession(page) : null;
+        if (finger)
+          await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        else {
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+        }
+        const peek = page.locator('.world-peek img').first();
+        await peek.waitFor();
+        await peek.evaluate((img) => img.decode());
+        if (finger) await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        else await page.mouse.up();
+      } else await press('Explore scenes at ' + world);
       const dialog = page.getByRole('dialog', { name: world + ' scenes' });
+      await dialog.waitFor();
       await page.waitForTimeout(320);
       assert.ok(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
@@ -169,6 +208,38 @@ try {
           url.searchParams.get('scene') === 'orbit' &&
           url.searchParams.get(rock ? 'terrain' : 'clouds') === '1',
       );
+      // Keep the pull-request check short enough for software WebGL.
+      // The full GPU run below measures motion, clearance and return drift.
+      if (smoke) {
+        await page.waitForFunction(
+          () => window.deck?.visible && (!window.eye || window.deck.children.length),
+        );
+        if (rock) {
+          assert.ok(assets.has('/terrain/' + id + '.bin'), 'missing elevation data');
+          if (id === 'mars') assert.ok(assets.has('/terrain/melas.bin'), 'missing canyon data');
+        }
+        await run(3);
+        await dock('Fly');
+        const { samples } = await run(10);
+        const start = samples[0].normal;
+        assert.ok(
+          Math.hypot(...samples.at(-1).normal.map((x, i) => x - start[i])) > 1e-6,
+          'no flight motion',
+        );
+        const range = await page.evaluate(() => {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(document.querySelector('[data-solar-canvas] canvas'), 0, 0, 80, 60);
+          const green = ctx.getImageData(0, 38, 80, 20).data.filter((_, i) => i % 4 === 1);
+          return Math.max(...green) - Math.min(...green);
+        });
+        assert.ok(range > 5, 'blank foreground');
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => !deck.visible && window.pin?.visible);
+        assert.deepEqual(errors, []);
+        console.log(world, 'hold, flight and return passed, foreground range', range);
+        continue;
+      }
       if (rock) {
         await page.evaluate(async () => {
           const { Raycaster } = await import('/probe.js');

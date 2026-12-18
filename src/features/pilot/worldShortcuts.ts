@@ -1,7 +1,18 @@
 import type { Expedition } from './expedition';
 
-export type Shortcut = 'earth-night' | 'earth-day' | Expedition | 'survey' | 'phases' | 'curiosity' | 'perseverance' | 'terra';
+export const flightTitles = {
+  'mercury-flight': 'Fly over Mercury',
+  'venus-flight': 'Fly over Venus',
+  'uranus-flight': 'Fly through Uranus’s clouds',
+  'neptune-flight': 'Fly through Neptune’s clouds',
+};
+
+export type Shortcut = keyof typeof flightTitles | 'earth-night' | 'earth-day' | Expedition | 'survey' | 'phases' | 'curiosity' | 'perseverance' | 'terra';
 export const nearby: Record<string, Shortcut[]> = {
+  mercury: ['mercury-flight'],
+  venus: ['venus-flight'],
+  uranus: ['uranus-flight'],
+  neptune: ['neptune-flight'],
   mars: ['curiosity','perseverance'],
   titan: ['kraken', 'titan', 'survey'],
   saturn: ['kraken', 'titan', 'survey'],
@@ -15,6 +26,7 @@ export const nearby: Record<string, Shortcut[]> = {
 };
 
 export const titles: Record<Shortcut, string> = {
+  ...flightTitles,
   'earth-night': 'Night',
   'earth-day': 'Day',
   'io-plains': 'Volcanic plains',

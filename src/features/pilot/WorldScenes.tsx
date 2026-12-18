@@ -10,7 +10,7 @@ import type { RefObject } from 'react';
 import type { Expedition } from './expedition';
 import './WorldScenes.css';
 
-import { nearby, titles, type Shortcut } from './worldShortcuts';
+import { flightTitles, nearby, titles, type Shortcut } from './worldShortcuts';
 export function WorldScenes({
   world,
   dialog, choice,
@@ -57,6 +57,7 @@ export function WorldScenes({
 }) {
   const preview = useScenePreview(dialog, choice);
   const choices = nearby[world.id] ?? [];
+  const flightInGallery = choices.some(id => id in flightTitles);
   const hasChoices = choices.length > 0 || !!compare || !!returnToObserver;
   function choose(action: () => void) {
     dialog.current?.close();
@@ -64,6 +65,10 @@ export function WorldScenes({
   }
   function launch(id: Shortcut) {
     switch (id) {
+      case 'mercury-flight':
+      case 'venus-flight': return choose(terrain);
+      case 'uranus-flight':
+      case 'neptune-flight': return choose(clouds);
       case 'earth-night': return choose(() => earthView('night'));
       case 'earth-day': return choose(() => earthView('day'));
       case 'survey': return choose(survey);
@@ -133,7 +138,7 @@ export function WorldScenes({
                 <path d="M12 11v6m0-11v2" />
               </svg>
             </button>
-            {rockyWorld(world.id) && (
+            {!flightInGallery && rockyWorld(world.id) && (
               <button type="button" className="world-scenes__sky" onClick={() => choose(terrain)}
                 aria-label={world.id === 'mars' ? 'Fly through Valles Marineris on Mars' : 'Fly over ' + world.name}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -142,7 +147,7 @@ export function WorldScenes({
                 {world.id === 'mars' ? 'Valles Marineris' : 'Terrain'}
               </button>
             )}
-            {cloudWorld(world.id) && (
+            {!flightInGallery && cloudWorld(world.id) && (
               <button type="button" className="world-scenes__sky" onClick={() => choose(clouds)}
                 aria-label={'Fly through ' + world.name + '’s clouds'}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
