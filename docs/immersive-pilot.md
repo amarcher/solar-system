@@ -35,6 +35,8 @@ Ask “Show me one lap of stretching” to count a Ganymede orbit. Watch the gol
 
 The screen pilot stays on screen. Open `/ar` in the headset browser to choose room AR or immersive VR when supported. The installed app starts at `/ar?launch=app` and requests room AR before the scene downloads. A shared scene such as `/ar?scene=europa-eclipse` keeps the mode choice. The room view shows the shadow on a miniature Europa. VR puts the viewer at the observer’s spot on the ice. Press play to move a shared eclipse.
 
+For launch diagnostics, open Solar System on a USB-connected Quest with browser debugging available and run `node scripts/read-quest-log.mjs` from the project root. The command reads the latest installed-app launch from the headset, then closes its temporary ADB forward. Treat the output as private. The app keeps the current and three previous launches locally. Open `/ar?log` in the same browser profile to see that history. “Session handed to the scene” confirms WebXR startup. Look for “solar system placed in the room” separately when testing with the headset on.
+
 **Sharing a scene with a headset**
 
 In the screen view, use More → Copy view link. For Titan, Kraken Mare, Europa’s eclipse and Jupiter’s resonance and tide scenes, the copied URL carries the snapshot in its path. The installed app receives only that path. The browser resolves it to the usual query without adding a history step. Use the copy action again to send the view onward. Legacy query links still open on the web.
