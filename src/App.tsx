@@ -1,3 +1,4 @@
+import {FlybyDialog} from './features/clipper/FlybyDialog';
 import { useJovianMeeting } from './hooks/useJovianMeeting';
 import { rockyWorld } from './features/pilot/rockyWorld';
 import { cloudWorld } from './features/pilot/cloudWorld';
@@ -1045,6 +1046,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
         notice={voice.micError?'Stella could not connect.':undefined}/>}
       {news.atlas ? <AtlasDialog atlas={news.atlas} browse={news.browsePhoto} back={news.back} hangUp={voice.status==='off'?undefined:voice.toggle} /> :
+        news.reader?.flyby ? <FlybyDialog view={news.reader.flyby} back={news.back}
+          talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.voyager ? <VoyagerDialog view={news.reader.voyager} back={news.back}
           talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.bennu ? <BennuDialog view={news.reader.bennu} back={news.back}
@@ -1090,6 +1093,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         stormGuide={storm}
         orbitGuide={orbitGuide}
         key="universe"
+        flyby={news.reader?.flyby}
         voyager={news.reader?.voyager}
         bennu={news.reader?.bennu}
         atlas={news.atlas}

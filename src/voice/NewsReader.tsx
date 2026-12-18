@@ -211,6 +211,8 @@ export function NewsReader({
                   </button>
                   </div>
                 )}
+                {news.clipper && <button type="button" className="news-reader__flyby" onClick={news.openFlyby}
+                  aria-label="Replay Europa Clipper’s Earth flyby">↗ Earth flyby</button>}
                 {news.clipper && (
                   <button
                     type="button"

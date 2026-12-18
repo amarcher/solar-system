@@ -69,6 +69,7 @@
   border-radius: 30px;
 }
 .news-reader button.news-reader__map,
+.news-reader button.news-reader__flyby,
 .news-reader button.news-reader__visit {
   font-size: 14px;
   padding: 0 14px;

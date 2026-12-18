@@ -639,6 +639,25 @@ try {
   }
   const wait = (msg) => p.waitForFunction((s) => window.updates?.some((v) => v.includes(s)), msg);
   const say = (msg) => p.evaluate((message) => window.session.onMessage({ source: 'user', message }), msg);
+  if (process.env.CLIPPER_FLYBY) {
+    await p.goto('/');
+    await p.getByRole('button', {name:'Talk to Stella', exact:true}).first().click();
+    await p.waitForFunction(() => window.session);
+    await say('Show me Europa Clipper’s Earth flyby');
+    await p.locator('.flyby').waitFor();
+    await say('closest approach');
+    await wait('20:14:12 UTC');
+    await say('ride with Clipper');
+    await p.getByRole('button', { name:'Show whole path' }).waitFor();
+    await say('How did it speed up?');
+    await wait('Earth is moving around the Sun');
+    await say('Back to the story');
+    await p.locator('.news-reader h2 a').waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Clipper flyby, closest approach, spacecraft view, speed explanation and return passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.WORLD_PEEK) {
     await p.goto('/');
     await p.getByRole('button', {name:'Talk to Stella', exact:true}).first().click();

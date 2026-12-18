@@ -1,3 +1,4 @@
+import {Flyby,flybyRequest} from '../features/clipper/model';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanView } from './romanViews';
 import { fornaxRequest, fornaxSpots } from '../features/atlas/fornax';
@@ -48,6 +49,7 @@ type Reader = {
   terra?: TerraPose;
   terraFailed?: boolean;
   panorama?: Panorama;
+  flyby?: Flyby;
   voyager?: Signal;
   bennu?: Bennu;
 };
@@ -66,6 +68,8 @@ function reportFromUrl(): Reader | null {
     return { items: [singingReport], index: 0, panorama: new Panorama('perseverance') };
   if (query.get('observation') === 'curiosity' && !query.has('atlas'))
     return { items: [marsReport], index: 0, panorama: new Panorama() };
+  if (query.get('observation') === 'clipper-flyby' && !query.has('atlas'))
+    return {items: [{ ...clipperReport, archived: 'clipper-earth' }],index:0,flyby:new Flyby(matchMedia('(prefers-reduced-motion: reduce)').matches)};
   if (query.get('observation') === 'voyager' && !query.has('atlas'))
     return { items: [voyagerReport], index: 0, voyager: new Signal() };
   if (query.get('observation') === 'bennu' && !query.has('atlas'))
@@ -90,18 +94,18 @@ function atlasFromUrl() {
 export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined) {
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
-    if (reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
+    if (reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
       return;
     const url = new URL(location.href);
     if (
-      ['terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+      ['clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
       url.searchParams.delete('observation');
       history.replaceState(history.state, '', url);
     }
-  }, [reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama]);
+  }, [reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama]);
   // A detour keeps one verified feed in memory, never in the URL or storage.
   const detail = useRef<{ origin: string; destination: string } | null>(null);
   // Only the immediate destination should redirect the detail close button.
@@ -332,9 +336,16 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     return model.brief();
   }
   const clipper = visible?.link === clipperReport.link;
+  function openFlyby() {
+    pending.current=null;
+    const flyby=new Flyby(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    setAtlas(null);
+    setReader(clipper && reader ? {...reader, split:undefined,flyby} : {items: [{ ...clipperReport, archived: 'clipper-earth' }],index:0,flyby});
+    return flyby.brief();
+  }
   function compare(split: number) {
     pending.current = null;
-    setReader(clipper && reader ? { ...reader, split } : { items: [clipperReport], index: 0, split });
+    setReader(clipper && reader ? { ...reader, flyby:undefined, split } : { items: [clipperReport], index: 0, split });
   }
   const framing = useSyncExternalStore(
     reader?.panorama?.subscribe ?? noopSubscribe,
@@ -342,7 +353,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   );
   const brief = !atlas && reader?.headlines && reader.items
     ? publicationBrief(reader.period) + headlineBrief(reader.items, reader.index)
-    : !atlas && reader?.clip ? clipBrief(reader.clip) :
+    : !atlas && reader?.flyby ? reader.flyby.brief(false) : !atlas && reader?.clip ? clipBrief(reader.clip) :
     !atlas && reader?.terra
       ? reader.terraFailed
         ? 'Terra images failed to load. Offer the NASA source or back to the story. ' + terraReport.link
@@ -370,13 +381,14 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                         : '') +
                       (isVoyager ? ' Offer “send a signal to Voyager” to illustrate the round trip.' : '') +
                       (isBennu ? ' Offer “show me Bennu” to open the asteroid’s 3D laser model.' : '') +
-                      (clipper ? ' Offer “show me the image” to compare two infrared views of Earth.' : '') +
+                      (clipper ? ' Offer “show me the flyby” to replay the JPL prediction or “show me the image” to compare two infrared views of Earth.' : '') +
                       (release
                         ? ' This report has a verified photo in the atlas. Offer “show me the image”.'
                         : '') +
                       (field ? ' A sky map is available for ' + field.name + '. Offer “show me that”.' : '');
   function back() {
-    if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
+    if (!atlas && reader?.flyby) setReader({...reader,flyby:undefined});
+    else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
     else if (!atlas && reader?.terra) setReader({ ...reader, terra: undefined, terraFailed: undefined });
     else if (!atlas && reader?.panorama) setReader({ ...reader, panorama: undefined });
     else if (!atlas && voyager && reader) setReader({ ...reader, voyager: undefined });
@@ -402,6 +414,15 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     detail.current = destination && destination !== path ? { origin, destination } : null;
   }
   function follow(message: string) {
+    if (!atlas && reader?.flyby && visible) {
+      if (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim())) {
+        back();
+        return newsBrief([visible]);
+      }
+      const answer=reader.flyby.command(message);
+      if(answer)return answer;
+    }
+    if (!atlas && flybyRequest(message,!!clipper)) return openFlyby();
     if (requestsRomanViews(message)) {
       let report = visible;
       if (!debut) {
@@ -664,6 +685,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     compareTerra,
     isCuriosity,
     openCuriosity, openPerseverance,
+    openFlyby,
     openVoyager,
     isVoyager,
     isBennu,

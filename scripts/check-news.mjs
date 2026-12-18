@@ -157,12 +157,14 @@ try {
         assert.equal(await anchor.getAttribute('href'), item.link);
       }
       if (item.link.includes('nasas-mars-rovers-close-out-year')) {
-        await press('Open Curiosity panorama');
-        await reader.locator('.curiosity__image img').first().evaluate(img=>img.decode());
-        await press('Back to story');
-        assert.equal(await anchor.getAttribute('href'), item.link);
+        for (const rover of ['Curiosity', 'Perseverance']) {
+          await press('Open ' + rover + ' panorama');
+          await reader.locator('.curiosity__image img').first().evaluate(img=>img.decode());
+          await press('Back to story');
+          assert.equal(await anchor.getAttribute('href'), item.link);
+        }
       }
-      const photo = reader.locator('.news-reader__photo:not([aria-label="Open Curiosity panorama"])');
+      const photo = reader.locator('.news-reader__photo:not(.news-reader__rovers *)');
       if (await photo.count()) {
         await photo.locator('img').evaluate((img) => img.decode());
         if (process.env.SHOTS)

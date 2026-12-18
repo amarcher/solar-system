@@ -1,3 +1,4 @@
+import {FlybyLayer} from '../../features/clipper/FlybyLayer';
 import { MeetingPair } from './labelLayout';
 import { JovianMeeting } from './JovianMeeting';
 import { EarthSiteContext, type EarthPicker } from './earthSiteContext';
@@ -83,6 +84,7 @@ interface SolarSystemSceneProps {
   meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
+  flyby?:import("../../features/clipper/model").Flyby;
   voyager?:import("../../features/voyager/model").Signal;
   bennu?: import('../../features/bennu/model').Bennu;
   atlas?: import('../../features/atlas/targets').Atlas | null;
@@ -154,7 +156,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ meeting, stormGuide, orbitGuide, voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -352,6 +354,7 @@ function SceneCanvas({ meeting, stormGuide, orbitGuide, voyager,bennu, atlas, on
           </EffectComposer>
         )}
         {lineup && <TideLineup clock={lineup} heat={visit?.settings.pilot?.portraitHeat} cinema={!!visit?.settings.pilot?.cinema}/> }
+        {flyby&&!atlas&&<FlybyLayer view={flyby}/>}
         {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
         {bennu && !atlas && <BennuLayer view={bennu}/>}
         {atlas && <AtlasLayer atlas={atlas}/>}
