@@ -80,6 +80,9 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: [{ find: /^\.\/addLibsamplerateModule\.js$/, replacement: resolve('src/voice/localResampler.ts') }],
   },
+  // Prebundling resolves the SDK's relative imports before the alias runs.
+  // Use the same local input and output converter in dev and production.
+  optimizeDeps: { exclude: ['@elevenlabs/client'] },
   plugins: [react(), arPage(), xrProfiles(), newsApi(), ...(mode === 'headset' ? [basicSsl()] : [])],
   // The early XR launcher loads ArApp dynamically. Keep the main entry's
   // root mount and analytics out of the resulting shared dependencies.
