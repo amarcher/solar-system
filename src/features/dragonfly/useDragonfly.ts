@@ -1,3 +1,4 @@
+import { returnToReport } from '../../voice/newsWorlds';
 import type { CoastMemory } from './Coast';
 import { useEffect, useRef, useState } from 'react';
 import { mapPlate, parentMap, mapBrief, mapCommand, type MapView } from './mission';
@@ -12,7 +13,10 @@ function initial(): MapView | undefined {
   if (url.searchParams.get('observation') === 'aerial' && !url.searchParams.has('atlas')) return 'aerial';
   if (url.searchParams.get('observation') === 'coast' && !url.searchParams.has('atlas')) return 'coast';
   if (url.searchParams.get('observation') === 'cassini' && !url.searchParams.has('atlas')) return 'polar';
-  if (url.searchParams.get('observation') === 'dragonfly' && !url.searchParams.has('atlas')) return 'titan';
+  if (url.searchParams.get('observation') === 'dragonfly' && !url.searchParams.has('atlas')) {
+    const saved = history.state?.dragonflyCrop;
+    return saved === 'selk' || saved === 'region' ? saved : 'titan';
+  }
 }
 export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: MapView) => void) {
   const handle = useRef<CoastMemory>(null);
@@ -48,11 +52,18 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     report(undefined);
     choose(undefined);
   }
+  function leaveStoryMap() {
+    if (history.state?.dragonflyStory && new URL(location.href).searchParams.get('observation') === 'dragonfly') {
+      history.back();
+      return true;
+    }
+    return false;
+  }
   function back() {
     const parent = view && parentMap(view);
     if (view === 'coast') remember(undefined);
     if (parent) choose(parent);
-    else close();
+    else if (!leaveStoryMap()) close();
   }
   function flyover() {
     const pose = handle.current?.pose;
@@ -61,10 +72,15 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     if (view) visitSea(view === 'survey' ? 'aerial' : view);
   }
   function land() {
-    close();
+    if (history.state?.dragonflyStory && new URL(location.href).searchParams.get('observation') === 'dragonfly') {
+      history.replaceState({...history.state, dragonflyCrop:view}, '');
+      choose(undefined);
+      report(undefined);
+    } else close();
     if (view) descend(view);
   }
   function follow(message: string) {
+    if (view && returnToReport(message) && leaveStoryMap()) return 'Returning to the archived Dragonfly report.';
     const next = mapCommand(message, view);
     if (!next) return;
     if ((view === 'coast' || view === 'aerial' || view === 'survey') && ((next === view && /(?:zoom in|get closer)[.!?]?$/i.test(message.trim())) || (next === 'back' && /zoom out[.!?]?$/i.test(message.trim())))) {
@@ -86,6 +102,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
         back();
         return describe(parent);
       }
+      if (leaveStoryMap()) return 'Returning to the archived Dragonfly report.';
       close();
       return 'Closed the map.';
     }

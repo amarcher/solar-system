@@ -46,7 +46,7 @@ try {
     await press('NASA archive');
     const seen = new Set();
     const headline = reader.getByRole('link');
-    for (let i=0; i<11; i++) {
+    for (let i=0; i<12; i++) {
       await reader.getByText('NASA archive', {exact:true}).waitFor();
       const link = await headline.getAttribute('href');
       const published = await reader.locator('time').getAttribute('datetime');
@@ -108,6 +108,20 @@ try {
         await press('Play Roman coronagraph sequence');
         await p.waitForFunction(()=>document.querySelector('.roman-clip video')?.readyState>=2);
         await press('Back to story');
+      } else if (link.includes('/blogs/dragonfly/')) {
+        await reader.locator('.news-reader__model img').evaluate(img=>img.decode());
+        await shot('dragonfly');
+        await press('Open Dragonfly landing map');
+        await press('Zoom to Ahmakiq Undae');
+        await shot('region');
+        await press('Land in the illustrated dunes');
+        await p.waitForURL(/scene=titan/);
+        await p.waitForTimeout(2200);
+        await shot('dunes');
+        await p.goBack();
+        await p.getByRole('button',{name:'Land in the illustrated dunes'}).waitFor();
+        await press('Show Titan');
+        await press('Close map');
       } else if (link.includes('mars-rovers')) {
         await press('Open Curiosity panorama');
         await reader.locator('.curiosity__image img').first().evaluate(img=>img.decode());

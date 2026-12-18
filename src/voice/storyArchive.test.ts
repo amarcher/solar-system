@@ -7,11 +7,11 @@ const now = Date.parse('2026-12-17T18:00Z');
 
 it('keeps the release date separate from observation time and the fresh feed', () => {
   const stories = storyArchive('Mars', now);
-  expect(new Set(stories.map(item => item.link)).size).toBe(11);
+  expect(new Set(stories.map(item => item.link)).size).toBe(12);
   expect(stories[0].published).toBe('2026-12-08');
   expect(stories[0].excerpt).toContain('2025');
   expect(newsBrief(stories)).toContain('Never present it as current news');
-  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home']);
+  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name']);
   expect(storyArchive(undefined, Date.parse('2025-01-01'))).toEqual([]);
 });
 
@@ -53,6 +53,25 @@ it('keeps the headset in the archive through an image visit and fetches again fo
     expect(load).toHaveBeenCalledTimes(1);
     expect(await guide.begin('Space news', true)).toContain('feed is unavailable');
     expect(load).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it('offers the dated Dragonfly report separately and returns from its map', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    for (const topic of ['Titan','Dragonfly']) {
+      const photo = vi.fn(() => true);
+      const guide = headsetNews(() => false, async () => [storyArchive('Mars', now)[0]], photo);
+      expect(await guide.open(topic)).toContain('September 2, 2026');
+      expect(photo).not.toHaveBeenCalled();
+      const story = await guide.begin('Open the NASA archive', false);
+      expect(story).toContain('Ahmakiq Undae');
+      await guide.begin('Show me the landing map', false);
+      expect(photo).toHaveBeenLastCalledWith('landingMap');
+      expect(await guide.begin('Back to the story', false)).toBe(story);
+    }
   } finally {
     vi.restoreAllMocks();
   }

@@ -525,6 +525,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (next === 'terrain') url.searchParams.set('terrain','1');
     else url.searchParams.delete('terrain');
     const scene = next === 'clouds' || next === 'terrain' ? 'orbit' : next;
+    const fromLandingMap = next === 'titan' && history.state?.dragonflyStory && url.searchParams.get('observation') === 'dragonfly';
+    if (fromLandingMap) url.searchParams.delete('observation');
     url.searchParams.set('scene',scene);
     if (next === 'io-heat' && site) url.searchParams.set('jiram', site.code);
     else url.searchParams.delete('jiram');
@@ -532,7 +534,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('pull');
     if (stop) url.searchParams.set('alignment', stop);
     else url.searchParams.delete('alignment');
-    history.pushState({...history.state,fromExplorer:true},'',url);
+    history.pushState({...history.state,fromExplorer:true,dragonflyStory:!!fromLandingMap},'',url);
     setFactsFor(null);setToolbarOpen(false);setFlight(null);setExpedition(scene);
   }, [canExplore]);
   const openIoSite = (message: string) => {
@@ -566,7 +568,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (destination.level === 'planet') handlePlanetClick(destination.planetId);
     else handleSceneMoonClick(destination.planetId, destination.moonId);
     return path;
-  } : undefined);
+  } : undefined, canExplore ? () => dragonfly.choose('titan') : undefined);
   const { backToReport } = news;
   const handleClose = useCallback(() => {
     if (backToReport() || returnToSky()) return;
@@ -696,6 +698,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     onNews: news.open,
     onNewsTurn: dragonfly.view ? dragonfly.follow : news.reader || news.atlas ? news.follow :
       canExplore ? message => {
+        if (flight && !flight.pilot.returnToMap && history.state?.dragonflyStory && history.state?.fromExplorer && backToTitanMap(message)) {
+          history.back();
+          return 'Returning to the NASA landing map.';
+        }
         if (flight?.pilot.returnToMap && backToTitanMap(message)) {
           flight.pilot.returnToMap();
           return 'Returning to the previous Titan image. Wait for confirmation.';

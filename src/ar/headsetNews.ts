@@ -12,7 +12,7 @@ import { releasePhotoRequest, reportImage } from '../features/atlas/targets';
 import { voyagerReport } from '../data/voyager';
 import { voyagerRequest } from '../features/voyager/model';
 import { changePeriod, newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
-import { storyArchive, wantsStoryArchive } from '../voice/storyArchive';
+import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
 import { newsBrief, recentNews, type NewsItem } from '../voice/news';
 import { newsFollowUp, newsWorlds, returnToReport } from '../voice/newsWorlds';
 
@@ -33,7 +33,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
   function describe() {
     if (headlines && items.length) return publicationBrief(period) + headlineBrief(items,index);
     const story = items[index];
-    if (!story) return newsBrief([]);
+    if (!story) return newsBrief([]) + archiveHint(archiveTopic);
     const names = newsWorlds(story.title).map((world) => world.name);
     return [
       'Spoken report ' +
@@ -42,6 +42,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items.length +
         '. The model has not moved. No news panel or telescope photo is visible.',
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
+      story.archived === 'dragonfly' && photo ? landingOffer : '',
       story.link === marsReport.link && photo ? 'Offer “show me the panorama” to see Mishe Mokwa with Curiosity or “show me Singing Canyon” for Perseverance.' : '',
       story.link === bennuReport.link ? 'Offer “show me Bennu” to inspect the asteroid or “show me the sample site” to see Nightingale.' : '',
       story.link === voyagerReport.link
@@ -71,7 +72,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       headlines = list && items.length > 1;
       index = 0;
       choosing = false;
-      return reports.length && !items.length ? publicationBrief(period) + noReport(newsFilter(topic, period)) : describe();
+      return reports.length && !items.length ? publicationBrief(period) + noReport(newsFilter(topic, period)) + archiveHint(topic) : describe();
     }));
   }
 
@@ -126,14 +127,15 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       else if (!changePeriod(message) && !newsTopic(message, focusId) && !wantsStoryArchive(message)) return;
     }
     headlines = false;
-    if (wantsStoryArchive(message)) {
+    if (wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
       photo?.();
       snapshot = undefined;
       period = undefined;
       saved = undefined;
       choosing = false;
       index = 0;
-      items = storyArchive(archiveTopic);
+      items = storyArchive(dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      if (dragonflyStoryRequest(message) && items[0]?.archived !== 'dragonfly') items = [];
       answer = Promise.resolve(items.length ? describe() : 'No archived stories available for this date.');
       return answer;
     }
@@ -164,7 +166,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items = selectReports(snapshot.all, subject, dates);
         index = clear ? Math.max(0, items.indexOf(current)) : 0;
         choosing = false;
-        answer = Promise.resolve(items.length ? describe() : publicationBrief(period) + noReport(newsFilter(subject, period)));
+        answer = Promise.resolve(items.length ? describe() : publicationBrief(period) + noReport(newsFilter(subject, period)) + archiveHint(subject));
         return answer;
       }
     }
@@ -172,6 +174,13 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     if (!story) {
       if (!keep && !saved) snapshot = undefined;
       return;
+    }
+    if (photo && story.archived === 'dragonfly' && landingMapRequest(message)) {
+      if (!photo('landingMap')) return Promise.resolve('The landing map is unavailable. Stay with the story.');
+      saved = items;
+      items = [];
+      answer = Promise.resolve('Opening the NASA landing map. Wait for confirmation. Offer “back to the story”.');
+      return answer;
     }
     const singing=asksPerseverance(message);
     if (photo && story.link === marsReport.link && (singing || marsCommand(message,true,false) || releasePhotoRequest(message))) {
@@ -266,5 +275,5 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     }
     return answer;
   }
-  return { begin, open, viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
+  return { begin, open, viewingDragonfly: () => items[index]?.archived === 'dragonfly', viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
 }

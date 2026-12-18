@@ -153,7 +153,7 @@ try {
     };
     await p.waitForFunction(() => window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 65);
     await p.waitForTimeout(1250);
-    if (process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    if (process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -540,6 +540,29 @@ try {
       assert.deepEqual(guideErrors,[]);
       await browser.close();
       process.exit(0);
+    }
+    if (process.env.DRAGON_STORY) {
+      await p.waitForFunction(()=>window.guide);
+      await say('Open the Dragonfly story');
+      await context('Dragonfly’s landing region');
+      await say('Show me the landing map');
+      await context('Dragonfly · Landing region');
+      await say('Zoom in');
+      await context('gold ring points into');
+      await p.waitForFunction(()=>scene.getObjectByName('Telescope photograph')?.material.map);
+      await say('Land there');
+      if (room) await context('Surface visits require VR');
+      else {
+        await context('back to the map');
+        await p.waitForFunction(()=>scene.getObjectByName('Titan surface')?.visible);
+        await say('Take me back to the map');
+        await context('Dragonfly · Landing region');
+      }
+      await say('Back to the story');
+      await context('Dragonfly’s landing region');
+      assert.deepEqual(guideErrors,[]);
+      console.log(room?'AR':'VR','Dragonfly story round trip');
+      await browser.close(); process.exit(0);
     }
     if (process.env.BENNU) {
       const mode = room ? 'AR' : 'VR';

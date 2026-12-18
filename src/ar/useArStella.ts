@@ -537,7 +537,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return;
           }
           const image = archiveRequest(message, controls.current?.photo);
-          if (image && controls.current?.showPhoto(image)) {
+          if (image && !(image === 'landingMap' && news.viewingDragonfly()) && controls.current?.showPhoto(image)) {
             turn.begin('atlas');
             return;
           }

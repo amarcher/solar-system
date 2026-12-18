@@ -2,7 +2,7 @@ import { romanViews } from './romanViews';
 import { reportImage } from '../features/atlas/targets';
 import { headlinePage, pageSize } from './headlines';
 import { Coronagraph } from './RomanClip';
-import { storyArchive } from './storyArchive';
+import { archiveHint, storyArchive } from './storyArchive';
 import { newsFilter } from './newsTopic';
 import { ScenePreview } from '../features/pilot/ScenePreview';
 import { useScenePreview } from '../features/pilot/useScenePreview';
@@ -181,6 +181,13 @@ export function NewsReader({
                     <span>▶ Roman · 8 s<small>NASA, JPL, Caltech/IPAC, STScI</small></span>
                   </button>
                 )}
+                {news.isDragonfly && (
+                  <button type="button" className="news-reader__model" onClick={news.openLandingMap}
+                    aria-label="Open Dragonfly landing map">
+                    <img src="/scenes/ahmakiq.webp" alt="" draggable={false} />
+                    <span>Landing map ↗<small>NASA / Jason Barnes</small></span>
+                  </button>
+                )}
                 {news.isVoyager && <StoryModel id="voyager" open={news.openVoyager} />}
                 {news.isBennu && <StoryModel id="bennu" open={() => news.openBennu()} />}
                 {news.isTerra && (
@@ -292,13 +299,13 @@ export function NewsReader({
               <p>Checking NASA reports…</p>
             )}
             {items && !items.length && storyArchive().length > 0 && (
-              <button type="button" className="news-reader__archive" onClick={news.browseStories}>
+              <button type="button" className="news-reader__archive" aria-label="NASA archive" onClick={() => news.browseStories()}>
                 <span aria-hidden="true">
                   <img src="/scenes/northern-coalsack.jpg" alt="" />
                   <img src="/scenes/curiosity.webp" alt="" />
                   <img src="/scenes/bennu.webp" alt="" />
                 </span>
-                NASA archive <span aria-hidden="true">→</span>
+                NASA archive{archiveHint(reader.topic) && ' · Dragonfly (2026)'} <span aria-hidden="true">→</span>
               </button>
             )}
           </div>

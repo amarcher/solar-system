@@ -49,6 +49,38 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
+  if (process.env.DRAGON_STORY) {
+    await p.route('**/api/astronomy-news',r=>r.fulfill({status:503,json:[]}));
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say = message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait = s=>p.waitForFunction(s=>updates.some(t=>t.includes(s)),s);
+    try {
+      await say('Any news about Titan?');
+      await wait('September 2, 2026');
+      await say('Open the Dragonfly story');
+      const title=p.getByText('Dragonfly’s landing region on Titan gets a name');
+      await title.waitFor();
+      await say('Show me the landing map');
+      await wait('The yellow box locates');
+      await say('Zoom in');
+      await wait('The purple area shows');
+      await say('Land there');
+      await wait('A parked model of Dragonfly');
+      await p.waitForFunction(()=>window.scenes.some(s=>s.getObjectByName('Dragonfly LV')?.visible));
+      await say('Take me back to the map');
+      await p.getByRole('button',{name:'Land in the illustrated dunes'}).waitFor();
+      await say('Back to the story');
+      await title.waitFor();
+      assert.deepEqual(errors,[]);
+      console.log('Titan news outage → archive → map → dunes → map → story');
+    } catch(e) {
+      console.log(p.url(),await p.evaluate(()=>updates.slice(-2)));
+      throw e;
+    }
+    await browser.close(); process.exit(0);
+  }
   if (process.env.TONIGHT) {
     await p.clock.setFixedTime(new Date('2026-12-17T13:00Z'));
     const button = name => p.getByRole('button',{name,exact:true});

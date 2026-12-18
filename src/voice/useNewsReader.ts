@@ -25,7 +25,7 @@ import {
   Atlas,
   fields,
 } from '../features/atlas/targets';
-import { storyArchive, wantsStoryArchive } from './storyArchive';
+import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from './storyArchive';
 import { headlineBrief, headlinePage, headlineTurn } from './headlines';
 import { recentNews, newsBrief, type NewsItem } from './news';
 import { newsWorlds, newsFollowUp, returnToReport } from './newsWorlds';
@@ -91,7 +91,7 @@ function atlasFromUrl() {
   return view;
 }
 
-export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined) {
+export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showLanding?: () => void) {
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
     if (reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
@@ -194,14 +194,15 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       const list = headlines && items.length > 1;
       setReader({ items, index: 0, topic, period, missing, feed: reports, headlines: list });
       if (list) return publicationBrief(period) + headlineBrief(items, 0);
-      if (missing) return publicationBrief(period) + noReport(filter);
-      return publicationBrief(period) + newsBrief(items.slice(0, 1));
+      if (missing) return publicationBrief(period) + noReport(filter) + archiveHint(topic);
+      return publicationBrief(period) + newsBrief(items.slice(0, 1)) + (items.length ? '' : archiveHint(topic));
     });
     pending.current = request;
     return request;
   }, []);
-  function browseStories() {
-    const items = storyArchive(reader?.topic);
+  function browseStories(dragonfly = false) {
+    const items = storyArchive(dragonfly ? 'Dragonfly' : reader?.topic);
+    if (dragonfly && items[0]?.archived !== 'dragonfly') return 'No archived Dragonfly report available for this date.';
     if (!items.length) return 'No archived stories available for this date.';
     pending.current = null;
     bookmark.current = null;
@@ -253,6 +254,21 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     } else return;
     history.replaceState(history.state, '', url);
   }, [story]);
+  const isDragonfly = visible?.archived === 'dragonfly' && !!showLanding;
+  function openLandingMap() {
+    if (!showLanding || !isDragonfly) return;
+    // Preserve the report as its own entry even if Stella opens the map
+    // before the effect that synchronizes the archive URL has run.
+    const url = new URL(location.href);
+    url.searchParams.set('story','dragonfly');
+    history.replaceState(history.state,'',url);
+    url.searchParams.delete('story');
+    url.searchParams.set('observation','dragonfly');
+    history.pushState({...history.state, dragonflyStory:true},'',url);
+    close();
+    showLanding();
+    return 'Opening the NASA landing map. Wait for confirmation. Offer “back to the story”.';
+  }
   const field = visible && reportField(visible.title, visible.excerpt, visible.link);
   const release = visible && reportImage(visible.link);
   function browsePhoto(id: string) {
@@ -371,8 +387,10 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                 : !reader?.items
                   ? undefined
                   : reader.missing
-                    ? publicationBrief(reader.period) + noReport(newsFilter(reader.topic, reader.period))
+                    ? publicationBrief(reader.period) + noReport(newsFilter(reader.topic, reader.period)) + archiveHint(reader.topic)
                     : publicationBrief(reader.period) + newsBrief(visible ? [visible] : []) +
+                      (visible ? '' : archiveHint(reader.topic)) +
+                      (isDragonfly ? ' ' + landingOffer : '') +
                       (debut ? ' '+romanChoices : '') +
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
                       (isTerra ? ' ' + terraDates + ' Offer “compare the images” to explore the Gulf Coast with Terra.' : '') +
@@ -449,7 +467,9 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     if (!atlas && visible && reader?.feed && /^(?:back to|list) (?:the )?headlines[.!?]?$/i.test(message.trim()))
       return showHeadlines(headlinePage(reader.index,reader.items!.length));
     if (isTerra && !atlas && terraDateQuestion(message)) return 'Answer in place. ' + terraDates;
+    if (dragonflyStoryRequest(message)) return browseStories(true);
     if (wantsStoryArchive(message)) return browseStories();
+    if (!atlas && isDragonfly && landingMapRequest(message)) return openLandingMap();
     const clip = !atlas && coronagraphRequest(message,beta || debut,!!reader?.clip);
     if (clip === 'open' && !reader?.clip) return openClip();
     if (clip && reader?.clip && visible) {
@@ -678,7 +698,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     reader,
     allStories,
     showHeadlines, chooseHeadline,
-    browseStories,
+    browseStories, isDragonfly, openLandingMap,
     debut, selectRoman, beta, openClip, clipControl, clipStatus,
     terraUnavailable,
     isTerra,
