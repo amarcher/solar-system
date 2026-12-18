@@ -3158,17 +3158,15 @@ try {
           throw new DOMException('Device still in use','InvalidStateError');
         };
       });
-      const retired = [];
-      for (const tab of [page,waiting]) {
-        await tab.exposeFunction('recordRetirement', state=>retired.push(state));
-      }
+      // Synchronous storage survives the about:blank navigation even
+      // when the old page has already lost its Playwright bindings.
       await page.evaluate(()=>addEventListener('pagehide',()=>{
-        window.recordRetirement({ended:!!window.launchEnded,closed:shellExits});
+        localStorage.setItem('activeExit',JSON.stringify({ended:!!window.launchEnded,closed:shellExits}));
       },{once:true}));
       await waiting.addInitScript(()=>addEventListener('pagehide',()=>{
         const before=attempts;
         navigator.xr.dispatchEvent(new Event('sessiongranted'));
-        window.recordRetirement({before,after:attempts,closed:shellExits});
+        localStorage.setItem('pendingExit',JSON.stringify({before,after:attempts,closed:shellExits}));
       },{once:true}));
       await waiting.goto('/ar?launch=app',{waitUntil:'domcontentloaded'});
       await page.waitForURL('about:blank');
@@ -3177,7 +3175,7 @@ try {
       await waiting.waitForURL('about:blank');
       await page.evaluate(()=>{window.waitingForTracking=false;});
       await page.waitForFunction(()=>window.xr?.isPresenting && panels().Titan);
-      assert.equal(retired.length,2);
+      const retired=await page.evaluate(()=>['activeExit','pendingExit'].map(k=>JSON.parse(localStorage.getItem(k))));
       assert.deepEqual(retired[0],{ended:true,closed:0});
       assert.equal(retired[1].closed,0);
       assert.equal(retired[1].before,retired[1].after,'retired page tried to regain the headset');

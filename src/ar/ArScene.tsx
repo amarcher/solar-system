@@ -864,6 +864,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     flight.earthView = undefined;
     skyOffset.identity();
     flight.placed = false;
+    flight.awaitedId = null;
     flight.frames = 0;
     flight.waited = 0;
     statusRef.current.placed = false;
@@ -902,9 +903,6 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     flight.elapsed = 0;
     controls.collapse();
     controls.show((reducedMotion ? 0 : FLIGHT_SECONDS) + 3);
-    setField(undefined);
-    if (overviewGravity && body && followsPull(gravity, body.id)) setTides(true);
-    else if (!body || !resonant(body.id)) setTides(false);
     if (body) {
       flight.targetId = body.id;
       flight.to.scale = focusScale(body.radius);
@@ -924,12 +922,12 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     const family = body ? body.parentId ?? body.id : null;
     const drawn = [...BODIES, ...MOON_BODIES.filter((moon) => moon.parentId === family && getMoonPosition(moon.id))]
       .map((other) => ({ centre: positionOf(other), radius: other.radius }));
-    flight.inTheWay = hazardsFor(flight.from, flight.to, flight.head.copy(camera.position), drawn);
+    flight.inTheWay = hazardsFor(flight.from, flight.to, trackedHead(flight.head), drawn);
     arcAround(flight.from, flight.to, flight.head, flight.inTheWay, flight.arc);
   };
 
   /** Fly to a body, or back to the room view when no body is given. */
-  const flyTo = (body: Body | null) => {
+  const flyTo = (body: Body | null, instant = false) => {
     const flight = flightRef.current;
     if (!flight.placed) return false;
     if (!body) setMoved(false);
@@ -942,6 +940,9 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     setDisplayedIR(false);
     setLanding(undefined);setLunar(undefined);
     flight.earthView = undefined;
+    setField(undefined);
+    if (overviewGravity && body && followsPull(gravity, body.id)) setTides(true);
+    else if (!body || !resonant(body.id)) setTides(false);
     setPass(undefined);
     setTable(undefined);
     if(!focusId || !body || (body.id!=='jupiter' && !resonant(body.id)))setOrbits('all');
@@ -949,7 +950,9 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     setPin(undefined);
     setVisit(body && { id: body.id, session });
     // A moon is only given a place once its planet's moons are drawn, a frame or two from now.
-    if (body?.parentId && !getMoonPosition(body.id)) { flight.awaitedId = body.id; flight.awaitedFrames = 0; }
+    // A linked surface or lesson owns the final heading and skips transit.
+    // Install its target now so a late moon position cannot restart the flight.
+    if (!instant && body?.parentId && !getMoonPosition(body.id)) { flight.awaitedId = body.id; flight.awaitedFrames = 0; }
     else takeOff(body);
     return true;
   };
@@ -1041,7 +1044,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     const yaw=Math.atan2(-direction.x,-direction.z);
     const {anchor, frame} = eclipseVisit(head,direction,link);
     const europa=BODY_BY_ID.get('europa')!;
-    if (!flyTo(europa)) return false;
+    if (!flyTo(europa,true)) return false;
     setOrbits('all');
     flightRef.current.elapsed = FLIGHT_SECONDS;
     const paused=!!link || reducedMotion;
@@ -1202,7 +1205,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       }
       if (session && titan) {
         flight.now.turn.identity();
-        flyTo(BODY_BY_ID.get('titan')!);
+        flyTo(BODY_BY_ID.get('titan')!,true);
         flight.elapsed = FLIGHT_SECONDS;
         if (virtual) {
           const visit = enterTitan(titan, head, direction);
@@ -1228,7 +1231,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
         flight.now.turn.identity();
         if (lesson.lineup) { compareTides(); setPortraitHeat(lesson.portraitHeat); }
         else {
-          flyTo(BODY_BY_ID.get(lesson.target)!);
+          flyTo(BODY_BY_ID.get(lesson.target)!,true);
           // Open the orbit gaps relative to the visitor's initial bearing.
           // Turn the whole model once. Leave the eyes and tracking alone.
           const yaw = Math.hypot(direction.x, direction.z) < 1e-6 ? 0 : Math.atan2(-direction.x, -direction.z);
