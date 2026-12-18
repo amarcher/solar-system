@@ -1,5 +1,8 @@
-import { expect, it } from 'vitest';
-import { newsWorlds, newsFollowUp } from './newsWorlds';
+import { expect, it, vi } from 'vitest';
+import { headsetNews } from '../ar/headsetNews';
+import { createTurnGuard } from './guideRequests';
+import { newsTopic, selectReports } from './newsTopic';
+import { newsWorlds, newsFollowUp, publicationAnswer } from './newsWorlds';
 it.each([
   ['Jupiter’s icy moon Europa', ['jupiter', 'europa']],
   ['Moon phases on the Moon', ['moon']],
@@ -21,4 +24,51 @@ it('requires a choice for a multi-world story and handles precise follow-ups', (
   expect(newsFollowUp("Don't show me Jupiter", worlds)).toBeUndefined();
   expect(newsFollowUp('Show me that', [])?.question).toContain('No matching');
   expect(newsFollowUp('Show me that', newsWorlds('Mars'))?.target?.id).toBe('mars');
+});
+
+const story = {
+  title: 'A Gold View of the Blue Planet',
+  excerpt: 'ESCAPADE flew by Earth en route to the Red Planet.',
+  published: '2026-12-18',
+  link: 'https://science.nasa.gov/earth/earth-observatory/a-gold-view-of-the-blue-planet/',
+};
+
+it('uses the report summary when the headline names no worlds', () => {
+  expect(newsTopic('Any ESCAPADE news?')).toBe('ESCAPADE');
+  expect(selectReports([story],'Mars')).toEqual([story]);
+  const worlds = newsWorlds(story.title, story.excerpt);
+  expect(worlds.map(w=>w.id)).toEqual(['earth','mars']);
+  expect(newsFollowUp('Show me that planet',worlds)?.question).toContain('Earth or Mars');
+  expect(newsFollowUp('Take me to the Red Planet',worlds)?.target?.id).toBe('mars');
+  expect(newsWorlds('Mars rovers','Images sent to Earth').map(w=>w.id)).toEqual(['mars']);
+  expect(newsWorlds('Bennu sample','Returned to Earth')).toEqual([]);
+  expect(newsWorlds('Voyager 1','A light-day from Earth')).toEqual([]);
+  expect(newsWorlds('New worlds','Earth Observatory saw a super-Earth and a Mars-sized body')).toEqual([]);
+  expect(newsWorlds('Discovery','A red planet orbiting a distant star')).toEqual([]);
+});
+
+it('answers about the report date without mistaking an event or a clock command for a request', () => {
+  expect(publicationAnswer('When was this published?',story)).toContain('2026-12-18');
+  expect(publicationAnswer('When was the photo taken?',story)).toBeUndefined();
+  expect(publicationAnswer('Go to December 18',story)).toBeUndefined();
+  const turn = createTurnGuard();
+  turn.begin('news');
+  for (const name of ['set_time','show_rubin_finds','track_mission','go_back','navigate_to_planet'])
+    expect(turn.duplicate(name)).toBe(true);
+  expect(turn.duplicate('get_astronomy_news')).toBe(false);
+  turn.begin();
+  expect(turn.duplicate('set_time')).toBe(false);
+});
+
+it('keeps the same headset story through a publication question, choice and visit', async () => {
+  const visit = vi.fn(()=>true);
+  const guide = headsetNews(visit,async()=>[story]);
+  const initial = await guide.begin('Any ESCAPADE news?',true);
+  expect(initial).toContain('Earth, Mars');
+  expect(await guide.begin('When did NASA publish this?',false)).toContain('2026-12-18');
+  expect(await guide.begin('Show me that planet',false)).toContain('Which world');
+  expect(visit).not.toHaveBeenCalled();
+  await guide.begin('Mars',false);
+  expect(visit).toHaveBeenCalledWith('mars');
+  expect(await guide.begin('Back to the story',false)).toBe(initial);
 });

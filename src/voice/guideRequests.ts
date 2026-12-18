@@ -302,8 +302,11 @@ export function createTurnGuard() {
       if (intercepted === 'earth-site' || intercepted === 'earth-night' || intercepted === 'earth-day') return true;
       if (intercepted === 'titan-infrared' || intercepted === 'titan-haze') return true;
       if (intercepted === 'nearby' || intercepted === 'discover') return true;
+      // Publication filters and report questions never seek the Orrery or
+      // open a second view, even when an older hosted tool arrives late.
+      if (intercepted === 'news' || intercepted === 'atlas') return name !== 'get_astronomy_news';
       if (intercepted === 'stay') return name !== 'get_astronomy_news';
-      if ((intercepted==='news' || intercepted==='orbit' || intercepted==='return-site' || intercepted==='atlas' || intercepted==='transit-ice' || intercepted==='look-behind') && name==='go_back') return true;
+      if ((intercepted==='orbit' || intercepted==='return-site' || intercepted==='transit-ice' || intercepted==='look-behind') && name==='go_back') return true;
       return [
         'navigate_to_sun',
         'navigate_to_planet',

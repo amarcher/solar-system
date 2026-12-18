@@ -28,7 +28,7 @@ import {
 import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from './storyArchive';
 import { headlineBrief, headlinePage, headlineTurn } from './headlines';
 import { recentNews, newsBrief, type NewsItem } from './news';
-import { newsWorlds, newsFollowUp, returnToReport } from './newsWorlds';
+import { publicationAnswer, newsWorlds, newsFollowUp, returnToReport } from './newsWorlds';
 import type { Destination } from '../features/visit/picking';
 const noDetail = () => '';
 const idle = () => 'map' as const;
@@ -367,6 +367,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     reader?.panorama?.subscribe ?? noopSubscribe,
     reader?.panorama?.snapshot ?? idle,
   );
+  const worlds = visible && visit ? newsWorlds(isTerra ? 'Earth' : visible.title, visible.excerpt) : [];
   const brief = !atlas && reader?.headlines && reader.items
     ? publicationBrief(reader.period) + headlineBrief(reader.items, reader.index)
     : !atlas && reader?.flyby ? reader.flyby.brief(false) : !atlas && reader?.clip ? clipBrief(reader.clip) :
@@ -390,6 +391,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                     ? publicationBrief(reader.period) + noReport(newsFilter(reader.topic, reader.period)) + archiveHint(reader.topic)
                     : publicationBrief(reader.period) + newsBrief(visible ? [visible] : []) +
                       (visible ? '' : archiveHint(reader.topic)) +
+                      (worlds.length ? ' Related models available on request: ' + worlds.map(w=>w.name).join(', ') + '. Wait for a choice.' : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
                       (debut ? ' '+romanChoices : '') +
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
@@ -418,7 +420,6 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     else if (atlas) setAtlas(null);
     else close();
   }
-  const worlds = visible && visit ? newsWorlds(isTerra ? 'Earth' : visible.title) : [];
   function explore(target: Destination) {
     if (!reader || !visible || !visit) return;
     const saved = { items: reader.items, index: reader.index, topic: reader.topic, period: reader.period, feed: reader.feed };
@@ -673,6 +674,8 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       return visible ? newsBrief([visible]) : 'Closed the sky map.';
     }
     if (!reader || !visible) return;
+    const date = publicationAnswer(message, visible);
+    if (date) return date;
     const action = newsFollowUp(message, worlds, !!reader.question);
     if (!action) return;
     if (action.delta) return step(action.delta);

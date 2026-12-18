@@ -49,6 +49,56 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
+  if (process.env.NEWS_WORLDS) {
+    const link='https://science.nasa.gov/earth/earth-observatory/a-gold-view-of-the-blue-planet/';
+    const date='2026-12-18';
+    if (process.env.NEWS_WORLDS !== 'live') {
+      await p.clock.setFixedTime(new Date(date+'T15:00Z'));
+      await p.route('**/api/astronomy-news',r=>r.fulfill({json:[{
+        title:'A Gold View of the Blue Planet', published: date, link,
+        excerpt:'ESCAPADE flew past Earth en route to the Red Planet.',
+      }]}));
+    }
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const tool=(name,params)=>p.evaluate(([name,params])=>session.clientTools[name](params),[name,params]);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=s=>p.waitForFunction(s=>updates.some(text=>text.includes(s)),s);
+    // Use the current hosted tool set. Neither new client tool needs to be called.
+    await tool('set_time_speed',{speed:'paused'});
+    await tool('set_time',{date:'2040-01-02T03:04:00Z'});
+    await wait('2040-01-02');
+    await say('Any ESCAPADE news?');
+    const reader=p.getByRole('dialog',{name:'NASA news'});
+    const article=reader.locator('a[href="'+link+'"]');
+    await article.waitFor();
+    await wait('Related models available on request: Earth, Mars');
+    await say('When was this published?');
+    await wait('NASA published this report on '+date);
+    assert.match(await tool('set_time',{date:date+'T00:00:00Z'}),/already handled/);
+    assert.match(await tool('navigate_to_planet',{name:'Mars'}),/already handled/);
+    await article.waitFor();
+    await say('Show me that planet');
+    await wait('Which world');
+    await article.waitFor();
+    if (process.env.SHOTS) await p.screenshot({path:'/tmp/news-choice32.jpg'});
+    await say('Mars');
+    await p.waitForURL('**/planets/mars');
+    await say('Back to the story');
+    await article.waitFor();
+    await reader.getByRole('button',{name:'Explore Earth'}).click();
+    await p.waitForURL('**/planets/earth');
+    await p.goBack();
+    await article.waitFor();
+    await p.keyboard.press('Escape');
+    await p.getByRole('button',{name:'Time controls',exact:true}).click();
+    assert.match(await p.locator('.time-controls__display').innerText(),/2040.*03:04 UTC/s);
+    assert.deepEqual(errors,[]);
+    console.log('ESCAPADE → publication date → choice → Mars → report → Earth → report, 2040 clock unchanged');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.DRAGON_STORY) {
     await p.route('**/api/astronomy-news',r=>r.fulfill({status:503,json:[]}));
     await p.goto('/');
@@ -1806,7 +1856,9 @@ try {
     await headline.waitFor();
     assert.ok((await tool('get_astronomy_news', {})).includes(await headline.getAttribute('href')));
     await p.unroute('**/api/astronomy-news', fail);
-    await report('What’s new on Mars?', /Mars Rovers/i);
+    // An ESCAPADE story can also match Mars. Ask for the rover explicitly
+    // when using the live feed so this single-world test keeps its subject.
+    await report(process.env.TOPICS === 'live' ? 'Any news from Perseverance?' : 'What’s new on Mars?', /Mars Rovers/i);
     await wait('Mars Rovers');
     const mars=await headline.getAttribute('href');
     assert.match(mars,/mars-rovers/);
@@ -1837,8 +1889,10 @@ try {
     await reader.locator('.curiosity__image img').first().evaluate(img=>img.decode());
     await report('Back to the story', /NASA archive.*Valle Grande/);
     await report('Next story', /NASA archive.*Bennu/);
-    await report('News about Mars', /NASA Science feed/);
-    await reader.getByRole('link',{name:/Mars Rovers/i}).waitFor();
+    const recovered = await report('News about Mars', /NASA Science feed/);
+    await headline.waitFor();
+    assert.match(recovered,/\b(?:mars|martian|the Red Planet)\b/i);
+    assert.ok(recovered.includes(await headline.getAttribute('href')));
     assert.deepEqual(errors,[]);
     console.log('NASA topic, Mars return, Hubble photo, no match and outage recovery passed');
     process.exitCode=0;

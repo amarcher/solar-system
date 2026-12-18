@@ -14,7 +14,7 @@ import { voyagerRequest } from '../features/voyager/model';
 import { changePeriod, newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
 import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
 import { newsBrief, recentNews, type NewsItem } from '../voice/news';
-import { newsFollowUp, newsWorlds, returnToReport } from '../voice/newsWorlds';
+import { publicationAnswer, newsFollowUp, newsWorlds, returnToReport } from '../voice/newsWorlds';
 
 // One spoken story at a time. Keep the current model in place and never
 // open the desktop dialog on top of an immersive session.
@@ -34,7 +34,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     if (headlines && items.length) return publicationBrief(period) + headlineBrief(items,index);
     const story = items[index];
     if (!story) return newsBrief([]) + archiveHint(archiveTopic);
-    const names = newsWorlds(story.title).map((world) => world.name);
+    const names = newsWorlds(story.title, story.excerpt).map((world) => world.name);
     return [
       'Spoken report ' +
         (index + 1) +
@@ -246,7 +246,9 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       );
       return answer;
     }
-    const action = newsFollowUp(message, newsWorlds(story.title), choosing);
+    const date = publicationAnswer(message, story);
+    if (date) return answer = Promise.resolve(date);
+    const action = newsFollowUp(message, newsWorlds(story.title, story.excerpt), choosing);
     choosing = false;
     if (!action) {
       if (!keep) { items = []; snapshot = undefined; }

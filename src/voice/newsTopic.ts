@@ -14,6 +14,7 @@ const subjects = [
   'Voyager 1',
   'Voyager 2',
   'Dragonfly',
+  'ESCAPADE',
   'Curiosity',
   'Perseverance',
   'Europa Clipper',
@@ -36,6 +37,7 @@ const subjects = [
   'stars',
 ];
 const aliases: Record<string, string> = {
+  'red planet': 'Mars',
   'voyager one': 'Voyager 1',
   'voyager two': 'Voyager 2',
   'ngc 1316': 'Fornax A',
@@ -142,6 +144,7 @@ export function selectReports(items: NewsItem[], topic?: string, period?: Public
   const match = terms[topic];
   return items.filter((item) => {
     const text = (item.title + ' ' + item.excerpt)
+      .replace(/\bthe Red Planet\b/g, 'Mars')
       .replace(/’/g, "'")
       .replace(/\b(?:Earth|Mars|Jupiter|Neptune|Saturn|Venus)[- ](?:like|sized?|mass|class)\b/gi, '')
       .replace(/\b(?:super|near)[- ]Earth\b/gi, '');
