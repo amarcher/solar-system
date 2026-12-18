@@ -1,3 +1,4 @@
+import { portraitHint } from '../features/pilot/portraitGuide';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
 import { marsCommand } from '../features/curiosity/mars';
@@ -132,7 +133,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
   if(view?.signal)return view.signal.brief(true);
   if(view?.lineup) return '[Tidal comparison] Three equal-sized portraits in space, Io, Europa and Ganymede from left to right on opening. The dashed circles show equal-volume spheres. Gold, blue and violet dots track orbital longitude. Each deformation is independently exaggerated under fixed lighting. Compare timing only. Offer “play one lap” to fill a dot below each moon per completed orbit and stop after one Ganymede lap. Select a moon to follow, drag one sideways to scrub, or go back to the orbits. ' +
     (view.orbits==='circular' ? 'Circular comparison. All three shapes stay steady.' : 'Eccentric orbits. During one violet lap Io flexes four times, Europa twice and Ganymede once. Mutual tugs help sustain eccentricity. Jupiter drives the flexing.') +
-    ' ' + portraitBrief(!!view.portraitHeat) + ' ' + [view.alignment,view.paceStatus,view.geometry].filter(Boolean).join(' ');
+    ' ' + portraitHint + ' ' + portraitBrief(!!view.portraitHeat) + ' ' + [view.alignment,view.paceStatus,view.geometry].filter(Boolean).join(' ');
   if(view?.eclipsePaused !== undefined && !view.moonSite) return '[AR · Europa eclipse] The gold dot marks the observer on Europa. The blue tube traces the path of blocked sunlight behind Io. Staged with enlarged moons and compressed distances. Offer “what’s blocking the Sun?” or “back”. ' +
     (view.eclipsePaused ? 'Eclipse paused. Offer “resume”.' : 'Eclipse playing. Offer “pause” or “replay the Europa eclipse”.');
   if(view?.moonSite) return '[VR · '+skyNames[view.moonSite]+'] '+(view.moonMoving

@@ -1,3 +1,4 @@
+import { PortraitGuide } from './portraitGuide';
 import { pullNames, pullPairs, type PullPair, type PullStop } from './pullGuide';
 import { MoonReading } from './moonReading';
 import { MathUtils } from 'three';
@@ -168,7 +169,7 @@ export function oneLapRequest(message: string) {
 }
 
 export class ResonanceClock {
-  private lap?: { start: number; elapsed: number };
+  private lap?: { start: number; elapsed: number; light?: boolean };
   get counting() {
     return this.lap !== undefined;
   }
@@ -267,12 +268,23 @@ export class ResonanceClock {
     this.current = lap.elapsed === cycleSeconds ? lap.start : wrap(lap.start + lap.elapsed);
     this.beginScrub();
   }
-  playLap(request = '') {
-    if (this.lap && /\b(?:replay|repeat)\b/i.test(request)) this.current = this.lap.start;
+  // Normalize against each illustrated globe's own range. The cue is
+  // driven by the drawn shape, so pausing and rewinding need no second timer.
+  stretchLight(id: ResonantMoon) {
+    if (!this.lap?.light) return 0;
+    const relative = (this.figures[id].stretch - 1) / beats[id].bulge;
+    return MathUtils.smoothstep(relative, .1, 1);
+  }
+  playLap(request = '', light = false) {
+    if (this.lap && /\b(?:replay|repeat)\b/i.test(request)) {
+      this.current = this.lap.start;
+      light ||= !!this.lap.light;
+    }
     this.release();
-    this.lap = { start: this.current, elapsed: 0 };
+    this.portraits.clear();
+    this.lap = { start: this.current, elapsed: 0, light };
     this.notify();
-    return this.snapshot();
+    return this.snapshot() + (light ? ' Each track brightens as its own moon widens. Compare the timing, not the brightness between moons. Circular orbits give steady light. This is a shape guide, not a heat measurement.' : '');
   }
   clearLap() {
     if (!this.lap) return;
@@ -326,6 +338,7 @@ export class ResonanceClock {
     return 'Moon playback speed set to ' + this.rate + '×. ' +
       'Speed changes preserve a pause. Offer “slow down” or “normal speed”. For a live reading, invite “Which moons are lining up?” or “Is Io stretching?” Use the latest reading as a snapshot of the illustration.';
   }
+  readonly portraits = new PortraitGuide();
   readonly figures = {
     io: {angle: 0, stretch: 1},
     europa: {angle: 0, stretch: 1},

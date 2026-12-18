@@ -25,6 +25,12 @@ For focus on Europa use `/planets/jupiter?pilot=1&moon=europa`. Append `&land=1`
 - Space toggles motion. C toggles cinema. L lands. V opens voice or typed commands. Try “follow Europa”, “land on Europa”, “focus on Io”, “go back”, “ascend”, “home”, “pause”, “resume” and “sunlight”. The Sun is inspection-only.
 - Explore is illustrative. Distances, time, surface relief and apparent sizes are stylized.
 
+## Comparing Jupiter’s moons with Stella
+
+Open Jupiter → Compare tides. Ask “Which one is Europa?” The blue track brightens for five seconds, leaving the clock alone. Say “Follow that one” while it is highlighted, or “Follow the blue one” at any time during the comparison. Back restores the three portraits. Cinema mode keeps the guides hidden.
+
+Ask “Show me one lap of stretching” to count a Ganymede orbit. Watch the gold, blue and violet tracks brighten as their moons widen, four times for Io, twice for Europa and once for Ganymede. Each track uses its moon’s own exaggerated range. Brightness cannot tell you how much heat a moon generates. Switch to circular orbits to see the markers move while the lights stay steady. The optional lighting is local to this lap and its replay. Copy view link shares the phase and count. Ask for the guide again on another device.
+
 ## Headset entry and exit
 
 The screen pilot stays on screen. Open `/ar` in the headset browser to choose room AR or immersive VR when supported. The installed app starts at `/ar?launch=app` and requests room AR before the scene downloads. A shared scene such as `/ar?scene=europa-eclipse` keeps the mode choice. The room view shows the shadow on a miniature Europa. VR puts the viewer at the observer’s spot on the ice. Press play to move a shared eclipse.

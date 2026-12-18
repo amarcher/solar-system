@@ -1,3 +1,4 @@
+import { checkPortraitGuide } from './check-portrait-guide.mjs';
 import {ringPoint} from './ring-point.mjs';
 import {checkPullTransition} from './check-pull-transition.mjs';
 import { checkMoonReading } from './check-moon-reading.mjs';
@@ -806,6 +807,12 @@ try {
     });
     await p.waitForFunction(()=>scenes.some(scene=>scene.getObjectByName('Tide clock europa')?.material.uniforms.completed.value===1));
     assert.ok(Math.abs(await marker()) > 3.13);
+    await checkPortraitGuide(p, say, wait, 'screen');
+    await say('Follow the blue one');
+    await p.waitForURL(url=>url.searchParams.get('scene')==='europa-flex');
+    await p.keyboard.press('Escape');
+    await p.locator('.tide-gestures').waitFor();
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Tide clock europa')?.material.uniforms.completed.value===1));
     await say('Show the heat map here');
     await wait('Amber lights on Io');
     await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Tide portrait io')?.getObjectByName('JIRAM 4.8 μm')));
@@ -824,6 +831,52 @@ try {
     await say('How many laps so far?');
     await wait('Io 0, Europa 0, Ganymede 0.');
     console.log('Stella read the shared count and replayed from the original phase',angle);
+    await say('Which moon goes around fastest?');
+    await wait('Io. The gold track');
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Tide clock io')?.material.uniforms.highlight.value===1));
+    const moving = await marker();
+    await p.waitForTimeout(430);
+    assert.ok((await marker()) > moving+.04, 'identification interrupted playback');
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Tide clock io')?.material.uniforms.highlight.value===0));
+    await say('Follow that one');
+    await wait('Which moon? Say');
+    assert.ok((await marker()) > moving+.7);
+    console.log('Count kept moving through identification and expired follow-up');
+    if (process.env.LIGHT_LAP) {
+      await say('Replay one lap of stretching');
+      await wait('Each track brightens');
+      const lightLap = await p.evaluate(async () => {
+        const stage = scenes.findLast(s=>s.getObjectByName('Tide clock europa'));
+        const tracks = ['io','europa','ganymede'].map(id=>({
+          mesh:stage.getObjectByName('Tide portrait '+id),
+          uniforms:stage.getObjectByName('Tide clock '+id).material.uniforms,
+          low:false, peaks:0, max:0, min:1,
+        }));
+        let frames=0;
+        const start=performance.now();
+        while(performance.now()-start<50000){
+          await new Promise(requestAnimationFrame);
+          frames++;
+          for (const t of tracks) {
+            const level=t.uniforms.highlight.value;
+            t.min=Math.min(t.min,level);
+            t.max=Math.max(t.max,level);
+            if (level<.1) t.low=true;
+            if (level>.65 && t.low) { t.peaks++; t.low=false; }
+            if (level>.65 && t.mesh.scale.x<=1.02) throw Error('Bright track on a relaxed moon');
+          }
+          if(tracks[2].uniforms.completed.value===1) break;
+        }
+        return {frames,peaks:tracks.map(t=>t.peaks),counts:tracks.map(t=>t.uniforms.completed.value),
+          levels:tracks.map(t=>[t.min,t.max])};
+      });
+      console.log('Stretching guide', lightLap);
+      assert.deepEqual(lightLap.peaks,[4,2,1]);
+      assert.deepEqual(lightLap.counts,[4,2,1]);
+      const end=await marker();
+      await p.waitForTimeout(500);
+      assert.equal(await marker(),end);
+    }
     assert.deepEqual(errors,[]);
     await browser.close();
     process.exit(0);

@@ -1,6 +1,7 @@
 import { IoHeat } from './IoHotSpots';
 import { createPortal, useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useEffect, useMemo, useRef } from 'react';
 import { Color, OrthographicCamera, Scene, type Mesh, type Group, type ShaderMaterial } from 'three';
 import { ganymedeBalance } from '../../components/scene/ganymedeBalance';
 import { usePlanetTexture } from '../../utils/textures';
@@ -39,6 +40,7 @@ const fragment = `
 varying vec2 disk;
 uniform float angle;
 uniform float completed;
+uniform float highlight;
 uniform float turns;
 uniform vec3 tint;
 uniform float pixel;
@@ -70,6 +72,13 @@ void main(){
      opacity=max(opacity,bead);
    }
  }
+ // Strengthen the existing track and its moving marker without
+ // introducing a second orbit or obscuring the reference sphere.
+ float guide=highlight*(.87*(1.-smoothstep(.85,2.4,line))+.38*exp(-.027*line*line));
+ // Leave a dark gap on either side so the moving dot stays legible.
+ float clearance=smoothstep(1.55*dotSize,2.9*dotSize,gap);
+ opacity=mix(opacity,max(.8*ref,orb+glow),highlight*(1.-clearance));
+ opacity=max(opacity,guide*clearance);
  if(opacity<.002)discard;
  gl_FragColor=vec4(mix(tint,vec3(1.),.4*orb+.24*ref),min(opacity,1.));
  #include <colorspace_fragment>
@@ -83,11 +92,13 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
 }) {
   const group = useRef<Group>(null),
     globe = useRef<Mesh>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => () => clock.portraits.clear(), [clock, cinema]);
   const ink = useRef<ShaderMaterial>(null);
   const map = usePlanetTexture(id);
   const patch = useMemo(() => (id === 'ganymede' ? ganymedeBalance() : undefined), [id]);
   const uniforms = useMemo(
-    () => ({ completed: {value:-1}, turns: {value:beats[id].turns}, angle: { value: 0 }, pixel: { value: 1 }, tint: { value: new Color(beats[id].color) } }),
+    () => ({ highlight: {value:0}, completed: {value:-1}, turns: {value:beats[id].turns}, angle: { value: 0 }, pixel: { value: 1 }, tint: { value: new Color(beats[id].color) } }),
     [id],
   );
   useFrame(({ size }) => {
@@ -101,6 +112,7 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
     const side = 1 / Math.sqrt(stretch);
     globe.current!.scale.set(stretch, side, side);
     if (ink.current) {
+      ink.current.uniforms.highlight.value = clock.portraits.strength(id, reduced, clock.stretchLight(id) * .76);
       ink.current.uniforms.completed.value = clock.completedOrbits(id);
       ink.current.uniforms.angle.value = angle;
       ink.current.uniforms.pixel.value = grab ? .014 : 1 / radius;

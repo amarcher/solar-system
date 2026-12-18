@@ -107,9 +107,20 @@ try {
         await tap('More');
       }
       const start = await read();
-      await tap('Play one Ganymede lap');
+      if (process.env.LIGHT_LAP) {
+        await p.keyboard.press('v');
+        const command = p.getByRole('textbox',{name:'Command'});
+        await command.fill('Show me one lap of stretching');
+        await command.press('Enter');
+        await p.waitForFunction(()=>portraits.getObjectByName('Tide clock io').material.uniforms.completed.value===0);
+      } else await tap('Play one Ganymede lap');
       await frames(2);
       assert.deepEqual(await counts(),[0,0,0]);
+      if (process.env.LIGHT_LAP) {
+        const active=await p.evaluate(()=>['io','europa','ganymede'].some(
+          id=>portraits.getObjectByName('Tide clock '+id).material.uniforms.highlight.value>.1));
+        assert.ok(active, 'stretch guide missing');
+      }
       const folder = !touch && process.env.FRAMES;
       if (folder) await mkdir(folder, { recursive: true });
       for (let quarter=1; quarter<=4; quarter++) {

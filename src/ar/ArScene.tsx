@@ -1,3 +1,4 @@
+import { stretchLapRequest } from '../features/pilot/portraitGuide';
 import { EclipseGuide } from '../features/pilot/EclipseGuide';
 import { eclipsePoint } from '../features/pilot/europaEclipse';
 import { europaObserver } from '../features/pilot/flight';
@@ -2410,7 +2411,10 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
         if (lineup) {
-          const answer = portraitReading(question, !!lineup.portraitHeat, setPortraitHeat);
+          if (stretchLapRequest(question)) return clock.playLap(question, true);
+          const answer = clock.portraits.answer(question, {
+            count: id => clock.completedOrbits(id), follow: id => tap({id}),
+          }) ?? portraitReading(question, !!lineup.portraitHeat, setPortraitHeat);
           if (answer) return answer;
         }
         const shadows = chartOpen && !browsing && ringAnswer(question,focusId ?? undefined,system.current);

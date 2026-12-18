@@ -1,3 +1,4 @@
+import { portraitHint } from './portraitGuide';
 import { rockyWorld, rocks, terrainSource } from './rockyWorld';
 import { cloudWorld, weather } from './cloudWorld';
 import { mistBrief } from './titanMist';
@@ -77,7 +78,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     return '[Tidal comparison] Equal-sized portraits in order, across or down: Io, Europa, Ganymede. Fixed light and orientation. Shapes are exaggerated independently, so compare timing only. ' +
       (pilot.cinema ? 'Guides hidden. ' : 'Dashes mark equal-volume spheres. Gold, blue and violet dots show orbital longitude around Jupiter. ') +
       (pilot.circular ? 'Circular comparison. Shapes stay steady as the dots orbit.' : 'Oval orbits. In one violet lap Io stretches four times, Europa twice, Ganymede once. The moons help maintain eccentricity and Jupiter drives the flexing.') +
-      ' ' + portraitBrief(!!pilot.portraitHeat) + ' ' +
+      ' ' + (pilot.cinema ? '' : portraitHint + ' ') + portraitBrief(!!pilot.portraitHeat) + ' ' +
       (pilot.alignmentClock.counting
         ? ' ' + (paused && !pilot.alignmentClock.held ? 'Count paused. ' : pilot.alignmentClock.snapshot()) + ' Offer “how many laps so far?” or “replay this lap”. Drag within the counted lap to rewind. '
         : ' Offer “play one lap” to stop after one Ganymede orbit. ') +

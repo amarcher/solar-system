@@ -1,3 +1,4 @@
+import { checkPortraitGuide } from './check-portrait-guide.mjs';
 import {checkPullTransition} from './check-pull-transition.mjs';
 import { checkMoonReading } from './check-moon-reading.mjs';
 // Against a built Vite preview. IWER supplies only the headset and input
@@ -395,6 +396,12 @@ try {
         await say('Is it erupting now?');
         await context('earlier flybys');
       } else if (lesson === 'lineup') {
+        await checkPortraitGuide(p, say, context, room?'room':'vr');
+        await say('Follow that one');
+        await p.waitForFunction(()=>panels()['Back to comparison'] && !!scene.getObjectByName('target-ganymede'));
+        await p.waitForTimeout(2400);
+        await select('Back to comparison');
+        await p.waitForFunction(()=>scene.getObjectByName('Tide clock europa')?.material.uniforms.completed.value===1);
         await say('Show the heat map here');
         await context('Amber lights on Io');
         await p.waitForFunction(()=>scene.getObjectByName('Tide portrait io')?.getObjectByName('JIRAM 4.8 μm'));
@@ -408,6 +415,24 @@ try {
         await context('2,700 times as strong as Ganymede');
         await say('How far apart are they?');
         await context('399,000 km');
+      }
+      if (lesson === 'lineup') {
+        const beforeLap = await p.evaluate(()=>messages.length);
+        await say('Show me one lap of stretching');
+        console.log('Lap command',await p.evaluate(n=>messages.slice(n).map(text=>text.slice(0,320)),beforeLap));
+        await p.waitForFunction(n=>messages.slice(n).some(text=>text.includes('Each track brightens')),beforeLap);
+        // This fixture opens the circular comparison. Counts advance
+        // while all three guides stay steady at an intermediate level.
+        const read = () => p.evaluate(()=>['io','europa','ganymede'].map(id=>{
+          const u=scene.getObjectByName('Tide clock '+id).material.uniforms;
+          return [u.angle.value,u.highlight.value];
+        }));
+        await p.waitForTimeout(650);
+        const first=await read();
+        await p.waitForTimeout(650);
+        const next=await read();
+        assert.ok(first.every(([angle,light],i)=>light>.1 && light<.7 && Math.abs(light-next[i][1])<.0001 && Math.abs(angle-next[i][0])>.03));
+        console.log('Circular comparison held light as the three moons moved',next);
       }
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/xr-lesson-'+lesson+'.jpg',quality:96});
       assert.deepEqual(guideErrors,[]);

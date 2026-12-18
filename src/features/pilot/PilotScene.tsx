@@ -1,3 +1,4 @@
+import { stretchLapRequest } from './portraitGuide';
 import { MelasMap } from './MelasMap';
 import { melasPair, reliefBrief, type Relief } from '../../ar/melasModel';
 import { melasSite, melasRoute } from './melas';
@@ -1397,11 +1398,14 @@ function Flight({ host, saved }: FlightProps) {
     if (titan && host.dragonfly && !entry.aim.dragonfly) return titanSurfaceAnswer(question, !!entry.aim.mare);
     if (world === 'io' && place.level === 'surface') return ioSurfaceAnswer(question);
   }
-  function playLap(request = '') {
+  function playLap(request = '', light = false) {
     if (holdMoons) setPlayedMoons(true);
     setPaused(false);
     close();
-    return clock.playLap(request);
+    return clock.playLap(request, light);
+  }
+  function followPortrait(id: keyof typeof flexScenes) {
+    explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id]);
   }
   function sceneReading(question: string) {
     if (world==='mars' && /^(?:show|open)(?: me)? (?:the )?(?:canyon|melas|route|elevation) map[.!]?$/i.test(question.trim())){
@@ -1420,7 +1424,13 @@ function Flight({ host, saved }: FlightProps) {
     if ((panel === 'waypoint' || panel === 'voice') && waypoint && /^(?:please )?(?:fly there|fly to (?:the |that )?(?:spot|marker)|land there|take me there)[.!?]?$/i.test(question.trim()))
       return flyToWaypoint(waypoint.target);
     if (lineup) {
-      const answer = portraitReading(question, portraitHeat, setPortraitHeat);
+      if (stretchLapRequest(question)) {
+        if (cinema) return 'The tracks are hidden in cinema mode. Leave cinema mode to see the stretching guide.';
+        return playLap(question, true);
+      }
+      const answer = clock.portraits.answer(question, {
+        cinema, count: id => clock.completedOrbits(id), follow: followPortrait,
+      }) ?? portraitReading(question, portraitHeat, setPortraitHeat);
       if (answer) return answer;
     }
     if (countable && oneLapRequest(question)) return playLap(question);
@@ -2112,7 +2122,7 @@ function Flight({ host, saved }: FlightProps) {
           pilot,
         }}
       />
-      {lineup && <TideGestures clock={clock} focus={id=>explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id])} menu={()=>send('menu')} hide={close}/>}
+      {lineup && <TideGestures clock={clock} focus={followPortrait} menu={()=>send('menu')} hide={close}/>}
       {comparing && resonant(world) && !cinema && !hotSpot && (
         <IoOrbitGuide source={tidalArrows ? tideSource?.source ?? 'jupiter' : undefined} clock={clock} focus={world}
           compare={source => {
