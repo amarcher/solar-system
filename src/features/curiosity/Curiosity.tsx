@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { icons } from '../pilot/icons';
-import { tiles, destination, frame, home, width, height, source, type Motion, type Panorama } from './mars';
+import { singingCredit } from './singing';
+import { width, type Motion, type Panorama } from './mars';
 import './Curiosity.css';
 
 type Point = { x: number; y: number };
@@ -20,6 +21,9 @@ export function Curiosity({
   back: () => void;
   hangUp?: () => void;
 }) {
+  const { home, height, source, nativeWidth, tiles, singing } = view;
+  const folder = '/scenes/' + view.id + '/';
+  const frame = view.frame.bind(view);
   const root = useRef<HTMLDivElement>(null);
   const touches = useRef(new Map<number, Point>());
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
@@ -44,7 +48,7 @@ export function Curiosity({
   }
   function move(action: Motion) {
     cancel();
-    const target = frame(destination(action, f, aspect), aspect);
+    const target = frame(view.destination(action, f, aspect), aspect);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setPose(target);
       return;
@@ -110,8 +114,8 @@ export function Curiosity({
   function release(e: PointerEvent) {
     touches.current.delete(e.pointerId);
   }
-  const px = (v: number) => Math.round(ax) + Math.round((v * width * scale) / 15033);
-  const py = (v: number) => Math.round(ay) + Math.round((v * width * scale) / 15033);
+  const px = (v: number) => Math.round(ax) + Math.round((v * width * scale) / nativeWidth);
+  const py = (v: number) => Math.round(ay) + Math.round((v * width * scale) / nativeWidth);
   return (
     <div
       ref={root}
@@ -120,7 +124,7 @@ export function Curiosity({
       data-zoom={f.zoom.toFixed(2)}
       tabIndex={-1}
       role="region"
-      aria-label="Curiosity’s Mars panorama"
+      aria-label={singing ? 'Perseverance’s Mars panorama' : 'Curiosity’s Mars panorama'}
       onPointerMove={reveal}
       onPointerDown={reveal}
       onKeyDown={(e) => {
@@ -148,7 +152,11 @@ export function Curiosity({
       <div
         className="curiosity__image"
         role="img"
-        aria-label="Layered rock on Mishe Mokwa above the floor of Valle Grande on Mars"
+        aria-label={
+          singing
+            ? 'Perseverance wheel tracks below the slopes of Singing Canyon on Mars'
+            : 'Layered rock on Mishe Mokwa above the floor of Valle Grande on Mars'
+        }
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           cancel();
@@ -178,7 +186,7 @@ export function Curiosity({
       >
         <img
           alt=""
-          src="/scenes/curiosity/preview.webp"
+          src={folder + 'preview.webp'}
           onLoad={() => setLoaded(true)}
           onError={() => setFailure(true)}
           style={{ left: ax, top: ay, width: width * scale, height: height * scale }}
@@ -193,7 +201,7 @@ export function Curiosity({
             <img
               alt=""
               key={x + '-' + y}
-              src={'/scenes/curiosity/' + x + '-' + y + '.webp'}
+              src={folder + x + '-' + y + '.webp'}
               decoding="async"
               onError={(e) => {
                 e.currentTarget.hidden = true;
@@ -206,12 +214,17 @@ export function Curiosity({
       </div>
       <div
         className="curiosity__strip"
+        style={{ backgroundImage: 'url(' + folder + 'preview.webp)', aspectRatio: width / height }}
         role="slider"
+
         tabIndex={0}
         aria-label="Panorama position"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round((100 * (f.x - 29 - f.w / 2)) / (1419 - 29 - f.w))}
+        aria-valuenow={Math.round(
+          (100 * (f.x - frame({ ...f, x: 0 }, aspect).x)) /
+            (frame({ ...f, x: width }, aspect).x - frame({ ...f, x: 0 }, aspect).x),
+        )}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -239,6 +252,21 @@ export function Curiosity({
             <path d={icons.lens} />
           </svg>
         </button>
+        {singing && (
+          <button title="Find wheel tracks" aria-label="Find wheel tracks" onClick={() => move('tracks')}>
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeDasharray="2 1.5"
+              fill="none"
+            >
+              <path d="M7 22C-2 13 16 11 8 2M16 22C7 13 25 11 17 2" />
+            </svg>
+          </button>
+        )}
         <button aria-label="About this panorama" popoverTarget="mars-credit">
           ⓘ
         </button>
@@ -261,15 +289,31 @@ export function Curiosity({
         </a>
       )}
       <aside id="mars-credit" popover="auto">
-        <strong>Mishe Mokwa · Mars</strong>
-        <p>
-          Curiosity took 29 pictures here on May 29, 2025, its 4,554th day on Mars. The butte rises about 200
-          metres. Pan right across Valle Grande to see Cordillera.
-        </p>
-        <p>The mosaic uses Earth-like daylight colors. Only the photographed terrain is shown.</p>
-        <a href={source} target="_blank" rel="noreferrer">
-          NASA/JPL-Caltech/MSSS · PIA26807 ↗
-        </a>
+        {singing ? (
+          <>
+            <strong>Singing Canyon · Mars</strong>
+            <p>
+              Perseverance took 36 Mastcam-Z images on December 7, 2025, sol 1706. Look for the two wheel
+              tracks curving below the pale layers outside Jezero Crater.
+            </p>
+            <p>The team enhanced the colors to bring out differences between rocks.</p>
+            <a href={source} target="_blank" rel="noreferrer">
+              {singingCredit} ↗
+            </a>
+          </>
+        ) : (
+          <>
+            <strong>Mishe Mokwa · Mars</strong>
+            <p>
+              Curiosity took 29 pictures here on May 29, 2025, its 4,554th day on Mars. The butte rises about
+              200 metres. Pan right across Valle Grande to see Cordillera.
+            </p>
+            <p>The mosaic uses Earth-like daylight colors. Only the photographed terrain is shown.</p>
+            <a href={source} target="_blank" rel="noreferrer">
+              NASA/JPL-Caltech/MSSS · PIA26807 ↗
+            </a>
+          </>
+        )}
       </aside>
     </div>
   );

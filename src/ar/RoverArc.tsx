@@ -8,7 +8,7 @@ import {
   type Texture,
   type Vector2,
 } from 'three';
-import { width, height, tiles } from '../features/curiosity/mars';
+import { width } from '../features/curiosity/mars';
 import { aspect, type RoverView } from './roverView';
 
 // A curved display at the same distance as the other exhibits. Keep the
@@ -37,6 +37,7 @@ export function RoverArc({
     onPointerMove: (e: { pointerId: number; uv?: Vector2 }) => void;
   };
 }) {
+  const { height, tiles, nativeWidth } = view;
   const geometry = useMemo(() => arc(), []);
   const material = useRef<MeshBasicMaterial>(null);
   const detail = useMemo(() => {
@@ -73,7 +74,7 @@ export function RoverArc({
 
     // Fetch just the visible native tiles after the drag settles. Keep
     // the overview visible until the entire crop can be swapped at once.
-    const scale = 15033 / width;
+    const scale = nativeWidth / width;
     const l = (pose.x - pose.w / 2) * scale,
       t = (pose.y - pose.h / 2) * scale;
     const w = pose.w * scale,
@@ -82,7 +83,7 @@ export function RoverArc({
     Promise.all(
       visible.map(async ({ x, y }) => {
         const image = new Image();
-        image.src = '/scenes/curiosity/' + x + '-' + y + '.webp';
+        image.src = '/scenes/' + view.id + '/' + x + '-' + y + '.webp';
         await image.decode();
         return { image, x, y };
       }),
@@ -109,7 +110,11 @@ export function RoverArc({
       });
   });
   return (
-    <mesh name="Curiosity panorama" geometry={geometry} {...pointer}>
+    <mesh
+      name={view.singing ? 'Perseverance panorama' : 'Curiosity panorama'}
+      geometry={geometry}
+      {...pointer}
+    >
       <meshBasicMaterial ref={material} map={preview} toneMapped={false} />
     </mesh>
   );

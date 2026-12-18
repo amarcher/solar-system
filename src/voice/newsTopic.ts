@@ -14,6 +14,8 @@ const subjects = [
   'Voyager 1',
   'Voyager 2',
   'Dragonfly',
+  'Curiosity',
+  'Perseverance',
   'Europa Clipper',
   'Hubble',
   'Webb',

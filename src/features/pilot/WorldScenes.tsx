@@ -24,7 +24,7 @@ export function WorldScenes({
   earthView,
   phases,
   terra,
-  curiosity,
+  curiosity, perseverance,
   dragonfly,
   survey,
   jupiterMap,
@@ -48,6 +48,7 @@ export function WorldScenes({
   phases: () => void;
   terra: () => void;
   curiosity: () => void;
+  perseverance: () => void;
   dragonfly: () => void;
   survey: () => void;
   jupiterMap?: () => void;
@@ -67,6 +68,7 @@ export function WorldScenes({
       case 'earth-day': return choose(() => earthView('day'));
       case 'survey': return choose(survey);
       case 'terra': return choose(terra);
+      case 'perseverance': return choose(perseverance);
       case 'curiosity': return choose(curiosity);
       case 'phases': return choose(phases);
       default: return choose(() => open(id));
@@ -187,7 +189,7 @@ export function WorldScenes({
                   key={id}
                   data-scene-title={titles[id]}
                   data-scene-id={id}
-                  {...(id === 'curiosity' || id === 'terra' ? {} : preview.events(id))}
+                  {...(id === 'curiosity' || id === 'perseverance' || id === 'terra' ? {} : preview.events(id))}
                   className="world-scenes__shot"
                   onClick={() => launch(id)}
                 >

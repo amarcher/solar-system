@@ -1405,6 +1405,23 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if(process.env.SINGING){
+    await say('Show me Perseverance’s panorama');
+    await wait('Perseverance looking toward Singing Canyon');
+    const photo=p.locator('.curiosity');
+    await photo.waitFor();
+    await say('Show me the wheel tracks');
+    await wait('curving wheel tracks. Zoomed in.');
+    await say('Show me the layers');
+    await wait('layered hillside at Singing Canyon. Zoomed in.');
+    await say('Back to the story');
+    await photo.waitFor({state:'detached'});
+    assert.match(await p.locator('.news-reader h2').innerText(),/Perseverance/);
+    assert.deepEqual(errors,[]);
+    console.log('Stella explored Perseverance tracks and layers and returned to the source');
+    await browser.close();
+    process.exit(0);
+  }
   if(process.env.CURIOSITY){
     await say("Show me Curiosity’s panorama");
     await wait('Curiosity’s Mars panorama');

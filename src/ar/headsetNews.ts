@@ -1,3 +1,4 @@
+import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanFirst, romanChoice, requestsRomanViews } from '../voice/romanViews';
 import { headlineBrief, headlinePage, headlineTurn } from '../voice/headlines';
 import { marsCommand, marsReport } from '../features/curiosity/mars';
@@ -40,7 +41,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items.length +
         '. The model has not moved. No news panel or telescope photo is visible.',
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
-      story.link === marsReport.link && photo ? 'Offer “show me the panorama” to see Mishe Mokwa with Curiosity.' : '',
+      story.link === marsReport.link && photo ? 'Offer “show me the panorama” to see Mishe Mokwa with Curiosity or “show me Singing Canyon” for Perseverance.' : '',
       story.link === bennuReport.link ? 'Offer “show me Bennu” to inspect the asteroid or “show me the sample site” to see Nightingale.' : '',
       story.link === voyagerReport.link
         ? 'Offer “send a signal to Voyager” to open the interactive model.'
@@ -171,11 +172,12 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       if (!keep && !saved) snapshot = undefined;
       return;
     }
-    if (photo && story.link === marsReport.link && (marsCommand(message,true,false) || releasePhotoRequest(message))) {
-      if (!photo('curiosity')) return Promise.resolve('The panorama is unavailable. Stay with the story.');
+    const singing=asksPerseverance(message);
+    if (photo && story.link === marsReport.link && (singing || marsCommand(message,true,false) || releasePhotoRequest(message))) {
+      if (!photo(singing?'perseverance':'curiosity')) return Promise.resolve('The panorama is unavailable. Stay with the story.');
       saved = items;
       items = [];
-      answer = Promise.resolve('Opening Curiosity’s panorama. Wait for loading confirmation.');
+      answer = Promise.resolve(singing?'Opening Perseverance’s panorama. Wait for loading confirmation.':'Opening Curiosity’s panorama. Wait for loading confirmation.');
       return answer;
     }
     if (story.link === bennuReport.link && (bennuCommand(message,true) || sampleRequest(message))) {

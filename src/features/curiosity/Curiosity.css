@@ -90,14 +90,14 @@
 .curiosity__strip {
   position: absolute;
   width: min(68vw, 310px);
-  aspect-ratio: 15033/3195;
+
   left: 50%;
   transform: translateX(-50%);
   bottom: max(18px, env(safe-area-inset-bottom));
   border-radius: 10px;
   border: 1px solid #ffffff55;
   overflow: hidden;
-  background: #161312 url('/scenes/curiosity/preview.webp') center/100% 100% no-repeat;
+  background: #161312 center/100% 100% no-repeat;
   box-shadow: 0 2px 15px #0006;
   touch-action: none;
   cursor: crosshair;
@@ -115,5 +115,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .curiosity__strip {
     transition: opacity 0.25s;
+  }
+}
+@media (hover: none) {
+  .curiosity[data-idle='true'] nav button:not(:focus-visible, [aria-label='End conversation']),
+  .curiosity[data-idle='true'] .curiosity__strip:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
   }
 }

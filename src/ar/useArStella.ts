@@ -1,3 +1,4 @@
+import { asksPerseverance } from '../features/curiosity/singing';
 import { sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
 import { marsCommand } from '../features/curiosity/mars';
 import { bennuCommand, type Bennu } from '../features/bennu/model';
@@ -421,7 +422,11 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             turn.begin('stay');
             return;
           }
-          if (!view?.photo?.rover && !news.viewingRover() && marsCommand(message,false,false) && view?.showPhoto('curiosity')) {
+          if (!news.viewingRover() && asksPerseverance(message) && view?.showPhoto('perseverance')) {
+            turn.begin('atlas');
+            return;
+          }
+          if ((!view?.photo?.rover || view.photo.rover.singing) && !news.viewingRover() && marsCommand(message,false,false) && view?.showPhoto('curiosity')) {
             turn.begin('atlas');
             return;
           }

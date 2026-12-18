@@ -1,6 +1,5 @@
 import { melasPlate, reliefBrief, reliefView } from './melasModel';
-import { RoverView, roverImage } from './roverView';
-import { marsBrief } from '../features/curiosity/mars';
+import { RoverView, roverImage, singingImage } from './roverView';
 import { clipperBrief, clipperCommand, clipperImage, clipperReport } from '../voice/clipper';
 import { terraCommand, terraCredit, terraDates, terraHome, terraReport } from '../voice/terra';
 import { ioPhoto, ioPhotoBrief } from '../features/pilot/ioPhotos';
@@ -75,13 +74,13 @@ export function placePhoto(head: Vector3, heading: Vector3) {
 export function photoView(id: string, head: Vector3, heading: Vector3, fromReport = false) {
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = id === 'melas' ? melasPlate : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
+  const image = id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { relief: image === melasPlate ? reliefView() : undefined, rover: image === roverImage ? new RoverView() : undefined, divider: image === terraPair || image === clipperPair ? {value: .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
+  return { relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === terraPair || image === clipperPair ? {value: .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
     playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
@@ -91,6 +90,7 @@ export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   if (image === coronagraph) return 'beta-carinae';
   if (image === opal) return 'opal';
   if (image === melasPlate) return 'melas';
+  if (image === singingImage) return 'perseverance';
   if (image === roverImage) return 'curiosity';
   if (image === clipperPair) return 'clipper-earth';
   if (image === terraPair) return 'terra';
@@ -128,8 +128,9 @@ export function photoBrief(view: PhotoView) {
       return reliefBrief(view.relief!);
     }
     if (image.instrument === 'mastcam') {
+      if(view.rover?.singing && view.status!=='ready') return view.status==='failed' ? 'Perseverance panorama unavailable.' : 'Loading Perseverance’s panorama.';
       if (view.status !== 'ready') return view.status === 'failed' ? 'Curiosity panorama unavailable.' : 'Loading Curiosity’s panorama.';
-      return marsBrief + ' A curved photograph. Drag across the view to pan or tap a detail to magnify. ' + view.rover!.snapshot();
+      return view.rover!.brief + ' A curved photograph. Drag across the view to pan or tap a detail to magnify. ' + view.rover!.snapshot();
     }
     if (image.instrument === 'e-themis') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Europa Clipper scan unavailable.' : 'Loading Europa Clipper’s infrared scan of Earth.';

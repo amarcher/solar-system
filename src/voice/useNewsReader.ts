@@ -1,10 +1,11 @@
+import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanView } from './romanViews';
 import { fornaxRequest, fornaxSpots } from '../features/atlas/fornax';
 import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './coronagraph';
 import type { ClipControl } from './RomanClip';
 import { abellRequest, abellSpots } from '../features/atlas/abell';
 import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, terraReport, terraHome, type TerraPose } from './terra';
-import { marsBrief, marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
+import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
 import { voyagerReport } from '../data/voyager';
 import { Signal, voyagerRequest } from '../features/voyager/model';
 import { changePeriod, selectReports, noReport, newsFilter, publicationBrief, type PublicationWindow } from './newsTopic';
@@ -50,6 +51,7 @@ type Reader = {
   voyager?: Signal;
   bennu?: Bennu;
 };
+const singingReport = { ...marsReport, title:'Perseverance looks toward Singing Canyon on Mars',excerpt:'Perseverance photographed these slopes outside Jezero Crater on December 7, 2025. Look for two curving wheel tracks below the pale bands of rock.' };
 function reportFromUrl(): Reader | null {
   const query = new URLSearchParams(location.search);
   const story = query.get('story');
@@ -60,6 +62,8 @@ function reportFromUrl(): Reader | null {
   }
   if (query.get('observation') === 'terra' && !query.has('atlas'))
     return { items: [terraReport], index: 0, terra: terraHome };
+  if (query.get('observation') === 'perseverance' && !query.has('atlas'))
+    return { items: [singingReport], index: 0, panorama: new Panorama('perseverance') };
   if (query.get('observation') === 'curiosity' && !query.has('atlas'))
     return { items: [marsReport], index: 0, panorama: new Panorama() };
   if (query.get('observation') === 'voyager' && !query.has('atlas'))
@@ -90,7 +94,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       return;
     const url = new URL(location.href);
     if (
-      ['terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity'].includes(
+      ['terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
@@ -288,15 +292,18 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     return terraBrief(terra);
   }
   const isCuriosity = visible?.link === marsReport.link;
-  function openCuriosity() {
+  const openCuriosity = () => openRover('curiosity');
+  const openPerseverance = () => openRover('perseverance');
+  function openRover(id: Panorama['id']) {
+    const panorama=new Panorama(id);
     pending.current = null;
     setAtlas(null);
     setReader(
       isCuriosity && reader
-        ? { ...reader, panorama: new Panorama() }
-        : { items: [marsReport], index: 0, panorama: new Panorama() },
+        ? { ...reader, panorama }
+        : { items: [panorama.singing ? singingReport : marsReport], index: 0, panorama },
     );
-    return marsBrief;
+    return panorama.brief;
   }
   const isVoyager = visible?.link === voyagerReport.link;
   const voyager = reader?.voyager;
@@ -341,7 +348,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         ? 'Terra images failed to load. Offer the NASA source or back to the story. ' + terraReport.link
         : terraBrief(reader.terra)
       : !atlas && reader?.panorama
-        ? marsBrief + ' ' + framing
+        ? reader.panorama.brief + ' ' + framing
         : !atlas && voyager
           ? voyager.brief()
           : !atlas && bennu
@@ -359,7 +366,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
                       (isTerra ? ' ' + terraDates + ' Offer “compare the images” to explore the Gulf Coast with Terra.' : '') +
                       (isCuriosity
-                        ? ' Offer “show me the panorama” to look across Valle Grande with Curiosity.'
+                        ? ' Offer “show me the panorama” to look across Valle Grande with Curiosity or “show me Singing Canyon” for Perseverance.'
                         : '') +
                       (isVoyager ? ' Offer “send a signal to Voyager” to illustrate the round trip.' : '') +
                       (isBennu ? ' Offer “show me Bennu” to open the asteroid’s 3D laser model.' : '') +
@@ -464,11 +471,13 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       );
       if (terra && reader?.terraFailed) return brief;
       if (terra) return compareTerra(terra);
-      const rover = marsCommand(message, isCuriosity, !!reader?.panorama);
+      if (asksPerseverance(message)) return openPerseverance();
+      if (reader?.panorama?.singing && marsCommand(message,false,false)) return openCuriosity();
+      const rover = marsCommand(message, isCuriosity, !!reader?.panorama, reader?.panorama?.singing);
       if (rover) {
         if (!reader?.panorama) return openCuriosity();
         reader.panorama.move(rover);
-        return 'Panorama request ' + rover + '. ' + marsBrief;
+        return 'Panorama request ' + rover + '. ' + reader.panorama.brief;
       }
       if (voyager && visible) {
         if (returnToReport(message) || /^(?:go )?back[.!]?$/i.test(message.trim())) {
@@ -654,7 +663,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     isTerra,
     compareTerra,
     isCuriosity,
-    openCuriosity,
+    openCuriosity, openPerseverance,
     openVoyager,
     isVoyager,
     isBennu,

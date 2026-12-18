@@ -1,8 +1,8 @@
 import type { Expedition } from './expedition';
 
-export type Shortcut = 'earth-night' | 'earth-day' | Expedition | 'survey' | 'phases' | 'curiosity' | 'terra';
+export type Shortcut = 'earth-night' | 'earth-day' | Expedition | 'survey' | 'phases' | 'curiosity' | 'perseverance' | 'terra';
 export const nearby: Record<string, Shortcut[]> = {
-  mars: ['curiosity'],
+  mars: ['curiosity','perseverance'],
   titan: ['kraken', 'titan', 'survey'],
   saturn: ['kraken', 'titan', 'survey'],
   jupiter: ['resonance', 'tide-lineup', 'io-flex', 'europa'],
@@ -21,6 +21,7 @@ export const titles: Record<Shortcut, string> = {
   'ganymede-grooves': 'Grooved ice',
   'callisto-basin': 'Impact basin',
   terra: 'Terra · 2000–2026',
+  perseverance: 'Perseverance’s panorama',
   curiosity: 'Curiosity’s panorama',
   kraken: 'Kraken Mare',
   survey: 'Coastal flight',

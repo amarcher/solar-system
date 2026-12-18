@@ -1,13 +1,6 @@
+import { singingCredit, singingSource } from '../features/curiosity/singing';
 import { Vector2 } from 'three';
-import {
-  Panorama,
-  frame,
-  destination,
-  home,
-  source,
-  type Motion,
-  type Pose,
-} from '../features/curiosity/mars';
+import { Panorama, frame, source, type Motion, type Pose } from '../features/curiosity/mars';
 
 export const roverImage = {
   instrument: 'mastcam',
@@ -17,18 +10,26 @@ export const roverImage = {
   source,
 } as const;
 
+export const singingImage = {
+  instrument: 'mastcam',
+  label: 'Perseverance · Mars',
+  src: '/scenes/perseverance/preview.webp',
+  credit: singingCredit + ' · Mastcam-Z · Enhanced color',
+  source: singingSource,
+} as const;
+
 export const aspect = 2.1;
 export class RoverView extends Panorama {
-  pose = frame(home, aspect);
+  pose = this.frame(this.home, aspect);
   private start = this.pose;
   private grip = new Vector2();
   private motion?: { from: ReturnType<typeof frame>; to: ReturnType<typeof frame>; elapsed: number };
 
   go(action: Motion, instant: boolean) {
-    this.seek(destination(action, this.pose, aspect), instant);
+    this.seek(this.destination(action, this.pose, aspect), instant);
   }
   private seek(p: Pose, instant: boolean) {
-    const to = frame(p, aspect);
+    const to = this.frame(p, aspect);
     if (instant) {
       this.motion = undefined;
       this.pose = to;
@@ -41,7 +42,7 @@ export class RoverView extends Panorama {
     const t = Math.min(1, move.elapsed / 0.85);
     const u = t * t * (3 - 2 * t);
     const { from, to } = move;
-    this.pose = frame(
+    this.pose = this.frame(
       {
         x: from.x + (to.x - from.x) * u,
         y: from.y + (to.y - from.y) * u,
@@ -61,7 +62,7 @@ export class RoverView extends Panorama {
   }
   drag(point: Vector2) {
     const { x, y, w, h, zoom } = this.start;
-    this.pose = frame(
+    this.pose = this.frame(
       { x: x + (this.grip.x - point.x) * w, y: y + (point.y - this.grip.y) * h, zoom },
       aspect,
     );

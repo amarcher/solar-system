@@ -1,3 +1,11 @@
+import {
+  singingBrief,
+  singingFrame,
+  singingHome,
+  singingRegion,
+  singingSource,
+  singingTiles,
+} from './singing';
 import type { NewsItem } from '../../voice/news';
 
 export const source = 'https://www.jpl.nasa.gov/images/pia26807-curiositys-panorama-of-mishe-mokwa-butte/';
@@ -12,8 +20,44 @@ export const marsBrief =
   'Curiosity’s Mars panorama, NASA/JPL-Caltech/MSSS PIA26807. A real 29-frame Mastcam mosaic from sol 4554, May 29, 2025. The news story is dated December 8, 2026. The colors approximate Earth daylight. Mishe Mokwa is a butte about 200 meters tall. Valle Grande separates it from Cordillera on the right. Offer “show me the layers”, “show me the valley”, “find Cordillera”, “zoom in” or “back to the story”. The photo has fixed edges and a single viewpoint.';
 
 export type Pose = { x: number; y: number; zoom: number };
-export type Motion = 'home' | 'layers' | 'valley' | 'cordillera' | 'in' | 'out' | 'left' | 'right';
+export type Motion = 'tracks' | 'home' | 'layers' | 'valley' | 'cordillera' | 'in' | 'out' | 'left' | 'right';
 export class Panorama {
+  readonly singing: boolean;
+  readonly id: 'curiosity' | 'perseverance';
+  constructor(id: Panorama['id'] = 'curiosity') {
+    this.id = id;
+    this.singing = id === 'perseverance';
+  }
+  get nativeWidth() {
+    return this.singing ? 22895 : 15033;
+  }
+  get height() {
+    return this.singing ? (4769 * width) / 22895 : height;
+  }
+  get tiles() {
+    return this.singing ? singingTiles : tiles;
+  }
+  get source() {
+    return this.singing ? singingSource : source;
+  }
+  get brief() {
+    return this.singing ? singingBrief : marsBrief;
+  }
+  get home() {
+    return this.singing ? singingHome : home;
+  }
+  frame(p: Pose, aspect: number) {
+    return this.singing ? singingFrame(p, aspect) : frame(p, aspect);
+  }
+  destination(action: Motion, p: Pose, aspect: number): Pose {
+    if (!this.singing) return destination(action, p, aspect);
+    if (action === 'home') return singingHome;
+    if (action === 'tracks') return { x: aspect < 0.8 ? 141 : 150, y: aspect < 0.8 ? 154 : 164, zoom: 1.75 };
+    if (action === 'layers') return { x: 714, y: 156, zoom: 2.15 };
+    if (action === 'left' || action === 'right')
+      return { ...p, x: p.x + singingFrame(p, aspect).w * (action === 'left' ? -0.68 : 0.68) };
+    return { ...p, zoom: p.zoom * (action === 'in' ? 1.8 : action === 'out' ? 1 / 1.8 : 1) };
+  }
   private note = 'Waiting for the photograph.';
   private listeners = new Set<() => void>();
   subscribe = (listener: () => void) => {
@@ -24,8 +68,9 @@ export class Panorama {
   };
   snapshot = () => this.note;
   report(p: Pose, failed: boolean) {
-    const place =
-      p.x < 460
+    const place = this.singing
+      ? singingRegion(p)
+      : p.x < 460
         ? 'the rocky plain left of Mishe Mokwa'
         : p.x < 865
           ? p.y < 159
@@ -54,7 +99,12 @@ export class Panorama {
     this.handler?.(action);
   }
 }
-export function marsCommand(message: string, story: boolean, open: boolean): Motion | undefined {
+export function marsCommand(
+  message: string,
+  story: boolean,
+  open: boolean,
+  singing = false,
+): Motion | undefined {
   const text = message
     .trim()
     .toLowerCase()
@@ -74,9 +124,11 @@ export function marsCommand(message: string, story: boolean, open: boolean): Mot
     return 'home';
   if (story && target && /^(?:panorama|photo|image|picture|rover view)$/.test(target)) return 'home';
   if (!open) return;
+  if (singing && target && /^(?:(?:perseverance's|rover) )?(?:wheel |tire )?tracks$/.test(target))
+    return 'tracks';
   if (target && /^(?:rock )?layers$/.test(target)) return 'layers';
-  if (target === 'valle grande' || target === 'valley') return 'valley';
-  if (target === 'cordillera') return 'cordillera';
+  if (!singing && (target === 'valle grande' || target === 'valley')) return 'valley';
+  if (!singing && target === 'cordillera') return 'cordillera';
   if (/^(?:zoom in|get closer|go closer)$/.test(text)) return 'in';
   if (/^(?:zoom out|go wider|pull back)$/.test(text)) return 'out';
   if (/^(?:reset|recenter|center it)$/.test(text)) return 'home';
@@ -104,6 +156,7 @@ export function frame(p: Pose, aspect: number) {
 }
 export function destination(action: Motion, p: Pose, aspect: number): Pose {
   switch (action) {
+    case 'tracks':
     case 'home':
       return home;
     case 'valley':

@@ -99,7 +99,7 @@ export function NewsReader({
           hangUp={hangUp}
         />
       ) : reader.panorama ? (
-        <Curiosity talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
+        <Curiosity key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
       ) : reader.split !== undefined ? (
         <ClipperEarth split={reader.split} compare={news.compare} back={news.back} hangUp={hangUp} />
       ) : (
@@ -195,6 +195,11 @@ export function NewsReader({
                   </button>
                 )}
                 {news.isCuriosity && (
+                  <div className="news-reader__rovers">
+                  <button type="button" className="news-reader__photo" aria-label="Open Perseverance panorama" onClick={news.openPerseverance}>
+                    <img src="/scenes/perseverance.webp" alt="Singing Canyon on Mars" />
+                    <span>Perseverance ↗</span>
+                  </button>
                   <button
                     type="button"
                     className="news-reader__photo"
@@ -202,8 +207,9 @@ export function NewsReader({
                     onClick={news.openCuriosity}
                   >
                     <img src="/scenes/curiosity.webp" alt="Mishe Mokwa on Mars" />
-                    <span>Curiosity · NASA/JPL-Caltech/MSSS ↗</span>
+                    <span>Curiosity ↗</span>
                   </button>
+                  </div>
                 )}
                 {news.clipper && (
                   <button

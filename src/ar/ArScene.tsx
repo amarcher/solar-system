@@ -1944,6 +1944,7 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
       }
     } else if (!surface && target === 'mars') {
       choices.push({icon:'room',label:'Valles Marineris',cue:'Compare elevations in a 3D map of Melas Chasma.',press:()=>showPhoto('melas')});
+      choices.push({path:'perseverance.webp',icon:'photo',label:'Perseverance panorama',press:()=>showPhoto('perseverance')});
       choices.push({path:'curiosity.webp',icon:'photo',label:'Curiosity panorama',press:()=>showPhoto('curiosity')});
     } else if (!surface && target === 'earth' && !signal) {
       choices.push({ path: 'earth-night.webp', icon: 'lens', label: 'Earth at night', press: () => earthView('night') });
@@ -2054,7 +2055,8 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
       const rover = photo.rover;
       if (photo.status === 'ready') {
         add('previousPhoto','Pan left',()=>rover.go('left',reducedMotion));
-        add('home','Mishe Mokwa',()=>rover.go('home',reducedMotion));
+        if(rover.singing)add('photo','Wheel tracks',()=>rover.go('tracks',reducedMotion));
+        add('home',rover.singing?'Singing Canyon':'Mishe Mokwa',()=>rover.go('home',reducedMotion));
         add('nextPhoto','Pan right',()=>rover.go('right',reducedMotion));
       }
     } else if (photo.player) {
@@ -2311,7 +2313,7 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
       fromMap: !!surface?.fromMap && !byVehicle,
       locatePhoto(message) {
         if (photo?.rover && photo.status === 'ready') {
-          const action = marsCommand(message,true,true);
+          const action = marsCommand(message,true,true,photo.rover.singing);
           if (action) {
             photo.rover.go(action,reducedMotion);
             return true;

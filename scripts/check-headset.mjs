@@ -428,14 +428,15 @@ try {
         }
       }
       await context(title);
-      await say('Show me the panorama');
+      const singing=!!process.env.SINGING;
+      await say(singing?'Show me Singing Canyon':'Show me the panorama');
       const snap=async label=>{
-        await p.waitForFunction(()=>scene.getObjectByName('Curiosity panorama')?.material.map.isCanvasTexture);
+        await p.waitForFunction(name=>scene.getObjectByName(name)?.material.map.isCanvasTexture,singing?'Perseverance panorama':'Curiosity panorama');
         await p.waitForTimeout(300);
         const path='/tmp/rover-'+mode+'-'+label+'.jpg';
         await p.screenshot({path,quality:96});
         const data=await p.evaluate(()=>{
-          const mesh=scene.getObjectByName('Curiosity panorama');
+          const mesh=scene.getObjectByName('Perseverance panorama')??scene.getObjectByName('Curiosity panorama');
           const {image}=mesh.material.map;
           const pixels=image.getContext('2d').getImageData(0,0,image.width,image.height).data;
           // Dark rock shadows are real. Missing coverage forms long black
@@ -458,6 +459,22 @@ try {
         assert.ok(!data.gaps && data.edge<80);
         return data.hash;
       };
+      if(singing){
+        await context('the crest above Singing Canyon');
+        const first=await snap('singing');
+        await say('Find the wheel tracks');
+        await context('curving wheel tracks. Zoomed in.');
+        const tracks=await snap('tracks');
+        await say('Show me the layers');
+        await context('layered hillside at Singing Canyon. Zoomed in.');
+        assert.equal(new Set([first,tracks,await snap('bands')]).size,3);
+        await say('Back to the story');
+        await context(title);
+        await p.waitForFunction(()=>!scene.getObjectByName('Perseverance panorama'));
+        assert.deepEqual(guideErrors,[]);
+        await browser.close();
+        process.exit(0);
+      }
       await context('View centered on the layered slopes');
       const start=await snap('start');
       await say('Show me the layers');

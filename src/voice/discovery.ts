@@ -54,6 +54,7 @@ const galleryCues: Record<string, string> = {
   ...cues,
   survey: 'Follow a coastline traced from Cassini radar. The flight path and lighting are imagined.',
   phases: 'Move between orbit and the ground to see how much of the Moon’s sunlit half faces Earth.',
+  perseverance: 'Find Perseverance’s wheel tracks near Singing Canyon.',
   curiosity: 'Look around Mars from Curiosity’s camera position.',
   voyager: 'Send a simulated signal and watch how far light travels in one day.',
   bennu: 'Turn the asteroid to inspect its boulder-covered surface.',
