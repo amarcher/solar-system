@@ -243,11 +243,24 @@ try {
       await ready(scene);
       await page.goForward();
       await verifySite();
+      const editSite = width !== 844;
+      const edited = button(/Observer location · 12\.3N/);
+      if (editSite) {
+        // Changing observer cancels the temporary pin. Revisiting this
+        // entry should open Sky with the chosen observer.
+        await press(site);
+        await page.getByLabel('Lat', { exact: true }).fill('12.3');
+        await ready(edited);
+        await page.goBack();
+        await ready(scene);
+        await page.goForward();
+        await ready(edited);
+      }
       await page.goBack();
       await ready(scene);
       await press(scene);
       await press(button('Local sky'));
-      await ready(button(/Greenwich/));
+      await ready(editSite ? edited : button(/Greenwich/));
       assert.deepEqual(errors, []);
     } catch (e) {
       console.log(

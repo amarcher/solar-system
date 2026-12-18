@@ -23,7 +23,7 @@ export function useSkyTrip(
   const { mode, setMode, setSite, visitingSite } = useAstronomy();
   // Only opaque visit numbers enter browser history. The locations stay
   // in this tab and the home observer is restored after leaving the trip.
-  const sites = useRef(new Map<number, ObserverLocation>());
+  const sites = useRef(new Map<number, ObserverLocation | null>());
   const pendingSite = useRef<number | null>(null);
   function visitSite(site: ObserverLocation) {
     history.replaceState({ ...history.state, globeMode: mode }, '');
@@ -57,10 +57,7 @@ export function useSkyTrip(
   const launch = (target: NavigationState) => {
     const path = navToPath(target);
     if (mode !== 'sky' || path === location.pathname) return;
-    const origin = { ...history.state, localSky: path };
-    // Choosing geolocation or editing the observer cancels the pin.
-    if (!visitingSite) delete origin.skySite;
-    history.replaceState(origin, '');
+    history.replaceState({ ...history.state, localSky: path }, '');
     pending.current = path;
     setAway(true);
     trip.current = journey(target);
@@ -80,6 +77,11 @@ export function useSkyTrip(
       history.replaceState({ ...history.state, skySite: pendingSite.current }, '');
       pendingSite.current = null;
     }
+    // Editing the observer cancels the pin, but this is still a Sky
+    // entry. Null follows the home observer. Undefined is an unknown
+    // entry (e.g. after reload), which must not restore a visit.
+    const key = history.state?.skySite;
+    if (mode === 'sky' && !visitingSite && sites.current.has(key)) sites.current.set(key, null);
     if (pending.current && pending.current === location.pathname) {
       history.replaceState({
         ...history.state, fromLocalSky: pending.current,
@@ -89,7 +91,7 @@ export function useSkyTrip(
     }
     if (mode !== 'sky' && !(mode === 'orrery' && history.state?.fromLocalSky === location.pathname))
       setSite(null);
-  }, [nav, mode, setSite, session]);
+  }, [nav, mode, setSite, session, visitingSite]);
 
   // Navigation and the observer can both change during popstate. Keep
   // this listener attached until every handler has seen the same entry.
@@ -98,14 +100,14 @@ export function useSkyTrip(
     const destination = event.state?.fromLocalSky ? pathToNav(location.pathname) : null;
     trip.current = journey(destination);
     const site = sites.current.get(event.state?.skySite);
-    if (site) setSite(site);
+    if (site !== undefined) setSite(site);
     const forecast = forecasts.current.get(event.state?.tonight);
     // Forward reopens the same forecast. Returning from a planet carries
     // the running sky clock instead of rewinding to the start of the visit.
-    if (forecast && !event.state?.localSky) {
+    if (forecast && site !== null && !event.state?.localSky) {
       setMode('sky', forecast);
       aimTonight(forecast.target);
-    } else if (site || event.state?.localSky) setMode('sky');
+    } else if (site !== undefined || event.state?.localSky) setMode('sky');
     else if (mode === 'sky' && event.state?.globeMode === 'artistic') setMode('artistic');
     else if (event.state?.fromLocalSky || (mode === 'sky' && (location.pathname !== '/' || event.state?.globeMode === 'orrery'))) setMode('orrery');
   });
@@ -115,14 +117,14 @@ export function useSkyTrip(
   }, []);
 
   const returnToSky = useCallback(() => {
-    if (mode === 'sky' && ((visitingSite && history.state?.skySite) || forecasts.current.has(history.state?.tonight))) {
+    if (mode === 'sky' && (sites.current.has(history.state?.skySite) || forecasts.current.has(history.state?.tonight))) {
       history.back();
       return true;
     }
     if (mode !== 'orrery' || history.state?.fromLocalSky !== location.pathname) return false;
     if (!trip.current?.retreat?.()) history.back();
     return true;
-  }, [mode, visitingSite]);
+  }, [mode]);
 
   function returnToObserver() {
     const state = history.state;
