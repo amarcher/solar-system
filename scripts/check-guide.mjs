@@ -1,3 +1,4 @@
+import { checkNewsTool } from './check-news-tool.mjs';
 import { checkPortraitGuide } from './check-portrait-guide.mjs';
 import {ringPoint} from './ring-point.mjs';
 import {checkPullTransition} from './check-pull-transition.mjs';
@@ -50,6 +51,15 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
+  if (process.env.NEWS_TOOL) {
+    await p.goto('/', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    await checkNewsTool(p, false);
+    assert.deepEqual(errors, []);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.STELLA_TOOLS) {
     // Deliberately skip transcripts. Exercise exactly what a hosted tool
     // invocation would see in a connected browser session.

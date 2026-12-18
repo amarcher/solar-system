@@ -9,6 +9,7 @@ import { isFlightControl, type FlightControl } from '../features/pilot/flightCon
 import { isAlignment, isOrbitPace, type OrbitPace, type AlignmentRequest } from '../features/pilot/alignment';
 import { isLensRequest, type LensRequest } from '../features/pilot/optics';
 import {astronomyNews} from './news';
+import { newsTool } from './newsTopic';
 import { isFlyover, isExpedition, type Expedition } from '../features/pilot/expedition';
 import type { NavigationState } from '../types/celestialBody';
 import type { ViewMode } from '../astronomy/types';
@@ -66,7 +67,7 @@ export interface SceneToolHandlers {
 /** Read current state at invocation, never the state when the session started. */
 export function createSceneTools(read: () => SceneVoiceState, handlers: () => SceneToolHandlers) {
   return {
-    get_astronomy_news:()=>handlers().onNews?.() ?? astronomyNews(),
+    get_astronomy_news: newsTool((...filters) => (handlers().onNews ?? astronomyNews)(...filters)),
     explore_scene: ({scene}:{scene?:unknown}, pair?: PullPair)=>{
       if (scene === 'nearby') {
         const state = read();

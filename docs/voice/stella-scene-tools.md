@@ -44,6 +44,12 @@ On December 18, 2026 all 15 existing definitions matched the local contracts. Th
 
 Run `STELLA_TOOLS=1 node scripts/check-guide.mjs` with the scripted agent dev server to exercise these client actions directly. This checks the rendered app without transcript shortcuts. The check does not establish whether the live agent chooses the tool or speaks the expected answer.
 
+### Filtered NASA tool calls
+
+The staged `get_astronomy_news` accepts optional `topic`, `period` and `headlines`. For example, use `{"topic":"Mars","period":"yesterday","headlines":true}` to offer the matching stories in publication order. Periods use the current UTC calendar even in a historical Orrery. Topics are matched locally against known astronomy subjects. The feed request carries no topic or transcript. Unknown subjects require clarification. An empty result means no matching item in the available feed.
+
+Run `NEWS_TOOL=1 node scripts/check-guide.mjs` with the scripted server. In the combined headset checkout run `NEWS_TOOL=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` and repeat with `ROOM_GUIDE=1`. The fixture mixes topics and dates. The tests invoke the tool directly and check the selected article or spoken choices. Verify both clients before enabling the new schema.
+
 ## Scoped deployment
 
 1. Release and verify the browser and headset handlers before attaching new tools. Use the shared space-content playbook. The local prompt revision and new tools have not been published.
