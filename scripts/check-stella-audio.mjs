@@ -48,9 +48,9 @@ export async function prepareAudioTest(page) {
   });
   return {
     external,
-    async verify(select) {
+    async verify(select, label = 'Talk to Stella') {
       assert.equal(await page.evaluate(() => converters.length), 0);
-      await select('Talk to Stella');
+      await select(label);
       await page.waitForFunction(() => audioInputs.length > 0);
       for (let i = 0; i < 100 && !(messages.has('audio') && messages.has('contextual_update')); i++) {
         await delay(100);

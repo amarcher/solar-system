@@ -28,7 +28,7 @@ export function headsetControls() {
       remaining = 0;
       dismissed = true;
     },
-    update(y: number, dt: number, reduced: boolean, inSession: boolean, surface: boolean, byVehicle = false) {
+    update(y: number, dt: number, reduced: boolean, inSession: boolean, surface: boolean, byVehicle = false, aimingMic = false) {
       remaining = Math.max(0, remaining - dt);
       // The model is initially 45 cm below eye level at 1.4 m.
       // Looking at its center should not count as looking for controls.
@@ -41,12 +41,14 @@ export function headsetControls() {
       previousThreshold = threshold;
       if (y > (byVehicle ? -0.46 : surface ? -0.14 : -0.32)) {
         if (lowered && !dismissed) remaining = Math.max(remaining, 1.6);
-        lowered = dismissed = false;
+        lowered = false;
+        if (!aimingMic) dismissed = false;
       } else if (y < threshold && !lowered) {
         lowered = true;
         if (!dismissed) expanded = true;
       }
 
+      if (aimingMic && !dismissed) remaining = Math.max(remaining, .5);
       const visible = !inSession || remaining > 0 || (lowered && !dismissed);
       opacity =
         reduced || !inSession

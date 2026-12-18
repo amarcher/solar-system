@@ -383,7 +383,8 @@ const STELLA_TEXT: Record<StellaState, string> = {
   off: 'Talk to Stella',
   connecting: 'Calling Stella…',
   on: 'Stop Stella',
-  error: 'Stella can’t talk now',
+  error: 'Call failed · Retry',
+  blocked: 'Allow mic · Retry',
 };
 
 type BarAction = { icon: ControlIcon; label: string; selected?: boolean; press: () => void; fixed?: boolean };
@@ -397,7 +398,7 @@ function SceneButton({ path, ...props }: BarButtonProps & { path: string }) {
 
 function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceFocus }: BarButtonProps & { image?: CanvasImageSource }) {
   const { icon, label, selected, press } = action;
-  const target = useMemo(() => ({ label, previewScope }), [label, previewScope]);
+  const target = useMemo(() => ({ label, previewScope, mic: icon === 'voice' || icon === 'muted' }), [label, previewScope, icon]);
   const texture = useMemo(
     () => image ? passagePoster(image, label) : controlIcon(icon, label, !!selected),
     [icon, label, selected, image],
@@ -1461,7 +1462,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (visiting) origin.current.localToWorld(moonEye.copy(head));
     const ideal = anchorInFront(head, heading(), BAR, barIdeal);
     // Looking steeply down, at the buttons themselves, gives no reliable heading; leave them be.
-    controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!visiting, byVehicle);
+    // A level gaze can still mean a controller is aiming at the microphone.
+    const aimingMic = !!aimedControl && 'mic' in aimedControl && aimedControl.mic === true;
+    controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!visiting, byVehicle, aimingMic);
     if (picker && (!compact || controls.opacity < .03)) setPicker(undefined);
     if (surface?.browsing && controls.opacity < .03) setLanding({ ...surface, browsing: false });
     const level = forward.setY(0).lengthSq() > 0.1;
@@ -2425,7 +2428,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
   if (session && stella !== 'unavailable') {
     const active = stella === 'on' || stella === 'connecting';
-    const icon = stella === 'on' ? 'stop' : stella === 'connecting' ? 'more' : stella === 'error' ? 'muted' : 'voice';
+    const icon = stella === 'on' ? 'stop' : stella === 'connecting' ? 'more' : (stella === 'error' || stella === 'blocked') ? 'muted' : 'voice';
     add(icon, STELLA_TEXT[stella], onStellaTap, active, active);
   }
   if (session) add('exit', 'Leave', onLeave, false, true);
