@@ -150,22 +150,6 @@ export function newsTool(
   };
 }
 
-// Use the same subjects for filtering and visiting. A generic satellite
-// reference ("the moon Titan") must not introduce Earth's Moon.
-const satelliteNames = new Set(moons.map(m => m.id));
-export function reportSubjects(text: string) {
-  return text
-    .replace(/’/g, "'")
-    .replace(/\bthe moon\s+(\w+)/gi, (phrase, next: string) =>
-      satelliteNames.has(next.toLowerCase()) || next.toLowerCase() === 'of' ? next : phrase)
-    .replace(/\b(?:the moon|earth's moon|lunar)\b/gi, 'the Moon')
-    .replace(/\bthe Red Planet\b/g, 'Mars')
-    .replace(/\bmartian\b/gi, 'Mars')
-    .replace(/\bEarth Observatory\b/gi, '')
-    .replace(/\b(?:Earth|Mars|Jupiter|Neptune|Saturn|Venus)[- ](?:like|sized?|mass|class)\b/gi, '')
-    .replace(/\b(?:super|near)[- ]Earth\b/gi, '');
-}
-
 const terms: Record<string, RegExp> = {
   Moon: /\bthe moon\b/i,
   Sun: /\b(?:sun|sunspots?|solar (?:flare|storm|wind|corona)\w*)\b/i,
@@ -198,4 +182,20 @@ export function noReport(topic: string) {
     topic +
     ' in the available NASA headlines and summaries. Do not infer there is no news elsewhere. Offer “space news” for all available stories.'
   );
+}
+
+// Use the same subjects for filtering and visiting. A generic satellite
+// reference ("the moon Titan") must not introduce Earth's Moon.
+const satelliteNames = new Set(moons.map(m => m.id));
+export function reportSubjects(text: string) {
+  return text
+    .replace(/’/g, "'")
+    .replace(/\bthe moon\s+(\w+)/gi, (phrase, next: string) =>
+      satelliteNames.has(next.toLowerCase()) || next.toLowerCase() === 'of' ? next : phrase)
+    .replace(/\b(?:the moon|earth's moon|lunar)\b/gi, 'the Moon')
+    .replace(/\bthe Red Planet\b/g, 'Mars')
+    .replace(/\bmartian\b/gi, 'Mars')
+    .replace(/\bEarth Observatory\b/gi, '')
+    .replace(/\b(?:Earth|Mars|Jupiter|Neptune|Saturn|Venus)[- ](?:like|sized?|mass|class)\b/gi, '')
+    .replace(/\b(?:super|near)[- ]Earth\b/gi, '');
 }
