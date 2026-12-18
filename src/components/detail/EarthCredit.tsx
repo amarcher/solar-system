@@ -18,7 +18,8 @@ export function EarthCredit() {
         CC BY 4.0
       </a>
       ). Black Marble guides the glow of populated areas when available. Individual lights and hills are
-      artistic impressions. The Moon’s apparent size and orientation use the observing site and time. Its
+      artistic impressions. Moonlit water and terrain follow the Moon’s direction, phase and eclipse shadow.
+      Reflections, waves and brightness are illustrated. The Moon’s apparent size and orientation use the observing site and time. Its
       surface map includes fixed shading. Earth’s shadow during lunar eclipses is modeled, with illustrative
       copper tones. From Tycho, city lights use enhanced Black Marble imagery when available. The telescope
       models planetary phases with fixed maps and illustrated Venus clouds. Sky’s telescope illustrates

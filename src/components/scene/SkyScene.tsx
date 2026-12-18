@@ -6,6 +6,7 @@ import { Html } from '@react-three/drei';
 import type { NavigationState, Planet } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
+import { moonlight } from '../../astronomy/moonlight';
 import { SkyPlanet } from './SkyPlanet';
 import { isDiscPlanet, lunarFrame, discRadius } from '../../astronomy/telescope';
 import { SkyGiant } from './SkyGiant';
@@ -91,6 +92,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
   const sunRef = useRef<Group>(null);
   const sunlight = useRef<import("three").DirectionalLight>(null);
   const eclipse = useRef<ReturnType<typeof lunarFrame>['shadow']>(null);
+  const moonLevel = useRef(0);
   const moonRef = useRef<Group>(null);
   const jovianMoons = useRef<Group>(null);
 
@@ -144,6 +146,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
           moonRef.current.position.set(x, y, z);
           const frame = lunarFrame(date, observer, moonRef.current.position);
           eclipse.current = frame.shadow;
+          moonLevel.current = moonlight(moonRef.current.position, frame);
           moonRef.current.quaternion.copy(frame.orientation);
           moonRef.current.userData.angularRadius = frame.radius;
           sunlight.current?.position.copy(frame.sunlight);
@@ -318,7 +321,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
       ))}
 
       {/* Horizon + compass */}
-      {moonFrame ? <LocalHorizon daylight={daylightRef} /> : <EarthHorizon daylight={daylightRef} sun={sunRef} />}
+      {moonFrame ? <LocalHorizon daylight={daylightRef} /> : <EarthHorizon daylight={daylightRef} sun={sunRef} moon={moonRef} moonLevel={moonLevel} />}
       {!moonFrame && showLabels && <HorizonCompass />}
 
       {/* Parallel sunlight follows the apparent Sun even below the horizon. */}

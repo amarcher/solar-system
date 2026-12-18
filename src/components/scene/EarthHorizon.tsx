@@ -6,6 +6,7 @@ import { usePlanetTexture, useTexturePath } from '../../utils/textures';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { skyBand, bearings, loadSkyCoast, skyCoast } from '../../astronomy/skyCoast';
 import { useAstronomy } from '../../astronomy/useAstronomy';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { celestialVertex } from './celestialShaders';
 
 // View-aligned sky dome. Keep the upper edge at or below the geometric
@@ -14,7 +15,8 @@ const fragment = `
   varying vec3 vDirection;
   uniform sampler2D shores;
   uniform float day, offset;
-  uniform vec3 sun;
+  uniform vec3 sun, moon;
+  uniform float illumination, drift;
   float hash(vec2 p) {
     vec3 v = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
     v += dot(v,v.yzx+33.33);
@@ -25,6 +27,14 @@ const fragment = `
     f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
                mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+  }
+  // Wrap the lattice, including its neighbour at the south seam.
+  float crestNoise(vec2 p){
+    vec2 i=floor(p), f=fract(p);
+    f=f*f*(3.-2.*f);
+    float l=mod(i.x,512.), r=mod(i.x+1.,512.);
+    return mix(mix(hash(vec2(l,i.y)),hash(vec2(r,i.y)),f.x),
+               mix(hash(vec2(l,i.y+1.)),hash(vec2(r,i.y+1.)),f.x),f.y);
   }
   float ridge(vec2 p) {
     return .52*noise(p)+.27*noise(2.3*p)+.14*noise(5.7*p)+.07*noise(14.*p);
@@ -52,10 +62,16 @@ const fragment = `
     // Broad skyglow follows the same azimuth as the lights below it.
     vec3 amber=vec3(1.,.49,.19);
     air+=amber*(.075*city*exp(-max(0.,h)*9.));
+    float light=illumination*(1.-smoothstep(.01,.55,day));
+    vec3 silver=vec3(.56,.74,1.);
+    float halo=pow(clamp(dot(d,moon),0.,1.),90.);
+    air+=silver*light*(.014+.13*halo);
+    opacity+=light*halo*.14*(1.-opacity);
     vec2 water=d.xz/max(.017,-h);
     vec2 q=water*vec2(7.,21.);
     float footprint=length(fwidth(q));
     float lampSize=max(340.*fwidth(h),326.*length(fwidth(compass)));
+    float filterWidth=max(fwidth(h)*185.,length(fwidth(compass))*82.);
     if(h>aa){
       gl_FragColor=vec4(air,opacity);
       #include <colorspace_fragment>
@@ -76,6 +92,23 @@ const fragment = `
     sea+=vec3(1.,.8,.52)*day*sparkle*.92;
     sea+=vec3(1.,.46,.16)*glow*pow(facing,64.)*fresnel*(.3+wave+.7*swell);
     sea*=1.+.29*wave+.34*swell;
+
+    // A column of glints on facets sloping toward the Moon. Horizontal
+    // streaks stay anchored to the compass as the observer turns. Fade
+    // unresolved crests into the mean reflection at the horizon.
+    if(light>.001){
+      vec3 halfRay=d-moon;
+      float bend=length(halfRay.xz)/max(.01,-halfRay.y);
+      vec2 ripples=vec2(angle*(512./6.2831853),h*185.);
+      float swellHeight=noise(compass*12.+h*14.);
+      float facets=.68*crestNoise(ripples+vec2(swell*1.3,drift+swellHeight*1.8))
+                  +.32*crestNoise(ripples*2.+vec2(.7*drift,-drift+wave));
+      float crests=smoothstep(.5,.81,facets+.11*swell);
+      crests=mix(.17,crests,smoothstep(.003,.064,-h)*(1.-smoothstep(.32,1.4,filterWidth)));
+      float path=exp(-31.*bend*bend);
+      float spread=exp(-4.*bend*bend);
+      sea+=silver*light*(.009+.014*swell+(.026+.16*crests)*spread+(.038+.91*crests)*path);
+    }
 
     // Three overlapping silhouettes. Bearings and water exposure come
     // from geography. Individual mountains and their heights are invented.
@@ -99,6 +132,7 @@ const fragment = `
     float sunward=dot(compass,sun.xz);
     float fold=ridge(plain*3.6+terrain*7.+slopeNoise*2.);
     float patchLight=.52+.68*slopeNoise+.19*fold-.15*sunward;
+    shade+=silver*light*(.003+.019*max(0.,slopeNoise+.38*fold-.24*dot(compass,moon.xz)));
     shade*=patchLight;
     vec3 hill=mix(shade,veil,.33+.085*smoothstep(-.18,0.,h));
     vec3 land=mix(sea,hill,farMask);
@@ -136,11 +170,16 @@ const fragment = `
 export function EarthHorizon({
   daylight,
   sun,
+  moon,
+  moonLevel,
 }: {
   daylight: RefObject<number>;
   sun: RefObject<Group | null>;
+  moon: RefObject<Group | null>;
+  moonLevel: RefObject<number>;
 }) {
-  const { observer } = useAstronomy();
+  const { observer, rate } = useAstronomy();
+  const reduced = useReducedMotion();
   const { settings } = useGraphicsQuality();
   const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   const surface = usePlanetTexture('earth', { maxWidth: settings.bodyWidth });
@@ -173,6 +212,9 @@ export function EarthHorizon({
     () => ({
       shores: { value: texture },
       sun: { value: new Vector3() },
+      moon: { value: new Vector3() },
+      illumination: { value: 0 },
+      drift: { value: 0 },
       day: { value: 0 },
       offset: { value: 0 },
     }),
@@ -193,10 +235,13 @@ export function EarthHorizon({
     );
     map.needsUpdate = true;
   }, [index, observer, surface, lights]);
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (!material.current || !sun.current) return;
     const u = material.current.uniforms;
     u.sun.value.copy(sun.current.position).normalize();
+    if (moon.current) u.moon.value.copy(moon.current.position).normalize();
+    u.illumination.value = moon.current?.visible ? moonLevel.current : 0;
+    if (rate && !reduced) u.drift.value += Math.min(delta, .08) * .55;
     u.day.value = daylight.current;
     u.offset.value = observer.latitude * 0.19 + Math.sin((observer.longitude * Math.PI) / 180) * 8;
   });
