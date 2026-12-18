@@ -169,8 +169,15 @@ try {
         await p.evaluate((label) => aimAt(label), label);
       }
       if (audio) {
-        for (const value of [null, 1, 0]) {
-          const start = await p.evaluate(v => { if (v !== null) trigger(v); return draws; }, value);
+        // The dock can still be following the head after the glance.
+        // Track the icon until the renderer shows its hover enlargement.
+        await p.waitForFunction(name => {
+          if (!panels()[name]) return false;
+          aimAt(name);
+          return panels()[name].scale.z > 1;
+        }, label);
+        for (const value of [1, 0]) {
+          const start = await p.evaluate(v => { trigger(v); return draws; }, value);
           await p.waitForFunction(n => draws >= n + 3, start);
         }
         return;
@@ -182,7 +189,9 @@ try {
     };
     await p.waitForFunction(() => window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 65);
     await p.waitForTimeout(1250);
-    if (audio || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    if (audio) {
+      await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
+    } else if (process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));

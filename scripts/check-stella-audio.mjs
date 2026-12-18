@@ -51,11 +51,15 @@ export async function prepareAudioTest(page) {
     async verify(select) {
       assert.equal(await page.evaluate(() => converters.length), 0);
       await select('Talk to Stella');
+      await page.waitForFunction(() => audioInputs.length > 0);
       for (let i = 0; i < 100 && !(messages.has('audio') && messages.has('contextual_update')); i++) {
         await delay(100);
       }
       assert.deepEqual(external, []);
-      assert.equal(await page.evaluate(() => converters.length), 2);
+      const status = await page.evaluate(() => ({
+        converters: converters.length, inputs: audioInputs.length, panels: Object.keys(panels()),
+      }));
+      assert.equal(status.converters, 2, JSON.stringify({...status, messages: [...messages]}));
       assert.ok(messages.has('audio') && messages.has('contextual_update'), 'audio startup failed');
       socket.send(JSON.stringify({
         type: 'client_tool_call',
