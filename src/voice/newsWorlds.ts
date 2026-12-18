@@ -41,7 +41,20 @@ export function publicationAnswer(message: string, story: NewsItem) {
     ' UTC. This is the publication date. Do not assume the observation happened then. Keep the current view and simulation time.';
 }
 
-export function newsFollowUp(message: string, worlds: Destination[], choosing = false) {
+type NewsAction =
+  | { delta: -1 | 1; target?: never; question?: never; choices?: never }
+  | { target: Destination; delta?: never; question?: never; choices?: never }
+  | { question: string; choices?: Destination[]; target?: never; delta?: never };
+
+function askWorld(choices: Destination[]) {
+  return {
+    choices,
+    question: 'Which world would you like to explore, ' +
+      new Intl.ListFormat('en', { type: 'disjunction' }).format(choices.map((w) => w.name)) + '?',
+  };
+}
+
+export function newsFollowUp(message: string, worlds: Destination[], offered?: Destination[]): NewsAction | undefined {
   const command = message
     .trim()
     .toLowerCase()
@@ -52,23 +65,31 @@ export function newsFollowUp(message: string, worlds: Destination[], choosing = 
     .replace(/ please$/, '');
   const page = command.match(/^(next|previous) (?:story|article|report|headline)$/);
   if (page) return { delta: page[1] === 'next' ? 1 : -1 };
-  const place =
-    command.match(/^(?:show (?:me|us)|take (?:me|us) to|visit|explore|see) (.+)$/)?.[1] ??
-    (choosing ? command : undefined);
+  const there = /^(?:(?:take|bring) (?:me|us)|go|fly(?: me| us)?) there$/.test(command);
+  const place = there ? 'there' :
+    command.match(/^(?:show (?:me|us)|(?:take|bring) (?:me|us) to|(?:go|fly) to|visit|explore|see) (.+)$/)?.[1] ??
+    (offered ? command : undefined);
   if (!place) return;
+
+  // Ordinals refer to the last spoken options, which may be a subset of
+  // the story's subjects. Never interpret an unrelated number as a visit.
+  if (offered) {
+    const ordinal = /^(?:the )?(first|second|third|last)(?: one)?$/.exec(place)?.[1];
+    if (ordinal) {
+      const index = ordinal === 'last' ? offered.length - 1 : ['first', 'second', 'third'].indexOf(ordinal);
+      return offered[index] ? { target: offered[index] } : askWorld(offered);
+    }
+  }
   const requested = /^(?:the )?red planet$/.test(place) ? 'mars' : place;
   const target = worlds.find((world) => world.name.toLowerCase() === requested || world.id === requested);
   if (target) return { target };
-  if (!/^(?:it|that|that world|that planet|that moon)$/.test(place)) return;
-  const choices = worlds.filter((w) =>
-    place.endsWith('planet') ? w.kind === 'planet' : place.endsWith('moon') ? w.kind === 'moon' : true,
-  );
+  if (!/^(?:there|it|that|that world|that planet|that moon)$/.test(place)) return;
+  const choices = place === 'that planet' ? worlds.filter(w => w.kind === 'planet')
+    : place === 'that moon' ? worlds.filter(w => w.kind === 'moon')
+    : offered ?? worlds;
   if (choices.length === 1) return { target: choices[0] };
   if (!choices.length) return { question: 'No matching world is available for this report.' };
-  return {
-    question: 'Which world would you like to explore, ' +
-      new Intl.ListFormat('en', { type: 'disjunction' }).format(choices.map((w) => w.name)) + '?',
-  };
+  return askWorld(choices);
 }
 
 export function returnToReport(message: string) {

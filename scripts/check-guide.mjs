@@ -138,9 +138,9 @@ try {
     const slider = reader.getByRole('slider', { name:'Compare visible and infrared views of Earth' });
     await slider.waitFor();
     await say('Show me infrared');
-    assert.equal(await slider.inputValue(), '100');
+    await p.waitForFunction(input => input.value === '100', await slider.elementHandle());
     await say('Show me visible light');
-    assert.equal(await slider.inputValue(), '0');
+    await p.waitForFunction(input => input.value === '0', await slider.elementHandle());
     await say('When were these pictures taken?');
     await wait('November 9, 2026');
     await say('Back to the report');
@@ -150,11 +150,11 @@ try {
     assert.match(await tool('set_time',{date:date+'T00:00:00Z'}),/already handled/);
     assert.match(await tool('navigate_to_planet',{name:'Mars'}),/already handled/);
     await article.waitFor();
-    await say('Show me that planet');
+    await say('Take me there');
     await wait('Which world');
     await article.waitFor();
     if (process.env.SHOTS) await p.screenshot({path:'/tmp/news-choice32.jpg'});
-    await say('Mars');
+    await say('The second one');
     await p.waitForURL('**/planets/mars');
     await say('Back to the story');
     await article.waitFor();

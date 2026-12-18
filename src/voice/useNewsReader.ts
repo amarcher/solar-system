@@ -45,6 +45,7 @@ type Reader = {
   items: NewsItem[] | null;
   index: number;
   question?: string;
+  offered?: Destination[];
   split?: number;
   splitFailed?: boolean;
   clip?: ClipStatus;
@@ -699,9 +700,9 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     if (!reader || !visible) return;
     const date = publicationAnswer(message, visible);
     if (date) return date;
-    const action = newsFollowUp(message, worlds, !!reader.question);
+    const action = newsFollowUp(message, worlds, reader.offered);
     if (!action) return;
-    if (action.delta) return step(action.delta);
+    if (action.delta !== undefined) return step(action.delta);
     if (action.target) {
       explore(action.target);
       return (
@@ -710,7 +711,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         '. This is a related model. Offer “back to the story” to reopen the NASA report.'
       );
     }
-    setReader({ ...reader, question: action.question });
+    setReader({ ...reader, question: action.question, offered: action.choices });
     return action.question;
   }
   // Keep one handler for the mounted flight, while resolving reports and

@@ -24,7 +24,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
   let headlines = false;
   let period: PublicationWindow | undefined;
   let snapshot: { all: NewsItem[]; topic?: string } | undefined;
-  let choosing = false;
+  let offered: ReturnType<typeof newsWorlds> | undefined;
   let archiveTopic: string | undefined;
   let saved: NewsItem[] | undefined;
   let generation = 0;
@@ -71,7 +71,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       items = selectReports(reports, topic, period);
       headlines = list && items.length > 1;
       index = 0;
-      choosing = false;
+      offered = undefined;
       return reports.length && !items.length ? publicationBrief(period) + noReport(newsFilter(topic, period)) + archiveHint(topic) : describe();
     }));
   }
@@ -87,7 +87,8 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items = archive;
         index = entry;
         period = snapshot = saved = undefined;
-        choosing = headlines = false;
+        offered = undefined;
+        headlines = false;
       }
       return describe();
     }
@@ -107,7 +108,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     if (roman) return (answer = Promise.resolve(roman));
     if (snapshot && items.length && /^(?:back to|list) (?:the )?headlines[.!?]?$/i.test(message.trim())) {
       headlines = true;
-      choosing = false;
+      offered = undefined;
       index = headlinePage(index, items.length);
       answer = Promise.resolve(describe());
       return answer;
@@ -132,7 +133,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       snapshot = undefined;
       period = undefined;
       saved = undefined;
-      choosing = false;
+      offered = undefined;
       index = 0;
       items = storyArchive(dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
       if (dragonflyStoryRequest(message) && items[0]?.archived !== 'dragonfly') items = [];
@@ -143,7 +144,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       photo?.();
       items = saved;
       saved = undefined;
-      choosing = false;
+      offered = undefined;
       answer = Promise.resolve(describe());
       return answer;
     }
@@ -165,7 +166,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         period = dates;
         items = selectReports(snapshot.all, subject, dates);
         index = clear ? Math.max(0, items.indexOf(current)) : 0;
-        choosing = false;
+        offered = undefined;
         answer = Promise.resolve(items.length ? describe() : publicationBrief(period) + noReport(newsFilter(subject, period)) + archiveHint(subject));
         return answer;
       }
@@ -248,8 +249,8 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     }
     const date = publicationAnswer(message, story);
     if (date) return answer = Promise.resolve(date);
-    const action = newsFollowUp(message, newsWorlds(story.title, story.excerpt), choosing);
-    choosing = false;
+    const action = newsFollowUp(message, newsWorlds(story.title, story.excerpt), offered);
+    offered = undefined;
     if (!action) {
       if (!keep) { items = []; snapshot = undefined; }
       return;
@@ -272,7 +273,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
           : 'The model is unavailable. Keep the current view.',
       );
     } else {
-      choosing = true;
+      offered = action.choices;
       answer = Promise.resolve(action.question);
     }
     return answer;

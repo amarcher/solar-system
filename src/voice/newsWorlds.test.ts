@@ -16,7 +16,7 @@ it.each([
 });
 it('requires a choice for a multi-world story and handles precise follow-ups', () => {
   const worlds = newsWorlds('Jupiter and Europa');
-  expect(newsFollowUp('Europa', worlds, true)?.target?.id).toBe('europa');
+  expect(newsFollowUp('Europa', worlds, worlds)?.target?.id).toBe('europa');
   expect(newsFollowUp('Europa', worlds)).toBeUndefined();
   expect(newsFollowUp('Show me that', worlds)?.question).toContain('Which world');
   expect(newsFollowUp('Can you show me that moon?', worlds)?.target?.id).toBe('europa');
@@ -68,7 +68,22 @@ it('keeps the same headset story through a publication question, choice and visi
   expect(await guide.begin('When did NASA publish this?',false)).toContain('2026-12-18');
   expect(await guide.begin('Show me that planet',false)).toContain('Which world');
   expect(visit).not.toHaveBeenCalled();
-  await guide.begin('Mars',false);
+  await guide.begin('The second one',false);
   expect(visit).toHaveBeenCalledWith('mars');
   expect(await guide.begin('Back to the story',false)).toBe(initial);
+});
+
+it('resolves a trip only against the requested story and spoken options', () => {
+  const worlds = newsWorlds('Europa, Jupiter and Saturn');
+  const options = newsFollowUp('Take us to that planet', worlds)?.choices;
+  expect(options?.map(w => w.id)).toEqual(['jupiter', 'saturn']);
+  expect(newsFollowUp('The second one', worlds, options)?.target?.id).toBe('saturn');
+  expect(newsFollowUp('The third one', worlds, options)?.question).toContain('Jupiter or Saturn');
+  expect(newsFollowUp('Go there', worlds, options)?.choices).toEqual(options);
+  expect(newsFollowUp('The second one', worlds)).toBeUndefined();
+  expect(newsFollowUp('Take me there', worlds)?.question).toContain('Which world');
+  expect(newsFollowUp('Could we fly there?', newsWorlds('Titan'))?.target?.id).toBe('titan');
+  expect(newsFollowUp('Go there', [])?.question).toContain('No matching');
+  for (const question of ['Do not take me there', 'How long to fly there?', 'Is the first one bigger?'])
+    expect(newsFollowUp(question, worlds, options)).toBeUndefined();
 });
