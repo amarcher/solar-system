@@ -36,6 +36,14 @@ Ask “where is the supernova?”, “show me the first globule” or “where i
 
 The December 2026 live-feed integration check is `PHOTOS=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` with the local scripted conversation server. Add `ROOM_GUIDE=1` for AR. The three reports age out of the 30-day feed, so the live check needs those releases present. The exact-match and unsupported-release unit tests use local fixtures.
 
+## Checking the guide before release
+
+Run `node --env-file=.env.local scripts/voice/check-stella.mjs` with the agent read key in `ELEVENLABS_AGENTS_API_KEY` and the intended `VITE_ELEVENLABS_AGENT_ID`. It only reads the agent, registry and individual tool definitions. It compares the staged prompt, attachments and client contracts. A nonzero exit reports mismatches or a failed read. An unattached definition and an absent definition require different follow-up. Keep private exports and credentials out of the repository.
+
+On December 18, 2026 all 15 existing definitions matched the local contracts. The staged prompt differed and the registry lacked both `explore_scene` and `get_astronomy_news`. The new scene choices include Earth's day and night sides, Sky from a marked point, inspecting Dragonfly and returning to it.
+
+Run `STELLA_TOOLS=1 node scripts/check-guide.mjs` with the scripted agent dev server to exercise these client actions directly. This checks the rendered app without transcript shortcuts. The check does not establish whether the live agent chooses the tool or speaks the expected answer.
+
 ## Scoped deployment
 
 1. Release and verify the browser and headset handlers before attaching new tools. Use the shared space-content playbook. The local prompt revision and new tools have not been published.

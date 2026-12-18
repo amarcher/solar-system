@@ -6,6 +6,7 @@ import { checkMoonReading } from './check-moon-reading.mjs';
 // Only the microphone and conversation transport are stand-ins. All scene
 // transitions, commands, callbacks and rendering go through the application.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 const base = new URL(process.argv[2] ?? 'http://localhost:4324');
 assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
@@ -49,6 +50,54 @@ try {
       if (detail.isScene) (window.scenes ??= []).push(detail);
     });
   });
+  if (process.env.STELLA_TOOLS) {
+    // Deliberately skip transcripts. Exercise exactly what a hosted tool
+    // invocation would see in a connected browser session.
+    const contract=JSON.parse(readFileSync(new URL('../tool_configs/explore_scene.json',import.meta.url),'utf8'));
+    const button=name=>p.getByRole('button',{name,exact:true}).first();
+    const connect=async path=>{
+      await p.goto(path,{waitUntil:'networkidle'});
+      if (path.includes('scene=')) {
+        await p.locator('.pilot').waitFor({state:'attached'});
+        await p.keyboard.press('v');
+      }
+      await button('Talk to Stella').click();
+      await p.waitForFunction(()=>window.session);
+    };
+    const call=async scene=>{
+      assert.ok(contract.parameters.properties.scene.enum.includes(scene),scene+' missing in the tool definition');
+      const reply=await p.evaluate(scene=>session.clientTools.explore_scene({scene}),scene);
+      console.log(scene,reply.slice(0,95));
+      return reply;
+    };
+    await connect('/');
+    assert.match(await call('earth-site'),/tap a place/);
+    for (const side of ['night','day']) {
+      assert.match(await call('earth-'+side),/Turning toward Earth/);
+      await p.waitForURL('**/planets/earth?shot='+side);
+    }
+    await p.waitForTimeout(2400);
+    await p.mouse.click(565,317);
+    await button('Sky here').waitFor();
+    const site=await p.locator('.world-scenes__coords').innerText();
+    assert.match(await call('earth-site'),/Opening Sky/);
+    await button('Find in sky').waitFor();
+    assert.ok((await p.locator('.observer-picker__toggle').getAttribute('aria-label')).includes(site));
+    await connect('/?scene=kraken');
+    await p.waitForFunction(()=>updates.some(m=>m.includes('Kraken Mare')));
+    assert.match(await call('return-dragonfly'),/illustrated landing/);
+    await p.waitForFunction(()=>updates.some(m=>m.includes('When near the parked model')));
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Dragonfly LV')?.material.uniforms.parked.value===1));
+    assert.match(await call('inspect-dragonfly'),/Inspecting Dragonfly/);
+    await p.waitForFunction(()=>updates.some(m=>m.includes('[Inspecting Dragonfly]')));
+    const report=await p.evaluate(()=>session.clientTools.get_astronomy_news({}));
+    assert.match(report,/NASA Science feed|feed is unavailable/);
+    await p.getByRole('dialog',{name:'NASA news'}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Staged scene and news tools passed without transcript fallback');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.NEWS_WORLDS) {
     const link='https://science.nasa.gov/earth/earth-observatory/a-gold-view-of-the-blue-planet/';
     const date='2026-12-18';
