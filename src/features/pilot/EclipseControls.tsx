@@ -1,3 +1,6 @@
+import { eclipseSite } from './lunarGuide';
+import { TychoCredit } from './TychoCredit';
+import { earthNightMap } from '../../data/textureManifest';
 import { CopyView } from './CopyView';
 import { LensPicker } from './LensPicker';
 import { useEffect, useState } from 'react';
@@ -26,6 +29,7 @@ export function EclipseControls({
   hide: () => void;
 }) {
   const { timeRef, displayTime, rate, setRate, setDate } = useAstronomy();
+  const [reading, setReading] = useState(false);
   const start = bounds?.start ?? eclipseStart;
   const end = bounds?.end ?? eclipseEnd;
   const [tick, setTick] = useState<{ ms: number; date: Date }>();
@@ -39,7 +43,40 @@ export function EclipseControls({
   const phase = eclipsePhase(time, lens);
   const utc = new Date(time).toISOString().slice(11, 16) + ' UTC';
   return (
-    <section className="tycho-eclipse" aria-label="Tycho eclipse replay">
+    <section
+      className="tycho-eclipse"
+      aria-label="Tycho eclipse replay"
+      onKeyDown={(event) => {
+        if (reading && event.key === 'Escape') {
+          event.stopPropagation();
+          setReading(false);
+          event.currentTarget.querySelector<HTMLButtonElement>('.tycho-time')?.focus();
+        }
+      }}
+    >
+      {reading && (
+        <aside className="tycho-reading pilot-note" aria-label="Tycho eclipse details">
+          <strong>{phase} · {day}</strong>
+          Tycho · {eclipseSite(lens)}
+          <p>
+            {phase === 'Totality'
+              ? 'Earth hides the Sun. The thin ring is sunlight filtering through Earth’s atmosphere.'
+              : phase === 'Partial eclipse'
+                ? 'Earth covers part of the Sun. Watch its curved edge move across the bright disk.'
+                : 'The Sun is in full view from here. Watch the gap between Earth and the Sun as time moves.'}
+          </p>
+          <details>
+            <summary>Model &amp; sources</summary>
+            <p>
+              The glow is illustrative. City lights use enhanced{' '}
+              <a href={earthNightMap.provenance.sourceUrl} target="_blank" rel="noreferrer">
+                NASA Black Marble imagery
+              </a> when available.
+            </p>
+            <TychoCredit photo={false} />
+          </details>
+        </aside>
+      )}
       <div>
         <LensPicker active={lens} choose={choose} eclipse />
         {!bounds && <CopyView link={link} />}
@@ -67,18 +104,20 @@ export function EclipseControls({
             setRate(rate ? 0 : eclipseRate);
           },
         )}
-        <time
-          title={
-            phase +
-            ' · ' +
-            day +
-            ' · ' +
-            (lens === 'telephoto' ? 'Peak slope' : 'Crater floor') +
-            ' · Atmospheric glow is illustrative'
-          }
+        <button
+          type="button"
+          className="tycho-time"
+          aria-label={'About this eclipse, ' + utc}
+          aria-expanded={reading}
+          title="About this eclipse"
+          onClick={() => setReading(!reading)}
         >
-          {utc}
-        </time>
+          <time>{utc}</time>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor">
+            <circle cx="8" cy="8" r="7" />
+            <path d="M8 7v5M8 4v1.5" strokeWidth="1.5" />
+          </svg>
+        </button>
         {hangUp
           ? icon('End conversation', 'M6 6h12v12H6Z', hangUp)
           : icon(

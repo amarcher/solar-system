@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { horizonBand, orbitAt } from './expedition';
+import { describeFlight, horizonBand, orbitAt } from './expedition';
 import { planets } from '../../data/planets';
 import { moons } from '../../data/moons';
 import { guideRequest } from '../../voice/guideRequests';
@@ -29,4 +29,24 @@ it('checks both limbs of the enlarged disk against the surface tangent plane', (
   expect(horizonBand(-1, 2)).toBe('crossing');
   expect(horizonBand(2, 2)).toBe('crossing');
   expect(horizonBand(2.1, 2)).toBe('entirely above');
+});
+
+it('gives Stella the eclipse viewpoint and distinguishes measured relief from illustrated detail', () => {
+  for (const eclipse of ['wide', 'natural', 'telephoto', 'telescope'] as const) {
+    const brief = describeFlight({
+      view: 'surface', paused: true, atEarthDistance: false, sunlight: true,
+      eclipseStatus: 'Totality', skyDate: '2026-03-03',
+      pilot: {
+        place: { level: 'surface', planet: 'earth', moon: 'moon', feature: 'tycho' },
+        aim: { dated: true, eclipse, yaw: 0, pitch: 0, zoom: 1 },
+        cinema: false, instant: true, send: () => {},
+      },
+    });
+    expect(brief).toContain(eclipse === 'telephoto' ? 'Central peak slope, telephoto' : 'Crater floor, ' + eclipse);
+    expect(brief).toContain('height samples are 2 m apart');
+    expect(brief).toContain('illustrated');
+    expect(brief).toContain('2026-03-03');
+    expect(brief).toContain('Totality');
+    expect(brief).not.toContain('14 March 2025');
+  }
 });

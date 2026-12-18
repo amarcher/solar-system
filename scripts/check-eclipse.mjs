@@ -69,7 +69,21 @@ try {
     assert.match(await range.getAttribute('aria-valuetext'), /Totality/);
     await page.waitForTimeout(500);
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/lunar-entry-' + touch + '.jpg' });
+    const about = /^About this eclipse/;
+    await press(about);
+    const reading = page.getByRole('complementary', { name: 'Tycho eclipse details' });
+    assert.match(await reading.innerText(), /Totality.*14 March 2025/);
+    await press('Telephoto');
+    assert.match(await reading.innerText(), /Central peak slope/);
     await press('Telescope');
+    assert.match(await reading.innerText(), /Crater floor/);
+    await reading.locator('summary').click();
+    assert.match(await reading.innerText(), /height samples are 2 m apart/);
+    assert.equal(await reading.locator('a').count(), 3);
+    if (touch) await press(about);
+    else await page.keyboard.press('Escape');
+    await reading.waitFor({ state: 'hidden' });
+    assert.equal(await range.inputValue(), '180');
     if (!touch) {
       await page.mouse.move(500, 290);
       await page.mouse.down();
