@@ -103,7 +103,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [quasiOpen, setQuasiOpen] = useState(false);
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
-  const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef } = useAstronomy();
+  const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef, locatingOnGlobe } = useAstronomy();
   const { launch, returnToSky, returnToObserver, trip, visitSite, visitTonight } = useSkyTrip(nav, target => {
     if (target.level === 'planet') goToPlanet(target.planetId);
     if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
@@ -604,8 +604,14 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const galleryChoice = useRef<import('./features/pilot/useScenePreview').GalleryChoice>(null);
   const localChoice = useRef<import('./features/pilot/useScenePreview').GalleryChoice>(null);
   const sceneChoices = useRef<HTMLDialogElement>(null);
-  const [marked, mark] = useState<{view: typeof nav; site: typeof observer; x: number; y: number} | null>(null);
+  const [marked, mark] = useState<{view: typeof nav; site: typeof observer; locate?: boolean; x: number; y: number} | null>(null);
   const earthSite = marked?.view === nav ? marked.site : null;
+  const locating = !!earthSite && !!marked?.locate;
+  useEffect(() => {
+    if (!locating) return;
+    locatingOnGlobe.current = true;
+    return () => { locatingOnGlobe.current = false; };
+  }, [locating, locatingOnGlobe]);
   useEffect(() => {
     if (world?.id === 'earth' && !engineReady) void preload().catch(() => {});
   }, [world?.id, engineReady]);
@@ -791,6 +797,14 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
               } : canExplore && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !showRubin
                 ? message => {
                   const pin = sceneChoices.current?.open ? earthSite : null;
+                  if (world?.id === 'earth' && /^(?:stella,? )?(?:please )?(?:find me|find my location|show me my location|locate me)(?: on earth)?[.!?]?$/i.test(message.trim())) {
+                    if (locating) return 'The approximate location is marked. Offer “show me tonight’s sky from there”.';
+                    if (pin) return 'A globe site is selected. Close the site first to choose a different location.';
+                    const button = showWorldScenes()?.querySelector<HTMLButtonElement>('.world-scenes__locate');
+                    if (!button) return 'Open the Earth scenes menu to choose a site.';
+                    button.focus();
+                    return 'Ask the visitor to tap the crosshair beside Local sky to allow an approximate location for this visit, or tap a spot on the globe after closing. Do not claim location access.';
+                  }
                   return tonightFromSpace(message, new Date(), observer, pin, showTonight);
                 } : undefined,
       pointOrbit: !opal.brief && canExplore && !cinemaMode && !wideOrbit && !expedition && !news.reader && !news.atlas &&
@@ -894,7 +908,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes tonight={openTonight} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    <WorldScenes observer={observer} locate={site => mark({
+      view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
+    })} tonight={openTonight} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'
@@ -1171,11 +1187,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         devicePitchRef={deviceOrientation.pitchRef}
         earthPicker={worldDock && world.id === 'earth' && !wideOrbit && !cinemaMode ? {
           site: earthSite,
+          locate: locating,
           select: (site, x, y) => { if (showWorldScenes()) mark({view: nav, site, x, y}); },
         } : undefined}
         skyTarget={skyTarget}
         skyLook={skyLook}
-        skyTrip={(nav.level === 'planet' && skyTarget === nav.planetId) || (nav.level === 'moon' && nav.moonId === 'moon' && skyTarget === 'moon') ? trip : undefined}
+        skyTrip={(nav.level === 'planet' && skyTarget === nav.planetId) || (nav.level === 'moon' && nav.moonId === skyTarget) ? trip : undefined}
         orreryMission={orreryMissionActive ? getMissionById('artemis-2') : undefined}
         cinematicShot={tour.phase === 'idle' ? null : tourShot}
         rubin={showRubin ? { asteroids: rubinAsteroids, selectedId: rubinSelectedId, view: rubinView, onSelect: selectRubinFromScene } : null}

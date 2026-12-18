@@ -18,6 +18,7 @@ try {
     [390, 844],
     [844, 390],
   ]) {
+    const locate = !!process.env.LOCATE;
     const touch = width < 900;
     const page = await browser.newPage({
       baseURL,
@@ -115,7 +116,37 @@ try {
       await page.waitForTimeout(touch ? 400 : 2900);
       const x = Math.round(width * 0.55),
         y = Math.round(height * 0.43);
-      if (touch) await page.touchscreen.tap(x, y);
+      if (locate) {
+        if (touch) await page.touchscreen.tap(30, height / 2);
+        else await page.mouse.move(30, height / 2);
+        await press(scene);
+        const find = button('Find my location on Earth');
+        await ready(find);
+        await page.waitForTimeout(280);
+        await shot('locate');
+        assert.equal(await page.locator('.world-scenes__coords').innerText(), 'Greenwich');
+        // Simulate both a failed permission and a callback arriving after
+        // dismissal, then let Chromium handle the real Geolocation API.
+        await page.evaluate(() => {
+          navigator.geolocation.getCurrentPosition = (_, fail) => fail({code:1});
+        });
+        await press(find);
+        await page.getByText(/Location unavailable/).waitFor();
+        await page.evaluate(() => {
+          navigator.geolocation.getCurrentPosition = ok => {window.late = ok;};
+        });
+        await press(find);
+        await press(button('Close scenes'));
+        await press(scene);
+        await page.evaluate(() => {
+          late({coords:{latitude:0,longitude:0}});
+          delete navigator.geolocation.getCurrentPosition;
+        });
+        await ready(find);
+        await page.context().setGeolocation({latitude:41.8781,longitude:-87.6298});
+        await page.context().grantPermissions(['geolocation'],{origin:baseURL});
+        await press(find);
+      } else if (touch) await page.touchscreen.tap(x, y);
       else await page.mouse.click(x, y, { delay: 130 });
       const sky = button(/^Sky here/);
       await ready(sky);
@@ -129,10 +160,33 @@ try {
       }, touch);
       const { pin, shift } = await snapshot.jsonValue();
       await shot('pin');
-      if (!touch) assert.ok(shift > 0.04, 'expected a rotating globe');
+      if (locate) {
+        await page.waitForTimeout(touch ? 450 : 1900);
+        await shot('located');
+      } else if (!touch) assert.ok(shift > 0.04, 'expected a rotating globe');
       const coordinates = await page.locator('.world-scenes__coords').innerText();
       console.log({ width, x, y, pin, coordinates });
-      assert.ok(pin && Math.hypot(pin.x - x, pin.y - y) < 2, 'wrong spot');
+      if (locate) {
+        assert.equal(coordinates,'41.9N, 87.6W');
+        const aim = await page.evaluate(()=>{
+          const mark = globe.getObjectByName('earth-site-pin');
+          const center = globe.getWorldPosition(eye.position.clone());
+          const normal = mark.getWorldPosition(center.clone()).sub(center).normalize();
+          return normal.dot(eye.position.clone().sub(center).normalize());
+        });
+        console.log('Observer normal alignment',aim);
+        assert.ok(aim > .98);
+        if (!touch) {
+          const angle = await page.evaluate(()=>globe.rotation.y);
+          await page.waitForTimeout(250);
+          assert.equal(await page.evaluate(()=>globe.rotation.y),angle,'accelerated globe moved');
+          await press(button('Close scenes'));
+          await page.waitForFunction(angle=>Math.abs(globe.rotation.y-angle)>.15,angle);
+          await press(scene);
+          await press(button('Find my location on Earth'));
+          await ready(sky);
+        }
+      } else assert.ok(pin && Math.hypot(pin.x - x, pin.y - y) < 2, 'wrong spot');
       assert.ok(
         await page
           .locator('.world-scenes')
@@ -148,6 +202,7 @@ try {
         await ready(site);
       };
       await verifySite();
+      if (locate) assert.equal(await page.evaluate(()=>localStorage.getItem('solar-observer-location')),null);
       assert.equal(new URL(page.url()).search, '');
       const entry = await page.evaluate(() => history.state);
       assert.ok(entry.skySite && !('latitude' in entry) && !('longitude' in entry));
@@ -188,11 +243,24 @@ try {
       await ready(scene);
       await page.goForward();
       await verifySite();
+      const editSite = width !== 844;
+      const edited = button(/Observer location · 12\.3N/);
+      if (editSite) {
+        // Changing observer cancels the temporary pin. Revisiting this
+        // entry should open Sky with the chosen observer.
+        await press(site);
+        await page.getByLabel('Lat', { exact: true }).fill('12.3');
+        await ready(edited);
+        await page.goBack();
+        await ready(scene);
+        await page.goForward();
+        await ready(edited);
+      }
       await page.goBack();
       await ready(scene);
       await press(scene);
       await press(button('Local sky'));
-      await ready(button(/Greenwich/));
+      await ready(editSite ? edited : button(/Greenwich/));
       assert.deepEqual(errors, []);
     } catch (e) {
       console.log(
