@@ -151,6 +151,17 @@ try {
     await context(rocky?'Hovering above Mars':'Hovering in an illustrated atmosphere');
     await say('Start flying');
     await context(rocky?'Flying over Mars':'Flying in an illustrated atmosphere');
+    if (rocky) {
+      await say('Open the canyon map');
+      const map = p.locator('.melas-map canvas');
+      await map.waitFor();
+      for (const x of [120, 300]) await map.click({position: {x, y: 200}});
+      await p.getByRole('button', {name:'Copy view link'}).waitFor();
+      await say('Fly this route');
+      await map.waitFor({state:'detached'});
+      await context('Route between two selected MOLA samples');
+      console.log('Stella opened and launched the selected canyon route');
+    }
     assert.deepEqual(errors, []);
     console.log('Stella held for a question and flew, hovered and resumed on',rocky?'Mars':'Neptune');
     await browser.close();

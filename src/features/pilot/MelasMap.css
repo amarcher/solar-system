@@ -1,0 +1,77 @@
+.melas-map {
+  width: min(94vw, 76dvh, 650px);
+  margin: auto;
+  padding: 0;
+  background: #0c1421;
+  color: #fff;
+  border: 1px solid #ffffff35;
+  border-radius: 22px;
+  pointer-events: auto;
+  font:
+    500 16px 'Space Grotesk',
+    sans-serif;
+}
+.melas-map::backdrop {
+  background: #02050bd1;
+}
+.melas-map header,
+.melas-map footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 8px 18px;
+}
+.melas-map strong,
+.melas-map output {
+  margin-right: auto;
+}
+.melas-map button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: #ffffff0c;
+  color: inherit;
+  border-radius: 50%;
+  height: 44px;
+  width: 44px;
+  cursor: pointer;
+}
+.melas-map button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.melas-map footer button:last-of-type {
+  background: #ffca77;
+  color: #17120a;
+}
+.melas-map button svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.melas-map__plate {
+  position: relative;
+}
+.melas-map canvas {
+  width: 100%;
+  display: block;
+  touch-action: manipulation;
+  cursor: crosshair;
+}
+.melas-map__plate svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: #26180e;
+  stroke-width: 1;
+}
+.melas-map line {
+  stroke: #fff0bf;
+  stroke-dasharray: 3 2;
+}

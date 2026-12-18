@@ -46,3 +46,34 @@ export function melasMeters(grid: DataView, longitude: number, latitude: number,
   const south = (1 - u) * grid.getInt16(i + 1536) + u * grid.getInt16(i + 1538);
   return coarse + blend * ((1 - v) * north + v * south - coarse);
 }
+
+// Both viewers address the same 256 by 192 centres inside the MOLA crop.
+// Share just two indices in selection order, never a headset pose.
+export function melasRoute(url: string | null) {
+  if (!url || !/^\d{1,5}-\d{1,5}$/.test(url)) return;
+  const [a, b] = url.split('-').map(Number);
+  if (a === b || a >= 256 * 192 || b >= 256 * 192) return;
+  function coordinates(index: number) {
+    return {
+      east: (284 + ((index % 256) + 0.5) / 128) * rad,
+      north: -(10 + (Math.floor(index / 256) + 0.5) / 128) * rad,
+    };
+  }
+  const start = coordinates(a),
+    end = coordinates(b);
+  const delta = end.east - start.east;
+  // The flight basis starts facing east. Positive yaw turns north.
+  const east = Math.sin(delta) * Math.cos(end.north);
+  const north =
+    Math.cos(start.north) * Math.sin(end.north) -
+    Math.sin(start.north) * Math.cos(end.north) * Math.cos(delta);
+  return {
+    site: [
+      Math.cos(start.north) * Math.cos(start.east),
+      Math.sin(start.north),
+      -Math.cos(start.north) * Math.sin(start.east),
+    ],
+    yaw: Math.atan2(north, east),
+    remaining: Math.asin(Math.hypot(east, north)),
+  };
+}

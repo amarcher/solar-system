@@ -462,6 +462,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.delete('scene');
       url.searchParams.delete('clouds');
       url.searchParams.delete('terrain');
+      url.searchParams.delete('melas');
       url.searchParams.delete('reach');
       url.searchParams.delete('coast');
       url.searchParams.delete('jiram');
@@ -512,6 +513,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     url.searchParams.delete('coast');
     if (next === 'clouds') url.searchParams.set('clouds','1');
     else url.searchParams.delete('clouds');
+    url.searchParams.delete('melas');
     if (next === 'terrain') url.searchParams.set('terrain','1');
     else url.searchParams.delete('terrain');
     const scene = next === 'clouds' || next === 'terrain' ? 'orbit' : next;

@@ -40,6 +40,9 @@ export function planetFlight(id: string): id is FlightPlanet {
 let melas: DataView | undefined;
 const maps = new Map<RockyWorld, Uint8Array | null>();
 const pending = new Map<RockyWorld, Promise<void>>();
+export function melasGrid() {
+  return melas;
+}
 export function terrainSource(id: RockyWorld) {
   const grid = maps.get(id);
   if (id === 'mars' && grid && melas) return 'MOLA regional elevations include the 128-sample-per-degree Melas Chasma grid.';

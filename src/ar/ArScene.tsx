@@ -3,6 +3,7 @@ import { eclipsePoint } from '../features/pilot/europaEclipse';
 import { europaObserver } from '../features/pilot/flight';
 import { eclipseVisit } from './eclipseVisit';
 import { SurfaceSun } from './EuropaEclipse';
+import { melasLink } from './melasModel';
 import { marsCommand } from '../features/curiosity/mars';
 import { Bennu } from '../features/bennu/model';
 import { RoomBennu } from './RoomBennu';
@@ -650,9 +651,10 @@ interface ArSceneProps {
   onFocusChange: (id: string | null) => void;
   /** Ends the headset session. */
   onLeave: () => void;
+  onRoute: (link?: string) => void;
 }
 
-export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave }: ArSceneProps) {
+export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave, onRoute }: ArSceneProps) {
   const origin = useRef<Group>(null);
   const system = useRef<Group>(null);
   const sky = useMemo(() => ({
@@ -681,6 +683,9 @@ export function ArScene({ eclipseLink, titan, lesson, controlsRef, stella, statu
   const active=session && exhibit?.session===session ? exhibit : undefined;
   const display = active && 'photo' in active ? active : undefined;
   const photo = display?.photo;
+  useEffect(() => {
+    if (session && photo?.relief) onRoute(melasLink(photo.relief));
+  }, [session, photo?.relief, onRoute]);
   const changePhoto = (view: PhotoView) => {
     if (display) setExhibit({...display, photo:view});
   };

@@ -25,7 +25,12 @@ export function samplePoint(u: number, v: number, grid: DataView) {
   const x = Math.round(Math.min(1, Math.max(0, u)) * (cols - 1));
   const y = Math.round((1 - Math.min(1, Math.max(0, v))) * (rows - 1));
   const elevation = grid.getInt16(2 * ((128 + y) * 768 + 128 + x));
-  return { x: width * (x / (cols - 1) - 0.5), y: height * (0.5 - y / (rows - 1)), elevation };
+  return {
+    index: y * cols + x,
+    x: width * (x / (cols - 1) - 0.5),
+    y: height * (0.5 - y / (rows - 1)),
+    elevation,
+  };
 }
 export function canyonGeometry(grid: DataView) {
   const geometry = new PlaneGeometry(width, height, cols - 1, rows - 1);
@@ -65,6 +70,15 @@ export function readings(view: Relief) {
   const grid = view.grid;
   return grid ? view.marks.map((uv) => samplePoint(uv.x, uv.y, grid)) : [];
 }
+export function melasPair(view: Relief) {
+  const [a, b] = readings(view);
+  if (!a || !b || a.index === b.index) return;
+  return a.index + '-' + b.index;
+}
+export function melasLink(view: Relief) {
+  const pair = melasPair(view);
+  if (pair) return '/planets/mars?scene=orbit&terrain=1&melas=' + pair;
+}
 export function reliefCaption(view: Relief) {
   const [a, b] = readings(view);
   const scale = view.raised ? '5× height' : 'True scale';
@@ -72,15 +86,18 @@ export function reliefCaption(view: Relief) {
   if (!b) return (a.elevation / 1000).toFixed(2) + ' km · ' + scale;
   return 'Δ ' + (Math.abs(a.elevation - b.elevation) / 1000).toFixed(2) + ' km · ' + scale;
 }
-export function reliefBrief(view: Relief) {
+export function reliefBrief(view: Relief, platform: 'xr' | 'browser' = 'xr') {
   const [a, b] = readings(view);
   return (
-    'Melas Chasma in Valles Marineris on Mars. A stationary 3D relief map in front of you. ' +
+    'Melas Chasma in Valles Marineris on Mars. ' +
+    (platform === 'xr' ? 'A stationary 3D relief map in front of you. ' : 'A shaded elevation map. ') +
     melasPlate.credit +
     ' ' +
-    (view.raised
-      ? 'Height exaggerated fivefold. Offer “true scale”. '
-      : 'Height at map scale. Offer “raise the terrain”. ') +
+    (platform === 'browser'
+      ? ''
+      : view.raised
+        ? 'Height exaggerated fivefold. Offer “true scale”. '
+        : 'Height at map scale. Offer “raise the terrain”. ') +
     (a && b
       ? 'The two selected points differ by about ' +
         (Math.abs(a.elevation - b.elevation) / 1000).toFixed(2) +
@@ -90,6 +107,11 @@ export function reliefBrief(view: Relief) {
           (a.elevation / 1000).toFixed(2) +
           ' km relative to the Martian reference level. Select a second point.'
         : 'Select the rim and floor to compare their elevations. Measurements use unexaggerated data.') +
+    (melasPair(view)
+      ? platform === 'browser'
+        ? ' Say “fly this route” to follow the selected path.'
+        : ' After leaving XR, choose Fly this route to travel from the first point to the second in the browser.'
+      : '') +
     ' Say “back” to return.'
   );
 }

@@ -11,6 +11,7 @@ export type Place = {
   moon?: string;
   site?: number[];
   melas?: boolean;
+  mappedRoute?: boolean;
   // Body-fixed radial at the moment the viewer left a planet.
   departure?: number[];
   ioOrigin?: import('./ioHeat').IoSite;
@@ -32,6 +33,7 @@ export type Aim = {
   optical?: number;
   manual?: boolean;
   course?: number;
+  melasLeg?: { remaining:number; yaw:number };
   glance?: { from: number; fromPitch?: number; delta: number; elapsed: number; forward: boolean };
   siteTurn?: {normal:number[];elapsed:number;yaw:number;pitch:number};
   ioTurn?: { site: import('./ioHeat').IoSite; elapsed: number; yaw: number; pitch: number };

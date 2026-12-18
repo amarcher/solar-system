@@ -178,8 +178,24 @@ export function advanceFlight(id: string, aim: Aim, seconds: number) {
     const speed = MathUtils.clamp(meters * (2.6 + 3.4 * approach), 55, 1800);
     rate = MathUtils.lerp(rate, speed / lunarRadius, detail);
   }
+  let angle = travel * rate;
+  if (id === 'mars' && aim.melasLeg) {
+    const leg = aim.melasLeg;
+    if (Math.abs(course - leg.yaw) > 1e-7) aim.melasLeg = undefined;
+    else {
+      // Brake over the last few kilometres and cap the final step so
+      // even short routes end on the selected sample at any frame rate.
+      angle = Math.min(leg.remaining, angle * Math.min(1, Math.sqrt(leg.remaining / .001)));
+      leg.remaining -= angle;
+      if (leg.remaining === 0) {
+        f.moving = false;
+        f.speed = 0;
+        aim.melasLeg = undefined;
+      }
+    }
+  }
   turn
-    .multiply(step.setFromAxisAngle(axis, travel * rate))
+    .multiply(step.setFromAxisAngle(axis, angle))
     .normalize()
     .toArray(f.orientation);
   if (planet) {

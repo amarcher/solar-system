@@ -708,8 +708,10 @@ export function VisitRig({
       advanceGlance(pose, reduced ? 2 : dt);
       if (world !== 'titan' || !visit.paused) {
         const descending = !!pose.descent || !!pose.shoreRun || !!pose.homeward || !!pose.hop;
+        const followingRoute = !!pose.melasLeg && cruise.moving;
         const { east, south } = cruise;
         advanceFlight(world, pose, dt);
+        if (followingRoute && !cruise.moving) visit.pilot?.send('settled');
         // A cliff can brake the rig below its requested throttle. Measure
         // actual horizontal travel, including the guided shore approach.
         meter?.travel(cruise.east - east, cruise.south - south, Math.min(dt, 0.1));

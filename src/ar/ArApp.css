@@ -99,3 +99,10 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.ar-page__route {
+  display: inline-flex;
+  align-items: center;
+  margin: 8px auto 16px;
+  text-decoration: none;
+}

@@ -125,6 +125,8 @@ export default function ArApp() {
   const [titan] = useState(() => titanView(location.search));
   const [lesson] = useState(() => jupiterLesson(location.search));
   const active = useSyncExternalStore(store.subscribe, inSession);
+  const [route,setRoute] = useState<string>();
+  useEffect(()=>{ if(active) setRoute(undefined); },[active]);
   const [error, setError] = useState<string | null>(null);
   const controls = useRef<ArControls | null>(null);
   const status = useRef(createSceneStatus());
@@ -241,7 +243,7 @@ export default function ArApp() {
           {/* The scene's pictures take a moment to load; the session need not wait for them. */}
           <SceneFailure statusRef={status}>
             <Suspense fallback={null}>
-              <ArScene eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
+              <ArScene onRoute={setRoute} eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
             </Suspense>
           </SceneFailure>
           <Launching statusRef={status} onLeave={leave} />
@@ -251,6 +253,7 @@ export default function ArApp() {
       {!active && (
         <main className="ar-page__panel">
           <h1 className="ar-page__title">{eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          {route && <a className="ar-page__enter ar-page__route" href={route}>Fly this route · Mars</a>}
           {supported === false && vrSupported === false ? (
             <p className="ar-page__text">
               Open this page in the browser of a mixed-reality headset, such as Meta Quest 3, to put the planets in your room.
@@ -295,6 +298,7 @@ export default function ArApp() {
           )}
           <details className="ar-page__guide">
             <summary>Gestures &amp; scale</summary>
+            <p>On Mars, open Valles Marineris. Select two points to compare elevation. Leave XR with both points marked to fly from the first to the second in your browser.</p>
             <p>Choose the camera in the overview for telescope photos. Select a detail to magnify it, drag to explore and select again to zoom out. The crosshair points out landmarks.</p>
             <p>Look down or select empty space to bring back the controls. Point at an icon for its name. With Stella, say “show controls” or “hide controls”.</p>
             <p>Hold and move with one hand. Use two to resize or turn. Point at a world to see its name.</p>

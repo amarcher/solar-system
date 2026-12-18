@@ -25,6 +25,13 @@ function install(vrOnly) {
         window.iceScene = s;
         window.iceCamera = cam;
       }
+      if (location.pathname==='/planets/mars') {
+        const ground=s.getObjectByName('surface-tiles-mars');
+        if (ground?.visible && cam.isPerspectiveCamera) {
+          const point=ground.worldToLocal(cam.getWorldPosition(cam.position.clone())).normalize();
+          window.marsView=[360+Math.atan2(-point.z,point.x)*180/Math.PI,-Math.asin(point.y)*180/Math.PI];
+        }
+      }
       window.eye = cam;
       window.xr = gl.xr;
       window.jupiterClouds = () => {
@@ -288,12 +295,35 @@ try {
       await context('5.63 km');
       assert.ok(Math.abs(await comparison()-5630)<.01);
       await shot('scale');
-      await say('Clear points');
-      await p.waitForFunction(()=>!scene.getObjectByName('Elevation comparison'));
+      if(!process.env.MELAS_TRIP){
+        await say('Clear points');
+        await p.waitForFunction(()=>!scene.getObjectByName('Elevation comparison'));
+      }
       await say('Show credits');
       await p.waitForFunction(()=>scene.getObjectByName('Photo attribution')?.visible);
       await say('Back');
       await p.waitForFunction(()=>!scene.getObjectByName('Melas Chasma'));
+      assert.deepEqual(guideErrors,[]);
+      await p.evaluate(()=>xr.getSession().end());
+      await p.getByRole('heading',{name:'Space Explorer'}).waitFor();
+      const link=p.getByRole('link',{name:'Fly this route · Mars'});
+      if (process.env.MELAS_TRIP) {
+        assert.equal(await link.getAttribute('href'),'/planets/mars?scene=orbit&terrain=1&melas=26680-26744');
+        await link.click();
+        await p.waitForURL('**/planets/mars?*');
+        await p.waitForFunction(()=>window.marsView);
+        const read=()=>p.evaluate(()=>window.marsView);
+        await p.waitForTimeout(600);
+        const first=await read();
+        await p.waitForTimeout(6500);
+        const end=await read();
+        console.log('Melas browser route',first,end);
+        await p.screenshot({path:'/tmp/melas-landing.jpg',quality:92});
+        assert.ok(first[0]<284.85 && first[0]>284.43);
+        assert.ok(Math.abs(end[0]-(284+120.5/128))<.00001 && Math.abs(end[1]-(10+104.5/128))<.00001);
+        await p.waitForTimeout(350);
+        assert.ok(Math.abs((await read())[0]-end[0])<.00001);
+      } else assert.equal(await link.count(),0);
       assert.deepEqual(guideErrors,[]);
       console.log('Melas relief passed',room?'AR':'VR');
       await browser.close();
