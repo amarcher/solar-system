@@ -3108,15 +3108,12 @@ try {
       await pressController('Leave');
       await page.waitForFunction(() => !xr.isPresenting);
     };
-    // Main's temporary Quest diagnostics (#116) are restricted to installed
-    // launches. Keep test logs local and catch any relay from browser visits.
-    const relay = [];
-    await page.route('**/api/ar-log**', route => {
-      const request = route.request();
-      const url = new URL(request.url());
-      relay.push({origin: url.origin, method: request.method(), launch: url.searchParams.get('launch'), page: request.frame().url()});
-      return route.fulfill({json: {ok: true}});
+    // Watch every tab, including the retiring copy during takeover.
+    const uploads = [];
+    headsetContext.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/ar-log') uploads.push(request.method());
     });
+    await page.route('**/api/ar-log**', route => route.abort());
     // An installed launch must acquire exactly one session before the
     // heavy scene graph is fetched. Keep the XR runtime and real renderer.
     await page.addInitScript(() => {
@@ -3205,12 +3202,6 @@ try {
         await page.goto(url);
         await page.getByRole('button',{name:'In space · VR'}).waitFor();
         assert.equal(await page.evaluate(()=>starts.length),0);
-      }
-      for (const request of relay) {
-        assert.equal(request.origin, base.origin);
-        assert.equal(request.method, 'POST');
-        assert.match(request.launch, /^[\w-]{6,40}$/);
-        assert.ok([base.origin + '/ar?launch=app',base.origin + linkedLaunch].includes(request.page));
       }
       assert.deepEqual(requests.filter(url=>/\/assets\/main-|posthog|analytics|googletag/.test(url)),[]);
       assert.deepEqual(errors,[]);
@@ -3308,7 +3299,7 @@ try {
       await waiting.route('**/*', r => {
         const url = new URL(r.request().url());
         if (url.origin!==base.origin) return r.abort();
-        return url.pathname==='/api/ar-log' ? r.fulfill({json:{ok:true}}) : r.continue();
+        return url.pathname === '/api/ar-log' ? r.abort() : r.continue();
       });
       await waiting.addInitScript({content: runtime + '\n;(' + install.toString() + ')(false)'});
       await waiting.addInitScript(()=>{
@@ -3352,6 +3343,7 @@ try {
       await waiting.close();
       await leaveWithController();
       assert.deepEqual(errors,[]);
+      assert.deepEqual(uploads, [], 'Quest launch logs must stay on the device');
       console.log('Isolated browser launch, installed handoff, early exit, download recovery and takeover passed.');
     } catch(e) {
       console.log('Launch failure',await state(),await log(),errors);
