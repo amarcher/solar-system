@@ -2942,6 +2942,9 @@ try {
     // heavy scene graph is fetched. Keep the XR runtime and real renderer.
     await page.addInitScript(() => {
       const start = navigator.xr.requestSession.bind(navigator.xr);
+      // Observe the installed shell exit request without closing the test tab.
+      window.shellExits = 0;
+      window.close = () => { window.shellExits++; };
       window.starts = [];
       window.rates = [];
       navigator.xr.requestSession = async (mode, options) => {
@@ -2968,7 +2971,8 @@ try {
         return view;
       };
     });
-    await page.goto('/ar?launch=app',{waitUntil:'domcontentloaded'});
+    const linkedLaunch = '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Ftitan';
+    await page.goto(linkedLaunch,{waitUntil:'domcontentloaded'});
     const log = () => page.evaluate(()=>localStorage.getItem('ar-launch-log-app'));
     const state = () => page.evaluate(()=>[window.starts,window.rates,window.draws,window.xr?.isPresenting,window.scene&&Object.keys(panels())]);
     try {
@@ -2977,6 +2981,8 @@ try {
       await page.waitForTimeout(250);
       await page.screenshot({path:'/tmp/installed-loading.jpg'});
       console.log('Before tracking',await state());
+      assert.doesNotMatch((await log()).split('---')[0], /flying to the linked page/);
+      assert.equal(await page.evaluate(()=>window.shellExits),0);
       await page.evaluate(()=>{window.waitingForTracking=false;});
       await page.waitForFunction(()=>!panels()['Loading the solar system…'] && scene.getObjectByName('target-earth') && panels().Leave);
       await page.waitForTimeout(300);
@@ -2985,8 +2991,19 @@ try {
       assert.deepEqual(rates,[120]);
       assert.equal(await page.locator('canvas').count(),1);
       assert.match(await log(),/solar system placed in the room/);
+      // The compact controls fade. Check Titan itself at the focused
+      // scale and inside both eye frusta after the room is placed.
+      await page.waitForFunction(() => {
+        const haze = scene.getObjectByName('Titan haze');
+        if (!haze || !panels().Titan || Math.abs(eye.parent.scale.x - .206/.35) > .001) return false;
+        const center = haze.getWorldPosition(scene.position.clone());
+        return eye.cameras.every(cam => center.clone().project(cam).toArray().every(v => Math.abs(v)<1));
+      });
+      const linkedLog = (await log()).split('---')[0];
+      assert.equal(linkedLog.match(/flying to the linked page: titan/g)?.length,1);
       await page.screenshot({path:'/tmp/installed-ready.jpg'});
       await leaveWithController();
+      await page.waitForFunction(()=>window.shellExits===1);
       console.log('Installed',await log());
       await page.evaluate(()=>navigator.xr.dispatchEvent(new Event('sessiongranted')));
       await page.waitForTimeout(400);
@@ -2994,6 +3011,7 @@ try {
       await page.goto('/ar?launch=app');
       await page.waitForFunction(()=>window.xr?.isPresenting && panels()['Loading the solar system…'] && panels().Leave && draws>30);
       await leaveWithController();
+      await page.waitForFunction(()=>window.shellExits===1);
       assert.doesNotMatch((await log()).split('---')[0],/placed in the room/);
       await page.goto('/ar?log');
       assert.match(await page.locator('pre').innerText(),/session ended/);
@@ -3007,7 +3025,7 @@ try {
         assert.equal(request.origin, base.origin);
         assert.equal(request.method, 'POST');
         assert.match(request.launch, /^[\w-]{6,40}$/);
-        assert.equal(request.page, base.origin + '/ar?launch=app');
+        assert.ok([base.origin + '/ar?launch=app',base.origin + linkedLaunch].includes(request.page));
       }
       assert.deepEqual(requests.filter(url=>/\/assets\/main-|posthog|analytics|googletag/.test(url)),[]);
       assert.deepEqual(errors,[]);
