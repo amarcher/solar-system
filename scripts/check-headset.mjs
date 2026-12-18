@@ -3207,6 +3207,8 @@ try {
         ['/view/resonance/1,0,0,1,1,13,0,0,0/pull/tides/tideSource/europa/pace/2/follow/ganymede/outline/1/lap/13/?utm_source=instagram&pace=1&scene=titan',
           'europa tidal field', 'Fly home', 'target-jupiter'],
         ['/?scene=tide-lineup&viewpoint=1%2C0%2C0%2C1%2C1%2C16%2C1%2C0%2C0%2C16&jiram=map&launch=browser', 'Tide portrait io', 'Back to orbits', 'target-io'],
+        ['/planets/jupiter/moons/europa?scene=orbit&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1&utm_source=test',
+          'Moon site marker', 'Fly home', 'target-jupiter'],
         ['/?scene=titan&utm_source=instagram', 'Dragonfly miniature', 'Back to Titan', 'target-titan'],
         ['/view/kraken/1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0/coast/2/', 'Kraken relief', 'Back to model', 'target-titan'],
       ]) {
@@ -3221,6 +3223,16 @@ try {
             const labeled = panels()['Europa’s tide on Ganymede'];
             // Reference strength from the copied web view at phase 13.
             return labeled && Math.abs(model.material.uniforms.strength.value - .14604503357) < 1e-6;
+          }
+          if (id === 'Moon site marker') {
+            // The room's invisible tap target lacks the visible globe's axial rotation.
+            let globe;
+            scene.traverseVisible(m => {
+              if (m.userData.destination?.id === 'europa' && m.geometry?.type === 'SphereGeometry') globe = m;
+            });
+            if (!globe) return false;
+            const normal = globe.worldToLocal(model.getWorldPosition(scene.position.clone())).normalize();
+            return normal.distanceTo(normal.clone().set(-.168,.224,-.96)) < .0001;
           }
           if (id === 'Dragonfly miniature') return model.getObjectByName('Room rotorcraft')?.visible;
           return id==='Kraken relief' ? model.material.uniforms.lift.value===1
@@ -3335,6 +3347,7 @@ try {
     await browser.close();
     process.exit(0);
   }
+  const moonLink = process.env.XR_MOON_LINK;
   const titanLink = process.env.XR_TITAN;
   let savedContact;
   if (process.env.XR_LESSON) {
@@ -3367,6 +3380,11 @@ try {
       console.log('Saved contact',savedContact);
       assert.ok(savedContact<-.011);
       await page.keyboard.press('m');
+      await page.getByRole('button',{name:'More',exact:true}).click();
+    } else if (moonLink) {
+      await page.goto('/planets/jupiter/moons/'+moonLink+'?scene=orbit&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1',{waitUntil:'networkidle'});
+      await page.waitForTimeout(950);
+      if (!await page.getByRole('button',{name:'More',exact:true}).isVisible()) await page.keyboard.press('m');
       await page.getByRole('button',{name:'More',exact:true}).click();
     } else if (titanLink) {
       await page.goto(titanLink === 'craft'
@@ -3439,6 +3457,39 @@ try {
     const mode = process.env.XR_LESSON;
     await page.getByRole('button',{name: mode==='ar' ? 'In my room' : 'In space · VR'}).click();
     await page.waitForFunction(()=>window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 60);
+    if (moonLink) {
+      const vr = mode === 'vr';
+      await page.waitForFunction(name=>!!scene.getObjectByName(name),vr?'surface-tiles-'+moonLink:'Moon site marker');
+      await page.waitForTimeout(800);
+      await shot(mode+'-linked-'+moonLink);
+      const restored = await page.evaluate(([id,vr])=>{
+        let globe;
+        scene.traverseVisible(m=>{if(m.userData.destination?.id===id && m.geometry?.type==='SphereGeometry')globe=m});
+        const [a,b]=eye.cameras.map(c=>scene.position.clone().setFromMatrixPosition(c.matrixWorld));
+        const midpoint=a.lerp(b,.5);
+        const point=vr?midpoint.clone():scene.getObjectByName('Moon site marker').getWorldPosition(a.clone());
+        const local=globe.worldToLocal(point.clone());
+        const facing=local.clone().normalize().dot(globe.worldToLocal(midpoint).normalize());
+        return {normal:local.normalize().toArray(),facing,controls:Object.keys(panels())};
+      },[moonLink,vr]);
+      console.log(mode,moonLink,restored);
+      assert.ok(Math.hypot(...restored.normal.map((v,i)=>v-[-.168,.224,-.96][i]))<.0001);
+      if(!vr) assert.ok(restored.facing>.99);
+      await glance();
+      await panel('Resume');
+      await pressController('Resume');
+      await page.waitForFunction(()=>panels().Pause);
+      await pressController('Pause');
+      await page.waitForFunction(()=>panels().Resume);
+      await pressController(vr ? 'Back to model' : 'Fly home');
+      await page.waitForFunction(name=>!scene.getObjectByName(name),vr?'surface-tiles-'+moonLink:'Moon site marker');
+      await glance();
+      await pressController('Leave');
+      await page.waitForFunction(()=>!xr.isPresenting);
+      assert.deepEqual(errors, []);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.MOON_ECLIPSE) {
       if (mode==='ar') {
         await page.waitForFunction(()=>!!scene.getObjectByName('Europa observer'));

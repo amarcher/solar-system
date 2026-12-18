@@ -59,6 +59,8 @@ export interface ArControls {
   moonPin?: import('./moonSite').MoonSpot;
   moonSite?: Companion;
   moonMoving?: boolean;
+  sharedPaused?: boolean;
+  pauseSharedSky: (paused: boolean) => void;
   eclipsePaused?: boolean;
   openEclipse: () => boolean;
   pauseEclipse: (paused: boolean) => void;
@@ -140,10 +142,14 @@ function sceneDescription(id: string | null, view: ArControls | null) {
     ' ' + portraitHint + ' ' + portraitBrief(!!view.portraitHeat) + ' ' + [view.alignment,view.paceStatus,view.geometry].filter(Boolean).join(' ');
   if(view?.eclipsePaused !== undefined && !view.moonSite) return '[AR · Europa eclipse] The gold dot marks the observer on Europa. The blue tube traces the path of blocked sunlight behind Io. Staged with enlarged moons and compressed distances. Offer “what’s blocking the Sun?” or “back”. ' +
     (view.eclipsePaused ? 'Eclipse paused. Offer “resume”.' : 'Eclipse playing. Offer “pause” or “replay the Europa eclipse”.');
+  const shared = view?.sharedPaused === undefined ? '' : view.sharedPaused
+    ? ' Shared moon view. Orbits paused. Offer “resume”.'
+    : ' Shared moon view. Orbits moving. Offer “pause”.';
+  if (shared && view && !view.virtual) return '[AR · ' + id + '] Gold marks the shared site on this moon.' + shared;
   if(view?.moonSite) return '[VR · '+skyNames[view.moonSite]+'] '+(view.moonMoving
     ? 'Flying on a fixed bearing. Look around freely. Say “hover” or squeeze the trigger on empty space to hold.'
     : 'Hovering above the surface. Look in a level direction and say “start flying” to follow it.') +
-    (view.eclipsePaused !== undefined ? ' Staged solar eclipse on Europa. Io can block the Sun over the ice. Enlarged moons and compressed distances. ' +
+    shared + (view.eclipsePaused !== undefined ? ' Staged solar eclipse on Europa. Io can block the Sun over the ice. Enlarged moons and compressed distances. ' +
       (view.eclipsePaused ? 'Eclipse paused. Offer “resume”.' : 'Eclipse playing. Offer “pause” or “replay the Europa eclipse”.') : '') +
     (view.moonMarker ? ' Terrain marked. Offer “Can I see Jupiter from there?” for a preview without moving. Select the icon or say “fly there” to step to the marker. Say “cancel marker” to stay.'
       : view.moonMoving ? '' : ' Select nearby terrain to mark a destination.') +
@@ -232,6 +238,10 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         const view = controls.current;
         if(scene==='europa-eclipse') return view?.openEclipse()
           ? 'Opening the staged eclipse over Europa’s ice. Wait for the playback state.' : 'Enter AR or VR first.';
+        if (view?.sharedPaused !== undefined && (scene === 'pause' || scene === 'play')) {
+          view.pauseSharedSky(scene === 'pause');
+          return scene === 'pause' ? 'Holding the orbits.' : 'Resuming the orbits.';
+        }
         if(view?.eclipsePaused !== undefined && (scene==='pause'||scene==='play')){
           view.pauseEclipse(scene==='pause');
           return scene==='pause'?'Holding the eclipse.':'Resuming the eclipse.';
@@ -374,7 +384,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           const hold = keepView(message);
           turn.begin(hold ? 'stay' : undefined);
           const here = controls.current;
-          if (request === 'europa-eclipse' || (here?.eclipsePaused !== undefined && (request === 'play' || request === 'pause'))) {
+          if (request === 'europa-eclipse' || ((here?.sharedPaused !== undefined || here?.eclipsePaused !== undefined) && (request === 'play' || request === 'pause'))) {
             turn.begin(request);
             conversation.current?.sendContextualUpdate(explore(request));
             return;

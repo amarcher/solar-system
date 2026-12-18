@@ -1,3 +1,5 @@
+import type { moonView } from './moonView';
+import type { SkyFrame } from '../features/pilot/skyFrame';
 import { stretchLapRequest } from '../features/pilot/portraitGuide';
 import { EclipseGuide } from '../features/pilot/EclipseGuide';
 import { eclipsePoint } from '../features/pilot/europaEclipse';
@@ -655,6 +657,8 @@ const createFlight = () => ({
   touching: { left: null as string | null, right: null as string | null, none: null as string | null },
 });
 
+type SharedSky = { frame: SkyFrame; paused: boolean };
+
 /**
  * The solar system at room scale. Tapping a body flies the viewer to it: the
  * room fades into a starry sky and the body grows to fill the view, while the
@@ -663,6 +667,7 @@ const createFlight = () => ({
  * ordinary on-screen preview before a session starts.
  */
 interface ArSceneProps {
+  moonLink?: ReturnType<typeof moonView>;
   linkedCoast?: boolean;
   eclipseLink?: string;
   titan?: TitanView;
@@ -680,7 +685,7 @@ interface ArSceneProps {
   onRoute: (link?: string) => void;
 }
 
-export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave, onRoute }: ArSceneProps) {
+export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, controlsRef, stella, statusRef, onStellaTap, onFocusChange, onLeave, onRoute }: ArSceneProps) {
   const origin = useRef<Group>(null);
   const system = useRef<Group>(null);
   const sky = useMemo(() => ({
@@ -742,7 +747,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
   const [vehicleReady,setVehicleReady]=useState(false);
   const [moonEye] = useState(()=>new Vector3());
   const [moonSun] = useState(()=>new Vector3());
-  const [lunar,setLunar] = useState<{session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]}>();
+  const [lunar,setLunar] = useState<{session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]}>();
   const moon = virtual && session && lunar?.session === session ? lunar : undefined;
   const visiting = moon && !signal && !photo && !rock ? moon : undefined;
   const onMoon = !!visiting;
@@ -787,13 +792,23 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
   const activeTidePair = tidePair(tideSource);
   const nextField=tidalView ? nextSource(focusId,tideSource) : undefined;
   const overviewGravity = rhythm && focusId === 'jupiter' && !active && !lineup && !visiting && !surface;
-  const [pin,setPin] = useState<{session:typeof session;spot:MoonSpot}>();
+  const aimPin = useRef<MoonSpot | null>(null);
+  const [pin,setPin] = useState<{session:typeof session;spot:MoonSpot;shared?:SharedSky}>();
   const pickMoon = virtual && !active && !surface && !visiting && !rhythm && focusId && galilean(focusId) ? focusId : undefined;
   // Keep selection on the stretched globe available for Juno data.
   // A saved surface pose is independent of that exaggerated mesh.
   const cycleMoon = virtual && rhythm && !active && !visiting && focusId && resonant(focusId) ? focusId : undefined;
   const landingMoon = pickMoon ?? cycleMoon;
   const savedSpot = landingMoon && pin?.session === session && pin?.spot.id === landingMoon ? pin.spot : undefined;
+  const roomPin = !virtual && !rhythm && !active && session && pin?.session === session &&
+    pin.shared && pin.spot.id === focusId ? pin : undefined;
+  const sharedSky = !rhythm ? visiting?.shared ?? roomPin?.shared : undefined;
+  function pauseSharedSky(paused: boolean) {
+    if (!sharedSky) return;
+    const shared = { ...sharedSky, paused };
+    if (visiting) setLunar({ ...visiting, shared });
+    else if (roomPin) setPin({ ...roomPin, shared });
+  }
   const byVehicle=!!surface?.previous;
   const [mark, setMark] = useState<{ model: object; part?: CraftPart }>();
   const inspected = showingCraft ? craft : byVehicle ? surface?.anchor : undefined;
@@ -1220,6 +1235,22 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       statusRef.current.placed = true;
       note(session ? 'solar system placed in the room' : 'solar system placed on the page');
       controls.show(4.5);
+      if (session && moonLink) {
+        flight.now.turn.identity();
+        flyTo(BODY_BY_ID.get(moonLink.id)!, true);
+        flight.elapsed = FLIGHT_SECONDS;
+        const frame = moonLink.frame();
+        if (virtual) {
+          setLunar({ session, anchor: moonLink.enter(head, direction), moving: false,
+            shared: { frame, paused: reducedMotion || moonLink.paused } });
+        } else {
+          const spot = { id: moonLink.id, normal: moonLink.normal };
+          aimPin.current = spot;
+          setPin({ session, spot, shared: { frame, paused: true } });
+        }
+        system.current.visible = false;
+        return;
+      }
       if (session && eclipseLink) {
         openEclipse(head,direction,eclipseLink);
         system.current.visible = false;
@@ -1285,6 +1316,16 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
     // the flight is carried along with it, or the destination would drift sideways on its way in.
     flight.to.focus.copy(bodyPosition(flight.targetId));
     if(eclipse) flight.to.focus.x+=.23;
+    // Face the pin toward the initial viewer once, when the rotating mesh
+    // has mounted. Walking around the globe must still give real parallax.
+    if (roomPin && aimPin.current === roomPin.spot) {
+      const rotation = getMoonOrientation(roomPin.spot.id);
+      if (rotation) {
+        const normal = roomPin.spot.normal.clone().applyQuaternion(rotation);
+        flight.to.turn.setFromUnitVectors(normal, trackedHead().clone().sub(flight.to.anchor).normalize());
+        aimPin.current = null;
+      }
+    }
     if (flight.dragging || flight.targetId !== 'earth') flight.earthView = undefined;
     const earth = flight.earthView;
     if (earth && progress === 1) {
@@ -2185,6 +2226,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       add('replay','Replay Europa eclipse',()=>openEclipse());
       motion(visiting.eclipse.paused,()=>pauseEclipse(!visiting.eclipse!.paused));
     }
+    if (sharedSky) motion(sharedSky.paused, () => pauseSharedSky(!sharedSky.paused));
     if (visiting.moving) add('hover','Hover',()=>steerMoon(false));
     else add('fly','Start flying',()=>steerMoon(true));
     if (rhythm && !reducedMotion) {
@@ -2237,6 +2279,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
       add('land', observation ? 'Land at ' + observation.site.name : markedSpot?.view ? 'Return to my spot' : markedSpot ? 'Visit marked site' :
         'Visit '+skyNames[landingMoon]+' surface',()=>visitMoon(landingMoon),!!markedSpot);
     }
+    if (roomPin && sharedSky) motion(sharedSky.paused, () => pauseSharedSky(!sharedSky.paused));
     if (fromRow && !landingMoon) add('back','Back to comparison',back);
     if (observation && ioPhoto(observation.site.code))
       add('photo', 'Spacecraft image of ' + observation.site.name, () => showPhoto(observation.site.code));
@@ -2452,6 +2495,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
         controls.show(5);
         return true;
       },
+      sharedPaused: sharedSky?.paused, pauseSharedSky,
       eclipsePaused:visiting?.eclipse?.paused ?? eclipse?.paused,openEclipse:()=>openEclipse(),pauseEclipse,
       moonMarker:!!visiting?.marker,moonReturn:!!visiting?.trail?.length,confirmMoonStep,undoMoonStep,
       moonPin:markedSpot,ioOrigin:visiting?.ioOrigin,moonSite:visiting?.anchor.id,moonMoving:visiting?.moving,visitMoon,steerMoon,
@@ -2660,7 +2704,13 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, eclipse, visiting, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+
+  const jupiterPaused = sharedSky ? sharedSky.paused
+    : eclipse ? !!active || eclipse.paused
+    : moon?.eclipse ? !visiting || moon.eclipse.paused
+    : pass ? pass.paused
+    : (reducedMotion && !(countable && clock.counting)) || (rhythm && clock.held);
 
   return (
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
@@ -2837,7 +2887,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
             key={planet.id}
             planet={planet}
             roomSite={planet.id==='jupiter' ? visiting?.anchor.id : undefined}
-            roomFrame={planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame : undefined}
+            roomFrame={planet.id==='jupiter' ? sharedSky?.frame ?? visiting?.eclipse?.frame ?? eclipse?.frame : undefined}
             roomSun={planet.id==='jupiter' && (visiting || eclipse) ? moonSun : undefined}
             room={live}
             pointedId={!focused || focused.id === planet.id ? pointedId : null}
@@ -2861,7 +2911,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
             pullPair={overviewGravity && planet.id==='jupiter' ? gravity : undefined}
             showResonance={rhythm && !visiting && family==='jupiter' && planet.id==='jupiter'}
             moonsInteractive={false}
-            paused={eclipse && planet.id==='jupiter' ? !!active || eclipse.paused : moon?.eclipse && planet.id==='jupiter' ? !visiting || moon.eclipse.paused : pass && planet.id==='jupiter' ? pass.paused : (reducedMotion && !(planet.id==='jupiter' && countable && clock.counting)) || (rhythm && planet.id==='jupiter' && clock.held)}
+            paused={planet.id === 'jupiter' ? jupiterPaused : reducedMotion}
             showLabel={false}
           />
         ))}
@@ -2891,6 +2941,7 @@ export function ArScene({ linkedCoast, eclipseLink, titan, lesson, controlsRef, 
             large={body.id === focusId || body.id === pointedId || body.id === hoveredId}
           />
         ))}
+        {roomPin && <MoonMarker spot={roomPin.spot}/>}
         {pickMoon && markedSpot && <MoonMarker spot={markedSpot}/>}
         {marked && <HeatReading arrows={tidalView && tides} site={marked}/>}
         <AimDot />

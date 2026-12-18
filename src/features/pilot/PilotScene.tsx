@@ -386,6 +386,7 @@ function Flight({ host, saved }: FlightProps) {
   const abovePass = place.feature === 'io-transit' && place.level === 'orbit';
   const [crossing, setCrossing] = useState<{ place: Place; status: string }>();
   const europaPass = place.feature === 'europa-eclipse';
+  const shareMoon = galileanSky && place.level === 'surface' && !place.ioPass;
   const mutual = europaPass && place.level === 'surface';
   const sharedEclipse = mutual && host.start === 'europa-eclipse' && !!saved?.phases && !entry.step;
   const aboveEclipse = europaPass && place.level === 'orbit';
@@ -1900,6 +1901,7 @@ function Flight({ host, saved }: FlightProps) {
     const link = snapshotLink();
     if (!link) return;
     const url = new URL(link);
+    if (url.searchParams.get('scene') === 'orbit' && place.moon) url.searchParams.set('moon', place.moon);
     location.assign('/ar' + url.search);
   }
   function button(icon: keyof typeof icons, title: string, click: () => void, active = false) {
@@ -2382,10 +2384,10 @@ function Flight({ host, saved }: FlightProps) {
                     host.stella,
                     host.talking,
                   )}
-                {(titan || (galileanSky && place.level==='surface' && !place.ioPass) || (comparing && (!place.moon || resonant(world)))) && (
+                {(titan || shareMoon || countable) && (
                   <CopyView link={snapshotLink} />
                 )}
-                {headset && (countable || titan || mutual) && button('headset', 'Open this view in headset', openHeadset)}
+                {headset && (countable || titan || shareMoon) && button('headset', 'Open this view in headset', openHeadset)}
                 {!direct
                   ? button('exit', 'Exit exploration', host.exit)
                   : button('exit', 'Exit prototype', () =>

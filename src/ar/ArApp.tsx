@@ -1,3 +1,5 @@
+import { moonView } from './moonView';
+import { skyNames } from '../features/pilot/galileanSky';
 import { installedView } from './installedView';
 import { source as grainSource } from '../features/curiosity/mars';
 import { titanView } from './titanView';
@@ -132,6 +134,7 @@ function LaunchSession() {
 export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
   const vrSupported = useXRSessionModeSupported('immersive-vr');
+  const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
   const [sceneSearch] = useState(() => installedView(linkedPath) ?? location.search);
   const [eclipseLink] = useState(()=>new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined);
   const [titan] = useState(() => titanView(sceneSearch));
@@ -214,7 +217,7 @@ export default function ArApp() {
   }, [active]);
 
   // A link to a planet, moon or the Sun that the headset handed to the app flies there once the scene is placed.
-  const linked = useRef(linkedBodyId(linkedPath));
+  const linked = useRef(moonLink ? null : linkedBodyId(linkedPath));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
@@ -260,7 +263,7 @@ export default function ArApp() {
           {/* The scene's pictures take a moment to load; the session need not wait for them. */}
           <SceneFailure statusRef={status}>
             <Suspense fallback={null}>
-              <ArScene linkedCoast={!!linkedPath && titan?.site === 'kraken'} onRoute={setRoute} eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
+              <ArScene moonLink={moonLink} linkedCoast={!!linkedPath && titan?.site === 'kraken'} onRoute={setRoute} eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
             </Suspense>
           </SceneFailure>
           <Launching statusRef={status} onLeave={leave} />
@@ -269,7 +272,7 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">{eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          <h1 className="ar-page__title">{moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route}>Fly this route · Mars</a>}
           {supported === false && vrSupported === false ? (
             <p className="ar-page__text">
@@ -278,7 +281,9 @@ export default function ArApp() {
             </p>
           ) : (
             <>
-              <p className="ar-page__text">{eclipseLink
+              <p className="ar-page__text">{moonLink
+                ? 'Stand at your saved spot in VR or find the gold marker on the moon in your room.'
+                : eclipseLink
                 ? 'In VR, press play to watch Io eclipse the Sun over Europa’s ice. In your room, follow Io’s shadow to the gold dot on Europa. Sizes and distances are illustrated.'
                 : titan?.inspection
                 ? 'Inspect the miniature in your room or stand beside Dragonfly in VR.'
