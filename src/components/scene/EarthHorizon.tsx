@@ -5,6 +5,7 @@ import { earthNightMap } from '../../data/textureManifest';
 import { usePlanetTexture, useTexturePath } from '../../utils/textures';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { skyBand, bearings, loadSkyCoast, skyCoast } from '../../astronomy/skyCoast';
+import { loadSkyRelief, skyline } from '../../astronomy/skyRelief';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { celestialVertex } from './celestialShaders';
@@ -44,8 +45,9 @@ const fragment = `
     vec2 compass=d.xz/max(.0001,length(d.xz));
     float angle=atan(d.x,-d.z);
     float bearing=angle/6.2831853+.5/${bearings}.;
-    vec4 coast=texture2D(shores,vec2(bearing,.25));
-    vec4 region=texture2D(shores,vec2(bearing,.75));
+    vec4 coast=texture2D(shores,vec2(bearing,1./6.));
+    vec4 region=texture2D(shores,vec2(bearing,.5));
+    vec4 profile=texture2D(shores,vec2(bearing,5./6.));
     float city=smoothstep(.012,.65,region.a)*(1.-smoothstep(.015,.68,day));
     vec2 terrain=compass*5.+offset;
     float h=d.y;
@@ -110,8 +112,8 @@ const fragment = `
       sea+=silver*light*(.009+.014*swell+(.026+.16*crests)*spread+(.038+.91*crests)*path);
     }
 
-    // Three overlapping silhouettes. Bearings and water exposure come
-    // from geography. Individual mountains and their heights are invented.
+    // Regional crests sit behind a finer, illustrative foreground.
+    // Keep open ocean untouched even near a mountainous coast.
     float onLand=step(.5,coast.a);
     float relief=(255.*coast.a-128.*onLand)/127.;
     float scale=.12+1.15*relief;
@@ -119,6 +121,11 @@ const fragment = `
     float farLine=-.001-.048*scale*(1.-ridge(terrain))*back;
     float midLine=-.008-.088*scale*(1.-ridge(terrain*1.5+17.));
     float nearLine=-.034-.18*scale*(1.-ridge(terrain*2.8-9.));
+    float mapped=profile.a*profile.b*smoothstep(.05,.35,back);
+    float crags=crestNoise(vec2(bearing*512.,3.))-.5;
+    farLine=mix(farLine,min(-.001,-.004-.28*profile.r+.008*crags),mapped);
+    midLine=mix(midLine,min(-.003,-.026-.32*profile.g+.014*crags),mapped);
+    nearLine=mix(nearLine,min(midLine-.038,-.135-.125*profile.g+.065*(ridge(terrain*1.65)-.5)),mapped);
     float farMask=smoothstep(.08,.65,back)*(1.-smoothstep(farLine-aa,farLine+aa,h));
     float midMask=smoothstep(.08,.64,max(coast.g,coast.r))*(1.-smoothstep(midLine-aa,midLine+aa,h));
     float nearMask=smoothstep(.26,.85,coast.r)*(1.-smoothstep(nearLine-aa,nearLine+aa,h));
@@ -135,6 +142,30 @@ const fragment = `
     shade+=silver*light*(.003+.019*max(0.,slopeNoise+.38*fold-.24*dot(compass,moon.xz)));
     shade*=patchLight;
     vec3 hill=mix(shade,veil,.33+.085*smoothstep(-.18,0.,h));
+    // Oblique bands of light along flanks move with the Sun, while
+    // the ridgeline itself is stationary when the clock advances.
+    vec2 flank=vec2(bearing*512.,h*130.);
+    float folds=crestNoise(vec2(flank.x+flank.y*.35,flank.y*.17));
+    float side=dot(vec2(-compass.y,compass.x),sun.xz);
+    vec2 left=texture2D(shores,vec2(bearing-2./512.,5./6.)).rg;
+    vec2 right=texture2D(shores,vec2(bearing+2./512.,5./6.)).rg;
+    vec2 grade=clamp((right-left)*10.,-1.,1.);
+    float face=.5+side*(grade.x+.65*(folds-.5));
+    hill*=1.+mapped*day*(face-.5)*.86;
+    shade*=1.+mapped*day*side*(grade.y+.5*(folds-.5))*.5;
+    // Small gullies follow the descent of the sampled flank. Wrap
+    // around south, and fade these illustrative details at low resolution.
+    float drainage=flank.x+grade.x*flank.y*.48+folds*.64;
+    float cuts=crestNoise(vec2(drainage,flank.y*.12));
+    float grit=crestNoise(vec2(flank.x*4.+2.*cuts,flank.y*.67));
+    float rock=(cuts-.5)*.34+(grit-.5)*.25;
+    float textureLight=mapped*day*(1.-smoothstep(.6,2.,filterWidth));
+    hill*=1.+rock*textureLight;
+    shade*=1.+rock*textureLight*.65;
+    float meadow=noise(plain*12.+terrain*7.)-.5;
+    vec2 shrub=vec2(flank.x*8.,h*780.);
+    float leaf=crestNoise(shrub)-.5;
+    shade*=1.+textureLight*(.26*meadow+.23*leaf)*smoothstep(.07,.3,-h);
     vec3 land=mix(sea,hill,farMask);
     land=mix(land,mix(shade,veil,.17),midMask);
     land=mix(land,shade*(.65+.53*smoothstep(nearLine-.11,nearLine,h)),nearMask);
@@ -162,6 +193,9 @@ const fragment = `
     vec3 lamps=mix(amber,vec3(.81,.86,1.),smoothstep(.77,.96,hash(id+12.)));
     land+=town*(lamps*lamp*.82+amber*(.002+.022*density*density+.095*road));
     float ground=1.-smoothstep(-aa,aa,h);
+    ground*=mix(1.,max(farMask,max(midMask,nearMask)),mapped*onLand);
+    // Keep the gap above the lowered crests hazy after dark.
+    opacity=mix(opacity,1.,(1.-day)*smoothstep(0.,.02,-h));
     gl_FragColor=vec4(mix(air,land,ground),mix(opacity,1.,ground));
     #include <colorspace_fragment>
   }
@@ -198,11 +232,20 @@ export function EarthHorizon({
       current = false;
     };
   }, []);
+  const [relief, setRelief] = useState<Awaited<ReturnType<typeof loadSkyRelief>>>();
+  useEffect(() => {
+    if (!index || save) return;
+    let current = true;
+    loadSkyRelief().then(grid => {
+      if (current) setRelief(() => grid);
+    }).catch(() => { /* Keep the coarse coast and relief layer. */ });
+    return () => { current = false; };
+  }, [index, save]);
   const texture = useMemo(() => {
     // Inland fallback during loading and when offline.
-    const data = new Uint8Array(bearings * 8).fill(255, 0, bearings * 4);
+    const data = new Uint8Array(bearings * 12).fill(255, 0, bearings * 4);
     for (let i = 3; i < bearings * 4; i += 4) data[i] = 161;
-    const map = new DataTexture(data, bearings, 2);
+    const map = new DataTexture(data, bearings, 3);
     map.wrapS = RepeatWrapping;
     map.minFilter = map.magFilter = LinearFilter;
     map.needsUpdate = true;
@@ -235,6 +278,12 @@ export function EarthHorizon({
     );
     map.needsUpdate = true;
   }, [index, observer, surface, lights]);
+  useEffect(() => {
+    if (!relief || !material.current) return;
+    const map: DataTexture = material.current.uniforms.shores.value;
+    map.image.data!.set(skyline(relief, observer), bearings * 8);
+    map.needsUpdate = true;
+  }, [relief, observer]);
   useFrame((_, delta) => {
     if (!material.current || !sun.current) return;
     const u = material.current.uniforms;

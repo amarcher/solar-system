@@ -91,6 +91,15 @@ def regional_relief(path):
             blocks = np.maximum(blocks, 0.)
             span = blocks.max(axis=(0,2)) - blocks.min(axis=(0,2))
             result[i] = np.rint(np.sqrt(np.clip(span / 1800, 0, 1)) * 63)
+        # Four arc-minute mean heights. Square-root quantization keeps the
+        # lowlands legible. Delta-code along parallels for the optional Sky asset.
+        heights = np.empty((2700, 5400), dtype=np.uint8)
+        for i in range(len(heights)):
+            cells = grid[i*4:(i+1)*4].reshape(4, 5400, 4)
+            mean = np.maximum(cells, 0.).mean(axis=(0, 2))
+            heights[i] = np.rint(np.sqrt(mean / 9000.) * 255)
+        delta = np.diff(heights, axis=1, prepend=np.zeros((2700, 1), dtype=np.uint8))
+        Path("public/data/sky-relief.bin").write_bytes(compress(delta.tobytes(), mtime=0))
         return result.tobytes()
 
 

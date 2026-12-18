@@ -23,6 +23,7 @@ try {
     });
     await page.route('**/*', (r) => {
       const url = new URL(r.request().url());
+      if (url.pathname.includes('sky-relief')) requests.push(url.href);
       if (url.pathname.includes('sky-coast')) {
         requests.push(url.href);
         if (offline) return r.abort();
@@ -97,6 +98,14 @@ try {
           if (i >= 1440) detail += Math.abs(pixels[i] - pixels[i - 1440]);
         }
         return {
+          // Median first dark pixel at the crest, rejecting narrow stars and markers.
+          crest: [90, 480, 870].map((x) => {
+            const region = ctx.getImageData(x - 20, 320, 41, 90).data;
+            return Array.from({ length: 41 }, (_, col) => {
+              for (let y = 0; y < 90; y++) if (region[4 * (y * 41 + col) + 1] < 185) return y + 320;
+              return 410;
+            }).sort((a, b) => a - b)[20];
+          }),
           brightness: brightness / 36000,
           detail: detail / 36000,
           day: site.day.value,
@@ -120,6 +129,26 @@ try {
     const west = await sample(270, offline ? 'fallback' : 'pacific');
     if (!offline) {
       const east = await sample(90, 'inland');
+      await locate(35.15, 138.73);
+      await page.waitForFunction(() => site.shores.value.image.data[4099] === 255);
+      const mountain = await sample(0, 'fuji');
+      // Disable just the optional elevation layer. Keep site, camera,
+      // coast, lighting and the clock fixed for the rendered comparison.
+      const relief = (enabled) =>
+        page.evaluate((enabled) => {
+          const map = site.shores.value;
+          for (let i = 4099; i < map.image.data.length; i += 4) map.image.data[i] = enabled ? 255 : 0;
+          map.needsUpdate = true;
+        }, enabled);
+      await relief(false);
+      const coarse = await sample(0, 'coarse');
+      await relief(true);
+      const restored = await sample(0, 'restored');
+      const rise = ({ crest: [left, center, right] }) => Math.min(left, right) - center;
+      assert.ok(rise(mountain) > 18 && rise(mountain) > rise(coarse) + 15);
+      assert.deepEqual(mountain.crest, restored.crest);
+      assert.ok(Math.abs(mountain.brightness - restored.brightness) < 0.1);
+      await sample(180, 'south');
       await locate(0, -150);
       const ocean = await sample(270, 'ocean');
       await locate(38.8, -98);
@@ -165,7 +194,11 @@ try {
       assert.ok(ocean.detail > 0.3);
       assert.ok(night.day < 0.01 && night.brightness < east.brightness);
     } else assert.ok(west.brightness > 1);
-    assert.deepEqual(requests, [baseURL + '/data/sky-coast.bin']);
+    const files = offline ? ['sky-coast'] : ['sky-coast', 'sky-relief'];
+    assert.deepEqual(
+      requests,
+      files.map((name) => baseURL + '/data/' + name + '.bin'),
+    );
     assert.deepEqual(errors, []);
     await page.close();
   }
