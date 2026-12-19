@@ -154,6 +154,14 @@ try {
       const path = new URL(r.url()).pathname;
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
+    let releaseSky;
+    if(process.env.XR_MAPS) {
+      const ready = new Promise(resolve => { releaseSky = resolve; });
+      await p.route('**/skybox/galaxy_milky_way_4k.jpg', async route => {
+        await ready;
+        await route.continue();
+      });
+    }
     const lesson = process.env.XR_LESSON;
     await p.goto(process.env.OUTER_LINK ? '/ar?launch=app&link='+encodeURIComponent(process.env.OUTER_LINK)
       : process.env.IO_SECTION ? '/ar?launch=app&link='+encodeURIComponent('/?scene=io-flex&section=io')
@@ -1471,7 +1479,7 @@ try {
           await p.waitForTimeout(1500);
           const restored=await sizes();
           assert.ok(Math.abs(restored.jupiter[0]-before.jupiter[0])<.1);
-          if(process.env.XR_MAPS) await checkFlightMaps(p);
+          if(process.env.XR_MAPS) await checkFlightMaps(p, releaseSky);
           await checkIcePlayback(p,say,context,press);
           assert.deepEqual(guideErrors,[]);
         }

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, Group, Matrix4, ShaderMaterial } from 'three';
 import { useAstronomy } from '../../astronomy/useAstronomy';
@@ -25,9 +25,19 @@ export function MilkyWay({ dimRef, horizon = false, opacity = 0.3, system = fals
     ? '/textures/skybox/galaxy_milky_way_4k.jpg' : '');
   const texture = detail ?? overview;
   const material = useRef<ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ uMap: { value: texture }, uSystem: { value: system }, uOpacity: { value: opacity }, uHorizon: { value: horizon } }), [texture, horizon, opacity, system]);
+  // Three keeps the original uniform table after the first draw. Update
+  // its entries in place when the detailed sky arrives after the overview.
+  const [uniforms] = useState(() => ({
+    uMap: { value: texture }, uSystem: { value: system },
+    uOpacity: { value: opacity }, uHorizon: { value: horizon },
+  }));
   useFrame(() => {
-    if (material.current) material.current.uniforms.uOpacity.value = opacity * (1 - (dimRef?.current ?? 0));
+    if (!material.current) return;
+    const u = material.current.uniforms;
+    u.uMap.value = texture;
+    u.uSystem.value = system;
+    u.uHorizon.value = horizon;
+    u.uOpacity.value = opacity * (1 - (dimRef?.current ?? 0));
   });
   if (!texture) return null;
   return (

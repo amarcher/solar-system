@@ -42,7 +42,7 @@ Run `TRIALS=3 BASE_URL=http://localhost:4326 node scripts/check-room-maps.mjs` a
 
 For the Milky Way and Hubble Jupiter maps the room uses asynchronous bitmap decode directly from the source files. A Quest 3 probe with the same renderer and warmed image data measured 34 ms and 124 ms respectively for synchronous HTML uploads, versus 1 ms and 6 ms after asynchronous decode. These are individual API calls. Loading, decoding and first scene setup still take time.
 
-Run `XR_MAPS=1 XR_GUIDE=http://localhost:4324 XR_JOURNEY=1 XR_SPACE=1 ROOM_GUIDE=1 OUTER_LINK='/planets/jupiter?scene=europa&journey=outer-worlds' node scripts/check-headset.mjs` with the local scripted guide. During Europa playback this reads both complete GPU maps back and compares RGB channels against the original loader. Avoid timing the readback run.
+Run `XR_MAPS=1 XR_GUIDE=http://localhost:4324 XR_JOURNEY=1 XR_SPACE=1 ROOM_GUIDE=1 OUTER_LINK='/planets/jupiter?scene=europa&journey=outer-worlds' node scripts/check-headset.mjs` with the local scripted guide. The test delays the 4K Milky Way until the renderer binds the 2K overview. It checks that the renderer actually switches to the sharper image, then compares every RGB channel of both the 4K sky and Jupiter against the original loader. Avoid timing the readback run.
 
 ## Titan sound verification
 
