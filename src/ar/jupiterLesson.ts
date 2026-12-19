@@ -25,6 +25,7 @@ export function jupiterLesson(search: string) {
     circular: !!view.circular, flex: scene === 'io-flex' && !site, site,
     tideSource:view.tideSource,
     tides: target !== 'jupiter' && pull === 'tides',
+    acceleration: params.get('quantity') === 'acceleration' && !!(!lineup && target === 'jupiter' ? readPull(pull) : view.fromPair),
     gravity: !lineup && target === 'jupiter' ? readPull(pull) : view.fromPair,
   };
 }

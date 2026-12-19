@@ -243,7 +243,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
         ? 'Circular comparison. Same rhythm, constant distance for each moon, steady tidal bulge. Only eccentricity-driven flexing is modeled. Say “restore eccentric orbits” to compare.'
         : 'Repeated moon-to-moon tugs maintain orbital eccentricity. Jupiter’s differential pull grows stronger on approach. Repeated flexing generates internal heat. Say “compare circular orbits” to see the difference.') +
       ' ' +
-      (!place.moon && !pilot.cinema ? pilot.pullPair ? pullExplanation(pilot.pullPair) + ' ' : 'Offer “show me gravity arrows” for the held conjunction, otherwise Io and Europa. ' : '') +
+      (!place.moon && !pilot.cinema ? pilot.pullPair ? pullExplanation(pilot.pullPair, pilot.acceleration) + ' ' : 'Offer “show me gravity arrows” for the held conjunction, otherwise Io and Europa. ' : '') +
       pullBrief + (pilot.alignmentClock?.paceBrief() ?? '') + ' ' +
       alignmentBrief(pilot.alignmentClock?.snapshot() ?? '') +
       (paused && pilot.alignmentClock && !pilot.alignmentClock.scrubbing

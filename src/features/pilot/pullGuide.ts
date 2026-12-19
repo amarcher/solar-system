@@ -1,3 +1,4 @@
+import { gm } from './moonGravity';
 import { type ResonantMoon, resonant } from './resonance';
 
 export const pullPairs = {
@@ -122,11 +123,39 @@ export function followsPull(pair: PullPair | undefined, id: string) {
 export function pullNames(pair: PullPair) {
   return pullPairs[pair].map((id) => id[0].toUpperCase() + id.slice(1)).join(' and ');
 }
-export function pullExplanation(pair: PullPair) {
+export function accelerationRequest(message: string) {
+  const text = message.toLowerCase().trim().replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '').replace(/^(?:can|could|would) (?:you|we) /, '')
+    .replace(/^please /, '').replace(/ please$/, '');
+  if (/^(?:compare|show(?: me| us)?|switch to|see) (?:their |the |both )?(?:accelerations?|which (?:one|moon) accelerates more)$/.test(text)) return 'on';
+  if (/^(?:(?:go |switch )?back to|show(?: me| us)?|restore|compare) (?:the |their )?(?:equal )?(?:forces?|force arrows)$/.test(text)
+    || /^(?:hide|turn off) (?:the )?accelerations?$/.test(text)) return 'off';
+  if (/^(?:which (?:one|moon|of them) accelerates (?:more|faster)|why (?:are the arcs different|does one accelerate more)|what do (?:those |the )?(?:pink |rose )?arcs (?:mean|show))$/.test(text)) return 'explain';
+}
+
+export function accelerationReading(pair: PullPair) {
+  const [a,b] = pullPairs[pair];
+  const [heavy,light] = gm[a] > gm[b] ? [a,b] : [b,a];
+  const name = (id: ResonantMoon) => id[0].toUpperCase() + id.slice(1);
+  return name(light) + ' is lighter. The same force gives it about ' +
+    (gm[heavy] / gm[light]).toFixed(2) + ' times the acceleration of ' + name(heavy) +
+    '. This compares only their pull on each other. Jupiter also accelerates both moons.';
+}
+
+export function accelerationAnswer(pair: PullPair, visible: boolean) {
+  return accelerationReading(pair) + (visible
+    ? ' The larger pink arc shows the greater acceleration.'
+    : ' Say “compare accelerations” to see the difference.');
+}
+
+export function pullExplanation(pair: PullPair, acceleration = false) {
+  if (acceleration) return 'Compare the pink arcs around ' + pullNames(pair) +
+    '. The larger sweep means more acceleration. ' + accelerationReading(pair) +
+    ' As the moons separate, both accelerations weaken together. Their ratio stays fixed. Ask “How much are they accelerating?” Try “next pair” or “show forces”. The illustrated orbits are unchanged.';
   return (
     'Teal arrows point toward each other on ' +
     pullNames(pair) +
-    '. They fade to facing crescents up close. Equal and opposite forces. Brighter means stronger for this pair. Say “next pair” to change moons at this phase. Ask “show me the weakest pull”, then “show me the strongest pull”. At either stop ask “How hard are they pulling on each other?” ' +
+    '. They fade to facing crescents up close. Equal and opposite forces. Say “compare accelerations” to see which moon responds more. Brighter means stronger for this pair. Say “next pair” to change moons at this phase. Ask “show me the weakest pull”, then “show me the strongest pull”. At either stop ask “How hard are they pulling on each other?” ' +
     'Estimated from their displayed angle and JPL mean orbital radii. These are guides to mutual gravity, not tidal stretching or a simulation of orbital feedback. Select either highlighted moon or ask to see its tides to compare Jupiter’s differential pull at the same phase. Back returns to this pair.'
   );
 }

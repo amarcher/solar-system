@@ -51,7 +51,7 @@ import { SkyFrame } from './skyFrame';
 import { readView, viewLink } from './viewpoint';
 import { NearbyScenes } from './NearbyScenes';
 import {readSource,tidePair,seekTide,reciprocalTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,type TideSource} from './tideSource';
-import { nextPullPair, pairLabel, mutualPullRequest, followsPull, tidalRequest, pullExplanation, pullComparison, type PullStop, pullRequest, readPull, type PullPair } from './pullGuide';
+import { accelerationAnswer, accelerationRequest, nextPullPair, pairLabel, mutualPullRequest, followsPull, tidalRequest, pullExplanation, pullComparison, type PullStop, pullRequest, readPull, type PullPair } from './pullGuide';
 import { relatedScenes, nearbyTitles, previewIndex, type Nearby } from './nearby';
 import { passageStops, passageName } from './flightControls';
 import { PassageStrip } from './PassageStrip';
@@ -434,6 +434,8 @@ function Flight({ host, saved }: FlightProps) {
   const [tides, setTides] = useState(() => new URLSearchParams(location.search).get('pull') === 'tides');
   const [gravity, setGravity] = useState<PullPair | undefined>(() =>
     saved?.fromPair ?? (host.start === 'resonance' ? readPull(new URLSearchParams(location.search).get('pull')) : undefined));
+  const [acceleration, setAcceleration] = useState(() =>
+    !!gravity && new URLSearchParams(location.search).get('quantity') === 'acceleration');
   const lineup = place.feature === 'tide-lineup';
   const resonance = lineup || resonanceEnabled;
   const comparing = resonance && place.planet === 'jupiter' && place.level === 'orbit';
@@ -788,7 +790,7 @@ function Flight({ host, saved }: FlightProps) {
     const aim = neutral();
     const link = viewLink(location.origin, parent, {
       aim, paused, phase: clock.current, pace, lapElapsed: clock.lapElapsed,
-      circular, heat, reference, light, pullPair: gravity,
+      circular, heat, reference, light, acceleration, pullPair: gravity,
     });
     if (link) history.replaceState(history.state, '', link);
     select(undefined);
@@ -1564,16 +1566,24 @@ function Flight({ host, saved }: FlightProps) {
       }
     }
     if (overviewGravity) {
+      const quantity = !cinema && pullPair && accelerationRequest(question);
+      if (quantity && pullPair) {
+        if (quantity === 'explain') return accelerationAnswer(pullPair, acceleration);
+        setAcceleration(quantity === 'on');
+        close();
+        return pullExplanation(pullPair, quantity === 'on');
+      }
       const comparison = pullComparison(question, cinema ? undefined : pullPair ?? clock.heldPair);
       if (comparison) return comparePull(comparison.stop, comparison.pair);
       const request = pullRequest(question, cinema ? undefined : pullPair, clock.heldPair);
-      if (request === 'explain') return pullPair && !cinema ? pullExplanation(pullPair) : undefined;
+      if (request === 'explain') return pullPair && !cinema ? pullExplanation(pullPair, acceleration) : undefined;
       if (request) {
         if (request !== pullPair) clock.clearPullStop();
+        if (request === 'off') setAcceleration(false);
         setGravity(request === 'off' ? undefined : request);
         if (request !== 'off') setCinema(false);
         close();
-        return request === 'off' ? 'Gravity guide hidden.' : pullExplanation(request);
+        return request === 'off' ? 'Gravity guide hidden.' : pullExplanation(request, acceleration);
       }
     }
     if (overDunes) {
@@ -1987,7 +1997,7 @@ function Flight({ host, saved }: FlightProps) {
   function snapshotLink() {
     return viewLink(location.origin, place, {
       aim: entry.aim, paused, skyFrame, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
-      circular, heat, insideIo, portraitHeat, reference, light, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
+      circular, heat, insideIo, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
     });
   }
   function openHeadset() {
@@ -2007,7 +2017,7 @@ function Flight({ host, saved }: FlightProps) {
         onClick={click}
         data-icon={icon}
         data-on={active}
-        aria-pressed={['light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'tidal', 'rain'].includes(icon) ? active : undefined}
+        aria-pressed={['light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain'].includes(icon) ? active : undefined}
       >
         <svg
           width="21"
@@ -2187,7 +2197,7 @@ function Flight({ host, saved }: FlightProps) {
     ringPlane,
     resonance,
     surfaceClock: resonantSky ? clock : undefined,
-    pullPair,
+    pullPair, acceleration,
     alignmentClock: comparing ? clock : undefined,
     align,
     tidalArrows, tideSource,
@@ -2408,9 +2418,14 @@ function Flight({ host, saved }: FlightProps) {
                   () => { setField(nextField);close(); })}
                 {overviewGravity && button('gravity', pullPair ? 'Hide gravity arrows' : 'Show gravity arrows', () => {
                   clock.clearPullStop();
+                  setAcceleration(false);
                   setGravity(pullPair ? undefined : clock.heldPair ?? 'io-europa');
                   close();
                 }, !!pullPair)}
+                {pullPair && button('acceleration', acceleration ? 'Show equal forces' : 'Compare accelerations', () => {
+                  setAcceleration(!acceleration);
+                  close();
+                }, acceleration)}
                 {pullPair && nextAlignment}
                 {comparing && !place.moon && !clock.opposite && !pullPair &&
                   button('opposite', 'Io and Europa on opposite sides', () => align('opposite-sides'))}
@@ -2560,7 +2575,7 @@ function Flight({ host, saved }: FlightProps) {
                     {insideIo && <>{ioInteriorNote} <a href={ioInteriorSource} target="_blank" rel="noreferrer">NASA · Inside Io</a>{' '}</>}
                     {flexing && 'Drag any moon in the inset. In one lap of violet Ganymede, blue Europa makes two and gold Io makes four. Orbit spacing is compressed. The dashed outline marks a sphere with the same volume as Io. Compare the limb nearest Jupiter with the top and bottom. On Io the solid surface can move by about 100 metres. '}
                     {tidalArrows && <>{fieldBrief(tideSource)} <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL</a>{' '}</>}
-                    {pullPair && <>{pullExplanation(pullPair)} <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL</a>{' '}</>}
+                    {pullPair && <>{pullExplanation(pullPair, acceleration)} <a href={acceleration ? "https://ssd.jpl.nasa.gov/sats/phys_par/" : "https://ssd.jpl.nasa.gov/sats/elem/"} target="_blank" rel="noreferrer">JPL</a>{' '}</>}
                     Orbit shapes, pace and stretching are exaggerated. Shadows are brightened.{' '}
                     <a
                       href="https://science.nasa.gov/jupiter/jupiter-moons/io/facts/"

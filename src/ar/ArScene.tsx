@@ -126,7 +126,7 @@ import { SpaceHands } from './SpaceHands';
 import type { OrbitMode } from './arVoice';
 import { photographic } from '../features/pilot/kraken';
 import {tidePair,seekTide,reciprocalTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,tideGuide,type TideSource} from '../features/pilot/tideSource';
-import { nextPullPair, pairLabel, followsPull, tidalRequest, pullExplanation, pullComparison, pullRequest, type PullPair } from '../features/pilot/pullGuide';
+import { accelerationAnswer, accelerationRequest, nextPullPair, pairLabel, followsPull, tidalRequest, pullExplanation, pullComparison, pullRequest, type PullPair } from '../features/pilot/pullGuide';
 import { animatePoster, useHeadsetPreview } from './sceneClips';
 import { galleryCue } from '../voice/discovery';
 import { nearbyTitles, galleryRequest } from '../features/pilot/nearby';
@@ -845,6 +845,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [field,setField]=useState<TideSource>();
   const [tides,setTides] = useState(false);
   const [stormGuide] = useState(() => new StormGuide());
+  const [acceleration,setAcceleration] = useState(false);
   const [gravity,setGravity] = useState<PullPair>();
   const [comparison,setComparison] = useState<{session:typeof session; turn:Quaternion; portraitHeat?:boolean; following?:string}>();
   const row = useRef<Group>(null);
@@ -1737,6 +1738,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), .64));
         }
         setOrbits(lesson.circular ? 'circular' : 'eccentric');
+        setAcceleration(lesson.acceleration);
         setGravity(lesson.gravity);
         setTides(lesson.tides);
         setField(lesson.tideSource);
@@ -1960,6 +1962,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   /** One step back: from a moon to its planet, from anything else to the room. */
   const leaveGravity = () => {
     clock.clearPullStop();
+    setAcceleration(false);
     setGravity(undefined);
     controls.show();
   };
@@ -3093,6 +3096,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setGravity(nextPullPair(gravity));
       controls.show();
     });
+    add('acceleration', acceleration ? 'Show equal forces' : 'Compare accelerations', () => {
+      setAcceleration(!acceleration);
+      controls.show();
+    }, acceleration);
     add('strongPull', 'Show strongest pull', () => clock.seekPull(gravity, 'strongest', visibleOrbits === 'circular', reducedMotion));
     add('weakPull', 'Show weakest pull', () => clock.seekPull(gravity, 'weakest', visibleOrbits === 'circular', reducedMotion));
     if (!reducedMotion || clock.counting) motion(clock.held, () => clock.held ? clock.release() : clock.pause());
@@ -3317,7 +3324,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       focusId: () => portal ? (portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa') : focusId,
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
       lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
-      gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
+      gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity, acceleration) : undefined,
       section:globe?.section,rock,openBennu,signal:signal?.model,openSignal,
       photo,
       reducedWinds: reducedMotion,
@@ -3541,17 +3548,24 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           }
         }
         if (overviewGravity) {
+          const quantity = gravity && accelerationRequest(question);
+          if (quantity && gravity) {
+            if (quantity === 'explain') return accelerationAnswer(gravity, acceleration);
+            setAcceleration(quantity === 'on');
+            return pullExplanation(gravity, quantity === 'on');
+          }
           const comparison = pullComparison(question, gravity ?? clock.heldPair);
           if (comparison) {
             setGravity(comparison.pair);
             return clock.seekPull(comparison.pair, comparison.stop, visibleOrbits === 'circular', reducedMotion);
           }
           const request = pullRequest(question, gravity, clock.heldPair);
-          if (request === 'explain') return gravity ? pullExplanation(gravity) : undefined;
+          if (request === 'explain') return gravity ? pullExplanation(gravity, acceleration) : undefined;
           if (request) {
             if (gravity !== request) clock.clearPullStop();
+            if (request === 'off') setAcceleration(false);
             setGravity(request === 'off' ? undefined : request);
-            return request === 'off' ? 'Gravity guide hidden.' : pullExplanation(request);
+            return request === 'off' ? 'Gravity guide hidden.' : pullExplanation(request, acceleration);
           }
         }
         if ((inspected || surface?.site === 'titan') && !signal && !photo) {
@@ -3669,7 +3683,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [ascent,reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,tidalView,tides,tideSource,ioFlex,insideIo,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [ascent,reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -3927,6 +3941,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             selectedMoonId={focusId === 'titan' || (rhythm && focusId && resonant(focusId)) ? focusId : undefined}
             tideSource={tideSource}
             tidalArrows={tidalView && tides && planet.id === 'jupiter'}
+            acceleration={acceleration}
             pullPair={overviewGravity && planet.id==='jupiter' ? gravity : undefined}
             showResonance={rhythm && !visiting && family==='jupiter' && planet.id==='jupiter'}
             moonsInteractive={false}

@@ -123,6 +123,17 @@ export async function checkMoonReading(page, xr = false) {
     const s = xr ? scene : scenes.findLast((s) => s.getObjectByName('resonance-plane-io'));
     return s.getObjectByName('Gravity toward ganymede') && !s.getObjectByName('Gravity toward io');
   }, xr);
+  const response = async (active) => page.waitForFunction(({xr,active}) => {
+    const s = xr ? scene : scenes.findLast(s => s.getObjectByName('resonance-plane-io'));
+    const arc = id => s.getObjectByName('Gravity toward ' + id)?.material.uniforms.response.value;
+    return active ? arc('ganymede') === 1 && Math.abs(arc('europa') - 3202.7121/9887.83275) < 1e-6
+      : arc('ganymede') === 0 && arc('europa') === 0;
+  }, {xr,active});
+  assert.match(await request('Compare their accelerations'), /3.09 times/);
+  await response(true);
+  assert.match(await request('Which moon accelerates more?'), /Europa is lighter/);
+  assert.match(await request('Show equal forces'), /Equal and opposite/);
+  await response(false);
   for (const [stop, answer] of [
     ['strongest', '19 times'],
     ['weakest', 'about the same'],
@@ -141,6 +152,10 @@ export async function checkMoonReading(page, xr = false) {
     assert.ok(reading.includes('Europa and Ganymede') && reading.includes(answer), reading);
     const gap = await request('How far apart are they?');
     assert.ok(gap.includes(stop === 'strongest' ? 'were aligned' : '180°'), gap);
+    const acceleration = await request('How much are they accelerating right now?');
+    const distance = stop === 'strongest' ? 399300 : 1741500;
+    for (const gm of [3202.7121,9887.83275])
+      assert.ok(acceleration.includes(Number((gm*1e6/distance**2).toPrecision(2)) + ' millimeters'), acceleration);
     console.log(stop, reading);
   }
   await request('Hide gravity arrows');

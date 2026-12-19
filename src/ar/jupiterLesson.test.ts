@@ -36,6 +36,9 @@ it('distinguishes the lineup, orbit guide and Io layers', () => {
   expect(jupiterLesson(new URL(lineup!).search)?.portraitHeat).toBe(false);
   const orbit = viewLink(origin, place, { ...snapshot, pullPair: 'io-ganymede' });
   expect(jupiterLesson(new URL(orbit!).search)).toMatchObject({ target: 'jupiter', gravity: 'io-ganymede' });
+  const response = viewLink(origin, place, { ...snapshot, pullPair: 'io-ganymede', acceleration:true });
+  expect(jupiterLesson(new URL(response!).search)).toMatchObject({ gravity:'io-ganymede', acceleration:true });
+  expect(jupiterLesson(new URL(orbit!).search)?.acceleration).toBe(false);
   for (const reference of [true, false]) {
     const io = viewLink(origin, { ...place, moon: 'io' }, { ...snapshot, reference, heat: !reference });
     expect(jupiterLesson(new URL(io!).search)).toMatchObject({ target: 'io', flex: reference });

@@ -133,6 +133,7 @@ export type Pilot = {
   locateHeat?: (message: string) => string | undefined;
   resonance?: boolean;
   surfaceClock?: import('./alignment').ResonanceClock;
+  acceleration?: boolean;
   pullPair?: import('./pullGuide').PullPair;
   alignmentClock?: import('./alignment').ResonanceClock;
   align?: (request: import('./alignment').AlignmentRequest) => string;

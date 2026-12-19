@@ -20,6 +20,7 @@ const eclipseLenses = ['wide', 'natural', 'telephoto', 'telescope'] as const;
 type View = {
   tideSource?: import('./tideSource').TideSource;
   tidalArrows?: boolean;
+  acceleration?: boolean;
   pullPair?: PullPair;
   fromPair?: PullPair;
   phases?: ReadonlyMap<string, number>;
@@ -109,6 +110,8 @@ export function viewLink(origin: string, place: Place, view: View) {
         url.searchParams.set('fromPair', view.fromPair);
     }
     if (view.pullPair && !place.moon && !place.feature) url.searchParams.set('pull',view.pullPair);
+    if (view.acceleration && (readPull(url.searchParams.get('pull')) || url.searchParams.has('fromPair')))
+      url.searchParams.set('quantity', 'acceleration');
     if (place.feature === 'tide-lineup' && view.portraitHeat) url.searchParams.set('jiram', 'map');
     if (place.moon==='io' && view.reference && view.insideIo && !view.heat)url.searchParams.set('section','io');
     if (place.moon === 'io' && view.heat && view.site) url.searchParams.set('jiram', view.site.code);

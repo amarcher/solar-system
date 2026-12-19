@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+const origin = new URL(process.env.BASE_URL || 'http://localhost:4318').origin;
 const browser = await chromium.launch({
   channel: 'chrome',
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
@@ -19,7 +20,7 @@ try {
       if (m.type() === 'error' && /shader|THREE|react/i.test(m.text())) errors.push(m.text());
     });
     await p.route('**/*', (r) =>
-      new URL(r.request().url()).origin === 'http://localhost:4318' ? r.continue() : r.abort(),
+      new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
     );
     await p.addInitScript((processSelection) => {
       window.time = 0;
@@ -35,6 +36,7 @@ try {
               state[m.name.slice(15)] = m.material.uniforms.force.value;
           });
           window.pull = state;
+          window.response = detail.getObjectByName('Gravity toward io')?.material.uniforms.response.value;
           window.orbits = ['io', 'europa', 'ganymede'].map(id =>
             detail.getObjectByName('resonance-plane-' + id).children.find(o => o.isGroup).position.toArray());
           if (processSelection && eye.isPerspectiveCamera) {
@@ -49,7 +51,7 @@ try {
       });
     }, !!process.env.PULL_TRANSITION);
     await p.goto(
-      'http://localhost:4318/?scene=resonance&alignment=opposite-sides' + (touch ? '' : '&pull=io-europa'),
+      origin + '/?scene=resonance&alignment=opposite-sides' + (touch ? '' : '&pull=io-europa'),
     );
     await p.locator('.pilot').waitFor({ state: 'attached' });
     const step = (seconds) =>
@@ -78,6 +80,23 @@ try {
     const far = (await step(0.45)).at(-1);
     console.log(touch, far, errors);
     await shot('far');
+    const initial = await p.evaluate(() => window.orbits);
+    const quantity = async (label) => {
+      if (touch) await p.touchscreen.tap(30,130);
+      else await p.mouse.click(30,130);
+      for (const name of ['More', label]) {
+        const control = p.getByRole('button', {name, exact:true});
+        if (touch) await control.tap();
+        else await control.click();
+      }
+      await step(.35);
+      assert.deepEqual(await p.evaluate(() => window.orbits), initial);
+    };
+    await quantity('Compare accelerations');
+    assert.equal(await p.evaluate(() => window.response), 1);
+    await shot('response');
+    await quantity('Show equal forces');
+    assert.equal(await p.evaluate(() => window.response), 0);
     assert.ok(Math.abs(far.io - ((671100 - 421800) / (671100 + 421800)) ** 2) < 1e-6);
     await p.keyboard.press('n');
     if (process.env.FRAMES && !touch && !process.env.PULL_TRANSITION) {
@@ -223,6 +242,11 @@ try {
     assert.ok((await compare('strongest')).io > 0.9999);
     await ask('Hide gravity arrows');
     assert.deepEqual((await step(0.2)).at(-1), {});
+    await p.goto(origin + '/?scene=resonance&pull=io-europa&quantity=acceleration');
+    await p.locator('.pilot').waitFor({state:'attached'});
+    await step(4);
+    assert.equal(await p.evaluate(() => window.response), 1);
+    await shot('linked');
     assert.deepEqual(errors, []);
     await p.close();
   }

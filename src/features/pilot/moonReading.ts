@@ -1,3 +1,4 @@
+import { gm } from './moonGravity';
 import { pullPairs, type PullPair } from './pullGuide';
 import { MathUtils } from 'three';
 import { beats, meanEccentricity, tideDrop, conjunctionStrength, displayEccentricity, resonant, type ResonantMoon } from './resonance';
@@ -19,13 +20,6 @@ function separationSquared(a: ResonantMoon, b: ResonantMoon, angle: number) {
     s = meanRadius[b];
   return r * r + s * s - 2 * r * s * Math.cos(angle);
 }
-
-// GM (km³/s²), Jupiter alone (NAIF body 599), and JPL JUP365 moons.
-// https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc
-// https://ssd.jpl.nasa.gov/sats/phys_par/
-// The leading axial gradient is 2 GM / d³. Compare its magnitude across
-// the SAME target so both its diameter and the factor of two cancel.
-const gm = { jupiter: 126686531.9003704, io: 5959.91547, europa: 3202.7121, ganymede: 9887.83275 };
 
 // Reverse the ordered pair at the same separation. The common 2 / d³
 // cancels for gradients per unit length, even while the moons move.
@@ -149,6 +143,7 @@ export class MoonReading {
     const pairInView = shown ?? meeting;
     const selected = pairInView && viewpoint === 'orbit' ? pullPairs[pairInView] : undefined;
     const why = meeting && /^(?:why (?:does (?:this|that) (?:alignment|conjunction|meeting) matter|is (?:this|that) (?:alignment|conjunction|meeting) important)|what (?:happens|is happening) (?:at|during) (?:this|that) (?:alignment|conjunction))$/.test(text);
+    const askAcceleration = selected && /^(?:how (?:much|fast) (?:are they accelerating|do they accelerate)(?: (?:toward|towards) each other)?|what (?:is their acceleration|are their accelerations))$/.test(text);
     const askPull = selected && /^(?:how (?:hard|strongly|much) (?:are|do) they (?:pull|pulling|tug|tugging) on (?:each other|one another)|how strong is (?:their (?:gravitational )?pull|the (?:gravity|attraction|pull) between them))$/.test(text);
     const askGap = selected && /^(?:how (?:many degrees |far )apart are they|are they (?:aligned|lined up|lining up))$/.test(text);
     const tide =
@@ -186,7 +181,7 @@ export class MoonReading {
     const subject = jupiter && (resonant(jupiter[1]) ? jupiter[1] : focus);
     if (jupiter && (!subject || !resonant(subject))) return;
     const direct = directTide(text, focus);
-    if (!why && !askPull && !askGap && !compare && !tide && !pair && !overview && !future && !gravity && !direct && !jupiter) return;
+    if (!why && !askAcceleration && !askPull && !askGap && !compare && !tide && !pair && !overview && !future && !gravity && !direct && !jupiter) return;
     const body = tide && (resonant(tide[1]) ? tide[1] : focus);
     if (tide && (!body || !resonant(body))) return;
     if ((pair && pair[1] === pair[2]) || (gravity && gravity[1] === gravity[2])) return;
@@ -197,6 +192,16 @@ export class MoonReading {
       const delta = angle(a) - angle(b);
       return Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta)));
     };
+    if (askAcceleration && selected) {
+      const [a, b] = selected;
+      const d2 = separationSquared(a, b, gap(a, b));
+      // Convert km/s² to mm/s². The display radius never enters the estimate.
+      const amount = (source: ResonantMoon) => Number((gm[source] * 1e6 / d2).toPrecision(2));
+      return 'From their mutual pull alone, ' + names[a] + ' accelerates toward ' + names[b] +
+        ' at about ' + amount(b) + ' millimeters per second squared. ' +
+        names[b] + ' accelerates toward ' + names[a] + ' at about ' + amount(a) +
+        ' millimeters per second squared. This estimate uses their angle when you asked and JPL mean orbital radii.';
+    }
     if (why && meeting) {
       const [inner, outer] = pullPairs[meeting];
       const ratio = relativePull(inner, outer, gap(inner, outer)) / relativePull(inner, outer, Math.PI);

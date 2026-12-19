@@ -357,3 +357,11 @@ On a USB Quest 3 the previous flight ran at about 20–34 fps, with much lower r
 ### First visit to the sea
 
 A Quest 3 trace showed 572 ms in the first landing action, 1 ms when the field was already resident, and a separate shader linking stall. Generate the same shore field in a worker during the XR session, transfer its buffer and retain whichever map became available first. Queue the five opaque materials across separate frames. Decode rock imagery on demand. This spends 16 MiB of CPU memory on the field even during other headset visits. Very early direct arrivals and browsers without workers can still take the synchronous path. Check the first landing from a fresh room, including the slowest frame, and check the room offline. The automated stereo test checks readiness and restored horizon pixels.
+
+### Equal forces, different accelerations
+
+[Compare Io and Europa](https://spaceexplorer.tech/?scene=resonance&pull=io-europa&quantity=acceleration). With the gravity guide open, use More on the web or the unequal arrows in the headset. Ask Stella “Compare their accelerations”, “Which moon accelerates more?” or “Show equal forces”. Pause anywhere, switch pairs or ask for the strongest and weakest pull. At either stop ask “How much are they accelerating?” Follow either moon to examine tides.
+
+The pink arcs show the ratio of the two accelerations due to mutual gravity. The larger one spans 270 degrees. Brightness varies with separation. The ratio uses [JPL gravitational parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) and the instantaneous estimate uses the displayed angle and [JPL mean orbital radii](https://ssd.jpl.nasa.gov/sats/elem/). It excludes Jupiter and other bodies. The resonance illustration prescribes the paths and magnifies the moons. It does not integrate these accelerations or infer tidal heating from them.
+
+Use the gravity browser check and the PACE branches of the web and headset guide checks. Verify angle preservation, order of the masses, live estimates at both extrema, shared links, and the return to equal forces.
