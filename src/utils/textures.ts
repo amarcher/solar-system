@@ -1,3 +1,4 @@
+import { prepareRoomMap, disposeMap } from './roomTexture';
 import { saturnBands, uranusBands, ringFrames } from '../data/ringBands';
 import { createContext, useContext, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { TextureLoader, Texture, SRGBColorSpace, CanvasTexture, RepeatWrapping } from 'three';
@@ -9,11 +10,12 @@ const loader = new TextureLoader();
 const textureStore = createTextureStore<Texture>({
   load: async (url) => {
     const texture = await loader.loadAsync(url);
+    if (typeof document !== 'undefined' && document.getElementById('root')?.dataset.page === 'room') prepareRoomMap(texture, url);
     texture.colorSpace = SRGBColorSpace;
     if (url.endsWith(jupiterCloudMap.variants[0].path) || url.endsWith(earthNightMap.variants[0].path)) texture.wrapS = RepeatWrapping;
     return texture;
   },
-  dispose: (texture) => texture.dispose(),
+  dispose: disposeMap,
   estimateBytes: (texture) => {
     const image = texture.image as { width?: number; height?: number } | undefined;
     return estimateTextureBytes(image?.width ?? 2048, image?.height ?? 1024);

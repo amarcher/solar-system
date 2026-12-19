@@ -34,6 +34,12 @@ For an ordinary room or space launch, orient the tabletop once with Saturn on th
 
 At one second in an emulated level headset, the old Saturn center was about 2.12 m away. The new arrangement measured about 0.88 m. Check a full minute and verify each eye. Use `ARRIVAL_TARGET=saturn ROOM_GUIDE=1 XR_SPACE=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` for a controller visit and return. Try Earth with `HAND=1` and Jupiter in VR without ROOM_GUIDE or XR_SPACE. Check that a wearer can distinguish the close worlds from the controls, seated and standing.
 
+### Headset map uploads
+
+The opening tabletop draws eleven 2K JPEGs together. Profiling the first stereo draw isolated a burst of synchronous WebGL uploads. The room page now stages those maps at original resolution with the vertical flip applied just once. Other devices can use the original image path if transfer is unavailable. The texture cache releases each bitmap on eviction. No changes to photographs, terrain, the web entry or the source JPEGs.
+
+Run `TRIALS=3 BASE_URL=http://localhost:4326 node scripts/check-room-maps.mjs` against a production preview. The paired runs disable and enable transfers, hold the pose, compare the two-eye pixels and measure gaps between browser draws. On the development machine the longest interval fell from 236–250 ms to 75–92 ms. The largest difference across the three stereo pairs was one channel step. These are Chrome results with simulated poses. The Quest launch log reports five-second windows. Check actual device response, memory and sustained behavior separately.
+
 ## Titan sound verification
 
 Open `/?scene=kraken`, click or tap empty space, choose More, then cycle the speaker through soft, louder and off. On Quest, use Go to space and visit Kraken Mare. Look down for the speaker. Ask Stella “Are these sounds real?” or “Mute Titan sounds”. The sounds are procedural illustrations. No recording or location permission is needed for the sound layer. The microphone is separate.
