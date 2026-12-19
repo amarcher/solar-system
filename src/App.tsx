@@ -1,5 +1,6 @@
 import {Descent,route as venusRoute,requestDescent} from './features/venus/descent';
 import {restoreStudy} from './features/interior/studyLink';
+import {BlueDot,dotRequest} from './features/dot/model';
 import {Passage,passageRequest} from './features/neptune/passage';
 import {Seasons,seasonRequest} from './features/seasons/model';
 import {Dawn,route as mercuryRoute,requestDawn} from './features/mercury/dawn';
@@ -755,11 +756,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setToolbarOpen(false);
   });
   const atEnceladus=!!worldDock&&world.id==='enceladus'&&!wideOrbit&&!cinemaMode;
+  const atHomePlanet=!!worldDock&&world.id==='earth'&&!wideOrbit&&!cinemaMode;
   const atNeptune=!!worldDock&&world.id==='neptune'&&!wideOrbit&&!cinemaMode;
   const atUranus=!!worldDock&&world.id==='uranus'&&!wideOrbit&&!cinemaMode;
-  const [section,setSection]=useState<JupiterSection|Plumes|Dive|Dawn|Descent|Seasons|Passage>();
+  const [section,setSection]=useState<JupiterSection|Plumes|Dive|Dawn|Descent|Seasons|Passage|BlueDot>();
   const atEuropa=!!worldDock&&world.id==='europa'&&!wideOrbit&&!cinemaMode;
-  const interior=(section instanceof Passage?atNeptune:section instanceof Seasons?atUranus:section instanceof Descent?atVenus:section instanceof Dawn?atMercury:section instanceof Dive?(section.body==='europa'?atEuropa:atEnceladus):section instanceof Plumes?atEnceladus:atJupiter) && !opal.dialog && !news.reader && !news.atlas ? section:undefined;
+  const interior=(section instanceof BlueDot?atHomePlanet:section instanceof Passage?atNeptune:section instanceof Seasons?atUranus:section instanceof Descent?atVenus:section instanceof Dawn?atMercury:section instanceof Dive?(section.body==='europa'?atEuropa:atEnceladus):section instanceof Plumes?atEnceladus:atJupiter) && !opal.dialog && !news.reader && !news.atlas ? section:undefined;
   if(section && !interior)setSection(undefined);
   const closeInterior=()=>setSection(undefined);
   const openInterior=(message='')=>{
@@ -769,6 +771,19 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(requestedLayer(message))model.show(requestedLayer(message));
     setSection(model);
     return model;
+  };
+  const openBlueDot=(query?:string)=>{
+    sceneChoices.current?.close();
+    setToolbarOpen(false);
+    setFlight(null);setExpedition(null);closeIce();
+    if(!atHomePlanet){
+      history.pushState({fromExplorer:true},'','/planets/earth');
+      goToPlanet('earth');
+    }
+    const model=new BlueDot(reducedMotion);
+    if(query)restoreStudy(model,query);
+    setSection(model);
+    return 'Opening A Pale Blue Dot. Wait for the planet to appear.';
   };
   const openEncounter=(query?:string)=>{
     sceneChoices.current?.close();
@@ -833,6 +848,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     return 'Opening '+view.title+'. Wait for arrival.';
   };
   const tryLandscape=(message:string)=>{
+    if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof BlueDot)&&dotRequest(message))return openBlueDot();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Passage)&&passageRequest(message,atNeptune))return openEncounter();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Seasons)&&seasonRequest(message,atUranus))return openSeasons();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Descent)&&requestDescent(message,atVenus))return openDescent();
@@ -853,6 +869,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(view);
     return 'Opening the south polar plumes of Enceladus.';
   };
+  const linkedDot=useRef(location.pathname==='/planets/earth'&&new URLSearchParams(location.search).get('pale')==='1');
   const linkedEncounter=useRef(location.pathname==='/planets/neptune'&&new URLSearchParams(location.search).get('encounter')==='1');
   const linkedYear=useRef(location.pathname==='/planets/uranus'&&new URLSearchParams(location.search).get('seasons')==='1');
   const linkedDescent=useRef(location.pathname===venusRoute&&new URLSearchParams(location.search).get('descent')==='1');
@@ -861,6 +878,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const linkedPlumes=useRef(location.pathname===plumeRoute && new URLSearchParams(location.search).get('plumes')==='1');
   const linkedInterior=useRef(location.pathname==='/planets/jupiter' && new URLSearchParams(location.search).get('inside')==='1');
   useEffect(()=>{
+    if(atHomePlanet&&linkedDot.current){linkedDot.current=false;openBlueDot(location.search)}
     if(atNeptune&&linkedEncounter.current){linkedEncounter.current=false;openEncounter(location.search)}
     if(atUranus&&linkedYear.current){linkedYear.current=false;openSeasons(location.search)}
     if(atVenus&&linkedDescent.current){linkedDescent.current=false;openDescent()}
@@ -876,17 +894,17 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   });
   useEffect(()=>{
     const url=new URL(location.href);
-    if(linkedEncounter.current||linkedYear.current||linkedDescent.current||linkedDawn.current||linkedInterior.current||linkedPlumes.current||linkedDive.current)return;
+    if(linkedDot.current||linkedEncounter.current||linkedYear.current||linkedDescent.current||linkedDawn.current||linkedInterior.current||linkedPlumes.current||linkedDive.current)return;
     if(url.pathname===europaRoute||url.pathname===plumeRoute){
       url.searchParams.delete('ocean');
       url.searchParams.delete('plumes');
     }
-    const key=url.pathname==='/planets/neptune'?'encounter':url.pathname==='/planets/uranus'?'seasons':url.pathname===venusRoute?'descent':url.pathname===mercuryRoute?'dawn':interior instanceof Dive||url.pathname===europaRoute?'ocean':url.pathname===plumeRoute?'plumes':url.pathname==='/planets/jupiter'?'inside':undefined;
+    const key=url.pathname==='/planets/earth'?'pale':url.pathname==='/planets/neptune'?'encounter':url.pathname==='/planets/uranus'?'seasons':url.pathname===venusRoute?'descent':url.pathname===mercuryRoute?'dawn':interior instanceof Dive||url.pathname===europaRoute?'ocean':url.pathname===plumeRoute?'plumes':url.pathname==='/planets/jupiter'?'inside':undefined;
     if(!key)return;
     if(interior)url.searchParams.set(key,'1');
     else {
       url.searchParams.delete(key);
-      if(key==='encounter'||key==='seasons')url.searchParams.delete('moment');
+      if(key==='pale'||key==='encounter'||key==='seasons')url.searchParams.delete('moment');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
   },[interior]);
@@ -1261,7 +1279,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes encounter={atNeptune?openEncounter:undefined} seasons={atUranus?openSeasons:undefined} descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
+    <WorldScenes pale={atHomePlanet?openBlueDot:undefined} encounter={atNeptune?openEncounter:undefined} seasons={atUranus?openSeasons:undefined} descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
     })} tonight={openTonight} restoreLaunch={restoreLaunch} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />

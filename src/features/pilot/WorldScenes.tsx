@@ -29,7 +29,7 @@ export function WorldScenes({
   dragonfly,
   ringVisit,breakup,
   survey,
-  encounter, seasons, descent, dawn, dive, plumes, interior, jupiterMap,
+  pale, encounter, seasons, descent, dawn, dive, plumes, interior, jupiterMap,
   compare,
   companion,
 }: {
@@ -59,6 +59,7 @@ export function WorldScenes({
   ringVisit: () => void;
   breakup:()=>void;
   survey: () => void;
+  pale?:()=>void;
   encounter?:()=>void;
   seasons?:()=>void;
   descent?:()=>void;
@@ -100,7 +101,7 @@ export function WorldScenes({
   const preview = useScenePreview(dialog, choice);
   const choices = nearby[world.id] ?? [];
   const flightInGallery = choices.some(id => id in flightTitles);
-  const hasChoices = !!encounter || !!seasons || !!descent || !!dawn || !!dive || !!plumes || choices.length > 0 || !!compare || !!returnToObserver;
+  const hasChoices = !!pale || !!encounter || !!seasons || !!descent || !!dawn || !!dive || !!plumes || choices.length > 0 || !!compare || !!returnToObserver;
   function choose(action: () => void) {
     dialog.current?.close();
     action();
@@ -267,8 +268,12 @@ export function WorldScenes({
             )}
             {closeButton}
           </header>
-          {(choices.length>0 || encounter || seasons || descent || dawn || dive || plumes) && (
+          {(choices.length>0 || pale || encounter || seasons || descent || dawn || dive || plumes) && (
             <div className="world-scenes__gallery">
+              {pale && <button type="button" className="world-scenes__shot" data-scene-id="pale" data-scene-title="A Pale Blue Dot" onClick={()=>choose(pale)}>
+                <img src="/scenes/pale.jpg" alt=""/>
+                <span>A Pale Blue Dot</span>
+              </button>}
               {encounter && <button type="button" className="world-scenes__shot" data-scene-id="encounter" data-scene-title="Voyager 2 at Neptune" onClick={()=>choose(encounter)}>
                 <img src="/scenes/neptune-pass.jpg" alt=""/>
                 <span>Voyager 2 at Neptune</span>
