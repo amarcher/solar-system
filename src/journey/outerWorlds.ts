@@ -37,6 +37,23 @@ export const stops = [
     source: 'https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/',
   },
 ] as const;
+export type OuterScene = (typeof stops)[number]['scene'];
+
+// A chapter link carries the destination only. Saved cameras and body
+// snapshots retain their original launch behavior on a headset.
+export function outerChapter(path: string | null): OuterScene | undefined {
+  if (!path || path.length > 8192) return;
+  const [route, search] = path.split('#')[0].split('?');
+  const q = new URLSearchParams(search);
+  if (q.get('journey') !== 'outer-worlds' || q.has('viewpoint')) return;
+  for (const key of ['journey', 'scene', 'stop', 'rings']) if (q.getAll(key).length > 1) return;
+  if (route === '/planets/saturn' && q.get('stop') === 'ice' && q.get('rings') === '1' && !q.has('scene'))
+    return 'ice';
+  const scene = stops.find(s => s.scene === q.get('scene'))?.scene;
+  if (!scene || scene === 'ice' || q.has('stop') || q.has('rings')) return;
+  if (route === '/' || route === (scene === 'kraken' ? '/planets/saturn' : '/planets/jupiter')) return scene;
+}
+
 export type Action =
   | 'start'
   | 'next'

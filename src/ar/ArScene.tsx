@@ -31,6 +31,7 @@ import { useWindGrid } from '../features/pilot/jovianWind';
 import { RoomWindow, type Placement } from './RoomWindow';
 import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWorld } from './worldWindows';
 import { ShoreWindow } from '../features/pilot/aperture';
+import type { OuterScene } from '../journey/outerWorlds';
 import {useJourney} from '../journey/useJourney';
 import {useReading} from '../journey/useReading';
 import {journeyCard,probeStrip} from './textSprite';
@@ -769,7 +770,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const focusId = visit && visit.session === session ? visit.id : null;
   type Lunar = {session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
   type RingRoom = {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}};
-  type Preview = Placement & (
+  type Preview = Placement & { guided?: boolean } & (
     {world:'kraken';site:Landing;window:ShoreWindow} |
     {world:'europa';moon:Lunar} |
     {world:'rings';room:RingRoom}
@@ -2470,15 +2471,18 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
-  const canPreview=!!session && !nativeVR && !spaceOn && (!active || !!portal) && !rhythm && !pass && !eclipse;
-  const previewWorld=(world:WindowWorld)=>{
+  const canPreview=!!session && !nativeVR && !spaceOn && (!active || !!portal) && (!rhythm || focusId==='jupiter') && !pass && !eclipse;
+  const previewWorld=(world:WindowWorld, guided = portal?.guided)=>{
     if(!canPreview || !flightRef.current.placed)return false;
-    if(world===portal?.world)return true;
+    if(world===portal?.world){
+      if (guided !== portal.guided) setExhibit({...portal,guided});
+      return true;
+    }
     const head=portal?.head ?? trackedHead();
     const direction=heading();
     const yaw=portal?.yaw ?? (Math.hypot(direction.x,direction.z)<.1?0:Math.atan2(-direction.x,-direction.z));
     const facing=new Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-    const pose={session,world,head,yaw};
+    const pose={session,world,head,yaw,guided};
     setPicker(undefined);
     if(world==='kraken'){
       const anchor=titanAnchor('kraken',head,facing);
@@ -2512,6 +2516,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const target=portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa';
     if(!flyTo(BODY_BY_ID.get(target)!))return;
     toggleSpace();
+    if (portal.guided) journey.joinOuter(portal.world==='rings'?'ice':portal.world);
     const opening=reducedMotion?undefined:{head:portal.head,yaw:portal.yaw};
     if(portal.world==='kraken'){
       portal.window.enter(reducedMotion);
@@ -2746,7 +2751,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     choice.press();
   };
   const [chapter,setChapter]=useState<string>();
+  const previewOuter = (scene: OuterScene) => {
+    if (scene==='resonance' || scene==='tide-lineup') return false;
+    return previewWorld(scene==='ice'?'rings':scene,true);
+  };
   const journey = useJourney({
+    previewOuter: canPreview ? previewOuter : undefined,
     session, available: !!session && (virtual || !spaceOn && !portal), room:!virtual,
     demonstrate:(demo,prompt)=>{
       setChapter(undefined);
@@ -2805,8 +2815,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
   const card=useMemo(()=>dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
-    (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':'')):undefined,
-    [dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace]);
+    (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':''),journey.index,journey.stops.length):undefined,
+    [dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
   const buttons: BarAction[] = [];
   const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
     buttons.push({ icon, label, press, selected, fixed });
@@ -2815,7 +2825,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   if(portal){
     add('back','Close window',back);
     add('previousPhoto','Previous window',()=>previewWorld(adjacentWindow(portal.world,-1)));
-    add('stella','Enter '+windowNames[portal.world],enterWindow);
+    add('stella','Enter '+windowNames[portal.world],enterWindow,!!portal.guided);
     add('nextPhoto','Next window',()=>previewWorld(adjacentWindow(portal.world,1)));
   } else if (departure) {
     add('back','Back to Saturn',back);
@@ -3118,7 +3128,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('weakPull', 'Show weakest pull', () => clock.seekPull(gravity, 'weakest', visibleOrbits === 'circular', reducedMotion));
     if (!reducedMotion || clock.counting) motion(clock.held, () => clock.held ? clock.release() : clock.pause());
   } else {
-    if(canPreview && (!focusId || ['titan','saturn','europa','jupiter'].includes(focusId))){
+    if(canPreview && !rhythm && (!focusId || ['titan','saturn','europa','jupiter'].includes(focusId))){
       const destination=defaultWindow(focusId);
       add('window','Window to '+windowNames[destination],()=>previewWorld(destination));
     }
@@ -3260,7 +3270,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       });
       if(journey.ready&&!journey.last&&!journey.needsSpace)add('nextPhoto','Next stop',()=>journey.act('next'));
       if(!journey.ready)add('close','End journey',()=>journey.act('finish'));
-    } else if (!focusId && !active && !surface && !visiting)
+    } else if (!focusId && !active && !surface && !visiting && (virtual || canPreview))
       add('journey','Outer Worlds journey',()=>journey.act('start'));
   }
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
@@ -3316,7 +3326,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       clouds,cloudCommand,
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
       journey,ringVisit:portal?undefined:ice?.ice,
-      previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world,
+      previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world, guidedWindow:portal?.guided,
+      openOuter:scene=>flightRef.current.placed && journey.openOuter(scene),
       openStudy:(id,query)=>{
         // ArApp retries the link while the headset establishes its origin.
         if(!flightRef.current.placed || !session)return false;

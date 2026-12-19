@@ -73,6 +73,7 @@ try {
       if (mesh) await p.waitForFunction((m) => window.latest === m, mesh);
       if (mobile && (await p.locator('.journey[data-idle]').count())) await p.touchscreen.tap(12, 280);
       else await p.mouse.move(356, 92);
+      await p.waitForURL(url=>url.searchParams.get('journey')==='outer-worlds',{timeout:3000});
       console.log(mobile, name, p.url().slice(base.origin.length));
     };
     await chapter('Kraken Mare', 'Titan surface');
@@ -88,6 +89,10 @@ try {
     console.log('Coast and ring frames', overlap.length, overlap[0], overlap.at(-1));
     assert.ok(overlap.length > 5);
     assert.ok(overlap[0].every((value, i) => value < overlap.at(-1)[i]));
+    assert.equal(new URL(p.url()).searchParams.get('stop'),'ice');
+    await p.reload();
+    await chapter('Saturn’s rings', 'A ring ice');
+    assert.equal(new URL(p.url()).searchParams.get('rings'),'1');
     await press('Explore Pan’s wakes');
     await p.waitForFunction(() => window.wake);
     await press('Resume journey');

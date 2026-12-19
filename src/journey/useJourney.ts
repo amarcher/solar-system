@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { destination, invitation, journeyRequest, type Action } from './outerWorlds';
+import { type OuterScene, destination, invitation, journeyRequest, type Action } from './outerWorlds';
 import { routes, demonstrations, type Demo, type Chapter, type RouteId, type Stop } from './routes';
 
 export type Journey = ReturnType<typeof useJourney>;
@@ -10,9 +10,11 @@ export function useJourney({
   demonstrate,
   linked,
   room = false,
+  previewOuter,
   session,
 }: {
   room?: boolean;
+  previewOuter?: (scene: OuterScene) => boolean;
   available: boolean;
   here?: string;
   visit: (target: Stop) => void;
@@ -32,10 +34,9 @@ export function useJourney({
   const index = place.session === session ? place.index : -1;
   const stop: Chapter = stops[index];
   const active = !!stop;
-  const canGuide = available && (!room || id !== 'outer-worlds');
   const immersive = ['europa', 'ice', 'kraken', 'europa-ocean', 'enceladus-ocean'];
-  const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene);
-  const present = active && canGuide && here === stop.scene;
+  const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene) && !(id==='outer-worlds' && previewOuter);
+  const present = active && available && here === stop.scene;
   // Give the matching scene a paint before offering an arrival cue. A
   // detour cancels the pending cue and never triggers automatic navigation.
   const [paint, setPaint] = useState<typeof place>();
@@ -56,7 +57,7 @@ export function useJourney({
   const brief = !active
     ? available
       ? room
-        ? 'Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
+        ? (previewOuter ? 'Offer “start Outer Worlds” to preview Titan in a window. ' : '') + 'Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
         : invitation
       : ''
     : ready
@@ -83,6 +84,19 @@ export function useJourney({
           ? 'Journey paused.'
           : 'Wait for the matching view before narrating. Stay with the visitor on detours.') +
         ' Offer “resume journey”.';
+  // Commit a window's chapter only after the visitor enters it. The window
+  // already owns the running scene, so visiting again would reset its clock.
+  function joinOuter(scene: OuterScene) {
+    const index = routes['outer-worlds'].chapters.findIndex(s => s.scene === scene);
+    if (index >= 0) setPlace({id:'outer-worlds', index, paused:false, session});
+  }
+  function openOuter(scene: OuterScene) {
+    if (!available) return false;
+    if (room && immersive.includes(scene)) return previewOuter?.(scene) ?? false;
+    visit(scene);
+    joinOuter(scene);
+    return true;
+  }
   function act(action: Action) {
     if (action === 'demonstrate') {
       if (!ready || !demo || !stop.demo) return 'No demonstration ready here. Stay with the visitor.';
@@ -112,10 +126,15 @@ export function useJourney({
       setPlace({ id, index: -1, paused: false, session });
       return title + ' ended. Stay here for independent exploration.';
     }
-    if (room && (nextId === 'outer-worlds' || immersive.includes(route.chapters[next].scene)))
+    if (place.paused && action === 'next') return 'Journey paused. Offer “resume journey”.';
+    if (room && nextId === 'outer-worlds' && previewOuter) {
+      const scene = routes['outer-worlds'].chapters[next].scene;
+      if (immersive.includes(scene) && previewOuter(scene))
+        return 'Outer Worlds preview in the room. Select the star to enter this chapter or Back to cancel. Wait for arrival.';
+    }
+    if (room && immersive.includes(route.chapters[next].scene))
       return 'Choose Go to space first. Only the visitor can switch. Then repeat the request.';
     if (!available) return 'Return to exploration first. No journey movement made.';
-    if (place.paused && action === 'next') return 'Journey paused. Offer “resume journey”.';
     const target = route.chapters[next];
     if (target.scene !== here || action === 'rings') visit(target.scene);
     setPlace({ id: nextId, index: next, paused: false, session });
@@ -132,6 +151,8 @@ export function useJourney({
   }
   return {
     id,
+    joinOuter,
+    openOuter,
     title,
     stops,
     demo,
@@ -145,7 +166,7 @@ export function useJourney({
     act,
     command,
     needsSpace,
-    available: canGuide,
+    available,
     paused: place.paused,
   };
 }
