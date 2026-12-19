@@ -17,7 +17,7 @@ import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
 import { rainAnswer, rainSource, drySky, wetSky, weatherChange } from './titanRain';
 import { compareMist, fogSource, hazeSource } from './titanMist';
 import { TideProfile } from './TideProfile';
-import { craftReading, hardware, type CraftPart } from '../dragonfly/parts';
+import { craftReading, hardware, sampleNote, type CraftPart } from '../dragonfly/parts';
 import { Vector3 } from 'three';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { inspectFrom, showPart } from '../dragonfly/inspection';
@@ -648,7 +648,7 @@ function Flight({ host, saved }: FlightProps) {
   const setRain=(enabled:boolean)=>setShower(weatherChange(shower,enabled,seaClock.value,paused||reducedMotion));
   const titanSound = useTitanSound(titan && !host.mapOpen && !photo && !chart, !!host.talking, paused);
   const inspectingCraft=titan && !!entry.aim.dragonfly && modelReady;
-  const drive=useRotorDrive(inspectingCraft,paused,()=>identifyPart('rotors'),()=>{
+  const drive=useRotorDrive(inspectingCraft,paused,entry.aim.dragonfly?.part==='skids',()=>identifyPart('rotors'),()=>{
     const view=entry.aim.dragonfly!;
     if(reducedMotion){
       // A stationary wide view with room above the pad for liftoff.
@@ -1579,7 +1579,8 @@ function Flight({ host, saved }: FlightProps) {
     if (overDunes) {
       const spin=drive.command(question);
       if(spin)return spin;
-      const answer = craftReading(question, entry.aim.dragonfly?.part, entry.aim.dragonfly ? identifyPart : undefined, part => entry.aim.dragonfly ? identifyPart(part, true) : enterInspection(part));
+      const answer = craftReading(question, entry.aim.dragonfly?.part, entry.aim.dragonfly ? identifyPart : undefined,
+        part => entry.aim.dragonfly ? identifyPart(part, true) : enterInspection(part), !!drive.flight);
       if (answer) return answer;
     }
     if((choosingSite || readingSite) && galilean(place.moon)) {
@@ -2633,7 +2634,7 @@ function Flight({ host, saved }: FlightProps) {
                 )}
                 {selected.id === 'titan' && !entry.aim.mare && (
                   <small className="pilot-note">
-                    {entry.aim.dragonfly && (drive.flight?scoutNote:rotorNote)+' '}
+                    {entry.aim.dragonfly && (drive.flight?scoutNote:drive.sampling?sampleNote:rotorNote)+' '}
                     {entry.aim.dragonfly?.part && (
                       <>{hardware[entry.aim.dragonfly.part].fact}{' '}
                         <a href={hardware[entry.aim.dragonfly.part].source} target="_blank" rel="noreferrer">NASA</a>{' · '}</>

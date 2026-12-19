@@ -1,6 +1,7 @@
 import {sampleScout,scoutDuration,pad,parkedPose} from '../dragonfly/scout';
 import {FlightDiscs} from '../dragonfly/FlightDiscs';
 import type {RotorDrive} from '../dragonfly/useRotorDrive';
+import { SamplePath } from '../dragonfly/SamplePath';
 import { RotorPaths } from '../dragonfly/RotorPaths';
 import {windowFragment, type ShoreWindow} from './aperture';
 import { rainBands } from './rainBands';
@@ -1461,6 +1462,7 @@ function Dragonfly({
       renderOrder={1}
     >
       {drive?.flight && <FlightDiscs flight={drive.flight}/> }
+      {drive?.sampling && <SamplePath paused={drive.paused} eye={eye} />}
       <RotorPaths drive={drive} eye={eye} focus={uniforms.craftFocus} />
       <shaderMaterial
         vertexColors

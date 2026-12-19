@@ -31,3 +31,23 @@ it('allows an explicit close-up on approach only when the site permits it', () =
   expect(frame).toHaveBeenCalledWith('skids');
   expect(craftReading('Show the antenna', undefined, undefined, () => {})).toContain('highlighted');
 });
+
+it('shows sample transfer only on the parked craft and answers without changing the view', () => {
+  const frame = vi.fn();
+  const select = vi.fn();
+  expect(craftReading('How will Dragonfly collect samples?', undefined, select, frame)).toContain('Titan’s dense air');
+  expect(craftReading('Where do the grains go?', 'skids', select, frame)).toContain('mass spectrometer');
+  expect(craftReading('Where do the grains go?', 'antenna', select, frame)).toBeUndefined();
+  expect(craftReading('Take a sample', undefined, select, frame, true)).toContain('lands');
+  expect(craftReading('Do not take a sample', undefined, select, frame)).toBeUndefined();
+  expect(craftReading('Collect a sample then fly', undefined, select, frame)).toBeUndefined();
+  expect(frame).not.toHaveBeenCalled();
+  expect(select).not.toHaveBeenCalled();
+  expect(craftReading('Stella, show me how Dragonfly collects samples.', undefined, select, frame)).toContain('illustrated');
+  expect(frame).toHaveBeenCalledWith('skids');
+  expect(craftReading('Take a sample', undefined, select, ()=>'Still descending.')).toBe('Still descending.');
+  craftReading('Trace the sample', undefined, select);
+  expect(select).toHaveBeenLastCalledWith('skids');
+  craftReading('Hide the sample path', 'skids', select);
+  expect(select).toHaveBeenLastCalledWith();
+});

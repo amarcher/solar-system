@@ -49,6 +49,8 @@ try {
           const dish = body.localToWorld(body.position.clone().set(0,1.46,-.39)).project(eye);
           window.dish = [innerWidth*(1+dish.x)/2,innerHeight*(1-dish.y)/2];
           window.highlight = body.material.uniforms.craftFocus.value;
+          const sample = root.getObjectByName('Titan grains');
+          window.grains = sample ? Array.from(sample.instanceMatrix.array) : null;
           const c = body.position.clone();
           c.y += 0.824;
           const radius = c.distanceTo(eye.position);
@@ -227,13 +229,21 @@ try {
       for (const [label,id] of [['antenna',1],['rotors',2],['skids',3]]) {
         await p.keyboard.press('v');
         const cmd=p.getByRole('textbox',{name:'Command'});
-        await cmd.fill('Show me the '+label);
+        await cmd.fill(label==='skids'?'Show me how Dragonfly collects samples':'Show me the '+label);
         await cmd.press('Enter');
         await run(5,false);
         await p.keyboard.press('Escape');
         const framed=await run(touch?3:50,false);
         assert.equal(await p.evaluate(()=>highlight),id);
         assert.notDeepEqual(framed.pose,open.pose);
+        if (label==='skids') {
+          const before=await p.evaluate(()=>grains);
+          assert.ok(before && before.some((x,i)=>i%16===0 && x>0));
+          await run(14,false);
+          const later=await p.evaluate(()=>grains);
+          if(touch)assert.deepEqual(before,later,'reduced motion must keep the route still');
+          else assert.notDeepEqual(before,later,'the drill must transport a sample');
+        }
         const bounds = await p.evaluate(async () => {
           await new Promise(requestAnimationFrame);
           const canvas = document.createElement('canvas');
