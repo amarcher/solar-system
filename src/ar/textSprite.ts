@@ -116,3 +116,19 @@ export function journeyCard(title:string, line:string) {
   ctx.fillText(row,48,y);
   return finish(canvas);
 }
+
+export function probeStrip(reading:string) {
+  const canvas=document.createElement('canvas');
+  canvas.width=840;
+  canvas.height=120;
+  const ctx=canvas.getContext('2d')!;
+  ctx.fillStyle='rgba(27,14,7,.86)';
+  ctx.beginPath();
+  ctx.roundRect(0,0,840,120,60);
+  ctx.fill();
+  ctx.fillStyle='#ffedcf';
+  ctx.font='500 48px '+FONT;
+  ctx.textAlign='center';
+  ctx.fillText(reading,420,77,784);
+  return finish(canvas);
+}

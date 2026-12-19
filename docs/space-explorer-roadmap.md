@@ -44,6 +44,17 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## Through the clouds of Venus
+
+At Venus choose Descent to Venus or [open the probe](https://spaceexplorer.tech/planets/venus?descent=1). Stella understands “Take me down through the clouds of Venus”, “stop at Earth pressure”, “go to 10 kilometers”, “show me the surface” and “show me the greenhouse effect”. The separate free flight remains available.
+
+The probe starts 76 km above an illustrated plain near the reported Venera 13 region and settles at eye height over 48 seconds. Drag to look, scrub to pause, open the gauge for altitude, temperature and pressure, and select the globe for a comparison with Earth’s sea level. At touchdown the landing control becomes a heat demonstration. Red pulses leave the surface and amber pulses show emission in different directions. This is a qualitative illustration of infrared exchange with the atmosphere. Trajectories, brightness and times are symbolic. C keeps captures clean.
+
+The room window and the immersive landscape share a clock. Entering or leaving full immersion pauses vertical motion. Press play to move, or jump directly to the surface. The room view and Mercury telescope share the same render target component.
+
+- Science references include [ESA cloud heights](https://www.esa.int/articles/about-us/directorates/science/venus-express/new-details-on-venusian-clouds-revealed), [NASA atmosphere](https://science.nasa.gov/venus/venus-facts/), [50 km conditions](https://ntrs.nasa.gov/citations/20150006858) and [Venera geology](https://ntrs.nasa.gov/citations/19840015391). The approximate pressure model interpolates in log space. Magellan elevations support artist-created volcanic hills, plates, enlarged droplets and glare. This is independent of any dated entry trajectory.
+- Run `node scripts/check-venus.mjs`, then with the local scripted session `VENUS_DROP=1 node scripts/check-guide.mjs` and `VENUS_DROP=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs`. Add `ROOM_GUIDE=1 XR_SPACE=1` for the room. Desktop playback, pause frame equality, simulated hand and controller input, pressure shortcuts and scripted Stella tested. A wearer still needs to check sustained frame pacing and descent comfort.
+
 ## Double sunrise on Mercury
 
 Open Mercury’s scenes, say “Show me the double sunrise on Mercury” or follow `/planets/mercury?dawn=1`. Drag the time slider to stop the Sun, then switch the orbit from eccentric to circular while keeping the spin rate and instant. Stella can pause at the first rise, reversal and second rise. A shared clock runs for 32 seconds across 20 Earth days, independent of the Orrery date. Reduced motion starts paused. Use C for cinema mode.

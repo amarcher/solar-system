@@ -591,6 +591,59 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.VENUS_DROP){
+        try{
+          await p.evaluate(()=>window.keepHeadsetScene=true);
+          const shot=async id=>{
+            await p.waitForTimeout(600);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/venus-'+room+'-'+id+'.jpg',quality:96});
+          };
+          await say('Take me down through the clouds of Venus');
+          await context('[Descent to Venus]');
+          if(room){
+            await p.waitForFunction(()=>!!scene.getObjectByName('Venus probe window'));
+            await shot('window');
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          await p.waitForFunction(()=>!!scene.getObjectByName('Venus cloud deck'));
+          const height=()=>p.evaluate(()=>scene.getObjectByName('Venus cloud deck').material.uniforms.height.value);
+          const hold=await height();
+          await shot(0);assert.equal(await height(),hold);
+          await press('Resume');
+          await p.waitForTimeout(770);
+          assert.ok(await height()<hold);
+          await say('Stop at Earth pressure');
+          await context('Near Earth pressure paused');
+          await press('Show instruments');
+          await shot(1);
+          assert.ok(Math.abs(await height()-50.4)<.01);
+          await say('Go to 5 kilometers');
+          await context('5.0 km');
+          await shot(2);
+          await press('Land on Venus');
+          await context('On the surface paused');
+          await shot(3);
+          assert.equal(await height(),0);
+          await press('Hide instruments');
+          await shot(4);
+          await say('Show me the greenhouse effect');
+          await p.waitForFunction(()=>scene.getObjectByName('Venus infrared paths')?.material.uniforms.clock.value>.3);
+          await shot(5);
+          await say('Hide the heat');
+          await p.waitForFunction(()=>!scene.getObjectByName('Venus infrared paths'));
+          if(room){
+            await press('Back to my room');
+            await p.waitForFunction(()=>!scene.getObjectByName('Venus cloud deck')&&!!scene.getObjectByName('Venus probe window'));
+          }
+          await press('Back to Venus');
+          await p.waitForFunction(()=>!scene.getObjectByName('Venus probe'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Venus descent',room);
+        }catch(e){console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.MERCURY_DAWN){
         try{
           await p.evaluate(()=>window.keepHeadsetScene=true);

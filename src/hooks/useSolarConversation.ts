@@ -1,3 +1,4 @@
+import {hint as descentHint} from '../features/venus/descent';
 import {hint as dawnHint} from '../features/mercury/dawn';
 import {hint as plumeHint} from '../features/plumes/model';
 import {insideHint} from '../features/interior/jupiter';
@@ -314,6 +315,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     if(sceneRef.current.expedition)return sceneRef.current.expedition+' '+journey;
     return [
     buildSceneContext(sceneRef.current),journey,
+    latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='venus'&&modeRef.current!=='sky'?descentHint:'',
     latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='mercury'&&modeRef.current!=='sky'?dawnHint:'',
     ((latestNavRef.current.level==='moon'&&latestNavRef.current.moonId==='enceladus')||(latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='saturn'))&&!sceneRef.current.expedition&&modeRef.current!=='sky'?plumeHint:'',
     latestNavRef.current.level==='planet' && latestNavRef.current.planetId==='jupiter' && !sceneRef.current.expedition && modeRef.current!=='sky' ? insideHint : '',
