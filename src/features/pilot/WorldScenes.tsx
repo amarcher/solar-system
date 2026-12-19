@@ -19,7 +19,7 @@ export function WorldScenes({
   news,
   open,
   observer, locate, site, tap, clearSite, localSky, tonight,
-  returnToObserver,
+  restoreLaunch,returnToObserver,
   terrain,
   clouds,
   earthView,
@@ -46,6 +46,7 @@ export function WorldScenes({
   clearSite: () => void;
   localSky: () => void;
   tonight: () => string | undefined;
+  restoreLaunch?:()=>void;
   returnToObserver?: () => void;
   terrain: () => void;
   clouds: () => void;
@@ -247,6 +248,11 @@ export function WorldScenes({
             >
               <NewsIcon />
             </button>
+            {restoreLaunch&&<button type="button" className="world-scenes__return" aria-label="Restore my launch moment" title="Restore my launch moment" onClick={()=>choose(restoreLaunch)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffdc96" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/>
+              </svg>
+            </button>}
             {returnToObserver && (
               <button type="button" className="world-scenes__return" aria-label="Return to my sky" title="Return to my sky"
                 onClick={() => choose(returnToObserver)}>

@@ -46,6 +46,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { useSkyShadow } from './hooks/useSkyShadow';
 import { useSkyIdle } from './hooks/useSkyIdle';
+import { useSkyMoments, observationRequest } from './hooks/useSkyMoments';
 import { useSkyTrip } from './hooks/useSkyTrip';
 import { useNavigation } from './hooks/useNavigation';
 import { useGraphicsQuality } from './performance/useGraphicsQuality';
@@ -123,11 +124,20 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
   const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef, locatingOnGlobe } = useAstronomy();
-  const { launch, returnToSky, returnToObserver, trip, visitSite, visitTonight } = useSkyTrip(nav, target => {
+  const moments = useSkyMoments(frame => {
+    if (deviceOrientation.active) deviceOrientation.stop();
+    setMoonJump(null);
+    setSkyTarget(frame.selected);
+    setSkyLook(previous => ({ pose: frame, key: (previous?.key ?? 0) + 1 }));
+    setShowConstellations(frame.constellations);
+    setShowLabels(frame.labels);
+    setToolbarOpen(false);
+  });
+  const { launch, restoreLaunch, returnToSky, returnToObserver, trip, visitSite, visitTonight } = useSkyTrip(nav, target => {
     if (target.level === 'planet') goToPlanet(target.planetId);
     if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
     if (target.level === 'sun') goToSun();
-  }, aimTonight);
+  }, aimTonight, moments);
   const tides = useTidesLesson(nav);
   const graphics = useGraphicsQuality();
   const [quasiPlaying, setQuasiPlaying] = useState(false);
@@ -354,6 +364,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   useEffect(() => {
     const returning = lastSkyMode.current === 'orrery' && mode === 'sky';
     lastSkyMode.current = mode;
+    if (skyLook && 'pose' in skyLook) return;
     if (!returning || !engineReady || !skyTarget || !history.state?.localSky) return;
     if (skyTarget === shadow.riseBody && shadow.riseCenter) {
       const { azimuth } = getHorizontalPosition(skyTarget, shadow.riseCenter, observer);
@@ -363,7 +374,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const position = skyDirection(skyTarget, new Date(timeRef.current), observer);
     if (!position.hidden && position.altitude > 0) setSkyLook(previous => ({ id: skyTarget, ...position, immediate: true, key: (previous?.key ?? 0) + 1 }));
     else setSkyTarget(null);
-  }, [mode, engineReady, skyTarget, timeRef, observer, shadow.riseCenter, shadow.riseBody]);
+  }, [mode, engineReady, skyTarget, timeRef, observer, shadow.riseCenter, shadow.riseBody, skyLook]);
 
   function selectSkyTarget(id: string) {
     if (!engineReady) return;
@@ -1045,6 +1056,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         return 'Returning to the same eclipse from the original Earth site. Keep the current clock.';
       } : mode === 'sky' && !news.reader && !news.atlas && !flight && !opal.brief && !dragonfly.brief
         ? message => {
+          const observation = moments.command(message);
+          if (observation) return observation;
           if (shadow.kind === 'lunar' && eclipseSideRequest(message,'tycho')) {
             shadow.visitTycho();
             return 'Opening the same eclipse on the crater floor at Tycho. Wait for the surface view. The clock is shared.';
@@ -1058,6 +1071,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           });
         } : returnToObserver && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !tides.state && !quasiOpen
             ? message => {
+                if (observationRequest(message) === 'departure') {
+                  if (!restoreLaunch?.()) return 'No launch moment is available here.';
+                  sceneChoices.current?.close();
+                  return 'Restoring the original sky time, observer, direction and lens, paused. No other navigation needed.'
+                }
                 if (!returnSkyRequest(message) || !returnToObserver()) return;
                 sceneChoices.current?.close();
                 return 'Returning to the original observing site on Earth at the current simulation time. Do not call another navigation tool.';
@@ -1096,6 +1114,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         } : !news.reader && !news.atlas && !dragonfly.brief ? (flight?.pilot.sceneReading ? message=>tryLandscape(message)??flight.pilot.sceneReading?.(message):undefined) ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
+      canRestoreLaunch: !!restoreLaunch,
       activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
     onOpenQuasiMoon: openQuasi,
     onSetTides: (enabled) => {
@@ -1192,7 +1211,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const worldScenes = worldDock && !wideOrbit && (
     <WorldScenes descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
-    })} tonight={openTonight} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    })} tonight={openTonight} restoreLaunch={restoreLaunch} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'
@@ -1235,7 +1254,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const dock = overview || !!worldDock || skyDock;
   const skyControls = skyDock ? {
     idle: skyIdle, tracking: deviceOrientation.active,
-    finder: {shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
+    finder: {album: moments.album, shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
       onLab: canOpenLab ? openLab : undefined},
     compass: <>
           {deviceOrientation.supported && (
@@ -1482,6 +1501,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         } : undefined}
         skyTarget={skyTarget}
         skyLook={skyLook}
+        recorder={moments.camera} recordLabels={showLabels}
         skyTrip={(nav.level === 'planet' && skyTarget === nav.planetId) || (nav.level === 'moon' && nav.moonId === skyTarget) ? trip : undefined}
         orreryMission={orreryMissionActive ? getMissionById('artemis-2') : undefined}
         cinematicShot={tour.phase === 'idle' ? null : tourShot}

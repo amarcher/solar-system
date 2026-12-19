@@ -1,3 +1,5 @@
+import { SkyAlbum } from './SkyAlbum';
+import type { Album } from '../../hooks/useSkyMoments';
 import { useMemo, useState } from 'react';
 import type { useSkyShadow } from '../../hooks/useSkyShadow';
 import type { Planet } from '../../types/celestialBody';
@@ -8,6 +10,7 @@ import { compassPoint, skyBodyColor, sortForFinder, type SkyBody } from '../../a
 import './SkyFinder.css';
 
 export interface SkyFinderProps {
+  album: Album;
   shadow: ReturnType<typeof useSkyShadow>;
   planets: Planet[];
   selected: string | null;
@@ -30,6 +33,7 @@ function describeHeight(altitude: number): string {
  * around a sky full of stars until a dot turns up.
  */
 export function SkyFinder({
+  album,
   shadow,
   planets,
   onLab,
@@ -123,6 +127,7 @@ export function SkyFinder({
 
   return (
     <nav className="sky-finder" aria-label="In the sky now">
+      <SkyAlbum album={album} close={close} />
       {up.length > 0 ? (
         <ul className="sky-finder__list">
           {up.map((body) => {

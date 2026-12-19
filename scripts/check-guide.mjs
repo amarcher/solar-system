@@ -595,7 +595,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
+  if (process.env.SKY_MOMENTS || process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
     await p.clock.setFixedTime(new Date(process.env.SKY_PLANETS ? '2025-03-05T18:00:00Z' : process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
@@ -615,6 +615,22 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if(process.env.SKY_MOMENTS){
+      await check('Show my last saved sky', /No saved skies/)
+      await check('Stella, save this sky', /Saving the current sky/)
+      await button('Find in sky').click()
+      await p.getByRole('button',{name:/Restore sky 1/}).waitFor()
+      await button('Find in sky').click()
+      await check('Show my last saved sky', /Restoring the last saved sky/)
+      await say('Fly to Jupiter')
+      await p.evaluate(()=>session.clientTools.navigate_to_planet({name:'Jupiter'}))
+      await p.waitForFunction(()=>history.state?.skyRoute?.steps===1)
+      await check('Restore my launch moment', /Restoring the original sky/)
+      await button('Find in sky').waitFor()
+      assert.deepEqual(errors,[])
+      console.log('Stella sky moments passed')
+      process.exit(0)
+    }
     if(process.env.SKY_PLANETS){
       await p.evaluate(()=>{
         for(const scene of window.scenes)scene.onBeforeRender=(_r,s,camera)=>{

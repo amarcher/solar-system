@@ -15,7 +15,7 @@ export function ObserverPicker({
   tracking?: boolean;
   children?: React.ReactNode;
 }) {
-  const { observer, setObserver, visitingSite } = useAstronomy();
+  const { observer, setObserver, visitingSite, setSite } = useAstronomy();
   const [localOpen, setLocalOpen] = useState(false);
   const open = expanded ?? localOpen;
   const place = observer === DEFAULT_OBSERVER ? 'Greenwich' : formatObserver(observer);
@@ -119,8 +119,12 @@ export function ObserverPicker({
           </button>
           {children}
           {toggle && visitingSite && (
-            <button className="observer-picker__geo-btn" type="button" onClick={() => history.back()}>
-              Back to globe
+            <button
+              className="observer-picker__geo-btn"
+              type="button"
+              onClick={() => (history.state?.skySite ? history.back() : setSite(null))}
+            >
+              {history.state?.skySite ? 'Back to globe' : 'Return to my site'}
             </button>
           )}
           {message && <small role="status">{message}</small>}
