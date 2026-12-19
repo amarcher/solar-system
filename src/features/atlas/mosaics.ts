@@ -8,7 +8,7 @@ import { MathUtils, PlaneGeometry, Vector3, Euler, Quaternion } from 'three';
 
 // ESA/Hubble heic0601a. North up, east left. Keep the mosaic center
 // separate from the SIMBAD position of M42 within the frame.
-const orion = {
+export const orion = {
   telescope: 'Hubble',
   label: 'Orion · Hubble',
   roll: 0,
@@ -21,6 +21,33 @@ const orion = {
   credit:
     'NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team',
 };
+
+export const orionPair = {
+  ...orion, telescope: 'Both', label: 'Hubble  ·  Roman',
+  credit: orion.credit + ' · Roman · ' + romanOrion.credit + ' · Aligned crops',
+};
+export const orionOffer = ' Offer “compare Hubble and Roman” to line up the same field in Orion.';
+export function orionDivider(message: string) {
+  const text = message.trim().toLowerCase().replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '').replace(/^(?:could|can|would) (?:we|you) /, '')
+    .replace(/^please /, '');
+  if (/^(?:center|centre|reset) (?:the )?divider$|^show (?:me )?both(?: sides| images)?$/.test(text)) return .5;
+  const side = /^(?:show (?:me )?)?(?:(?:only|just) (roman|hubble)|(roman|hubble) only)$/.exec(text);
+  if (side) return (side[1] ?? side[2]) === 'roman' ? 0 : 1;
+}
+
+export const orionComparison = 'Hubble and ground-based data on the left, Roman infrared on the right. Drag the divider across the dark dust lane. Infrared can reveal stars obscured by dust. Filters, assigned colors, dates and resolution differ. Do not infer motion or changes over time. Approximate registration. Offer “Roman only”, “Hubble only” or “center the divider”. ' + orion.source + ' ' + romanOrion.source;
+
+// Fit to common stellar peaks in the released JPEGs. The 2D transform
+// uses bottom-left texture coordinates. See docs/assets/roman-orion.md.
+export const orionFit = { a:490.57407, b:282.12369, x:1020.75212, y:1033.71902 };
+export const romanUv = `
+vec2 romanUv(vec2 uv) {
+  vec2 p = uv - .5;
+  vec2 q = mat2(${orionFit.a},-${orionFit.b},${orionFit.b},${orionFit.a}) * p;
+  return (q + vec2(${orionFit.x},2000.-${orionFit.y})) / vec2(1913.,2000.);
+}
+`;
 
 // Approximate tangent plate from two Gaia DR3 reference stars. The
 // supernova itself is an independent check. See docs/assets/sn2023ono.md.
@@ -69,6 +96,7 @@ const roman = {
 export function mosaicFor(id: string) {
   if (id === 'fornax-a') return fornax;
   if (id === 'roman-orion') return romanOrion;
+  if (id === 'orion-pair') return orionPair;
   if (id === 'abell-3128') return abell;
   if (id === 'northern-coalsack') return northern;
   if (id === 'sn2023ono') return supernova;
@@ -101,6 +129,12 @@ function rotation(ra: number, dec: number) {
 }
 export type Exposure = 'map' | 'loading' | 'photo' | 'error';
 export function exposureBrief(state: Exposure, image?: Mosaic) {
+  if (image === orionPair) {
+    if (state === 'loading') return '[Sky map] Loading both Orion photographs. Wait for confirmation.';
+    if (state === 'error') return 'The Orion comparison could not load. Offer the original photographs.';
+    if (state === 'photo') return '[Sky map] ' + orionComparison;
+    return '';
+  }
   if (image === fornax) {
     if (state === 'loading') return '[Sky map] Loading Roman’s Fornax A image.';
     if (state === 'error') return '[Sky map] Fornax A image unavailable. Its direction is marked.';
@@ -109,7 +143,7 @@ export function exposureBrief(state: Exposure, image?: Mosaic) {
   if (image === romanOrion) {
     if (state === 'loading') return '[Sky map] Loading the Roman Orion Nebula mosaic.';
     if (state === 'error') return '[Sky map] Roman image unavailable. The Orion Nebula direction is mapped.';
-    if (state === 'photo') return '[Sky map] ' + orionBrief + ' Credit ' + image.credit + '. ' + image.source;
+    if (state === 'photo') return '[Sky map] ' + orionBrief + orionOffer + ' Credit ' + image.credit + '. ' + image.source;
   }
   if (image === abell) {
     if (state === 'loading') return '[Sky map] Loading Roman’s Abell 3128 field.';
@@ -154,7 +188,7 @@ export function exposureBrief(state: Exposure, image?: Mosaic) {
   if (state === 'error')
     return '[Sky map] The Hubble image could not load. The Orion star map is still available.';
   if (state === 'photo')
-    return '[Sky map] The visitor is exploring the Orion Nebula in an archival Hubble mosaic with ground-based imagery, not a live view or necessarily the image in the news. The full mosaic contains over 3,000 stars. Ultraviolet light from the Trapezium stars is hollowing out a cavity in the nebula. Source https://esahubble.org/images/heic0601a/ . They can drag, zoom, or say “back to the map”.';
+    return '[Sky map] The visitor is exploring the Orion Nebula in an archival Hubble mosaic with ground-based imagery, not a live view or necessarily the image in the news. The full mosaic contains over 3,000 stars. Ultraviolet light from the Trapezium stars is hollowing out a cavity in the nebula. Source https://esahubble.org/images/heic0601a/ . They can drag, zoom, or say “back to the map”.' + orionOffer;
   return '';
 }
 

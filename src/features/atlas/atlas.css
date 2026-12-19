@@ -157,3 +157,34 @@
   opacity: 0;
   pointer-events: none;
 }
+
+.atlas__seam {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: #fff1cae6;
+  box-shadow: 0 0 5px #000b;
+  pointer-events: none;
+}
+.atlas__seam [role=slider] {
+  position: absolute;
+  inset: 0 -22px;
+  cursor: ew-resize;
+  touch-action: none;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+}
+.atlas__seam span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #fff1ca;
+  border-radius: 50%;
+  background: #070e1acc;
+  font: 23px/1 system-ui;
+  transition: opacity .25s;
+}
+.atlas[data-idle] .atlas__seam [role=slider]:not(:focus-visible) span { opacity: 0 }
+.atlas__seam [role=slider]:focus-visible span { outline: 3px solid #ffda8f }

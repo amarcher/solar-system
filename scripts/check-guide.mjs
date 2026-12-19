@@ -1652,6 +1652,13 @@ try {
     await wait('Roman’s infrared view of the Orion Nebula');
     const heading = p.locator('.atlas header span');
     assert.match(await heading.innerText(),/Orion · Roman/);
+    await say('Compare Hubble and Roman');
+    await wait('Roman infrared on the right');
+    await say('Roman only');
+    await wait('Roman infrared only');
+    assert.equal(await p.getByRole('slider').getAttribute('aria-valuenow'),'0');
+    await say('Center the divider');
+    await wait('Divider centered');
     await say('Show me the Hubble image');
     await wait('archival Hubble mosaic');
     assert.match(await heading.innerText(),/Orion · Hubble/);

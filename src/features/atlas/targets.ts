@@ -2,7 +2,7 @@ import { fornax, fornaxOffset, fornaxSpots } from './fornax';
 import { romanOrion, orionReport } from './romanOrion';
 import { abell, abellSpots } from './abell';
 import { northernRelease } from '../../data/northernCoalsack';
-import { northern, globules, supernova, Plate, mosaicFor, exposureBrief, type Exposure, type Mosaic } from './mosaics';
+import { northern, globules, supernova, orionPair, Plate, mosaicFor, exposureBrief, type Exposure, type Mosaic } from './mosaics';
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { equatorialToCartesian } from '../../astronomy/celestialCoordinates';
 // ICRS positions in degrees from SIMBAD, TNS or ESA/Hubble. The markers indicate directions to
@@ -65,6 +65,10 @@ export const fields = [
     id: 'fornax-a', name:'Fornax A', ra:50.67383, dec:-37.20802, sim:'NGC 1316',
     match:/\b(?:fornax a|ngc ?1316)\b/i,
   },
+  {
+    id: 'orion-pair', name: 'Orion Nebula', ra: 83.82, dec: -5.3875, sim: 'M42',
+    match: /\borion comparison\b/i,
+  },
 ];
 export type Field = (typeof fields)[number];
 // Only verified article/image pairs can offer the actual release photo.
@@ -123,6 +127,7 @@ export function mosaicRequest(message: string, current?: Field) {
 export const archive = ['orion', 'galactic-center', 'northern-coalsack', 'sn2023ono','abell-3128','fornax-a','roman-orion'] as const;
 
 export function adjacentPhoto(view: { image: Mosaic }, step: 1 | -1) {
+  if (view.image === orionPair) return step < 0 ? 'orion' : 'roman-orion';
   const index = archive.findIndex(id => mosaicFor(id) === view.image);
   return archive[(index + step + archive.length) % archive.length];
 }
@@ -133,14 +138,17 @@ export function archiveRequest(message: string, current?: { image: Mosaic }) {
     .replace(/^please /, '').replace(/ please$/, '');
   if (/^(?:show (?:me|us)|open|see|browse) (?:the )?(?:telescope (?:photos|images|archive)|photo archive)$/.test(command))
     return archive[0];
+  const inOrion = current && (current.image === romanOrion || current.image === mosaicFor('orion') || current.image === orionPair);
+  const comparison = /^compare (?:hubble (?:and|with) roman|roman (?:and|with) hubble)( (?:in|on) (?:the )?orion(?: nebula)?)?$/.exec(command);
+  if (comparison?.[1] || (inOrion && (comparison || /^compare (?:the |both )?(?:images|photos|telescopes|views)$/.test(command))))
+    return 'orion-pair';
   if (current) {
     const page = /^(?:(?:show (?:me|us)|open|see) (?:the )?)?(next|previous) (?:image|photo|picture)$/.exec(command);
     if (page) return adjacentPhoto(current, page[1] === 'next' ? 1 : -1);
   }
   // An archive request must name both an instrument and an object.
   if (!/^(?:show (?:me|us)|open|see|find) /.test(command)) return;
-  const orion = current && (current.image === romanOrion || current.image === mosaicFor('orion'));
-  return mosaicRequest(command, orion ? fields.find(f => f.sim === 'M42') : undefined)?.id;
+  return mosaicRequest(command, inOrion ? fields.find(f => f.sim === 'M42') : undefined)?.id;
 }
 
 export function atlasRequest(message: string, current?: Field) {
@@ -164,7 +172,7 @@ export function atlasBrief(field: Field, state: Exposure = 'map') {
     '°, declination ' +
     field.dec +
     '°. This shows a direction only. Do not claim the visitor sees telescope imagery, the object itself, or its current visibility above their horizon. Drag to pan and pinch or scroll to zoom. Back returns to the previous view.' +
-    (field.id === 'fornax-a'
+    (field.id === 'orion-pair' ? ' Tap the ring to compare the Hubble and Roman Orion images.' : field.id === 'fornax-a'
       ? ' Tap the ring or say “show me the Roman image” to compare two galaxies.'
       : field.id === 'roman-orion'
       ? ' Tap the ring or say “show me the Roman image” to explore Orion in infrared.'
@@ -205,6 +213,14 @@ export class Atlas {
     };
   };
   snapshot = () => this.state;
+  private division = .5;
+  split = () => this.division;
+  setSplit(value: number) {
+    if (this.plate.image !== orionPair || !Number.isFinite(value)) return;
+    this.division = MathUtils.clamp(value, 0, 1);
+    if (this.link) this.link.href = this.imageLink();
+    this.listeners.forEach(notify => notify());
+  }
   private markUntil = 0;
   private globule = -1;
   private galaxy = -1;
@@ -227,6 +243,7 @@ export class Atlas {
     url.searchParams.set('atlas', this.field.id);
     if (image && this.state === 'photo') {
       url.searchParams.set('image', image.telescope.toLowerCase());
+      if (image === orionPair) url.searchParams.set('split', this.division.toFixed(4));
       url.searchParams.set('crop', [x, y, scale].map((n) => n.toFixed(8)).join(','));
     }
     return url.href;
@@ -313,7 +330,11 @@ export class Atlas {
     this.crops.set(this.field.id, { x, y, scale });
     const next = new Atlas(field);
     next.crops = this.crops;
-    const crop = this.crops.get(id);
+    // The matched view uses the Hubble plate. Keep the framing across a
+    // blink, but preserve the independent crop on Roman's much wider field.
+    const samePlate = (id === 'orion-pair' && this.field.id === 'orion') ||
+      (id === 'orion' && this.field.id === 'orion-pair');
+    const crop = samePlate ? {x, y, scale} : this.crops.get(id);
     if (crop) Object.assign(next.plate, crop);
     next.previous = this;
     next.setExposure('loading');
@@ -364,6 +385,7 @@ export class Atlas {
       this.globule = this.galaxy = -1;
       this.flight = undefined;
       this.plate.reset();
+      this.setSplit(.5);
       this.dirty = true;
       return;
     }

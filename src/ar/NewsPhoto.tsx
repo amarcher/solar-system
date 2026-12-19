@@ -10,6 +10,8 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { MathUtils, SRGBColorSpace, TextureLoader, type Texture, type Mesh, Vector2 } from 'three';
+import { orionPair, romanUv } from '../features/atlas/mosaics';
+import { romanOrion } from '../features/atlas/romanOrion';
 import { abell } from '../features/atlas/abell';
 import { galaxyShader, useGalaxyDetails } from '../features/atlas/GalaxyDetails';
 import { blueMarble, stormScale } from '../features/pilot/stormScale';
@@ -79,7 +81,9 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
   const details = useGalaxyDetails(image, view.status === 'ready');
   const clipper = image === clipperPair;
   const gold = image === goldPair;
-  const caption = gold
+  const caption = image === orionPair
+    ? view.divider?.value === 0 ? 'Orion · Roman' : view.divider?.value === 1 ? 'Orion · Hubble' : image.label
+    : gold
     ? view.divider?.value === 0 ? 'Gold · Visible' : view.divider?.value === 1 ? 'Gold · Infrared' : image.label
     : clipper
     ? view.divider?.value === 0 ? 'Longer wavelength' : view.divider?.value === 1 ? 'Two bands' : image.label
@@ -101,10 +105,10 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
       return ()=>{live=false;};
     }
     const loader = new TextureLoader();
-    if (image === terraPair || image === goldPair || comparison) {
+    if (image === orionPair || image === terraPair || image === goldPair || comparison) {
       // Publish a comparison only after both registered layers arrive.
       const first = loader.loadAsync(image.src);
-      const last = loader.loadAsync(image === terraPair || image === goldPair ? image.later : blueMarble.src);
+      const last = loader.loadAsync(image === orionPair ? romanOrion.src : image === terraPair || image === goldPair ? image.later : blueMarble.src);
       Promise.all([first, last]).then(([a,b]) => {
         if (!live) return;
         a.colorSpace = b.colorSpace = SRGBColorSpace;
@@ -173,7 +177,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     {map && !view.rover && !view.coast && <mesh name="Telescope photograph" {...pointer}>
       <planeGeometry args={[width, height]} />
       <meshBasicMaterial map={map} toneMapped={false}
-        customProgramCacheKey={() => gold ? 'gold-comparison' : clipper ? 'clipper-comparison' : later && !comparison ? 'terra-comparison' : details ? image.src : 'photo'}
+        customProgramCacheKey={() => image === orionPair ? 'orion-comparison' : gold ? 'gold-comparison' : clipper ? 'clipper-comparison' : later && !comparison ? 'terra-comparison' : details ? image.src : 'photo'}
         onBeforeCompile={shader => {
           if (clipper || (later && !comparison)) {
             shader.uniforms.terraLater = {value:later ?? map};
@@ -183,9 +187,12 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
             shader.vertexShader = 'varying float plateX;\n' + shader.vertexShader.replace(
               '#include <uv_vertex>', '#include <uv_vertex>\nplateX = uv.x;'
             );
-            shader.fragmentShader = 'varying float plateX; uniform sampler2D terraLater; uniform float terraSplit;\n' +
+            shader.fragmentShader = (image === orionPair ? romanUv : '') + 'varying float plateX; uniform sampler2D terraLater; uniform float terraSplit;\n' +
               shader.fragmentShader.replace('#include <map_fragment>', `
-                ${gold ? `
+                ${image === orionPair ? `
+                  #include <map_fragment>
+                  vec3 recent = texture2D(terraLater, romanUv(vMapUv)).rgb;
+                ` : gold ? `
                   // VISIONS. Match the measured limb crops in ClipperEarth.css.
                   // Texture coordinates start at the bottom of each full frame.
                   // Leave black on the night side, but expose the sky beyond the limb.

@@ -373,3 +373,9 @@ Use the gravity browser check and the PACE branches of the web and headset guide
 [NASA’s discussion of the resonance](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/) motivates this qualitative comparison. We isolate the role of eccentricity maintenance while retaining prescribed mean motions. A constant source balances linear damping at the illustrated eccentricity. Switching it off removes that source. The offset from equilibrium falls by a factor of e every four model seconds, an arbitrary animation timescale. The seam glow shows changing strain qualitatively. Real internal heat persists. No change to the Orrery, prediction of eruptions or integration of long-term orbital feedback is implied.
 
 Repeat the Io section browser check, IO_SECTION web guide check and XR room-to-space check described above. Confirm the orbit continues while its shape rounds out, the steady tidal bulge remains, and the original rhythm returns. Compare a paused snapshot across desktop, touch and Quest. The snapshot reader also preserves the previous acceleration lesson’s quantity field.
+
+## Orion across wavelengths
+
+From either Orion photo, use the split-circle control or ask Stella to compare Hubble and Roman. Drag across the image seam on web or grab the divider in the headset. The web slider also accepts arrow keys, Home and End. “Roman only”, “Hubble only” and “center the divider” keep the framing. Previous and next open the original mosaics. Map sources shares the web crop and split. [Alignment and limits](assets/roman-orion.md) explain the differing resolution.
+
+Run `BASE_URL=http://localhost:4326 node scripts/check-orion.mjs` against a preview for touch, mouse, keyboard, link restoration and missing imagery. Use `ARCHIVE=1 node scripts/check-headset.mjs http://localhost:4326` for stereo drag and paging. The scripted Stella checks use `ORION=1` in check-guide and `ARCHIVE=1 ROOM_GUIDE=1` in check-headset with a local scripted session.
