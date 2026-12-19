@@ -1766,6 +1766,16 @@ try {
     await highlight(0);
     assert.deepEqual(errors,[]);
     if(process.env.SCOUT){
+      await say('Test the sand');
+      await wait('Starting the sand experiment');
+      await say('Less rotor wash');
+      await wait('Slowing the rotors');
+      await say('More rotor wash');
+      await wait('Increasing the airflow');
+      await say('Is this dust real?');
+      await wait('mission concept proposed');
+      await say('Stop the rotors');
+      await wait('Rotor demonstration off');
       await say('Fly Dragonfly');
       await wait('Starting the scouting flight');
       await wait('[Dragonfly scouting flight]');

@@ -1,5 +1,6 @@
 import { advanceRotors, movingBlades, shafts } from './rotors';
 import type { RotorDrive } from './useRotorDrive';
+import { scoutDuration } from './scout';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BufferGeometry, Color, Float32BufferAttribute, type Camera, type Mesh } from 'three';
@@ -67,7 +68,10 @@ export function RotorPaths({
     if (state.current?.geometry !== model.geometry)
       state.current = { geometry: model.geometry, rotate: movingBlades(model.geometry) };
     if (!state.current.rotate) return;
-    if (!paused) advanceRotors(motion, running, dt, drive.flight?.blur);
+    if (!paused) {
+      const target = drive.flight ? Math.min(1, scoutDuration - drive.flight.seconds) : drive.gentle ? .52 : 1;
+      advanceRotors(motion, running, dt, drive.flight?.blur, target);
+    }
     state.current.rotate(motion.angle, motion.thrust);
     const listener = eye ?? (gl.xr.isPresenting ? gl.xr.getCamera() : camera);
     model.updateWorldMatrix(true, false);

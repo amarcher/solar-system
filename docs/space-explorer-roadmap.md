@@ -232,6 +232,14 @@ On the Titan dunes in VR, inspect the vehicle and use either chevron or say “s
 
 [NASA’s interview with Elizabeth Turtle](https://www.nasa.gov/podcasts/small-steps-giant-leaps/episode-168-dragonfly-mission-to-titan/) describes the four counter-rotating pairs with three blades per rotor. Speed, handedness, spin-up, mechanical noise and the sound of air passing the blades are illustrative. This is a slow demonstration on the printable model. The slow demonstration uses the parked shadow.
 
+### A sand experiment on Titan
+
+[Stand beside the rotors](https://spaceexplorer.tech/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1). On the dunes, spin the rotors or ask Stella “Test the sand”. Use the wind icon while the parked vehicle is running, or say “Less rotor wash” and “More rotor wash”. Watch the fine veil settle as the blades slow. Stop the rotors to let the grains settle. The tabletop miniature has no ground.
+
+A [Johns Hopkins APL mission concept, page 10](https://www.jhuapl.edu/sites/default/files/2024-09/34-03-Lorenz.pdf#page=10) discusses testing when surface particles start moving by varying the airflow beneath the rotors. This demonstration illustrates the question. The particles, response thresholds, magnification and apparent blade speeds are artistic choices. No test result or confirmed mission sequence is implied.
+
+Use the scouting checks below to compare the rendered ground with and without the wash at both speeds. With the local scripted guide run `PARTS=1 SCOUT=1 node scripts/check-guide.mjs` and `XR_GUIDE=http://localhost:4324 DRAGONFLY=1 SCOUT=1 node scripts/check-headset.mjs`. These exercise the local commands, pause, stereo flight and return.
+
 ### Watching Dragonfly fly
 
 From inspection on Titan’s surface, select the flight arrow or say “Fly Dragonfly”. The 28-second demonstration lifts off, travels 18 metres from the pad and settles onto the original skid marks. The route, banking, dust, moving shadow, blade blur and audio are artistic interpretations. This is a choreographed path over generated dunes, without mission telemetry or aerodynamic prediction.

@@ -15,10 +15,11 @@ export function rotorMotion() {
 }
 export type RotorMotion = ReturnType<typeof rotorMotion>;
 
-export function advanceRotors(motion: RotorMotion, run: boolean, dt: number, thrust = 0) {
+export function advanceRotors(motion: RotorMotion, run: boolean, dt: number, thrust = 0, target = 1) {
   motion.thrust = thrust;
   const step = Math.min(dt, 0.08);
-  const speed = Math.max(0, Math.min(1, motion.speed + ((run ? 1 : -1) * step) / 0.86));
+  const goal = run ? target : 0;
+  const speed = motion.speed + Math.max(-step / .86, Math.min(step / .86, goal - motion.speed));
   // Slow enough to read three blades independently, even at 30fps.
   motion.angle = (motion.angle + (speed + motion.speed) * 0.5 * 3.6 * step) % (2 * Math.PI);
   motion.speed = speed;

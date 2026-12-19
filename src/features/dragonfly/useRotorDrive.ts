@@ -1,3 +1,4 @@
+import { sandNote, sandRequest } from './washField';
 import { useState } from 'react';
 import { scoutNote, scoutRequest, type ScoutFlight } from './scout';
 import { rotorMotion } from './rotors';
@@ -17,6 +18,7 @@ export function useRotorDrive(
   const [visit, setVisit] = useState({ available, motion: rotorMotion() });
   if (visit.available !== available) setVisit({ available, motion: rotorMotion() });
   const motion = visit.motion;
+  const [gentle, setGentle] = useState(false);
   const [running, setRunning] = useState(false);
   const [flight, setFlight] = useState<ScoutFlight>();
   if ((!available || sampling) && running) setRunning(false);
@@ -44,11 +46,24 @@ export function useRotorDrive(
     if (!available) return 'Inspect Dragonfly first. No rotor change.';
     if (on && paused) return 'Resume the simulation first. The blades are still.';
     if (on) highlight();
+    setGentle(false);
     setRunning(on);
     return on ? 'Starting the rotor demonstration. ' + rotorNote : 'Rotor demonstration off.';
   };
+  const adjust = (low: boolean) => {
+    if (!available || !launch || flight || !running)
+      return 'Start the sand experiment beside the parked vehicle first.';
+    if (paused) return 'Resume first.';
+    setGentle(low);
+    return low
+      ? 'Slowing the rotors. Watch the haze settle while a few grains still hop. Offer “more rotor wash”.'
+      : 'Increasing the airflow. Watch the dust spread farther from the hubs. Offer “less rotor wash”.';
+  };
   return {
     motion,
+    gentle: gentle && running,
+    washLabel: gentle ? 'More rotor wash' : 'Less rotor wash',
+    toggleWash: () => adjust(!gentle),
     sampling: available && sampling && !flight,
     flight,
     depart,
@@ -67,6 +82,22 @@ export function useRotorDrive(
       if (flight && /^(?:watch|look|see it|watch dragonfly) from (?:the )?(?:ground|dunes)$/.test(q))
         return watch(true);
       if (flight && /^follow (?:dragonfly|the aircraft|the rotorcraft|it)$/.test(q)) return watch(false);
+      const sand = sandRequest(q);
+      if (sand === 'gentle' || sand === 'strong') return adjust(sand === 'gentle');
+      if (sand === 'explain')
+        return (
+          sandNote +
+          ' A Johns Hopkins APL mission concept proposed testing how much airflow starts moving surface grains.'
+        );
+      if (sand) {
+        if (!available || !launch)
+          return 'Inspect Dragonfly on the Titan dunes first. The tabletop model has no sand.';
+        if (flight) return 'Watch the sand on touchdown. The rotor experiment needs the parked vehicle.';
+        if (sand === 'stop') return change(false);
+        if (paused) return 'Resume the simulation before testing the sand.';
+        change(true);
+        return 'Starting the sand experiment. ' + sandNote + ' Offer “less rotor wash” or “stop the rotors”.';
+      }
       const request = scoutRequest(q);
       if (request === 'launch') return depart();
       if (flight && setHeld && (request || /^(pause|resume|play|stop)$/.test(q))) {
