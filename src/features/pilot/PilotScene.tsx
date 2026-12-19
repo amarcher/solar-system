@@ -1,3 +1,4 @@
+import {useRotorDrive,rotorNote} from '../dragonfly/useRotorDrive';
 import { useCloudSound } from './cloudSound';
 import { useTitanSound } from './titanSound';
 import { lunarArt } from './lunarGuide';
@@ -627,6 +628,8 @@ function Flight({ host, saved }: FlightProps) {
   const windSound=useCloudSound(cloudFlight && !host.mapOpen && !photo && !chart ? world : undefined, !!host.talking, paused);
   const setRain=(enabled:boolean)=>setShower(weatherChange(shower,enabled,seaClock.value,paused||reducedMotion));
   const titanSound = useTitanSound(titan && !host.mapOpen && !photo && !chart, !!host.talking, paused);
+  const inspectingCraft=titan && !!entry.aim.dragonfly && modelReady;
+  const drive=useRotorDrive(inspectingCraft,paused,()=>identifyPart('rotors'));
   function openMelas() {
     if (chart) return;
     close();
@@ -1537,6 +1540,8 @@ function Flight({ host, saved }: FlightProps) {
       }
     }
     if (overDunes) {
+      const spin=drive.command(question);
+      if(spin)return spin;
       const answer = craftReading(question, entry.aim.dragonfly?.part, entry.aim.dragonfly ? identifyPart : undefined, part => entry.aim.dragonfly ? identifyPart(part, true) : enterInspection(part));
       if (answer) return answer;
     }
@@ -2098,6 +2103,7 @@ function Flight({ host, saved }: FlightProps) {
     markHorizon: choosingSite ? markHorizon : undefined,
     galileanSky: watchSky || aboveEclipse ? galileanSky : undefined,
     cloudSound: windSound.enabled ? windSound : undefined,
+    drive: inspectingCraft?drive:undefined,
     titanSound: titanSound.enabled ? titanSound : undefined,
     titanMeter: titan ? titanMeter : undefined,
     seaClock, shower,
@@ -2314,6 +2320,7 @@ function Flight({ host, saved }: FlightProps) {
                 setGravity(nextPullPair(pullPair));
               })}
               {lineup ? button('resonance','Orbital resonance',()=>explore('resonance')) : entry.aim.dragonfly ? lensButton : firstAction}
+              {inspectingCraft && (!paused || drive.running) && button(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running)}
               {lineup ? comparisonButton : !entry.aim.dragonfly && secondAction}
               {button(paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause', () =>
                 send(paused ? 'play' : 'pause'),
@@ -2585,6 +2592,7 @@ function Flight({ host, saved }: FlightProps) {
                 )}
                 {selected.id === 'titan' && !entry.aim.mare && (
                   <small className="pilot-note">
+                    {entry.aim.dragonfly && rotorNote+' '}
                     {entry.aim.dragonfly?.part && (
                       <>{hardware[entry.aim.dragonfly.part].fact}{' '}
                         <a href={hardware[entry.aim.dragonfly.part].source} target="_blank" rel="noreferrer">NASA</a>{' · '}</>

@@ -97,6 +97,7 @@ export interface ArControls {
   stepAround:(direction: -1 | 1) => boolean;
   byVehicle:boolean;
   component?: CraftPart;
+  rotorsOn?:boolean;
   selectable:boolean;
   seaPaused?:boolean;
   titanMotion?:import('./titanSite').TitanMotion;
@@ -163,7 +164,7 @@ function describeView(id: string | null, view: ArControls | null) {
   if(view?.craftStatus){
     if(view.craftStatus==='loading')return 'Preparing the Dragonfly miniature. Wait for confirmation.';
     if(view.craftStatus==='failed')return 'Dragonfly could not load. Offer retry or back to Titan.';
-    return 'Dragonfly miniature ready. The floating model is adapted from NASA’s printable rotorcraft. Colors and size are illustrative. Drag to rotate, use two hands to reposition and resize. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to Titan”. ' + partBrief(view.component);
+    return 'Dragonfly miniature ready. The floating model is adapted from NASA’s printable rotorcraft. Colors and size are illustrative. Drag to rotate, use two hands to reposition and resize. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to Titan”. ' + partBrief(view.component) + (view.rotorsOn?' Rotor demo enabled. Offer “stop the rotors”.':' Offer “spin the rotors”.');
   }
   if(view?.signal)return view.signal.brief(true);
   if(view?.lineup) return '[Tidal comparison] By default the three portraits are equal in size. Io, Europa and Ganymede from left to right on opening. The dashed circles show equal-volume spheres. Gold, blue and violet dots track orbital longitude. Each deformation is independently exaggerated under fixed lighting. Compare timing only. Offer “play one lap” to fill a dot below each moon per completed orbit and stop after one Ganymede lap. Select a moon to follow, drag one sideways to scrub, or go back to the orbits. ' +
@@ -189,7 +190,7 @@ function describeView(id: string | null, view: ArControls | null) {
     (view.orbits === 'all' ? '' : ' The 4:2:1 cycle continues here on ' + view.orbits +
       ' orbits. Stretching is visible only on the floating model. Hover stops travel. Pause holds the moons independently. ' +
       [view.alignment, view.paceStatus, view.geometry].filter(Boolean).join(' '));
-  if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component);
+  if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component) + (view.rotorsOn?' Rotor demo enabled. Offer “stop the rotors”.':' Offer “spin the rotors”.');
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
     view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
       (view?.surface==='kraken'?rainBrief(view.raining):'') +

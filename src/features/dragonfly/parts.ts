@@ -7,7 +7,8 @@ export const hardwareSource =
   'https://science.nasa.gov/blogs/dragonfly/2026/07/09/nasas-dragonfly-clears-key-tests-as-titan-rotorcraft-takes-shape/';
 export const dimensionSource = 'https://science.nasa.gov/mission/dragonfly/spacecraft-and-instruments/';
 export const rotorDiameter = 1.35;
-export const dimensions = 'NASA lists Dragonfly as 3.85 metres long and wide and 1.75 metres tall. The printable model has approximate proportions.';
+export const dimensions =
+  'NASA lists Dragonfly as 3.85 metres long and wide and 1.75 metres tall. The printable model has approximate proportions.';
 
 export const hardware = {
   antenna: {
@@ -17,7 +18,7 @@ export const hardware = {
   },
   rotors: {
     name: 'Rotor assemblies',
-    fact: `Look for two rotors on each of four arms. That makes eight. Each sweeps a circle ${rotorDiameter} metres across. Titan’s dense air helps them lift the science lab.`,
+    fact: `Each of four arms carries two rotors designed to turn in opposite directions. That makes eight. Each sweeps a circle ${rotorDiameter} metres across. Titan’s dense air helps them lift the science lab.`,
     source: dimensionSource,
   },
   skids: {
@@ -38,9 +39,13 @@ export function partBrief(part?: CraftPart) {
   const item = hardware[part];
   return (
     item.name +
-    ' highlighted in cyan on the model. ' +
+    (part === 'rotors'
+      ? ' highlighted in cyan and amber on the model. '
+      : ' highlighted in cyan on the model. ') +
     item.fact +
-    (part === 'rotors' ? ' The pale blue circles trace the upper rotors and amber circles trace the lower ones. The craft is parked.' : '') +
+    (part === 'rotors'
+      ? ' The pale blue circles trace the upper rotors and amber circles trace the lower ones. The craft is parked. The demonstration speed and sound are illustrative.'
+      : '') +
     ' The color is a guide. The part may be hidden from this angle. Offer “clear highlight”. Source: ' +
     item.source
   );
@@ -63,7 +68,11 @@ export function craftReading(
     .replace(/^(?:please )?(?:could|can|would) (?:you|we) /, '')
     .replace(/^please /, '')
     .replace(/ please$/, '');
-  if (/^(?:how (?:big|large|wide|long|tall) is (?:it|dragonfly|the (?:lander|rotorcraft))|what (?:size is dragonfly|are dragonfly's dimensions))$/.test(text))
+  if (
+    /^(?:how (?:big|large|wide|long|tall) is (?:it|dragonfly|the (?:lander|rotorcraft))|what (?:size is dragonfly|are dragonfly's dimensions))$/.test(
+      text,
+    )
+  )
     return dimensions + ' Source: ' + dimensionSource;
   if (/^(?:clear|hide|remove|turn off) (?:the )?(?:highlight|highlights|selection)$/.test(text)) {
     if (!select) return;

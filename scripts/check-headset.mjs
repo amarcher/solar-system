@@ -3393,6 +3393,51 @@ try {
       await browser.close();
       process.exit(0);
     }
+    const spinTest=async()=>{
+      const version=()=>p.evaluate(()=>scene.getObjectByName('Rotor paths').parent.geometry.attributes.position.version);
+      const parked=await version();
+      if(process.env.XR_SOUND){
+        await p.evaluate(()=>{
+          window.hubs=[];
+          const create=AudioContext.prototype.createPanner;
+          AudioContext.prototype.createPanner=function(){
+            const hub=create.call(this);
+            hubs.push(hub);
+            return hub;
+          };
+        });
+        await say('Show controls');
+        await p.waitForTimeout(450);
+        await select('Enable illustrated '+(room?'Dragonfly':'Titan')+' sounds');
+      }
+      await say('Spin the rotors');
+      await p.waitForFunction(()=>messages.some(s=>s.includes('Starting the rotor demonstration')));
+      await p.waitForTimeout(1350);
+      assert.ok(await version()>parked+5);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/spin-'+room+'.jpg',quality:96});
+      if(process.env.XR_SOUND){
+        await p.waitForFunction(()=>hubs.length===4 && hubs.every(h=>h.context.state==='running'));
+        const turn=async yaw=>{
+          await p.evaluate(a=>device.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2)),yaw);
+          await p.waitForTimeout(650);
+          return p.evaluate(()=>hubs.map(h=>h.positionX.value));
+        };
+        const left=await turn(-.65),right=await turn(.65);
+        console.log({room,left,right});
+        assert.ok(left.every((x,i)=>right[i]-x>.35));
+        await turn(0);
+        await say('Mute '+(room?'Dragonfly':'Titan')+' sounds');
+        await p.waitForFunction(()=>hubs[0].context.state==='closed');
+      }
+      await say('Stop the rotors');
+      await p.waitForFunction(()=>messages.some(s=>s.includes('Rotor demonstration off')));
+      await p.waitForTimeout(1450);
+      const held=await version();
+      await p.waitForTimeout(500);
+      assert.equal(await version(),held);
+      await say('Show controls');
+      await p.waitForTimeout(500);
+    };
     const inspectParts = async () => {
       await say('Show me the rotors');
       await context('Rotor assemblies highlighted');
@@ -3400,6 +3445,7 @@ try {
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/'+(room?'AR':'VR')+'-rotors.jpg',quality:96});
       await say('What do those do?');
       await context('That makes eight');
+      if(room)await spinTest();
       await say('Highlight the dish');
       await context('High-gain antenna highlighted');
       await p.waitForTimeout(400);
@@ -3520,6 +3566,7 @@ try {
       await say('Show me the rotors');
       await context('Rotor assemblies highlighted');
       await p.waitForFunction(()=>scene.getObjectByName('Rotor paths')?.visible);
+      await spinTest();
       const start = await position();
       for (let i=1;i<=8;i++) {
         if(i===1) await select('Step right around Dragonfly');

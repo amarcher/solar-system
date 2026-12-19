@@ -25,7 +25,9 @@ vec3 identify(vec3 base, float facing){
  // Add the guide along silhouettes and retain the material's shadows.
  float rim=pow(1.-clamp(abs(facing),0.,1.),2.);
  float fill=.15+.47*coating.g+.41*rim;
- return lit ? base*vec3(.35,.86,1.)+vec3(.045,.79,1.)*fill : base*.78;
+ bool lower=craftFocus==${partIds.rotors}. && localPoint.y<.91;
+ vec3 guide=lower?vec3(1.,.53,.105):vec3(.045,.79,1.);
+ return lit ? base*vec3(.35,.86,1.)+guide*fill : base*.78;
 }
 float foilHash(vec2 p){
  vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));

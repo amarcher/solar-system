@@ -1,3 +1,5 @@
+import { rotorMix } from '../dragonfly/rotorSound';
+import type { RotorMotion } from '../dragonfly/rotors';
 import { layer, useEnvironmentSound } from './environmentSound';
 import { swells, titanFloor } from './titan';
 
@@ -64,6 +66,7 @@ function patter(ctx: AudioContext, bus: GainNode, side: number) {
 }
 
 function titanMix(ctx: AudioContext, bus: GainNode) {
+  let rotor: ReturnType<typeof rotorMix> | undefined;
   const air = layer(ctx, bus, 160, 5.73);
   const gust = layer(ctx, bus, 480, 7.17);
   const water = layer(ctx, bus, 1200, 4.87);
@@ -80,7 +83,10 @@ function titanMix(ctx: AudioContext, bus: GainNode) {
     mare: boolean,
     seconds: number,
     rain: number,
+    motion?: RotorMotion,
   ) => {
+    if (motion?.speed && !rotor) rotor = rotorMix(ctx, bus);
+    rotor?.(mare ? undefined : motion);
     const t = ctx.currentTime;
     if (mare && (!bank || Math.hypot(x - lastX, z - lastZ) > 1)) {
       bank = findBank(x, z);
@@ -111,7 +117,7 @@ export function useTitanSound(visible: boolean, talking: boolean, paused: boolea
     talking,
     paused,
     titanMix,
-    'Titan wind, rain and shoreline sounds are an artistic interpretation. The waves follow the illustrated sea.',
+    'Titan wind, rain, rotors and shoreline sounds are an artistic interpretation. The waves follow the illustrated sea.',
   );
   return {
     ...sound,
@@ -125,8 +131,9 @@ export function useTitanSound(visible: boolean, talking: boolean, paused: boolea
       seconds: number,
       hidden = false,
       rain = 0,
+      motion?: RotorMotion,
     ) {
-      sound.render(hidden, x, y, z, rightX, rightZ, mare, seconds, rain);
+      sound.render(hidden, x, y, z, rightX, rightZ, mare, seconds, rain, motion);
     },
   };
 }

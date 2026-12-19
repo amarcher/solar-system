@@ -1,3 +1,6 @@
+import {useEnvironmentSound} from '../features/pilot/environmentSound';
+import {rotorMix} from '../features/dragonfly/rotorSound';
+import {useRotorDrive,rotorNote} from '../features/dragonfly/useRotorDrive';
 import { CloudFlight, type CloudAction } from './cloudFlight';
 import { JupiterFlight } from './JupiterFlight';
 import { useWindGrid } from '../features/pilot/jovianWind';
@@ -881,6 +884,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [mark, setMark] = useState<{ model: object; part?: CraftPart }>();
   const inspected = showingCraft ? craft : byVehicle ? surface?.anchor : undefined;
   const component = inspected && mark?.model === inspected ? mark.part : undefined;
+  const drive=useRotorDrive(!!inspected && (byVehicle || showingCraft),false,()=>{
+    if(inspected)setMark({model:inspected,part:'rotors'});
+  });
+  const miniatureSound=useEnvironmentSound(showingCraft?'Dragonfly':undefined,stella==='on'||stella==='connecting',false,rotorMix,rotorNote);
   const titanSite = surface?.anchor;
   const titanClock = surface?.clock;
   const raining=surface?.shower?.enabled;
@@ -1556,7 +1563,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         trackedHead(soundEye).applyQuaternion(a.turn).add(a.position);
         soundRight.set(1,0,0).applyQuaternion(camera.quaternion).applyQuaternion(a.turn);
         titanSound.update(soundEye.x, soundEye.y, soundEye.z, soundRight.x, soundRight.z,
-          a.mare, surface.clock.value, session?.visibilityState !== 'visible',rainfall(surface.shower,surface.clock.value));
+          a.mare, surface.clock.value, session?.visibilityState !== 'visible',rainfall(surface.shower,surface.clock.value),byVehicle?drive.motion:undefined);
       }
     }
     if(ground && (portal || departure)){
@@ -2547,6 +2554,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (photo.detail) add('lens', 'Full image', () => changePhoto({...photo,galaxy:undefined,credits:false,marker:undefined,detail:undefined}));
   } else if(craft){
     add('back','Back to Titan',back);
+    if(showingCraft){
+      add(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running);
+      add(miniatureSound.icon,miniatureSound.label,miniatureSound.cycle,miniatureSound.enabled);
+    }
     if(craftStatus==='failed')add('replay','Retry Dragonfly',showCraft);
     if(craftStatus==='ready')add('home','Recenter Dragonfly',()=>{
       Object.assign(craft,roomDragonfly(trackedHead(),heading()));
@@ -2586,6 +2597,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add(surface.dune || returning || surface.fromMap ? 'back' : 'up',
       surface.dune ? 'Cancel marker' : returning ? 'Back to my spot' : surface.fromMap ? 'Back to map' : 'Back to model', back);
     if (byVehicle) {
+      add(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running);
       add('previousPhoto', 'Step left around Dragonfly', () => stepAround(-1));
       add('nextPhoto', 'Step right around Dragonfly', () => stepAround(1));
     }
@@ -2824,7 +2836,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         return true;
       },
       showPhoto,
-      craftStatus:craft?craftStatus:undefined, component,
+      craftStatus:craft?craftStatus:undefined, component,rotorsOn:drive.running,
       earthView,
       spectrum,
       titanIR: displayedIR,
@@ -2995,6 +3007,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           }
         }
         if ((inspected || surface?.site === 'titan') && !signal && !photo) {
+          const spin=drive.command(question)??miniatureSound.answer(question);
+          if(spin)return spin;
           const answer = craftReading(question, component,
             inspected ? part => setMark({ model: inspected, part }) : undefined,
             !inspected && surface?.site === 'titan' ? part => {
@@ -3107,7 +3121,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [reducedMotion,windGrid,journey.brief,component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [reducedMotion,windGrid,journey.brief,component,drive.running,miniatureSound.enabled,titanSound.enabled,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -3197,7 +3211,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             else photo.detail.copy(detail);
           }} />}
         {craft && <group visible={showingCraft} onPointerDown={e=>{e.stopPropagation();holdTap({id:'miniature', part: craftContact(e)})}} {...pointAt(craft, true)}>
-          <RoomDragonfly part={component} key={craftId} craft={craft} report={setCraftStatus}/>
+          <RoomDragonfly drive={drive} sound={miniatureSound.enabled?miniatureSound.render:undefined} part={component} key={craftId} craft={craft} report={setCraftStatus}/>
         </group>}
         {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
           <RingIce view={ice.ice} tap={()=>{pressedButton(true);ice.ice.togglePull()}}/>
@@ -3278,7 +3292,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         e.stopPropagation();
         holdTap({id:'dragonfly', part: byVehicle ? craftContact(e) : undefined});
       }}>
-        <TitanGround passage={ice && departure ? {view:ice.ice,direction:departure.direction}:undefined}
+        <TitanGround drive={byVehicle?drive:undefined} passage={ice && departure ? {view:ice.ice,direction:departure.direction}:undefined}
           shower={ground.shower} window={ground.window} part={component} anchor={ground.anchor} mare={ground.anchor.mare} paused={ground.paused}
           clock={ground.clock} selectable={selectable} onVehicle={setVehicleReady}/>
       </group>}

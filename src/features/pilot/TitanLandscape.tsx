@@ -1,3 +1,4 @@
+import type {RotorDrive} from '../dragonfly/useRotorDrive';
 import { RotorPaths } from '../dragonfly/RotorPaths';
 import {windowFragment, type ShoreWindow} from './aperture';
 import { rainfall, type Shower } from './titanRain';
@@ -1110,6 +1111,8 @@ export type TitanView = {
   cruise?: Cruise;
 };
 type TrackedSite = {
+  drive?:RotorDrive;
+  eye?:PerspectiveCamera;
   shower?: Shower;
   window?:ShoreWindow;
   passage?:{view:import('../rings/edge').RingVisit;direction:Vector3};
@@ -1299,8 +1302,8 @@ function Dragonfly({
   uniforms,
   native,
   onVehicle,
-  selectable,
-}: Pick<TrackedSite, 'onVehicle' | 'selectable'> & { uniforms: Resources['uniforms']; native: boolean }) {
+  selectable, drive,eye,
+}: Pick<TrackedSite, 'onVehicle' | 'selectable' | 'drive' | 'eye'> & { uniforms: Resources['uniforms']; native: boolean }) {
   const vehicle = useRef<Mesh>(null);
   const load = useRef<() => void>(() => {});
   useEffect(() => {
@@ -1372,7 +1375,7 @@ function Dragonfly({
       quaternion={orientation}
       renderOrder={1}
     >
-      <RotorPaths focus={uniforms.craftFocus} />
+      <RotorPaths drive={drive} eye={eye} focus={uniforms.craftFocus} />
       <shaderMaterial
         vertexColors
         uniforms={uniforms}
@@ -1397,8 +1400,8 @@ function TitanMeshes({
   overlay = false,
   mare = false,
   onVehicle,
-  selectable,
-}: Resources & Pick<TrackedSite, 'onVehicle' | 'selectable'> & { native?: boolean; mare?: boolean; overlay?: boolean }) {
+  selectable, drive,eye,
+}: Resources & Pick<TrackedSite, 'onVehicle' | 'selectable' | 'drive' | 'eye'> & { native?: boolean; mare?: boolean; overlay?: boolean }) {
   return (
     <>
       <mesh raycast={ignoreRaycast} renderOrder={overlay?-15:-2} frustumCulled={false}>
@@ -1462,7 +1465,7 @@ function TitanMeshes({
       )}
       {(!native || !mare) && (
         <group ref={dry}>
-          <Dragonfly uniforms={uniforms} native={native} onVehicle={onVehicle} selectable={selectable} />
+          <Dragonfly drive={drive} eye={eye} uniforms={uniforms} native={native} onVehicle={onVehicle} selectable={selectable} />
           <mesh raycast={ignoreRaycast} geometry={distant} frustumCulled={false}>
             <shaderMaterial
               defines={{ DISTANT: 1 }}
@@ -1506,6 +1509,7 @@ export function TitanGround(site: TrackedSite) {
         native
         overlay={!!site.passage}
         mare={site.mare}
+        drive={site.drive}
         onVehicle={site.onVehicle}
         selectable={site.selectable}
       />
@@ -1517,8 +1521,9 @@ export function TitanLandscape({
   crossing,
   sound,
   view,
-  clock, shower,
+  clock, shower,drive,
 }: {
+  drive?:RotorDrive;
   shower?:Shower;
   crossing?:import('../rings/edge').RingVisit;
   sound?: ReturnType<typeof import('./titanSound').useTitanSound>;
@@ -1607,7 +1612,7 @@ export function TitanLandscape({
     if (sound) {
       eye.updateMatrix();
       sound.update(eye.position.x, eye.position.y, eye.position.z, eye.matrix.elements[0],
-        eye.matrix.elements[2], mare, uniforms.seconds.value, amount < .95,uniforms.rain.value);
+        eye.matrix.elements[2], mare, uniforms.seconds.value, amount < .95,uniforms.rain.value,drive?.motion);
     }
     eye.updateProjectionMatrix();
     uniforms.alpha.value = MathUtils.smoothstep(amount, 0, 0.24);
@@ -1628,7 +1633,7 @@ export function TitanLandscape({
       gl.autoClear = auto;
     }
   }, crossing ? 11 : 3);
-  return createPortal(<TitanMeshes {...resources} />, local);
+  return createPortal(<TitanMeshes {...resources} drive={drive} eye={eye} />, local);
 }
 
 const waveVertex =
