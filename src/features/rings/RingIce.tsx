@@ -1,3 +1,4 @@
+import {RingRainModel} from './RingRainModel';
 import { IceMoon } from './IceMoon';
 import { PanWake } from './PanWake';
 import { useMemo, useRef, useEffect } from 'react';
@@ -147,6 +148,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
     }),
     [view],
   );
+  if(view.rain)return <RingRainModel model={view.rain} tabletop={view.tabletop} tap={tap} bands={texture} rings={rings}/>;
   if (view.study) return <IceMoon study={view.study} tabletop={view.tabletop} bands={texture} tap={tap} />;
   if (view.pan)
     return (

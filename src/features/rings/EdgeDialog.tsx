@@ -1,3 +1,4 @@
+import { rainBrief, rainSource } from './rain';
 import { breakupBrief, breakupLabel, minutes, type Breakup } from './breakup';
 import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
@@ -152,7 +153,8 @@ export function EdgeDialog({
                 innerHeight * diagram.zoom * 0.075) &&
             !dragged.current
           ) {
-            if (study) study.compare();
+            if (view.rain) view.setPaths(!view.rain.visible);
+            else if (study) study.compare();
             else view.togglePull();
           }
         }}
@@ -197,11 +199,22 @@ export function EdgeDialog({
         {button('back', diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
         {voice && button('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
         {view.opening === 1 &&
-          button('info', study ? 'About the ice moon' : 'About the ring ice', () => setInfo(!info))}
+          button(
+            'info',
+            view.rain ? 'About ring rain' : study ? 'About the ice moon' : 'About the ring ice',
+            () => setInfo(!info),
+          )}
       </header>
       {info && (
         <aside>
-          {study ? (
+          {view.rain ? (
+            <>
+              {rainBrief}
+              <a href={rainSource} target="_blank" rel="noreferrer">
+                NASA · Ring rain ↗
+              </a>
+            </>
+          ) : study ? (
             <>
               {breakupBrief} We replay three hours of gravity and collisions between 603 ice blocks in twenty
               seconds. Switch between 83,000 and 215,000 km from Saturn’s center. The camera pulls back as the
@@ -241,7 +254,16 @@ export function EdgeDialog({
           </a>
         </aside>
       )}
-      {study ? (
+      {view.rain ? (
+        <footer>
+          {button('rain', view.rain.visible ? 'Hide the paths' : 'Show the paths', () =>
+            view.setPaths(!view.rain?.visible),
+          )}
+          {button(view.paused ? 'play' : 'pause', view.paused ? 'Resume ring rain' : 'Pause ring rain', () =>
+            view.command(view.paused ? 'resume' : 'pause', back),
+          )}
+        </footer>
+      ) : study ? (
         <footer className="ice-study">
           {study.status === 'failed' ? (
             button('replay', 'Retry ice moon', () => study.replay())
@@ -276,6 +298,7 @@ export function EdgeDialog({
                 })
               : button('land', 'Descend to ring plane', () => view.command('descend', back))}
             {!view.pan && button('stretch', breakupLabel, () => view.openStudy())}
+            {!view.pan && button('rain', 'Show ring rain', () => view.openRain())}
             {!view.pan && button('gravity', 'Show Pan’s wakes', () => view.setPan(true))}
           </footer>
         )

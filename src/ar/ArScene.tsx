@@ -1,3 +1,5 @@
+import {isRingStop,ringScene,visitRing,ringDemo,type RingStop} from '../journey/rings';
+import {showRain} from '../features/rings/rain';
 import {breakupLabel,showBreakup} from '../features/rings/breakup';
 import {scoutFlight} from '../features/dragonfly/scout';
 import {useEnvironmentSound} from '../features/pilot/environmentSound';
@@ -1319,11 +1321,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return clouds.brief();
   }
 
-  const openIce = (pan=false,study=false) => {
-    if (!session || (!virtual && (!pan && !study || spaceOn))) return;
+  const openIce = (pan=false,study=false,chapter?:RingStop) => {
+    if (!session || (!virtual && (!pan && !study && !chapter || spaceOn))) return;
     const view = new RingVisit(reducedMotion);
     view.pan=pan;
     if(study)view.openStudy();
+    if(chapter)visitRing(view,chapter);
     view.tabletop=!virtual;
     view.change = () => setExhibit(prev => prev && 'ice' in prev && prev.ice === view
       ? {...prev,departure:view.ready?undefined:prev.departure} : prev);
@@ -1336,6 +1339,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(departure)view.fromShore();
     setExhibit({session,ice:view,anchor:trackedHead(),yaw,departure});
     controls.show();
+    return view;
   };
 
   const returnToRoom = () => {
@@ -2413,6 +2417,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     demonstrate:(demo,prompt)=>{
       setChapter(undefined);
       controls.show();
+      if(ice){
+        const result=ringDemo(ice.ice,demo);
+        if(result)return result;
+      }
       if(demo==='loki'){
         const site=requestedSite(prompt);
         if(!site||!controlsRef.current)return;
@@ -2421,7 +2429,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
       return controlsRef.current?.sceneReading?.(prompt);
     },
-    here: ice && !ice.ice.diagram ? (ice.ice.ready ? 'ice' : undefined) : active ? undefined :
+    here: ice ? ringScene(ice.ice) : active ? undefined :
       surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance'
         : tidalView && focusId==='io' ? (ioFlex?'io-flex':'io-heat')
         : tidalView && focusId==='europa' ? 'europa-flex' : undefined),
@@ -2431,9 +2439,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPicker(undefined);
       controls.show();
       if(tideSource)setTides(false);
-      if(target==='ice'){
-        if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);return;}
-        if(flyTo(BODY_BY_ID.get('saturn')!))openIce();
+      if(isRingStop(target)){
+        if(ice && ice.ice.tabletop===!virtual){
+          visitRing(ice.ice,target);
+        }else if(flyTo(BODY_BY_ID.get('saturn')!))openIce(false,false,target);
       }else if(target==='kraken'){
         if(flyTo(BODY_BY_ID.get('titan')!))land('kraken');
       }else if(target==='tide-lineup')compareTides();
@@ -2472,7 +2481,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const view = ice.ice;
     add('back',view.diagram && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
     const study=view.study;
-    if(study){
+    if(view.rain){
+      add('rain',view.rain.visible?'Hide the paths':'Show the paths',()=>view.setPaths(!view.rain?.visible),view.rain.visible);
+    }else if(study){
       if(study.status==='failed')add('replay','Retry ice moon',()=>study.replay());
       if(study.status==='ready'){
         add('pair',study.traceLabel,()=>study.trace(),study.trails);
@@ -2485,6 +2496,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }else{
       add('gravity','Show Pan’s wakes',()=>view.setPan(true));
       add('stretch',breakupLabel,()=>view.openStudy());
+      add('rain','Show ring rain',()=>view.openRain());
       add('land','Descend to ring plane',()=>view.command('descend', back),view.target===0);
       add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
     }
@@ -2757,6 +2769,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
   if (!browsing && !departure && !portal && !journey.active && !active && (!focusId || focusId==='jupiter') && !surface && !visiting && (virtual || !spaceOn))
     add('lap','The Dance of the Moons journey',()=>journey.act('dance'));
+  if(!browsing && !journey.active && !active && focusId==='saturn' && !surface && !visiting && (virtual||!spaceOn))
+    add('journey','The Life and Death of Rings journey',()=>journey.act('rings'));
   if (!browsing && journey.available && !departure) {
     if (readingJourney) {
       buttons.length=0;
@@ -2941,6 +2955,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       sceneReading: question => {
         if (clouds) return windSound.answer(question);
         if (ice && !portal) return ice.ice.command(question,back);
+        if(chartOpen && focusId==='saturn' && showRain(question)){
+          const view=openIce(false,false,'ring-rain');
+          view?.setPaths(true);
+          return view?.brief()??'Return to the marked spot first.';
+        }
         if (chartOpen && focusId==='saturn' && (enterEdge(question)||showPan(question)||showBreakup(question))) {
           if (!virtual && (!showPan(question) && !showBreakup(question) || spaceOn)) {
             controls.show();
@@ -3238,7 +3257,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <RoomDragonfly drive={drive} sound={miniatureSound.enabled?miniatureSound.render:undefined} part={component} key={craftId} craft={craft} report={setCraftStatus}/>
         </group>}
         {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
-          <RingIce view={ice.ice} tap={()=>{pressedButton(true);if(ice.ice.study)ice.ice.study.compare();else ice.ice.togglePull()}}/>
+          <RingIce view={ice.ice} tap={()=>{pressedButton(true);if(ice.ice.rain)ice.ice.setPaths(!ice.ice.rain.visible);else if(ice.ice.study)ice.ice.study.compare();else ice.ice.togglePull()}}/>
         </group>}
         {asteroid && <group position={asteroid.anchor} rotation-y={asteroid.yaw} name="Bennu exhibit">
           <RoomBennu view={asteroid.rock} tap={()=>holdTap({id:'bennu'})}/>

@@ -38,9 +38,18 @@ export const stops = [
   },
 ] as const;
 export type Action =
-  'start' | 'next' | 'previous' | 'pause' | 'resume' | 'finish' | 'repeat' | 'dance' | 'demonstrate';
+  | 'start'
+  | 'next'
+  | 'previous'
+  | 'pause'
+  | 'resume'
+  | 'finish'
+  | 'repeat'
+  | 'dance'
+  | 'rings'
+  | 'demonstrate';
 export const invitation =
-  'Offer “start the Outer Worlds journey” for a visitor-paced trip from Titan through Saturn’s rings to Jupiter and Europa. For a hands-on investigation of tides offer “start the Dance of the Moons”.';
+  'Offer “start the Outer Worlds journey” for a visitor-paced trip from Titan through Saturn’s rings to Jupiter and Europa. For a hands-on investigation of tides offer “start the Dance of the Moons”. For Saturn’s rings offer “start the Life and Death of Rings”.';
 export function journeyRequest(text: string, active: boolean): Action | undefined {
   const q = text
     .toLowerCase()
@@ -60,6 +69,12 @@ export function journeyRequest(text: string, active: boolean): Action | undefine
     )
   )
     return 'dance';
+  if (
+    /^(?:start|begin|restart|show me|take me (?:on|through)) (?:the )?(?:life and death of (?:saturn['’]s )?rings(?: journey| tour)?|rings journey|saturn['’]s rings tour)$/.test(
+      q,
+    )
+  )
+    return 'rings';
   if (!active) return;
   if (/^(?:show me this (?:step|stop)|try (?:this|the) experiment|run (?:the |this )?demonstration)$/.test(q))
     return 'demonstrate';
@@ -72,7 +87,7 @@ export function journeyRequest(text: string, active: boolean): Action | undefine
   if (/^(?:repeat (?:this|the) (?:stop|chapter)|tell me about this stop)$/.test(q)) return 'repeat';
 }
 export function destination(index: number, action: Action, count: number = stops.length) {
-  if (action === 'start' || action === 'dance') return 0;
+  if (action === 'start' || action === 'dance' || action === 'rings') return 0;
   if (action === 'finish' || index < 0) return -1;
   if (action === 'previous') return Math.max(0, index - 1);
   if (action === 'next') return index + 1 === count ? -1 : index + 1;
