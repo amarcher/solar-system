@@ -690,6 +690,54 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.BREAKUP){
+        const study=async tabletop=>{
+          await say('Show me a moon breaking apart');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Ice moon fragments'));
+          await context('[Ice moon experiment]');
+          await p.waitForTimeout(600);
+          const read=()=>p.evaluate(()=>{
+            const m=scene.getObjectByName('Ice moon fragments');
+            const xs=m.geometry.attributes.center.array.filter((_,i)=>i%3===0);
+            return Math.max(...xs)-Math.min(...xs);
+          });
+          assert.ok(await read()<800);
+          await say('Follow two pieces');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Inner fragment'));
+          await say('Show me the end');
+          await context('Paused at 180');
+          await p.waitForTimeout(600);
+          const extended=await read();
+          assert.ok(extended>6500);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/disrupt-'+tabletop+'.jpg',quality:95});
+          await say('Move farther from Saturn');
+          await context('215,000');
+          await p.waitForTimeout(400);
+          assert.ok(await read()<800);
+          await press('Move closer to Saturn');
+          await p.waitForTimeout(500);
+          assert.equal(await read(),extended);
+          await press('Restart experiment');
+          await p.waitForTimeout(650);
+          assert.ok(await read()<800);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/intact-'+tabletop+'.jpg',quality:95});
+          await press(tabletop?'Back to Saturn':'Back to ring ice');
+          await p.waitForFunction(()=>!scene.getObjectByName('Ice moon fragments'));
+          console.log('Same three-hour comparison in stereo',tabletop,extended);
+        };
+        if(room){
+          await study(true);
+          await press('Go to space');
+          await context('Go to space active');
+        }
+        await press('Visit the ring ice');
+        await context('Each piece of ice');
+        await study(false);
+        await press('Back to Saturn');
+        assert.deepEqual(guideErrors,[]);
+        await browser.close();
+        process.exit(0);
+      }
       const checkPan=async inRoom=>{
         await p.waitForFunction(()=>!!scene.getObjectByName('Pan'));
         await context('The amber inner ice');
