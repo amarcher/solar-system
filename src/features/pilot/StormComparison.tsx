@@ -1,8 +1,11 @@
-import { useRef, useState } from 'react';
+import { windPainter } from './jovianWind';
+import { useEffect, useRef, useState } from 'react';
 import { jupiterCloudMap } from '../../data/textureManifest';
 import { blueMarble, earthSlide, stormScale } from './stormScale';
 
-export function StormComparison({ width, height, report, position, setPosition }: {
+export function StormComparison({ width, height, report, position, setPosition, moving, grid }: {
+  moving: boolean;
+  grid?: Uint8Array | null;
   position: number;
   setPosition: (x: number) => void;
   width: number;
@@ -69,6 +72,7 @@ export function StormComparison({ width, height, report, position, setPosition }
     >
       <img {...images} alt="Great Red Spot, June 2019" src={jupiterCloudMap.variants[0].path}
         style={{ width: mapWidth, height: mapHeight, left, top }} />
+      {grid && <WindCanvas grid={grid} moving={moving} width={width} height={height} />}
       <span className="jupiter-photo__earth" style={{
         width: diameter, height: diameter, left: stormX - diameter / 2,
         transform: `translate(${(drag ?? position) * travel}px, -50%)`,
@@ -79,4 +83,27 @@ export function StormComparison({ width, height, report, position, setPosition }
       </span>
     </div>
   );
+}
+
+function WindCanvas({grid, moving, width, height}: {
+  grid: Uint8Array; moving: boolean; width: number; height: number;
+}) {
+  const node = useRef<HTMLCanvasElement>(null);
+  const elapsed = useRef(0);
+  const ratio = Math.min(devicePixelRatio, 1600 / Math.max(width, height));
+  useEffect(() => {
+    const draw = windPainter(grid, node.current!);
+    let last = performance.now();
+    let frame = 0;
+    function update(now: number) {
+      elapsed.current += Math.min(0.1, (now-last)/1000);
+      last = now;
+      draw(elapsed.current);
+      if (moving) frame = requestAnimationFrame(update);
+    }
+    update(last);
+    return () => cancelAnimationFrame(frame);
+  }, [grid, moving, width, height, ratio]);
+  return <canvas ref={node} width={Math.round(width*ratio)} height={Math.round(height*ratio)}
+    aria-hidden="true" style={{position:'absolute', width:'100%', height:'100%', pointerEvents:'none'}} />;
 }

@@ -578,16 +578,20 @@ function Flight({ host, saved }: FlightProps) {
   const readingSite = showingHeat ? selected?.hotSpot : undefined;
   const spacecraft = ioPhoto(readingSite?.code);
   const opal = useJupiterPhoto(place.level !== 'system' && place.planet === 'jupiter', false, close, spacecraft,
-    host.start === 'europa' && new URLSearchParams(location.search).get('compare') === 'red-spot');
+    host.start === 'europa' && new URLSearchParams(location.search).get('compare') === 'red-spot',
+    host.start === 'europa' && new URLSearchParams(location.search).get('wind') === '1');
   const photo = opal.dialog;
   const comparingStorm = photo?.view === 'earth';
+  const windLayer = comparingStorm && photo.winds !== 'off';
   useEffect(() => {
     const url = new URL(location.href);
     if (url.searchParams.get('scene') === 'europa' && comparingStorm) url.searchParams.set('compare', 'red-spot');
     else if (url.searchParams.get('compare') === 'red-spot') url.searchParams.delete('compare');
     else return;
+    if (windLayer) url.searchParams.set('wind', '1');
+    else url.searchParams.delete('wind');
     if (url.href !== location.href) history.replaceState(history.state, '', url);
-  }, [comparingStorm]);
+  }, [comparingStorm, windLayer]);
   const landingTarget: Destination = readingSite
     ? { ...current, hotSpot: readingSite, site: ioNormal(readingSite).toArray() }
     : selected?.id === current.id && !selected.hotSpot ? selected : current;

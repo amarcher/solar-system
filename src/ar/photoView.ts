@@ -1,3 +1,4 @@
+import { windRequest, type Winds } from '../features/pilot/jovianWind';
 import { goldBrief, goldCommand, goldCredit, goldInfrared, goldReport, goldVisible } from '../voice/escapade';
 import type { Flyby } from '../features/clipper/model';
 import { melasPlate, reliefBrief, reliefView } from './melasModel';
@@ -59,7 +60,7 @@ export const opal = {
 export const earthStorm = {
   ...opal,
   label: 'Earth for scale',
-  credit: 'Approximate scale · Apollo 17, 1972 / NASA · Hubble OPAL, June 2019 · ' + opal.credit,
+  credit: 'Wind paths when enabled · Wong et al. 2021, HST WFC3, June 2019 · Approximate scale · Apollo 17, 1972 / NASA · Hubble OPAL, June 2019 · ' + opal.credit,
 } as const;
 
 function spotCrop() {
@@ -93,13 +94,13 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const goldSplit = id === 'escapade-ir' ? 1 : id === 'escapade-visible' ? 0 : id === 'escapade' ? .5 : undefined;
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = id === 'earth-storm' || id === 'earth-over' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
+  const image = id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
+  return { winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
     playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
@@ -241,6 +242,8 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
   // The comparison loads a different image pair. Leave switching to
   // showPhoto so that load status and texture lifetime follow both sources.
   if (view.earth) {
+    const winds = windRequest(message,true);
+    if (winds) return { ...view, credits:false, winds };
     const request = jupiterPhotoRequest(message, true);
     if (request === 'earth' || request === 'overlap')
       return { ...view, credits:false, earth:{ direct: false, value: request === 'earth' ? 1 : 0 } };

@@ -1,4 +1,5 @@
 export const icons = {
+  wind: 'M2 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3',
   soundOff: 'M3 9h4l6-5v16l-6-5H3ZM17 10l5 5m0-5-5 5',
   soundLow: 'M3 9h4l6-5v16l-6-5H3ZM17 9q3 3 0 6',
   soundHigh: 'M3 9h4l6-5v16l-6-5H3ZM17 9q3 3 0 6M20 6q6 6 0 12',

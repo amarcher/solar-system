@@ -1,3 +1,4 @@
+import { windSource, type Winds } from './jovianWind';
 import { StormComparison } from './StormComparison';
 import { blueMarble } from './stormScale';
 import type { IoPhoto } from './ioPhotos';
@@ -22,7 +23,7 @@ export function JupiterPhoto({
   talking,
   plate,
   position,
-  setPosition,
+  setPosition, winds, setWind, grid, reduced,
 }: {
   view: JupiterPhotoView;
   choose: (view: JupiterPhotoView) => void;
@@ -32,6 +33,10 @@ export function JupiterPhoto({
   talking: boolean;
   plate?: IoPhoto;
   position: number;
+  winds: Winds;
+  setWind: (state: Winds) => void;
+  grid?: Uint8Array | null;
+  reduced: boolean;
   setPosition: (x: number) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -122,7 +127,7 @@ export function JupiterPhoto({
         }
       }}
     >
-      {comparing ? <StormComparison position={position} setPosition={setPosition} width={size.w} height={size.h} report={report} /> :
+      {comparing ? <StormComparison grid={grid} moving={winds === 'flow'} position={position} setPosition={setPosition} width={size.w} height={size.h} report={report} /> :
       <div
         className="jupiter-photo__stage"
         onWheel={(e) => move(e.nativeEvent, e.nativeEvent, Math.exp(-0.002 * e.deltaY))}
@@ -163,7 +168,11 @@ export function JupiterPhoto({
       </div>}
       <header>
         {control('Return to scene', 'back', close)}
-        <strong>{comparing ? 'Earth for scale' : plate?.label ?? 'Hubble · 2019'}</strong>
+        <strong>{comparing && winds !== 'off' ? (grid === null ? 'Wind unavailable' : 'Wind model') : comparing ? 'Earth for scale' : plate?.label ?? 'Hubble · 2019'}</strong>
+        {comparing && control(winds === 'off' ? 'Show winds' : 'Hide winds', 'wind',
+          () => setWind(winds === 'off' ? 'flow' : 'off'))}
+        {comparing && grid && !reduced && control(winds === 'flow' ? 'Pause winds' : 'Resume winds',
+          winds === 'flow' ? 'pause' : 'play', () => setWind(winds === 'flow' ? 'still' : 'flow'))}
         {!failed && !plate && control(comparing ? 'Hide Earth' : 'Compare with Earth', 'lineup',
           () => choose(comparing ? 'spot' : 'earth'))}
         {!failed &&
@@ -172,6 +181,7 @@ export function JupiterPhoto({
             : control(plate ? 'Full image' : 'Whole map', 'up', () => choose('full')))}
         {voice && control(talking ? 'End conversation' : 'Talk to Stella', 'voice', voice)}
       </header>
+      {comparing && grid && <a className="jupiter-photo__winds" href={windSource} target="_blank" rel="noreferrer">Winds · 2019 ↗</a>}
       {comparing && <a className="jupiter-photo__apollo" href={blueMarble.source} target="_blank" rel="noreferrer">Apollo 17 · 1972 ↗</a>}
       <a
         href={plate?.source ?? jupiterCloudMap.provenance.sourceUrl}

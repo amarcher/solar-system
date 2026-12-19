@@ -1,3 +1,5 @@
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useWindGrid, windBrief, windRequest, type Winds } from './jovianWind';
 import { ioPhotoRequest, ioPhotoBrief, type IoPhoto } from './ioPhotos';
 import { useState } from 'react';
 import { jupiterPhotoRequest, photoBrief, type JupiterPhotoView } from './opal';
@@ -8,9 +10,14 @@ export function useJupiterPhoto(
   dismissControls: () => void,
   selected?: IoPhoto,
   startWithEarth = false,
+  startWind = false,
 ) {
   const [plate, setPlate] = useState<IoPhoto>();
   const [view, choose] = useState<JupiterPhotoView | undefined>(startWithEarth ? 'earth' : undefined);
+  const reduced = useReducedMotion();
+  const [wind, setWind] = useState<Winds>(startWind ? 'flow' : 'off');
+  const winds = reduced && wind === 'flow' ? 'still' : wind;
+  const grid = useWindGrid(view === 'earth' && winds !== 'off');
   const [position, setPosition] = useState(1);
   const [status, report] = useState<'loading' | 'ready' | 'failed'>('loading');
   if (!enabled && view) choose(undefined);
@@ -22,11 +29,13 @@ export function useJupiterPhoto(
     if (!enabled) return;
     if (!view || image !== plate || (next === 'earth') !== (view === 'earth')) report('loading');
     setPlate(image);
+    if (next !== 'earth' || view !== 'earth') setWind('off');
     if (next === 'earth') setPosition(1);
     if (!image) dismissControls();
     choose(next);
   }
   function select(next: JupiterPhotoView) {
+    if (next !== 'earth' || view !== 'earth') setWind('off');
     if (next === 'earth') setPosition(1);
     if ((view === 'earth') !== (next === 'earth')) report('loading');
     choose(next);
@@ -35,13 +44,21 @@ export function useJupiterPhoto(
     enabled && view
       ? plate
         ? ioPhotoBrief(plate, status, view !== 'full')
-        : photoBrief(view, status, clockContinues)
+        : photoBrief(view, status, clockContinues) +
+          (view === 'earth' && status === 'ready' ? windBrief(winds, grid, reduced) : '')
       : undefined;
   function answer(message: string) {
     if (!enabled) return;
     if (!view && selected && ioPhotoRequest(message, selected)) {
       show('full', selected);
       return ioPhotoBrief(selected, 'loading', false);
+    }
+    const flow = !plate && windRequest(message, view === 'earth');
+    if (flow) {
+      if (view !== 'earth') show('earth');
+      setWind(flow);
+      return view === 'earth' && status === 'ready' ? windBrief(flow, grid, reduced)
+        : photoBrief('earth', 'loading');
     }
     const next = jupiterPhotoRequest(message, !!view);
     if (view && plate) {
@@ -78,6 +95,6 @@ export function useJupiterPhoto(
     answer,
     show,
     close,
-    dialog: enabled && view ? { plate, view, choose: select, report, close, position, setPosition } : undefined,
+    dialog: enabled && view ? { plate, view, choose: select, report, close, position, setPosition, winds, setWind, grid, reduced } : undefined,
   };
 }

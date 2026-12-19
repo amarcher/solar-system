@@ -112,7 +112,7 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
-    if(process.env.XR_WINDOW) p.on('console',m=>{
+    if(process.env.XR_WINDOW || process.env.OPAL) p.on('console',m=>{
       if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
     });
     const room=!!process.env.ROOM_GUIDE;
@@ -1526,6 +1526,25 @@ try {
         return {distance:(earth.position.x-stormX)/diameter, stormY,
           pixels:diameter/width*repeat.x*3600, eyes:eye.cameras.length};
       });
+      if (room) await select('Show winds');
+      else await say('Show the winds');
+      await context('Wind trails moving');
+      const clock = () => p.evaluate(()=>scene.getObjectByName('Hubble wind paths').material.uniforms.elapsed.value);
+      await p.waitForTimeout(600);
+      assert.ok(await clock()>0);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/winds-'+mode+'.jpg',quality:97});
+      await say('Pause winds');
+      await context('Wind trails held');
+      await p.waitForTimeout(250);
+      const frozen = await clock();
+      await p.waitForTimeout(250);
+      assert.equal(await clock(),frozen);
+      await say('Resume winds');
+      await context('Wind trails moving');
+      await p.waitForTimeout(300);
+      assert.ok(await clock()>frozen);
+      await say('Hide winds');
+      await p.waitForFunction(()=>!scene.getObjectByName('Hubble wind paths'));
       const side=await measure();
       console.log('Earth and storm',side);
       assert.ok(Math.abs(side.distance-1.36)<.001 && Math.abs(side.stormY)<.001);
