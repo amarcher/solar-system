@@ -52,6 +52,29 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if(process.env.IO_SECTION){
+    await p.goto('/',{waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Show me inside Io');
+      await wait('[Inside Io]');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io mantle')));
+      await say('Why does Io heat up?');
+      await wait('Internal friction');
+      await say('Compare circular orbits');
+      await wait('Circular comparison');
+      await say('Close the cutaway');
+      await p.waitForFunction(()=>!scenes.some(s=>s.getObjectByName('Io mantle')));
+      await say('Open Io’s interior');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io mantle')));
+      assert.deepEqual(errors,[]);
+      console.log('Inside Io, cause, comparison and return passed');
+    } finally {console.log(await p.evaluate(()=>updates.slice(-3).map(u=>u.slice(0,150))))}
+    await browser.close();process.exit(0);
+  }
   if (process.env.RING_SHADOW) {
     await p.goto('/planets/saturn?rings=1', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Skip approach'}).click();

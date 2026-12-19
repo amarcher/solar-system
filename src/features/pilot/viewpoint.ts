@@ -34,6 +34,7 @@ type View = {
   lapElapsed?: number;
   pace?: MoonRate;
   follow?: 'europa' | 'ganymede';
+  insideIo?: boolean;
   reference?: boolean;
   circular?: boolean;
   portraitHeat?: boolean;
@@ -109,6 +110,7 @@ export function viewLink(origin: string, place: Place, view: View) {
     }
     if (view.pullPair && !place.moon && !place.feature) url.searchParams.set('pull',view.pullPair);
     if (place.feature === 'tide-lineup' && view.portraitHeat) url.searchParams.set('jiram', 'map');
+    if (place.moon==='io' && view.reference && view.insideIo && !view.heat)url.searchParams.set('section','io');
     if (place.moon === 'io' && view.heat && view.site) url.searchParams.set('jiram', view.site.code);
     url.searchParams.set(
       'scene',

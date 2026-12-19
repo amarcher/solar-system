@@ -179,6 +179,14 @@ Run `node scripts/check-rings-journey.mjs <origin>` on desktop and touch emulati
 - In mixed reality the first five stops work on the room model. Select Go to space before advancing to the ice. Visitors control pace and can leave at any stop.
 - Desktop and touch checks live in `scripts/check-dance.mjs` and `scripts/check-journey.mjs`. Run the XR_JOURNEY headset check with DANCE=1 for simulated VR and room entry. Verify unaided discovery, spoken interruptions and comfortable hand use with a wearer before considering this release-tested on Quest.
 
+### Inside Io
+
+[Open Io’s cutaway](https://spaceexplorer.tech/?scene=io-flex&section=io) or ask Stella “Show me inside Io”. From the tidal view, reveal More and choose Inside Io. Drag a moon along the inset orbit or use a controller or pinch to move the clock. Compare circular orbits and restore eccentric orbits. The gold seams respond to how quickly the shape changes. The circular case keeps the bulge and orbital rhythm. Switching to Juno observations closes the section.
+
+[Juno’s gravity results](https://science.nasa.gov/photojournal/ios-interior-artists-concept/) inform the mostly solid mantle with partial melt. The section faces the viewer. Dimensions, colors and melt patterns are illustrative. The brightness cue uses the squared rate of change of the staged inverse-cube forcing, with limits for display. It does not compute temperatures, predict eruptions or model dissipation. The positions are prescribed and the animation isolates the eccentricity tide.
+
+Check `node scripts/check-io-section.mjs` on the production preview and `IO_SECTION=1 node scripts/check-guide.mjs` with scripted speech. Run `IO_SECTION=1 XR_JOURNEY=1 XR_SPACE=1 ROOM_GUIDE=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` for room and space simulation. A wearer should assess stereo depth, brightness and reach.
+
 ## Outer Worlds
 
 [Start at Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds) or open Explore scenes and select Outer Worlds. Copying the gallery link always shares the start. In the headset, select Go to space first. At the system overview, select the route icon. In either app say “start the Outer Worlds journey” to Stella. Each stop waits for a choice.

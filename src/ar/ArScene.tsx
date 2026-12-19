@@ -93,6 +93,7 @@ import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
 import { transitRadius } from '../features/pilot/ioTransit';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
+import {ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
 import {resonant} from '../features/pilot/resonance';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -973,7 +974,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const contacts = useMemo(() => ioContact(), []);
   // Two layers of the same tracked model. Switching never restarts the
   // orbital clock, refits the globe, or rotates the visitor's view.
+  const [cutIo, setCutIo] = useState(false);
   const [ioFlex, setIoFlex] = useState(false);
+  const insideIo=cutIo && tidalView && focusId==='io' && ioFlex;
   const inspecting = !ioFlex && rhythm && focusId === 'io' && !surface;
   const [reading,setReading] = useState<{site:IoSite; visible:boolean; turn?:ReturnType<typeof ioTurn>; arriving?:boolean; instant?:boolean}>();
   const skyOffset = useMemo(()=>new Quaternion(),[]);
@@ -1130,6 +1133,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setExhibit(undefined);
     setReading(undefined);
     setIoFlex(false);
+    setCutIo(false);
     setInfrared(false);
     setDisplayedIR(false);
     setLanding(undefined);setLunar(undefined);
@@ -1706,6 +1710,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         setTides(lesson.tides);
         setField(lesson.tideSource);
         setIoFlex(lesson.flex);
+        setCutIo(lesson.insideIo);
         if (lesson.site) {
           setReading({site: lesson.site, visible: true, turn: ioTurn(lesson.site.index), arriving: true, instant: true});
         }
@@ -2581,6 +2586,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setPass(undefined);
     if (target === 'io') {
       setIoFlex(request === 'io-flex');
+      setCutIo(false);
       if (request === 'io-flex') setReading(undefined);
     }
     if (pair) {
@@ -3136,6 +3142,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (tidalView && focusId === 'io')
         add(ioFlex ? 'heat' : 'stretch', ioFlex ? 'Juno infrared hot spots' : 'Watch Io flex',
           () => resonance(ioFlex ? 'io' : 'io-flex'));
+      if(tidalView && focusId==='io')add('interior',insideIo?'Close cutaway':'Inside Io',()=>{
+        if(insideIo)setCutIo(false);
+        else if(resonance('io-flex'))setCutIo(true);
+      },insideIo);
       if (tidalView) add('tidal', tides ? 'Hide tidal arrows' : 'Show tidal arrows', () => {setField(undefined);setTides(!tides);}, tides);
       if (tideSource) {
         add('strongPull', 'Show strongest tide', () => seekTide(clock,tideSource,'strongest',visibleOrbits === 'circular',reducedMotion));
@@ -3337,9 +3347,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (action === 'show') controls.expand();
         else controls.hide();
       },
-      observation, ioFlex,
+      observation, ioFlex,insideIo,
       markSite: site => {
         setIoFlex(false);
+        setCutIo(false);
         setReading({site,visible:true,turn:ioTurn(site.index),arriving:true});
       },
       virtual,
@@ -3378,6 +3389,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
+        const slice=ioInteriorRequest(question);
+        if(slice==='open' && !active && !visiting && !surface && resonance('io-flex')){
+          setCutIo(true);
+          return ioInteriorBrief;
+        }
+        if(slice==='close' && insideIo){setCutIo(false);return 'Io’s cutaway is closed.';}
+        if(slice==='explain' && insideIo)return ioInteriorBrief;
         if(!active&&!browsing&&observed&&skyReturn(question))return openSky(observed,false,false,/launch moment/i.test(question));
         if(!active&&!surface&&!visiting&&!browsing&&!virtual&&ceilingRequest(question))return openSky(undefined,false,true);
         if(!active&&!surface&&!visiting&&!browsing&&nightRequest(question))return openSky(undefined,/greenwich/i.test(question));
@@ -3620,7 +3638,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [ascent,reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [ascent,reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,tidalView,tides,tideSource,ioFlex,insideIo,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -3868,6 +3886,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             alignmentClock={rhythm && planet.id==='jupiter'?clock:undefined}
             circularOrbits={visibleOrbits==='circular'}
             ioMap={planet.id==='jupiter' ? ioMap : undefined}
+            insideIo={insideIo}
             ioFlex={ioFlex}
             ioSpot={marked?.index}
             headsetSpectrum={planet.id === 'saturn' && moonsOf === 'saturn'

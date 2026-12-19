@@ -8,6 +8,8 @@ import { OrbitCount } from '../../features/pilot/OrbitCount';
 import { OrbitGuidePath, OrbitSweep } from '../../features/pilot/OrbitSweep';
 import { TidalArrows, TideSourceRing } from '../../features/pilot/TidalArrows';
 import { TideReference } from '../../features/pilot/TideReference';
+import { IoSection } from '../../features/pilot/IoSection';
+import { ioSlice } from '../../features/pilot/ioInterior';
 import { IoHeat } from '../../features/pilot/IoHotSpots';
 import type { Guides } from '../../features/pilot/resonanceGuides';
 import {resonant,laplace,teachingOrbit,stretch,displayEccentricity} from '../../features/pilot/resonance';
@@ -147,6 +149,7 @@ interface MoonOrbitProps {
   hotSpot?: number;
   ioMap?: React.RefObject<import('three').Points | null>;
   ioHeat?: boolean;
+  insideIo?: boolean;
   cycle?: React.RefObject<number> & Partial<Pick<import('../../features/pilot/alignment').ResonanceClock,'drawMoon'>>;
   circular?: boolean;
   surfaceCycle?: boolean;
@@ -167,7 +170,7 @@ interface MoonOrbitProps {
 const upAxis = new Vector3(0,1,0);
 const ignoreRaycast = () => null;
 
-export function MoonOrbit({ countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
+export function MoonOrbit({ insideIo, countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
   const tideInk = useRef<ShaderMaterial>(null);
   const groupRef = useRef<Group>(null);
   const moonMeshRef = useRef<Mesh>(null);
@@ -217,6 +220,7 @@ export function MoonOrbit({ countClock, pointed, tideSource, tidalArrows, surfac
 
   const radius = exploreMoonOrbitRadius(moon, spacing);
   const participant=cycle && resonant(moon.id) ? moon.id : undefined;
+  const slice = useMemo(() => insideIo && participant==='io' ? ioSlice() : undefined, [insideIo,participant]);
   const stereoMap = !!headsetSpectrum;
   const surface = useMemo(() => {
     const base = lighting?.satellite;
@@ -236,9 +240,10 @@ export function MoonOrbit({ countClock, pointed, tideSource, tidalArrows, surfac
     };
     if (!participant) return base;
     return {
-      customProgramCacheKey: () => (base?.customProgramCacheKey() ?? 'room') + '-resonance',
+      customProgramCacheKey: () => (base?.customProgramCacheKey() ?? 'room') + (slice ? '-io-interior' : '-resonance'),
       onBeforeCompile(shader: Parameters<MeshStandardMaterial['onBeforeCompile']>[0]) {
         base?.onBeforeCompile(shader);
+        slice?.cut(shader);
         // Fade the illustrated night-side fill toward the limb. The
         // underlying sunlight, eclipses and Juno readings stay independent.
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -249,7 +254,7 @@ export function MoonOrbit({ countClock, pointed, tideSource, tidalArrows, surfac
         );
       },
     };
-  }, [lighting, participant, stereoMap]);
+  }, [lighting, participant, stereoMap,slice]);
   const globe = useMemo(() => moon.id === 'ganymede' ? ganymedeBalance(surface) : surface, [moon.id, surface]);
   const shape = useMemo(() => {
     const orbit=moonOrbitShape(moon);
@@ -333,6 +338,7 @@ export function MoonOrbit({ countClock, pointed, tideSource, tidalArrows, surfac
           moonOrbitPoint(orbit, radius, Math.PI - orbit.periapsis, points.europa[participant === 'europa' ? 0 : 1]).applyQuaternion(shape.frame);
       }
       const deformation = stretch(participant, angleRef.current, orbit.eccentricity);
+      slice?.update(angleRef.current, orbit.eccentricity);
       if (tideInk.current) tideInk.current.uniforms.strength.value = deformation.strength;
       if (surfaceCycle) moonMeshRef.current?.scale.setScalar(1);
       else moonMeshRef.current?.scale.set(deformation.x, deformation.side, deformation.side);
@@ -405,13 +411,14 @@ export function MoonOrbit({ countClock, pointed, tideSource, tidalArrows, surfac
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
           onPointerOut={() => { leave(); document.body.style.cursor = ''; }}
         >
+          {slice && <IoSection radius={visualRadius} slice={slice}/>}
           {participant && tidalArrows && <TidalArrows field={tideSource} radius={visualRadius} ink={tideInk} />}
           {participant === 'io' && ioHeat && <IoHeat mapRef={ioMap} selected={hotSpot} radius={visualRadius}/>}
           {landing && lighting && (moon.id==='moon'||galilean(moon.id)) && <MoonTerrain id={moon.id} lighting={lighting} radius={visualRadius}/>}
           {landing && !lighting && moon.id==='europa' && <IceField radius={visualRadius}/>}
           {!irregularGeo && <sphereGeometry args={[visualRadius, parentRadius || selected ? 128 : 24, parentRadius || selected ? 96 : 24, lighting && moon.id==='moon' ? Math.PI : 0]} />}
           <meshStandardMaterial
-            key={(lighting ? 'pilot' : 'standard') + (participant ? '-resonance' : '')}
+            key={(lighting ? 'pilot' : 'standard') + (slice ? '-inside' : participant ? '-resonance' : '')}
             {...globe}
             // Display fill preserves the texture on eclipsed participants
             // in the staged resonance illustration, including tabletop XR.

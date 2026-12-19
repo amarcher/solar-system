@@ -27,6 +27,7 @@ import { StormGuide } from './features/pilot/stormGuide';
 import {DragonflyMap} from './features/dragonfly/DragonflyMap';
 import {backToTitanMap, mapPlate} from './features/dragonfly/mission';
 import {useDragonfly} from './features/dragonfly/useDragonfly';
+import {ioInteriorRequest} from './features/pilot/ioInterior';
 import { requestedSite, type IoSite } from './features/pilot/ioHeat';
 import { isNamedStop, openingStop, stopScene, type NamedStop } from './features/pilot/alignment';
 import { runFlightAction } from './features/pilot/flightAction';
@@ -565,6 +566,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.delete('follow');
       url.searchParams.delete('fromPair');
       url.searchParams.delete('outline');
+      url.searchParams.delete('section');
       url.searchParams.delete('part');
       url.searchParams.delete('phases');
       url.searchParams.delete('pull');
@@ -592,7 +594,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     return ()=>window.removeEventListener('popstate',restore);
   },[expedition]);
   const canExplore=canOpenLab && mode!=='sky' && !visiting;
-  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain', stop?: NamedStop, site?: IoSite, pair?: PullPair, tide?: ReturnType<typeof sourceRequest>) => {
+  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain' | 'inside-io', stop?: NamedStop, site?: IoSite, pair?: PullPair, tide?: ReturnType<typeof sourceRequest>) => {
     if (!canExplore) return;
     const url=new URL(location.href);
     url.searchParams.delete('viewpoint');
@@ -611,10 +613,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     url.searchParams.delete('melas');
     if (next === 'terrain') url.searchParams.set('terrain','1');
     else url.searchParams.delete('terrain');
-    const scene = next === 'clouds' || next === 'terrain' ? 'orbit' : next;
+    const scene = next === 'clouds' || next === 'terrain' ? 'orbit' : next === 'inside-io' ? 'io-flex' : next;
     const fromLandingMap = next === 'titan' && history.state?.dragonflyStory && url.searchParams.get('observation') === 'dragonfly';
     if (fromLandingMap) url.searchParams.delete('observation');
     url.searchParams.set('scene',scene);
+    if (next === 'inside-io') url.searchParams.set('section', 'io');
+    else url.searchParams.delete('section');
     if (next === 'io-heat' && site) url.searchParams.set('jiram', site.code);
     else url.searchParams.delete('jiram');
     url.searchParams.delete('tideSource');
@@ -974,6 +978,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       goToPlanet('jupiter');
       openInterior(message);
       return 'Opening Jupiter’s interior. Wait for the cutaway.';
+    }
+    if (canExplore && !expedition && !opal.brief && ioInteriorRequest(message)==='open') {
+      sceneChoices.current?.close();
+      openFlight('inside-io');
+      return 'Opening the illustrated interior of Io. Wait for the cutaway.';
     }
     const tide = canExplore && !expedition && !opal.brief && sourceRequest(message, currentMoon?.id);
     if (tide) {

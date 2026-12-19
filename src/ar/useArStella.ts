@@ -5,6 +5,7 @@ import { rainBrief } from '../features/pilot/titanRain';
 import { cloudAction, type CloudFlight, type CloudAction } from './cloudFlight';
 import { windRequest, windBrief } from '../features/pilot/jovianWind';
 import { windowCommand, windowNames, windowBrief, type WindowWorld } from './worldWindows';
+import {ioInteriorBrief,ioInteriorHint} from '../features/pilot/ioInterior';
 import {edgeHint,type RingVisit} from '../features/rings/edge';
 import { portraitHint } from '../features/pilot/portraitGuide';
 import { asksPerseverance } from '../features/curiosity/singing';
@@ -120,6 +121,7 @@ export interface ArControls {
   portraitHeat?:boolean;
   gravity?:string;
   compareTides:()=>boolean;
+  insideIo?:boolean;
   ioFlex?:boolean;
   resonance:(target?:'io-flex'|'io'|'europa'|'ganymede'|'jupiter', pair?: PullPair)=>boolean;
   orbits: OrbitMode;
@@ -204,6 +206,7 @@ function describeView(id: string | null, view: ArControls | null) {
   if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “fly Dragonfly” to watch a scouting flight. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component) + (view.rotorsOn?' Rotor demo enabled. Offer “stop the rotors”.':' Offer “spin the rotors”.');
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
     view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
+      (view?.insideIo?' '+ioInteriorBrief: id==='io' && !view?.surface?' '+ioInteriorHint:'')+
       (view?.surface==='kraken'?rainBrief(view.raining):'') +
       (view?.fromMap ? ' Say “back to the map” to restore the image and its zoom.' : '');
   if (view?.duneMarker) return scene + ' Dune marked. Select the landing icon or say “land there” to step to it. Say “cancel marker” to stay.';
