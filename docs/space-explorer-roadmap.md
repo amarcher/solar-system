@@ -44,6 +44,13 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## Share a moment
+
+In Voyager 2 at Neptune or A year on Uranus, reveal the controls and use the chain icon to copy a link. The original keeps playing. The recipient starts paused on the same target at the same instant, with the model angles and zoom restored. The lens adapts to the recipient’s screen, and Quest places the scene in their own room. Follow mode settles at its destination if copied during a transition.
+
+- The URL carries only the scene, clock and framing choices. It excludes location, room pose, voice state and tracking tags. Copying requires a deliberate gesture. If clipboard access fails, the field selects the link for manual copying.
+- Run `BASE_URL=http://localhost:4326 SHOTS=1 node scripts/check-study-links.mjs` to compare rendered transforms across fresh page loads, including a mobile fallback, a switch to Saturn and a dragged Voyager overview. Also verify opening both links through the installed Quest entry, resuming, and returning to the room.
+
 ## Voyager 2 at Neptune
 
 Open [the encounter](https://spaceexplorer.tech/planets/neptune?encounter=1) or ask Stella to “show me Voyager 2 at Neptune”. The 54-second replay follows Neptune and then Triton on 25 August 1989. Tap the disk for the path. Pick a world to track it, or select the probe to resume automatic framing. Scrub or step to a close approach to pause. Stella can answer “how far”, “why does Triton orbit backwards” and questions about the plumes.

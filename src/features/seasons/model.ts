@@ -140,7 +140,7 @@ export class Seasons {
     this.world = world;
     this.data = cache.get(world)!;
     const t = this.data.times;
-    this.fraction = (t[q] - t[0] + (t[q + 1] - t[q]) * part) / (t[4] - t[0]);
+    if (initial) this.fraction = (t[q] - t[0] + (t[q + 1] - t[q]) * part) / (t[4] - t[0]);
     this.changed();
   }
   seek(value: number) {

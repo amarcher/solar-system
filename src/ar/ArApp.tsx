@@ -223,7 +223,7 @@ export default function ArApp() {
     const timer = setInterval(() => {
       if (!linked.current || !controls.current) return;
       const study=linkedStudy(linkedPath);
-      if (!(study ? controls.current.openStudy(study) : controls.current.flyTo(linked.current))) return;
+      if (!(study ? controls.current.openStudy(study,linkedPath?.split('?')[1]) : controls.current.flyTo(linked.current))) return;
       note(`flying to the linked page: ${linked.current}`);
       linked.current = null;
       clearInterval(timer);

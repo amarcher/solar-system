@@ -1,4 +1,5 @@
 import {Descent,route as venusRoute,requestDescent} from './features/venus/descent';
+import {restoreStudy} from './features/interior/studyLink';
 import {Passage,passageRequest} from './features/neptune/passage';
 import {Seasons,seasonRequest} from './features/seasons/model';
 import {Dawn,route as mercuryRoute,requestDawn} from './features/mercury/dawn';
@@ -769,7 +770,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(model);
     return model;
   };
-  const openEncounter=()=>{
+  const openEncounter=(query?:string)=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
     setFlight(null);setExpedition(null);closeIce();
@@ -777,10 +778,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       history.pushState({fromExplorer:true},'','/planets/neptune');
       goToPlanet('neptune');
     }
-    setSection(new Passage(reducedMotion));
+    const model=new Passage(reducedMotion);
+    if(query)restoreStudy(model,query);
+    setSection(model);
     return 'Opening Voyager 2 at Neptune. Wait for the planet to appear.';
   };
-  const openSeasons=()=>{
+  const openSeasons=(query?:string)=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
     setFlight(null);setExpedition(null);closeIce();
@@ -788,7 +791,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       history.pushState({fromExplorer:true},'','/planets/uranus');
       goToPlanet('uranus');
     }
-    setSection(new Seasons(reducedMotion));
+    const model=new Seasons(reducedMotion);
+    if(query)restoreStudy(model,query);
+    setSection(model);
     return 'Opening a year on Uranus. Wait for the planet to appear.';
   };
   const openDescent=()=>{
@@ -856,8 +861,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const linkedPlumes=useRef(location.pathname===plumeRoute && new URLSearchParams(location.search).get('plumes')==='1');
   const linkedInterior=useRef(location.pathname==='/planets/jupiter' && new URLSearchParams(location.search).get('inside')==='1');
   useEffect(()=>{
-    if(atNeptune&&linkedEncounter.current){linkedEncounter.current=false;openEncounter()}
-    if(atUranus&&linkedYear.current){linkedYear.current=false;openSeasons()}
+    if(atNeptune&&linkedEncounter.current){linkedEncounter.current=false;openEncounter(location.search)}
+    if(atUranus&&linkedYear.current){linkedYear.current=false;openSeasons(location.search)}
     if(atVenus&&linkedDescent.current){linkedDescent.current=false;openDescent()}
     if(atMercury&&linkedDawn.current){linkedDawn.current=false;openDawn()}
     if((atEuropa||atEnceladus)&&linkedDive.current){
@@ -879,7 +884,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const key=url.pathname==='/planets/neptune'?'encounter':url.pathname==='/planets/uranus'?'seasons':url.pathname===venusRoute?'descent':url.pathname===mercuryRoute?'dawn':interior instanceof Dive||url.pathname===europaRoute?'ocean':url.pathname===plumeRoute?'plumes':url.pathname==='/planets/jupiter'?'inside':undefined;
     if(!key)return;
     if(interior)url.searchParams.set(key,'1');
-    else url.searchParams.delete(key);
+    else {
+      url.searchParams.delete(key);
+      if(key==='encounter'||key==='seasons')url.searchParams.delete('moment');
+    }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
   },[interior]);
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
