@@ -203,6 +203,16 @@ function erodeBanks(map: Uint8Array) {
 
 export const photographic = new URLSearchParams(globalThis.location?.search ?? '').get('look') !== 'classic';
 let cached: Uint8Array | undefined;
+// The worker transfers its backing store. Never swap out a field already
+// in use by a flight or GPU texture if a direct landing won the race.
+export function acceptCoastline(data: unknown) {
+  if (cached || !(data instanceof Uint8Array) || data.length !== width * length * 4) return false;
+  cached = data;
+  return true;
+}
+
+export const coastReady = () => !!cached;
+
 export function coastline() {
   if (cached) return cached;
   let state = 13587;

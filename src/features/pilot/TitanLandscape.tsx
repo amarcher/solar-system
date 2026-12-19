@@ -14,12 +14,14 @@ import { finishFragment, finishVertex } from '../dragonfly/finish';
 import { seaSun } from './seaLight';
 import { InspectionCamera, type Inspection } from '../dragonfly/inspection';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { coastline, photographic, width, length as coastLength } from './kraken';
-import { TextureLoader, type Texture, DataTexture, RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
-import { createPortal, useFrame } from '@react-three/fiber';
+import CoastWorker from './coast.worker?worker&inline';
+import { acceptCoastline, coastReady, coastline, photographic, width, length as coastLength } from './kraken';
+import { TextureLoader, ImageBitmapLoader, Texture, DataTexture, RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
+import { createPortal, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import {
   Scene,
+  ShaderMaterial, type Camera, type WebGLRenderer,
   type Group,
   Vector3, Vector4, AlwaysDepth, LessEqualDepth,
   RedFormat,
@@ -1251,7 +1253,9 @@ function useTitanResources(native?: TrackedSite) {
   );
   useEffect(
     () => () => {
-      uniforms.fracturedRock.value?.dispose();
+      const rock = uniforms.fracturedRock.value;
+      rock?.dispose();
+      if (typeof ImageBitmap !== 'undefined' && rock?.image instanceof ImageBitmap) rock.image.close();
       uniforms.fracturedRock.value = null;
       uniforms.rockReady.value = false;
       uniforms.coast.value?.dispose();
@@ -1276,7 +1280,7 @@ function useTitanResources(native?: TrackedSite) {
     }else if(native.window) native.window.update(uniforms.aperture.value,dt);
     else uniforms.aperture.value.setW(-1);
     const { x, z, speed, course } = native.anchor;
-    updateSite(uniforms, x, z, native.mare, native.paused ? 0 : dt, native.clock, native.part, native.shower);
+    updateSite(uniforms, x, z, native.mare, native.paused ? 0 : dt, native.clock, native.part, native.shower, true);
     if(rainMesh.current)rainMesh.current.visible=uniforms.rain.value>0;
     // Share the simulated translation between both eyes. Head rotation,
     // IPD and re-anchoring after a site change must never blur the waves.
@@ -1317,6 +1321,7 @@ function updateSite(
   clock?: TrackedSite['clock'],
   part?: CraftPart,
   shower?: Shower,
+  stereo = false,
 ) {
   uniforms.craftFocus.value = part ? partIds[part] : 0;
   uniforms.gridCenter.value.set(x, z);
@@ -1344,9 +1349,21 @@ function updateSite(
     uniforms.coast.value = map;
     // The procedural fallback keeps offline visits usable. Never load
     // the coast material for a flight over the dunes alone.
-    const rock = new TextureLoader().load('/scenes/kraken-rock.webp', texture => {
+    const path = '/scenes/kraken-rock.webp';
+    const bitmap = stereo && typeof createImageBitmap === 'function';
+    const rock = bitmap ? new Texture() : new TextureLoader().load(path, texture => {
       if (uniforms.fracturedRock.value === texture) uniforms.rockReady.value = true;
     });
+    if (bitmap) {
+      // Decode before the first upload. ImageBitmap ignores Texture.flipY.
+      rock.flipY = false;
+      new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY' }).load(path, image => {
+        if (uniforms.fracturedRock.value !== rock) return image.close();
+        rock.image = image;
+        rock.needsUpdate = true;
+        uniforms.rockReady.value = true;
+      });
+    }
     rock.wrapS = rock.wrapT = RepeatWrapping;
     uniforms.fracturedRock.value = rock;
   }
@@ -1507,8 +1524,7 @@ function TitanMeshes({
   selectable, drive,eye,
 }: Resources & Pick<TrackedSite, 'onVehicle' | 'selectable' | 'drive' | 'eye'> & { native?: boolean; mare?: boolean; overlay?: boolean }) {
   const stereoSea = native && mare && photographic;
-  const seaDefines = stereoSea ? { XR_SEA: 1 } : {};
-  const blockDefines = stereoSea ? { XR_SEA: 1, BLOCK: 1 } : {};
+  const sea = stereoSea ? seaPrograms : undefined;
   const dunes = native && !mare;
   // After opaque terrain, skip sky shading under the landscape. Portals
   // still need to reset depth inside the window before drawing the shore.
@@ -1521,9 +1537,9 @@ function TitanMeshes({
         <shaderMaterial
           uniforms={uniforms}
           key={`${stereoSea ? 'sea-sky' : 'sky'}-${skyLast}`}
-          defines={skyLast ? {FAR_SKY:1} : {}}
-          vertexShader={stereoSea ? common + marineSky : sky}
-          fragmentShader={stereoSea ? common + marineSkyColor : skyColor}
+          defines={skyLast ? farSky : {}}
+          vertexShader={sea?.sky.vertexShader ?? sky}
+          fragmentShader={sea?.sky.fragmentShader ?? skyColor}
           transparent={!native || overlay}
           side={DoubleSide}
           // During the handoff, the sky resets depth outside the hole.
@@ -1538,8 +1554,8 @@ function TitanMeshes({
           uniforms={uniforms}
           key={dunes ? 'dunes' : 'terrain'}
           defines={duneDefines}
-          vertexShader={stereoSea ? common + marineTerrain : terrain}
-          fragmentShader={dunes ? headsetSand : stereoSea ? common + marineRock : sand}
+          vertexShader={sea?.bed.vertexShader ?? terrain}
+          fragmentShader={dunes ? headsetSand : sea?.bed.fragmentShader ?? sand}
           transparent={!native || overlay}
           side={DoubleSide}
         />
@@ -1550,9 +1566,9 @@ function TitanMeshes({
             <planeGeometry args={stereoSea ? [1,1,144,144] : [1, 1, 288, 288]} />
             <shaderMaterial
               uniforms={uniforms}
-              defines={seaDefines}
+              defines={sea?.water.defines ?? {}}
               vertexShader={waveVertex}
-              fragmentShader={stereoSea ? common + rainPattern + marineLiquid : liquid}
+              fragmentShader={sea?.water.fragmentShader ?? liquid}
               transparent={!native || overlay}
               side={DoubleSide}
             />
@@ -1560,18 +1576,18 @@ function TitanMeshes({
           {photographic && <mesh raycast={ignoreRaycast} geometry={talus} renderOrder={overlay?-12:0} frustumCulled={false}>
             <shaderMaterial
               uniforms={uniforms}
-              defines={{ ...blockDefines, TALUS: 1 }}
+              defines={sea?.talus.defines ?? { TALUS: 1 }}
               vertexShader={stones}
-              fragmentShader={stereoSea ? common + marineRock : stoneColor}
+              fragmentShader={sea?.bank.fragmentShader ?? stoneColor}
               transparent={!native || overlay}
             />
           </mesh>}
           <mesh raycast={ignoreRaycast} geometry={bank} renderOrder={overlay?-12:0} frustumCulled={false}>
             <shaderMaterial
-              defines={blockDefines}
+              defines={sea?.bank.defines ?? {}}
               uniforms={uniforms}
               vertexShader={stones}
-              fragmentShader={stereoSea ? common + marineRock : stoneColor}
+              fragmentShader={sea?.bank.fragmentShader ?? stoneColor}
               transparent={!native || overlay}
             />
           </mesh>
@@ -1921,6 +1937,67 @@ function dropGeometry(stereo: boolean){
   geo.setIndex(quad.index);
   geo.instanceCount=dropGrid(stereo)**2*7*2;
   return geo;
+}
+
+const farSky = { FAR_SKY: 1 };
+const bankShader = { vertexShader: stones, fragmentShader: common + marineRock };
+const seaPrograms = {
+  sky: { vertexShader: common + marineSky, fragmentShader: common + marineSkyColor, defines: farSky, side: DoubleSide },
+  bed: { vertexShader: common + marineTerrain, fragmentShader: bankShader.fragmentShader, side: DoubleSide },
+  water: { vertexShader: waveVertex, fragmentShader: common + rainPattern + marineLiquid, defines: { XR_SEA: 1 }, side: DoubleSide },
+  bank: { ...bankShader, defines: { XR_SEA: 1, BLOCK: 1 } },
+  talus: { ...bankShader, defines: { XR_SEA: 1, BLOCK: 1, TALUS: 1 } },
+} as const;
+
+// Queue a single link per XR frame without drawing a hidden landscape or
+// waiting for shader status. Keep the program references across visits.
+function warmSeaPrograms(session: XRSession, gl: WebGLRenderer, camera: Camera) {
+  const queue = Object.values(seaPrograms);
+  const materials: ShaderMaterial[] = [];
+  const geometry = new PlaneGeometry();
+  let frame = session.requestAnimationFrame(compile);
+  function compile() {
+    const program = queue.shift();
+    if (!program) return;
+    const material = new ShaderMaterial(program);
+    materials.push(material);
+    gl.compile(new Mesh(geometry, material), camera);
+    if (queue.length) frame = session.requestAnimationFrame(compile);
+  }
+  return () => {
+    session.cancelAnimationFrame(frame);
+    materials.forEach(material => material.dispose());
+    geometry.dispose();
+  };
+}
+
+export function PrepareKraken({session}: {session: XRSession}) {
+  const camera = useThree(state => state.camera);
+  const renderer = useThree(state => state.gl);
+  useEffect(() => {
+    return warmSeaPrograms(session, renderer, camera);
+  }, [session, renderer, camera]);
+  // Prepare the shared collision and rendering field off the XR frame loop.
+  // Inline the worker so the installed offline room has the same generator.
+  useEffect(() => {
+    if (coastReady()) return;
+    let worker: Worker;
+    try {
+      worker = new CoastWorker();
+    } catch {
+      return; // The first height query can still generate it synchronously.
+    }
+    worker.onmessage = ({ data }) => {
+      if (acceptCoastline(data)) performance.mark('kraken-coast-ready');
+      worker.terminate();
+    };
+    worker.onerror = event => {
+      event.preventDefault();
+      worker.terminate();
+    };
+    return () => worker.terminate();
+  }, [session]);
+  return null;
 }
 
 const liquid =
