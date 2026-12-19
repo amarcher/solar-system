@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Texture } from 'three';
-import { prepareRoomMap, disposeMap } from './roomTexture';
+import { loadRoomMap, prepareRoomMap, disposeMap } from './roomTexture';
 const url = 'https://cdn.example.org/textures/2k/earth_diffuse.jpg';
 function startingMap(width = 2048) {
   const t = new Texture();
@@ -87,4 +87,40 @@ it('leaves unflipped images alone and releases only its own bitmap', () => {
   expect(bitmap.close).not.toHaveBeenCalled();
   disposeMap(t);
   expect(bitmap.close).toHaveBeenCalledOnce();
+});
+
+it.each(['/textures/skybox/galaxy_milky_way_2k.jpg', '/textures/skybox/galaxy_milky_way_4k.jpg',
+  '/textures/hubble/jupiter-2019.png'])('decodes %s once and keeps ownership until eviction', async path => {
+  const data = new Blob(['map']);
+  const bitmap = { close: vi.fn() };
+  const decode = vi.fn().mockResolvedValue(bitmap);
+  vi.stubGlobal('createImageBitmap', decode);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => data }));
+  const fallback = vi.fn();
+  const t = await loadRoomMap(path, fallback);
+  expect(fetch).toHaveBeenCalledWith(path);
+  expect(decode).toHaveBeenCalledWith(data, { imageOrientation: 'flipY' });
+  expect(fallback).not.toHaveBeenCalled();
+  expect(t.image).toBe(bitmap);
+  expect(t.flipY).toBe(false);
+  expect(t.version).toBe(1);
+  expect(bitmap.close).not.toHaveBeenCalled();
+  disposeMap(t);
+  disposeMap(t);
+  expect(bitmap.close).toHaveBeenCalledOnce();
+});
+
+it('keeps the original loader on decode failure and skips unrelated maps', async () => {
+  const t = startingMap();
+  const fallback = vi.fn().mockResolvedValue(t);
+  const path = '/textures/hubble/jupiter-2019.png';
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('image')));
+  vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(Error('decode failed')));
+  expect(await loadRoomMap(path, fallback)).toBe(t);
+  expect(await loadRoomMap('/textures/2k/moon_diffuse.jpg', fallback)).toBe(t);
+  vi.stubGlobal('createImageBitmap', undefined);
+  expect(await loadRoomMap(path, fallback)).toBe(t);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fallback).toHaveBeenCalledTimes(3);
+  expect(t.flipY).toBe(true);
 });

@@ -1,3 +1,4 @@
+import { checkFlightMaps } from './check-flight-maps.mjs';
 import { checkIcePlayback } from './check-ice-playback.mjs';
 import { prepareAudioTest } from './check-stella-audio.mjs';
 import { checkNewsTool } from './check-news-tool.mjs';
@@ -1470,6 +1471,7 @@ try {
           await p.waitForTimeout(1500);
           const restored=await sizes();
           assert.ok(Math.abs(restored.jupiter[0]-before.jupiter[0])<.1);
+          if(process.env.XR_MAPS) await checkFlightMaps(p);
           await checkIcePlayback(p,say,context,press);
           assert.deepEqual(guideErrors,[]);
         }

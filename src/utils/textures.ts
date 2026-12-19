@@ -1,4 +1,4 @@
-import { prepareRoomMap, disposeMap } from './roomTexture';
+import { loadRoomMap, disposeMap } from './roomTexture';
 import { saturnBands, uranusBands, ringFrames } from '../data/ringBands';
 import { createContext, useContext, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { TextureLoader, Texture, SRGBColorSpace, CanvasTexture, RepeatWrapping } from 'three';
@@ -9,8 +9,9 @@ import { createTextureStore } from './textureStore';
 const loader = new TextureLoader();
 const textureStore = createTextureStore<Texture>({
   load: async (url) => {
-    const texture = await loader.loadAsync(url);
-    if (typeof document !== 'undefined' && document.getElementById('root')?.dataset.page === 'room') prepareRoomMap(texture, url);
+    const room = typeof document !== 'undefined' && document.getElementById('root')?.dataset.page === 'room';
+    const load = () => loader.loadAsync(url);
+    const texture = await (room ? loadRoomMap(url, load) : load());
     texture.colorSpace = SRGBColorSpace;
     if (url.endsWith(jupiterCloudMap.variants[0].path) || url.endsWith(earthNightMap.variants[0].path)) texture.wrapS = RepeatWrapping;
     return texture;
