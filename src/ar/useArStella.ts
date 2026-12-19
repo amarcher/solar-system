@@ -1,3 +1,4 @@
+import { seaWindowCommand } from './seaWindowCommand';
 import {edgeHint,type RingVisit} from '../features/rings/edge';
 import { portraitHint } from '../features/pilot/portraitGuide';
 import { asksPerseverance } from '../features/curiosity/singing';
@@ -38,6 +39,8 @@ import { moonVisitRequest, FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, 
 
 /** What the scene lets the voice guide do. */
 export interface ArControls {
+  seaWindow?:boolean;
+  previewSea?:()=>boolean;
   journey?:import('../journey/useJourney').Journey;
   ringVisit?:RingVisit;
   photo?: PhotoView;
@@ -128,7 +131,8 @@ function headsetLocation(view:ArControls) {
 }
 
 function sceneDescription(id: string | null, view: ArControls | null) {
-  const context = describeView(id, view) + (view?.journey?.brief?' '+view.journey.brief:'');
+  const context = describeView(id, view) +
+    (view?.previewSea?' Offer “open a window to Kraken Mare” to look through a local window while keeping the room in sight.':'') + (view?.journey?.brief?' '+view.journey.brief:'');
   if (!view?.spaceOn) return context;
   return (view.virtual
     ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. Use explore_scene for requested Titan and Galilean moon visits. Back to my room restores passthrough. '
@@ -136,6 +140,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
 }
 
 function describeView(id: string | null, view: ArControls | null) {
+  if(view?.seaWindow)return 'A circular window into an illustrated shore at Kraken Mare on Titan. The visitor is still in their room. Suggest a slight sideways lean while staying in place. Select the star “Enter Kraken Mare” to immerse or Back to close. No walking through the window. Never say you have entered.';
   if (view?.ringVisit) return view.ringVisit.brief();
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
   if (view?.photo) {
@@ -269,6 +274,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           || scene === 'europa' || scene === 'jupiter-horizon' || (scene && isFlyover(scene));
         if (surfaceRequest && !view?.virtual) {
           if (!view) return 'The scene is loading. Wait for the model.';
+          if(view.seaWindow)return 'Still in the room. Select the star icon “Enter Kraken Mare” for immersion. Stay in this call.';
           if (view.spaceOn) return 'Return to the marked spot before landing.';
           view.requestControls('show');
           return 'Still in the room. Select the star icon “Go to space” below the model, then ask again. Stay in this call.';
@@ -411,6 +417,17 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           const hold = keepView(message);
           turn.begin(hold ? 'stay' : undefined);
           const here = controls.current;
+          const windowRequest=seaWindowCommand(message,!!here?.seaWindow);
+          if(windowRequest && here){
+            turn.begin('stay');
+            here.requestControls('show');
+            const reply=windowRequest==='close' ? (here.back()?'Window closed.':'Check the current view.') :
+              here.seaWindow ? 'Keep the window open. Only the visitor can enter. Select the star icon “Enter Kraken Mare”.' :
+              here.previewSea?.() ? 'Opening a window to Kraken Mare. Wait for the updated view.' :
+              'Open this window from the room overview or the Titan or Saturn model in the room.';
+            conversation.current?.sendContextualUpdate(reply);
+            return;
+          }
           const guided = here?.journey?.command(message);
           if(guided){
             turn.begin('stay');

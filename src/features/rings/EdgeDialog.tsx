@@ -15,7 +15,7 @@ export function EdgeDialog({
   back: () => void;
   voice?: () => void;
   talking: boolean;
-  guide?:React.ReactNode;
+  guide?: React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
@@ -121,11 +121,11 @@ export function EdgeDialog({
           if (prev) view.target = Math.min(24, Math.max(0, view.target + (prev - span()) * 0.055));
         }}
       />
-      {guide}
+      {view.opening === 1 && guide}
       <header>
         {button('back', 'Back to Saturn', back)}
         {voice && button('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
-        {button('info', 'About the ring ice', () => setInfo(!info))}
+        {view.opening === 1 && button('info', 'About the ring ice', () => setInfo(!info))}
       </header>
       {info && (
         <aside>
@@ -138,13 +138,15 @@ export function EdgeDialog({
           </a>
         </aside>
       )}
-      <footer>
-        {button('up', 'Rise above the rings', () => view.command('rise', back))}
-        {button(view.paused ? 'play' : 'pause', view.paused ? 'Resume drift' : 'Pause drift', () => {
-          view.command(view.paused ? 'play' : 'pause', back);
-        })}
-        {button('land', 'Descend to ring plane', () => view.command('descend', back))}
-      </footer>
+      {view.opening === 1 && (
+        <footer>
+          {button('up', 'Rise above the rings', () => view.command('rise', back))}
+          {button(view.paused ? 'play' : 'pause', view.paused ? 'Resume drift' : 'Pause drift', () => {
+            view.command(view.paused ? 'play' : 'pause', back);
+          })}
+          {button('land', 'Descend to ring plane', () => view.command('descend', back))}
+        </footer>
+      )}
     </dialog>
   );
 }

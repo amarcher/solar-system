@@ -1,3 +1,4 @@
+import { advanceOpening, smoothOpening } from '../pilot/aperture';
 import { ringFrames, saturnBands } from '../../data/ringBands';
 
 // In the co-orbiting frame +z points into the gap, +x along the orbit.
@@ -22,16 +23,30 @@ export class RingVisit {
   target = 10;
   seconds = 0;
   paused = false;
-  ready = false;
+  private textured = false;
+  private reveal = 1;
+  private waited = 0;
+  private fallback = false;
+  get ready() {
+    return this.textured && this.reveal === 1;
+  }
+  get opening() {
+    return smoothOpening(this.reveal);
+  }
+  fromShore() {
+    this.reveal = 0;
+  }
   rendered() {
-    if (this.ready) return;
-    this.ready = true;
+    if (this.textured) return;
+    this.textured = true;
+    if (!this.ready) return;
     queueMicrotask(() => this.change?.());
   }
   brief() {
     if (!this.ready) return 'Loading the Encke Gap. Wait for confirmation.';
     return (
       edgeBrief +
+      (this.fallback ? ' The planet may be using fallback shading.' : '') +
       (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') +
       (this.paused ? ' Drift paused.' : ' Drift playing.') +
       ' Offer “descend”, “rise”, “pause”, “resume” or “back to Saturn”.'
@@ -42,6 +57,17 @@ export class RingVisit {
     this.paused = reduced;
   }
   advance(dt: number, reduced: boolean) {
+    if (this.reveal < 1 && !this.textured) {
+      this.waited += dt;
+      if (this.waited > 2) {
+        this.fallback = true;
+        this.rendered();
+      }
+    }
+    if (this.reveal < 1 && this.textured) {
+      this.reveal = reduced ? 1 : advanceOpening(this.reveal, dt);
+      if (this.ready) queueMicrotask(() => this.change?.());
+    }
     const step = Math.min(0.06, Math.max(0, dt));
     if (!this.paused) this.seconds += step;
     this.height +=
