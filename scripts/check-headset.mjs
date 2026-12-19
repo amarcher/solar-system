@@ -4757,8 +4757,8 @@ try {
       const saved=await page.evaluate(async()=>{
         const names=(await caches.keys()).filter(k=>k.startsWith('space-explorer-room-'));
         const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
-        return [names.length,paths.length,paths.every(u=>u.origin===location.origin && !u.search &&
-          !/^\/(?:api|ar|assets\/(?:main-|emulate-))/.test(u.pathname))];
+        return [names.length,paths.length,paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&
+          !/^\/(?:api|ar$|assets\/(?:main-|emulate-))/.test(u.pathname))];
       });
       assert.deepEqual([saved[0],saved[2]],[1,true]);
       console.log('Saved room resources',saved[1]);
