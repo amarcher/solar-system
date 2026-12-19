@@ -4639,7 +4639,12 @@ try {
     await p.close();
     console.log('Scripted headset guide passed');
   }
-  const headsetContext = await browser.newContext({ serviceWorkers: process.env.XR_BOOT && !process.env.XR_OFFLINE ? 'block' : 'allow', baseURL: base.href, viewport: { width: 1400, height: 700 } });
+  const headsetContext = await browser.newContext({
+    serviceWorkers: process.env.XR_BOOT && !process.env.XR_OFFLINE ? 'block' : 'allow',
+    baseURL: base.href,
+    viewport: process.env.XR_OFFLINE && process.env.SOFTWARE_RENDERING
+      ? {width:800,height:400} : {width:1400,height:700},
+  });
   const page = await headsetContext.newPage();
   const errors = [];
   page.on('console',m=>{if(m.type()==='error' && /shader|THREE/i.test(m.text()))errors.push(m.text().slice(0,400))});
@@ -4796,22 +4801,45 @@ try {
       await page.waitForFunction(()=>window.xr?.isPresenting && eye.cameras.length===2 &&
         panels().Titan && scene.getObjectByName('Titan haze') && draws>100);
       await page.screenshot({path:'/tmp/offline-room.jpg'});
+      // Look down to recall the dock. Wait for actual controller hover,
+      // since the dock can still be moving after an XR frame on slow GPUs.
+      const look = async angle => {
+        const frame=await page.evaluate(a=>{
+          device.quaternion.set(-Math.sin(a),0,0,Math.cos(a));
+          return draws;
+        },angle);
+        await page.waitForFunction(n=>draws>=n+4,frame);
+      };
+      const hit = async label => {
+        await page.waitForFunction(k=>{
+          const target=panels()[k];
+          if (!target) return false;
+          aimAt(k);
+          return target.scale.z>1;
+        },label);
+        for (const value of [1,0]) {
+          const frame=await page.evaluate(value=>{ trigger(value); return draws; },value);
+          await page.waitForFunction(n=>draws>=n+3,frame);
+        }
+      };
       const choose = async label => {
-        await page.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-        await page.waitForTimeout(400);
-        await page.evaluate(()=>device.quaternion.set(0,0,0,1));
-        await page.waitForTimeout(190);
-        if(!await page.evaluate(k=>!!panels()[k],label)) await pressController('More controls');
-        await page.waitForFunction(k=>!!panels()[k],label);
-        await pressController(label);
+        await look(.25);
+        await look(0);
+        if(!await page.evaluate(k=>!!panels()[k],label)) await hit('More controls');
+        await hit(label);
       };
       await choose('Go to space');
       assert.equal(await page.evaluate(()=>!!panels()['Talk to Stella']),false);
       await choose('Land on Titan');
+      await page.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
+      console.log('Landed on the dunes', missing);
       await page.waitForFunction(()=>scene.getObjectByName('Dragonfly LV')?.material.uniforms.parked.value===1);
       await page.screenshot({path:'/tmp/offline-dunes.jpg'});
       await choose('Fly over dunes');
-      await page.waitForFunction(()=>scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value.y < -4);
+      // Physics caps dt at 50 ms per frame. Require actual travel even
+      // when a software-rendered stereo frame takes several times longer.
+      await page.waitForFunction(()=>scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value.y < -4,
+        null,{timeout:process.env.SOFTWARE_RENDERING ? 75000 : 11000});
       await page.screenshot({path:'/tmp/offline-flight.jpg'});
       await choose('Back to my room');
       await page.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
