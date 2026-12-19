@@ -1,3 +1,4 @@
+import { readForcing } from './ioForcing';
 import { readSource } from './tideSource';
 import { followsPull, readPull, type PullPair } from './pullGuide';
 import { readPhases, type SkyFrame } from './skyFrame';
@@ -18,6 +19,7 @@ import { inletCoordinate, photographic } from './kraken';
 const eclipseLenses = ['wide', 'natural', 'telephoto', 'telescope'] as const;
 
 type View = {
+  ioForcing?: import('./ioForcing').IoForcing;
   tideSource?: import('./tideSource').TideSource;
   tidalArrows?: boolean;
   acceleration?: boolean;
@@ -113,7 +115,11 @@ export function viewLink(origin: string, place: Place, view: View) {
     if (view.acceleration && (readPull(url.searchParams.get('pull')) || url.searchParams.has('fromPair')))
       url.searchParams.set('quantity', 'acceleration');
     if (place.feature === 'tide-lineup' && view.portraitHeat) url.searchParams.set('jiram', 'map');
-    if (place.moon==='io' && view.reference && view.insideIo && !view.heat)url.searchParams.set('section','io');
+    if (place.moon==='io' && view.reference && view.insideIo && !view.heat) {
+      url.searchParams.set('section','io');
+      if (view.ioForcing && !view.circular) url.searchParams.set('forcing',
+        (view.ioForcing.driven ? 'on-' : 'off-') + Math.round(view.ioForcing.fraction * 100000));
+    }
     if (place.moon === 'io' && view.heat && view.site) url.searchParams.set('jiram', view.site.code);
     url.searchParams.set(
       'scene',
@@ -295,6 +301,8 @@ export function readView(start: Host['start'], search: string, moon?: string): V
     const fromPair = params.get('pull') === 'tides' ? readPull(params.get('fromPair')) : undefined;
     return {
       tideSource: params.get('pull')==='tides' ? readSource(subject,params.get('tideSource')) : undefined,
+      ioForcing: start === 'io-flex' && params.get('section') === 'io' && !circular && !heat
+        ? readForcing(params.get('forcing')) : undefined,
       fromPair: subject && followsPull(fromPair, subject) ? fromPair : undefined,
       lapElapsed,
       pace: moonRates.find((value) => String(value) === rate) ?? 1,

@@ -1,3 +1,4 @@
+import { advanceForcing, type IoForcing } from './ioForcing';
 import { PortraitGuide } from './portraitGuide';
 import { pullNames, pullPairs, type PullPair, type PullStop } from './pullGuide';
 import { MoonReading } from './moonReading';
@@ -89,10 +90,10 @@ const nextEvent = (time: number, choices = events) => choices.find((t) => t > ti
 
 // Read the same eccentric anomaly as the drawn moons. Mean longitude
 // alone can put the apparent separation off by many degrees on the ovals.
-function modelLongitude(id: ResonantMoon, time: number, circular: boolean) {
+function modelLongitude(id: ResonantMoon, time: number, circular: boolean, ioFraction = 1) {
   const longitude = laplace(id, time);
   if (circular) return longitude;
-  const e = displayEccentricity(id);
+  const e = displayEccentricity(id) * (id === 'io' ? ioFraction : 1);
   const mean = longitude - beats[id].peri;
   const anomaly = trueAnomaly(solveElliptic(mean, e), e);
   // Keep full revolutions, including when true anomaly crosses ±π.
@@ -102,9 +103,9 @@ function modelLongitude(id: ResonantMoon, time: number, circular: boolean) {
 // The inner moon gains monotonically on the outer in this staged 4:2:1
 // model. Find the next same or opposite direction, including non-neighbor
 // Io–Ganymede passes that don't coincide with either moon's apsides.
-export function nextPullPhase(key: PullPair, stop: PullStop, now: number, circular: boolean) {
+export function nextPullPhase(key: PullPair, stop: PullStop, now: number, circular: boolean, ioFraction = 1) {
   const [a, b] = pullPairs[key];
-  const gap = (t: number) => modelLongitude(a, t, circular) - modelLongitude(b, t, circular);
+  const gap = (t: number) => modelLongitude(a, t, circular, ioFraction) - modelLongitude(b, t, circular, ioFraction);
   const tau = Math.PI * 2;
   const offset = stop === 'strongest' ? 0 : Math.PI;
   const turns = (gap(now) - offset) / tau;
@@ -119,8 +120,8 @@ export function nextPullPhase(key: PullPair, stop: PullStop, now: number, circul
   return (low + high) / 2;
 }
 
-export function pausedGeometry(time: number, circular: boolean) {
-  const longitude = (id: ResonantMoon) => modelLongitude(id, time, circular);
+export function pausedGeometry(time: number, circular: boolean, ioFraction = 1) {
+  const longitude = (id: ResonantMoon) => modelLongitude(id, time, circular, ioFraction);
   const io = longitude('io'),
     europa = longitude('europa'),
     ganymede = longitude('ganymede');
@@ -133,7 +134,7 @@ export function pausedGeometry(time: number, circular: boolean) {
         : 'about ' + Math.round(degrees) + '° apart';
   };
   const point = Math.cos(io);
-  const tide = circular
+  const tide = circular || ioFraction === 0
     ? 'Io stays at a constant distance.'
     : point > 1 - 1e-10
       ? 'Io is closest to Jupiter.'
@@ -292,6 +293,17 @@ export class ResonanceClock {
     this.notify();
   }
 
+  ioForcing?: IoForcing;
+  tugsOff = () => this.ioForcing?.driven === false;
+  setForcing(driven: boolean, fraction = this.ioForcing?.fraction ?? 1) {
+    this.ioForcing = { driven, fraction };
+    this.notify();
+  }
+  resetForcing() {
+    if (!this.ioForcing) return;
+    this.ioForcing = undefined;
+    this.notify();
+  }
   private rate: MoonRate;
   constructor(rate: MoonRate = 1) {
     this.rate = rate;
@@ -369,7 +381,7 @@ export class ResonanceClock {
       (this.cue || this.dragging ? '' : ' At the selected speed that takes ' + wait +
         (motion === 'paused' ? ' after you resume.' : ' in this model.'));
     const meeting = viewpoint === 'orbit' && focus === 'jupiter' ? this.heldPair : undefined;
-    return this.reading.answer(message, focus, this.current, motion, next, viewpoint, shown, meeting);
+    return this.reading.answer(message, focus, this.current, motion, next, viewpoint, shown, meeting, !!this.ioForcing);
   }
   current = 0;
   private cue?: Cue;
@@ -387,7 +399,7 @@ export class ResonanceClock {
   }
   seekPull(key: PullPair, stop: PullStop, circular: boolean, instant: boolean, quantity: 'pull' | 'tide' = 'pull') {
     this.lap = undefined;
-    const end = nextPullPhase(key, stop, this.current, circular);
+    const end = nextPullPhase(key, stop, this.current, circular, this.ioForcing?.fraction);
     this.manual = false;
     this.extreme = undefined;
     this.pullStop = { key, quantity, stop };
@@ -571,6 +583,11 @@ export class ResonanceClock {
   advance(delta: number) {
     if (this.dragging || this.manual) return;
     const dt = Math.min(0.1, delta) * this.rate;
+    // A seek or hand scrub changes the viewing phase only. Age the
+    // experiment during playback, including across the phase wrap.
+    if (this.ioForcing && this.target === undefined) {
+      advanceForcing(this.ioForcing, this.lap ? Math.min(dt, cycleSeconds - this.lap.elapsed) : dt);
+    }
     if (this.lap) {
       const lap = this.lap;
       lap.elapsed += dt;

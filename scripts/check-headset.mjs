@@ -695,6 +695,14 @@ try {
           await section();
           await say('What are those glowing seams?');
           await context('Internal friction');
+          await press('Turn off resonant tugs');
+          await say('Resume');
+          await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.oval.value<.55);
+          await say('How much eccentricity is left?');
+          await context('original eccentricity');
+          await say('Restore resonant tugs');
+          await context('Resonant tugs on');
+          await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.oval.value>.9);
           await say('Resume');
           await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.activity.value>.7);
           await say('Compare circular orbits');

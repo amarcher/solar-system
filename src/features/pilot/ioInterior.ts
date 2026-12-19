@@ -43,11 +43,13 @@ export function ioSlice() {
   const normalA = new Vector3(),
     normalB = new Vector3();
   const activity = { value: 0 };
+  const oval = { value: 1 };
   return {
     normalA,
     normalB,
-    activity,
+    activity, oval,
     update(mean: number, e: number) {
+      oval.value = e / displayEccentricity('io');
       activity.value = flexActivity(mean, e);
     },
     cut(shader: Parameters<MeshStandardMaterial['onBeforeCompile']>[0]) {

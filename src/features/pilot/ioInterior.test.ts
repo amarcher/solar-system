@@ -1,3 +1,5 @@
+import { ResonanceClock } from './alignment';
+import { advanceForcing, forcingRequest, readForcing } from './ioForcing';
 import { expect, it } from 'vitest';
 import { flexActivity, ioInteriorRequest } from './ioInterior';
 import { displayEccentricity, laplace } from './resonance';
@@ -46,4 +48,51 @@ it('keeps questions and scientific observations separate from cutaway commands',
   expect(ioInteriorRequest('Close the cutaway')).toBe('close');
   expect(ioInteriorRequest('Show me Io’s volcanoes')).toBeUndefined();
   expect(ioInteriorRequest('Do not open Io’s interior')).toBeUndefined();
+});
+
+it('advances damping in playback time and preserves the experiment while scrubbing', () => {
+  const clock = new ResonanceClock();
+  clock.current = 31;
+  clock.setForcing(false);
+  for (let i = 0; i < 240; i++) clock.advance(1 / 60);
+  expect(clock.current).toBeCloseTo(3);
+  const same = { driven:false, fraction:1 };
+  advanceForcing(same,4);
+  expect(clock.ioForcing?.fraction).toBeCloseTo(same.fraction,10);
+  expect(same.fraction).toBeCloseTo(Math.exp(-1),10);
+  for (const id of ['io','europa','ganymede'] as const)
+    clock.drawMoon(id, 1, 0, displayEccentricity(id) * (id === 'io' ? same.fraction : 1), 1);
+  expect(clock.answer('Is Io stretching?')).toContain('37% of its original illustrated eccentricity');
+  clock.scrubPhase(12);
+  clock.advance(.1);
+  clock.endScrub();
+  clock.pause();
+  clock.setForcing(true);
+  clock.advance(.1);
+  expect(clock.ioForcing?.fraction).toBeCloseTo(same.fraction,10);
+  clock.release();
+  clock.setPace('half-speed');
+  for(let i=0;i<80;i++) clock.advance(.1);
+  expect(clock.ioForcing?.fraction).toBeCloseTo(1-(1-same.fraction)*Math.exp(-1),10);
+  clock.resetForcing();
+  expect(clock.ioForcing).toBeUndefined();
+});
+
+it('round trips the current envelope and switch through room and web snapshots', () => {
+  const place = {level:'orbit',planet:'jupiter',moon:'io'} as const;
+  for (const driven of [false,true]) {
+    const ioForcing = {driven,fraction:.32145};
+    const view = {aim: neutral(), paused:true, phase: 6, reference:true, insideIo:true, ioForcing};
+    const href = viewLink('https://example.org',place,view)!;
+    const path = new URL(sharedViewLink(href)).pathname;
+    expect(jupiterLesson(installedView(path)!)).toMatchObject({ioForcing, phase:6, insideIo:true});
+    for (const change of [{circular:true},{insideIo:false},{heat:true}])
+      expect(viewLink('https://example.org',place,{...view,...change})).not.toContain('forcing');
+  }
+  for (const input of ['off-100001','on-NaN','off--1','on-3.14','xxx-1'])
+    expect(readForcing(input)).toBeUndefined();
+  expect(forcingRequest('Could we turn off the tugs?')).toBe('off');
+  expect(forcingRequest('Turn them all off')).toBeUndefined();
+  expect(forcingRequest('Restore the resonant tugs')).toBe('on');
+  expect(forcingRequest('Do not stop the tugs')).toBeUndefined();
 });

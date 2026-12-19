@@ -150,7 +150,7 @@ interface MoonOrbitProps {
   ioMap?: React.RefObject<import('three').Points | null>;
   ioHeat?: boolean;
   insideIo?: boolean;
-  cycle?: React.RefObject<number> & Partial<Pick<import('../../features/pilot/alignment').ResonanceClock,'drawMoon'>>;
+  cycle?: React.RefObject<number> & Partial<Pick<import('../../features/pilot/alignment').ResonanceClock,'drawMoon' | 'ioForcing'>>;
   circular?: boolean;
   surfaceCycle?: boolean;
   guides?: Guides;
@@ -319,12 +319,13 @@ export function MoonOrbit({ insideIo, countClock, pointed, tideSource, tidalArro
       if (changingOrbit.current.base !== shape || changingOrbit.current.radius !== radius)
         changingOrbit.current = { base: shape, radius, value: { ...shape } };
       orbit = changingOrbit.current.value;
-      const goal = circular ? 0 : displayEccentricity(participant);
+      const forcing = slice && !circular ? cycle.ioForcing : undefined;
+      const goal = circular ? 0 : displayEccentricity(participant) * (forcing?.fraction ?? 1);
       // Keep path and body together. A paused comparison holds mean longitude.
       if (orbit.eccentricity !== goal) {
         const step = delta * 2 * displayEccentricity(participant);
         const gap = goal - orbit.eccentricity;
-        orbit.eccentricity = paused || Math.abs(gap) <= step ? goal : orbit.eccentricity + Math.sign(gap) * step;
+        orbit.eccentricity = forcing || paused || Math.abs(gap) <= step ? goal : orbit.eccentricity + Math.sign(gap) * step;
         moonOrbitPath(orbit, radius, pathPoints);
         if (track.current) track.current.needsUpdate = true;
       }

@@ -21,6 +21,8 @@ export const icons = {
   strongPull: 'M2 12h7L6 9m3 3-3 3m16-3h-7l3-3m-3 3 3 3M12 3v3m0 12v3',
   weakPull: 'M9 12H2l3-3m-3 3 3 3m10-3h7l-3-3m3 3-3 3M12 3v3m0 12v3',
   acceleration: 'M2 7h19l-4-4m4 4-4 4M2 17h11l-4-4m4 4-4 4',
+  unlink: 'M10 5V2m-4 4L4 4m1 6H2m12 9v3m4-4 2 2m-1-6h3M8 11l-4 4a4 4 0 0 0 5 6l4-4m3-4 4-4a4 4 0 0 0-6-5l-4 4',
+  relink: 'M10 7l3-3a5 5 0 0 1 7 7l-3 3M7 10l-3 3a5 5 0 0 0 7 7l3-3M8 16l8-8',
   gravity: 'M2 12h7m-3-3 3 3-3 3m16-3h-7m3-3-3 3 3 3M3 6a8 8 0 0 1 0 12M21 6a8 8 0 0 0 0 12',
   lineup: 'M1 12a3 4 0 1 0 6 0a3 4 0 1 0-6 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M17 12a3 2 0 1 0 6 0a3 2 0 1 0-6 0',
   rotor: 'M7 10h10l-1 6H8ZM3 10h18M5 10V6m14 4V6M1 6h8m6 0h8M9 16l-2 4m8-4 2 4M5 20h14',

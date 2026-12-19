@@ -20,6 +20,7 @@ export function jupiterLesson(search: string) {
   const lineup = scene === 'tide-lineup';
   const pull = params.get('pull');
   return {
+    ioForcing: view.ioForcing,
     insideIo:scene==='io-flex' && params.get('section')==='io' && !view.heat,
     portraitHeat: !!view.portraitHeat, target, lineup, phase: view.phase, elapsed: view.lapElapsed, pace: view.pace ?? 1,
     circular: !!view.circular, flex: scene === 'io-flex' && !site, site,

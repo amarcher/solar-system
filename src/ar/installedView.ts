@@ -1,5 +1,6 @@
 import { linkedViewSearch } from '../utils/sharedView';
 import { inspectFrom } from '../features/dragonfly/inspection';
+import { readPull } from '../features/pilot/pullGuide';
 import { neutral } from '../features/pilot/model';
 import { viewLink } from '../features/pilot/viewpoint';
 
@@ -24,6 +25,9 @@ export function installedView(link: string | null) {
     : scene === 'io-flex' || scene === 'io-heat' ? 'io' : undefined;
   const url = viewLink(origin, {
     level: 'orbit', planet: 'jupiter', moon, feature: scene === 'tide-lineup' ? 'tide-lineup' : undefined,
-  }, { aim, paused: true, phase: 0, reference: !!moon && scene !== 'io-heat', insideIo:scene==='io-flex' && params.get('section')==='io', heat: scene === 'io-heat' });
+  }, { aim, paused: true, phase: 0,
+    pullPair: scene === 'resonance' ? readPull(params.get('pull')) : undefined,
+    acceleration: params.get('quantity') === 'acceleration',
+    reference: !!moon && scene !== 'io-heat', insideIo:scene==='io-flex' && params.get('section')==='io', heat: scene === 'io-heat' });
   return url && new URL(url).search;
 }

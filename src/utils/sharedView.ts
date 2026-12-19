@@ -18,6 +18,8 @@ const options = new Set([
   'coast',
   'rain',
   'section',
+  'forcing',
+  'quantity',
   'look',
   'pull',
   'tideSource',
@@ -46,6 +48,8 @@ export function sharedViewSearch(path: string | null) {
       value = fields[i + 1];
     if (!options.has(key) || params.has(key) || !/^[a-zA-Z0-9-][a-zA-Z0-9.-]{0,127}$/.test(value)) return;
     if(key==='section' && (scene!=='io-flex'||value!=='io'))return;
+    if(key==='forcing' && (scene!=='io-flex'||!/^(on|off)-(0|[1-9]\d{0,4}|100000)$/.test(value)))return;
+    if(key==='quantity' && value!=='acceleration')return;
     if(key==='rain' && (scene!=='kraken'||value!=='1'))return;
     params.set(key, value);
   }
@@ -71,6 +75,9 @@ export function linkedViewSearch(link: string | null) {
     params.set(key, value);
   }
   if(scene==='io-flex' && params.size===2 && params.get('section')==='io')return '?'+params.toString();
+  if(scene==='resonance' && params.size===(params.has('quantity')?3:2) &&
+    /^(io-europa|io-ganymede|europa-ganymede)$/.test(params.get('pull') ?? '') &&
+    (!params.has('quantity') || params.get('quantity')==='acceleration')) return '?'+params.toString();
   if(scene==='kraken' && params.size===2 && params.get('rain')==='1')return '?'+params.toString();
   if (params.size === 1) return '?' + params.toString();
   return sharedViewSearch(snapshotPath(scene, params));

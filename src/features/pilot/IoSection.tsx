@@ -6,7 +6,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ioSlice } from './ioInterior';
 const fragment = `
 varying vec2 cut;
-uniform float activity;
+uniform float activity, oval;
 float hash(vec2 q){
  vec3 p=fract(q.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
 }
@@ -26,7 +26,8 @@ void main(){
  float fissure=abs(rock(q*6.+3.*stone)-.52);
  float veins=1.-smoothstep(.012,.072+fwidth(fissure)*.32,fissure);
  float pockets=smoothstep(.33,.77,rock(q*5.+1.8*stone));
- float glow=pockets*(.2+veins)*(.29+1.34*activity);
+ // Keep the core lit. Only the illustrative flexing seams fade.
+ float glow=pockets*(.2+veins)*(.08+.21*oval+1.34*activity);
  vec3 mantle=vec3(.043,.047,.036)*(.65+stone+grit*.58)+vec3(.32,.105,.016)*stone*stone;
  mantle+=vec3(1.6,.35,.034)*glow+vec3(.42,.61,.18)*glow*glow;
  vec3 core=mix(vec3(.055,.006,.002),vec3(1.,.25,.026),smoothstep(.23,.45,r)*(.75+.3*stone));
@@ -58,7 +59,7 @@ export function IoSection({ radius, slice }: { radius: number; slice: ReturnType
     }),
     [],
   );
-  const uniforms = useMemo(() => ({ activity: slice.activity }), [slice]);
+  const uniforms = useMemo(() => ({ activity: slice.activity, oval: slice.oval }), [slice]);
   useFrame(({ camera, gl }, dt) => {
     const group = ref.current,
       moon = group?.parent;

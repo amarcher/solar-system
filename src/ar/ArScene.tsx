@@ -93,6 +93,7 @@ import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
 import { transitRadius } from '../features/pilot/ioTransit';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
+import { forcingLabel, forcingBrief, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
 import {ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
 import {resonant} from '../features/pilot/resonance';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -1050,6 +1051,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const alignment=useSyncExternalStore(clock.subscribe,clock.snapshot);
   useEffect(()=>{if(!rhythm){clock.release();clock.setPace('normal-speed');}},[clock,rhythm]);
   const visibleOrbits = rhythm ? orbits : 'all';
+  const tugsOff = useSyncExternalStore(clock.subscribe, clock.tugsOff);
+  useEffect(() => {
+    if (!insideIo || visibleOrbits !== 'eccentric') clock.resetForcing();
+  }, [clock, insideIo, visibleOrbits]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // The planet whose moons are drawn: the last one visited, so they do not vanish mid-flight on the way out.
   const [moonsOf, setMoonsOf] = useState<string | null>(null);
@@ -1744,6 +1749,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         setField(lesson.tideSource);
         setIoFlex(lesson.flex);
         setCutIo(lesson.insideIo);
+        if (lesson.ioForcing) clock.setForcing(lesson.ioForcing.driven, lesson.ioForcing.fraction);
         if (lesson.site) {
           setReading({site: lesson.site, visible: true, turn: ioTurn(lesson.site.index), arriving: true, instant: true});
         }
@@ -3180,6 +3186,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (tidalView && focusId === 'io')
         add(ioFlex ? 'heat' : 'stretch', ioFlex ? 'Juno infrared hot spots' : 'Watch Io flex',
           () => resonance(ioFlex ? 'io' : 'io-flex'));
+      if (insideIo && visibleOrbits === 'eccentric')
+        add(tugsOff ? 'relink' : 'unlink', forcingLabel(tugsOff), () => clock.setForcing(tugsOff), tugsOff);
       if(tidalView && focusId==='io')add('interior',insideIo?'Close cutaway':'Inside Io',()=>{
         if(insideIo)setCutIo(false);
         else if(resonance('io-flex'))setCutIo(true);
@@ -3385,7 +3393,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (action === 'show') controls.expand();
         else controls.hide();
       },
-      observation, ioFlex,insideIo,
+      observation, ioFlex,insideIo, forcing: insideIo && visibleOrbits==='eccentric' ? forcingBrief(tugsOff) : undefined,
       markSite: site => {
         setIoFlex(false);
         setCutIo(false);
@@ -3427,13 +3435,20 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
+        const forcing = insideIo && forcingRequest(question);
+        if (forcing) {
+          if (visibleOrbits === 'circular') return 'Restore eccentric orbits first. The circular comparison holds all three tracks round.';
+          if (forcing === 'read') return forcingReading(clock.ioForcing);
+          clock.setForcing(forcing === 'on');
+          return forcingBrief(forcing === 'off') + (clock.held ? ' Resume to see the change.' : '');
+        }
         const slice=ioInteriorRequest(question);
         if(slice==='open' && !active && !visiting && !surface && resonance('io-flex')){
           setCutIo(true);
           return ioInteriorBrief;
         }
         if(slice==='close' && insideIo){setCutIo(false);return 'Io’s cutaway is closed.';}
-        if(slice==='explain' && insideIo)return ioInteriorBrief;
+        if(slice==='explain' && insideIo)return ioInteriorBrief + (visibleOrbits==='circular' ? '' : ' ' + forcingBrief(tugsOff));
         if(!active&&!browsing&&observed&&skyReturn(question))return openSky(observed,false,false,/launch moment/i.test(question));
         if(!active&&!surface&&!visiting&&!browsing&&!virtual&&ceilingRequest(question))return openSky(undefined,false,true);
         if(!active&&!surface&&!visiting&&!browsing&&nightRequest(question))return openSky(undefined,/greenwich/i.test(question));
@@ -3643,7 +3658,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       paceStatus: rhythm ? clock.paceBrief() : '',
       alignment:rhythm?alignment:'',
       geometry: rhythm && (clock.held || reducedMotion) && !clock.scrubbing
-        ? pausedGeometry(clock.current, visibleOrbits === 'circular') : '',
+        ? pausedGeometry(clock.current, visibleOrbits === 'circular', clock.ioForcing?.fraction) : '',
       align:(request)=>{
         if(signal && isNamedStop(request))setExhibit(undefined);
         if (!rhythm && isNamedStop(request)) {
@@ -3683,7 +3698,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [ascent,reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [ascent,reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused

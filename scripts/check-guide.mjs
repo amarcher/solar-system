@@ -64,6 +64,13 @@ try {
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io mantle')));
       await say('Why does Io heat up?');
       await wait('Internal friction');
+      await say('Turn off resonant tugs');
+      await wait('Resonant tugs off');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io mantle')?.children[0].children[0].material.uniforms.oval.value<.75));
+      await say('How oval is the orbit now?');
+      await wait('original eccentricity');
+      await say('Restore resonant tugs');
+      await wait('Resonant tugs on');
       await say('Compare circular orbits');
       await wait('Circular comparison');
       await say('Close the cutaway');
