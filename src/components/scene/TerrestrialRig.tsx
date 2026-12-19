@@ -1,5 +1,6 @@
 import { useCallback, useRef, useEffect, useLayoutEffect } from 'react';
-import { useFrame } from '@react-three/fiber';
+import type { SkyFrame, SkyCamera } from '../../hooks/useSkyMoments';
+import { addAfterEffect, useFrame, useThree } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
 
 import type { LensRequest } from '../../features/pilot/optics';
@@ -20,12 +21,23 @@ const OPENING_BODIES = ['venus', 'jupiter', 'mars', 'saturn', 'moon', 'mercury']
 
 /** A request to turn the view toward a point in the sky. `key` changes per request. */
 export type SkyLookRequest =
-  | (SkyLook & { id?: string; shadow?: boolean; rise?: boolean; horizon?: boolean; immediate?: boolean; key: number })
+  | { pose: SkyFrame; key: number }
+  | (SkyLook & {
+      id?: string;
+      shadow?: boolean;
+      rise?: boolean;
+      horizon?: boolean;
+      immediate?: boolean;
+      key: number;
+    })
   | { lens: LensRequest; key: number };
 
 const skyLenses = { wide: 1, natural: 2, telephoto: 10, telescope: 96 };
 
 interface TerrestrialRigProps {
+  recorder?: React.RefObject<SkyCamera>;
+  labels?: boolean;
+  constellations?: boolean;
   selected?: string | null;
   satelliteZoom: React.RefObject<number>;
   /** When true, camera follows device orientation instead of manual drag */
@@ -45,6 +57,9 @@ interface TerrestrialRigProps {
 export function TerrestrialRig({
   selected,
   satelliteZoom,
+  recorder,
+  labels,
+  constellations,
   deviceOrientation,
   headingRef,
   pitchRef,
@@ -58,6 +73,43 @@ export function TerrestrialRig({
   const opened = useRef(false);
   const aim = useRef<(SkyLook & { id?: string }) | null>(null);
   const lastZoom = useRef(1);
+  const canvas = useThree((s) => s.gl.domElement);
+  const fixed = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const port = recorder?.current;
+    if (!port) return;
+    // Read the real framebuffer only on an explicit save. No continuous
+    // readback, preserveDrawingBuffer or capture of the site's HTML.
+    let detach: (() => void) | undefined;
+    port.capture = (save) => {
+      detach?.();
+      detach = addAfterEffect(() => {
+        detach?.();
+        const frame = port.frame;
+        if (!frame) return;
+        const image = document.createElement('canvas');
+        const ratio = Math.min(1, 560 / Math.max(canvas.width, canvas.height));
+        image.width = Math.max(1, Math.round(canvas.width * ratio));
+        image.height = Math.max(1, Math.round(canvas.height * ratio));
+        let preview = '';
+        try {
+          const context = image.getContext('2d');
+          if (context) {
+            context.drawImage(canvas, 0, 0, image.width, image.height);
+            preview = image.toDataURL('image/jpeg', 0.9);
+          }
+        } catch {
+          /* An unavailable thumbnail must not lose the observation. */
+        }
+        save(frame, preview);
+      });
+    };
+    return () => {
+      detach?.();
+      delete port.capture;
+      delete port.frame;
+    };
+  }, [canvas, recorder]);
 
   // This camera is shared with the Orrery and Moon lab. Never leak Sky's
   // narrow field into the next flight, including an interrupted zoom.
@@ -136,6 +188,24 @@ export function TerrestrialRig({
   useEffect(() => {
     if (!look) return;
     steered.current = true;
+    fixed.current = null;
+    if ('pose' in look) {
+      const { azimuth, polar, zoom, tracking, time } = look.pose;
+      const c = controlsRef.current;
+      if (!c) return;
+      c.stop();
+      c.rotateTo(azimuth, polar, false);
+      c.zoomTo(zoom, false);
+      lastZoom.current = zoom;
+      c.azimuthRotateSpeed = c.polarRotateSpeed = 1 / zoom;
+      // Preserve even an off-centre frame. A tracked telescope resumes
+      // following the selected body only when its clock moves again.
+      fixed.current = time;
+      aim.current = tracking
+        ? { id: tracking, azimuth: (-azimuth * 180) / Math.PI, altitude: (polar * 180) / Math.PI - 90 }
+        : null;
+      return;
+    }
     if ('lens' in look) {
       let zoom =
         look.lens === 'closer'
@@ -147,11 +217,18 @@ export function TerrestrialRig({
       // can still fill the view with craters beyond this preset.
       const target = aim.current?.id;
       const camera = controlsRef.current?.camera;
-      if (look.lens === 'telescope' && camera && 'fov' in camera && engineReady &&
-          (target === 'moon' || target === 'sun' || isDiscPlanet(target))) {
+      if (
+        look.lens === 'telescope' &&
+        camera &&
+        'fov' in camera &&
+        engineReady &&
+        (target === 'moon' || target === 'sun' || isDiscPlanet(target))
+      ) {
         const date = new Date(timeRef.current);
-        const radius = isDiscPlanet(target) ? planetDisc(target,date,observer).radius : discRadius(target,date,observer);
-        zoom = 0.78 * Math.min(1, camera.aspect) * Math.tan(camera.fov * Math.PI / 360) / radius;
+        const radius = isDiscPlanet(target)
+          ? planetDisc(target, date, observer).radius
+          : discRadius(target, date, observer);
+        zoom = (0.78 * Math.min(1, camera.aspect) * Math.tan((camera.fov * Math.PI) / 360)) / radius;
       }
       controlsRef.current?.zoomTo(zoom, !reducedMotion);
       return;
@@ -166,12 +243,15 @@ export function TerrestrialRig({
     const controls = controlsRef.current;
     if (look.rise && controls && 'fov' in controls.camera) {
       const camera = controls.camera;
-      const tangent = Math.tan(camera.fov * Math.PI / 360);
-      controls.zoomTo(Math.max(1, Math.min(4, tangent / .14, camera.aspect * tangent / .125)), false);
+      const tangent = Math.tan((camera.fov * Math.PI) / 360);
+      controls.zoomTo(Math.max(1, Math.min(4, tangent / 0.14, (camera.aspect * tangent) / 0.125)), false);
     } else if (look.shadow && look.id === 'moon' && controls && 'fov' in controls.camera) {
       const camera = controls.camera;
-      const radius = discRadius('moon',new Date(timeRef.current),observer);
-      controls.zoomTo(.76*Math.min(1,camera.aspect)*Math.tan(camera.fov*Math.PI/360)/radius,false);
+      const radius = discRadius('moon', new Date(timeRef.current), observer);
+      controls.zoomTo(
+        (0.76 * Math.min(1, camera.aspect) * Math.tan((camera.fov * Math.PI) / 360)) / radius,
+        false,
+      );
     } else if (look.shadow && controls) {
       const A = AstronomyService.loadedEngine();
       const site = new A.Observer(observer.latitude, observer.longitude, observer.elevation);
@@ -211,6 +291,10 @@ export function TerrestrialRig({
     const controls = controlsRef.current;
     const target = aim.current;
     if (!controls || !target?.id || !engineReady || deviceOrientation || controls.camera.zoom < 10) return;
+    if (fixed.current !== null) {
+      if (Math.trunc(timeRef.current) === fixed.current) return;
+      fixed.current = null;
+    }
     if (isSatellite(target.id) && controls.camera.zoom >= 60) satelliteZoom.current = controls.camera.zoom;
     const direction = skyDirection(target.id, new Date(timeRef.current), observer);
     if (direction.altitude <= 0) {
@@ -229,6 +313,19 @@ export function TerrestrialRig({
     controls.camera.position.set(0, 0, 0);
     controls.camera.updateMatrixWorld();
     const zoom = controls.camera.zoom;
+    if (recorder && engineReady) {
+      recorder.current.frame = {
+        time: Math.trunc(timeRef.current),
+        site: observer,
+        selected: selected ?? null,
+        zoom,
+        azimuth: controls.azimuthAngle,
+        polar: controls.polarAngle,
+        tracking: aim.current?.id,
+        labels: !!labels,
+        constellations: !!constellations,
+      };
+    }
     if (zoom !== lastZoom.current) {
       lastZoom.current = zoom;
       // A wide view keeps the horizon. As it narrows, ease toward the
@@ -254,7 +351,13 @@ export function TerrestrialRig({
     <CameraControls
       ref={controlsRef}
       minZoom={1}
-      maxZoom={isDiscPlanet(selected) ? 80000 : look && 'shadow' in look && look.shadow && look.id === 'jupiter' ? 3400 : 144}
+      maxZoom={
+        isDiscPlanet(selected)
+          ? 80000
+          : look && 'shadow' in look && look.shadow && look.id === 'jupiter'
+            ? 3400
+            : 144
+      }
       minDistance={0.01}
       maxDistance={0.01}
       dragToOffset={false}

@@ -282,6 +282,19 @@
   gap: 2px;
 }
 
+.world-scenes header:has(.world-scenes__return) .world-scenes__sky {
+  font-size: 0;
+  padding: 0;
+  gap: 0;
+}
+.world-scenes header:has(.world-scenes__return) .world-scenes__sky svg { display: block; }
+@media (max-width: 400px), (max-height: 540px) {
+  .world-scenes header:has(.world-scenes__return) .world-scenes__facts { padding: 0; font-size: 16px; gap: 2px; }
+}
+@media (max-width: 360px) {
+  .world-scenes header:has(.world-scenes__return) .world-scenes__facts svg { display: none; }
+  .world-scenes header:has(.world-scenes__return) button { min-width: 38px; padding: 0 3px; }
+}
 .world-scenes[data-earth] header {
   gap: 2px;
   flex-wrap: wrap;

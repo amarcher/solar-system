@@ -124,6 +124,8 @@ interface SolarSystemSceneProps {
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
   skyTarget?: string | null;
   skyLook?: SkyLookRequest | null;
+  recordLabels?: boolean;
+  recorder?: React.RefObject<import('../../hooks/useSkyMoments').SkyCamera>;
   orreryMission?: Mission;
   /** Rubin Observatory finds shown in the orrery; null hides the layer. */
   rubin?: { asteroids: RubinAsteroid[]; selectedId: string | null; view: 'follow' | 'orbit'; onSelect: (id: string) => void } | null;
@@ -170,7 +172,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ interior, ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -367,6 +369,7 @@ function SceneCanvas({ interior, ringVisit, deferOrbitMaps, meeting, stormGuide,
             headingRef={deviceHeadingRef}
             pitchRef={devicePitchRef}
             look={skyLook}
+            recorder={recorder} labels={recordLabels} constellations={showConstellations}
           />
         ) : (
           <CameraRig locate={earthPicker?.locate && !!earthPicker.site} meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />

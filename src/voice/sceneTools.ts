@@ -26,6 +26,7 @@ export interface SceneVoiceState {
   startPlanetFlight?: (world: import('../features/pilot/rockyWorld').FlightPlanet) => string;
   choosePreview?: (message: string) => string | undefined;
   pointOrbit?: PointOrbit;
+  canRestoreLaunch?: boolean;
   skyAction?: (message: string) => string | undefined;
   sceneReading?: (question: string) => string | undefined;
   ioReading?: import('../features/pilot/ioHeat').IoSite;

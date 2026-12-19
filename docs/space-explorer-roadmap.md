@@ -44,6 +44,14 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## Return to a moment in Sky
+
+From Earth, open Local sky and the finder. Save a view or say “Save this sky”. Tap a preview or say “Show my last saved sky”. Recall pauses the clock and restores the site, orientation, lens, selection and label preferences. If compass tracking was on, it stops so a physical turn cannot override the restored view. After flying to Jupiter, the clock arrow in its scene picker restores the launch moment. Back and “Return to my sky” carry the running clock.
+
+- The last twelve observations live in memory. Reload clears them. Deleting a thumbnail removes that album entry. A trip retains a separate departure bookmark. Browser history references opaque numbers. No observation storage, location links or account are required.
+- Browser checks cover two sites, a changed Orrery date, real camera quaternion and magnification, thumbnail pixels, removal and reload. Run `node scripts/check-sky-moments.mjs`, `node scripts/check-earth-site.mjs`, `node scripts/check-sky-trip.mjs` and `SKY_MOMENTS=1 node scripts/check-guide.mjs` with the scripted guide.
+- This is a browser Sky capability. Test discovery of the two return icons, voice wording and whether visitors want durable saves. In Quest, keep head tracking independent of a saved view and make any transfer of an observing location explicit.
+
 ## Through the clouds of Venus
 
 At Venus choose Descent to Venus or [open the probe](https://spaceexplorer.tech/planets/venus?descent=1). Stella understands “Take me down through the clouds of Venus”, “stop at Earth pressure”, “go to 10 kilometers”, “show me the surface” and “show me the greenhouse effect”. The separate free flight remains available.

@@ -1,0 +1,86 @@
+.sky-album {
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #cbe0ff27;
+}
+.sky-album__strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffda9c77 transparent;
+}
+.sky-album button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #080d16;
+}
+.sky-album button:focus-visible,
+.sky-album button:hover {
+  outline: 2px solid #ffda9c;
+  outline-offset: -2px;
+}
+.sky-album .sky-album__save {
+  flex: 0 0 48px;
+  min-height: 44px;
+  gap: 8px;
+  color: #ffda9c;
+  background: #ffda9c14;
+}
+.sky-album .sky-album__save:only-child {
+  flex: 1;
+}
+.sky-album__item {
+  position: relative;
+  flex: 0 0 168px;
+}
+.sky-album__restore {
+  width: 100%;
+  height: 94px;
+  overflow: hidden;
+}
+.sky-album__restore img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(1.45);
+}
+.sky-album__restore span {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  background: linear-gradient(transparent, #030710eb);
+  padding: 18px 9px 6px;
+  font-size: 12px;
+}
+.sky-album__restore time {
+  color: #ffda9c;
+}
+.sky-album .sky-album__remove {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 34px;
+  height: 34px;
+  font-size: 19px;
+  background: #060a148c;
+}
+.sky-album small {
+  display: block;
+  color: #bac9df;
+  text-align: center;
+  font-size: 11px;
+  margin-top: 4px;
+}
