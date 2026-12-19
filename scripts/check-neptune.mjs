@@ -24,6 +24,7 @@ try {
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
     await p.addInitScript(() => {
       window.samples = [];
+      window.maxOffset = 0;
       window.__THREE_DEVTOOLS__ = new EventTarget();
       __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
@@ -32,6 +33,10 @@ try {
           const body =
             scene.getObjectByName('Encounter neptune') || scene.getObjectByName('Encounter triton');
           if (!body) return;
+          if (!route) {
+            const point = body.getWorldPosition(body.position.clone()).project(camera);
+            window.maxOffset = Math.max(maxOffset, Math.hypot(point.x, point.y));
+          }
           const project = (obj) => {
             const point = obj.getWorldPosition(obj.position.clone()).project(camera);
             return [((1 + point.x) * innerWidth) / 2, ((1 - point.y) * innerHeight) / 2];
@@ -110,6 +115,7 @@ try {
       await press('Pause motion');
       const max = await p.evaluate(() => Math.max(...samples.map((x) => x.mismatch)));
       assert.ok(max < 1e-6, String(max));
+      assert.ok(await p.evaluate(() => maxOffset < 1e-6));
       await press('About Voyager 2');
       await p.getByText(/gray on Triton/i).waitFor();
       await p.keyboard.press('Escape');

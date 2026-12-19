@@ -196,8 +196,13 @@ function Route({ model, press }: Props) {
     </>
   );
 }
-function frame(group: Group, model: Passage, camera: PerspectiveCamera | undefined, aspect: number) {
-  const view = model.view;
+function frame(
+  group: Group,
+  model: Passage,
+  view: View,
+  camera: PerspectiveCamera | undefined,
+  aspect: number,
+) {
   if (view === 'system') {
     group.rotation.set(model.pitch, model.target, 0);
     group.scale.setScalar(model.zoom);
@@ -231,11 +236,14 @@ export function EncounterModel(props: Props) {
   useEffect(() => {
     if (!model.data) void model.load();
   }, [model]);
-  const overview = model.view === 'system';
+  // Switch lenses on the frame React commits the new mesh. The clock
+  // can cross a handoff inside advance(), one frame before that commit.
+  const view = model.view;
+  const overview = view === 'system';
   useFrame(({ size }, dt) => {
     if (!model.data) return;
     model.advance(dt);
-    frame(root.current, model, camera, size.width / size.height);
+    frame(root.current, model, view, camera, size.width / size.height);
   }, -1);
   return (
     <group ref={root}>
@@ -243,7 +251,7 @@ export function EncounterModel(props: Props) {
         <>
           {overview && <Route {...props} />}
           {(['neptune', 'triton', 'proteus'] as const).map((id) =>
-            overview || model.view === id ? <Disk {...props} key={id} id={id} /> : null,
+            overview || view === id ? <Disk {...props} key={id} id={id} /> : null,
           )}
         </>
       )}
