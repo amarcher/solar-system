@@ -8,6 +8,7 @@ import {useJourney} from '../journey/useJourney';
 import {useReading} from '../journey/useReading';
 import {journeyCard} from './textSprite';
 import { RingIce } from '../features/rings/RingIce';
+import { showPan } from '../features/rings/pan';
 import { enterEdge, RingVisit } from '../features/rings/edge';
 import { moonReturn, type moonView } from './moonView';
 import { SkyFrame } from '../features/pilot/skyFrame';
@@ -1298,9 +1299,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return clouds.brief();
   }
 
-  const openIce = () => {
-    if (!session || !virtual) return;
+  const openIce = (pan=false) => {
+    if (!session || (!virtual && (!pan || spaceOn))) return;
     const view = new RingVisit(reducedMotion);
+    view.pan=pan;
+    view.tabletop=!virtual;
     view.change = () => setExhibit(prev => prev && 'ice' in prev && prev.ice === view
       ? {...prev,departure:view.ready?undefined:prev.departure} : prev);
     const dir = heading();
@@ -1614,9 +1617,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     const immersion = nativeVR || (!!portal && !!aperture) ? 1 : flight.space * (1 - roomReveal(strayed));
     const skyOpacity = (rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
-    sky.opacity.value = skyOpacity;
+    sky.opacity.value = ice?.ice.tabletop && !virtual ? 0 : skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
@@ -1668,6 +1671,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
   };
   const back = (toReport = false) => {
+    if(ice?.ice.pan && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
     if (ice || portal || clouds) {
       setExhibit(undefined);
       controls.show();
@@ -1756,6 +1760,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
   },[ringId]);
   const tap = ({id,site,spot,detail,band,record,part,seconds}:Tap) => {
+    if (ice?.ice.pan) return;
     if (photo?.flyby) {
       if (id==='flyby') controlFlyby(seconds);
       return;
@@ -2380,7 +2385,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
   const journey = useJourney({
     session, available: !!session && virtual,
-    here: ice ? (ice.ice.ready ? 'ice' : undefined) : active ? undefined :
+    here: ice && !ice.ice.pan ? (ice.ice.ready ? 'ice' : undefined) : active ? undefined :
       surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance' : undefined),
     visit: target=>{
       holdTravel();
@@ -2423,9 +2428,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
     const view = ice.ice;
-    add('back','Back to Saturn',back);
-    add('land','Descend to ring plane',()=>view.command('descend', back),view.target===0);
-    add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
+    add('back',view.pan && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
+    if(view.pan){
+      add('gravity',view.gravity?'Turn off Pan’s gravity':'Restore Pan’s gravity',()=>view.togglePull(),view.gravity);
+    }else{
+      add('gravity','Show Pan’s wakes',()=>view.setPan(true));
+      add('land','Descend to ring plane',()=>view.command('descend', back),view.target===0);
+      add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
+    }
     motion(view.paused,()=>view.command(view.paused?'play':'pause',back));
   } else if (rock) {
     add('back', 'Back to model', back);
@@ -2608,7 +2618,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
     if (virtual && focusId === 'jupiter' && !lineup && !pass) add('wind','Visit Jupiter clouds',()=>cloudCommand('open'));
-    if (virtual && focusId === 'saturn') add('orbit','Visit the ring ice',openIce);
+    if (virtual && focusId === 'saturn') add('orbit','Visit the ring ice',()=>openIce());
+    if (session && !spaceOn && !virtual && focusId==='saturn') add('gravity','Show Pan’s wakes',()=>openIce(true));
     if (focusId === 'saturn')
       add('lens', 'Focus Titan', () => flyTo(BODY_BY_ID.get('titan')!));
     if (focusId === 'titan')
@@ -2865,13 +2876,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
         if (clouds) return windSound.answer(question);
-        if (ice) return ice.ice.command(question,back);
-        if (chartOpen && focusId==='saturn' && enterEdge(question)) {
-          if (!virtual) {
+        if (ice && !portal) return ice.ice.command(question,back);
+        if (chartOpen && focusId==='saturn' && (enterEdge(question)||showPan(question))) {
+          if (!virtual && (!showPan(question) || spaceOn)) {
             controls.show();
             return 'Select Go to space in the room or return to the marked spot, then ask again.';
           }
-          openIce();
+          openIce(showPan(question));
           return 'Opening the Encke Gap. Wait for confirmation.';
         }
         if (surface && !signal) {
@@ -3160,7 +3171,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <RoomDragonfly part={component} key={craftId} craft={craft} report={setCraftStatus}/>
         </group>}
         {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
-          <RingIce view={ice.ice}/>
+          <RingIce view={ice.ice} tap={()=>{pressedButton(true);ice.ice.togglePull()}}/>
         </group>}
         {asteroid && <group position={asteroid.anchor} rotation-y={asteroid.yaw} name="Bennu exhibit">
           <RoomBennu view={asteroid.rock} tap={()=>holdTap({id:'bennu'})}/>
@@ -3242,7 +3253,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           window={ground.window} part={component} anchor={ground.anchor} mare={ground.anchor.mare} paused={ground.paused}
           clock={ground.clock} selectable={selectable} onVehicle={setVehicleReady}/>
       </group>}
-      <group ref={system} visible={false}>
+      {/* XR hit testing traverses invisible groups. The hidden ring chart
+          can otherwise intercept a ray meant for the exhibit in front. */}
+      <group ref={system} visible={false} intersectChildren={!active}>
         {lineup && <group name="Tide comparison" ref={row} quaternion={lineup.turn}
           scale={BODY_BY_ID.get('jupiter')!.radius * .58}>
           <ambientLight intensity={.46} color="#d5e0ff"/>

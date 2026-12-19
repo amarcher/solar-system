@@ -1,3 +1,4 @@
+import { PanWake } from './PanWake';
 import { useMemo, useRef, useEffect } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
@@ -117,7 +118,7 @@ function Ice({
   );
 }
 
-export function RingIce({ view }: { view: RingVisit }) {
+export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
   const texture = usePlanetTexture('saturn');
   const rings = useRingTexture('saturn');
   const reduced = useReducedMotion();
@@ -129,10 +130,26 @@ export function RingIce({ view }: { view: RingVisit }) {
   useFrame((_, dt) => {
     // The globe itself can be behind a turned headset. Arrival must not
     // depend on looking straight ahead during the crossing.
-    if (texture && rings && view.opening<1) view.rendered();
+    if (view.pan || (texture && rings && view.opening < 1)) view.rendered();
     view.advance(dt, reduced);
     if (field.current) field.current.position.y = -view.height;
   }, -1);
+  const horizon = useMemo(
+    () => ({
+      altitude: {
+        get value() {
+          return view.height;
+        },
+      },
+    }),
+    [view],
+  );
+  if (view.pan)
+    return (
+      <group key="pan" pointerEvents="auto" name="Encke Gap">
+        <PanWake view={view} tap={tap} />
+      </group>
+    );
   return (
     <group pointerEvents="none" name="Encke Gap">
       {/* Compress only the distant globe, keeping its angular diameter. */}
@@ -185,16 +202,7 @@ export function RingIce({ view }: { view: RingVisit }) {
           side={BackSide}
           transparent
           depthWrite={false}
-          uniforms={useMemo(
-            () => ({
-              altitude: {
-                get value() {
-                  return view.height;
-                },
-              },
-            }),
-            [view],
-          )}
+          uniforms={horizon}
           vertexShader={`
           varying vec3 p;
           void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
@@ -244,7 +252,10 @@ export function RingIce({ view }: { view: RingVisit }) {
 function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
   camera.aspect = aspect;
   camera.fov = aspect < 0.9 ? 86 : 65;
-  camera.rotation.set(view.pitch, view.angle, 0, 'YXZ');
+  if (view.pan) {
+    camera.fov = (2 * Math.atan((aspect < 0.9 ? 0.82 : 0.58) / view.zoom) * 180) / Math.PI;
+    camera.rotation.set(0, 0, 0);
+  } else camera.rotation.set(view.pitch, view.angle, 0, 'YXZ');
   camera.updateProjectionMatrix();
 }
 
