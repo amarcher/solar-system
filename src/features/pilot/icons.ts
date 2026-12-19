@@ -1,4 +1,7 @@
 export const icons = {
+  atmosphere:'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20q9-10 0-20',
+  infrared:'M5 22V3l-3 4m3-4 3 4m3 15V4l8 7v10l-3-4m3 4 3-4',
+  pressure:'M4 19a10 10 0 1 1 16 0H4ZM12 16l5-8M6 10l1 1m5-6v2m-1 9a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
   circleOrbit: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   ellipseOrbit: 'M2 12a10 6 0 1 0 20 0a10 6 0 1 0-20 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   plume:'M2 21q10-6 20 0M12 17Q11 7 4 5m8 12Q14 6 21 8M12 16V3M8 2h.2M16 4h.3M4 11h.2',

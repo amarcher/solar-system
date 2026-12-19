@@ -52,6 +52,32 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.VENUS_DROP) {
+    await p.goto('/', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=async message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=async text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Take me down through the clouds of Venus');
+      await wait('Above the clouds descending');
+      await say('Stop at Earth pressure');
+      await wait('Near Earth pressure paused');
+      await say('Show the instruments');
+      await p.getByText(/1.01 bar/).waitFor();
+      await say('Go to 10 kilometers');
+      await wait('47.4 bar');
+      await say('Show me the surface');
+      await wait('On the surface paused');
+      await say('Go back');
+      await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
+      assert.equal(new URL(p.url()).pathname,'/planets/venus');
+      assert.deepEqual(errors,[]);
+      console.log('Stella Venus descent and back');
+    }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,180))));throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.MERCURY_DAWN) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

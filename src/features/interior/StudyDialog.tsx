@@ -1,4 +1,16 @@
 import {
+  Descent,
+  title as venusTitle,
+  greenhouse,
+  credit as venusCredit,
+  facts,
+  reference,
+  venera,
+  clouds,
+  lengthSeconds,
+  readout,
+} from '../venus/descent';
+import {
   Dawn,
   title as sunrise,
   start,
@@ -19,12 +31,12 @@ import { icons } from '../pilot/icons';
 import { insideTitle, illustrated, names, sections, insideSource, JupiterSection } from './jupiter';
 import '../rings/edge.css';
 
-function DawnClock({ model }: { model: Dawn }) {
+function StudyClock({ model }: { model: Dawn | Descent }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let id = 0;
     const tick = () => {
-      if (ref.current) ref.current.value = String(model.day);
+      if (ref.current) ref.current.value = String(model instanceof Dawn ? model.day : model.seconds);
       id = requestAnimationFrame(tick);
     };
     tick();
@@ -33,12 +45,12 @@ function DawnClock({ model }: { model: Dawn }) {
   return (
     <input
       ref={ref}
-      aria-label="Earth days from perihelion"
+      aria-label={model instanceof Dawn ? 'Earth days from perihelion' : 'Descent time in seconds'}
       type="range"
-      min={start}
-      max={end}
+      min={model instanceof Dawn ? start : 0}
+      max={model instanceof Dawn ? end : lengthSeconds}
       step=".01"
-      defaultValue={model.day}
+      defaultValue={model instanceof Dawn ? model.day : model.seconds}
       onInput={(e) => model.seek(e.currentTarget.valueAsNumber)}
     />
   );
@@ -52,7 +64,7 @@ export function StudyDialog({
   guide,
   dive,
 }: {
-  model: JupiterSection | Plumes | Dive | Dawn;
+  model: JupiterSection | Plumes | Dive | Dawn | Descent;
   guide?: React.ReactNode;
   dive?: () => void;
   back: () => void;
@@ -121,10 +133,11 @@ export function StudyDialog({
     </button>
   );
   const plume = model instanceof Plumes ? model : undefined;
+  const descent = model instanceof Descent ? model : undefined;
   const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
   const toggle = () =>
-    model instanceof Dawn
+    model instanceof Dawn || model instanceof Descent
       ? model.command(model.paused ? 'resume' : 'pause', back)
       : model instanceof Dive
         ? model.depth(!model.deep)
@@ -136,7 +149,7 @@ export function StudyDialog({
     <dialog
       className="ice-view"
       ref={dialog}
-      aria-label={dawn ? sunrise : sea ? sea.title : plume ? title : insideTitle}
+      aria-label={descent ? venusTitle : dawn ? sunrise : sea ? sea.title : plume ? title : insideTitle}
       tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault();
@@ -198,7 +211,7 @@ export function StudyDialog({
             return;
           }
           const hit =
-            model instanceof Dive || model instanceof Dawn
+            model instanceof Dive || model instanceof Dawn || model instanceof Descent
               ? undefined
               : model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
           if (hit === 'ice') plume?.tap();
@@ -213,33 +226,80 @@ export function StudyDialog({
         <header>
           {button(
             'back',
-            dawn
-              ? 'Back to Mercury'
-              : sea
-                ? 'Back to ' + sea.name
-                : plume
-                  ? 'Back to Enceladus'
-                  : 'Back to Jupiter',
+            descent
+              ? 'Back to Venus'
+              : dawn
+                ? 'Back to Mercury'
+                : sea
+                  ? 'Back to ' + sea.name
+                  : plume
+                    ? 'Back to Enceladus'
+                    : 'Back to Jupiter',
             back,
           )}
           {voice &&
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
           {button(
             'info',
-            dawn
-              ? 'About the double sunrise'
-              : sea
-                ? 'About the ocean'
-                : plume
-                  ? 'About the plumes'
-                  : 'About the cutaway',
+            descent
+              ? 'About Venus descent'
+              : dawn
+                ? 'About the double sunrise'
+                : sea
+                  ? 'About the ocean'
+                  : plume
+                    ? 'About the plumes'
+                    : 'About the cutaway',
             () => read(!notes),
           )}
         </header>
       )}
+      {!cinema && !notes && descent?.instruments && (
+        <div className="venus-reading">
+          <output>{readout(descent.height)}</output>
+          {button('atmosphere', 'Stop at Earth pressure', () => descent.stop(50.4))}
+        </div>
+      )}
       {notes && (
         <aside>
-          {model instanceof Dawn ? (
+          {model instanceof Descent ? (
+            <>
+              <strong>{venusTitle}</strong>
+              <p>
+                {model.stage} · {readout(model.height)}
+              </p>
+              <p>
+                At about 50 km, air pressure is close to Earth’s at sea level. The clouds contain sulfuric
+                acid. At the bottom the pressure rises to about 90 times Earth’s.
+              </p>
+              <p>{greenhouse}</p>
+              <p>
+                On the surface, select the arrows to trace heat. Red pulses rise from the ground. Amber pulses
+                represent energy the air emits in different directions. Paths and speeds are symbolic.
+              </p>
+              <p>
+                {terrainSource('venus')} {venusCredit}
+              </p>
+              <a href={facts} target="_blank" rel="noreferrer">
+                NASA · Atmosphere ↗
+              </a>
+              <a href={clouds} target="_blank" rel="noreferrer">
+                ESA · Cloud decks ↗
+              </a>
+              <a href={reference} target="_blank" rel="noreferrer">
+                NASA · Pressure near 50 km ↗
+              </a>
+              <a href={venera} target="_blank" rel="noreferrer">
+                NASA · Venera panoramas ↗
+              </a>
+              <a href={rocks.venus.url} target="_blank" rel="noreferrer">
+                USGS · Magellan relief ↗
+              </a>
+              <p>
+                Approximate profile from Lodders &amp; Fegley, The Planetary Scientist’s Companion, table 5.3.
+              </p>
+            </>
+          ) : model instanceof Dawn ? (
             <>
               <strong>{sunrise}</strong>
               <p>{explanation}</p>
@@ -327,11 +387,24 @@ export function StudyDialog({
         </aside>
       )}
       {!cinema && (
-        <footer className={dawn ? 'ice-study' : undefined}>
-          {model instanceof Dawn ? (
+        <footer className={dawn || descent ? 'ice-study' : undefined}>
+          {model instanceof Descent ? (
+            <>
+              {button('replay', 'Replay descent', () => model.replay())}
+              <StudyClock model={model} />
+              {button('pressure', model.instruments ? 'Hide instruments' : 'Show instruments', () =>
+                model.command(model.instruments ? 'Hide instruments' : 'Show instruments', back),
+              )}
+              {model.height === 0
+                ? button('infrared', model.heat ? 'Hide infrared paths' : 'Show the greenhouse effect', () =>
+                    model.setHeat(!model.heat),
+                  )
+                : button('land', 'Land on Venus', () => model.stop(0))}
+            </>
+          ) : model instanceof Dawn ? (
             <>
               {button('replay', 'Replay sunrise', () => model.replay())}
-              <DawnClock model={model} />
+              <StudyClock model={model} />
               {button('sunrise', 'Center the Sun', () => model.center())}
               {button(
                 model.circular ? 'ellipseOrbit' : 'circleOrbit',

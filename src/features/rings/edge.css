@@ -101,3 +101,29 @@
   cursor:ew-resize;
 }
 .ice-view[data-idle]:not(:has(aside, :focus-visible)) input {pointer-events:none}
+
+.venus-reading {
+  position:absolute;
+  bottom:calc(86px + env(safe-area-inset-bottom));
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  padding:0 2px 0 14px;
+  background:#170c07cb;
+  color:#ffedcf;
+  white-space:pre;
+  font-size:clamp(13px,3vw,16px);
+  border-radius:22px;
+  font-variant-numeric:tabular-nums;
+  pointer-events:none;
+}
+.venus-reading button {
+  width:44px;
+  height:44px;
+  background:transparent;
+  color:#ffce7e;
+  border:0;
+  pointer-events:auto;
+  cursor:pointer;
+}
