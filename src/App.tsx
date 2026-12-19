@@ -673,6 +673,18 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (typeof plan === 'string') return plan;
     showTonight(plan.at, plan.dark, plan.target);
   }
+  const linkedSky = useRef(location.pathname === '/planets/earth' && new URLSearchParams(location.search).get('sky') === 'tonight');
+  useEffect(() => {
+    if (!linkedSky.current || !engineReady) return;
+    linkedSky.current = false;
+    if (location.pathname !== '/planets/earth') return;
+    const plan = tonightPlan(new Date(), observer);
+    if (typeof plan !== 'string') {
+      goToSystem();
+      visitTonight(plan.at, plan.dark, plan.target);
+    }
+  }, [engineReady, observer, goToSystem, visitTonight]);
+
   function skyAtPoint() {
     if (!earthSite) return;
     visitSite(earthSite);

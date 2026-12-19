@@ -209,18 +209,25 @@ const fragment = `
   }
 `;
 
-export function EarthHorizon({
+export function EarthHorizon(props: Omit<Parameters<typeof SiteHorizon>[0], 'observer' | 'rate'>) {
+  const { observer, rate } = useAstronomy();
+  return <SiteHorizon {...props} observer={observer} rate={rate} />;
+}
+
+export function SiteHorizon({
+  observer, rate,
   daylight,
   sun,
   moon,
   moonLevel,
 }: {
+  observer: import('../../astronomy/types').ObserverLocation;
+  rate: number;
   daylight: RefObject<number>;
   sun: RefObject<Group | null>;
   moon: RefObject<Group | null>;
   moonLevel: RefObject<number>;
 }) {
-  const { observer, rate } = useAstronomy();
   const reduced = useReducedMotion();
   const { settings } = useGraphicsQuality();
   const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;

@@ -591,6 +591,112 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.OBSERVATORY){
+        try{
+          await p.evaluate(()=>window.keepHeadsetScene=true);
+          await p.clock.setFixedTime(new Date('2026-12-17T01:30:00Z'));
+          const shot=async id=>{
+            await p.waitForTimeout(750);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/obs-'+room+'-'+id+'.jpg',quality:96});
+          };
+          await say('Show me tonight’s sky');
+          await context('[Earth observatory]');
+          if(room){
+            await p.waitForFunction(()=>!!scene.getObjectByName('Earth sky window'));
+            await p.waitForTimeout(1600);
+            await shot('window');
+            await press('Sky on my ceiling');
+            await context('Ceiling sky above passthrough');
+            await p.evaluate(()=>device.quaternion.set(Math.sin(.36),0,0,Math.cos(.36)));
+            await shot('ceiling');
+            await press('Sky window');
+            await context('Circular room window');
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          await p.waitForFunction(()=>!!scene.getObjectByName('Observer stars')?.children.some(o=>o.isPoints));
+          const direction=()=>p.evaluate(()=>scene.getObjectByName('Observer jupiter').position.toArray());
+          const initialPosition=await direction();
+          await shot('night');
+          const lookUp=()=>p.evaluate(()=>device.quaternion.set(Math.sin(.29),0,0,Math.cos(.29)));
+          await lookUp();
+          await shot('up');
+          // Catch a body that is selectable but culled by the scaled XR frustum.
+          const frame=(await p.screenshot()).toString('base64');
+          const peaks=await p.evaluate(async frame=>{
+            const image=new Image();
+            image.src='data:image/png;base64,'+frame;
+            await image.decode();
+            const ctx=document.createElement('canvas').getContext('2d');
+            const j=scene.getObjectByName('Observer jupiter');
+            return eye.cameras.map((camera,i)=>{
+              const v=j.getWorldPosition(scene.position.clone()).project(camera);
+              const x=image.width*(2*i+1+v.x)/4,y=image.height*(1-v.y)/2;
+              ctx.drawImage(image,x-5,y-5,10,10,0,0,10,10);
+              return ctx.getImageData(0,0,10,10).data.reduce((n,v,i)=>i%4===0?Math.max(n,v):n,0)
+            })
+          },frame);
+          console.log('Jupiter in both eyes',peaks);
+          assert.ok(peaks.length===2&&peaks.every(v=>v>160));
+          await press('Pause');
+          await context('Paused.');
+          await say('Where is Mars?');
+          await context('Mars');
+          await say('Find Jupiter');
+          await context('Jupiter');
+          await p.waitForFunction(()=>scene.getObjectByName('Observer jupiter')?.children.length===4);
+          await press('Show constellations');
+          await press('One hour later');
+          await context('02:30 UTC');
+          assert.notDeepEqual(await direction(),initialPosition);
+          await shot('lines');
+          await say('One hour earlier');
+          await context('01:30 UTC');
+          assert.deepEqual(await direction(),initialPosition);
+          if(room)await press('Fly to Jupiter');
+          else {
+            await lookUp();
+            await p.waitForTimeout(400);
+            await p.evaluate(()=>aimAt('Observer jupiter'));
+            await p.waitForTimeout(400);
+            for(const v of [1,0]){
+              await p.evaluate(v=>trigger(v),v);
+              await p.waitForTimeout(250);
+            }
+          }
+          await p.waitForFunction(()=>!scene.getObjectByName('Observer horizon'));
+          await p.waitForTimeout(1550);
+          await shot('jupiter');
+          const focus=await p.evaluate(()=>scene.getObjectByName('target-jupiter').getWorldPosition(scene.position.clone()).project(eye.cameras[0]).toArray());
+          console.log('Jupiter arrival',focus);
+          assert.ok(Math.abs(focus[0])<.5&&Math.abs(focus[1])<.5);
+          await say('Return to my sky');
+          await context('[Earth observatory]');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Observer horizon'));
+          assert.deepEqual(await direction(),initialPosition);
+          if(room)await press('Back to my room');
+          await press('Back to Earth');
+          await p.waitForFunction(()=>!scene.getObjectByName('Earth observatory'));
+          await p.waitForTimeout(1300);
+          await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+          await p.waitForTimeout(600);
+          await p.evaluate(()=>aimAt('earth'));
+          for(const v of [1,0]){
+            await p.waitForTimeout(300);
+            await p.evaluate(v=>trigger(v),v);
+          }
+          await p.waitForFunction(()=>!!scene.getObjectByName('earth-site-pin'));
+          await shot('pin');
+          await press('Sky from this spot');
+          await context('Marked Earth site');
+          await shot('marked');
+          await press('Back to Earth');
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Earth sky',room,initialPosition);
+        }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.VENUS_DROP){
         try{
           await p.evaluate(()=>window.keepHeadsetScene=true);

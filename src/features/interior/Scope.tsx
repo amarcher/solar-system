@@ -8,11 +8,13 @@ export function Scope({
   name,
   fov,
   pitch,
+  linear = false,
 }: {
   children: React.ReactNode;
   name: string;
   fov: number;
   pitch: number;
+  linear?: boolean;
 }) {
   const [scene] = useState(() => new Scene());
   const camera = useMemo(() => {
@@ -47,7 +49,10 @@ export function Scope({
               'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'
             }
             fragmentShader={
-              'uniform sampler2D image;varying vec2 v;void main(){gl_FragColor=texture2D(image,v);}'
+              `uniform sampler2D image;varying vec2 v;void main(){
+                gl_FragColor=texture2D(image,v);
+                ${linear ? '#include <colorspace_fragment>' : ''}
+              }`
             }
           />
         </mesh>
