@@ -1,0 +1,101 @@
+import { ringFrames, saturnBands } from '../../data/ringBands';
+
+// In the co-orbiting frame +z points into the gap, +x along the orbit.
+// At this scale use linearized Kepler shear, ignoring collisions and wakes.
+// Saturn mass rounded from https://ssd.jpl.nasa.gov/planets/phys_par.html
+export const [edge, outer] = saturnBands['Encke Gap'];
+export const angularRadius = Math.asin(ringFrames.saturn.radius / edge);
+export const angularSpeed = Math.sqrt((6.6743e-11 * 5.68e26) / (edge * 1000) ** 3);
+export const shear = -1.5 * angularSpeed;
+export const edgeBrief =
+  'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. No collisions are modeled.';
+export const edgeHint = 'At Saturn, offer “show me the ring ice” to see the Encke Gap up close.';
+export const enterEdge = (message: string) =>
+  /^(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you) )?(?:show me|visit|explore|see|take me to|fly (?:me )?(?:to|through|into)|go (?:to|into)) (?:the )?(?:ring ice|ring particles|ice in (?:saturn['’]s|the) rings|saturn['’]s rings up close|encke gap up close|inside saturn['’]s rings)[.!?]?$/i.test(
+    message.trim(),
+  );
+
+export class RingVisit {
+  angle = 0.12;
+  pitch = -0.11;
+  height = 10;
+  target = 10;
+  seconds = 0;
+  paused = false;
+  ready = false;
+  rendered() {
+    if (this.ready) return;
+    this.ready = true;
+    queueMicrotask(() => this.change?.());
+  }
+  brief() {
+    if (!this.ready) return 'Loading the Encke Gap. Wait for confirmation.';
+    return (
+      edgeBrief +
+      (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') +
+      (this.paused ? ' Drift paused.' : ' Drift playing.') +
+      ' Offer “descend”, “rise”, “pause”, “resume” or “back to Saturn”.'
+    );
+  }
+  change?: () => void;
+  constructor(reduced: boolean) {
+    this.paused = reduced;
+  }
+  advance(dt: number, reduced: boolean) {
+    const step = Math.min(0.06, Math.max(0, dt));
+    if (!this.paused) this.seconds += step;
+    this.height +=
+      Math.sign(this.target - this.height) *
+      Math.min(Math.abs(this.target - this.height), reduced ? Infinity : step * 3);
+  }
+  command(message: string, back: () => void) {
+    const q = message
+      .toLowerCase()
+      .trim()
+      .replace(/[.!?]+$/, '')
+      .replace(/^(?:stella,? |please )/, '');
+    if (/^(?:go )?back(?: to (?:saturn|orbit|the model))?$/.test(q)) {
+      back();
+      return 'Returning to the previous orbital view.';
+    }
+    if (/^(?:go down|descend|take me closer|go closer|go down to the ice)$/.test(q)) {
+      this.target = 0;
+      this.change?.();
+      return 'Moving to the ring plane beside the ice.';
+    }
+    if (/^(?:rise|go up|pull up|rise above the rings)$/.test(q)) {
+      this.target = 10;
+      this.change?.();
+      return 'Rising above the edge of the ring.';
+    }
+    if (/^(pause|resume|play)$/.test(q)) {
+      this.paused = q === 'pause';
+      this.change?.();
+      return this.paused ? 'Ring motion paused.' : 'Ring motion playing.';
+    }
+    if (
+      enterEdge(q) ||
+      /^(?:where are we|what am i looking at|what is this|how wide is the gap|what are (?:these|the rings) made of|is this real)$/.test(
+        q,
+      )
+    )
+      return this.ready ? edgeBrief : 'The ring view is still loading.';
+  }
+}
+
+// Approximate field of irregular ice on the dense side only. Keep the
+// near edge clear of the visitor for the entire descent and drift.
+export function particles(count: number, seed: number, near: number, far: number, maxRadius: number) {
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const result = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const size = maxRadius * (0.12 + 0.88 * random() ** 3);
+    const depth = near + (far - near) * random() ** 1.5;
+    const span = Math.min(160, depth * 1.6 + 8);
+    result.set(
+      [(random() - 0.5) * span * 2, (random() + random() - 1) * (4 - size), -depth - size * 1.45, size],
+      i * 4,
+    );
+  }
+  return result;
+}

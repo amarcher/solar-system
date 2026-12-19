@@ -1,0 +1,92 @@
+.app:has(.ice-view[open]) > :not(.ice-view, [data-solar-canvas]),
+.app:has(.ice-view[open]) [data-solar-canvas] :is(button, .scene-label, .ring-caption) {
+  visibility: hidden;
+}
+.ice-view[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  color: #eff5ff;
+  background: transparent;
+  font:
+    500 16px/1.5 'Space Grotesk',
+    sans-serif;
+}
+.ice-view::backdrop {
+  background: transparent;
+}
+.ice-view__sky {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.ice-view__sky:active {
+  cursor: grabbing;
+}
+.ice-view :is(header, footer) {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  transition: opacity 0.3s;
+}
+.ice-view header {
+  left: 16px;
+  right: 16px;
+  top: max(16px, env(safe-area-inset-top));
+  pointer-events: none;
+}
+.ice-view header button:first-child {
+  margin-right: auto;
+}
+.ice-view footer {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(22px, env(safe-area-inset-bottom));
+}
+.ice-view button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  cursor: pointer;
+  pointer-events: auto;
+  background: #0b1423c9;
+  border: 1px solid #d8e9ff42;
+  border-radius: 50%;
+  color: inherit;
+}
+.ice-view button:is(:focus-visible, :hover) {
+  color: #ffcb7e;
+  border-color: currentColor;
+}
+.ice-view aside {
+  position: absolute;
+  right: 16px;
+  top: 80px;
+  max-height: 60%;
+  overflow: auto;
+  background: #0a1221ed;
+  border-radius: 18px;
+  padding: 18px;
+  width: min(322px, 80vw);
+}
+.ice-view a {
+  display: block;
+  color: #ffcb7e;
+  margin-top: 10px;
+}
+.ice-view[data-idle]:not(:has(aside, :focus-visible)) :is(header, footer) {
+  opacity: 0;
+  pointer-events: none;
+}
+.ice-view[data-idle]:not(:has(aside, :focus-visible)) button {
+  pointer-events: none;
+}
