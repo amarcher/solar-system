@@ -4829,6 +4829,8 @@ try {
       await page.evaluate(()=>window.waitingForTracking=false);
       await page.waitForFunction(()=>window.xr?.isPresenting && eye.cameras.length===2 &&
         panels().Titan && scene.getObjectByName('Titan haze') && draws>100);
+      // Terrain preparation must be available without a worker download.
+      await page.waitForFunction(() => performance.getEntriesByName('kraken-coast-ready').length > 0);
       await page.screenshot({path:'/tmp/offline-room.jpg'});
       // Look down to recall the dock. Wait for actual controller hover,
       // since the dock can still be moving after an XR frame on slow GPUs.
@@ -6533,11 +6535,17 @@ try {
       assert.deepEqual(moved.grid,start.grid);
       await page.evaluate(()=>{device.position.x-=.21});
       await page.waitForTimeout(400);
+      assert.equal(await page.evaluate(() => performance.getEntriesByName('kraken-coast-ready').length), 1,
+        'prepare one shared shore field before first landing');
       await click('Kraken Mare');
       await page.evaluate(()=>device.quaternion.set(0,0,0,1));
       await panel('Titan dunes');
       await page.waitForTimeout(850);
       const sea=await readSite();
+      await page.waitForFunction(() => {
+        const uniforms = scene.getObjectByName('Titan surface').children[1].material.uniforms;
+        return uniforms.rockReady.value && uniforms.fracturedRock.value.image.width > 0;
+      });
       const trianglesPerEye = await page.evaluate(() => {
         let count = 0;
         scene.getObjectByName('Titan surface').traverseVisible(mesh => {
