@@ -7,6 +7,7 @@ import {Conjunctions} from '../../features/pilot/Conjunctions';
 import type { ResonanceClock } from '../../features/pilot/alignment';
 import {resonant,cycleSeconds} from '../../features/pilot/resonance';
 import { ringSystem } from '../../astronomy/moonSpacing';
+import { iceVolume } from '../../features/pilot/headsetIce';
 import {localLight} from '../../features/pilot/localLight';
 import type { Visit } from '../../features/visit/model';
 import { useRef, useMemo, useEffect } from 'react';
@@ -172,7 +173,9 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidal
   const major = useMemo(() => [...moons].sort((a,b) => b.diameter-a.diameter).slice(0,4), [moons]);
   const illuminated = (!!visit?.pilot || !!roomPass || !!roomSite || !!roomSun) && showMoons;
   // Materials retain their compiled uniform references while the cast of moons changes.
-  const lighting = useMemo(() => illuminated ? localLight(planet) : undefined, [illuminated, planet]);
+  const ice = useMemo(() => roomSite === 'europa' ? iceVolume() : undefined, [roomSite]);
+  useEffect(() => () => ice?.dispose(), [ice]);
+  const lighting = useMemo(() => illuminated ? localLight(planet, ice) : undefined, [illuminated, planet, ice]);
   const casters = useMemo(() => resonance ? major.filter(m => resonant(m.id)) : major, [major, resonance]);
   const pass = planet.id === 'jupiter' ? roomPass?.id ?? visit?.pilot?.place.ioPass : undefined;
   useFrame(({camera})=>lighting?.update(casters, planet.id==='earth'?camera.userData.tychoDawn:undefined, !!pass, roomPass?.sunlight ?? roomSun, disk?.radius === undefined ? room?.radiusBoost : disk.radius - planet.visualRadius, disk),-.5);
