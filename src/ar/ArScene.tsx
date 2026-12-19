@@ -1,3 +1,4 @@
+import {scoutFlight} from '../features/dragonfly/scout';
 import {useEnvironmentSound} from '../features/pilot/environmentSound';
 import {rotorMix} from '../features/dragonfly/rotorSound';
 import {useRotorDrive,rotorNote} from '../features/dragonfly/useRotorDrive';
@@ -840,8 +841,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
   const watchingEuropa = portal?.world==='europa';
   const windSound = useCloudSound(clouds ? 'jupiter' : undefined, stella === 'on' || stella === 'connecting', !!clouds?.paused);
-  const titanSound = useTitanSound(!!surface && !signal, stella === 'on' || stella === 'connecting',
-    !!surface?.anchor.mare && surface.paused);
   const [soundRight] = useState(() => new Vector3());
   const [soundEye] = useState(() => new Vector3());
   const tidalView = rhythm && !!focusId && resonant(focusId) && !active && !lineup && !visiting && !surface;
@@ -884,9 +883,18 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [mark, setMark] = useState<{ model: object; part?: CraftPart }>();
   const inspected = showingCraft ? craft : byVehicle ? surface?.anchor : undefined;
   const component = inspected && mark?.model === inspected ? mark.part : undefined;
-  const drive=useRotorDrive(!!inspected && (byVehicle || showingCraft),false,()=>{
+  const [scoutHeld,setScoutHeld]=useState(false);
+  const holdScout=(held:boolean)=>setScoutHeld(held);
+  if(!byVehicle && scoutHeld)holdScout(false);
+  const drive=useRotorDrive(!!inspected && (byVehicle || showingCraft),scoutHeld,()=>{
     if(inspected)setMark({model:inspected,part:'rotors'});
-  });
+  },byVehicle?()=>{
+    const a=surface!.anchor;
+    setMark(undefined);
+    return scoutFlight(Math.atan2(lander.x-a.x,lander.z-a.z),true);
+  }:undefined,holdScout);
+  const titanSound = useTitanSound(!!surface && !signal, stella === 'on' || stella === 'connecting',
+    scoutHeld || (!!surface?.anchor.mare && surface.paused));
   const miniatureSound=useEnvironmentSound(showingCraft?'Dragonfly':undefined,stella==='on'||stella==='connecting',false,rotorMix,rotorNote);
   const titanSite = surface?.anchor;
   const titanClock = surface?.clock;
@@ -1154,7 +1162,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return true;
   }
   function stepAround(direction: -1 | 1) {
-    if (!surface?.previous || surface.anchor.motion !== 'ground' || signal || photo) return false;
+    if (drive.flight || !surface?.previous || surface.anchor.motion !== 'ground' || signal || photo) return false;
     const anchor = circleDragonfly(surface.anchor, trackedHead(), direction);
     if (component) setMark({ model: anchor, part: component });
     setLanding({ ...surface, anchor });
@@ -2191,7 +2199,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setLanding(prev=>prev && {...prev,paused});
   };
   const titanAction = (action:TitanAction) => {
-    if(!surface)return false;
+    if(!surface || drive.flight)return false;
     const before=surface.anchor.motion;
     if(!steerTitan(surface.anchor,action,heading())){
       // A rejected descent above Dragonfly can still brake into hover.
@@ -2596,7 +2604,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const returning = byVehicle || !!surface.trail?.length;
     add(surface.dune || returning || surface.fromMap ? 'back' : 'up',
       surface.dune ? 'Cancel marker' : returning ? 'Back to my spot' : surface.fromMap ? 'Back to map' : 'Back to model', back);
-    if (byVehicle) {
+    if (drive.flight)motion(scoutHeld,()=>holdScout(!scoutHeld));
+    else if (byVehicle) {
+      add('fly','Fly Dragonfly',drive.depart);
       add(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running);
       add('previousPhoto', 'Step left around Dragonfly', () => stepAround(-1));
       add('nextPhoto', 'Step right around Dragonfly', () => stepAround(1));
@@ -2604,7 +2614,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(selectable&&!byVehicle)add('lens','Inspect Dragonfly',()=>inspectDragonfly());
     const state=surface.anchor.motion;
     if(state==='flight'||state==='landing')add('hover','Hover',()=>titanAction('hover'));
-    else add('fly',surface.anchor.mare?'Fly over Kraken Mare':'Fly over dunes',()=>titanAction('fly'));
+    else if(!byVehicle)add('fly',surface.anchor.mare?'Fly over Kraken Mare':'Fly over dunes',()=>titanAction('fly'));
     if (surface.anchor.mare) {
       if (photographic) {
         add('passages', surface.browsing ? 'Close passages' : 'Browse passages',
@@ -2836,7 +2846,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         return true;
       },
       showPhoto,
-      craftStatus:craft?craftStatus:undefined, component,rotorsOn:drive.running,
+      craftStatus:craft?craftStatus:undefined, component,rotorsOn:drive.running,scouting:drive.flight?(scoutHeld?"paused":"flying"):undefined,holdScout,
       earthView,
       spectrum,
       titanIR: displayedIR,
@@ -3121,7 +3131,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [reducedMotion,windGrid,journey.brief,component,drive.running,miniatureSound.enabled,titanSound.enabled,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused

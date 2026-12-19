@@ -11,11 +11,12 @@ export const shafts = [-1, 1].flatMap((side) =>
 );
 
 export function rotorMotion() {
-  return { angle: 0, speed: 0, sources: shafts.map(() => new Vector3()) };
+  return { thrust: 0, angle: 0, speed: 0, sources: shafts.map(() => new Vector3()) };
 }
 export type RotorMotion = ReturnType<typeof rotorMotion>;
 
-export function advanceRotors(motion: RotorMotion, run: boolean, dt: number) {
+export function advanceRotors(motion: RotorMotion, run: boolean, dt: number, thrust = 0) {
+  motion.thrust = thrust;
   const step = Math.min(dt, 0.08);
   const speed = Math.max(0, Math.min(1, motion.speed + ((run ? 1 : -1) * step) / 0.86));
   // Slow enough to read three blades independently, even at 30fps.
@@ -77,8 +78,10 @@ export function movingBlades(g: BufferGeometry) {
   const start = Math.min(...ids),
     count = Math.max(...ids) - start + 1;
   let last = 0;
-  return (angle: number) => {
-    if (angle === last) return;
+  let previousBlur = 0;
+  return (angle: number, blur = 0) => {
+    if ((angle === last && blur === previousBlur) || (blur === 1 && previousBlur === 1)) return;
+    previousBlur = blur;
     last = angle;
     const c = Math.cos(angle),
       s = Math.sin(angle);
@@ -86,15 +89,15 @@ export function movingBlades(g: BufferGeometry) {
       const { x, z, sign } = blade,
         sin = sign * s;
       for (const v of blade.vertices) {
-        if (angle === 0) {
+        if (angle === 0 && !blur) {
           p.setX(v.i, v.x);
           p.setZ(v.i, v.z);
           n.setX(v.i, v.nx);
           n.setZ(v.i, v.nz);
           continue;
         }
-        const dx = v.x - x,
-          dz = v.z - z;
+        const dx = (v.x - x) * (1 - blur),
+          dz = (v.z - z) * (1 - blur);
         p.setX(v.i, x + c * dx + sin * dz);
         p.setZ(v.i, z + c * dz - sin * dx);
         n.setX(v.i, c * v.nx + sin * v.nz);

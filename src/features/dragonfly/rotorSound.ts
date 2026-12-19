@@ -29,10 +29,11 @@ export function rotorMix(ctx: AudioContext, bus: GainNode) {
         pan.positionY.setTargetAtTime(offset.y, t, 0.035);
         pan.positionZ.setTargetAtTime(offset.z, t, 0.035);
       }
-      const sweep = 0.5 + 0.5 * Math.cos(3 * (motion?.angle ?? 0));
-      jet.filter.frequency.setTargetAtTime(240 + speed * (410 + 120 * sweep), t, 0.05);
-      jet.gain.gain.setTargetAtTime(speed * (0.058 + 0.087 * sweep), t, 0.032);
-      motor.filter.frequency.setTargetAtTime(85 + speed * 140, t, 0.06);
+      const thrust = motion?.thrust ?? 0;
+      const sweep = 0.5 + 0.5 * Math.cos(3 * (motion?.angle ?? 0)) * (1 - thrust);
+      jet.filter.frequency.setTargetAtTime(240 + speed * (410 + 120 * sweep + 270 * thrust), t, 0.05);
+      jet.gain.gain.setTargetAtTime(speed * (0.058 + 0.087 * sweep + 0.07 * thrust), t, 0.032);
+      motor.filter.frequency.setTargetAtTime(85 + speed * (140 + 130 * thrust), t, 0.06);
       motor.gain.gain.setTargetAtTime(0.18 * speed, t, 0.06);
     });
   };

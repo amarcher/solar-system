@@ -7,9 +7,10 @@ assert.ok(['localhost','127.0.0.1','spaceexplorer.tech'].includes(origin.hostnam
 const browser = await chromium.launch({channel:'chrome',args:['--mute-audio']});
 try {
   const touch=!!process.env.TOUCH;
-  const p = await browser.newPage({baseURL:origin.href,hasTouch:touch,isMobile:touch,
+  const p = await browser.newPage({baseURL:origin.href,reducedMotion:process.env.STILL?"reduce":"no-preference",hasTouch:touch,isMobile:touch,
     viewport:touch?{width:390,height:844}:{width:960,height:600}});
   const errors=[];
+  p.on('console',m=>{if(/Shader Error|GL_INVALID|Maximum update/.test(m.text()))errors.push(m.text().slice(-600));});
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin.origin?r.continue():r.abort());
   await p.addInitScript(() => {
@@ -21,9 +22,15 @@ try {
     window.__THREE_DEVTOOLS__=new EventTarget();
     window.__THREE_DEVTOOLS__.addEventListener('observe',({detail})=>{
       if(!detail.isScene)return;
-      detail.onAfterRender=()=>{
+      detail.onAfterRender=(_r,_s,eye)=>{
         const mesh=detail.getObjectByName('Dragonfly LV');
-        if(mesh?.visible)window.vehicle=mesh;
+        if(mesh?.visible){
+          window.vehicle=mesh;
+          if(window.trace){
+            const mid=mesh.position.clone().set(0,.8,0).applyMatrix4(mesh.matrixWorld).project(eye);
+            trace.push([mesh.material.uniforms.scoutTime.value,...mesh.position.toArray(),...eye.position.toArray(),mid.x,mid.y,mid.z]);
+          }
+        }
       };
     });
     const connect = GainNode.prototype.connect;
@@ -54,7 +61,7 @@ try {
       }),
     }));
   };
-  if(process.env.ROTORS){
+  if(process.env.ROTORS||process.env.SCOUT){
 
     p.setDefaultTimeout(8000);
     await p.goto('/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1');
@@ -66,6 +73,46 @@ try {
     const frame=()=>p.evaluate(()=>vehicle.geometry.attributes.position.version);
     await shot('park');
 
+    if(process.env.SCOUT){
+      await p.evaluate(()=>window.trace=[]);
+      await press('Fly Dragonfly');
+      const at=sec=>p.waitForFunction(t=>vehicle.material.uniforms.scoutTime.value>=t,sec,{timeout:15000});
+      await at(1.4);
+      await shot('lift');
+      await at(4.3);
+      await shot('above');
+      await p.keyboard.press('Space');
+      await p.waitForTimeout(250);
+      const still=()=>p.evaluate(()=>trace.at(-1).slice(0,4));
+      const held=await still();
+      await p.waitForTimeout(640);
+      assert.deepEqual(await still(),held);
+      await p.keyboard.press('Space');
+      for(const t of [7,10,14,17,21,24,26,27]){
+        await at(t);
+        await shot('t'+t);
+        if(touch && !process.env.STILL && (t===10||t===17)){
+          await menu();
+          await press(t===10?'Watch from the dunes':'Follow Dragonfly');
+        }
+      }
+      await p.waitForFunction(()=>!vehicle.getObjectByName('Rotor exposure'));
+      await shot('land');
+      const data=await p.evaluate(()=>trace);
+      console.log('Launch, far end, landing',data[0],data.find(row=>row[0]>=14),data.at(-1),'frames',data.length);
+      assert.deepEqual(data[0].slice(1,4),data.at(-1).slice(1,4));
+      if(touch && !process.env.STILL){
+        const far=data.find(r=>r[0]>14);
+        assert.ok(Math.hypot(far[1]-far[4],far[3]-far[6])>20);
+      }
+      if(process.env.STILL){
+        const fixed=data.find(r=>r[0]>1);
+        assert.ok(data.filter(r=>r[0]>1).every(r=>r.slice(4,7).every((value,i)=>Math.abs(value-fixed[i+4])<.001)));
+      }
+      assert.ok(data.every(row=>Math.abs(row[7])<1 && Math.abs(row[8])<1 && row[9]<1));
+      assert.ok(Math.max(...data.map(r=>Math.hypot(r[1]-data[0][1],r[3]-data[0][3])))>17.95);
+      assert.deepEqual(errors,[]);
+    }else{
     await press('Spin the rotors');
     await p.waitForTimeout(1300);
     await shot('spin');
@@ -99,6 +146,7 @@ try {
     await p.waitForTimeout(800);
     assert.equal(await p.getByRole('button',{name:'Spin the rotors'}).count(),0);
     assert.deepEqual(errors,[]);
+    }
   }else{
   const world=process.env.SOUND_WORLD ?? 'Titan';
   const titan=world==='Titan';

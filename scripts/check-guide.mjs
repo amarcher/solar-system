@@ -1438,6 +1438,23 @@ try {
     await say('Clear highlight');
     await highlight(0);
     assert.deepEqual(errors,[]);
+    if(process.env.SCOUT){
+      await say('Fly Dragonfly');
+      await wait('Starting the scouting flight');
+      await wait('[Dragonfly scouting flight]');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Rotor exposure')?.visible));
+      await say('Pause flight');
+      await wait('Scouting flight paused');
+      await say('Watch from the dunes');
+      await wait('Watching from the dunes.');
+      await say('Follow Dragonfly');
+      await wait('Following Dragonfly over the dunes.');
+      await say('Resume flight');
+      await wait('Scouting flight resuming');
+      await say('Back to my spot');
+      await p.waitForFunction(()=>!scenes.some(s=>s.getObjectByName('Rotor exposure')));
+      assert.deepEqual(errors,[]);
+    }
     console.log('Stella identified the dish, rotors and skids, answered a follow-up and cleared the guide');
     await browser.close();
     process.exit(0);

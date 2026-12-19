@@ -67,8 +67,8 @@ export function RotorPaths({
     if (state.current?.geometry !== model.geometry)
       state.current = { geometry: model.geometry, rotate: movingBlades(model.geometry) };
     if (!state.current.rotate) return;
-    if (!paused) advanceRotors(motion, running, dt);
-    state.current.rotate(motion.angle);
+    if (!paused) advanceRotors(motion, running, dt, drive.flight?.blur);
+    state.current.rotate(motion.angle, motion.thrust);
     const listener = eye ?? (gl.xr.isPresenting ? gl.xr.getCamera() : camera);
     model.updateWorldMatrix(true, false);
     if (eye) eye.updateMatrixWorld();
