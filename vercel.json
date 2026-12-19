@@ -7,6 +7,12 @@
   ],
   "headers": [
     {
+      "source": "/room-worker.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
       "source": "/index.html",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
