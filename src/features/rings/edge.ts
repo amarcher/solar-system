@@ -1,3 +1,4 @@
+import { Breakup, breakupHint, showBreakup } from './breakup';
 import { panBrief, showPan } from './pan';
 import { advanceOpening, smoothOpening } from '../pilot/aperture';
 import { ringFrames, saturnBands } from '../../data/ringBands';
@@ -12,13 +13,23 @@ export const shear = -1.5 * angularSpeed;
 export const edgeBrief =
   'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. No collisions are modeled.';
 export const edgeHint =
-  'At Saturn, offer “show me the ring ice” to see the Encke Gap up close or “show me Pan” to compare ring wakes.';
+  'At Saturn, offer “show me the ring ice” to see the Encke Gap up close or “show me Pan” to compare ring wakes. ' +
+  breakupHint;
 export const enterEdge = (message: string) =>
   /^(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you) )?(?:show me|visit|explore|see|take me to|fly (?:me )?(?:to|through|into)|go (?:to|into)) (?:the )?(?:ring ice|ring particles|ice in (?:saturn['’]s|the) rings|saturn['’]s rings up close|encke gap up close|inside saturn['’]s rings)[.!?]?$/i.test(
     message.trim(),
   );
 
 export class RingVisit {
+  study?: Breakup;
+  get diagram(): RingVisit | Breakup | undefined {
+    return this.study ?? (this.pan ? this : undefined);
+  }
+  openStudy() {
+    this.pan = false;
+    this.study = new Breakup(this.paused, () => this.change?.());
+    this.change?.();
+  }
   pan = false;
   tabletop = false;
   gravity = true;
@@ -29,6 +40,7 @@ export class RingVisit {
   zoom = 1;
 
   setPan(open: boolean) {
+    this.study = undefined;
     this.pan = open;
     this.change?.();
   }
@@ -62,6 +74,7 @@ export class RingVisit {
     queueMicrotask(() => this.change?.());
   }
   brief() {
+    if (this.study) return this.study.brief();
     if (this.pan)
       return (
         panBrief +
@@ -98,6 +111,10 @@ export class RingVisit {
       if (this.ready) queueMicrotask(() => this.change?.());
     }
     const step = Math.min(0.06, Math.max(0, dt));
+    if (this.study) {
+      this.study.advance(step);
+      return;
+    }
     if (!this.paused) {
       this.seconds += step;
       if (this.pan) this.panTime += step;
@@ -114,6 +131,24 @@ export class RingVisit {
       .trim()
       .replace(/[.!?]+$/, '')
       .replace(/^(?:stella,? |please )/, '');
+    if (showBreakup(q)) {
+      if (!this.study) this.openStudy();
+      else if (q.startsWith('replay')) this.study.replay();
+      return this.brief();
+    }
+    if (this.study && !showPan(q)) {
+      if (/^(?:go )?back(?: to (?:the )?(?:ice|ring ice|rings))?$/.test(q)) {
+        if (this.tabletop) back();
+        else this.setPan(false);
+        return this.tabletop ? 'Returning to Saturn.' : 'Returning to the nearby ice.';
+      }
+      if (/^(?:go )?back to (?:saturn|orbit|the model)$/.test(q)) {
+        this.study = undefined;
+        back();
+        return 'Returning to Saturn.';
+      }
+      return this.study.command(q);
+    }
     if (showPan(q)) {
       this.setPan(true);
       return this.brief();

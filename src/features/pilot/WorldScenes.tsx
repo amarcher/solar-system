@@ -26,7 +26,7 @@ export function WorldScenes({
   terra,
   curiosity, perseverance,
   dragonfly,
-  ringVisit,
+  ringVisit,breakup,
   survey,
   jupiterMap,
   compare,
@@ -55,6 +55,7 @@ export function WorldScenes({
   perseverance: () => void;
   dragonfly: () => void;
   ringVisit: () => void;
+  breakup:()=>void;
   survey: () => void;
   jupiterMap?: () => void;
   compare?: () => void;
@@ -298,6 +299,10 @@ export function WorldScenes({
               <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
                 <path d="M2 15Q12 5 22 6M2 19Q12 9 22 10M12 17l3-2 3 1 1 3-4 2-3-2z"/>
               </svg>Ring ice</button>}
+            {world.id==='saturn' && <button className="world-scenes__action" type="button" aria-label="Watch a moon break apart" onClick={()=>choose(breakup)}>
+              <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
+                <path d="M12 3a9 9 0 0 0 0 18l-2-6 4-4-4-3zM16 5l4 3-3 3-2-2zM16 15l4-2 1 4-3 2z"/>
+              </svg>Moon breakup</button>}
             {jupiterMap && (
               <button type="button" className="world-scenes__action" aria-label="Hubble map of Jupiter"
                 onClick={() => choose(jupiterMap)}>

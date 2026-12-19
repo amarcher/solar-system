@@ -11,7 +11,7 @@ The initial audit used main at `1dca800`. The web and installed Quest entries sh
 | Area | Available today | What is still missing |
 | --- | --- | --- |
 | Titan | Dunes, Dragonfly walkaround and scouting flight, Cassini observations, illustrated shores, methane showers, flight, local measurements | Mission sequences, extended device performance and listening tests |
-| Saturn | Measured band radii, orbital framing, illumination, shadow explanations, local Encke Gap ice, descent and Pan’s gravity experiment | A continuous approach from planetary scale, gap formation and collisions |
+| Saturn | Measured band radii, orbital framing, illumination, shadow explanations, local Encke Gap ice, descent, Pan’s wakes and an ice moon disruption experiment | A continuous approach from planetary scale, gap formation and collisions within the ring sheet |
 | Jupiter | Volumetric cloud flight on screen and in VR, measured storm winds, moon landscapes, alignment, transit, eclipse, tidal portraits, real-size comparison, mutual gravity, Outer Worlds stops | Quest frame pacing, tactile experiments |
 | Earth and sky | Observer, date and time, ephemerides, terrain pilots and sky navigation | Continuous ascent from a chosen location, geographic streaming and an exact return to the starting sky |
 | Navigation and Stella | Focus, deliberate landings, previous views, scene commands and dated news, a visitor-paced cross-platform journey. A wearer confirmed aiming and conversation | Verify post-switch landings while wearing the headset. Improve pointing references, interruptibility and recovery |
@@ -133,6 +133,16 @@ During cloud flight on Jupiter, Saturn, Uranus or Neptune, open More and select 
 These are illustrative filtered noise layers. The directional gust uses the local wind tangent and binaural filtering relative to camera or head orientation. Its strength depends on altitude and travel. On Jupiter the stronger gusts sample the same moving broad plumes as the visible clouds. The profile differences are artistic choices. A sourced recording mode and persistent sound preferences remain open.
 
 Run `node scripts/check-titan-sound.mjs` for Titan and repeat with SOUND_WORLD set to each capitalized giant name. With the scripted guide use XR_SOUND=1 XR_SPACE=1 ROOM_GUIDE=1 in the headset check, then add XR_CLOUD=1. Browser meters confirmed two channels and pause silence on all five worlds. In stereo simulation a half-turn reversed the dominant ear of the Jupiter gust. Check perceived loudness, direction and fatigue with a wearer.
+
+### Could a moon become a ring?
+
+[Open the ice moon experiment](https://spaceexplorer.tech/planets/saturn?breakup=1) or choose Moon breakup in Saturn’s scenes. At Saturn on Quest, ask Stella “Show me a moon breaking apart”. Try “Follow two pieces”, “Show me the end”, “Move farther from Saturn”, “Move closer to Saturn” and “Replay”. The two runs share elapsed time and the same 603 ice blocks. Tap the pile to compare. Drag to rotate, pinch or scroll to zoom and scrub to pause on screen. Optional gold and blue tracks show the previous 48 simulated minutes of two blocks that start on the inner and outer sides.
+
+[NASA’s Cassini FAQ](https://science.nasa.gov/mission/cassini/faq/) describes tidal disruption among several possible origins. This hypothetical loose moon is unrelated to Pan. No real moon is being destroyed. Three simulated hours cover only the initial spreading. The camera fits each distribution separately. Block shapes, illumination, color and scale are illustrative. In the tabletop view Saturn is a miniature direction marker.
+
+Run `node scripts/assets/ice-moon.mjs` to regenerate the 1.75 MB lazy-loaded data. The calculation uses the [JPL SAT441 Saturn GM](https://ssd.jpl.nasa.gov/sats/phys_par/), local linear tides and Coriolis acceleration in a rotating frame. Each initially synchronous pile has self-gravity, frictionless dissipative contacts and no cohesion. The assumed solid density is 900 kg/m³ with voids between blocks. Neither other moons nor existing rings are included. At 83,000 km from center the along-orbit span of block centers grows from 683 m to 6,956 m. At 215,000 km it stays near 680 m. Halving the orbital integration step from six seconds to three gave 6,952 m and 676 m respectively. This checks numerical sensitivity for one packing, without predicting a universal threshold.
+
+Run `node scripts/check-breakup.mjs` for desktop and touch comparison, failed download recovery and Back. Enable BREAKUP=1 in the scripted XR_RING_ICE check for stereo room and immersive comparisons. Verify reach, pointing and detail on a worn headset.
 
 ### Pan and Saturn’s A ring
 

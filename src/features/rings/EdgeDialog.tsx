@@ -1,9 +1,35 @@
+import { breakupBrief, breakupLabel, minutes, type Breakup } from './breakup';
 import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
 import { panBrief } from './pan';
 import { edgeBrief, type RingVisit } from './edge';
 import './edge.css';
+
+function Scrubber({ study }: { study: Breakup }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      if (ref.current) ref.current.value = String(study.time);
+      if (!study.paused) id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, [study, study.paused, study.time]);
+  return (
+    <input
+      ref={ref}
+      type="range"
+      min={0}
+      max={minutes}
+      step={0.1}
+      defaultValue={study.time}
+      aria-label="Simulated minutes"
+      onInput={(e) => study.seek(e.currentTarget.valueAsNumber)}
+    />
+  );
+}
 
 export function EdgeDialog({
   view,
@@ -18,7 +44,8 @@ export function EdgeDialog({
   talking: boolean;
   guide?: React.ReactNode;
 }) {
-  const leave = () => (view.pan ? view.setPan(false) : back());
+  const { study, diagram } = view;
+  const leave = () => (view.diagram ? view.setPan(false) : back());
   const dialog = useRef<HTMLDialogElement>(null);
   const dragged = useRef(false);
   const start = useRef([0, 0]);
@@ -38,7 +65,8 @@ export function EdgeDialog({
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      if (view.pan) view.zoom = Math.min(3, Math.max(0.65, view.zoom * Math.exp(-event.deltaY * 0.0015)));
+      if (view.diagram)
+        view.diagram.zoom = Math.min(3, Math.max(0.65, view.diagram.zoom * Math.exp(-event.deltaY * 0.0015)));
       else
         view.target = Math.min(24, Math.max(0, view.target + event.deltaY * (event.deltaMode ? 0.7 : 0.022)));
       show();
@@ -85,7 +113,7 @@ export function EdgeDialog({
   return (
     <dialog
       ref={dialog}
-      aria-label="Inside Saturn’s rings"
+      aria-label={study ? 'Ice moon experiment' : 'Inside Saturn’s rings'}
       className="ice-view"
       tabIndex={-1}
       onCancel={(e) => {
@@ -95,13 +123,16 @@ export function EdgeDialog({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return;
         if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
         if (e.key === ' ') {
-          view.command(view.paused ? 'play' : 'pause', back);
-        } else if (view.pan && e.key.startsWith('Arrow')) {
+          if (study) study.play();
+          else view.command(view.paused ? 'play' : 'pause', back);
+        } else if (diagram && e.key.startsWith('Arrow')) {
           if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
-            view.yaw += e.key === 'ArrowLeft' ? 0.14 : -0.14;
-          else view.tilt = Math.max(0.13, Math.min(1.56, view.tilt + (e.key === 'ArrowUp' ? 0.1 : -0.1)));
+            diagram.yaw += e.key === 'ArrowLeft' ? 0.14 : -0.14;
+          else
+            diagram.tilt = Math.max(0.13, Math.min(1.56, diagram.tilt + (e.key === 'ArrowUp' ? 0.1 : -0.1)));
         } else if (e.key === 'ArrowDown') view.command('descend', back);
         else if (e.key === 'ArrowUp') view.command('rise', back);
         else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
@@ -114,12 +145,16 @@ export function EdgeDialog({
         className="ice-view__sky"
         onClick={(e) => {
           if (
-            view.pan &&
-            Math.hypot(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2) <
-              innerHeight * view.zoom * 0.075 &&
+            diagram &&
+            (study
+              ? study.pick?.(e.clientX, e.clientY)
+              : Math.hypot(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2) <
+                innerHeight * diagram.zoom * 0.075) &&
             !dragged.current
-          )
-            view.togglePull();
+          ) {
+            if (study) study.compare();
+            else view.togglePull();
+          }
         }}
         onPointerDown={(e) => {
           dragged.current = fingers.current.size > 0;
@@ -135,14 +170,14 @@ export function EdgeDialog({
             scale = 1.4 / Math.min(innerHeight, innerWidth);
           if (Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 5)
             dragged.current = true;
-          if (view.pan) {
+          if (diagram) {
             if (fingers.current.size === 1) {
-              view.yaw += (e.clientX - p.x) * scale;
-              view.tilt = Math.min(1.56, Math.max(0.13, view.tilt + (e.clientY - p.y) * scale));
+              diagram.yaw += (e.clientX - p.x) * scale;
+              diagram.tilt = Math.min(1.56, Math.max(0.13, diagram.tilt + (e.clientY - p.y) * scale));
             }
             p.x = e.clientX;
             p.y = e.clientY;
-            if (prev) view.zoom = Math.max(0.65, Math.min(3, (view.zoom * span()) / prev));
+            if (prev) diagram.zoom = Math.max(0.65, Math.min(3, (diagram.zoom * span()) / prev));
             return;
           }
           if (fingers.current.size === 1) {
@@ -159,13 +194,27 @@ export function EdgeDialog({
       />
       {view.opening === 1 && guide}
       <header>
-        {button('back', view.pan ? 'Back to ring ice' : 'Back to Saturn', leave)}
+        {button('back', diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
         {voice && button('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
-        {view.opening === 1 && button('info', 'About the ring ice', () => setInfo(!info))}
+        {view.opening === 1 &&
+          button('info', study ? 'About the ice moon' : 'About the ring ice', () => setInfo(!info))}
       </header>
       {info && (
         <aside>
-          {view.pan ? (
+          {study ? (
+            <>
+              {breakupBrief} We replay three hours of gravity and collisions between 603 ice blocks in twenty
+              seconds. Switch between 83,000 and 215,000 km from Saturn’s center. The camera pulls back as the
+              pieces spread. Gold traces a block that starts nearer Saturn and blue traces one farther away.
+              Shape, lighting and scale are illustrative.
+              <a href="https://science.nasa.gov/mission/cassini/faq/" target="_blank" rel="noreferrer">
+                NASA · How did the rings form? ↗
+              </a>
+              <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">
+                JPL · Saturn’s gravity ↗
+              </a>
+            </>
+          ) : view.pan ? (
             <>
               {panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
               enlarged up to 19× and along-orbit distances divided by six. One second represents about 1.85
@@ -192,25 +241,44 @@ export function EdgeDialog({
           </a>
         </aside>
       )}
-      {view.opening === 1 && (
-        <footer>
-          {view.pan
-            ? button('gravity', view.gravity ? 'Turn off Pan’s gravity' : 'Restore Pan’s gravity', () =>
-                view.togglePull(),
-              )
-            : button('up', 'Rise above the rings', () => view.command('rise', back))}
-          {button(view.paused ? 'play' : 'pause', view.paused ? 'Resume drift' : 'Pause drift', () => {
-            view.command(view.paused ? 'play' : 'pause', back);
-          })}
-          {view.pan
-            ? button('replay', 'Reset view of Pan', () => {
-                view.zoom = 1;
-                view.yaw = -0.12;
-                view.tilt = 0.75;
-              })
-            : button('land', 'Descend to ring plane', () => view.command('descend', back))}
-          {!view.pan && button('gravity', 'Show Pan’s wakes', () => view.setPan(true))}
+      {study ? (
+        <footer className="ice-study">
+          {study.status === 'failed' ? (
+            button('replay', 'Retry ice moon', () => study.replay())
+          ) : study.status === 'loading' ? (
+            <span role="status">Loading…</span>
+          ) : (
+            <>
+              {button('pair', study.traceLabel, () => study.trace())}
+              {button(study.wide ? 'strongPull' : 'weakPull', study.orbitLabel, () => study.compare())}
+              {button(study.paused ? 'play' : 'pause', study.playLabel, () => study.play())}
+              <Scrubber study={study} />
+              {button('replay', 'Restart experiment', () => study.replay())}
+            </>
+          )}
         </footer>
+      ) : (
+        view.opening === 1 && (
+          <footer>
+            {view.pan
+              ? button('gravity', view.gravity ? 'Turn off Pan’s gravity' : 'Restore Pan’s gravity', () =>
+                  view.togglePull(),
+                )
+              : button('up', 'Rise above the rings', () => view.command('rise', back))}
+            {button(view.paused ? 'play' : 'pause', view.paused ? 'Resume drift' : 'Pause drift', () => {
+              view.command(view.paused ? 'play' : 'pause', back);
+            })}
+            {view.pan
+              ? button('replay', 'Reset view of Pan', () => {
+                  view.zoom = 1;
+                  view.yaw = -0.12;
+                  view.tilt = 0.75;
+                })
+              : button('land', 'Descend to ring plane', () => view.command('descend', back))}
+            {!view.pan && button('stretch', breakupLabel, () => view.openStudy())}
+            {!view.pan && button('gravity', 'Show Pan’s wakes', () => view.setPan(true))}
+          </footer>
+        )
       )}
     </dialog>
   );

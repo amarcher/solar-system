@@ -90,3 +90,14 @@
 .ice-view[data-idle]:not(:has(aside, :focus-visible)) button {
   pointer-events: none;
 }
+
+.ice-study {
+  align-items:center;
+}
+.ice-study input {
+  width:clamp(68px,calc(100vw - 248px),340px);
+  height:44px;
+  accent-color:#ffcb7e;
+  cursor:ew-resize;
+}
+.ice-view[data-idle]:not(:has(aside, :focus-visible)) input {pointer-events:none}

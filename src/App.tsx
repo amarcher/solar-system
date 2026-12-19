@@ -1,3 +1,4 @@
+import {showBreakup} from './features/rings/breakup';
 import { linkedJourney } from './journey/routes';
 import {JourneyBar} from './journey/JourneyBar';
 import {useJourney} from './journey/useJourney';
@@ -665,32 +666,38 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [departure,setDeparture]=useState<FlightSettings>();
   const leavingShore=ringVisit && !ringVisit.ready ? departure : undefined;
   if(departure && !leavingShore)setDeparture(undefined);
-  const openIce = (pan=false) => {
+  const openIce = (pan=false,study=false) => {
     const view = new RingVisit(matchMedia('(prefers-reduced-motion: reduce)').matches);
     if(!reducedMotion && flight?.pilot.activeScene==='kraken'){
       view.fromShore();
       setDeparture(flight);
     }
     view.pan=pan;
+    if(study)view.openStudy();
     view.change = () => refreshIce(i => i + 1);
     setIce(view);
   };
   const closeIce = () => setIce(undefined);
+  const linkedStudy=useRef(location.pathname==='/planets/saturn' && new URLSearchParams(location.search).get('breakup')==='1');
   const linkedPan = useRef(location.pathname === '/planets/saturn' && new URLSearchParams(location.search).get('pan')==='1');
   useEffect(()=>{
-    if(!linkedPan.current || !nearSaturn)return;
+    if(!nearSaturn || !(linkedPan.current||linkedStudy.current))return;
+    openIce(!linkedStudy.current,linkedStudy.current);
+    linkedStudy.current=false;
     linkedPan.current=false;
-    openIce(true);
   });
+  const showingStudy=!!ringVisit?.study;
   const showingPan=!!ringVisit?.pan;
   useEffect(()=>{
-    if(linkedPan.current)return;
+    if(linkedPan.current||linkedStudy.current)return;
     const url=new URL(location.href);
     if(url.pathname!=='/planets/saturn')return;
+    if(showingStudy)url.searchParams.set('breakup','1');
+    else url.searchParams.delete('breakup');
     if(showingPan)url.searchParams.set('pan','1');
     else url.searchParams.delete('pan');
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[showingPan]);
+  },[showingPan,showingStudy]);
   const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;
   const storm = useMemo(() => atJupiter ? new StormGuide() : undefined, [atJupiter]);
   const opal = useJupiterPhoto(atJupiter, true, () => {
@@ -747,13 +754,13 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if (demo==='loki') return flight?.pilot.locateHeat?.(prompt);
       return flight?.pilot.sceneReading?.(prompt);
     },
-    here:ringVisit ? (ringVisit.pan ? undefined : ringVisit.ready?'ice':'loading') : flight?.pilot.activeScene,
+    here:ringVisit ? (ringVisit.diagram ? undefined : ringVisit.ready?'ice':'loading') : flight?.pilot.activeScene,
     visit: target => {
       gallery.current?.close();
       sceneChoices.current?.close();
       setToolbarOpen(false);
       setFactsFor(null);
-      if(target==='ice' && ringVisit?.pan){
+      if(target==='ice' && ringVisit?.diagram){
         ringVisit.setPan(false);
         return;
       }
@@ -922,9 +929,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         (message => galleryChoice.current?.(message) ?? localChoice.current?.(message)) : undefined,
       sceneReading: ringVisit ? message => ringVisit.command(message,closeIce)
         : nearSaturn ? message => {
-          if (!enterEdge(message) && !showPan(message)) return;
+          if (!enterEdge(message) && !showPan(message) && !showBreakup(message)) return;
           sceneChoices.current?.close();
-          openIce(showPan(message));
+          openIce(showPan(message),showBreakup(message));
+          if(showBreakup(message))return 'Opening the ice moon experiment.';
           return 'Opening the A ring at the Encke Gap. Wait for the view to load.';
         } : !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.sceneReading ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
       flightWorld: flight && flight.pilot.place.level !== 'system'
@@ -971,7 +979,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       else viewTransition(() => goToMission(missionId), ['detail-open']);
     },
     onGoBack: () => {
-      if (ringVisit) { if(ringVisit.pan)ringVisit.setPan(false);else closeIce(); return; }
+      if (ringVisit) { if(ringVisit.diagram)ringVisit.setPan(false);else closeIce(); return; }
       if (opal.dialog) {opal.close();return;}
       if(flight?.pilot.closeChoices){flight.pilot.closeChoices();return;}
       if(flight){flight.pilot.send('back');return;}
@@ -1022,7 +1030,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes ringVisit={openIce} observer={observer} locate={site => mark({
+    <WorldScenes ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
     })} tonight={openTonight} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />

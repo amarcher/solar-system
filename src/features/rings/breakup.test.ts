@@ -1,0 +1,69 @@
+import { readFileSync } from 'node:fs';
+import { describe, it, expect, vi } from 'vitest';
+import { decodeMoon, showBreakup, minutes } from './breakup';
+import { RingVisit } from './edge';
+
+describe('Saturn ice moon', () => {
+  const data = new Int16Array(new Uint8Array(readFileSync('public/models/ice-moon.bin')).buffer);
+  const run = decodeMoon(data);
+  const read = (wide: boolean, t: number) => {
+    const positions = new Float32Array(3 * run.count),
+      light = new Float32Array(2 * run.count);
+    const extent = run.sample(t, wide, positions, light);
+    return { positions, light, extent };
+  };
+  it('starts with the same pile and conserves its center in both rotating frames', () => {
+    expect(read(true, 0)).toEqual(read(false, 0));
+    for (const wide of [false, true]) {
+      const mass = run.radii.reduce((s, r) => s + r ** 3, 0);
+      for (const time of [0, 30.1, 90, 135.5, 180]) {
+        const { positions: p, light } = read(wide, time);
+        expect(light.every((v) => v >= 0 && v <= 1)).toBe(true);
+        for (let k = 0; k < 3; k++) {
+          const center = run.radii.reduce((s, r, i) => s + r ** 3 * p[i * 3 + k], 0) / mass;
+          expect(Math.abs(center)).toBeLessThan(0.15);
+        }
+      }
+    }
+    expect(() => decodeMoon(data.slice(0, -1))).toThrow();
+  });
+  it('tracks the same particles, with inner ice leading and outer ice trailing', () => {
+    expect(run.fragment(591, 0, false).z).toBeLessThan(-300);
+    expect(run.fragment(394, 0, false).z).toBeGreaterThan(300);
+    expect(run.fragment(591, minutes, false).x).toBeGreaterThan(2500);
+    expect(run.fragment(394, minutes, false).x).toBeLessThan(-3000);
+    expect(read(false, minutes).extent).toBeGreaterThan(3800);
+    expect(read(true, minutes).extent).toBeLessThan(480);
+  });
+  it('holds the old view through comparison, replay, and return', () => {
+    const v = new RingVisit(true),
+      back = vi.fn();
+    v.height = v.target = 3;
+    v.command('Show me a moon breaking apart', back);
+    const study = v.study!;
+    study.setStatus('ready');
+    v.advance(0.03, true);
+    expect(study.time).toBe(0);
+    v.command('follow two pieces', back);
+    expect(study.trails).toBe(true);
+    v.command('resume', back);
+    v.advance(0.04, true);
+    const t = study.time;
+    expect(t).toBeGreaterThan(0);
+    v.command('move farther from Saturn', back);
+    expect(study.wide).toBe(true);
+    expect(study.time).toBe(t);
+    v.command('show me the end', back);
+    expect(study.paused).toBe(true);
+    expect(study.time).toBe(minutes);
+    v.command('replay', back);
+    expect(study.time).toBe(0);
+    v.command('back', back);
+    expect(v.study).toBeUndefined();
+    expect(v.paused).toBe(true);
+    expect(v.height).toBe(3);
+    expect(back).not.toHaveBeenCalled();
+    expect(showBreakup('Can you show me how a moon breaks apart?')).toBe(true);
+    expect(showBreakup('How does a moon break apart?')).toBe(false);
+  });
+});

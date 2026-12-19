@@ -1,8 +1,11 @@
+import { IceMoon } from './IceMoon';
 import { PanWake } from './PanWake';
 import { useMemo, useRef, useEffect } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
   BackSide,
+  Vector3,
+  type Mesh,
   ShaderMaterial,
   Group,
   IcosahedronGeometry,
@@ -130,7 +133,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
   useFrame((_, dt) => {
     // The globe itself can be behind a turned headset. Arrival must not
     // depend on looking straight ahead during the crossing.
-    if (view.pan || (texture && rings && view.opening < 1)) view.rendered();
+    if (view.diagram || (texture && rings && view.opening < 1)) view.rendered();
     view.advance(dt, reduced);
     if (field.current) field.current.position.y = -view.height;
   }, -1);
@@ -144,6 +147,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
     }),
     [view],
   );
+  if (view.study) return <IceMoon study={view.study} tabletop={view.tabletop} bands={texture} tap={tap} />;
   if (view.pan)
     return (
       <group key="pan" pointerEvents="auto" name="Encke Gap">
@@ -252,8 +256,8 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
 function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
   camera.aspect = aspect;
   camera.fov = aspect < 0.9 ? 86 : 65;
-  if (view.pan) {
-    camera.fov = (2 * Math.atan((aspect < 0.9 ? 0.82 : 0.58) / view.zoom) * 180) / Math.PI;
+  if (view.diagram) {
+    camera.fov = (2 * Math.atan((aspect < 0.9 ? 0.82 : 0.58) / view.diagram.zoom) * 180) / Math.PI;
     camera.rotation.set(0, 0, 0);
   } else camera.rotation.set(view.pitch, view.angle, 0, 'YXZ');
   camera.updateProjectionMatrix();
@@ -262,6 +266,28 @@ function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
 export function EdgeLayer({ view }: { view: RingVisit }) {
   const scene = useMemo(() => new Scene(), []);
   const camera = useMemo(() => new PerspectiveCamera(65, 1, 0.03, 500), []);
+  const study = view.study;
+  useEffect(() => {
+    if (!study) return;
+    // Test the visible debris, including the tips of the stream after a
+    // drag or zoom. Keep a minimum finger-sized target on small fragments.
+    const point = new Vector3();
+    return study.bindPick((x, y) => {
+      const m = scene.getObjectByName('Ice moon fragments') as Mesh | undefined;
+      if (!m) return false;
+      const centers = m.geometry.getAttribute('center');
+      const radii = m.geometry.getAttribute('radius');
+      const projection = innerHeight * camera.projectionMatrix.elements[5] * 0.5 * m.parent!.scale.x;
+      for (let i = 0; i < centers.count; i++) {
+        point.fromBufferAttribute(centers, i).applyMatrix4(m.matrixWorld);
+        const reach = 13 + (projection * radii.getX(i)) / -point.z;
+        point.project(camera);
+        if (Math.hypot((1 + point.x) * innerWidth * 0.5 - x, (1 - point.y) * innerHeight * 0.5 - y) < reach)
+          return true;
+      }
+      return false;
+    });
+  }, [study, camera, scene]);
   useFrame(({ gl, size }) => {
     orient(camera, size.width / size.height, view);
     gl.setRenderTarget(null);
