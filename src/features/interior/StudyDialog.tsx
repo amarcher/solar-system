@@ -1,3 +1,4 @@
+import {Seasons,credit as seasonCredit,title as seasonsTitle,source as seasonsSource,worlds} from '../seasons/model';
 import {
   Descent,
   title as venusTitle,
@@ -31,12 +32,12 @@ import { icons } from '../pilot/icons';
 import { insideTitle, illustrated, names, sections, insideSource, JupiterSection } from './jupiter';
 import '../rings/edge.css';
 
-function StudyClock({ model }: { model: Dawn | Descent }) {
+function StudyClock({ model }: { model: Dawn | Descent | Seasons }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let id = 0;
     const tick = () => {
-      if (ref.current) ref.current.value = String(model instanceof Dawn ? model.day : model.seconds);
+      if (ref.current) ref.current.value = String(model instanceof Seasons ? model.fraction : model instanceof Dawn ? model.day : model.seconds);
       id = requestAnimationFrame(tick);
     };
     tick();
@@ -45,12 +46,12 @@ function StudyClock({ model }: { model: Dawn | Descent }) {
   return (
     <input
       ref={ref}
-      aria-label={model instanceof Dawn ? 'Earth days from perihelion' : 'Descent time in seconds'}
+      aria-label={model instanceof Seasons ? 'Fraction of the orbit' : model instanceof Dawn ? 'Earth days from perihelion' : 'Descent time in seconds'}
       type="range"
       min={model instanceof Dawn ? start : 0}
-      max={model instanceof Dawn ? end : lengthSeconds}
-      step=".01"
-      defaultValue={model instanceof Dawn ? model.day : model.seconds}
+      max={model instanceof Seasons ? 1 : model instanceof Dawn ? end : lengthSeconds}
+      step={model instanceof Seasons ? .0001 : .01}
+      defaultValue={model instanceof Seasons ? model.fraction : model instanceof Dawn ? model.day : model.seconds}
       onInput={(e) => model.seek(e.currentTarget.valueAsNumber)}
     />
   );
@@ -64,7 +65,7 @@ export function StudyDialog({
   guide,
   dive,
 }: {
-  model: JupiterSection | Plumes | Dive | Dawn | Descent;
+  model: JupiterSection | Plumes | Dive | Dawn | Descent | Seasons;
   guide?: React.ReactNode;
   dive?: () => void;
   back: () => void;
@@ -133,11 +134,12 @@ export function StudyDialog({
     </button>
   );
   const plume = model instanceof Plumes ? model : undefined;
+  const year = model instanceof Seasons ? model : undefined;
   const descent = model instanceof Descent ? model : undefined;
   const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
   const toggle = () =>
-    model instanceof Dawn || model instanceof Descent
+    model instanceof Dawn || model instanceof Descent || model instanceof Seasons
       ? model.command(model.paused ? 'resume' : 'pause', back)
       : model instanceof Dive
         ? model.depth(!model.deep)
@@ -149,7 +151,7 @@ export function StudyDialog({
     <dialog
       className="ice-view"
       ref={dialog}
-      aria-label={descent ? venusTitle : dawn ? sunrise : sea ? sea.title : plume ? title : insideTitle}
+      aria-label={year ? seasonsTitle : descent ? venusTitle : dawn ? sunrise : sea ? sea.title : plume ? title : insideTitle}
       tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault();
@@ -211,7 +213,7 @@ export function StudyDialog({
             return;
           }
           const hit =
-            model instanceof Dive || model instanceof Dawn || model instanceof Descent
+            model instanceof Dive || model instanceof Dawn || model instanceof Descent || model instanceof Seasons
               ? undefined
               : model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
           if (hit === 'ice') plume?.tap();
@@ -226,7 +228,7 @@ export function StudyDialog({
         <header>
           {button(
             'back',
-            descent
+            year ? 'Back to Uranus' : descent
               ? 'Back to Venus'
               : dawn
                 ? 'Back to Mercury'
@@ -241,7 +243,7 @@ export function StudyDialog({
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
           {button(
             'info',
-            descent
+            year ? 'About planetary seasons' : descent
               ? 'About Venus descent'
               : dawn
                 ? 'About the double sunrise'
@@ -262,7 +264,14 @@ export function StudyDialog({
       )}
       {notes && (
         <aside>
-          {model instanceof Descent ? (
+          {model instanceof Seasons ? (
+            <>
+              <strong>{model.reading}</strong>
+              <p>{seasonCredit}</p>
+              <p>Spin tilt {model.data?.orbit.tilt.toFixed(1)}° · The four points mark the equinoxes and solstices.</p>
+              <a href={seasonsSource} target="_blank" rel="noreferrer">NASA · Seasons ↗</a>
+            </>
+          ) : model instanceof Descent ? (
             <>
               <strong>{venusTitle}</strong>
               <p>
@@ -387,8 +396,15 @@ export function StudyDialog({
         </aside>
       )}
       {!cinema && (
-        <footer className={dawn || descent ? 'ice-study' : undefined}>
-          {model instanceof Descent ? (
+        <footer className={year || dawn || descent ? 'ice-study' : undefined}>
+          {model instanceof Seasons ? (
+            <>
+              {button('light','Next season',()=>model.step(1))}
+              <StudyClock model={model}/>
+              {button('lens',model.close?'Whole orbit':'Follow planet',()=>model.toggle())}
+              {button('lineup','Compare '+worlds[(worlds.indexOf(model.world)+1)%3],()=>model.compare(worlds[(worlds.indexOf(model.world)+1)%3]))}
+            </>
+          ) : model instanceof Descent ? (
             <>
               {button('replay', 'Replay descent', () => model.replay())}
               <StudyClock model={model} />
