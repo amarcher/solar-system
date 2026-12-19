@@ -44,6 +44,15 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## The Dance of the Moons
+
+[Begin at Jupiter](https://spaceexplorer.tech/?scene=resonance&journey=dance-of-moons), choose the second journey in Explore scenes or ask Stella to “Start the Dance of the Moons”. Each stop waits for the visitor. Copy the address at any of these six stops to share that chapter. Jupiter keeps its simulation between views.
+
+- Count one Ganymede orbit, light the stretching tracks, isolate Europa’s tide on Io, find Loki in Juno’s heat map, reverse the tide experiment and explore Europa’s illustrated ice.
+- Use the amber action beside the dots, open Journey notes in XR or say “Show me this step”. Reopen notes after a demonstration for a follow-up observation. Outer Worlds also offers methane rain and a detour to Pan’s wakes. Resume returns to the ring ice.
+- In mixed reality the first five stops work on the room model. Select Go to space before advancing to the ice. Visitors control pace and can leave at any stop.
+- Desktop and touch checks live in `scripts/check-dance.mjs` and `scripts/check-journey.mjs`. Run the XR_JOURNEY headset check with DANCE=1 for simulated VR and room entry. Verify unaided discovery, spoken interruptions and comfortable hand use with a wearer before considering this release-tested on Quest.
+
 ## Outer Worlds
 
 [Start at Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds) or open Explore scenes and select Outer Worlds. Copying the gallery link always shares the start. In the headset, select Go to space first. At the system overview, select the route icon. In either app say “start the Outer Worlds journey” to Stella. Each stop waits for a choice.

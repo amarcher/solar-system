@@ -1,11 +1,11 @@
 import { useReading } from './useReading';
 import { useEffect, useState, useRef } from 'react';
 import type { Journey } from './useJourney';
-import { stops } from './outerWorlds';
+import { icons } from '../features/pilot/icons';
 import './journey.css';
 
 export function JourneyBar({ journey, talking }: { journey: Journey; talking: boolean }) {
-  const { act, ready, stop, index, last, narrative } = journey;
+  const { act, ready, stop, stops, demo, index, last, narrative } = journey;
   const container = useRef<HTMLElement>(null);
   const [reading, read] = useState(false);
   const listen = useReading(reading && !talking ? narrative : undefined);
@@ -47,7 +47,7 @@ export function JourneyBar({ journey, talking }: { journey: Journey; talking: bo
     <nav
       ref={container}
       className="journey"
-      aria-label="Outer Worlds journey"
+      aria-label={journey.title + ' journey'}
       data-reading={(reading && ready) || undefined}
     >
       {ready && index > 0 && button('Previous stop', 'M15 5l-7 7 7 7', () => act('previous'))}
@@ -67,6 +67,11 @@ export function JourneyBar({ journey, talking }: { journey: Journey; talking: bo
       ) : (
         button('Resume journey', 'M6 4l13 8-13 8Z', () => act('resume'))
       )}
+      {demo &&
+        button(demo.label, icons[demo.icon], () => {
+          read(false);
+          act('demonstrate');
+        })}
       {ready && !last && button('Next stop', 'M9 5l7 7-7 7', () => act('next'))}
       {button('End journey', 'M6 6l12 12M6 18 18 6', () => act('finish'))}
       {reading && ready && (

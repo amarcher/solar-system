@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+const baseURL = process.argv[2] ?? 'http://localhost:4324';
+const browser = await chromium.launch({ channel: 'chrome' });
+try {
+  for (const touch of [false, true]) {
+    const p = await browser.newPage({
+      baseURL,
+      hasTouch: touch,
+      isMobile: touch,
+      viewport: touch ? { width: 390, height: 844 } : { width: 1150, height: 720 },
+    });
+    p.setDefaultTimeout(9000);
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (m) => {
+      if (/Shader Error|Maximum update depth|React has detected/.test(m.text())) errors.push(m.text());
+    });
+    await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
+    await p.addInitScript(() => {
+      window.scenes = [];
+      window.__THREE_DEVTOOLS__ = new EventTarget();
+      __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
+        if (s.isScene) scenes.push(s);
+      });
+      window.find = (name) => scenes.map((s) => s.getObjectByName(name)).find(Boolean);
+    });
+    const press = async (name, role = 'button') => {
+      if (await p.locator('.journey[data-idle]').count()) {
+        if (touch) await p.touchscreen.tap(15, 300);
+        else await p.mouse.move(52, 57);
+      }
+      await p.getByRole(role, { name, exact: true })[touch ? 'tap' : 'click']();
+    };
+    const shot = async (name) => {
+      await p.waitForTimeout(1300);
+      if (process.env.SHOTS)
+        await p.screenshot({ path: '/tmp/dance-' + touch + '-' + name + '.jpg', quality: 94 });
+    };
+    try {
+      await p.goto(touch ? '/?scene=resonance&journey=dance-of-moons' : '/');
+      if (!touch) {
+        await press('Explore scenes');
+        await shot('menu');
+        await press('The Dance of the Moons journey', 'link');
+      }
+      const steps = [
+        ['Three clocks', 'Count one Ganymede orbit', 'resonance-plane-io'],
+        ['A tide in rock', 'Light the stretching tracks', 'Tide clock io'],
+        ['Pulling on Io', 'Show Europa’s tide on Io', 'europa tidal field'],
+        ['A lake of lava', 'Find Loki Patera', 'JIRAM 4.8 μm'],
+        ['The return tug', 'Show Io’s tide on Europa', 'io tidal field'],
+        ['Under the ice', null, 'surface-tiles-europa'],
+      ];
+      for (const [i, [title, demo, mesh]] of steps.entries()) {
+        if (i) await press('Next stop');
+        await p.getByRole('button', { name: 'About this stop · ' + title }).waitFor();
+        if (i === 0) {
+          await press('About this stop · ' + title);
+          await shot('notes');
+          await press('Pause journey');
+          await press('Resume journey');
+        }
+        if (demo) await press(demo);
+        await p.waitForFunction((name) => !!window.find?.(name), mesh);
+        if (i === 1)
+          await p.waitForFunction(() => find('Tide clock io').material.uniforms.highlight.value > 0.01);
+        if (i === 3) await p.waitForFunction(() => find('JIRAM 4.8 μm').material.uniforms.chosen.value >= 0);
+        await shot(i);
+        console.log(touch, title, p.url());
+        assert.equal(new URL(p.url()).searchParams.get('journey'), 'dance-of-moons');
+        if (i === 2 && touch) {
+          await p.reload();
+          await p.getByRole('button', { name: 'About this stop · ' + title }).waitFor();
+        }
+      }
+      await press('End journey');
+      await p.waitForFunction(() => !location.search.includes('journey='));
+      assert.deepEqual(errors, []);
+    } catch (e) {
+      console.log(
+        errors,
+        p.url(),
+        await p.locator('.journey button').evaluateAll((bs) => bs.map((b) => b.ariaLabel)),
+      );
+      throw e;
+    }
+    await p.close();
+  }
+} finally {
+  await browser.close();
+}

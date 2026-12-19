@@ -133,10 +133,11 @@
 }
 /* Group the two Io events with the Moon phases and Tycho eclipse. The other rows retain four large previews. */
 @media (min-width: 760px), (max-height: 520px) and (min-width: 620px) {
+  .scene-picker__body .scene-picker__journey { grid-column:span 10; }
   .scene-picker__body .scene-picker__shot {
     grid-column: span 5;
   }
-  .scene-picker__shot:nth-of-type(n+5):nth-of-type(-n+9) {
+  .scene-picker__shot:nth-of-type(n+7):nth-of-type(-n+11) {
     grid-column: span 4;
   }
 }
@@ -147,7 +148,7 @@
   .scene-picker__body {
     grid-template-columns: repeat(20, minmax(0, 1fr));
     grid-template-rows: auto;
-    grid-auto-rows: min(17vw, calc((92dvh - 110px) / 4), 186px);
+    grid-auto-rows: min(17vw, calc((92dvh - 112px) / 5), 186px);
   }
 }
 @media (max-height: 520px) and (min-width: 620px) {
@@ -156,7 +157,7 @@
   }
   .scene-picker__body {
     grid-template-columns: repeat(20, minmax(0, 1fr));
-    grid-auto-rows: min(17vw, calc((92dvh - 81px) / 4));
+    grid-auto-rows: min(17vw, calc((92dvh - 81px) / 5));
     gap: 4px;
     padding: 4px 9px 9px;
   }
@@ -191,11 +192,13 @@
 }
 
 .scene-picker a.scene-picker__journey {
-  grid-column: 1/-1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 18px;
+  display:flex;
+  align-items:center;
+  font-size:clamp(13px,2vw,17px);
+  line-height:1.15;
+  padding:0 12px;
+  text-shadow:0 1px 6px #000;
+
   border-radius: 14px;
   background:
     linear-gradient(90deg,#060c18 0%,#060c18 26%,transparent 62%,#050c18af),
@@ -204,3 +207,8 @@
 }
 .scene-picker__journey small {display:block;color:#ffcb7e;font-size:12px}
 .scene-picker__journey:hover {box-shadow:inset 0 0 0 1px #ffcb7e}
+
+.scene-picker a[data-route="dance-of-moons"] {
+  background: linear-gradient(90deg,#060c18e6, #060c1899 55%,#060c181a),url('/scenes/io-flex.webp') right 45% / 76% auto no-repeat,#060c18;
+}
+.scene-picker__journey small {margin-bottom:3px;}
