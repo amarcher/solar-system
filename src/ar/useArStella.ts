@@ -1,3 +1,4 @@
+import { cloudAction, type CloudFlight, type CloudAction } from './cloudFlight';
 import { windRequest, windBrief } from '../features/pilot/jovianWind';
 import { windowCommand, windowNames, windowBrief, type WindowWorld } from './worldWindows';
 import {edgeHint,type RingVisit} from '../features/rings/edge';
@@ -40,6 +41,8 @@ import { moonVisitRequest, FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, 
 
 /** What the scene lets the voice guide do. */
 export interface ArControls {
+  clouds?:CloudFlight;
+  cloudCommand:(action: CloudAction)=>string;
   windowWorld?:WindowWorld;
   previewWorld?:(world:WindowWorld)=>boolean;
   journey?:import('../journey/useJourney').Journey;
@@ -139,11 +142,12 @@ function sceneDescription(id: string | null, view: ArControls | null) {
     (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (view?.journey?.brief?' '+view.journey.brief:'');
   if (!view?.spaceOn) return context;
   return (view.virtual
-    ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. Use explore_scene for requested Titan and Galilean moon visits. Back to my room restores passthrough. '
+    ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. Use explore_scene for requested Titan and Galilean moon visits. For Jupiter clouds the app listens for “fly through Jupiter’s clouds”. Back to my room restores passthrough. '
     : '[Outside the spot] Return to the marked spot to enable immersive visits. ') + context;
 }
 
 function describeView(id: string | null, view: ArControls | null) {
+  if(view?.clouds)return view.clouds.brief();
   if(view?.windowWorld)return windowBrief(view.windowWorld);
   if (view?.ringVisit) return view.ringVisit.brief();
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
@@ -428,6 +432,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           const hold = keepView(message);
           turn.begin(hold ? 'stay' : undefined);
           const here = controls.current;
+          const weather = cloudAction(message, !!here?.clouds, here?.focusId());
+          if (weather && here) {
+            turn.begin('stay');
+            conversation.current?.sendContextualUpdate(here.cloudCommand(weather));
+            return;
+          }
           const windowRequest=windowCommand(message,here?.windowWorld);
           if(windowRequest && here){
             turn.begin('stay');

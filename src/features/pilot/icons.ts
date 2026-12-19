@@ -38,6 +38,7 @@ export const icons = {
   clock: 'M12 2a10 10 0 1 0 .01 0M12 6v6l4 2',
   sunrise: 'M2 17h20M6 21h12M6 17a6 6 0 0 1 12 0M12 3v4M3 8l3 3M21 8l-3 3',
   back: 'M20 12H4m7-7-7 7 7 7',
+  climb: 'M4 16l8-7 8 7M4 10l8-7 8 7M4 21h16',
   up: 'M5 11l7-7 7 7M12 4v13M4 21h16',
   pause: 'M8 5v14M16 5v14',
   play: 'M6 4l13 8-13 8Z',
