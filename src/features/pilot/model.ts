@@ -79,6 +79,7 @@ export type Pilot = {
   activeScene?: import('./expedition').Expedition;
   discovery?: import('./expedition').Expedition;
   cloudSound?: import('./cloudSound').CloudSound;
+  drive?:import('../dragonfly/useRotorDrive').RotorDrive;
   titanSound?: ReturnType<typeof import('./titanSound').useTitanSound>;
   titanMeter?: import('./titanReading').TitanMeter;
   choosePreview?: (message: string) => string | undefined;

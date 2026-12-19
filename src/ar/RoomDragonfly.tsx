@@ -1,3 +1,4 @@
+import type {RotorDrive} from '../features/dragonfly/useRotorDrive';
 import { RotorPaths } from '../features/dragonfly/RotorPaths';
 import { partIds, type CraftPart } from '../features/dragonfly/parts';
 import { roomFinish } from '../features/dragonfly/finish';
@@ -9,11 +10,13 @@ import {orientCraft, type RoomCraft, type CraftStatus} from './rotorcraft';
 // Keep the miniature in XR reference-space metres. The geometry carries
 // baked ambient occlusion and illustrative linear vertex reflectances.
 export function RoomDragonfly({
-  craft,
+  craft, drive,sound,
   part,
   report,
 }: {
   craft: RoomCraft;
+  drive:RotorDrive;
+  sound?:(hidden:boolean,motion:RotorDrive['motion'])=>void;
   part?: CraftPart;
   report: (status: CraftStatus) => void;
 }) {
@@ -54,7 +57,8 @@ export function RoomDragonfly({
       target.geometry.dispose();
     };
   }, [report]);
-  useFrame(() => {
+  useFrame(({gl}) => {
+    sound?.(gl.xr.getSession()?.visibilityState!=='visible',drive.motion);
     focus.value = part ? partIds[part] : 0;
     const g = rig.current!;
     g.position.copy(craft.anchor);
@@ -76,7 +80,7 @@ export function RoomDragonfly({
         scale={0.195 * craft.zoom}
       >
         <mesh ref={mesh} name="Room rotorcraft" visible={false} position-y={-0.8}>
-          <RotorPaths focus={focus} />
+          <RotorPaths drive={drive} focus={focus} />
           <meshStandardMaterial onBeforeCompile={shader => roomFinish(focus,shader)} vertexColors side={DoubleSide} metalness={0.24} roughness={0.49} />
         </mesh>
       </group>

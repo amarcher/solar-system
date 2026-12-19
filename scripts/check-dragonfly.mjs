@@ -194,7 +194,7 @@ try {
         await p.getByRole('button',{name:'Copy view link'}).click();
         const url = await p.evaluate(()=>window.copiedView);
         console.log('Shared inspection', url);
-        assert.equal(new URL(url).searchParams.get('part'),'antenna');
+        assert.match(new URL(url).pathname,/^\/view\/titan\/[^/]+\/part\/antenna\/$/);
         const recipient = await browser.newPage({ viewport:{width:960,height:600}, reducedMotion:'reduce' });
         await recipient.route('**/*', r=>new URL(r.request().url()).origin===base.origin?r.continue():r.abort());
         await recipient.goto(url);
