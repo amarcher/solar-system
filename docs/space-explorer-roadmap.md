@@ -11,7 +11,7 @@ The initial audit used main at `1dca800`. The web and installed Quest entries sh
 | Area | Available today | What is still missing |
 | --- | --- | --- |
 | Titan | Dunes, parked Dragonfly, Cassini observations, illustrated shores, flight, local measurements | Rain, mission sequences, extended device performance and listening tests |
-| Saturn | Measured band radii, orbital framing, illumination, shadow explanations, local Encke Gap ice and controlled descent | A continuous approach from planetary scale, shepherd moons and ring experiments |
+| Saturn | Measured band radii, orbital framing, illumination, shadow explanations, local Encke Gap ice, descent and Pan’s gravity experiment | A continuous approach from planetary scale, gap formation and collisions |
 | Jupiter | Volumetric cloud flight on screen and in VR, measured storm winds, moon landscapes, alignment, transit, eclipse, tidal portraits, real-size comparison, mutual gravity, Outer Worlds stops | Quest frame pacing, tactile experiments |
 | Earth and sky | Observer, date and time, ephemerides, terrain pilots and sky navigation | Continuous ascent from a chosen location, geographic streaming and an exact return to the starting sky |
 | Navigation and Stella | Focus, deliberate landings, previous views, scene commands and dated news, a visitor-paced cross-platform journey. A wearer confirmed aiming and conversation | Verify post-switch landings while wearing the headset. Improve pointing references, interruptibility and recovery |
@@ -110,3 +110,13 @@ During cloud flight on Jupiter, Saturn, Uranus or Neptune, open More and select 
 These are illustrative filtered noise layers. The directional gust uses the local wind tangent and binaural filtering relative to camera or head orientation. Its strength depends on altitude and travel. On Jupiter the stronger gusts sample the same moving broad plumes as the visible clouds. The profile differences are artistic choices. A sourced recording mode and persistent sound preferences remain open.
 
 Run `node scripts/check-titan-sound.mjs` for Titan and repeat with SOUND_WORLD set to each capitalized giant name. With the scripted guide use XR_SOUND=1 XR_SPACE=1 ROOM_GUIDE=1 in the headset check, then add XR_CLOUD=1. Browser meters confirmed two channels and pause silence on all five worlds. In stereo simulation a half-turn reversed the dominant ear of the Jupiter gust. Check perceived loudness, direction and fatigue with a wearer.
+
+### Pan and Saturn’s A ring
+
+[Open Pan’s wakes](https://spaceexplorer.tech/planets/saturn?pan=1) or choose the gravity icon from the ring ice. Tap the moon to compare streams with and without its gravitational pull. Pause for a matched comparison. Drag to rotate and tilt, pinch or scroll to zoom. In Quest at Saturn, ask Stella “Show me Pan” to put the model in the room. In full space, enter from the ice or ask directly. Aim and pinch or press the trigger on Pan. Ask “Turn off Pan’s gravity”, “Turn it back on” or “Go back”.
+
+[Cassini observed wakes](https://science.nasa.gov/resource/revealing-pans-influence/) ahead of Pan on the inner edge and behind on the outer edge. The streams start on opposing sides of the 322 km gap. A planar Hill model integrates a steady flow past the moon in a circular rotating frame. It uses the [JPL nominal GM](https://ssd.jpl.nasa.gov/sats/phys_par/) of 0.00028 km³/s² and [mean period](https://ssd.jpl.nasa.gov/sats/elem/) of 0.575051 days. At the modeled edge the radial oscillation is roughly 1.5 km downstream. The comparison retains Saturn’s shear and starts with the gap open in both cases. It demonstrates wakes, omitting gap formation, collisions, self-gravity and dust ringlets.
+
+The illustrated moon takes its equatorial ridge from [Cassini’s close views](https://science.nasa.gov/saturn/moons/pan/). Pan is enlarged, radial excursions are enhanced up to 19× and along-track distances divided by six. Colored highlights distinguish the streams. One playback second advances about 1.85 modeled hours. Switching between solutions blends the geometry for clarity.
+
+Run `node scripts/check-pan.mjs http://localhost:4326` and the existing ring ice check. With the local scripted guide use XR_RING_ICE=1 XR_PAN=1 in the headset check, also with ROOM_GUIDE=1 XR_SPACE=1 and PAN_HAND=1. Browser and touch checks compare actual held frames and round trips. Simulated stereo checks cover both input methods, voice, room and immersive use. Verify real headset alignment and wearer comprehension of the colored streams separately.

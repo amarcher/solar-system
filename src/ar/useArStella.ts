@@ -205,7 +205,7 @@ function describeView(id: string | null, view: ArControls | null) {
     ' Select nearby sand to mark a spot, then select the marker to step there.' +
     (view.selectable ? ' Select the parked vehicle or say “inspect Dragonfly” to step closer.' : '');
   if(view?.selectable)return scene+' Select the parked vehicle or say “inspect Dragonfly” to step closer.';
-  return [scene,id==="saturn" && view?.virtual && edgeHint,view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
+  return [scene,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “show me Pan” for an experiment with ring wakes in the room.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
 }
 
 export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error' | 'blocked';

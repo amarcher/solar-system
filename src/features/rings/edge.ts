@@ -1,3 +1,4 @@
+import { panBrief, showPan } from './pan';
 import { advanceOpening, smoothOpening } from '../pilot/aperture';
 import { ringFrames, saturnBands } from '../../data/ringBands';
 
@@ -10,13 +11,31 @@ export const angularSpeed = Math.sqrt((6.6743e-11 * 5.68e26) / (edge * 1000) ** 
 export const shear = -1.5 * angularSpeed;
 export const edgeBrief =
   'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. No collisions are modeled.';
-export const edgeHint = 'At Saturn, offer “show me the ring ice” to see the Encke Gap up close.';
+export const edgeHint =
+  'At Saturn, offer “show me the ring ice” to see the Encke Gap up close or “show me Pan” to compare ring wakes.';
 export const enterEdge = (message: string) =>
   /^(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you) )?(?:show me|visit|explore|see|take me to|fly (?:me )?(?:to|through|into)|go (?:to|into)) (?:the )?(?:ring ice|ring particles|ice in (?:saturn['’]s|the) rings|saturn['’]s rings up close|encke gap up close|inside saturn['’]s rings)[.!?]?$/i.test(
     message.trim(),
   );
 
 export class RingVisit {
+  pan = false;
+  tabletop = false;
+  gravity = true;
+  strength = 1;
+  panTime = 0;
+  tilt = 0.75;
+  yaw = -0.12;
+  zoom = 1;
+
+  setPan(open: boolean) {
+    this.pan = open;
+    this.change?.();
+  }
+  togglePull(enabled = !this.gravity) {
+    this.gravity = enabled;
+    this.change?.();
+  }
   angle = 0.12;
   pitch = -0.11;
   height = 10;
@@ -43,13 +62,23 @@ export class RingVisit {
     queueMicrotask(() => this.change?.());
   }
   brief() {
+    if (this.pan)
+      return (
+        panBrief +
+        (this.gravity ? ' Pan’s gravity on.' : ' Pan’s gravity off. The dim moon marks its position.') +
+        (this.paused ? ' Ice paused.' : ' Ice moving.') +
+        ' Select Pan to switch its gravity off or on. Offer “turn off Pan’s gravity”, “turn it back on”, “pause” or “resume”.' +
+        (this.tabletop
+          ? ' This is a tabletop model. Back returns to Saturn.'
+          : ' Back returns to the ring ice.')
+      );
     if (!this.ready) return 'Loading the Encke Gap. Wait for confirmation.';
     return (
       edgeBrief +
       (this.fallback ? ' The planet may be using fallback shading.' : '') +
       (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') +
       (this.paused ? ' Drift paused.' : ' Drift playing.') +
-      ' Offer “descend”, “rise”, “pause”, “resume” or “back to Saturn”.'
+      ' Offer “show me Pan”, “descend”, “rise”, “pause”, “resume” or “back to Saturn”.'
     );
   }
   change?: () => void;
@@ -69,7 +98,12 @@ export class RingVisit {
       if (this.ready) queueMicrotask(() => this.change?.());
     }
     const step = Math.min(0.06, Math.max(0, dt));
-    if (!this.paused) this.seconds += step;
+    if (!this.paused) {
+      this.seconds += step;
+      if (this.pan) this.panTime += step;
+    }
+    this.strength += (Number(this.gravity) - this.strength) * (reduced ? 1 : 1 - Math.exp(-step * 8));
+    if (Math.abs(this.strength - Number(this.gravity)) < 0.001) this.strength = Number(this.gravity);
     this.height +=
       Math.sign(this.target - this.height) *
       Math.min(Math.abs(this.target - this.height), reduced ? Infinity : step * 3);
@@ -80,6 +114,42 @@ export class RingVisit {
       .trim()
       .replace(/[.!?]+$/, '')
       .replace(/^(?:stella,? |please )/, '');
+    if (showPan(q)) {
+      this.setPan(true);
+      return this.brief();
+    }
+    if (this.pan) {
+      if (/^(?:go )?back(?: to (?:the )?(?:ice|ring ice|rings))?$/.test(q)) {
+        if (this.tabletop) back();
+        else this.setPan(false);
+        return this.tabletop ? 'Returning to Saturn.' : 'Returning to the nearby ice.';
+      }
+      const match =
+        /^(?:turn|switch) (?:it (?:back )?)?(on|off)(?: (?:pan['’]s |the )?(?:gravity|pull))?$|^(?:turn|switch) (?:pan['’]s |the )?(?:gravity|pull) (?:back )?(on|off)$/.exec(
+          q,
+        );
+      if (match) {
+        this.togglePull((match[1] ?? match[2]) === 'on');
+        return this.brief();
+      }
+      if (/^(?:pause|play|resume)$/.test(q)) {
+        this.paused = q === 'pause';
+        this.change?.();
+        return this.brief();
+      }
+      if (/^(?:go )?back to (?:saturn|orbit|the model)$/.test(q)) {
+        this.pan = false;
+        back();
+        return 'Returning to Saturn.';
+      }
+      if (
+        /^(?:what (?:is (?:this|pan)|are (?:these|those)|happens)|why (?:is |are |do |does )|where (?:are we|is pan)|how (?:wide|big|fast)|is (?:this|pan)|are (?:these|those))/.test(
+          q,
+        )
+      )
+        return this.brief();
+      return;
+    }
     if (/^(?:go )?back(?: to (?:saturn|orbit|the model))?$/.test(q)) {
       back();
       return 'Returning to the previous orbital view.';

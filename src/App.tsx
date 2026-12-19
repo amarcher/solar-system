@@ -22,6 +22,7 @@ import { BennuDialog } from './features/bennu/BennuDialog';
 import { NewsReader } from './voice/NewsReader';
 import {memo} from 'react';
 import { EdgeDialog } from './features/rings/EdgeDialog';
+import { showPan } from './features/rings/pan';
 import { RingVisit, enterEdge } from './features/rings/edge';
 import { WorldScenes } from './features/pilot/WorldScenes';
 import { ScenePicker } from './features/pilot/ScenePicker';
@@ -661,16 +662,32 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [departure,setDeparture]=useState<FlightSettings>();
   const leavingShore=ringVisit && !ringVisit.ready ? departure : undefined;
   if(departure && !leavingShore)setDeparture(undefined);
-  const openIce = () => {
+  const openIce = (pan=false) => {
     const view = new RingVisit(matchMedia('(prefers-reduced-motion: reduce)').matches);
     if(!reducedMotion && flight?.pilot.activeScene==='kraken'){
       view.fromShore();
       setDeparture(flight);
     }
+    view.pan=pan;
     view.change = () => refreshIce(i => i + 1);
     setIce(view);
   };
   const closeIce = () => setIce(undefined);
+  const linkedPan = useRef(location.pathname === '/planets/saturn' && new URLSearchParams(location.search).get('pan')==='1');
+  useEffect(()=>{
+    if(!linkedPan.current || !nearSaturn)return;
+    linkedPan.current=false;
+    openIce(true);
+  });
+  const showingPan=!!ringVisit?.pan;
+  useEffect(()=>{
+    if(linkedPan.current)return;
+    const url=new URL(location.href);
+    if(url.pathname!=='/planets/saturn')return;
+    if(showingPan)url.searchParams.set('pan','1');
+    else url.searchParams.delete('pan');
+    if(url.href!==location.href)history.replaceState(history.state,'',url);
+  },[showingPan]);
   const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;
   const storm = useMemo(() => atJupiter ? new StormGuide() : undefined, [atJupiter]);
   const opal = useJupiterPhoto(atJupiter, true, () => {
@@ -722,7 +739,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const journey = useJourney({
     available:canExplore && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked: new URLSearchParams(location.search).get('journey')==='outer-worlds' && expedition==='kraken',
-    here:ringVisit ? (ringVisit.ready?'ice':'loading') : flight?.pilot.activeScene,
+    here:ringVisit ? (ringVisit.pan ? undefined : ringVisit.ready?'ice':'loading') : flight?.pilot.activeScene,
     visit: target => {
       gallery.current?.close();
       sceneChoices.current?.close();
@@ -886,9 +903,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         (message => galleryChoice.current?.(message) ?? localChoice.current?.(message)) : undefined,
       sceneReading: ringVisit ? message => ringVisit.command(message,closeIce)
         : nearSaturn ? message => {
-          if (!enterEdge(message)) return;
+          if (!enterEdge(message) && !showPan(message)) return;
           sceneChoices.current?.close();
-          openIce();
+          openIce(showPan(message));
           return 'Opening the A ring at the Encke Gap. Wait for the view to load.';
         } : !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.sceneReading ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
       flightWorld: flight && flight.pilot.place.level !== 'system'
@@ -935,7 +952,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       else viewTransition(() => goToMission(missionId), ['detail-open']);
     },
     onGoBack: () => {
-      if (ringVisit) { closeIce(); return; }
+      if (ringVisit) { if(ringVisit.pan)ringVisit.setPan(false);else closeIce(); return; }
       if (opal.dialog) {opal.close();return;}
       if(flight?.pilot.closeChoices){flight.pilot.closeChoices();return;}
       if(flight){flight.pilot.send('back');return;}

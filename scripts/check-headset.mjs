@@ -112,7 +112,7 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
-    if(process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
+    if(process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
       if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
     });
     const room=!!process.env.ROOM_GUIDE;
@@ -659,6 +659,46 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      const checkPan=async inRoom=>{
+        await p.waitForFunction(()=>!!scene.getObjectByName('Pan'));
+        await context('The amber inner ice');
+        await p.waitForTimeout(800);
+        await p.screenshot({path:'/tmp/pan-'+(inRoom?'table':'space')+'.jpg',quality:95});
+        const hand=!!process.env.PAN_HAND;
+        if(hand){
+          await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point';});
+          await p.waitForTimeout(600);
+        }
+        await p.waitForFunction(hand=>{
+          aimAt('Pan',0,hand);
+          return scene.getObjectByName('Pan').material.uniforms.focus.value===1;
+        },hand);
+        for (const v of [1,0]) {
+          await p.waitForTimeout(240);
+          await p.evaluate(([hand,v])=>hand?device.hands.right.updatePinchValue(v):trigger(v),[hand,v]);
+        }
+        await p.waitForFunction(()=>scene.getObjectByName('Inner wake').material.uniforms.pull.value===0);
+        if(hand)await p.evaluate(()=>{device.primaryInputMode='controller'});
+        await say('Turn on Pan’s gravity');
+        await p.waitForFunction(()=>scene.getObjectByName('Outer wake').material.uniforms.pull.value===1);
+        await say('Pause');
+        await p.waitForTimeout(300);
+        const read=()=>p.evaluate(()=>scene.getObjectByName('Inner wake').material.uniforms.elapsed.value);
+        const held=await read();
+        await p.waitForTimeout(400);
+        assert.equal(await read(),held);
+        await say('Resume');
+        await p.waitForTimeout(400);
+        assert.ok(await read()>held);
+        await press(inRoom?'Back to Saturn':'Back to ring ice');
+        await p.waitForFunction(()=>!scene.getObjectByName('Pan'));
+        console.log('Pan toggle, voice, pause and back passed',{inRoom,hand});
+      };
+      if(room && process.env.XR_PAN){
+        await say('Show me Pan');
+        await checkPan(true);
+        assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Saturn from Encke')),false);
+      }
       if (room) {
         await say('show me the ring ice');
         await context('Go to space');
@@ -669,6 +709,10 @@ try {
       await press('Visit the ring ice');
       await context('Each piece of ice');
       assert.ok(await p.evaluate(()=>eye.cameras.length===2 && !!scene.getObjectByName('Saturn from Encke')));
+      if(process.env.XR_PAN){
+        await say('Show me Pan’s wakes');
+        await checkPan(false);
+      }
       await press('Descend to ring plane');
       await p.waitForFunction(()=>scene.getObjectByName('A ring ice').parent.position.y===0);
       await say('pause');
