@@ -1,5 +1,6 @@
 import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
 import {sampleScout,scoutDuration,pad,parkedPose} from '../dragonfly/scout';
+import {Downwash} from '../dragonfly/Downwash';
 import {FlightDiscs} from '../dragonfly/FlightDiscs';
 import type {RotorDrive} from '../dragonfly/useRotorDrive';
 import { SamplePath } from '../dragonfly/SamplePath';
@@ -983,17 +984,6 @@ void main(){
  if(!mare){
    c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit);
    c*=landingLight(p,sunlit,0.);
-   // Low, outward-moving veils of loose grains. Keep the bed fixed.
-   if(craftPose.w>0. && craftPose.z<3.){
-     vec2 away=p-craftPose.xy;
-     float radius=length(away);
-     float lift=craftPose.w*(1.-smoothstep(.35,3.,craftPose.z));
-     float edge=smoothstep(.65,1.9,radius)*(1.-smoothstep(2.4,5.3,radius));
-     vec2 radial=away/max(.1,radius);
-     float streak=noise(radial*13.+radius*.53-scoutTime*1.43);
-     float wisp=noise(radial*38.+radius*.74-scoutTime*2.06);
-     c=mix(c,vec3(.78,.46,.24),lift*edge*(.19*streak+.09*wisp));
-   }
    c*=1.+driftTail*smoothstep(.46,1.44,s)*vec3(.34,.39,.37);
    float exposure=smoothstep(.09,.77,length(duneTravel(point)));
    c*=1.-(.42-.13*exposure)*sunlit*(1.-shadow);
@@ -1599,6 +1589,7 @@ function TitanMeshes({
       )}
       {(!native || !mare) && (
         <group ref={dry}>
+          {drive && <Downwash drive={drive} />}
           <Dragonfly drive={drive} eye={eye} uniforms={uniforms} native={native} onVehicle={onVehicle} selectable={selectable} />
           <mesh raycast={ignoreRaycast} geometry={distant} frustumCulled={false}>
             <shaderMaterial

@@ -1,3 +1,4 @@
+import {sandStudy,sandNote} from '../dragonfly/washField';
 import {scoutFlight,scoutNote} from '../dragonfly/scout';
 import {useRotorDrive,rotorNote} from '../dragonfly/useRotorDrive';
 import { useCloudSound } from './cloudSound';
@@ -2388,9 +2389,14 @@ function Flight({ host, saved }: FlightProps) {
                 clock.clearPullStop();
                 setGravity(nextPullPair(pullPair));
               })}
-              {lineup ? button('resonance','Orbital resonance',()=>explore('resonance')) : inspectingCraft && !drive.flight && !paused ? button('fly','Fly Dragonfly',drive.depart) : entry.aim.dragonfly ? lensButton : firstAction}
+              {/* Remove the focused launch button on takeoff. Reusing it as
+                  Lens would redirect Space from pausing to changing lenses. */}
+              {inspectingCraft && !drive.flight && !paused && button('fly','Fly Dragonfly',drive.depart)}
+              {(!inspectingCraft || drive.flight || paused) && (lineup ? button('resonance','Orbital resonance',()=>explore('resonance')) : entry.aim.dragonfly ? lensButton : firstAction)}
               {drive.flight && button(drive.flight.fixed?'fly':'dunes',drive.flight.fixed?'Follow Dragonfly':'Watch from the dunes',()=>drive.watch(!drive.flight!.fixed))}
               {inspectingCraft && !drive.flight && (!paused || drive.running) && button(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running)}
+              {inspectingCraft && drive.running && !drive.flight && !paused &&
+                button('wind',drive.washLabel,drive.toggleWash,!drive.gentle)}
               {lineup ? comparisonButton : !entry.aim.dragonfly && secondAction}
               {button(paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause', () =>
                 send(paused ? 'play' : 'pause'),
@@ -2679,6 +2685,9 @@ function Flight({ host, saved }: FlightProps) {
                 {selected.id === 'titan' && !entry.aim.mare && (
                   <small className="pilot-note">
                     {entry.aim.dragonfly && (drive.flight?scoutNote:drive.sampling?sampleNote:rotorNote)+' '}
+                    {entry.aim.dragonfly && (drive.running || entry.aim.dragonfly.part==='rotors') && <>
+                      {sandNote}{' '}<a href={sandStudy} target="_blank" rel="noreferrer">APL · Sand experiment concept</a>{' · '}
+                    </>}
                     {entry.aim.dragonfly?.part && (
                       <>{hardware[entry.aim.dragonfly.part].fact}{' '}
                         <a href={hardware[entry.aim.dragonfly.part].source} target="_blank" rel="noreferrer">NASA</a>{' · '}</>

@@ -74,6 +74,54 @@ try {
     await shot('park');
 
     if(process.env.SCOUT){
+      await press('Spin the rotors');
+      const compare = async (label, strong) => {
+        await p.waitForFunction(strong => {
+          const wash=vehicle.parent.getObjectByName('Rotor wash');
+          const level=wash.material.uniforms.strength.value;
+          return wash.visible && (strong ? level>.97 : level<.28);
+        },strong);
+        await shot(label);
+        // Alternate the wash draw on and off over the same ground. Compare
+        // the green channel below the craft in the actual rendered frame.
+        const pixels=await p.evaluate(()=>new Promise(resolve=>{
+          const mesh=vehicle.parent.getObjectByName('Rotor wash');
+          let scene=mesh;
+          while(!scene.isScene)scene=scene.parent;
+          const after=scene.onAfterRender;
+          let prior, sum=0, pairs=0;
+          scene.onAfterRender=function(renderer,...rest){
+            after.call(this,renderer,...rest);
+            const gl=renderer.getContext();
+            const w=Math.floor(gl.drawingBufferWidth*.7),h=Math.floor(gl.drawingBufferHeight*.21);
+            const data=new Uint8Array(w*h*4);
+            gl.readPixels(Math.floor(gl.drawingBufferWidth*.15),Math.floor(gl.drawingBufferHeight*.16),w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+            if(prior){
+              for(let i=1;i<data.length;i+=4)sum+=Math.abs(data[i]-prior[i]);
+              pairs++;
+            }
+            prior=data;
+            mesh.material.colorWrite=!mesh.material.colorWrite;
+            if(pairs===11){
+              mesh.material.colorWrite=true;
+              scene.onAfterRender=after;
+              resolve(sum/(pairs*w*h));
+            }
+          };
+        }));
+        console.log(label,'ground change',pixels);
+        return pixels;
+      };
+      const high=await compare('strong',true);
+      if(!await p.getByRole('button',{name:'Less rotor wash'}).isVisible())await menu();
+      await press('Less rotor wash');
+      const gentle=await compare('gentle',false);
+      assert.ok(high>.25 && high>gentle*2,JSON.stringify({high,gentle}));
+      if(!await p.getByRole('button',{name:'More rotor wash'}).isVisible())await menu();
+      await press('More rotor wash');
+      await press('Stop the rotors');
+      await p.waitForFunction(()=>!vehicle.parent.getObjectByName('Rotor wash').visible);
+      if(!await p.getByRole('button',{name:'Fly Dragonfly'}).isVisible())await menu();
       await p.evaluate(()=>window.trace=[]);
       await press('Fly Dragonfly');
       const at=sec=>p.waitForFunction(t=>vehicle.material.uniforms.scoutTime.value>=t,sec,{timeout:15000});
@@ -83,7 +131,8 @@ try {
       await shot('above');
       await p.keyboard.press('Space');
       await p.waitForTimeout(250);
-      const still=()=>p.evaluate(()=>trace.at(-1).slice(0,4));
+      const still=()=>p.evaluate(()=>[...trace.at(-1).slice(0,4),
+        vehicle.parent.getObjectByName('Rotor wash').material.uniforms.seconds.value]);
       const held=await still();
       await p.waitForTimeout(640);
       assert.deepEqual(await still(),held);

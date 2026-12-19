@@ -349,11 +349,11 @@
   color: #78f6d9;
 }
 @media (max-width: 365px) {
-  .pilot-panel[data-panel='dock']:has([data-icon='pair']) {
+  .pilot-panel[data-panel='dock']:has([data-icon='pair'],[data-icon='wind']) {
     gap: 0;
     padding-inline: 2px;
   }
-  .pilot-panel[data-panel='dock']:has([data-icon='pair']) button {
+  .pilot-panel[data-panel='dock']:has([data-icon='pair'],[data-icon='wind']) button {
     min-width: min(44px, calc((96vw - 6px) / 7));
   }
 }

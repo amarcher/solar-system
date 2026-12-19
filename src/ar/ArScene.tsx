@@ -3103,6 +3103,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     else if (byVehicle) {
       add('fly','Fly Dragonfly',drive.depart);
       add(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running);
+      if (drive.running) add('wind',drive.washLabel,drive.toggleWash,!drive.gentle);
       add('previousPhoto', 'Step left around Dragonfly', () => stepAround(-1));
       add('nextPhoto', 'Step right around Dragonfly', () => stepAround(1));
     }
@@ -3391,7 +3392,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         return true;
       },
       showPhoto,
-      craftStatus:craft?craftStatus:undefined, component,rotorsOn:drive.running,scouting:drive.flight?(scoutHeld?"paused":"flying"):undefined,holdScout,
+      craftStatus:craft?craftStatus:undefined, component,rotorsOn:drive.running,gentleWash:drive.gentle,scouting:drive.flight?(scoutHeld?"paused":"flying"):undefined,holdScout,
       earthView,
       spectrum,
       titanIR: displayedIR,
@@ -3739,7 +3740,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused

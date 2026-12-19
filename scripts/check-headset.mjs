@@ -4583,6 +4583,18 @@ try {
             clip:eye.cameras.map(c=>body.position.clone().project(c).toArray()),
           };
         });
+        const wash = () => p.evaluate(() => {
+          const m = scene.getObjectByName('Rotor wash');
+          return [m.visible, m.material.uniforms.strength.value, m.material.uniforms.seconds.value];
+        });
+        await say('Test the sand');
+        await p.waitForFunction(()=>scene.getObjectByName('Rotor wash')?.material.uniforms.strength.value>.92);
+        await say('Less rotor wash');
+        await p.waitForFunction(()=>scene.getObjectByName('Rotor wash').material.uniforms.strength.value<.3);
+        await say('More rotor wash');
+        await p.waitForFunction(()=>scene.getObjectByName('Rotor wash').material.uniforms.strength.value>.9);
+        await say('Stop the rotors');
+        await p.waitForFunction(()=>!scene.getObjectByName('Rotor wash').visible);
         const before=await read();
         await say('Fly Dragonfly');
         await p.waitForFunction(()=>messages.some(s=>s.includes('Starting the scouting flight')));
@@ -4595,12 +4607,15 @@ try {
           console.log(sample.t,sample.point,sample.clip[0]);
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/dragonfly-vr-'+t+'.jpg',quality:95});
         };
-        await observe(4);
+        await observe(3);
+        assert.equal((await wash())[0],true);
         await say('Pause flight');
         await p.waitForTimeout(600);
         const still=await read();
+        const grains=await wash();
         await p.waitForTimeout(600);
         assert.deepEqual(await read(),still);
+        assert.deepEqual(await wash(),grains);
         await say('Resume flight');
         for(const t of [7,11,14,18,22,25,27])await observe(t);
         await p.waitForFunction(()=>!scene.getObjectByName('Rotor exposure'));

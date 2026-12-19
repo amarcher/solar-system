@@ -3,7 +3,7 @@ import { duneHeight, lander } from '../pilot/titan';
 
 export const scoutDuration = 28;
 export const scoutNote =
-  'An imagined scouting loop over Titan’s dunes. Flight path, speed, blade blur and sound are illustrative. Dragonfly returns to its starting tracks.';
+  'An imagined scouting loop over Titan’s dunes. Flight path, speed, disturbed sand, blade blur and sound are illustrative. Dragonfly returns to its starting tracks.';
 export const pad = new Vector3(lander.x, duneHeight(lander.x, lander.z) - 0.024, lander.z);
 const up = new Vector3(0, 1, 0);
 export const parkedPose = new Quaternion()
