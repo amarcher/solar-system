@@ -1,3 +1,4 @@
+import { rainBrief } from '../features/pilot/titanRain';
 import { cloudAction, type CloudFlight, type CloudAction } from './cloudFlight';
 import { windRequest, windBrief } from '../features/pilot/jovianWind';
 import { windowCommand, windowNames, windowBrief, type WindowWorld } from './worldWindows';
@@ -85,6 +86,7 @@ export interface ArControls {
   visitMoon:(id:Companion)=>boolean;
   steerMoon:(moving:boolean)=>boolean;
   surface?:import('./titanSite').TitanSite;
+  raining?:boolean;
   previousPassage?: boolean;
   duneMarker?: boolean;
   duneReturn?: boolean;
@@ -190,6 +192,7 @@ function describeView(id: string | null, view: ArControls | null) {
   if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component);
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
     view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
+      (view?.surface==='kraken'?rainBrief(view.raining):'') +
       (view?.fromMap ? ' Say “back to the map” to restore the image and its zoom.' : '');
   if (view?.duneMarker) return scene + ' Dune marked. Select the landing icon or say “land there” to step to it. Say “cancel marker” to stay.';
 

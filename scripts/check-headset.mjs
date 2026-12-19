@@ -112,7 +112,7 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
-    if(process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
+    if(process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
       if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
     });
     const room=!!process.env.ROOM_GUIDE;
@@ -792,6 +792,29 @@ try {
         console.log('Shore panning',left,right);
         assert.ok(Math.abs(left-right) > .45);
         await turnHead(0);
+        if(process.env.XR_RAIN){
+          await say('Make it rain');
+          await context('Methane shower selected');
+          await p.waitForFunction(()=>scene.getObjectByName('Methane shower')?.visible && pans.length===5 &&
+            scene.getObjectByName('Methane shower').material.uniforms.rain.value===1);
+          await p.screenshot({path:'/tmp/rain-xr.jpg',quality:95});
+          await say('Pause');
+          await p.waitForTimeout(450);
+          const elapsed=()=>p.evaluate(()=>scene.getObjectByName('Methane shower').material.uniforms.seconds.value);
+          const held=await elapsed();
+          await p.waitForTimeout(600);
+          assert.equal(await elapsed(),held);
+          await say('Does it rain on Titan?');
+          await context('Cassini saw evidence');
+          await say('Stop the rain');
+          await p.waitForFunction(()=>!scene.getObjectByName('Methane shower').visible);
+          await say('Resume');
+          await p.waitForTimeout(400);
+          assert.ok(await elapsed()>held);
+          await press('Make it rain');
+          await p.waitForFunction(()=>scene.getObjectByName('Methane shower').visible);
+          console.log('Two eyes, five audio layers, shower start, pause, stop, resume and restart passed');
+        }
         await say('Are these sounds real?');
         await context('artistic interpretation');
         await say('Mute Titan sounds');

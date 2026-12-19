@@ -15,7 +15,7 @@ export function titanView(search: string) {
   return {
     site, x: cruise.east, z: cruise.south, eye: cruise.height,
     inspection: view.aim.dragonfly, yaw: view.aim.yaw, grounded: !!view.aim.grounded,
-    seconds: view.seaTime ?? 0, paused: view.paused,
+    seconds: view.seaTime ?? 0, paused: view.paused, ...(view.rain?{rain:true}:{}),
   } as const;
 }
 
@@ -23,7 +23,7 @@ export type TitanView = NonNullable<ReturnType<typeof titanView>>;
 
 // The browser uses a standard eye height above the simulated rig. Do not
 // export a headset transform, controller pose or physical eye height.
-export function titanReturn(origin: string, anchor: TitanAnchor, seconds: number, inspecting: boolean, part?: CraftPart) {
+export function titanReturn(origin: string, anchor: TitanAnchor, seconds: number, inspecting: boolean, part?: CraftPart, rain=false) {
   const { x, z, mare, motion } = anchor;
   const grounded = !mare && motion === 'ground';
   const floor = titanFloor(x, z, mare);
@@ -44,7 +44,7 @@ export function titanReturn(origin: string, anchor: TitanAnchor, seconds: number
     }
   }
   const href = viewLink(origin, { level: 'surface', planet: 'saturn', moon: 'titan' },
-    { aim, paused: true, seaTime: seconds });
+    { aim, paused: true, seaTime: seconds,rain });
   if (!href || !titanView(new URL(href).search)) return;
   return { href, label: mare ? 'Continue over Kraken Mare' : aim.dragonfly ? 'Inspect Dragonfly' : 'Continue on Titan' };
 }

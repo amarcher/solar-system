@@ -10,7 +10,7 @@ The initial audit used main at `1dca800`. The web and installed Quest entries sh
 
 | Area | Available today | What is still missing |
 | --- | --- | --- |
-| Titan | Dunes, parked Dragonfly, Cassini observations, illustrated shores, flight, local measurements | Rain, mission sequences, extended device performance and listening tests |
+| Titan | Dunes, parked Dragonfly, Cassini observations, illustrated shores, methane showers, flight, local measurements | Mission sequences, extended device performance and listening tests |
 | Saturn | Measured band radii, orbital framing, illumination, shadow explanations, local Encke Gap ice, descent and Pan’s gravity experiment | A continuous approach from planetary scale, gap formation and collisions |
 | Jupiter | Volumetric cloud flight on screen and in VR, measured storm winds, moon landscapes, alignment, transit, eclipse, tidal portraits, real-size comparison, mutual gravity, Outer Worlds stops | Quest frame pacing, tactile experiments |
 | Earth and sky | Observer, date and time, ephemerides, terrain pilots and sky navigation | Continuous ascent from a chosen location, geographic streaming and an exact return to the starting sky |
@@ -120,3 +120,11 @@ Run `node scripts/check-titan-sound.mjs` for Titan and repeat with SOUND_WORLD s
 The illustrated moon takes its equatorial ridge from [Cassini’s close views](https://science.nasa.gov/saturn/moons/pan/). Pan is enlarged, radial excursions are enhanced up to 19× and along-track distances divided by six. Colored highlights distinguish the streams. One playback second advances about 1.85 modeled hours. Switching between solutions blends the geometry for clarity.
 
 Run `node scripts/check-pan.mjs http://localhost:4326` and the existing ring ice check. With the local scripted guide use XR_RING_ICE=1 XR_PAN=1 in the headset check, also with ROOM_GUIDE=1 XR_SPACE=1 and PAN_HAND=1. Browser and touch checks compare actual held frames and round trips. Simulated stereo checks cover both input methods, voice, room and immersive use. Verify real headset alignment and wearer comprehension of the colored streams separately.
+
+### Methane showers over Kraken Mare
+
+[Open the rainy flight](https://spaceexplorer.tech/?scene=kraken&rain=1) or at Kraken Mare say “Make it rain”. On screen or in the immersive Quest visit, the rain cloud in More switches the weather. Hover, look down toward the liquid and watch for spreading rings. Ask “Does it rain on Titan?” or “Stop the rain”. The speaker adds soft patter to the wind and shoreline. The clear visit stays dry by default. Shared viewpoints carry the chosen weather and sea clock. The brief weather transition itself is not saved.
+
+[Cassini found evidence for methane precipitation](https://science.nasa.gov/missions/cassini/cassini-prepares-to-say-goodbye-to-a-true-titan/). This local shower is an artist’s impression. Drop sizes, speed, timing, lighting and sound are illustrative. Impacts perturb the reflected light, leaving the flight path and underlying wave geometry intact. The falling drops and contact rings share a world-space time and position function. Drop heights approximate the three largest swells. Smaller wavelets and shelves can shift the apparent contact.
+
+Compare `BASE_URL=http://localhost:4326 RAIN=1 node scripts/check-kraken.mjs` with the default run. The fixed-clock check measures moving and paused frames, isolates streaks and ripples, and compares the restored frame. For stereo simulation run the XR_SPACE room test with XR_SOUND=1 and XR_RAIN=1. Controller, scripted speech, both eyes, pause, mute, travel and return were exercised. Check actual Quest GPU load and perceived stereo depth and rain balance with a wearer.

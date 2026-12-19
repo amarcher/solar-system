@@ -29,6 +29,7 @@ type View = {
   aim: Aim;
   paused: boolean;
   seaTime?: number;
+  rain?: boolean;
   phase?: number;
   lapElapsed?: number;
   pace?: MoonRate;
@@ -74,6 +75,7 @@ export function viewLink(origin: string, place: Place, view: View) {
     const f = aim.cruise ?? launch('titan', mare);
     url.searchParams.set('scene', mare ? 'kraken' : 'titan');
     if (!mare && aim.dragonfly?.part) url.searchParams.set('part', aim.dragonfly.part);
+    if (mare && view.rain) url.searchParams.set('rain','1');
     if (mare && photographic) url.searchParams.set('coast', '2');
     if (mare && !photographic) url.searchParams.set('look', 'classic');
     values = [
@@ -262,7 +264,7 @@ export function readView(start: Host['start'], search: string, moon?: string): V
       const part = params.get('part');
       if (part === 'antenna' || part === 'rotors' || part === 'skids') aim.dragonfly.part = part;
     }
-    return { aim: { ...aim, mare, grounded: !!grounded, cruise }, seaTime, paused: !!paused };
+    return { ...(mare && params.get('rain')==='1'?{rain:true}:{}),aim: { ...aim, mare, grounded: !!grounded, cruise }, seaTime, paused: !!paused };
   }
   if (start === 'tide-lineup' || start === 'resonance' || start === 'io-flex' || start === 'europa-flex' || start === 'ganymede-flex' || start === 'io-heat') {
     const [optical, phase, circular, heat, light, portraitElapsed] = rest;
