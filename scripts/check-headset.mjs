@@ -4793,6 +4793,30 @@ try {
         assert.deepEqual(result,['redundant',true,1]);
       }
       await page.goto('about:blank');
+      // A Quest cold launch stalled before the worker could run its own
+      // timeout. Hold the fetch handler until the browser opens the room.
+      const worker = headsetContext.serviceWorkers().find(w=>w.url()===new URL('/room-worker.js',base).href);
+      assert.ok(worker);
+      await worker.evaluate(()=>{
+        const original=self.openRoom;
+        self.openRoom=()=>new Promise(resolve=>{
+          self.releaseRoom=()=>{
+            self.openRoom=original;
+            resolve(new Response('late'));
+          };
+        });
+      });
+      try {
+        await page.goto('/ar?launch=app&log',{waitUntil:'domcontentloaded',timeout:9000});
+        await page.waitForFunction(()=>document.documentElement.hasAttribute('data-room-started'));
+        assert.ok(await worker.evaluate(()=>!!self.releaseRoom));
+        assert.ok(await page.evaluate(()=>performance.getEntriesByType('resource')
+          .some(r=>r.name.includes('/assets/ar-') && r.deliveryType==='cache-storage')));
+        console.log('Room opened with its worker stalled');
+      } finally {
+        await worker.evaluate(()=>self.releaseRoom?.());
+      }
+      await page.goto('about:blank');
       const missing = [];
       page.on('requestfailed', r => {
         const url = new URL(r.url());

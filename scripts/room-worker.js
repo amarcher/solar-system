@@ -43,7 +43,26 @@ async function prepare() {
   }
 }
 
-self.addEventListener('install', event => event.waitUntil(prepare()))
+self.addEventListener('install', event => {
+  // On a Quest cold start we observed workerStart > 65 s. A JS timeout
+  // in openRoom cannot run until then. Let Chromium start the document
+  // request immediately and look up assets without starting worker JS.
+  // This cache contains only verified, query-free, same-origin files.
+  // Chrome sends misses (including new hashes and APIs) to the network.
+  const routing = event.addRoutes?.([
+    {condition: {requestMode: 'navigate'}, source: 'race-network-and-fetch-handler'},
+    {condition: {requestMethod: 'get'}, source: {cacheName: name}},
+  ])
+  event.waitUntil((async () => {
+    await routing
+    await prepare()
+    // If an old worker is stuck starting, a pending navigation can keep
+    // the replacement waiting even though no room has opened yet.
+    if (self.registration.active && !(await self.clients.matchAll()).length) {
+      await self.skipWaiting()
+    }
+  })())
+})
 // Let the previous visit finish before retiring its files.
 self.addEventListener('activate', event => event.waitUntil(
   caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(prefix) && k !== name)
