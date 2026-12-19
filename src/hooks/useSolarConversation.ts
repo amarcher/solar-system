@@ -306,10 +306,11 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
       const clock = frame?.playing ? 'Playback speed ' + frame.rate + '×.' : 'Time is paused.';
       return '[Moon phases] ' + view + '. ' + phase + ' ' + clock + ' The flight shows Earth, sunlight across the Moon’s orbit, then the same Moon from Earth. Distances are compressed. Explain what the viewer sees. They can select the marker to descend or Watch moonrise to run the next local rise. The clock changes site, date and speed. Only go_back is available.';
     }
-    if(sceneRef.current.atlas)return sceneRef.current.atlas;
-    if(sceneRef.current.expedition)return sceneRef.current.expedition;
+    const journey=sceneRef.current.journey?.brief ?? '';
+    if(sceneRef.current.atlas)return sceneRef.current.atlas+' '+journey;
+    if(sceneRef.current.expedition)return sceneRef.current.expedition+' '+journey;
     return [
-    buildSceneContext(sceneRef.current),
+    buildSceneContext(sceneRef.current),journey,
     modeRef.current === 'sky' ? buildSkyContext(displayTimeRef.current, observerRef.current)
       : modeRef.current === 'orrery' ? buildOrreryContext(displayTimeRef.current, latestNavRef.current) : '',
     modeRef.current !== 'artistic' ? `Simulation snapshot: ${displayTimeRef.current.toISOString()}; rate ${rateRef.current} simulated seconds per real second. This snapshot advances while the rate is nonzero.` : '',
@@ -634,6 +635,12 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
               : terrainRequest(m.message, focus, !state.expedition) ?? cloudRequest(m.message, focus) ?? earthRequest(m.message, focus === 'earth' && !state.expedition) ?? titanRequest(m.message, atTitan) ?? guideRequest(m.message, !!state.expedition, state.surfaceParent, state.transit);
             turn.begin(m.message && keepView(m.message) ? 'stay' : undefined);
             currentNews=undefined;
+            const guided = m.message && !lunarRef.current.active && state.journey?.command(m.message);
+            if(guided){
+              turn.begin('stay');
+              convRef.current?.sendContextualUpdate(guided);
+              return;
+            }
             const sky = m.message && !lunarRef.current.active && state.skyAction?.(m.message);
             if (sky) {
               turn.begin('sky-action');
@@ -802,7 +809,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     if (!convRef.current || rawStatus !== 'connected') return;
     try { convRef.current.sendContextualUpdate(sceneContext()); }
     catch (error) { console.error('[voice] scene context failed:', error); }
-  }, [scene.atlas, scene.expedition, lunar.active, currentNav, currentMode, currentTides, scene.quasiMoon, scene.constellations, scene.belts, scene.quality, scene.missionActive, scene.detailsVisible, scene.rubin.visible, scene.rubin.selectedId, currentRate, currentObserver, rawStatus, sceneContext]);
+  }, [scene.journey?.brief, scene.atlas, scene.expedition, lunar.active, currentNav, currentMode, currentTides, scene.quasiMoon, scene.constellations, scene.belts, scene.quality, scene.missionActive, scene.detailsVisible, scene.rubin.visible, scene.rubin.selectedId, currentRate, currentObserver, rawStatus, sceneContext]);
 
   useEffect(() => {
     if (rawStatus !== 'connected' || (!lunar.active && currentMode === 'artistic')) return;

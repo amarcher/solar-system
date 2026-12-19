@@ -1,3 +1,5 @@
+import {JourneyBar} from './journey/JourneyBar';
+import {useJourney} from './journey/useJourney';
 import {FlybyDialog} from './features/clipper/FlybyDialog';
 import { useJovianMeeting } from './hooks/useJovianMeeting';
 import { rockyWorld } from './features/pilot/rockyWorld';
@@ -707,6 +709,42 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     return true;
   }
   const orbitGuide = useRef<import('./voice/orbitGuide').PointOrbit | null>(null);
+  // A detour can change the pilot's scene without changing host.start.
+  // Re-entering that chapter must create a fresh pilot in this case too.
+  const [journeyEntry, reenter] = useState(0);
+  const journey = useJourney({
+    available:canExplore && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
+    linked: new URLSearchParams(location.search).get('journey')==='outer-worlds' && expedition==='kraken',
+    here:ringVisit ? (ringVisit.ready?'ice':'loading') : flight?.pilot.activeScene,
+    visit: target => {
+      gallery.current?.close();
+      sceneChoices.current?.close();
+      setToolbarOpen(false);
+      setFactsFor(null);
+      const planet = target==='ice'||target==='kraken' ? 'saturn' : 'jupiter';
+      const url = new URL(navToPath({level:'planet',planetId:planet}),location.origin);
+      if (target!=='ice') url.searchParams.set('scene',target);
+      if (target==='kraken') url.searchParams.set('journey','outer-worlds');
+      history.pushState(target==='ice'?{}:{fromExplorer:true},'',url);
+      goToPlanet(planet);
+      setFlight(null);
+      if(target==='ice'){
+        setExpedition(null);
+        openIce();
+      }else{
+        closeIce();
+        reenter(n=>n+1);
+        setExpedition(target);
+      }
+    },
+  });
+  useEffect(()=>{
+    if (journey.active) return;
+    const url=new URL(location.href);
+    if(url.searchParams.get('journey')!=='outer-worlds')return;
+    url.searchParams.delete('journey');
+    history.replaceState(history.state,'',url);
+  },[journey.active]);
   const voice = useSolarConversation({
     onWorldScenes: () => {
       if (flight?.pilot.showNearby) return flight.pilot.showNearby();
@@ -780,6 +818,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return runFlightAction(flight.pilot, action);
     },
     scene: {
+      journey,
       startPlanetFlight: !canExplore || news.reader || news.atlas || opal.brief || dragonfly.brief
         ? undefined : expedition ? flight?.pilot.startPlanetFlight : planet => {
           sceneChoices.current?.close();
@@ -1046,7 +1085,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else goToPlanet(id);
   }
   const scenes = canExplore ? (
-    <ScenePicker dialog={gallery} choice={galleryChoice} show={openGallery}
+    <ScenePicker resuming={journey.active} journey={journey.available ? ()=>journey.act(journey.active?'resume':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
       start={startFlight}
       voyager={()=>{setToolbarOpen(false);news.openVoyager()}}
       bennu={() => {
@@ -1081,6 +1120,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       </button>
     )
   );
+  const journeyBar=journey.active && journey.available && <JourneyBar journey={journey} talking={voice.status!=='off'}/>;
   const stellaButton = voice.agentId && (
     <button
       className={`app__toolbar-btn${voice.status !== 'off' ? ' app__toolbar-btn--voice-on' : ''}${stellaBeckon === 'button' ? ' app__toolbar-btn--beckon' : ''}`}
@@ -1122,7 +1162,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   );
   return (
     <div data-sky-idle={skyIdle || undefined} data-overview={dock || undefined} data-world={worldDock ? world.id : undefined} data-visiting={!!visiting || undefined} data-moon-scene={lab !== null || undefined} className={`app${cinemaMode ? ' app--cinema' : ''}`} data-nav-level={nav.level}>
-      {ringVisit && <EdgeDialog view={ringVisit} back={closeIce} talking={voice.status!=='off'}
+      {!ringVisit && journeyBar}
+      {ringVisit && <EdgeDialog guide={journeyBar} view={ringVisit} back={closeIce} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/>}
       {opal.dialog && <JupiterPhoto {...opal.dialog} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined} />}
@@ -1234,7 +1275,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       />
 
       </WorldPeek>
-      {host?<Suspense fallback={null}><PilotScene key={host.start} host={host}/></Suspense>:<>
+      {host?<Suspense fallback={null}><PilotScene key={host.start+journeyEntry} host={host}/></Suspense>:<>
       {quasiOpen && nav.level === 'system' && <Suspense fallback={<div className="app__scene-loading" role="status">Finding Earth’s companion…</div>}>
         <QuasiMoonPanel {...quasiPlayback} onView={setQuasiView} onClose={closeQuasi} onPlay={() => setQuasiPlaying(value => !value)} />
       </Suspense>}

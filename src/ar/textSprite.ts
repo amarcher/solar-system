@@ -88,3 +88,31 @@ export function createGlowTexture(): CanvasTexture {
   ctx.fillRect(0, 0, 256, 256);
   return finish(canvas);
 }
+
+/** Authored observation, opened only on request from the journey dock. */
+export function journeyCard(title:string, line:string) {
+  const canvas=document.createElement('canvas');
+  canvas.width=1152;
+  canvas.height=384;
+  const ctx=canvas.getContext('2d')!;
+  ctx.fillStyle='rgba(7,17,33,.94)';
+  ctx.beginPath();
+  ctx.roundRect(0,0,canvas.width,canvas.height,44);
+  ctx.fill();
+  ctx.fillStyle='#ffcb7e';
+  ctx.font='600 42px '+FONT;
+  ctx.fillText(title,48,64);
+  ctx.font='400 38px '+FONT;
+  ctx.fillStyle='white';
+  let row='',y=126;
+  for(const word of line.split(' ')){
+    if(ctx.measureText(row+word).width>1056){
+      ctx.fillText(row,48,y);
+      row='';
+      y+=47;
+    }
+    row+=word+' ';
+  }
+  ctx.fillText(row,48,y);
+  return finish(canvas);
+}

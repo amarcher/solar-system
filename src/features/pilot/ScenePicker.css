@@ -189,3 +189,18 @@
   .scene-picker__shot small { font-size: 9px; margin-bottom: 0; }
   .scene-picker__shot span { padding: 3px 5px; font-size: 11px; }
 }
+
+.scene-picker a.scene-picker__journey {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  border-radius: 14px;
+  background:
+    linear-gradient(90deg,#060c18 0%,#060c18 26%,transparent 62%,#050c18af),
+    url('/scenes/outer-worlds.jpg') 100% 45% / 74% auto no-repeat, #060c18;
+  font-weight: 600;
+}
+.scene-picker__journey small {display:block;color:#ffcb7e;font-size:12px}
+.scene-picker__journey:hover {box-shadow:inset 0 0 0 1px #ffcb7e}

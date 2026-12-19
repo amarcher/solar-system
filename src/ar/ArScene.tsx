@@ -1,3 +1,6 @@
+import {useJourney} from '../journey/useJourney';
+import {useReading} from '../journey/useReading';
+import {journeyCard} from './textSprite';
 import { RingIce } from '../features/rings/RingIce';
 import { enterEdge, RingVisit } from '../features/rings/edge';
 import { moonReturn, type moonView } from './moonView';
@@ -1230,7 +1233,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused});
 
   const openIce = () => {
-    if (!session || !virtual || focusId !== 'saturn' || active) return;
+    if (!session || !virtual) return;
     const view = new RingVisit(reducedMotion);
     view.change = () => setExhibit(prev => prev && 'ice' in prev && prev.ice === view ? {...prev} : prev);
     const dir = heading();
@@ -2232,6 +2235,30 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     dismissPicker();
     choice.press();
   };
+  const journey = useJourney({
+    session, available: !!session && virtual,
+    here: ice ? (ice.ice.ready ? 'ice' : undefined) : active ? undefined :
+      surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance' : undefined),
+    visit: target=>{
+      holdTravel();
+      takeTap();
+      setPicker(undefined);
+      controls.show();
+      if(target==='ice'){
+        if(flyTo(BODY_BY_ID.get('saturn')!))openIce();
+      }else if(target==='kraken'){
+        if(flyTo(BODY_BY_ID.get('titan')!))land('kraken');
+      }else if(target==='tide-lineup')compareTides();
+      else if(target==='resonance')resonance();
+      else visitMoon(target);
+    },
+  });
+  const [chapter,setChapter]=useState<string>();
+  if(chapter && (!journey.ready || chapter!==journey.stop.scene))setChapter(undefined);
+  const readingJourney = journey.ready && chapter===journey.stop.scene && !browsing;
+  const listen=useReading(readingJourney && stella!=='on' && stella!=='connecting' ? journey.narrative : undefined);
+  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative):undefined,
+    [readingJourney,journey.narrative,journey.stop]);
   const buttons: BarAction[] = [];
   const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
     buttons.push({ icon, label, press, selected, fixed });
@@ -2479,6 +2506,27 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('close', compact ? 'Close scenes' : 'Close passages', dismissPicker);
     buttons.push(...fixed);
   } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
+  if (!browsing && journey.available) {
+    if (readingJourney) {
+      buttons.length=0;
+      add('close','Close journey notes',()=>setChapter(undefined));
+      if (journey.index>0) add('previousPhoto','Previous stop',()=>journey.act('previous'));
+      if (listen) add('narrate','Read aloud',listen);
+      if (!journey.last) add('nextPhoto','Next stop',()=>journey.act('next'));
+      add('pause','Pause journey',()=>journey.act('pause'));
+      add('stop','End journey',()=>journey.act('finish'));
+    } else if (journey.active) {
+      add('journey',journey.ready?'Journey notes':'Resume journey',()=>{
+        if(journey.ready){
+          setChapter(journey.stop.scene);
+          controls.expand(18);
+        }else journey.act('resume');
+      });
+      if(journey.ready&&!journey.last)add('nextPhoto','Next stop',()=>journey.act('next'));
+      if(!journey.ready)add('close','End journey',()=>journey.act('finish'));
+    } else if (!focusId && !active && !surface && !visiting)
+      add('journey','Outer Worlds journey',()=>journey.act('start'));
+  }
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
   else if (session && !nativeVR && !browsing)
     add('stella', 'Go to space', toggleSpace);
@@ -2529,7 +2577,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return true;
     };
     controlsRef.current = {
-      ringVisit:ice?.ice,
+      journey,ringVisit:ice?.ice,
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
       back,
       focusId: () => focusId,
@@ -2837,7 +2885,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [journey.brief,component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -2943,6 +2991,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <ringGeometry args={[SAFE_SPOT.radius - 0.02, SAFE_SPOT.radius, 64]} />
           <meshBasicMaterial ref={spotMaterial} color="#7fb4ff" transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
+        {card && <Panel texture={card} size={.26} aspect={3} place={panel=>{
+          placeControl(panel);
+          panel.pointerEvents='none';
+          panel.position.copy(flightRef.current.bar);
+          panel.position.y+=.425;
+        }}/>}
         {browsing && choices.map((choice, index) => {
           const props: BarButtonProps = {
             previewScope: scope,
