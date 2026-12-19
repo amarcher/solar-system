@@ -127,6 +127,9 @@ export function RingIce({ view }: { view: RingVisit }) {
     [texture, rings],
   );
   useFrame((_, dt) => {
+    // The globe itself can be behind a turned headset. Arrival must not
+    // depend on looking straight ahead during the crossing.
+    if (texture && rings && view.opening<1) view.rendered();
     view.advance(dt, reduced);
     if (field.current) field.current.position.y = -view.height;
   }, -1);
@@ -176,7 +179,7 @@ export function RingIce({ view }: { view: RingVisit }) {
       </mesh>
       {/* The unresolved A ring beyond the local field. Project the top of
         the distant layer towards eye level as the visitor rises. */}
-      <mesh>
+      <mesh renderOrder={-20}>
         <cylinderGeometry args={[146, 146, 58, 128, 1, true, Math.PI / 2, Math.PI]} />
         <shaderMaterial
           side={BackSide}

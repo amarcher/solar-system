@@ -658,8 +658,15 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const ringVisit = nearSaturn ? ice : undefined;
   if (ice && !nearSaturn) setIce(undefined);
   const [,refreshIce] = useState(0);
+  const [departure,setDeparture]=useState<FlightSettings>();
+  const leavingShore=ringVisit && !ringVisit.ready ? departure : undefined;
+  if(departure && !leavingShore)setDeparture(undefined);
   const openIce = () => {
     const view = new RingVisit(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if(!reducedMotion && flight?.pilot.activeScene==='kraken'){
+      view.fromShore();
+      setDeparture(flight);
+    }
     view.change = () => refreshIce(i => i + 1);
     setIce(view);
   };
@@ -1226,7 +1233,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         bennu={news.reader?.bennu}
         atlas={news.atlas}
         onWide={setWideOrbit}
-        visit={flight && scenePlanet ? {planet:scenePlanet, settings:flight,navigate:()=>{}} : visiting && currentPlanet && lab === null ? {
+        visit={leavingShore ? {planet:getPlanetById('saturn')!,settings:leavingShore,navigate:()=>{}} : flight && scenePlanet ? {planet:scenePlanet, settings:flight,navigate:()=>{}} : visiting && currentPlanet && lab === null ? {
           planet: currentPlanet,
           settings: visiting,
           navigate: target => {

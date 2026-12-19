@@ -1,3 +1,4 @@
+import {windowFragment, type ShoreWindow} from './aperture';
 import { mistAmount } from './titanMist';
 import { craftContact } from '../dragonfly/contact';
 import { partIds, type CraftPart } from '../dragonfly/parts';
@@ -12,7 +13,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import {
   Scene,
   type Group,
-  Vector3,
+  Vector3, Vector4, AlwaysDepth, LessEqualDepth,
   Quaternion,
   RedFormat,
   Mesh,
@@ -516,7 +517,9 @@ void main(){
 const skyColor =
   common +
   `
+${windowFragment}
 void main(){
+ if(outsideShore())return;
  vec3 v=normalize(point-cameraPosition);
  float h=max(0.,v.y),s=max(0.,dot(v,sun));
  if(!mare){
@@ -639,7 +642,9 @@ float brokenFace(vec2 uv){
  return .12+.31*bed+.23*flake+.21*chip+.13*grit-.23*split;
 }
 
+${windowFragment}
 void main(){
+ if(outsideShore())return;
  vec2 p=point.xz;
  float d=length(point-cameraPosition);
  float s=noise(p*.21)+.51*noise(p*.56)+.3*noise(p*2.7)+.16*noise(p*7.);
@@ -1008,7 +1013,9 @@ const stoneColor =
   `
 varying vec3 N;
 varying float seed;
+${windowFragment}
 void main(){
+ if(outsideShore())return;
  vec3 n=normalize(N);
  vec3 c=mix(vec3(.38,.207,.112),vec3(.81,.567,.329),fract(seed*53.));
  c*=.52+.44*dot(n,sun)+.18*n.y+.22*(noise((point.xz+point.y*.61)*90.)-.5);
@@ -1083,6 +1090,8 @@ export type TitanView = {
   cruise?: Cruise;
 };
 type TrackedSite = {
+  window?:ShoreWindow;
+  passage?:{view:import('../rings/edge').RingVisit;direction:Vector3};
   part?: CraftPart;
   onVehicle?: (ready: boolean) => void;
   selectable?: boolean;
@@ -1099,6 +1108,7 @@ function useTitanResources(native?: TrackedSite) {
   // Keep uniform objects stable too, even when a new wave clock is supplied.
   const uniforms = useMemo(
     () => ({
+      aperture: { value:new Vector4(0,0,0,-1) },
       photographic: { value: photographic },
       landerShade: { value: null as DataTexture | null },
       parked: { value: 0 },
@@ -1137,6 +1147,11 @@ function useTitanResources(native?: TrackedSite) {
   const gravel = useMemo(() => stoneField(33, 1), []);
   useFrame((_, dt) => {
     if (!native) return;
+    if(native.passage){
+      const {view,direction}=native.passage;
+      uniforms.aperture.value.set(direction.x,direction.y,direction.z,2+view.opening);
+    }else if(native.window) native.window.update(uniforms.aperture.value,dt);
+    else uniforms.aperture.value.setW(-1);
     const { x, z, speed, course } = native.anchor;
     updateSite(uniforms, x, z, native.mare, native.paused ? 0 : dt, native.clock, native.part);
     // Share the simulated translation between both eyes. Head rotation,
@@ -1351,60 +1366,64 @@ function TitanMeshes({
   bank,
   talus,
   native = false,
+  overlay = false,
   mare = false,
   onVehicle,
   selectable,
-}: Resources & Pick<TrackedSite, 'onVehicle' | 'selectable'> & { native?: boolean; mare?: boolean }) {
+}: Resources & Pick<TrackedSite, 'onVehicle' | 'selectable'> & { native?: boolean; mare?: boolean; overlay?: boolean }) {
   return (
     <>
-      <mesh raycast={ignoreRaycast} renderOrder={-2} frustumCulled={false}>
+      <mesh raycast={ignoreRaycast} renderOrder={overlay?-15:-2} frustumCulled={false}>
         <sphereGeometry args={[native ? 420 : 1800, 48, 32]} />
         <shaderMaterial
           uniforms={uniforms}
           vertexShader={sky}
           fragmentShader={skyColor}
-          transparent={!native}
+          transparent={!native || overlay}
           side={DoubleSide}
-          depthWrite={false}
+          // During the handoff, the sky resets depth outside the hole.
+          // Inside, discarded fragments leave the ring depth intact.
+          depthWrite={overlay}
+          depthFunc={overlay ? AlwaysDepth : LessEqualDepth}
         />
       </mesh>
-      <mesh raycast={ignoreRaycast} renderOrder={-1} frustumCulled={false}>
+      <mesh raycast={ignoreRaycast} renderOrder={overlay?-14:-1} frustumCulled={false}>
         <planeGeometry args={[1, 1, 384, 384]} />
         <shaderMaterial
           uniforms={uniforms}
           vertexShader={terrain}
           fragmentShader={sand}
-          transparent={!native}
+          transparent={!native || overlay}
           side={DoubleSide}
         />
       </mesh>
       {(!native || mare) && (
         <group ref={wet}>
-          <mesh raycast={ignoreRaycast} frustumCulled={false} renderOrder={1}>
+          <mesh raycast={ignoreRaycast} frustumCulled={false} renderOrder={overlay?-11:1}>
             <planeGeometry args={[1, 1, 288, 288]} />
             <shaderMaterial
               uniforms={uniforms}
               vertexShader={waveVertex}
               fragmentShader={liquid}
-              transparent={!native}
+              transparent={!native || overlay}
               side={DoubleSide}
             />
           </mesh>
-          {photographic && <mesh raycast={ignoreRaycast} geometry={talus} frustumCulled={false}>
+          {photographic && <mesh raycast={ignoreRaycast} geometry={talus} renderOrder={overlay?-12:0} frustumCulled={false}>
             <shaderMaterial
               uniforms={uniforms}
               defines={{ TALUS: 1 }}
               vertexShader={stones}
               fragmentShader={stoneColor}
-              transparent={!native}
+              transparent={!native || overlay}
             />
           </mesh>}
-          <mesh raycast={ignoreRaycast} geometry={bank} frustumCulled={false}>
+          <mesh raycast={ignoreRaycast} geometry={bank} renderOrder={overlay?-12:0} frustumCulled={false}>
             <shaderMaterial
               uniforms={uniforms}
               vertexShader={stones}
               fragmentShader={stoneColor}
-              transparent={!native}
+              transparent={!native || overlay}
             />
           </mesh>
         </group>
@@ -1453,6 +1472,7 @@ export function TitanGround(site: TrackedSite) {
       <TitanMeshes
         {...resources}
         native
+        overlay={!!site.passage}
         mare={site.mare}
         onVehicle={site.onVehicle}
         selectable={site.selectable}
@@ -1462,10 +1482,12 @@ export function TitanGround(site: TrackedSite) {
 }
 
 export function TitanLandscape({
+  crossing,
   sound,
   view,
   clock,
 }: {
+  crossing?:import('../rings/edge').RingVisit;
   sound?: ReturnType<typeof import('./titanSound').useTitanSound>;
   view: RefObject<TitanView>;
   clock?: TrackedSite['clock'];
@@ -1557,6 +1579,12 @@ export function TitanLandscape({
     uniforms.alpha.value = MathUtils.smoothstep(amount, 0, 0.24);
     const entryHaze = !mare && cruise ? 0.38 * MathUtils.smoothstep(cruise.height, 7, 39) : 0;
     uniforms.mist.value = 1 - (1 - entryHaze) * MathUtils.smoothstep(amount, 0.22, 0.76);
+    // The ring scene draws at priority 10. Keep the outgoing live coast
+    // over it until the circular opening reaches the corners.
+    if(crossing){
+      const w=gl.domElement.width*.5,h=gl.domElement.height*.5;
+      uniforms.aperture.value.set(w,h,Math.hypot(w,h)*crossing.opening-3*(1-crossing.opening),4);
+    }else uniforms.aperture.value.setW(-1);
     const auto = gl.autoClear;
     try {
       gl.autoClear = false;
@@ -1565,7 +1593,7 @@ export function TitanLandscape({
     } finally {
       gl.autoClear = auto;
     }
-  }, 3);
+  }, crossing ? 11 : 3);
   return createPortal(<TitanMeshes {...resources} />, local);
 }
 
@@ -1637,7 +1665,9 @@ const liquid =
 uniform float waveExposure;
 varying vec2 gradient;
 varying float windGain;
+${windowFragment}
 void main(){
+ if(outsideShore())return;
  vec2 p=point.xz;
  vec3 V=normalize(cameraPosition-point);
  float d=distance(cameraPosition,point);

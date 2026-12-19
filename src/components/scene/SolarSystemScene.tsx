@@ -347,7 +347,7 @@ function SceneCanvas({ ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuid
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
 
-        {visit ? <VisitRig navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
+        {visit ? <VisitRig crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
           <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
         ) : mode === 'sky' ? (
           <TerrestrialRig

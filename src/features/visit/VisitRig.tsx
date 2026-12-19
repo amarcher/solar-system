@@ -58,11 +58,13 @@ const ringAxis = new Vector3(0, 0, 1);
 const mix = MathUtils.lerp;
 
 export function VisitRig({
+  crossing,
   planet,
   navigate,
   visit,
   rotationRef,
 }: {
+  crossing?: import('../rings/edge').RingVisit;
   planet: Planet;
   navigate: (target: Destination) => void;
   visit: Visit;
@@ -1112,7 +1114,7 @@ export function VisitRig({
       ) : siteOffset && (
         <EuropaSightline sightline={sightline} shadow={shadowPath} />
       )}
-      {planet.id === 'saturn' && <TitanLandscape sound={visit.pilot?.titanSound} view={titan} clock={visit.pilot?.seaClock} />}
+      {planet.id === 'saturn' && <TitanLandscape crossing={crossing} sound={crossing ? undefined : visit.pilot?.titanSound} view={titan} clock={visit.pilot?.seaClock} />}
       {prototype && (
         <mesh ref={crater} visible={false}>
           <ringGeometry args={[0.86, 1, 64]} />

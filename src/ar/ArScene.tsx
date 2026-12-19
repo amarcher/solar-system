@@ -1,3 +1,4 @@
+import { ShoreWindow } from '../features/pilot/aperture';
 import {useJourney} from '../journey/useJourney';
 import {useReading} from '../journey/useReading';
 import {journeyCard} from './textSprite';
@@ -721,7 +722,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [visit, setVisit] = useState<{ id: string; session: typeof session } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
   type ModelExhibit = {session:typeof session} & (
-    {ice:RingVisit;anchor:Vector3;yaw:number} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+    {window:ShoreWindow;site:Landing;head:Vector3} | {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
   const [exhibit,setExhibit]=useState<Exhibit>();
@@ -789,6 +790,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     site: TitanSite;
     anchor: ReturnType<typeof titanAnchor>;
     paused: boolean;
+    window?:ShoreWindow;
     clock: { value: number };
     previous?: Saved;
     saved?: boolean;
@@ -799,12 +801,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     fromMap?: { display: NonNullable<typeof display>; site?: Landing; moon?: typeof moon };
   };
   const [landing, setLanding] = useState<Landing>();
+  const portal = !spaceOn && !nativeVR && active && 'window' in active ? active : undefined;
   const localSite = virtual && landing?.session === session ? landing : undefined;
   const comparisonHere = rhythm && session && comparison?.session===session ? comparison : undefined;
   const lineup = comparisonHere && !comparisonHere.following && focusId==='jupiter' && !active && !visiting ? comparisonHere : undefined;
   const fromRow = !!comparisonHere?.following && comparisonHere.following===focusId;
   const saved = localSite?.saved ? localSite : undefined;
   const surface = photo || rock || localSite?.saved ? undefined : localSite;
+  const departure = ice?.departure;
+  const ground = departure?.site ?? portal?.site ?? surface;
   const titanSound = useTitanSound(!!surface && !signal, stella === 'on' || stella === 'connecting',
     !!surface?.anchor.mare && surface.paused);
   const [soundRight] = useState(() => new Vector3());
@@ -1235,9 +1240,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const openIce = () => {
     if (!session || !virtual) return;
     const view = new RingVisit(reducedMotion);
-    view.change = () => setExhibit(prev => prev && 'ice' in prev && prev.ice === view ? {...prev} : prev);
+    view.change = () => setExhibit(prev => prev && 'ice' in prev && prev.ice === view
+      ? {...prev,departure:view.ready?undefined:prev.departure} : prev);
     const dir = heading();
-    setExhibit({session,ice:view,anchor:trackedHead(),yaw:Math.atan2(-dir.x,-dir.z)});
+    const yaw=Math.atan2(-dir.x,-dir.z);
+    const departure = !reducedMotion && surface?.anchor.mare && !signal ? {
+      site:surface,
+      direction:new Vector3(-Math.sin(yaw),0,-Math.cos(yaw)).applyQuaternion(surface.anchor.turn),
+    } : undefined;
+    if(departure)view.fromShore();
+    setExhibit({session,ice:view,anchor:trackedHead(),yaw,departure});
     controls.show();
   };
 
@@ -1463,7 +1475,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     originForView(view, origin.current.position);
     origin.current.quaternion.copy(view.turn).invert();
     if (row.current) row.current.position.copy(bodyPosition('jupiter'));
-    system.current.visible = !ice && !photo && !rock && !surface && !signal && !showingCraft;
+    system.current.visible = !ice && !photo && !rock && !ground && !signal && !showingCraft;
     if(surface && !signal){
       const before=surface.anchor.motion;
       const a=surface.anchor;
@@ -1479,11 +1491,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           a.mare, surface.clock.value, session?.visibilityState !== 'visible');
       }
     }
+    if(ground && (portal || departure)){
+      origin.current.position.copy(ground.anchor.position);
+      origin.current.quaternion.copy(ground.anchor.turn);
+    }
     // The real sky keeps its place against the planets, so it turns and tips with them.
     if(realSky.current){
       realSky.current.quaternion.copy(view.turn).multiply(skyOffset);
     }
-    live.scale = surface && !signal ? 1 : view.scale;
+    live.scale = ground && !signal ? 1 : view.scale;
     if (visiting) {
       const id = visiting.anchor.id;
       const rotation = getMoonOrientation(id);
@@ -1499,6 +1515,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // The buttons stay put while the viewer looks around, and drift back in
     // front once the viewer has turned or walked away from them.
     const head = trackedHead(roomHead);
+    if(portal && head.distanceTo(portal.head)>SAFE_SPOT.radius) setExhibit(undefined);
     if (visiting) origin.current.localToWorld(moonEye.copy(head));
     const ideal = anchorInFront(head, heading(), BAR, barIdeal);
     // Looking steeply down, at the buttons themselves, gives no reliable heading; leave them be.
@@ -1537,7 +1554,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const skyOpacity = (rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = (!surface || !!signal) && skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = (!ground || !!departure || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
@@ -1586,7 +1603,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
   };
   const back = (toReport = false) => {
-    if (ice) {
+    if (ice || portal) {
       setExhibit(undefined);
       controls.show();
       return true;
@@ -1931,7 +1948,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // After the view has been worked out for this frame.
   useFrame(({ gl }) => {
     if(photo || visiting || (surface && !signal)) return;
-    if (!ice) dragWithHands(gl, flightRef.current);
+    if (!ice && !portal) dragWithHands(gl, flightRef.current);
     if(active)return;
     touchWithFingers(gl, flightRef.current, live.scale);
   }, -1);
@@ -2024,6 +2041,28 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
+  const canPreviewSea=!!session && !nativeVR && !spaceOn && !active && !rhythm && !pass && !eclipse &&
+    (!focusId || focusId==='titan' || focusId==='saturn');
+  const previewSea=()=>{
+    if(!canPreviewSea || !flightRef.current.placed)return false;
+    const head=trackedHead();
+    const anchor=titanAnchor('kraken',head,heading());
+    const eye=head.clone().applyQuaternion(anchor.turn).add(anchor.position);
+    const window=new ShoreWindow(eye);
+    setPicker(undefined);
+    setExhibit({session,window,head,site:{session,site:'kraken',anchor,clock:{value:0},paused:reducedMotion,window}});
+    takeTap();
+    controls.show();
+    return true;
+  };
+  const enterSea=()=>{
+    if(!portal || portal.head.distanceTo(trackedHead())>SAFE_SPOT.radius)return;
+    toggleSpace();
+    portal.window.enter(reducedMotion);
+    flyTo(BODY_BY_ID.get('titan')!);
+    setLanding(portal.site);
+    controls.show();
+  };
   const pauseSea = (paused:boolean) => {
     if(paused)holdTravel();
     setLanding(prev=>prev && {...prev,paused});
@@ -2264,7 +2303,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     buttons.push({ icon, label, press, selected, fixed });
   const motion = (paused: boolean, toggle: () => void) =>
     add(paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause', toggle);
-  if (ice) {
+  if(portal){
+    add('back','Close window',back);
+    add('stella','Enter Kraken Mare',enterSea);
+  } else if (departure) {
+    add('back','Back to Saturn',back);
+  } else if (ice) {
     const view = ice.ice;
     add('back','Back to Saturn',back);
     add('land','Descend to ring plane',()=>view.command('descend', back),view.target===0);
@@ -2413,6 +2457,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('weakPull', 'Show weakest pull', () => clock.seekPull(gravity, 'weakest', visibleOrbits === 'circular', reducedMotion));
     if (!reducedMotion || clock.counting) motion(clock.held, () => clock.held ? clock.release() : clock.pause());
   } else {
+    if(canPreviewSea)add('window','Window to Kraken Mare',previewSea);
     if (session && !focused) {
       add('photo', 'Telescope photos', () => showPhoto(archive[0]));
       add('play','Roman coronagraph sequence',()=>showPhoto('beta-carinae'));
@@ -2506,7 +2551,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('close', compact ? 'Close scenes' : 'Close passages', dismissPicker);
     buttons.push(...fixed);
   } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
-  if (!browsing && journey.available) {
+  if (!browsing && journey.available && !departure) {
     if (readingJourney) {
       buttons.length=0;
       add('close','Close journey notes',()=>setChapter(undefined));
@@ -2528,7 +2573,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('journey','Outer Worlds journey',()=>journey.act('start'));
   }
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
-  else if (session && !nativeVR && !browsing)
+  else if (session && !nativeVR && !browsing && !portal)
     add('stella', 'Go to space', toggleSpace);
   if (session && stella !== 'unavailable') {
     const active = stella === 'on' || stella === 'connecting';
@@ -2578,6 +2623,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
     controlsRef.current = {
       journey,ringVisit:ice?.ice,
+      previewSea:canPreviewSea?previewSea:undefined, seaWindow:!!portal,
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
       back,
       focusId: () => focusId,
@@ -3041,13 +3087,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       {visiting?.marker && <TerrainMarker id={visiting.anchor.id} point={visiting.marker} confirm={confirmMoonStep}/>}
       {surface?.dune && !signal && <DuneMarker site={surface.dune} land={stepToMarker} />}
       {surface && !signal && <ambientLight intensity={1.2} />}
-      {surface && !signal && <group {...pointAt(surface.anchor, byVehicle)} onPointerDown={e=>{
+      {ground && !signal && <group {...pointAt(ground.anchor, byVehicle)} onPointerDown={e=>{
         if(!selectable)return;
         e.stopPropagation();
         holdTap({id:'dragonfly', part: byVehicle ? craftContact(e) : undefined});
       }}>
-        <TitanGround part={component} anchor={surface.anchor} mare={surface.anchor.mare} paused={surface.paused}
-          clock={surface.clock} selectable={selectable} onVehicle={setVehicleReady}/>
+        <TitanGround passage={ice && departure ? {view:ice.ice,direction:departure.direction}:undefined}
+          window={ground.window} part={component} anchor={ground.anchor} mare={ground.anchor.mare} paused={ground.paused}
+          clock={ground.clock} selectable={selectable} onVehicle={setVehicleReady}/>
       </group>}
       <group ref={system} visible={false}>
         {lineup && <group name="Tide comparison" ref={row} quaternion={lineup.turn}

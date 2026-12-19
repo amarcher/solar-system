@@ -24,10 +24,17 @@ try {
     p.setDefaultTimeout(14000);
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort()));
     await p.addInitScript(() => {
+      window.crossing = [];
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
         s.onAfterRender = () => {
+          const ice = s.getObjectByName('A ring ice');
+          if (ice) window.iceTime = ice.material.uniforms.elapsed.value;
+          const coast = s.children.find((o) => o.material?.uniforms?.mare?.value)?.material.uniforms;
+          if (coast?.aperture?.value.w === 4 && coast.aperture.value.z > 0) {
+            crossing.push([coast.aperture.value.z, coast.seconds.value, window.iceTime]);
+          }
           if (s.children.some((o) => o.material?.uniforms?.mare?.value && o.material.uniforms.alpha.value === 1))
             window.latest = 'Titan surface';
           for (const mesh of ['A ring ice', 'resonance-plane-io', 'Tide portrait io', 'surface-tiles-europa']) {
@@ -64,6 +71,10 @@ try {
     await press('Resume journey');
     await press('Next stop');
     await chapter('Saturn’s rings', 'A ring ice');
+    const overlap = await p.evaluate(() => crossing);
+    console.log('Coast and ring frames', overlap.length, overlap[0], overlap.at(-1));
+    assert.ok(overlap.length > 5);
+    assert.ok(overlap[0].every((value, i) => value < overlap.at(-1)[i]));
     await press('Back to Saturn');
     await press('Resume journey');
     await chapter('Saturn’s rings', 'A ring ice');

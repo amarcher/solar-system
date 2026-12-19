@@ -112,6 +112,9 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
+    if(process.env.XR_WINDOW) p.on('console',m=>{
+      if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
+    });
     const room=!!process.env.ROOM_GUIDE;
     await p.addInitScript({ content: runtime + '\n;(' + install.toString() + ')('+ !room +')' });
     const audio = process.env.XR_AUDIO ? await prepareAudioTest(p) : null;
@@ -330,6 +333,94 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if (process.env.XR_WINDOW) {
+      assert.ok(room);
+      await p.waitForFunction(()=>!!window.guide);
+      await p.evaluate(()=>{window.initial=xr.getSession();window.call=guide;});
+      const press = async label => {
+        await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
+        await p.waitForTimeout(400);
+        await p.evaluate(() => device.quaternion.set(0,0,0,1));
+        await p.waitForFunction(name => !!panels()[name], label);
+        await select(label);
+      };
+      const capture=async name=>{
+        if(process.env.XR_CAPTURE)await p.screenshot({path:process.env.XR_CAPTURE+'-'+name+'.jpg'});
+      };
+      const read=()=>p.evaluate(()=>{
+        const shore=scene.getObjectByName('Titan surface');
+        if(!shore)return;
+        const u=shore.children[0].material.uniforms;
+        window.firstSky??=shore;
+        return {mask:u.aperture.value.toArray(),t:u.seconds.value,same:shore===firstSky};
+      });
+      await say('Open a window to Kraken Mare');
+      await context('circular window');
+      await p.waitForTimeout(1200);
+      // Measure the opaque span across the horizon in the actual stereo
+      // framebuffer. Passthrough must remain transparent outside the disc.
+      const spans=()=>p.evaluate(()=>new Promise(resolve=>{
+        const after=scene.onAfterRender;
+        scene.onAfterRender=function(renderer,...args){
+          after.call(this,renderer,...args);
+          scene.onAfterRender=after;
+          const gl=renderer.getContext();
+          resolve(eye.cameras.map(({viewport:{x,y,z:w,w:h}})=>{
+            const scan=new Uint8Array(w*4);
+            gl.readPixels(x,y+Math.floor(h/2),w,1,gl.RGBA,gl.UNSIGNED_BYTE,scan);
+            const alpha=scan.filter((_,i)=>i%4===3);
+            const start=alpha.findIndex(a=>a>240);
+            const end=alpha.findLastIndex(a=>a>240);
+            return {left:alpha[0],right:alpha[w-1],width:(end-start+1)/w,center:(end+start)/2/w};
+          }));
+        };
+      }));
+      const initial=await read();
+      const straight=await spans();
+      assert.equal(initial.mask[3],0);
+      await capture('still');
+      await p.evaluate(()=>device.position.x+=.24);
+      await p.waitForTimeout(600);
+      await capture('lean');
+      const leaned=await read();
+      const shifted=await spans();
+      console.log({straight,shifted});
+      for(const [i,disc] of straight.entries()){
+        assert.equal(disc.left+disc.right,0);
+        assert.ok(disc.width>.35 && disc.width<.6);
+        assert.ok(disc.center-shifted[i].center>.07);
+        assert.ok(Math.abs(disc.width-shifted[i].width)<.01);
+      }
+      assert.ok(straight[0].center-straight[1].center>.01);
+      assert.deepEqual(leaned.mask,initial.mask);
+      assert.ok(leaned.t>initial.t);
+      await say('Enter Kraken Mare');
+      await p.waitForTimeout(450);
+      assert.equal((await read()).mask[3],0);
+      await press('Enter Kraken Mare');
+      await capture('opening');
+      await context('rocky bank of Kraken Mare');
+      await p.waitForTimeout(1500);
+      await capture('inside');
+      const inside=await read();
+      for(const eye of await spans())assert.ok(eye.width>.99);
+      console.log({initial,leaned,inside});
+      assert.ok(inside.same && inside.mask[3]===-1 && inside.t>leaned.t);
+      await press('Back to my room');
+      await p.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
+      await press('Window to Kraken Mare');
+      await context('circular window');
+      await press('Close window');
+      await p.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
+      await press('Window to Kraken Mare');
+      await context('circular window');
+      await p.evaluate(()=>device.position.x+=.51);
+      await p.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
+      assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+      assert.deepEqual(guideErrors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.XR_JOURNEY) {
       await p.waitForFunction(()=>!!window.guide);
       await p.evaluate(()=>{window.initial=xr.getSession();window.call=guide;});
@@ -360,8 +451,28 @@ try {
       await context('Journey paused');
       await say('Resume journey');
       await arrived(1,'Titan surface');
+      await p.evaluate(()=>{
+        const draw=scene.onBeforeRender;
+        window.crossing=[];
+        const previous=scene.getObjectByName('Titan surface');
+        scene.onBeforeRender=function(...args){
+          draw.apply(this,args);
+          const ice=scene.getObjectByName('A ring ice');
+          if(!ice || !previous.parent)return;
+          const coast=previous.children[0].material.uniforms;
+          crossing.push([coast.aperture.value.w, coast.seconds.value, ice.material.uniforms.elapsed.value]);
+        };
+      });
       await say('Next stop');
+      if(process.env.XR_CAPTURE){
+        await p.waitForFunction(()=>crossing.some(row=>row[0]>2.06));
+        await p.screenshot({path:process.env.XR_CAPTURE.replace('.jpg','-crossing.jpg')});
+      }
       await arrived(2,'Saturn from Encke');
+      const windowFrames=await p.evaluate(()=>crossing.filter(row=>row[0]>2&&row[0]<3));
+      console.log('Shared frames',windowFrames.length,windowFrames[0],windowFrames.at(-1));
+      assert.ok(windowFrames.length>5 && windowFrames[0][1]<windowFrames.at(-1)[1] && windowFrames[0][2]<windowFrames.at(-1)[2]);
+      assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Titan surface')),false);
       await press('Back to Saturn');
       await p.waitForFunction(()=>!scene.getObjectByName('Encke Gap'));
       await say('Resume journey');
