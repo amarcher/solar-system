@@ -589,6 +589,37 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.DANCE){
+        if(room)await say('Start the Dance of the Moons');
+        else await press('The Dance of the Moons journey');
+        for(let i=1;i<=6;i++){
+          await context('[The Dance of the Moons '+i+' of 6]');
+          console.log('Arrived',i);
+          await p.waitForTimeout(1800);
+          if(i===1){
+            await press('Journey notes');
+            await press('Count one Ganymede orbit');
+          }else if(i<6)await say('Show me this step');
+          if(i===2)await p.waitForFunction(()=>scene.getObjectByName('Tide clock io')?.material.uniforms.highlight.value>.01);
+          if(i===3)await p.waitForFunction(()=>!!scene.getObjectByName('europa tidal field'));
+          if(i===4)await p.waitForFunction(()=>scene.getObjectByName('JIRAM 4.8 μm')?.material.uniforms.chosen.value>=0);
+          if(i===5)await p.waitForFunction(()=>!!scene.getObjectByName('io tidal field'));
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/jr-'+i+'-'+room+'.jpg',quality:94});
+          if(i===5&&room){
+            await say('Next stop');
+            await context('Go to space');
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          if(i<6)await say('Next stop');
+        }
+        await say('End journey');
+        await p.waitForFunction(()=>!panels()['Journey notes']);
+        assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+        assert.deepEqual(guideErrors,[]);
+        await browser.close();
+        process.exit(0);
+      }
       if(room){
         await say('Start the Outer Worlds journey');
         await context('Go to space');

@@ -1,3 +1,4 @@
+import { linkedJourney } from './journey/routes';
 import {JourneyBar} from './journey/JourneyBar';
 import {useJourney} from './journey/useJourney';
 import {FlybyDialog} from './features/clipper/FlybyDialog';
@@ -740,17 +741,32 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [journeyEntry, reenter] = useState(0);
   const journey = useJourney({
     available:canExplore && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
-    linked: new URLSearchParams(location.search).get('journey')==='outer-worlds' && expedition==='kraken',
+    linked: linkedJourney(new URLSearchParams(location.search),expedition),
+    demonstrate: (demo,prompt) => {
+      if (demo==='pan') return ringVisit?.command(prompt,closeIce);
+      if (demo==='loki') return flight?.pilot.locateHeat?.(prompt);
+      return flight?.pilot.sceneReading?.(prompt);
+    },
     here:ringVisit ? (ringVisit.pan ? undefined : ringVisit.ready?'ice':'loading') : flight?.pilot.activeScene,
     visit: target => {
       gallery.current?.close();
       sceneChoices.current?.close();
       setToolbarOpen(false);
       setFactsFor(null);
+      if(target==='ice' && ringVisit?.pan){
+        ringVisit.setPan(false);
+        return;
+      }
+      // Keep this simulation's orbital phase, playback and back stack.
+      if(target!=='ice' && target!=='kraken' && flight?.pilot.place.planet==='jupiter' &&
+        flight.pilot.explore && !flight.skyDate){
+        if(flight.pilot.tideSource)flight.pilot.sceneReading?.('Hide tidal arrows');
+        flight.pilot.explore(target);
+        return;
+      }
       const planet = target==='ice'||target==='kraken' ? 'saturn' : 'jupiter';
       const url = new URL(navToPath({level:'planet',planetId:planet}),location.origin);
       if (target!=='ice') url.searchParams.set('scene',target);
-      if (target==='kraken') url.searchParams.set('journey','outer-worlds');
       history.pushState(target==='ice'?{}:{fromExplorer:true},'',url);
       goToPlanet(planet);
       setFlight(null);
@@ -765,12 +781,13 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     },
   });
   useEffect(()=>{
-    if (journey.active) return;
+    if(journey.active && !journey.ready && !journey.paused)return;
     const url=new URL(location.href);
-    if(url.searchParams.get('journey')!=='outer-worlds')return;
-    url.searchParams.delete('journey');
-    history.replaceState(history.state,'',url);
-  },[journey.active]);
+    if(journey.active && journey.stop.scene===url.searchParams.get('scene')){
+      url.searchParams.set('journey',journey.id);
+    }else url.searchParams.delete('journey');
+    if(url.href!==location.href)history.replaceState(history.state,'',url);
+  },[journey.active,journey.ready,journey.paused,journey.id,journey.stop]);
   const voice = useSolarConversation({
     onWorldScenes: () => {
       if (flight?.pilot.showNearby) return flight.pilot.showNearby();
@@ -1111,7 +1128,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else goToPlanet(id);
   }
   const scenes = canExplore ? (
-    <ScenePicker resuming={journey.active} journey={journey.available ? ()=>journey.act(journey.active?'resume':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
+    <ScenePicker resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
       start={startFlight}
       voyager={()=>{setToolbarOpen(false);news.openVoyager()}}
       bennu={() => {

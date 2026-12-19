@@ -22,22 +22,33 @@ try {
       if (/Shader Error|Maximum update depth|React has detected/.test(m.text())) errors.push(m.text());
     });
     p.setDefaultTimeout(14000);
-    await p.route('**/*', (r) => (new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort()));
+    await p.route('**/*', (r) =>
+      new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort(),
+    );
     await p.addInitScript(() => {
       window.crossing = [];
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
         s.onAfterRender = () => {
+          if (s.getObjectByName('Methane shower')) window.raining = true;
+          if (s.getObjectByName('Inner wake')) window.wake = true;
           const ice = s.getObjectByName('A ring ice');
           if (ice) window.iceTime = ice.material.uniforms.elapsed.value;
           const coast = s.children.find((o) => o.material?.uniforms?.mare?.value)?.material.uniforms;
           if (coast?.aperture?.value.w === 4 && coast.aperture.value.z > 0) {
             crossing.push([coast.aperture.value.z, coast.seconds.value, window.iceTime]);
           }
-          if (s.children.some((o) => o.material?.uniforms?.mare?.value && o.material.uniforms.alpha.value === 1))
+          if (
+            s.children.some((o) => o.material?.uniforms?.mare?.value && o.material.uniforms.alpha.value === 1)
+          )
             window.latest = 'Titan surface';
-          for (const mesh of ['A ring ice', 'resonance-plane-io', 'Tide portrait io', 'surface-tiles-europa']) {
+          for (const mesh of [
+            'A ring ice',
+            'resonance-plane-io',
+            'Tide portrait io',
+            'surface-tiles-europa',
+          ]) {
             if (s.getObjectByName(mesh)) window.latest = mesh;
           }
         };
@@ -69,12 +80,18 @@ try {
     if (process.env.CAPTURE) await p.screenshot({ path: '/tmp/guide-' + mobile + '.jpg' });
     await press('Pause journey');
     await press('Resume journey');
+    await press('Start a methane shower');
+    await p.waitForFunction(() => window.raining);
     await press('Next stop');
     await chapter('Saturn’s rings', 'A ring ice');
     const overlap = await p.evaluate(() => crossing);
     console.log('Coast and ring frames', overlap.length, overlap[0], overlap.at(-1));
     assert.ok(overlap.length > 5);
     assert.ok(overlap[0].every((value, i) => value < overlap.at(-1)[i]));
+    await press('Explore Pan’s wakes');
+    await p.waitForFunction(() => window.wake);
+    await press('Resume journey');
+    await chapter('Saturn’s rings', 'A ring ice');
     await press('Back to Saturn');
     await press('Resume journey');
     await chapter('Saturn’s rings', 'A ring ice');

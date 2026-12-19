@@ -82,3 +82,10 @@
     top: calc(72px + env(safe-area-inset-top));
   }
 }
+
+.journey > button:has(+ button[aria-label="Next stop"]):not(.journey__dots) {
+  color: #ffcb7e;
+}
+@media(max-width:365px) {
+  .journey button.journey__dots { gap:3px; padding-inline:8px; }
+}

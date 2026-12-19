@@ -54,7 +54,7 @@ import { headsetControls, headsetRows } from './headsetControls';
 import { ioTurn } from './ioTurn';
 import { ioContact } from './ioContact';
 import { ioPhoto } from '../features/pilot/ioPhotos';
-import { portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } from '../features/pilot/ioHeat';
+import { requestedSite, portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } from '../features/pilot/ioHeat';
 import type { Points } from 'three';
 import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading';
 import { lander, nearLander, duneHeight } from '../features/pilot/titan';
@@ -2390,30 +2390,48 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     dismissPicker();
     choice.press();
   };
+  const [chapter,setChapter]=useState<string>();
   const journey = useJourney({
-    session, available: !!session && virtual,
+    session, available: !!session && (virtual || !spaceOn && !portal), room:!virtual,
+    demonstrate:(demo,prompt)=>{
+      setChapter(undefined);
+      controls.show();
+      if(demo==='loki'){
+        const site=requestedSite(prompt);
+        if(!site||!controlsRef.current)return;
+        controlsRef.current.markSite(site);
+        return 'Turning toward '+site.name+'. Wait for the selected observation.';
+      }
+      return controlsRef.current?.sceneReading?.(prompt);
+    },
     here: ice && !ice.ice.pan ? (ice.ice.ready ? 'ice' : undefined) : active ? undefined :
-      surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance' : undefined),
+      surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance'
+        : tidalView && focusId==='io' ? (ioFlex?'io-flex':'io-heat')
+        : tidalView && focusId==='europa' ? 'europa-flex' : undefined),
     visit: target=>{
       holdTravel();
       takeTap();
       setPicker(undefined);
       controls.show();
+      if(tideSource)setTides(false);
       if(target==='ice'){
+        if(ice?.ice.pan && !ice.ice.tabletop){ice.ice.setPan(false);return;}
         if(flyTo(BODY_BY_ID.get('saturn')!))openIce();
       }else if(target==='kraken'){
         if(flyTo(BODY_BY_ID.get('titan')!))land('kraken');
       }else if(target==='tide-lineup')compareTides();
       else if(target==='resonance')resonance();
+      else if(target==='io-flex')resonance('io-flex');
+      else if(target==='io-heat')resonance('io');
+      else if(target==='europa-flex')resonance('europa');
       else visitMoon(target);
     },
   });
-  const [chapter,setChapter]=useState<string>();
   if(chapter && (!journey.ready || chapter!==journey.stop.scene))setChapter(undefined);
   const readingJourney = journey.ready && chapter===journey.stop.scene && !browsing;
   const listen=useReading(readingJourney && stella!=='on' && stella!=='connecting' ? journey.narrative : undefined);
-  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative):undefined,
-    [readingJourney,journey.narrative,journey.stop]);
+  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to visit the ice.':'')):undefined,
+    [readingJourney,journey.narrative,journey.stop,journey.needsSpace]);
   const buttons: BarAction[] = [];
   const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
     buttons.push({ icon, label, press, selected, fixed });
@@ -2702,13 +2720,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('close', compact ? 'Close scenes' : 'Close passages', dismissPicker);
     buttons.push(...fixed);
   } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
+  if (!browsing && !departure && !portal && !journey.active && !active && (!focusId || focusId==='jupiter') && !surface && !visiting && (virtual || !spaceOn))
+    add('lap','The Dance of the Moons journey',()=>journey.act('dance'));
   if (!browsing && journey.available && !departure) {
     if (readingJourney) {
       buttons.length=0;
       add('close','Close journey notes',()=>setChapter(undefined));
       if (journey.index>0) add('previousPhoto','Previous stop',()=>journey.act('previous'));
       if (listen) add('narrate','Read aloud',listen);
-      if (!journey.last) add('nextPhoto','Next stop',()=>journey.act('next'));
+      if (journey.demo) add(journey.demo.icon,journey.demo.label,()=>journey.act('demonstrate'));
+      if (!journey.last && !journey.needsSpace) add('nextPhoto','Next stop',()=>journey.act('next'));
       add('pause','Pause journey',()=>journey.act('pause'));
       add('stop','End journey',()=>journey.act('finish'));
     } else if (journey.active) {
@@ -2718,7 +2739,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           controls.expand(18);
         }else journey.act('resume');
       });
-      if(journey.ready&&!journey.last)add('nextPhoto','Next stop',()=>journey.act('next'));
+      if(journey.ready&&!journey.last&&!journey.needsSpace)add('nextPhoto','Next stop',()=>journey.act('next'));
       if(!journey.ready)add('close','End journey',()=>journey.act('finish'));
     } else if (!focusId && !active && !surface && !visiting)
       add('journey','Outer Worlds journey',()=>journey.act('start'));
