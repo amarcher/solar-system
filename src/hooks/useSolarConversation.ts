@@ -1,3 +1,4 @@
+import {insideHint} from '../features/interior/jupiter';
 import { observationCommand, sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
 import { earthNightMap } from '../data/textureManifest';
 import { ioReadingAnswer } from '../features/pilot/ioHeat';
@@ -311,6 +312,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     if(sceneRef.current.expedition)return sceneRef.current.expedition+' '+journey;
     return [
     buildSceneContext(sceneRef.current),journey,
+    latestNavRef.current.level==='planet' && latestNavRef.current.planetId==='jupiter' && !sceneRef.current.expedition && modeRef.current!=='sky' ? insideHint : '',
     modeRef.current === 'sky' ? buildSkyContext(displayTimeRef.current, observerRef.current)
       : modeRef.current === 'orrery' ? buildOrreryContext(displayTimeRef.current, latestNavRef.current) : '',
     modeRef.current !== 'artistic' ? `Simulation snapshot: ${displayTimeRef.current.toISOString()}; rate ${rateRef.current} simulated seconds per real second. This snapshot advances while the rate is nonzero.` : '',

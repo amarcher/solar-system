@@ -589,6 +589,66 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.INTERIOR){
+        if(room)await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Jupiter'}));
+        await p.waitForTimeout(2500);
+        const visible=()=>p.evaluate(()=>Object.keys(panels()));
+        try{
+          if(room)await press('Inside Jupiter');
+          else await say('Show me inside Jupiter');
+          await context('[Inside Jupiter]');
+          await p.waitForFunction(()=>scene.getObjectByName('Jupiter cloud shell')?.material.uniforms.clouds.value?.image.width===3600);
+          await p.waitForTimeout(1250);
+          console.log('Cutaway',await visible());
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/inside-'+room+'.jpg',quality:95});
+          await say('Show me the fuzzy core');
+          await context('Diffuse core highlighted');
+          await say('Highlight metallic hydrogen');
+          await context('Metallic hydrogen highlighted');
+          await p.waitForFunction(()=>scene.getObjectByName('Illustrative magnetic field')?.material.uniforms.amount.value===1);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/field-'+room+'.jpg',quality:95});
+          await press('Close cutaway');
+          await p.waitForFunction(()=>!scene.getObjectByName('Jupiter section 0').visible);
+          console.log('closed');
+          await p.evaluate(hand=>{
+            if(hand){device.primaryInputMode='hand';for(const h of Object.values(device.hands))h.poseId='point'}
+            window.grasp=(v)=>{for(const c of Object.values(hand?device.hands:device.controllers))hand?c.updatePinchValue(v):c.updateButtonValue('trigger',v)};
+            window.spread=x=>{
+              const input=hand?device.hands:device.controllers;
+              input.right.position.set(x,1.48,-.32);input.left.position.set(-x,1.48,-.32);
+              for(const c of Object.values(input))c.quaternion.set(0,0,0,1);
+            };
+            spread(.07);
+          },room);
+          await p.waitForTimeout(600);
+          await p.evaluate(()=>grasp(1));await p.waitForTimeout(340);
+          await p.evaluate(async()=>{
+            for(let i=1;i<=20;i++){
+              spread(.07+.009*i);
+              await new Promise(resolve=>requestAnimationFrame(resolve));
+            }
+          });
+          await p.waitForTimeout(320);
+          await p.evaluate(()=>grasp(0));
+          await p.waitForFunction(()=>scene.getObjectByName('Jupiter section 0')?.visible);
+          await context('100% open');
+          console.log('spread',room?'hands':'controllers');
+          await p.evaluate(hand=>aimAt('Jupiter cutaway',0,hand),room);
+          await p.waitForTimeout(400);
+          for(const v of [1,0]){
+            await p.evaluate(([hand,v])=>hand?device.hands.right.updatePinchValue(v):trigger(v),[room,v]);
+            await p.waitForTimeout(220);
+          }
+          await context('Diffuse core highlighted');
+          await say('Back to Jupiter');
+          await p.waitForFunction(()=>!scene.getObjectByName('Jupiter exhibit'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Picked core and returned');
+        }catch(e){ console.log(await visible(),await p.evaluate(()=>messages.at(-1).slice(0,400)));throw e; }
+        await browser.close();
+        process.exit(0);
+      }
       if(process.env.RINGS){
         if(room)await say('Start the Life and Death of Rings');
         else {

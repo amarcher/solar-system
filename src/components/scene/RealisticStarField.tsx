@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, Color, ShaderMaterial } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ShaderMaterial } from 'three';
 import { loadStarCatalog, type StarCatalog } from '../../data/stars';
 import { equatorialToCartesian, starAppearance } from '../../astronomy/celestialCoordinates';
 
@@ -101,7 +101,7 @@ export function RealisticStarField({ sizeScale = 1, dimRef, horizon = false, sys
     material.current.uniforms.uPixelRatio.value = gl.getPixelRatio() * sizeScale;
   });
 
-  const buffers = useMemo(() => {
+  const geometry = useMemo(() => {
     if (!catalog) return null;
     const positions = new Float32Array(catalog.stars.length * 3);
     const colors = new Float32Array(catalog.stars.length * 3);
@@ -115,18 +115,20 @@ export function RealisticStarField({ sizeScale = 1, dimRef, horizon = false, sys
       sizes[index] = appearance.size;
       brightness[index] = appearance.brightness;
     });
-    return { positions, colors, sizes, brightness };
+    // Keep the attributes attached until disposal. Removing them as child
+    // elements first prevents Three from releasing the four GPU buffers.
+    const stars = new BufferGeometry();
+    stars.setAttribute('position', new BufferAttribute(positions, 3));
+    stars.setAttribute('color', new BufferAttribute(colors, 3));
+    stars.setAttribute('size', new BufferAttribute(sizes, 1));
+    stars.setAttribute('brightness', new BufferAttribute(brightness, 1));
+    return stars;
   }, [catalog]);
+  useEffect(() => () => geometry?.dispose(), [geometry]);
 
-  if (!buffers) return null;
+  if (!geometry) return null;
   return (
-    <points frustumCulled={false} renderOrder={-90} raycast={() => {}}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[buffers.positions, 3]} />
-        <bufferAttribute attach="attributes-color" args={[buffers.colors, 3]} />
-        <bufferAttribute attach="attributes-size" args={[buffers.sizes, 1]} />
-        <bufferAttribute attach="attributes-brightness" args={[buffers.brightness, 1]} />
-      </bufferGeometry>
+    <points geometry={geometry} frustumCulled={false} renderOrder={-90} raycast={() => {}}>
       <shaderMaterial ref={material} uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader}
         vertexColors transparent depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
     </points>

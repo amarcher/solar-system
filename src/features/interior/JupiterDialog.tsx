@@ -1,0 +1,208 @@
+import { fieldSource, fieldNote } from './field';
+import { useEffect, useRef, useState } from 'react';
+import { jupiterCloudMap } from '../../data/textureManifest';
+import { icons } from '../pilot/icons';
+import { insideTitle, illustrated, names, sections, insideSource, type JupiterSection } from './jupiter';
+import '../rings/edge.css';
+
+export function JupiterDialog({
+  model,
+  back,
+  voice,
+  talking,
+}: {
+  model: JupiterSection;
+  back: () => void;
+  voice?: () => void;
+  talking: boolean;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [notes, read] = useState(false);
+  const [cinema, setCinema] = useState(false);
+  const enterCinema = () => {
+    read(false);
+    setCinema(true);
+    dialog.current?.focus();
+  };
+  const fingers = useRef(new Map<number, { x: number; y: number }>()).current;
+  const drag = useRef({ x: 0, y: 0, moved: false });
+  const distance = () => {
+    const [a, b] = fingers.values();
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  useEffect(() => {
+    const d = dialog.current!;
+    let timer = 0;
+    const wake = () => {
+      clearTimeout(timer);
+      delete d.dataset.idle;
+      timer = window.setTimeout(() => {
+        d.dataset.idle = 'true';
+      }, 3600);
+    };
+    const zoom = (e: WheelEvent) => {
+      if ((e.target as Element).closest('aside')) return;
+      e.stopPropagation();
+      e.preventDefault();
+      wake();
+      model.magnify(model.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0014)));
+    };
+    const listener = new AbortController();
+    for (const event of ['pointerdown', 'pointermove', 'keydown'])
+      d.addEventListener(event, wake, { signal: listener.signal });
+    d.addEventListener('wheel', zoom, { passive: false, signal: listener.signal });
+    d.showModal();
+    d.focus();
+    wake();
+    return () => {
+      clearTimeout(timer);
+      listener.abort();
+      d.close();
+    };
+  }, [model]);
+  const button = (icon: keyof typeof icons, title: string, press: () => void) => (
+    <button type="button" onClick={press} title={title} aria-label={title}>
+      <svg
+        aria-hidden
+        width="23"
+        height="23"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
+        <path d={icons[icon]} />
+      </svg>
+    </button>
+  );
+  const toggle = () => model.tap('skin');
+  const layer = model.layer;
+  return (
+    <dialog
+      className="ice-view"
+      ref={dialog}
+      aria-label={insideTitle}
+      tabIndex={-1}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (cinema) setCinema(false);
+        else if (notes) read(false);
+        else back();
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (!e.repeat) {
+            if (cinema) setCinema(false);
+            else enterCinema();
+          }
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          model.drag(model.target + (e.key === 'ArrowLeft' ? -0.1 : 0.1));
+          model.changed();
+        } else if (e.key === '+' || e.key === '-')
+          model.magnify(model.zoom * (e.key === '+' ? 1.1 : 1 / 1.1));
+        else if (e.key === ' ' && e.target === dialog.current) toggle();
+        else return;
+        e.preventDefault();
+      }}
+    >
+      <div
+        className="ice-view__sky"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY, moved: fingers.size > 0 };
+          fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }}
+        onPointerMove={(e) => {
+          const p = fingers.get(e.pointerId);
+          if (!p) return;
+          if (!drag.current.moved && Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) < 5)
+            return;
+          drag.current.moved = true;
+          const span = distance();
+          const size = Math.min(innerWidth, innerHeight);
+          if (fingers.size === 1)
+            model.drag(
+              model.target + (1.85 * (e.clientX - p.x)) / size,
+              model.pitch + (2.3 * (e.clientY - p.y)) / size,
+            );
+          p.x = e.clientX;
+          p.y = e.clientY;
+          if (span) model.magnify((model.zoom * distance()) / span);
+        }}
+        onPointerUp={(e) => {
+          if (!fingers.delete(e.pointerId)) return;
+          if (drag.current.moved) {
+            model.changed();
+            return;
+          }
+          if (notes) {
+            read(false);
+            return;
+          }
+          const hit = model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
+          if (hit) model.tap(hit);
+          else if (cinema) setCinema(false);
+        }}
+        onLostPointerCapture={(e) => {
+          if (fingers.delete(e.pointerId)) model.changed();
+        }}
+      />
+      {!cinema && (
+        <header>
+          {button('back', 'Back to Jupiter', back)}
+          {voice &&
+            button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
+          {button('info', 'About the cutaway', () => read(!notes))}
+        </header>
+      )}
+      {notes && (
+        <aside>
+          <strong>{layer ? names[layer] : insideTitle}</strong>
+          <p>
+            {layer
+              ? sections[layer]
+              : sections.clouds +
+                ' Drag sideways to open or close Jupiter. Select a region inside to explore it.'}
+          </p>
+          {layer === 'metal' && <p>{fieldNote}</p>}
+          {illustrated}
+          {layer === 'metal' && (
+            <a href={fieldSource} target="_blank" rel="noreferrer">
+              NASA · Dipole tilt ↗
+            </a>
+          )}
+          <a href={insideSource} target="_blank" rel="noreferrer">
+            NASA · Jupiter’s structure ↗
+          </a>
+          {model.map.startsWith('Hubble') ? (
+            <a href={jupiterCloudMap.provenance.sourceUrl} target="_blank" rel="noreferrer">
+              Clouds · Hubble OPAL 2019 ↗<br />
+              <small>{jupiterCloudMap.provenance.credit}</small>
+            </a>
+          ) : (
+            <p>{model.map}</p>
+          )}
+          <p>For a clear view, press C or use cinema mode. Tap empty space to return.</p>
+          <footer style={{ position: 'static', transform: 'none' }}>
+            {button('cinema', 'Cinema mode', enterCinema)}
+          </footer>
+        </aside>
+      )}
+      {!cinema && (
+        <footer>
+          {button('dipole', layer === 'metal' ? 'Hide magnetic field' : 'Show magnetic field', () =>
+            model.tap('metal'),
+          )}
+          {button('interior', model.target < 0.2 ? 'Open Jupiter' : 'Close cutaway', toggle)}
+          {button(model.paused ? 'play' : 'pause', model.paused ? 'Resume motion' : 'Pause motion', () =>
+            model.command(model.paused ? 'resume' : 'pause', back),
+          )}
+        </footer>
+      )}
+    </dialog>
+  );
+}

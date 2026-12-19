@@ -44,6 +44,14 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## Inside Jupiter
+
+Open **Inside Jupiter** at Jupiter in Explore, the Orrery, room mode or VR. Share `/planets/jupiter?inside=1`. Try “Show me inside Jupiter” from the overview, “Show me the magnetic field”, “Show me the fuzzy core” and “Back to Jupiter”. Drag sideways or spread two hands. Select the cross section to inspect a region. The simulation behind it keeps its own time. The cutaway can be paused separately. For web capture press C or choose Cinema mode within the notes. Tap empty sky to return.
+
+The [OPAL cloud map](https://science.nasa.gov/asset/hubble/jupiter-global-map-2019/) is historical. [Juno’s findings](https://science.nasa.gov/jupiter/jupiter-facts/) inform the diffuse core. The cross section illustrates materials with soft boundaries and artistic colors. The centered field uses a [9.6° tilt](https://radiojove.gsfc.nasa.gov/education/educationalcd/Posters%26Fliers/FactSheets/JupiterFactSheet.pdf#page=3) with illustrative longitude. It omits observed asymmetry, solar wind and higher-order magnetic structure.
+
+Run `REVISITS=1 node scripts/check-inside-jupiter.mjs <preview-origin>` for desktop, touch and repeated GPU release checks. Local scripted Stella checks use `INTERIOR=1 node scripts/check-guide.mjs` and `INTERIOR=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324`. Add `ROOM_GUIDE=1 XR_SPACE=1` for two-hand input. Both stereo paths passed, including direct selection, field reveal and return. Twelve desktop visits held buffer, texture and framebuffer counts steady after keeping the orbit effects mounted and disposing star attributes with their geometry. Assess comfort and gesture discovery on a worn headset. The next useful comparison is how molecular and metallic hydrogen differ in the other giants.
+
 ## The Life and Death of Rings
 
 Open the journey in Explore scenes, ask Stella to “Start the Life and Death of Rings”, or share `/planets/saturn?journey=life-of-rings`. Each stop has a shareable URL and a demonstration. Compare the same ice pile at two distances, trace the breakup, turn off Pan’s gravity, descend into the A ring and follow charged grains back to Saturn. Room visitors choose Go to space before entering the ice. Pause the guide independently of the simulation.

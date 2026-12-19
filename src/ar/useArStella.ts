@@ -55,6 +55,7 @@ export interface ArControls {
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
   showPhoto: (id: string, fromReport?: boolean) => boolean;
+  section?:import('../features/interior/jupiter').JupiterSection;
   rock?:Bennu;
   openBennu:(site?:boolean)=>boolean;
   signal?:Signal;
@@ -152,6 +153,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
 }
 
 function describeView(id: string | null, view: ArControls | null) {
+  if(view?.section)return view.section.brief();
   if(view?.clouds)return view.clouds.brief();
   if(view?.windowWorld)return windowBrief(view.windowWorld);
   if (view?.ringVisit) return view.ringVisit.brief();
