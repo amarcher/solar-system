@@ -213,6 +213,22 @@ export default function ArApp() {
     if (active && openedAsApp) {
       finishLaunch();
       note('session running in the scene');
+      if (import.meta.env.PROD && location.search.startsWith('?launch=app') && 'serviceWorker' in navigator) {
+        // Avoid competing with the launch grant, first paint and tracking.
+        const timer = setTimeout(() => {
+          navigator.serviceWorker.register('/room-worker.js', {
+            scope: '/ar?launch=app', updateViaCache: 'none',
+          }).then(registration => {
+            const installing = registration.installing;
+            if (installing) installing.addEventListener('statechange', () => {
+              if (installing.state === 'redundant') note('Offline room update unavailable');
+              if (installing.state === 'installed') note('Offline room saved');
+            });
+            else if (registration.active) note('Offline room available');
+          }).catch(() => note('Offline room unavailable'));
+        }, 3500);
+        return () => clearTimeout(timer);
+      }
     }
   }, [active]);
 

@@ -236,6 +236,16 @@ const AGENT_ID = import.meta.env.VITE_ELEVENLABS_AGENT_ID as string | undefined;
  * when the solar system is floating in a room.
  */
 export function useArStella(controls: RefObject<ArControls | null>) {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
   const [state, setState] = useState<StellaState>(AGENT_ID ? 'off' : 'unavailable');
   const conversation = useRef<Conversation | null>(null);
   // A session can end while the microphone prompt or connection is pending.
@@ -824,7 +834,10 @@ export function useArStella(controls: RefObject<ArControls | null>) {
 
   useEffect(() => stop, [stop]);
 
-  return { state, toggle, stop, describe };
+  // Keep hangup reachable during a dropout, but don't invite a microphone
+  // request for a new call when a headset is explicitly offline.
+  const available: StellaState = online || state === 'on' || state === 'connecting' ? state : 'unavailable';
+  return { state: available, toggle, stop, describe };
 }
 
 /** Ask for the microphone on the ordinary page, where the headset can show its permission prompt. */

@@ -35,6 +35,14 @@ try {
             }
             next();
           });
+          // Challenge an installed worker with a mismatched startup script.
+          // This candidate only exists on this private test server.
+          middlewares.use('/room-broken.js', async (_req, res) => {
+            const worker = await readFile(join(outDir, 'room-worker.js'), 'utf8');
+            const bad = worker.replace('const revision = "', 'const revision = "broken-')
+              .replace(/"\/room-recovery.js":"[^"]+"/, '"/room-recovery.js":"bad"');
+            res.writeHead(200, {'Content-Type':'text/javascript'}).end(bad);
+          });
           middlewares.use('/api', (_req, res) => {
             res.writeHead(503).end();
           });
@@ -101,10 +109,14 @@ try {
   // These tests share the graphics device. Run sequentially so a shader
   // compile in one browser cannot starve a controller event in another.
   const failures = [];
-  for (const name of ['overview', 'earth-site', 'cloud-flight', 'room-entry', 'headset', 'stella-audio']) {
+  for (const name of ['overview', 'earth-site', 'cloud-flight', 'room-entry', 'headset', 'offline-room', 'stella-audio']) {
     console.log('Checking', name, 'on', origin);
     const env = { ...process.env, BASE_URL: origin };
-    if (name === 'headset') {
+    if (name === 'headset' || name === 'offline-room') {
+      if (name === 'offline-room') {
+        env.XR_OFFLINE = '1';
+        env.XR_BROKEN_UPDATE = '1';
+      }
       delete env.XR_GUIDE;
       env.XR_BOOT = '1';
     }
@@ -113,7 +125,7 @@ try {
       env.XR_AUDIO = '1';
     }
     const arg = name === 'cloud-flight' ? '--smoke' : origin;
-    const child = spawn(process.execPath, ['scripts/check-' + (name === 'stella-audio' ? 'headset' : name) + '.mjs', arg], {
+    const child = spawn(process.execPath, ['scripts/check-' + (name === 'stella-audio' || name === 'offline-room' ? 'headset' : name) + '.mjs', arg], {
       env,
       stdio: 'inherit',
     });

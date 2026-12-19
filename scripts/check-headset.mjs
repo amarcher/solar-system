@@ -4639,7 +4639,7 @@ try {
     await p.close();
     console.log('Scripted headset guide passed');
   }
-  const headsetContext = await browser.newContext({ baseURL: base.href, viewport: { width: 1400, height: 700 } });
+  const headsetContext = await browser.newContext({ serviceWorkers: process.env.XR_BOOT && !process.env.XR_OFFLINE ? 'block' : 'allow', baseURL: base.href, viewport: { width: 1400, height: 700 } });
   const page = await headsetContext.newPage();
   const errors = [];
   page.on('console',m=>{if(m.type()==='error' && /shader|THREE/i.test(m.text()))errors.push(m.text().slice(0,400))});
@@ -4747,6 +4747,82 @@ try {
       };
     });
     const linkedLaunch = '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Ftitan';
+    if (process.env.XR_OFFLINE) {
+      await page.goto('/ar?launch=app');
+      await page.waitForFunction(()=>window.xr?.isPresenting && window.draws>50);
+      await page.evaluate(()=>Promise.race([
+        navigator.serviceWorker.ready.then(()=>true),
+        new Promise((_,reject)=>setTimeout(()=>reject(Error('Offline room did not install')),45000)),
+      ]));
+      const saved=await page.evaluate(async()=>{
+        const names=(await caches.keys()).filter(k=>k.startsWith('space-explorer-room-'));
+        const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
+        return [names.length,paths.length,paths.every(u=>u.origin===location.origin && !u.search &&
+          !/^\/(?:api|ar|assets\/(?:main-|emulate-))/.test(u.pathname))];
+      });
+      assert.deepEqual([saved[0],saved[2]],[1,true]);
+      console.log('Saved room resources',saved[1]);
+      if (process.env.XR_BROKEN_UPDATE) {
+        const result = await page.evaluate(async()=>{
+          const previous = await navigator.serviceWorker.ready;
+          const installed = previous.active;
+          const update = await navigator.serviceWorker.register('/room-broken.js',{scope:'/ar?launch=app'});
+          const worker = update.installing;
+          if (!worker) throw Error('Missing candidate');
+          await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>reject(Error('Incomplete update stalled')),20000);
+            worker.addEventListener('statechange',()=>{
+              if(worker.state!=='installing'){
+                clearTimeout(timer);
+                resolve();
+              }
+            });
+          });
+          return [worker.state, installed === previous.active, (await caches.keys()).length];
+        });
+        assert.deepEqual(result,['redundant',true,1]);
+      }
+      await page.goto('about:blank');
+      const missing = [];
+      page.on('requestfailed', r => {
+        const url = new URL(r.url());
+        if (url.origin === base.origin && !url.pathname.startsWith('/api/')) missing.push(url.pathname);
+      });
+      await headsetContext.setOffline(true);
+      const response=await page.goto(linkedLaunch);
+      assert.ok(response.fromServiceWorker());
+      assert.match(response.headers()['content-security-policy'],/script-src-elem 'self' blob:/);
+      await page.evaluate(()=>window.waitingForTracking=false);
+      await page.waitForFunction(()=>window.xr?.isPresenting && eye.cameras.length===2 &&
+        panels().Titan && scene.getObjectByName('Titan haze') && draws>100);
+      await page.screenshot({path:'/tmp/offline-room.jpg'});
+      const choose = async label => {
+        await page.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
+        await page.waitForTimeout(400);
+        await page.evaluate(()=>device.quaternion.set(0,0,0,1));
+        await page.waitForTimeout(190);
+        if(!await page.evaluate(k=>!!panels()[k],label)) await pressController('More controls');
+        await page.waitForFunction(k=>!!panels()[k],label);
+        await pressController(label);
+      };
+      await choose('Go to space');
+      assert.equal(await page.evaluate(()=>!!panels()['Talk to Stella']),false);
+      await choose('Land on Titan');
+      await page.waitForFunction(()=>scene.getObjectByName('Dragonfly LV')?.material.uniforms.parked.value===1);
+      await page.screenshot({path:'/tmp/offline-dunes.jpg'});
+      await choose('Fly over dunes');
+      await page.waitForFunction(()=>scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value.y < -4);
+      await page.screenshot({path:'/tmp/offline-flight.jpg'});
+      await choose('Back to my room');
+      await page.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
+      assert.equal(await page.evaluate(()=>starts.length),1);
+      await leaveWithController();
+      assert.deepEqual(errors,[]);
+      assert.deepEqual(missing,[]);
+      console.log('Offline linked Titan, stereo rendering and controller exit passed');
+      await browser.close();
+      process.exit(0);
+    }
     // One edge cached a 404 for a newly deployed entry bundle. Fail
     // before launch.ts can run, then check that only one session starts.
     const entryPattern=/\/assets\/ar-[\w-]+\.js(?:\?.*)?$/;
