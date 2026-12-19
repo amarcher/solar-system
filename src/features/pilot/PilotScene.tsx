@@ -1,3 +1,4 @@
+import { useTitanSound } from './titanSound';
 import { lunarArt } from './lunarGuide';
 import { TychoCredit } from './TychoCredit';
 import { sizeRequest, stretchLapRequest } from './portraitGuide';
@@ -602,6 +603,8 @@ function Flight({ host, saved }: FlightProps) {
   const flightRequest = useRef(0);
   const [terrainStatus, setTerrainStatus] = useState('');
   const [chart,setChart] = useState<Relief>();
+  const titan = world === 'titan' && place.level === 'surface';
+  const titanSound = useTitanSound(titan && !host.mapOpen && !photo && !chart, !!host.talking, paused);
   function openMelas() {
     if (chart) return;
     close();
@@ -1428,6 +1431,10 @@ function Flight({ host, saved }: FlightProps) {
     explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id]);
   }
   function sceneReading(question: string) {
+    if (titan) {
+      const answer = titanSound.answer(question);
+      if (answer) return answer;
+    }
     if (world==='mars' && /^(?:show|open)(?: me)? (?:the )?(?:canyon|melas|route|elevation) map[.!]?$/i.test(question.trim())){
       openMelas();
       return 'Opening the Melas Chasma elevation map. Select two points.';
@@ -1967,7 +1974,6 @@ function Flight({ host, saved }: FlightProps) {
   const flightButton =
     canFly(place) &&
     button(flying ? 'hover' : 'fly', flying ? 'Hover' : 'Fly', () => send(flying ? 'hover' : 'fly'));
-  const titan = world === 'titan' && place.level === 'surface';
   const switchSite =
     titan &&
     button(entry.aim.mare ? 'dunes' : 'waves', entry.aim.mare ? 'Titan dunes' : 'Kraken Mare', () =>
@@ -2069,6 +2075,7 @@ function Flight({ host, saved }: FlightProps) {
     sceneReading: (question: string) => surfaceAnswer(question)?.answer ?? sceneReading(question),
     markHorizon: choosingSite ? markHorizon : undefined,
     galileanSky: watchSky || aboveEclipse ? galileanSky : undefined,
+    titanSound: titanSound.enabled ? titanSound : undefined,
     titanMeter: titan ? titanMeter : undefined,
     seaClock,
     reportDragonfly: setModelReady,
@@ -2341,6 +2348,7 @@ function Flight({ host, saved }: FlightProps) {
                 {(tideSource || (flexing && !circular)) && nextAlignment}
                 {outlined && button('stretch', 'Hide reference outline', () => { setReference(false); close(); })}
                 {(tideSource || pullPair || (flexing && !circular) || (comparing && clock.held && !clock.ioExtreme && !clock.opposite)) && comparisonButton}
+                {titan && button(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled)}
                 {entry.aim.mare && !entry.aim.shoreRun && button('brightest', 'Look at the reflection', () => flightControl('look-glint'))}
                 {place.level !== 'system' && place.planet === 'jupiter' &&
                   button('photo', 'Hubble map of Jupiter', () => opal.show('full'))}
@@ -2523,6 +2531,7 @@ function Flight({ host, saved }: FlightProps) {
                     </a>
                   </small>
                 )}
+                {titan && <small className="pilot-note">Wind and shoreline sounds are imagined. The speaker cycles through soft, louder and off.</small>}
                 {selected.id === 'titan' && entry.aim.mare && (
                   <small className="pilot-note">
                     Kraken Mare · Artist’s impression of a northern sea of methane and ethane. Shoreline, low mist and

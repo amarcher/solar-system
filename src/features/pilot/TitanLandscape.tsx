@@ -1462,9 +1462,11 @@ export function TitanGround(site: TrackedSite) {
 }
 
 export function TitanLandscape({
+  sound,
   view,
   clock,
 }: {
+  sound?: ReturnType<typeof import('./titanSound').useTitanSound>;
   view: RefObject<TitanView>;
   clock?: TrackedSite['clock'];
 }) {
@@ -1546,6 +1548,11 @@ export function TitanLandscape({
     }
     if (!visible || cruise?.moving) inspection.reset();
     else inspection.apply(eye, view.current.inspection, dt, !!view.current.instant);
+    if (sound) {
+      eye.updateMatrix();
+      sound.update(eye.position.x, eye.position.y, eye.position.z, eye.matrix.elements[0],
+        eye.matrix.elements[2], mare, uniforms.seconds.value, amount < .95);
+    }
     eye.updateProjectionMatrix();
     uniforms.alpha.value = MathUtils.smoothstep(amount, 0, 0.24);
     const entryHaze = !mare && cruise ? 0.38 * MathUtils.smoothstep(cruise.height, 7, 39) : 0;

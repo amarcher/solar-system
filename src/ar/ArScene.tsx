@@ -44,6 +44,7 @@ import { portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } 
 import type { Points } from 'three';
 import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading';
 import { lander, nearLander, duneHeight } from '../features/pilot/titan';
+import { useTitanSound } from '../features/pilot/titanSound';
 import { TitanGround } from '../features/pilot/TitanLandscape';
 import { enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
 import { transitFrame } from './transitSunlight';
@@ -798,6 +799,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const fromRow = !!comparisonHere?.following && comparisonHere.following===focusId;
   const saved = localSite?.saved ? localSite : undefined;
   const surface = photo || rock || localSite?.saved ? undefined : localSite;
+  const titanSound = useTitanSound(!!surface && !signal, stella === 'on' || stella === 'connecting',
+    !!surface?.anchor.mare && surface.paused);
+  const [soundRight] = useState(() => new Vector3());
+  const [soundEye] = useState(() => new Vector3());
   const tidalView = rhythm && !!focusId && resonant(focusId) && !active && !lineup && !visiting && !surface;
   const tideSource=tidalView && tides && field?.target===focusId ? field : undefined;
   const activeTidePair = tidePair(tideSource);
@@ -1451,6 +1456,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if(before!==a.motion || (!a.mare && blocked!==nearLander(a.x,a.z)))setLanding({...surface});
       origin.current.position.copy(surface.anchor.position);
       origin.current.quaternion.copy(surface.anchor.turn);
+      if (titanSound.enabled) {
+        trackedHead(soundEye).applyQuaternion(a.turn).add(a.position);
+        soundRight.set(1,0,0).applyQuaternion(camera.quaternion).applyQuaternion(a.turn);
+        titanSound.update(soundEye.x, soundEye.y, soundEye.z, soundRight.x, soundRight.z,
+          a.mare, surface.clock.value, session?.visibilityState !== 'visible');
+      }
     }
     // The real sky keeps its place against the planets, so it turns and tips with them.
     if(realSky.current){
@@ -2316,6 +2327,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         () => clock.setPace(pace === 1 ? 'half-speed' : 'normal-speed'), pace !== 1);
     }
   } else if (surface) {
+    add(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled);
     const returning = byVehicle || !!surface.trail?.length;
     add(surface.dune || returning || surface.fromMap ? 'back' : 'up',
       surface.dune ? 'Cancel marker' : returning ? 'Back to my spot' : surface.fromMap ? 'Back to map' : 'Back to model', back);
@@ -2597,6 +2609,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
+        if (surface && !signal) {
+          const sound = titanSound.answer(question);
+          if (sound) return sound;
+        }
         if (lineup) {
           if (stretchLapRequest(question)) return clock.playLap(question, true);
           const answer = clock.portraits.answer(question, {
