@@ -73,6 +73,27 @@ try {
     }));
     assert.equal(directive, 'script-src-elem');
     assert.deepEqual(attempts, []);
+    // Delay the independent fallback past the original module error.
+    // A sustained outage must leave a usable retry, never a reload loop.
+    const hits=[];
+    const entry=/\/assets\/ar-[\w-]+\.js(?:\?.*)?$/;
+    await page.route(entry,route=>{
+      hits.push(new URL(route.request().url()).search);
+      return route.fulfill({status:404,body:'NOT_FOUND'});
+    });
+    await page.route('**/room-recovery.js',async route=>{
+      await new Promise(resolve=>setTimeout(resolve,500));
+      await route.continue();
+    });
+    await page.goto(origin+'/ar?log');
+    const retry=page.getByRole('link',{name:'Reload Space Explorer'});
+    await retry.waitFor({timeout:15000});
+    assert.deepEqual(hits,['','?retry=1']);
+    await page.unroute(entry);
+    await retry.click();
+    await page.locator('pre').waitFor();
+    assert.equal(page.url(),origin+'/ar?log');
+    assert.equal(await page.locator('#room-reload').count(),0);
   } finally {
     await browser.close();
   }

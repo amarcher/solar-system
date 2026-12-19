@@ -2,6 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { startLaunch, failLaunch, note } from './launch'
 
+// A cached error for the entry script happens before any app code can
+// run. Once here, the scene loader below takes over recovery.
+document.documentElement.setAttribute('data-room-started', '')
+document.getElementById('room-reload')?.remove()
+
 // The room view's own entry, loaded by ar.html. Unlike the main site it starts
 // no analytics and shows no ads: it is also the Meta Quest app, where neither is allowed.
 

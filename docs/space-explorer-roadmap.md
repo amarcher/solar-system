@@ -313,3 +313,9 @@ The ring checks below measure ice and planet pixels, time, reversal, headset com
 The approach reuses the ring texture and the [PDS ring dimensions](https://pds-rings.seti.org/saturn/saturn_rings_table.html). The camera faces inward as the distance to the inner edge shrinks. The flight time, illumination, grain, final blend to nearby pieces and relative drift are illustrative. The globe retains the apparent size appropriate to the inner edge on arrival. Zooming the ring plane separately near the end limits stereo depth changes. Head pose stays under the visitor’s control.
 
 Run `node scripts/check-ring-ice.mjs http://localhost:4326` and `RINGS_LINK=1 XR_WINDOW=1 ROOM_GUIDE=1 XR_SPACE=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` with the scripted voice server. Checked rendered desktop, touch, both simulated eyes, entry, voice hold, replay, skip and return. The scaled XR origin could cull the globe in a cold window even while it projected inside both eyes. The globe now clips per eye. Check comfort with a wearer, particularly the apparent acceleration and the change of scale near arrival.
+
+### Quest launch recovery
+
+A production browser received a cached 404 for the hashed room entry while the identical filename with a fresh query served JavaScript. The scene loader cannot recover until that entry executes. A small independent script now retries that same-origin entry once with a different cache key, keeping the URL and linked destination in place. After eight seconds without startup the HTML offers a manual reload. This does not fix missing deployments or guarantee recovery of every dependency.
+
+Exercise the first-request failure in XR_BOOT and the sustained outage with a delayed helper in check-explorer. Check a single session, the linked destination, the room security policy and the manual return after service recovers.
