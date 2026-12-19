@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
@@ -146,6 +146,7 @@ export function RingRainModel({
 }) {
   const frame = useRef<Group>(null);
   const paths = useMemo(() => streams(), []);
+  useEffect(() => () => paths.dispose(), [paths]);
   const uniforms = useMemo(
     () => ({
       clock: { value: 0 },

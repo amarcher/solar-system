@@ -32,6 +32,13 @@ try {
       }
       await p.getByRole(role, { name, exact: true })[touch ? 'tap' : 'click']();
     };
+    const watchGeometry = async (name) => {
+      await p.waitForFunction((id) => !!find(id), name);
+      await p.evaluate((id) => {
+        window.released = false;
+        find(id).geometry.addEventListener('dispose', () => { window.released = true; });
+      }, name);
+    };
     const shot = async (name) => {
       await p.waitForTimeout(1300);
       if (process.env.SHOTS)
@@ -62,6 +69,7 @@ try {
           await press('Pause journey');
           await press('Resume journey');
         }
+        if (i === 2) await p.waitForFunction(() => window.released);
         if (i === 2 || i === 3) await p.reload();
         await press(demo);
         if (i === 0)
@@ -70,6 +78,7 @@ try {
         if (i === 2) await p.waitForFunction(() => find('Inner wake')?.material.uniforms.pull.value === 0);
         if (i === 3) await p.waitForFunction(() => find('A ring ice')?.parent.position.y === 0);
         if (i === 4) await p.waitForFunction(() => find('Charged grains')?.visible);
+        if (i === 1) await watchGeometry('Ice moon fragments');
         await shot(i);
       }
       await press('Hide the paths');
@@ -86,8 +95,10 @@ try {
       assert.ok((await clock()) > t);
       await p.reload();
       await press('Trace charged grains');
+      await watchGeometry('Charged grains');
       await press('End journey');
       await press('Back to ring ice');
+      await p.waitForFunction(() => window.released);
       await press('Back to Saturn');
       assert.deepEqual(errors, []);
     } catch (e) {
