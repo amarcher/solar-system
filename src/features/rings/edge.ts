@@ -1,3 +1,4 @@
+import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
 import { panBrief, showPan } from './pan';
 import { advanceOpening, smoothOpening } from '../pilot/aperture';
@@ -21,11 +22,25 @@ export const enterEdge = (message: string) =>
   );
 
 export class RingVisit {
+  rain?: RingRain;
+  openRain(visible = true) {
+    this.study = undefined;
+    this.pan = false;
+    this.rain = new RingRain();
+    this.rain.visible = visible;
+    this.change?.();
+  }
+  setPaths(visible: boolean) {
+    if (!this.rain) return;
+    this.rain.visible = visible;
+    this.change?.();
+  }
   study?: Breakup;
-  get diagram(): RingVisit | Breakup | undefined {
-    return this.study ?? (this.pan ? this : undefined);
+  get diagram(): RingVisit | Breakup | RingRain | undefined {
+    return this.rain ?? this.study ?? (this.pan ? this : undefined);
   }
   openStudy() {
+    this.rain = undefined;
     this.pan = false;
     this.study = new Breakup(this.paused, () => this.change?.());
     this.change?.();
@@ -40,6 +55,7 @@ export class RingVisit {
   zoom = 1;
 
   setPan(open: boolean) {
+    this.rain = undefined;
     this.study = undefined;
     this.pan = open;
     this.change?.();
@@ -74,6 +90,7 @@ export class RingVisit {
     queueMicrotask(() => this.change?.());
   }
   brief() {
+    if (this.rain) return '[Ring rain] ' + this.rain.brief() + (this.paused ? ' Paused.' : ' Moving.');
     if (this.study) return this.study.brief();
     if (this.pan)
       return (
@@ -116,6 +133,7 @@ export class RingVisit {
       return;
     }
     if (!this.paused) {
+      if (this.rain) this.rain.seconds += step;
       this.seconds += step;
       if (this.pan) this.panTime += step;
     }
@@ -131,6 +149,28 @@ export class RingVisit {
       .trim()
       .replace(/[.!?]+$/, '')
       .replace(/^(?:stella,? |please )/, '');
+    if (showRain(q)) {
+      if (this.rain) this.setPaths(true);
+      else this.openRain();
+      return this.brief();
+    }
+    if (this.rain && !showPan(q) && !showBreakup(q)) {
+      if (/^(?:show|trace|hide|turn off|turn on) (?:the )?(?:magnetic |rain )?paths$/.test(q))
+        this.setPaths(!/^(hide|turn off)/.test(q));
+      else if (/^(pause|resume|play)$/.test(q)) {
+        this.paused = q === 'pause';
+        this.change?.();
+      } else if (/^(?:go )?back(?: to (?:the )?(?:saturn|ring ice|ice|model|orbit))?$/.test(q)) {
+        if (this.tabletop || /saturn|model|orbit/.test(q)) {
+          this.rain = undefined;
+          back();
+          return 'Returning to Saturn.';
+        }
+        this.setPan(false);
+        return 'Returning to the ring ice.';
+      } else if (!/^(what|where|why|how|is |are )/.test(q)) return;
+      return this.brief();
+    }
     if (showBreakup(q)) {
       if (!this.study) this.openStudy();
       else if (q.startsWith('replay')) this.study.replay();

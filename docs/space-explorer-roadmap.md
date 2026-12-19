@@ -44,6 +44,14 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## The Life and Death of Rings
+
+Open the journey in Explore scenes, ask Stella to “Start the Life and Death of Rings”, or share `/planets/saturn?journey=life-of-rings`. Each stop has a shareable URL and a demonstration. Compare the same ice pile at two distances, trace the breakup, turn off Pan’s gravity, descend into the A ring and follow charged grains back to Saturn. Room visitors choose Go to space before entering the ice. Pause the guide independently of the simulation.
+
+The breakup tests one possible origin. The [ring rain](https://science.nasa.gov/solar-system/planets/saturn/rings-of-saturn/nasa-research-reveals-saturn-is-losing-its-rings-at-worst-case-scenario-rate/) illustration follows a centered dipole to Saturn’s oblate atmosphere. The glow and timing help show direction. It predicts neither particle flux nor a disappearance date.
+
+Run `node scripts/check-rings-journey.mjs <origin>` on desktop and touch emulation. For scripted headset checks use `RINGS=1 XR_JOURNEY=1 XR_GUIDE=<local-origin> node scripts/check-headset.mjs <local-origin>`, optionally with `ROOM_GUIDE=1 XR_SPACE=1` for the room handoff. Both simulated XR routes ran through all five demonstrations in one session. Still to assess in a worn headset are path legibility, hand comfort and conversational pacing.
+
 ## The Dance of the Moons
 
 [Begin at Jupiter](https://spaceexplorer.tech/?scene=resonance&journey=dance-of-moons), choose the second journey in Explore scenes or ask Stella to “Start the Dance of the Moons”. Each stop waits for the visitor. Copy the address at any of these six stops to share that chapter. Jupiter keeps its simulation between views.

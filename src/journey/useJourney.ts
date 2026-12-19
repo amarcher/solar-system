@@ -32,8 +32,8 @@ export function useJourney({
   const index = place.session === session ? place.index : -1;
   const stop: Chapter = stops[index];
   const active = !!stop;
-  const canGuide = available && (!room || id === 'dance-of-moons');
-  const needsSpace = room && active && stops[index + 1]?.scene === 'europa';
+  const canGuide = available && (!room || id !== 'outer-worlds');
+  const needsSpace = room && active && ['europa', 'ice'].includes(stops[index + 1]?.scene);
   const present = active && canGuide && here === stop.scene;
   // Give the matching scene a paint before offering an arrival cue. A
   // detour cancels the pending cue and never triggers automatic navigation.
@@ -55,7 +55,7 @@ export function useJourney({
   const brief = !active
     ? available
       ? room
-        ? 'Offer “start the Dance of the Moons” on the room model. Only the visitor can enter space.'
+        ? 'Offer “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
         : invitation
       : ''
     : ready
@@ -70,7 +70,7 @@ export function useJourney({
         '. Use this observation in your own words when guiding. ' +
         narrative +
         (demo ? ' Offer “show me this step” to run this action here: ' + demo.label + '.' : '') +
-        (needsSpace ? ' The final stop is immersive. Select Go to space before advancing.' : '') +
+        (needsSpace ? ' The next stop is immersive. Select Go to space before advancing.' : '') +
         ' Answer questions in place. Wait for “' +
         (last ? 'end journey' : 'next stop') +
         '”, “previous stop” or “pause journey”. Do not move automatically.'
@@ -95,19 +95,26 @@ export function useJourney({
       setPlace({ ...place, paused: true });
       return 'Guide paused. Leave the scene and its clock alone. Say “resume journey” to rejoin.';
     }
-    const nextId = action === 'dance' ? 'dance-of-moons' : action === 'start' ? 'outer-worlds' : id;
+    const nextId =
+      action === 'rings'
+        ? 'life-of-rings'
+        : action === 'dance'
+          ? 'dance-of-moons'
+          : action === 'start'
+            ? 'outer-worlds'
+            : id;
     const route = routes[nextId];
     const next = destination(index, action, route.chapters.length);
     if (next < 0) {
       setPlace({ id, index: -1, paused: false, session });
       return title + ' ended. Stay here for independent exploration.';
     }
-    if (room && (nextId !== 'dance-of-moons' || route.chapters[next].scene === 'europa'))
+    if (room && (nextId === 'outer-worlds' || ['ice', 'europa'].includes(route.chapters[next].scene)))
       return 'Choose Go to space first. Only the visitor can switch. Then repeat the request.';
     if (!available) return 'Return to exploration first. No journey movement made.';
     if (place.paused && action === 'next') return 'Journey paused. Offer “resume journey”.';
     const target = route.chapters[next];
-    if (target.scene !== here) visit(target.scene);
+    if (target.scene !== here || action === 'rings') visit(target.scene);
     setPlace({ id: nextId, index: next, paused: false, session });
     return (
       route.title +

@@ -13,6 +13,7 @@ export function showBreakup(q: string) {
 }
 
 export class Breakup {
+  chapter:'ring-close'|'ring-wide'='ring-close';
   time = 0;
   trails = false;
   pick?: (x: number, y: number) => boolean;

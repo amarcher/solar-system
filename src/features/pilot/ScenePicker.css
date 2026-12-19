@@ -133,11 +133,12 @@
 }
 /* Group the two Io events with the Moon phases and Tycho eclipse. The other rows retain four large previews. */
 @media (min-width: 760px), (max-height: 520px) and (min-width: 620px) {
-  .scene-picker__body .scene-picker__journey { grid-column:span 10; }
+  .scene-picker__body .scene-picker__journey { grid-column:span 7; }
+  .scene-picker__body .scene-picker__journey[data-route="dance-of-moons"]{ grid-column:span 6; }
   .scene-picker__body .scene-picker__shot {
     grid-column: span 5;
   }
-  .scene-picker__shot:nth-of-type(n+7):nth-of-type(-n+11) {
+  .scene-picker__shot:nth-of-type(n+8):nth-of-type(-n+12) {
     grid-column: span 4;
   }
 }
@@ -212,3 +213,12 @@
   background: linear-gradient(90deg,#060c18e6, #060c1899 55%,#060c181a),url('/scenes/io-flex.webp') right 45% / 76% auto no-repeat,#060c18;
 }
 .scene-picker__journey small {margin-bottom:3px;}
+
+.scene-picker a[data-route="life-of-rings"] {
+  background:linear-gradient(90deg,#060c18f0, #060c1877 53%,transparent),url('/scenes/ring-rain.jpg') right center / cover no-repeat,#060c18;
+}
+.scene-picker__journey span {max-width:75%}
+@media(max-width:759px) and (min-height:521px), (max-width:619px){
+  .scene-picker__journey[data-route="life-of-rings"] {grid-column:span 2}
+  .scene-picker__journey span {max-width:100%}
+}

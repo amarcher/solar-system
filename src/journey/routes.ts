@@ -1,6 +1,12 @@
+import { ringChapters, type RingStop } from './rings';
 import { stops } from './outerWorlds';
 
 export const demonstrations = {
+  wide: { icon: 'weakPull', label: 'See the wide orbit after three hours', prompt: 'Show me the end' },
+  tear: { icon: 'stretch', label: 'Trace the breakup', prompt: 'Follow two pieces' },
+  shepherd: { icon: 'gravity', label: 'Compare the wakes without Pan', prompt: 'Turn off Pan’s gravity' },
+  descend: { icon: 'land', label: 'Go down to the ice', prompt: 'Descend' },
+  paths: { icon: 'rain', label: 'Trace charged grains', prompt: 'Show the paths' },
   rain: { icon: 'rain', label: 'Start a methane shower', prompt: 'Make it rain' },
   pan: { icon: 'gravity', label: 'Explore Pan’s wakes', prompt: 'Show me Pan’s wakes' },
   count: { icon: 'lap', label: 'Count one Ganymede orbit', prompt: 'Play one Ganymede lap' },
@@ -67,7 +73,7 @@ const dance = [
     source: europa,
   },
 ] as const;
-export type Stop = (typeof stops)[number]['scene'] | (typeof dance)[number]['scene'];
+export type Stop = RingStop | (typeof stops)[number]['scene'] | (typeof dance)[number]['scene'];
 export type Chapter = {
   scene: Stop;
   title: string;
@@ -77,13 +83,15 @@ export type Chapter = {
   discovery?: string;
 };
 export const routes = {
+  'life-of-rings': { title: 'The Life and Death of Rings', chapters: ringChapters },
   'outer-worlds': { title: 'Outer Worlds', chapters: stops },
   'dance-of-moons': { title: 'The Dance of the Moons', chapters: dance },
 } as const;
 export type RouteId = keyof typeof routes;
 export function linkedJourney(query: URLSearchParams, scene?: string | null) {
   const id = query.get('journey');
-  if (id !== 'outer-worlds' && id !== 'dance-of-moons') return;
+  if (id === 'life-of-rings') scene = query.get('stop') ?? scene ?? ringChapters[0].scene;
+  if (id !== 'life-of-rings' && id !== 'outer-worlds' && id !== 'dance-of-moons') return;
   const index = routes[id].chapters.findIndex((s) => s.scene === scene);
   if (index >= 0) return { id, index } as const;
 }

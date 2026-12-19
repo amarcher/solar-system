@@ -589,6 +589,38 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.RINGS){
+        if(room)await say('Start the Life and Death of Rings');
+        else {
+          await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Saturn'}));
+          await p.waitForTimeout(2400);
+          await press('The Life and Death of Rings journey');
+        }
+        for(let i=1;i<=5;i++){
+          await context('[The Life and Death of Rings '+i+' of 5]');
+          console.log('Arrived',i);
+          await p.waitForTimeout(1800);
+          await say('Show me this step');
+          if(i===2)await p.waitForFunction(()=>!!scene.getObjectByName('Inner fragment'));
+          if(i===3)await p.waitForFunction(()=>scene.getObjectByName('Inner wake')?.material.uniforms.pull.value===0);
+          if(i===4)await p.waitForFunction(()=>scene.getObjectByName('A ring ice')?.parent.position.y===0);
+          if(i===5)await p.waitForFunction(()=>scene.getObjectByName('Charged grains')?.visible);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/lr-'+i+'-'+room+'.jpg',quality:94});
+          if(i===3&&room){
+            await say('Next stop');
+            await context('Go to space');
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          if(i<5)await say('Next stop');
+        }
+        await say('End journey');
+        await p.waitForFunction(()=>!panels()['Journey notes']);
+        assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+        assert.deepEqual(guideErrors,[]);
+        await browser.close();
+        process.exit(0);
+      }
       if(process.env.DANCE){
         if(room)await say('Start the Dance of the Moons');
         else await press('The Dance of the Moons journey');

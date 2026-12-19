@@ -51,7 +51,7 @@
   transform: translateX(-50%);
   bottom: max(22px, env(safe-area-inset-bottom));
 }
-.ice-view button {
+.ice-view :is(header, footer) button {
   display: grid;
   place-items: center;
   width: 46px;
@@ -63,7 +63,7 @@
   border-radius: 50%;
   color: inherit;
 }
-.ice-view button:is(:focus-visible, :hover) {
+.ice-view :is(header, footer) button:is(:focus-visible, :hover) {
   color: #ffcb7e;
   border-color: currentColor;
 }
@@ -78,7 +78,7 @@
   padding: 18px;
   width: min(322px, 80vw);
 }
-.ice-view a {
+.ice-view aside a {
   display: block;
   color: #ffcb7e;
   margin-top: 10px;
@@ -87,7 +87,7 @@
   opacity: 0;
   pointer-events: none;
 }
-.ice-view[data-idle]:not(:has(aside, :focus-visible)) button {
+.ice-view[data-idle]:not(:has(aside, :focus-visible)) :is(header, footer) button {
   pointer-events: none;
 }
 

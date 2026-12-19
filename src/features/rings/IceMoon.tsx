@@ -158,6 +158,7 @@ function Swarm({
   tabletop: boolean;
 }) {
   const model = useMemo(() => field(paths), [paths]);
+  useEffect(() => () => model.g.dispose(), [model]);
   const ref = useRef<Group>(null);
   useFrame(({ size, gl }) => {
     const extent = model.update(study.time, study.wide);
