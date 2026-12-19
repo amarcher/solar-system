@@ -70,6 +70,7 @@ import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
 import { returnSkyRequest, eclipseSideRequest } from './voice/guideRequests';
+import { SkyLift, liftRequest, type LiftAction } from './sceneLayout/skyLift';
 import { guideSky, tonightPlan, tonightFromSpace, lightReading } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
 import { isSatellite, skyDirection } from './astronomy/telescope';
@@ -383,19 +384,68 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   function selectSkyTarget(id: string) {
     if (!engineReady) return;
     const position = skyDirection(id, new Date(timeRef.current), observer);
+    if(currentLift){
+      if(currentLift.phase==='above' && !position.hidden && position.altitude>0){
+        currentLift.destination=id;
+        setSkyTarget(id);
+      }
+      return;
+    }
     if (!position.hidden && position.altitude > 0) findInSky({ id, name: id, ...position });
   }
-  function launchFromSky(id: string) {
+  const [lift,setLift]=useState<SkyLift>();
+  const [,updateLift]=useState(0);
+  const currentLift=mode==='sky' && lift?.origin.site===observer ? lift : undefined;
+  useEffect(()=>{
+    if(!lift)return;
+    const cancel=()=>setLift(undefined);
+    if(!currentLift)cancel();
+    window.addEventListener('popstate',cancel);
+    return ()=>window.removeEventListener('popstate',cancel);
+  },[lift,currentLift]);
+  function liftAction(action:LiftAction){
+    if(action==='up' && !currentLift){
+      const frame=moments.camera.current.frame;
+      if(!frame || !engineReady || shadow.kind)return 'Return to an ordinary sky view to rise above Earth.';
+      if(deviceOrientation.active)deviceOrientation.stop();
+      setToolbarOpen(false);
+      const view=new SkyLift({...frame,selected:skyTarget},depart=>{
+        setLift(undefined);
+        if(depart)launchFromSky(depart,true);
+        else {
+          setSkyTarget(view.origin.selected);
+          setSkyLook(previous=>({pose:view.origin,key:(previous?.key??0)+1}));
+        }
+      },()=>updateLift(n=>n+1));
+      setLift(view);
+      return view.brief;
+    }
+    if(!currentLift)return;
+    if(action==='mark'||action==='hide'){
+      currentLift.marker=action==='mark';
+      if(currentLift.marker && currentLift.phase==='above')currentLift.move('center');
+      else currentLift.change();
+    }else if(action==='continue'){
+      const id=currentLift.destination;
+      if(!id)return 'Descend and select a destination first.';
+      const position=skyDirection(id,new Date(timeRef.current),observer);
+      if(position.hidden||position.altitude<=0)return 'That object has set at the original site. Descend or choose another visible light.';
+      currentLift.move('continue',position);
+    }else if(action==='center'||action==='down')currentLift.move(action);
+    return currentLift.brief;
+  }
+  function launchFromSky(id: string,fromAbove=false) {
+    setLift(undefined);
     // Stella can launch directly, without a preceding tap on the finder.
     setSkyTarget(id === 'earth' || id === 'ceres' ? null : id);
     setToolbarOpen(false);
     if (isSatellite(id)) {
-      launch({level:'moon',planetId:'jupiter',moonId:id});
+      launch({level:'moon',planetId:'jupiter',moonId:id},fromAbove);
       return;
     }
     launch(id === 'sun' ? { level: 'sun' } : id === 'moon'
       ? { level: 'moon', planetId: 'earth', moonId: 'moon' }
-      : { level: 'planet', planetId: id });
+      : { level: 'planet', planetId: id },fromAbove);
   }
   function jumpToDusk(date: Date) {
     setMoonJump(null);
@@ -1132,6 +1182,14 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         return 'Returning to the same eclipse from the original Earth site. Keep the current clock.';
       } : mode === 'sky' && !news.reader && !news.atlas && !flight && !opal.brief && !dragonfly.brief
         ? message => {
+          const action=liftRequest(message);
+          if(action && (action==='up'||currentLift))return liftAction(action);
+          if(currentLift && observationRequest(message)==='departure'){
+            setLift(undefined);
+            moments.recall(currentLift.origin);
+            return 'Returning to the original sky and lens at the paused launch time.';
+          }
+          if(currentLift)return currentLift.brief;
           const observation = moments.command(message);
           if (observation) return observation;
           if (shadow.kind === 'lunar' && eclipseSideRequest(message,'tycho')) {
@@ -1191,7 +1249,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
       canRestoreLaunch: !!restoreLaunch,
-      activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
+      activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: currentLift?.brief ?? (interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined)), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
     onOpenQuasiMoon: openQuasi,
     onSetTides: (enabled) => {
       if (enabled) { goToPlanet('earth'); tides.open(); }
@@ -1330,7 +1388,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const dock = overview || !!worldDock || skyDock;
   const skyControls = skyDock ? {
     idle: skyIdle, tracking: deviceOrientation.active,
-    finder: {album: moments.album, shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
+    finder: {lift:currentLift,liftAction,album: moments.album, shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
       onLab: canOpenLab ? openLab : undefined},
     compass: <>
           {deviceOrientation.supported && (
@@ -1564,9 +1622,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
               if (!openSelected(id)) handleSceneMoonClick(parent, id);
             }}
         onSunClick={mode === 'sky' ? () => selectSkyTarget('sun') : handleSunClick}
-        showLabels={!(skyDock && cinemaMode) && !skyIdle && !flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
+        showLabels={!currentLift && !(skyDock && cinemaMode) && !skyIdle && !flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
         showBelts={showBelts}
-        showConstellations={showConstellations}
+        showConstellations={!currentLift && showConstellations}
         deviceOrientation={deviceOrientation.active}
         deviceHeadingRef={deviceOrientation.headingRef}
         devicePitchRef={deviceOrientation.pitchRef}
@@ -1575,6 +1633,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           locate: locating,
           select: (site, x, y) => { if (showWorldScenes()) mark({view: nav, site, x, y}); },
         } : undefined}
+        skyLift={currentLift}
         skyTarget={skyTarget}
         skyLook={skyLook}
         recorder={moments.camera} recordLabels={showLabels}

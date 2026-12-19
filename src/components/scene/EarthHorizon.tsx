@@ -16,7 +16,7 @@ import { celestialVertex } from './celestialShaders';
 const fragment = `
   varying vec3 vDirection;
   uniform sampler2D shores;
-  uniform float day, offset;
+  uniform float day, offset, visibility;
   uniform vec3 sun, moon;
   uniform float illumination, drift;
   float hash(vec2 p) {
@@ -204,7 +204,7 @@ const fragment = `
     ground*=mix(1.,max(farMask,max(midMask,nearMask)),mapped*onLand);
     // Keep the gap above the lowered crests hazy after dark.
     opacity=mix(opacity,1.,(1.-day)*smoothstep(0.,.02,-h));
-    gl_FragColor=vec4(mix(air,land,ground),mix(opacity,1.,ground));
+    gl_FragColor=vec4(mix(air,land,ground),mix(opacity,1.,ground)*visibility);
     #include <colorspace_fragment>
   }
 `;
@@ -215,7 +215,7 @@ export function EarthHorizon(props: Omit<Parameters<typeof SiteHorizon>[0], 'obs
 }
 
 export function SiteHorizon({
-  observer, rate,
+  observer, rate, lift,
   daylight,
   sun,
   moon,
@@ -223,6 +223,7 @@ export function SiteHorizon({
 }: {
   observer: import('../../astronomy/types').ObserverLocation;
   rate: number;
+  lift?: import('../../sceneLayout/skyLift').SkyLift;
   daylight: RefObject<number>;
   sun: RefObject<Group | null>;
   moon: RefObject<Group | null>;
@@ -268,6 +269,7 @@ export function SiteHorizon({
   }, []);
   const uniforms = useMemo(
     () => ({
+      visibility:{value:1},
       shores: { value: texture },
       sun: { value: new Vector3() },
       moon: { value: new Vector3() },
@@ -306,6 +308,8 @@ export function SiteHorizon({
     if (moon.current) u.moon.value.copy(moon.current.position).normalize();
     u.illumination.value = moon.current?.visible ? moonLevel.current : 0;
     if (rate && !reduced) u.drift.value += Math.min(delta, .08) * .55;
+    u.visibility.value=Math.max(0,1-(lift?.height??0)*8);
+    material.current.visible=u.visibility.value>0;
     u.day.value = daylight.current;
     u.offset.value = observer.latitude * 0.19 + Math.sin((observer.longitude * Math.PI) / 180) * 8;
   });

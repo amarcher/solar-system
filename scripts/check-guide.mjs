@@ -681,7 +681,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SKY_MOMENTS || process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
+  if (process.env.SKY_LIFT || process.env.SKY_MOMENTS || process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
     await p.clock.setFixedTime(new Date(process.env.SKY_PLANETS ? '2025-03-05T18:00:00Z' : process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
@@ -701,6 +701,26 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if(process.env.SKY_LIFT){
+      await check("Show me tonight's sky",/Aiming at/);
+      await p.locator('.sky-finder__launch').waitFor();
+      const destination=await p.locator('.sky-finder__launch').innerText();
+      await p.waitForTimeout(700);
+      await check('Rise above Earth',/Above Earth/);
+      await p.waitForFunction(()=>window.scenes.some(s=>s.getObjectByName('Earth below')?.material.uniforms.progress.value===.7));
+      await check('Mark my launch site',/gold circle/);
+      await check('Are these lights live?',/2016 Black Marble/);
+      await check('Hide the marker',/Above Earth/);
+      await check('Continue',/departing/);
+      await p.waitForFunction(()=>history.state?.skyRoute?.steps===1);
+      assert.ok(locationMatches(await p.url(),destination));
+      function locationMatches(href,name){return new URL(href).pathname.endsWith('/'+name.trim().toLowerCase())}
+      await check('Restore my launch moment',/Restoring the original sky/);
+      await button('Find in sky').waitFor();
+      assert.deepEqual(errors,[]);
+      console.log('Stella lift passed');
+      await browser.close();process.exit(0);
+    }
     if(process.env.SKY_MOMENTS){
       await check('Show my last saved sky', /No saved skies/)
       await check('Stella, save this sky', /Saving the current sky/)

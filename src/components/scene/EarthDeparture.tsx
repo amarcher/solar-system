@@ -19,8 +19,16 @@ const vertex = `
    gl_Position=vec4(position.xy,0.,1.);
  }
 `;
+export const limbVertex = `
+  varying vec3 horizonRay;
+  void main(){
+    horizonRay=position;
+    gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);
+    gl_Position.z=gl_Position.w;
+  }
+`;
 export const departureFragment = `
- #ifdef HEADSET_LAUNCH
+ #ifdef SPHERICAL_LAUNCH
  varying vec3 horizonRay;
  uniform bool marker;
  #else
@@ -40,7 +48,7 @@ export const departureFragment = `
    return textureGrad(layer,uv,dx,dy).rgb;
  }
  void main(){
-   #ifdef HEADSET_LAUNCH
+   #ifdef SPHERICAL_LAUNCH
    vec3 ray=normalize(right*horizonRay.x+up*horizonRay.y-forward*horizonRay.z);
    #else
    float c=cos(pitch),s=sin(pitch);
@@ -66,7 +74,7 @@ export const departureFragment = `
    float cloud=sqrt(sampleGlobe(cloudMap,weather).r)*ready.y;
    float cities=pow(sampleGlobe(lightMap,n).r,.70)*ready.z;
    vec3 ground=land*(vec3(.018,.041,.092)+day*(.42+1.22*sunlight));
-   #ifdef HEADSET_LAUNCH
+   #ifdef SPHERICAL_LAUNCH
    // Fade in the finite-resolution light map above the first haze.
    cities*=smoothstep(.003,.085,radius-1.);
    #endif
@@ -92,12 +100,15 @@ export const departureFragment = `
    float opacity=max(band,veil*(.58+.30*lit));
    vec3 air=sky*veil+glow/max(.01,opacity);
    // Retain the enhanced finder point through the first daylight frames.
-   #ifndef HEADSET_LAUNCH
+   #ifndef SPHERICAL_LAUNCH
    air+=vec3(.65,.54,.39)*lit*veil*exp(-length(slope)*130.);
    #endif
-   #ifdef HEADSET_LAUNCH
+   #ifdef SPHERICAL_LAUNCH
    if(marker){
      float angle=length(ray+up);
+     #ifdef SKY_LIFT
+     angle *= .033/max(.000001,12.*length(dFdy(ray)));
+     #endif
      float ring=1.-smoothstep(.002,.006,abs(angle-.033));
      float pin=1.-smoothstep(.004,.009,angle);
      ground=mix(ground,vec3(1.,.54,.09),max(ring,pin));

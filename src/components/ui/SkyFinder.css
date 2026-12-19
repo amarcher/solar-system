@@ -134,3 +134,22 @@
   opacity: .55;
   cursor: default;
 }
+
+.overview[data-sky] .sky-finder__launch {
+  display:flex;
+  padding:2px;
+  align-items:center;
+}
+.sky-finder__launch button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:44px;
+  min-height:44px;
+  color:inherit;
+  background:transparent;
+  border:0;
+  cursor:pointer;
+}
+.sky-finder__launch button:hover {background:#ffffff19;}
+.sky-finder__launch button+button {border-left:1px solid #ffd18b55; border-radius:0 12px 12px 0;}

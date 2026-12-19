@@ -7,7 +7,7 @@ import { useAstronomy } from '../astronomy/useAstronomy';
 import type { NavigationState } from '../types/celestialBody';
 import { navToPath, pathToNav } from '../utils/routes';
 
-export type SkyTrip = React.RefObject<{ id: string; started?: boolean; retreat?: () => boolean } | null>;
+export type SkyTrip = React.RefObject<{ id: string; fromAbove?: boolean; started?: boolean; retreat?: () => boolean } | null>;
 
 function journey(target: NavigationState | null) {
   if (target?.level === 'planet') return { id: target.planetId };
@@ -60,7 +60,7 @@ export function useSkyTrip(
     setMode('sky', { tonight, dark });
     aimTonight(target);
   }
-  const launch = (target: NavigationState) => {
+  const launch = (target: NavigationState, fromAbove=false) => {
     const path = navToPath(target);
     if (mode !== 'sky' || path === location.pathname) return;
     const frame = moments.camera.current.frame;
@@ -79,6 +79,7 @@ export function useSkyTrip(
     pending.current = path;
     setAway(true);
     trip.current = journey(target);
+    if(trip.current)trip.current.fromAbove=fromAbove;
     // Carry the sky clock through launch, including its speed. A normal
     // mode switch would restore the earlier fast-forward Orrery.
     setMode('orrery', 'carry');
