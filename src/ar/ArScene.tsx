@@ -27,6 +27,8 @@ import {useEnvironmentSound} from '../features/pilot/environmentSound';
 import {rotorMix} from '../features/dragonfly/rotorSound';
 import {useRotorDrive,rotorNote} from '../features/dragonfly/useRotorDrive';
 import { CloudFlight, type CloudAction } from './cloudFlight';
+import { EntryIce } from '../features/pilot/entryIceContext';
+import { useEntryIce } from './useEntryIce';
 import { JupiterFlight } from './JupiterFlight';
 import { useWindGrid } from '../features/pilot/jovianWind';
 import { RoomWindow, type Placement } from './RoomWindow';
@@ -756,6 +758,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const camera = useThree((state) => state.camera);
   const xr = useThree((state) => state.gl.xr);
   const session = useXR((xr) => xr.session);
+  const entryIce = useEntryIce(session);
   // Quest keeps the same immersive-ar session when the visitor chooses
   // Go to space. Scene actions and Stella follow the view they chose.
   const nativeVR = useXR(xr => xr.mode === 'immersive-vr');
@@ -3944,6 +3947,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight}
           report={status=>setPass(prev=>prev?.id===pass.id?{...prev,status}:prev)} />}
         <group visible={!pass && !eclipse && !visiting && (!ascent || focusId==='sun')}><SunMesh showLabel={false} paused={reducedMotion} /></group>
+        <EntryIce.Provider value={entryIce}>
         <RingPointer.Provider value={ringPointer}>
         <EarthSiteContext.Provider value={chartOpen&&focusId==='earth'&&earthPin?.session===session ? {site:siteFromNormal(earthPin.normal),select:()=>{}}:undefined}>
         {planets.map((planet) => (
@@ -3985,6 +3989,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         ))}
         </EarthSiteContext.Provider>
         </RingPointer.Provider>
+        </EntryIce.Provider>
         </group>
         {ringId && focused && bandReading && bandReading.ring.userData.destination.id===ringId && <RingReading body={focused} contact={bandReading}/>}
         {overviewGravity && clock.counting && <>
