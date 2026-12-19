@@ -52,6 +52,37 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.INTERIOR) {
+    await p.goto('/', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=async message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=async text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      for(const mode of ['artistic','orrery']){
+        if(mode==='orrery'){
+          await say('Switch to Orrery');
+          await p.evaluate(()=>session.clientTools.switch_view_mode({mode:'orrery'}));
+          await p.waitForTimeout(1200);
+        }
+        await say('Show me inside Jupiter');
+        await wait('[Inside Jupiter]');
+        await say('Show me the magnetic field');
+        await wait('Metallic hydrogen highlighted');
+        await say('What is Jupiter’s core made of?');
+        await wait('Answer in place');
+        await say('Show me the core');
+        await wait('Diffuse core highlighted');
+        await say('Back to Jupiter');
+        await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
+        assert.equal(new URL(p.url()).pathname,'/planets/jupiter');
+        console.log(mode,'Jupiter and back via Stella');
+      }
+      assert.deepEqual(errors,[]);
+    } catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,120))));throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.NEWS_TOOL) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

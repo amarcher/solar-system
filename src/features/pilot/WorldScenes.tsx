@@ -1,3 +1,4 @@
+import {icons} from './icons';
 import { formatObserver } from '../../astronomy/earthSite';
 import { DEFAULT_OBSERVER, type ObserverLocation } from '../../astronomy/types';
 import { rockyWorld } from './rockyWorld';
@@ -28,7 +29,7 @@ export function WorldScenes({
   dragonfly,
   ringVisit,breakup,
   survey,
-  jupiterMap,
+  interior, jupiterMap,
   compare,
   companion,
 }: {
@@ -57,6 +58,7 @@ export function WorldScenes({
   ringVisit: () => void;
   breakup:()=>void;
   survey: () => void;
+  interior?: () => void;
   jupiterMap?: () => void;
   compare?: () => void;
   companion?: () => void;
@@ -303,6 +305,9 @@ export function WorldScenes({
               <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
                 <path d="M12 3a9 9 0 0 0 0 18l-2-6 4-4-4-3zM16 5l4 3-3 3-2-2zM16 15l4-2 1 4-3 2z"/>
               </svg>Moon breakup</button>}
+            {interior && <button className="world-scenes__action" type="button" aria-label="Inside Jupiter" onClick={()=>choose(interior)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true"><path d={icons.interior}/></svg>
+              Inside Jupiter</button>}
             {jupiterMap && (
               <button type="button" className="world-scenes__action" aria-label="Hubble map of Jupiter"
                 onClick={() => choose(jupiterMap)}>
