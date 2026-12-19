@@ -8,7 +8,7 @@ export interface TextureVariant {
 export interface TextureAsset {
   id: string;
   bodyId?: string;
-  kind: 'diffuse' | 'lights' | 'clouds' | 'sky' | 'rock';
+  kind: 'diffuse' | 'lights' | 'clouds' | 'sky' | 'rock' | 'polar';
   variants: readonly TextureVariant[];
   provenance: {
     status: 'verified' | 'pending';
@@ -148,6 +148,17 @@ function solarSystemScopeAsset(bodyId: keyof typeof solarSystemScopeFiles): Text
 
 const uranianMoonIds = ['miranda', 'ariel', 'titania', 'oberon', 'umbriel'] as const;
 
+export const enceladusSouth: TextureAsset = {
+  id: 'enceladus-south', bodyId: 'enceladus', kind: 'polar',
+  variants: [{path: '/textures/cassini/enceladus-south.jpg', width: 2048, height: 2048, detailOnly: true}],
+  provenance: {
+    status: 'verified', credit: 'NASA/JPL-Caltech/Space Science Institute',
+    sourceUrl: 'https://www.jpl.nasa.gov/images/pia14940-enceladus-polar-maps-december-2011/',
+    licenseUrl: NASA_TERMS,
+    notes: 'Cassini clear-filter mosaic PIA14940. Central 4096 px square of the south polar stereographic map resampled to 2048 px. Relief and illumination are illustrative.',
+  },
+};
+
 export const jupiterCloudMap: TextureAsset = {
   id: 'jupiter-opal', bodyId: 'jupiter', kind: 'clouds',
   variants: [{path: '/textures/hubble/jupiter-2019.png', width: 3600, height: 1800, detailOnly: true}],
@@ -174,6 +185,7 @@ export const earthNightMap: TextureAsset = {
 
 export const textureManifest: readonly TextureAsset[] = [
   earthNightMap,
+  enceladusSouth,
   jupiterCloudMap,
   ...(Object.keys(solarSystemScopeFiles) as (keyof typeof solarSystemScopeFiles)[]).map(solarSystemScopeAsset),
   ...Object.entries(publicDomainMaps).map(([bodyId, map]): TextureAsset => ({

@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+const baseURL = process.argv[2] ?? 'http://localhost:4324';
+const route = '/planets/saturn/moons/enceladus';
+const b = await chromium.launch({ channel: 'chrome' });
+try {
+  for (const touch of [false, true]) {
+    const width = touch ? 390 : 1160,
+      height = touch ? 844 : 740;
+    const p = await b.newPage({
+      baseURL,
+      viewport: { width, height },
+      hasTouch: touch,
+      isMobile: touch,
+      reducedMotion: touch ? 'reduce' : 'no-preference',
+    });
+    const errors = [];
+    p.setDefaultTimeout(11000);
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (m) => {
+      if (/Shader Error|GL_INVALID|Maximum update|React has detected/.test(m.text()))
+        errors.push(m.text().slice(0, 210));
+    });
+    await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
+    await p.addInitScript(() => {
+      window.__THREE_DEVTOOLS__ = new EventTarget();
+      window.visits = [];
+      window.find = (name) => visits.map((s) => s.getObjectByName(name)).find(Boolean);
+      window.clearance = [];
+      __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
+        if (s.isScene) {
+          visits.push(s);
+          const original = s.onBeforeRender;
+          s.onBeforeRender = function (gl, scene, cam, ...rest) {
+            original.call(this, gl, scene, cam, ...rest);
+            const ice = scene.getObjectByName('Enceladus south pole');
+            if (ice && cam.isPerspectiveCamera) {
+              const eye = ice.worldToLocal(cam.getWorldPosition(ice.position.clone()));
+              clearance.push((eye.length() - 1) * 252);
+            }
+          };
+        }
+      });
+    });
+    const at = (x, y) => (touch ? p.touchscreen.tap(x, y) : p.mouse.click(x, y));
+    const press = async (name) => {
+      if (await p.locator('dialog[open][data-idle]').count()) await at(10, 118);
+      await p.getByRole('button', { name, exact: true })[touch ? 'tap' : 'click']();
+    };
+    const shot = async (n) => {
+      if (process.env.SHOTS) await p.screenshot({ path: '/tmp/ep-' + touch + '-' + n + '.jpg', quality: 93 });
+    };
+    const pixels = () => p.screenshot({ clip: { x: 0, y: height * 0.22, width, height: height * 0.6 } });
+    try {
+      await p.goto(touch ? route : '/planets/saturn');
+      await p.waitForTimeout(1550);
+      if (!touch) await p.mouse.move(311, 121);
+      await press('Explore scenes at ' + (touch ? 'Enceladus' : 'Saturn'));
+      await p.waitForTimeout(600);
+      await shot('menu');
+      await press('Enceladus plumes');
+      await p.waitForURL((u) => u.pathname === route && u.searchParams.get('plumes') === '1');
+      await p.waitForFunction(() => find('Enceladus south pole')?.material.uniforms.mapped.value);
+      await p.waitForTimeout(480);
+      await shot('limb');
+      await at(width / 2, height * 0.61);
+      await p.getByRole('button', { name: 'Whole Enceladus' }).waitFor();
+      await p.waitForTimeout(1410);
+      await shot('pole');
+      await press('Compare ice grains');
+      if (touch) await press('Resume motion');
+      await p.waitForFunction(() => find('310 m/s ice grain')?.position.length() > 1.8);
+      await shot('compare');
+      await press('Pause motion');
+      await p.waitForTimeout(650);
+      const paused = await pixels();
+      await p.waitForTimeout(360);
+      assert.ok(paused.equals(await pixels()), 'paused image should hold');
+      await press('Resume motion');
+      await p.waitForTimeout(400);
+      assert.ok(!paused.equals(await pixels()));
+      await press('Fly through the plumes');
+      await p.waitForTimeout(2680);
+      await shot('pass');
+      if (process.env.FULL_PASS && !touch) await p.waitForTimeout(32000);
+      const heights = await p.evaluate(() => clearance);
+      assert.ok(heights.length > 30);
+      assert.ok(Math.min(...heights) > 7.5 && Math.min(...heights) < 25);
+      console.log(
+        touch ? 'touch' : 'desktop',
+        'sampled frames',
+        heights.length,
+        'minimum km',
+        Math.min(...heights),
+      );
+      await press('Whole Enceladus');
+      await press('Back to Enceladus');
+      await p.waitForURL((u) => u.pathname === route && !u.searchParams.has('plumes'));
+      await p.waitForFunction(() => !find('Enceladus plume system'));
+      await p.goto(route + '?plumes=1');
+      await press('About the plumes');
+      assert.match(await p.locator('dialog[open] aside').innerText(), /Cassini/);
+      assert.deepEqual(errors, []);
+    } catch (e) {
+      await shot('error');
+      console.log(
+        p.url(),
+        errors.slice(0, 3),
+        await p.locator('dialog[open] button').evaluateAll((bs) => bs.map((b) => b.ariaLabel).slice(0, 12)),
+      );
+      throw e;
+    } finally {
+      await p.close();
+    }
+  }
+} finally {
+  await b.close();
+}

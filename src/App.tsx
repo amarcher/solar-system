@@ -1,5 +1,6 @@
+import {Plumes,plumeRequest,route as plumeRoute} from './features/plumes/model';
 import {JupiterSection,namedSection,enterSection,requestedLayer} from './features/interior/jupiter';
-import {JupiterDialog} from './features/interior/JupiterDialog';
+import {StudyDialog} from './features/interior/StudyDialog';
 import {isRingStop,ringScene,visitRing,ringDemo,ringChapters,type RingStop} from './journey/rings';
 import {showRain} from './features/rings/rain';
 import {showBreakup} from './features/rings/breakup';
@@ -722,8 +723,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     sceneChoices.current?.close();
     setToolbarOpen(false);
   });
-  const [section,setSection]=useState<JupiterSection>();
-  const interior=atJupiter && !opal.dialog && !news.reader && !news.atlas ? section:undefined;
+  const atEnceladus=!!worldDock&&world.id==='enceladus'&&!wideOrbit&&!cinemaMode;
+  const [section,setSection]=useState<JupiterSection|Plumes>();
+  const interior=(section instanceof Plumes?atEnceladus:atJupiter) && !opal.dialog && !news.reader && !news.atlas ? section:undefined;
   if(section && !interior)setSection(undefined);
   const closeInterior=()=>setSection(undefined);
   const openInterior=(message='')=>{
@@ -734,8 +736,22 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(model);
     return model;
   };
+  const openPlumes=(message='')=>{
+    sceneChoices.current?.close();
+    setToolbarOpen(false);
+    if(!atEnceladus){
+      history.pushState({fromExplorer:true},'',plumeRoute);
+      goToMoon('saturn','enceladus');
+    }
+    const view=new Plumes(reducedMotion);
+    if(message)view.command(message,closeInterior);
+    setSection(view);
+    return 'Opening the south polar plumes of Enceladus.';
+  };
+  const linkedPlumes=useRef(location.pathname===plumeRoute && new URLSearchParams(location.search).get('plumes')==='1');
   const linkedInterior=useRef(location.pathname==='/planets/jupiter' && new URLSearchParams(location.search).get('inside')==='1');
   useEffect(()=>{
+    if(atEnceladus&&linkedPlumes.current){linkedPlumes.current=false;openPlumes()}
     if(atJupiter && linkedInterior.current){
       linkedInterior.current=false;
       openInterior();
@@ -743,14 +759,17 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   });
   useEffect(()=>{
     const url=new URL(location.href);
-    if(linkedInterior.current || url.pathname!=='/planets/jupiter')return;
-    if(interior)url.searchParams.set('inside','1');
-    else url.searchParams.delete('inside');
+    if(linkedInterior.current||linkedPlumes.current)return;
+    const key=url.pathname===plumeRoute?'plumes':url.pathname==='/planets/jupiter'?'inside':undefined;
+    if(!key)return;
+    if(interior)url.searchParams.set(key,'1');
+    else url.searchParams.delete(key);
     if(url.href!==location.href)history.replaceState(history.state,'',url);
   },[interior]);
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
+    if((atEnceladus||nav.level==='system'&&canExplore&&!wideOrbit&&!cinemaMode)&&!gallery.current?.open&&plumeRequest(message,atEnceladus))return openPlumes(message);
     if(nav.level==='system' && canExplore && !wideOrbit && !cinemaMode && !gallery.current?.open && namedSection(message)){
       history.pushState({fromExplorer:true},'',navToPath({level:'planet',planetId:'jupiter'}));
       goToPlanet('jupiter');
@@ -994,6 +1013,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         (message => galleryChoice.current?.(message) ?? localChoice.current?.(message)) : undefined,
       sceneReading: interior ? message=>interior.command(message,closeInterior) : ringVisit ? message => ringVisit.command(message,closeIce)
         : nearSaturn ? message => {
+          if(plumeRequest(message))return openPlumes(message);
           if(showRain(message)){
             sceneChoices.current?.close();
             openIce(false,false,'ring-rain').setPaths(true);
@@ -1101,7 +1121,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes interior={atJupiter?()=>openInterior():undefined} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
+    <WorldScenes plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
     })} tonight={openTonight} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
@@ -1287,7 +1307,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       {!ringVisit && journeyBar}
       {ringVisit && <EdgeDialog guide={journeyBar} view={ringVisit} back={closeIce} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/>}
-      {interior && <JupiterDialog model={interior} back={closeInterior} talking={voice.status!=='off'}
+      {interior && <StudyDialog model={interior} back={closeInterior} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/>}
       {opal.dialog && <JupiterPhoto {...opal.dialog} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined} />}
