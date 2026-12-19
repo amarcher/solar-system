@@ -7,9 +7,11 @@ export function useJupiterPhoto(
   clockContinues: boolean,
   dismissControls: () => void,
   selected?: IoPhoto,
+  startWithEarth = false,
 ) {
   const [plate, setPlate] = useState<IoPhoto>();
-  const [view, choose] = useState<JupiterPhotoView>();
+  const [view, choose] = useState<JupiterPhotoView | undefined>(startWithEarth ? 'earth' : undefined);
+  const [position, setPosition] = useState(1);
   const [status, report] = useState<'loading' | 'ready' | 'failed'>('loading');
   if (!enabled && view) choose(undefined);
   function close() {
@@ -18,9 +20,15 @@ export function useJupiterPhoto(
   }
   function show(next: JupiterPhotoView, image?: IoPhoto) {
     if (!enabled) return;
-    if (!view || image !== plate) report('loading');
+    if (!view || image !== plate || (next === 'earth') !== (view === 'earth')) report('loading');
     setPlate(image);
+    if (next === 'earth') setPosition(1);
     if (!image) dismissControls();
+    choose(next);
+  }
+  function select(next: JupiterPhotoView) {
+    if (next === 'earth') setPosition(1);
+    if ((view === 'earth') !== (next === 'earth')) report('loading');
     choose(next);
   }
   const brief =
@@ -57,14 +65,19 @@ export function useJupiterPhoto(
         : 'Closed the Hubble mosaic. Returning to your viewpoint.';
     }
     if (!next) return brief;
+    if (next === 'overlap') {
+      show('earth');
+      setPosition(0);
+      return photoBrief('earth', view === 'earth' ? status : 'loading', clockContinues);
+    }
     show(next);
-    return photoBrief(next, view ? status : 'loading', clockContinues);
+    return photoBrief(next, view && (next === 'earth') === (view === 'earth') ? status : 'loading', clockContinues);
   }
   return {
     brief,
     answer,
     show,
     close,
-    dialog: enabled && view ? { plate, view, choose, report, close } : undefined,
+    dialog: enabled && view ? { plate, view, choose: select, report, close, position, setPosition } : undefined,
   };
 }

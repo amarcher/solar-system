@@ -9,6 +9,7 @@ import { fornax, fornaxBrief, fornaxRequest, fornaxSpots, fornaxProcessing, forn
 import { coronagraph, RomanSequence } from './romanSequence';
 import { clipBrief, type ClipStatus } from '../voice/coronagraph';
 import { jupiterCloudMap } from '../data/textureManifest';
+import { blueMarble } from '../features/pilot/stormScale';
 import { redSpot, jupiterPhotoRequest, photoBrief as opalBrief } from '../features/pilot/opal';
 import { romanOrion, orionBrief } from '../features/atlas/romanOrion';
 import { canyons, canyonBrief, huygens, huygensBrief, mapCommand, mission, source } from '../features/dragonfly/mission';
@@ -55,6 +56,12 @@ export const opal = {
   source: jupiterCloudMap.provenance.sourceUrl,
 } as const;
 
+export const earthStorm = {
+  ...opal,
+  label: 'Earth for scale',
+  credit: 'Approximate scale · Apollo 17, 1972 / NASA · Hubble OPAL, June 2019 · ' + opal.credit,
+} as const;
+
 function spotCrop() {
   // HTML image rows run downwards, texture coordinates upwards.
   return { detail: new Vector2(redSpot.x, 1 - redSpot.y), marker: 'The gold ring surrounds the Great Red Spot.' };
@@ -86,13 +93,13 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const goldSplit = id === 'escapade-ir' ? 1 : id === 'escapade-visible' ? 0 : id === 'escapade' ? .5 : undefined;
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
+  const image = id === 'earth-storm' || id === 'earth-over' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
+  return { earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
     playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
@@ -100,7 +107,7 @@ export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
 export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   const {image} = view;
   if (image === coronagraph) return 'beta-carinae';
-  if (image === opal) return 'opal';
+  if (image === opal || image === earthStorm) return 'opal';
   if (image === melasPlate) return 'melas';
   if (image === singingImage) return 'perseverance';
   if (image === roverImage) return 'curiosity';
@@ -124,7 +131,7 @@ export function archiveRequest(message:string, current?:PhotoView) {
   if (command === 'region' || command === 'selk') return command;
   if (command === 'polar' || command === 'vims' || command === 'kraken') return command;
   const image = current?.image;
-  if (image === opal || image === coronagraph) return telescopeRequest(message);
+  if (image === opal || image === earthStorm || image === coronagraph) return telescopeRequest(message);
   if (image && 'instrument' in image) {
     if (image.instrument === 'mastcam' || image.instrument === 'io' || current?.divider) return;
     if (/^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return image.instrument === 'radar' ? 'vims' : 'polar';
@@ -172,8 +179,8 @@ export function photoBrief(view: PhotoView) {
     if (image.instrument === 'coronagraph') return clipBrief(view.playback, view.fromReport) +
       (view.status==='ready' ? ' Tap to toggle playback or drag across the screen to select a frame. ' + image.credit : '');
     if (image.instrument === 'opal') {
-      const brief = opalBrief(view.marker ? 'spot' : view.detail ? 'detail' : 'full', view.status, true);
-      return view.status === 'ready' ? [brief, view.marker, image.credit, image.source].filter(Boolean).join(' ') : brief;
+      const brief = opalBrief(view.earth ? 'earth' : view.marker ? 'spot' : view.detail ? 'detail' : 'full', view.status, true);
+      return view.status === 'ready' ? [brief, view.marker, image.credit, image.source, view.earth && blueMarble.source].filter(Boolean).join(' ') : brief;
     }
     if (image.instrument === 'channels') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Canyon radar unavailable.' : 'Loading canyon radar.';
@@ -231,6 +238,14 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
   const text = message.trim().toLowerCase().replace(/^stella,? /, '').replace(/[.?!]+$/, '');
   if (/^(?:show|hide) (?:the )?(?:image |photo )?credits$/.test(text))
     return { ...view, credits: text.startsWith('show') };
+  // The comparison loads a different image pair. Leave switching to
+  // showPhoto so that load status and texture lifetime follow both sources.
+  if (view.earth) {
+    const request = jupiterPhotoRequest(message, true);
+    if (request === 'earth' || request === 'overlap')
+      return { ...view, credits:false, earth:{ direct: false, value: request === 'earth' ? 1 : 0 } };
+    return;
+  }
   if (view.relief) {
     if (/^(?:show )?(?:me )?(?:the )?(?:true scale|actual height|real height)$/.test(text))
       return {...view, relief:{...view.relief, raised:false}};
@@ -322,7 +337,7 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
 
 export function landmark(view: PhotoView) {
   if (view.status !== 'ready') return;
-  if (view.relief || view.rover || view.player || view.coast || view.divider) return;
+  if (view.earth || view.relief || view.rover || view.player || view.coast || view.divider) return;
   if ('instrument' in view.image) {
     if (view.image.instrument === 'io' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
     if (view.image.instrument === 'opal') return view.marker ? undefined : 'Great Red Spot';

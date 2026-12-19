@@ -30,6 +30,7 @@ import { craftReading, type CraftPart } from '../features/dragonfly/parts';
 import { StormGuide } from '../features/pilot/stormGuide';
 import { NewsPhoto } from './NewsPhoto';
 import { coastView } from './cassini';
+import { earthSlide, stormScale } from '../features/pilot/stormScale';
 import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
 import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
 import { orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
@@ -1747,6 +1748,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const marks = photo.relief.marks.length === 1 ? [...photo.relief.marks, detail] : [detail];
         return changePhoto({...photo, relief:{...photo.relief,marks}});
       }
+      if (photo.earth && detail) {
+        photo.earth.direct = false;
+        photo.earth.value = photo.earth.value > .5 ? 0 : 1;
+        return;
+      }
       if (photo.rover && detail) return photo.rover.tap(detail,reducedMotion);
       if (photo.coast) return showPhoto(photo.coast.mode === 'coast' ? 'aerial' : 'coast');
       if (photo.player) return photo.player.run('toggle');
@@ -2401,6 +2407,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       site === 'titan' ? 'Visit illustrated dunes' : 'Hover over Kraken Mare', visitMap);
     const cassini = 'instrument' in photo.image;
     if (!cassini) add('previousPhoto', 'Previous photo', () => showPhoto(adjacentPhoto(photo, -1)));
+    if (photo.earth) {
+      add('lineup', 'Hide Earth', () => showPhoto('red-spot'), true);
+      add('lens', 'Full image', () => showPhoto('opal'));
+    } else if (photo.image === opal && photo.status === 'ready') {
+      add('lineup', 'Compare with Earth', () => showPhoto('earth-storm'));
+    }
     const feature = landmark(photo);
     if (feature) add('pinpoint', feature, () => {
       const next = pointOut(photo, 'Find ' + feature);
@@ -2439,13 +2451,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const next = pointOut(photo, 'Zoom in');
         if (next) changePhoto(next);
       });
-    } else if (photo.image !== opal && 'instrument' in photo.image) {
+    } else if (!photo.earth && photo.image !== opal && 'instrument' in photo.image) {
       const radar = photo.image.instrument === 'radar';
       if (radar && photo.feature === 'Ligeia Mare' && photo.marker)
         add('photo', 'Vid Flumina canyons', () => showPhoto('canyons'));
       if (radar && !otherSea) add('room', 'Kraken relief map', () => showPhoto('aerial'));
       add(radar ? 'photo' : 'radar', radar ? 'Cassini sunglint' : 'Cassini radar', () => showPhoto(adjacentPhoto(photo, 1)));
-    } else if (photo.image !== opal) add('nextPhoto', 'Next photo', () => showPhoto(adjacentPhoto(photo, 1)));
+    } else if (!photo.earth && photo.image !== opal) add('nextPhoto', 'Next photo', () => showPhoto(adjacentPhoto(photo, 1)));
     if (photo.status === 'ready')
       add('info', photo.credits ? 'Hide credits' : photo.relief ? 'Terrain credits' : 'Photo credits', () => changePhoto({...photo, credits:!photo.credits}), photo.credits);
     if (photo.detail) add('lens', 'Full image', () => changePhoto({...photo,galaxy:undefined,credits:false,marker:undefined,detail:undefined}));
@@ -3040,10 +3052,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {photo?.flyby && <group position={photo.anchor} rotation-y={photo.yaw}>
           <RoomFlyby view={photo.flyby} press={seconds=>holdTap({id:'flyby',seconds})} ended={()=>changePhoto({...photo})}/>
         </group>}
-        {photo && !photo.flyby && <NewsPhoto key={photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
+        {photo && !photo.flyby && <NewsPhoto key={photo.earth ? 'earth-storm' : photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
           select={detail => {
             photo.rover?.press(detail);
-            pan.current = photo.detail && { start: detail, center: photo.detail.clone().clampScalar(detailSpan(photo)/2,1-detailSpan(photo)/2) };
+            pan.current = photo.earth ? { start: detail, center: detail.clone().set(photo.earth.value, 0) } : photo.detail && { start: detail, center: photo.detail.clone().clampScalar(detailSpan(photo)/2,1-detailSpan(photo)/2) };
             holdTap({id:'photograph',detail});
           }}
           drag={uv => {
@@ -3076,9 +3088,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
               photo.player.seek(uv.x);
               return;
             }
-            if (!grip || !photo.detail || flight.grips.size !== 1 || pinch.pendingTap?.id !== 'photograph') return;
+            if (!grip || flight.grips.size !== 1 || pinch.pendingTap?.id !== 'photograph') return;
             if (!flight.dragging && grip.start.distanceTo(uv) < .018) return;
             flight.dragging = true;
+            if (photo.earth) {
+              photo.earth.direct = true;
+              photo.earth.value = earthSlide(grip.center.x, uv.x - grip.start.x, stormScale(1, .5).travel);
+              return;
+            }
+            if (!photo.detail) return;
             const detail = panDetail(grip.center, grip.start, uv, detailSpan(photo));
             if (photo.marker) changePhoto({...photo, detail, marker:undefined});
             else photo.detail.copy(detail);

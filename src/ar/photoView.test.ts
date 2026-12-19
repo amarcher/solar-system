@@ -268,3 +268,16 @@ it('moves across Curiosity’s finite photograph with reduced motion and lets a 
   rover.report(rover.pose,true);
   expect(photoBrief(view)).toContain('failed to load');
 });
+
+it('keeps Earth motion separate from panning the source plate', () => {
+  const view = ready('earth-storm');
+  expect(view.earth?.value).toBe(1);
+  expect(landmark(view)).toBeUndefined();
+  expect(photoBrief(view)).toContain('Apollo 17');
+  const over = pointOut(view, 'Slide Earth over the storm')!;
+  expect(over.earth?.value).toBe(0);
+  expect(over.detail).toBeUndefined();
+  expect(pointOut(over, 'Move Earth back')?.earth?.value).toBe(1);
+  expect(pointOut(over, 'Zoom in')).toBeUndefined();
+  expect(photoBrief({...over,status:'failed'})).toContain('failed');
+});

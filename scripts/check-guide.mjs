@@ -1302,6 +1302,14 @@ try {
     await say('Find the Great Red Spot');
     await wait('Centered on the Great Red Spot');
     await p.waitForFunction(w=>document.querySelector('.jupiter-photo img').width>3*w,full.width);
+    await say('Compare the Great Red Spot with Earth');
+    await wait('Earth for scale');
+    const slider = p.getByRole('slider', {name:/Slide Earth/});
+    await slider.waitFor();
+    await say('Slide Earth over the storm');
+    await p.waitForFunction(()=>document.querySelector('.jupiter-photo [role=slider]')?.ariaValueNow==='0');
+    await say('Move Earth back');
+    await p.waitForFunction(()=>document.querySelector('.jupiter-photo [role=slider]')?.ariaValueNow==='100');
     await say('Show the whole map');
     await p.waitForFunction(w=>document.querySelector('.jupiter-photo img').width===w,full.width);
     await say('Back to my spot');

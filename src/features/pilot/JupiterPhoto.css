@@ -74,3 +74,31 @@
 .jupiter-photo button {
   -webkit-tap-highlight-color: transparent;
 }
+.jupiter-photo__comparison {
+  overflow: hidden;
+  cursor: ew-resize;
+}
+.jupiter-photo__earth {
+  position: absolute;
+  top: 50%;
+
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: 0 0 1px 1px #b8edff99, 0 0 14px #ace5ff60, 0 4px 26px #00112566;
+}
+.jupiter-photo__earth img {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.jupiter-photo a.jupiter-photo__apollo {
+  left: 14px;
+  right: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jupiter-photo__earth {
+    transition: transform .45s cubic-bezier(.3, 0, .2, 1);
+  }
+}

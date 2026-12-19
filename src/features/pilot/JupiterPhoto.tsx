@@ -1,3 +1,5 @@
+import { StormComparison } from './StormComparison';
+import { blueMarble } from './stormScale';
 import type { IoPhoto } from './ioPhotos';
 import { useEffect, useRef, useState } from 'react';
 import { jupiterCloudMap } from '../../data/textureManifest';
@@ -19,6 +21,8 @@ export function JupiterPhoto({
   voice,
   talking,
   plate,
+  position,
+  setPosition,
 }: {
   view: JupiterPhotoView;
   choose: (view: JupiterPhotoView) => void;
@@ -27,6 +31,8 @@ export function JupiterPhoto({
   voice?: () => void;
   talking: boolean;
   plate?: IoPhoto;
+  position: number;
+  setPosition: (x: number) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const points = useRef(new Map<number, Point>());
@@ -36,7 +42,7 @@ export function JupiterPhoto({
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
-    el.focus();
+    (el.querySelector<HTMLElement>('[role="slider"]') ?? el).focus();
     const observer = new ResizeObserver(() => resize({ w: el.clientWidth, h: el.clientHeight }));
     observer.observe(el);
     return () => {
@@ -44,6 +50,7 @@ export function JupiterPhoto({
       el.close();
     };
   }, []);
+  const comparing = !plate && view === 'earth';
   const aspect = plate?.aspect ?? 2;
   // Reserve room for controls outside the scientific figure when fitted.
   const width = plate ? Math.min(size.w, Math.max(1, size.h - 144) * aspect) : Math.min(size.w, size.h * aspect);
@@ -98,6 +105,7 @@ export function JupiterPhoto({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (comparing) return;
         if (e.key === '+' || e.key === '=') move(center, center, 1.5);
         if (e.key === '-') move(center, center, 1 / 1.5);
         if (e.key === 'Home') choose('full');
@@ -114,6 +122,7 @@ export function JupiterPhoto({
         }
       }}
     >
+      {comparing ? <StormComparison position={position} setPosition={setPosition} width={size.w} height={size.h} report={report} /> :
       <div
         className="jupiter-photo__stage"
         onWheel={(e) => move(e.nativeEvent, e.nativeEvent, Math.exp(-0.002 * e.deltaY))}
@@ -151,23 +160,26 @@ export function JupiterPhoto({
             }}
           />
         )}
-      </div>
+      </div>}
       <header>
         {control('Return to scene', 'back', close)}
-        <strong>{plate?.label ?? 'Hubble · 2019'}</strong>
+        <strong>{comparing ? 'Earth for scale' : plate?.label ?? 'Hubble · 2019'}</strong>
+        {!failed && !plate && control(comparing ? 'Hide Earth' : 'Compare with Earth', 'lineup',
+          () => choose(comparing ? 'spot' : 'earth'))}
         {!failed &&
           (view === 'full'
             ? control(plate ? 'Zoom in' : 'Great Red Spot', 'lens', () => choose('spot'))
             : control(plate ? 'Full image' : 'Whole map', 'up', () => choose('full')))}
         {voice && control(talking ? 'End conversation' : 'Talk to Stella', 'voice', voice)}
       </header>
+      {comparing && <a className="jupiter-photo__apollo" href={blueMarble.source} target="_blank" rel="noreferrer">Apollo 17 · 1972 ↗</a>}
       <a
         href={plate?.source ?? jupiterCloudMap.provenance.sourceUrl}
         target="_blank"
         rel="noreferrer"
         title={plate?.credit ?? jupiterCloudMap.provenance.credit}
       >
-        {plate?.credit ?? 'NASA / ESA · OPAL'} ↗
+        {comparing ? 'Hubble · 2019' : plate?.credit ?? 'NASA / ESA · OPAL'} ↗
       </a>
     </dialog>
   );
