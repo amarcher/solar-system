@@ -1984,6 +1984,9 @@ void main(){
      film+=margin*line*vec3(.112,.078,.047)*smoothstep(.14,.79,gust);
    }
    film*=.96+.04*smoothstep(-.18,.18,point.y);
+   // Preserve contrast across the crests as the rain darkens the sky.
+   // Retain the existing motion filters on the reflected highlights.
+   if(rain>0.)film=max(vec3(0.),film+rain*.35*(film-vec3(.145,.097,.061)));
    film+=vec3(.37,.283,.192)*impact;
    gl_FragColor=atmosphere(film,1.-exp(-d*.0054));
    return;
