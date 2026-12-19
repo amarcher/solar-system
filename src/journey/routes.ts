@@ -135,6 +135,7 @@ export const routes = {
 export type RouteId = keyof typeof routes;
 export function linkedJourney(query: URLSearchParams, scene?: string | null) {
   const id = query.get('journey');
+  if (id === 'outer-worlds' && query.get('rings') === '1' && query.get('stop') === 'ice' && !scene) scene = 'ice';
   if (id === 'life-of-rings') scene = query.get('stop') ?? scene ?? ringChapters[0].scene;
   if (id === 'ocean-worlds' && !scene)
     scene = query.get('plumes') === '1' ? 'plumes' : query.get('ocean') === '1' ? query.get('stop') : null;

@@ -75,9 +75,11 @@ export function controlRequest(message: string) {
 // source order within each row keeps playback toggles in the same slot.
 export function headsetRows<T extends {icon:string; fixed?:boolean}>(buttons:T[], walkaround = false) {
   if (buttons.length <= 6) return { primary:buttons, secondary:[] as T[] };
+  const journey = buttons.some(b=>b.icon==='journey') && buttons.some(b=>b.icon==='nextPhoto');
   const hasBack = buttons.some(b=>b.icon === 'up' || b.icon === 'back');
   const rank = (b:T) => {
     if (b.fixed || b.icon === 'voice' || b.icon === 'muted') return 0;
+    if (journey && (b.icon==='journey' || b.icon==='nextPhoto')) return .5;
     if (walkaround && ['previousPhoto', 'nextPhoto'].includes(b.icon)) return 1;
     if (b.icon==='journey'||['up','back'].includes(b.icon) || (!hasBack && b.icon==='home')) return 1;
     if (['fly','hover','land','alignment','play'].includes(b.icon)) return 2;
@@ -86,7 +88,7 @@ export function headsetRows<T extends {icon:string; fixed?:boolean}>(buttons:T[]
     return 5;
   };
   // In passthrough the additional room shortcut can split the left/right pair.
-  const slots = walkaround && buttons.some(b => b.icon === 'room') ? 6 : 5;
+  const slots = (walkaround || journey) && buttons.some(b => b.icon === 'room') ? 6 : 5;
   const first = new Set([...buttons].sort((a,b)=>rank(a)-rank(b)).slice(0,slots));
   return {primary:buttons.filter(b=>first.has(b)), secondary:buttons.filter(b=>!first.has(b))};
 }

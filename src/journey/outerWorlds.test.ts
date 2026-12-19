@@ -1,8 +1,37 @@
 import { linkedJourney, routes } from './routes';
 import { describe, it, expect } from 'vitest';
-import { destination, journeyRequest, stops } from './outerWorlds';
+import { destination, journeyRequest, outerChapter, stops } from './outerWorlds';
 
 describe('Outer Worlds', () => {
+  it('restores all five web chapters in the headset including the ring visit', () => {
+    const links = [
+      '/planets/saturn?scene=kraken',
+      '/planets/saturn?rings=1&stop=ice',
+      '/planets/jupiter?scene=resonance',
+      '/planets/jupiter?scene=tide-lineup',
+      '/planets/jupiter?scene=europa',
+    ];
+    links.forEach((path,index)=>{
+      const url = path + '&journey=outer-worlds';
+      const q = new URL(url,'https://spaceexplorer.tech').searchParams;
+      expect(linkedJourney(q,q.get('scene'))).toEqual({id:'outer-worlds',index});
+      expect(outerChapter(url)).toBe(stops[index].scene);
+    });
+    expect(outerChapter('/?scene=kraken&journey=outer-worlds')).toBe('kraken');
+  });
+
+  it('does not replace saved views, other routes or ambiguous requests', () => {
+    for (const link of [
+      '/?scene=kraken&viewpoint=1',
+      '/?scene=kraken&scene=europa',
+      '/?scene=europa&journey=ocean-worlds',
+      '/planets/neptune?scene=kraken',
+      '/planets/saturn?stop=ice',
+      '/planets/saturn?rings=1&stop=ice&scene=kraken',
+      '/planets/saturn?scene=europa',
+    ]) expect(outerChapter(link+'&journey=outer-worlds')).toBeUndefined();
+  });
+
   it('never takes over ordinary navigation or pauses the simulation', () => {
     for (const q of [
       'pause',

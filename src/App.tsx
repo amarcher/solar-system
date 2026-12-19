@@ -799,7 +799,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   });
   const showingStudy=!!ringVisit?.study;
   const showingPan=!!ringVisit?.pan;
-  const showingRings=!!ringVisit && !ringVisit.diagram && !journeyLink;
+  const showingRings=!!ringVisit && !ringVisit.diagram && (!journeyLink || journeyLink.id==='outer-worlds');
   const showingContact=showingRings && ringVisit.target===0 && ringVisit.contactTime!==undefined;
   useEffect(()=>{
     if(linkedRings.current||linkedPan.current||linkedStudy.current)return;
@@ -1091,13 +1091,14 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(journey.active && journey.id==='ocean-worlds' && interior && journey.ready){
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
-    }else if(journey.active && journey.id==='life-of-rings' && ringVisit && url.pathname==='/planets/saturn'){
+    }else if(journey.active && (journey.id==='life-of-rings' || (journey.id==='outer-worlds' && journey.stop.scene==='ice')) && ringVisit && url.pathname==='/planets/saturn'){
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
     }else if(journey.active && journey.stop.scene===url.searchParams.get('scene')){
       url.searchParams.set('journey',journey.id);
+      if(journey.id==='outer-worlds')url.searchParams.delete('stop');
     }else{
-      if(['ocean-worlds','life-of-rings'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
+      if(['ocean-worlds','life-of-rings','outer-worlds'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
       url.searchParams.delete('journey');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);

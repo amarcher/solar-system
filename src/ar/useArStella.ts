@@ -50,6 +50,8 @@ export interface ArControls {
   cloudCommand:(action: CloudAction)=>string;
   skyJourney?:string;
   windowWorld?:WindowWorld;
+  guidedWindow?:boolean;
+  openOuter?:(scene:import('../journey/outerWorlds').OuterScene)=>boolean;
   previewWorld?:(world:WindowWorld)=>boolean;
   journey?:import('../journey/useJourney').Journey;
   ringVisit?:RingVisit;
@@ -153,7 +155,7 @@ function headsetLocation(view:ArControls) {
 
 function sceneDescription(id: string | null, view: ArControls | null) {
   const context = describeView(id, view) +
-    (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (view?.journey?.brief?' '+view.journey.brief:'');
+    (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (!view?.windowWorld && view?.journey?.brief?' '+view.journey.brief:'');
   if (!view?.spaceOn) return context;
   return (view.virtual
     ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. Use explore_scene for requested Titan and Galilean moon visits. For Jupiter clouds the app listens for “fly through Jupiter’s clouds”. Back to my room restores passthrough. '
@@ -164,7 +166,7 @@ function describeView(id: string | null, view: ArControls | null) {
   if(view?.skyJourney)return view.skyJourney;
   if(view?.section)return view.section.brief();
   if(view?.clouds)return view.clouds.brief();
-  if(view?.windowWorld)return windowBrief(view.windowWorld);
+  if(view?.windowWorld)return (view.guidedWindow ? '[Outer Worlds preview] Entering joins the journey at this window. Back cancels the preview. ' : '') + windowBrief(view.windowWorld);
   if (view?.ringVisit) return view.ringVisit.brief();
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
   if (view?.photo) {

@@ -14,6 +14,7 @@ import { XR, DefaultXRController, createXRStore, useXRSessionModeSupported } fro
 import { ACESFilmicToneMapping } from 'three';
 import { ArScene, type WebReturn } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
+import { outerChapter } from '../journey/outerWorlds';
 import { linkedBodyId, linkedStudy } from './arLink';
 import { finishLaunch, retryOnFirstFrame, subscribeLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
@@ -135,7 +136,8 @@ export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
   const vrSupported = useXRSessionModeSupported('immersive-vr');
   const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
-  const [sceneSearch] = useState(() => installedView(linkedPath) ?? location.search);
+  const [chapter] = useState(() => outerChapter(linkedPath));
+  const [sceneSearch] = useState(() => chapter ? '' : installedView(linkedPath) ?? location.search);
   const [eclipseLink] = useState(()=>new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined);
   const [titan] = useState(() => titanView(sceneSearch));
   const [lesson] = useState(() => jupiterLesson(sceneSearch));
@@ -232,20 +234,24 @@ export default function ArApp() {
     }
   }, [active]);
 
-  // A link to a planet, moon or the Sun that the headset handed to the app flies there once the scene is placed.
-  const linked = useRef(moonLink ? null : linkedBodyId(linkedPath));
+  // Handle each link once after placement. A chapter owns its destination,
+  // even when the path also names a planet.
+  const linked = useRef(moonLink ? null : chapter ?? linkedBodyId(linkedPath));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
       if (!linked.current || !controls.current) return;
       const study=linkedStudy(linkedPath);
-      if (!(study ? controls.current.openStudy(study,linkedPath?.split('?')[1]) : controls.current.flyTo(linked.current))) return;
+      const opened = chapter ? controls.current.openOuter?.(chapter)
+        : study ? controls.current.openStudy(study,linkedPath?.split('?')[1])
+        : controls.current.flyTo(linked.current);
+      if (!opened) return;
       note(`flying to the linked page: ${linked.current}`);
       linked.current = null;
       clearInterval(timer);
     }, 250);
     return () => clearInterval(timer);
-  }, [active]);
+  }, [active, chapter]);
 
   // Leaving the room is leaving the app: in the headset the page behind the session is never shown,
   // so staying on it would strand the viewer in an empty room with nothing to press.

@@ -153,7 +153,8 @@ try {
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
     const lesson = process.env.XR_LESSON;
-    await p.goto(process.env.IO_SECTION ? '/ar?launch=app&link='+encodeURIComponent('/?scene=io-flex&section=io')
+    await p.goto(process.env.OUTER_LINK ? '/ar?launch=app&link='+encodeURIComponent(process.env.OUTER_LINK)
+      : process.env.IO_SECTION ? '/ar?launch=app&link='+encodeURIComponent('/?scene=io-flex&section=io')
       : process.env.RAIN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/?scene=kraken&rain=1&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0')
       : process.env.RINGS_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn?rings=1')
       : process.env.OCEAN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
@@ -370,6 +371,41 @@ try {
       assert.equal(await p.evaluate(() => audioInputs.length), 0);
       await audio.verify(select, 'Allow mic · Retry');
       assert.deepEqual(guideErrors, []);
+      await browser.close();
+      process.exit(0);
+    }
+    if(process.env.OUTER_SILENT){
+      // Exercise the ordinary controller path without opening Stella.
+      const press = async label=>{
+        console.log('Select',label);
+        await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
+        await p.waitForTimeout(400);
+        await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+        await p.waitForFunction(name=>!!panels()[name],label);
+        await select(label);
+      };
+      await press('Outer Worlds journey');
+      await p.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
+      await p.waitForTimeout(750);
+      if(process.env.XR_CAPTURE)await p.screenshot({path:process.env.XR_CAPTURE+'-window.jpg'});
+      await press('Enter Kraken Mare');
+      for(const mesh of ['Titan surface','Saturn from Encke','resonance-plane-io','Tide portrait io','surface-tiles-europa']){
+        await p.waitForFunction(name=>!!scene.getObjectByName(name) && panels()['Journey notes'],mesh);
+        if(mesh==='surface-tiles-europa')break;
+        if(mesh==='Saturn from Encke'){
+          await press('Journey notes');
+          await p.waitForTimeout(550);
+          if(process.env.XR_CAPTURE)await p.screenshot({path:process.env.XR_CAPTURE+'-notes.jpg'});
+          await press('Close journey notes');
+        }
+        await press('Next stop');
+      }
+      await press('Journey notes');
+      await press('End journey');
+      await p.waitForFunction(()=>!panels()['Journey notes'] && !panels()['End journey']);
+      assert.ok(await p.evaluate(()=>!window.guide && !!scene.getObjectByName('surface-tiles-europa')));
+      assert.deepEqual(guideErrors,[]);
+      console.log('All five stops without starting a call');
       await browser.close();
       process.exit(0);
     }
@@ -1384,14 +1420,52 @@ try {
         await browser.close();
         process.exit(0);
       }
-      if(room){
-        await say('Start the Outer Worlds journey');
-        await context('Go to space');
-        await press('Go to space');
-        await context('Go to space active');
+      if (room && process.env.OUTER_LINK && !process.env.OUTER_LINK.includes('scene=kraken')) {
+        const link = new URL(process.env.OUTER_LINK,guide.href);
+        const target = link.searchParams.get('scene') || link.searchParams.get('stop');
+        const index = ['kraken','ice','resonance','tide-lineup','europa'].indexOf(target)+1;
+        const stop = n => context('[Outer Worlds '+n+' of 5]');
+        if(index===2 || index===5){
+          await context('[Outer Worlds preview]');
+          assert.equal(await p.evaluate(()=>!!panels()['Back to my room']),false);
+          await press(index===2?'Enter Saturn’s rings':'Enter Europa');
+          await stop(index);
+        }else{
+          await stop(index);
+          assert.equal(await p.evaluate(()=>!!panels()['Back to my room']),false);
+          await say(index===3?'Previous stop':'Next stop');
+          await context('[Outer Worlds preview]');
+          await press('Close window');
+          await stop(index);
+          await say(index===3?'Previous stop':'Next stop');
+          await context('[Outer Worlds preview]');
+          await press(index===3?'Enter Saturn’s rings':'Enter Europa');
+          await stop(index===3?2:5);
+        }
+        assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+        assert.deepEqual(guideErrors,[]);
+        console.log('Outer Worlds shared chapter and room entry passed',target);
+        await browser.close();
+        process.exit(0);
       }
-      if(room)await say('Start the Outer Worlds journey');
-      else await press('Outer Worlds journey');
+      if(room){
+        if(!process.env.OUTER_LINK){
+          await press('Outer Worlds journey');
+          await context('[Outer Worlds preview]');
+          await press('Close window');
+          await p.waitForFunction(()=>!scene.getObjectByName('Titan surface') && panels()['Outer Worlds journey']);
+          await say('Start the Outer Worlds journey');
+        }
+        await context('[Outer Worlds preview]');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
+        await p.evaluate(()=>window.firstShore=scene.getObjectByName('Titan surface'));
+        await say('Enter Kraken Mare');
+        await context('Only the visitor can enter');
+        assert.equal(await p.evaluate(()=>!!panels()['Back to my room']),false);
+        await press('Enter Kraken Mare');
+        await context('Go to space active');
+        assert.ok(await p.evaluate(()=>scene.getObjectByName('Titan surface')===firstShore));
+      }else await press('Outer Worlds journey');
       const arrived=async (index,mesh)=>{
         await context('[Outer Worlds '+index+' of 5]');
         if(mesh)await p.waitForFunction(m=>!!scene.getObjectByName(m),mesh);

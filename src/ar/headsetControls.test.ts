@@ -111,6 +111,13 @@ it('keeps the aimed mic available after a glance and still honors hide', () => {
   expect(bar.opacity).toBe(0);
 });
 
+it('keeps the next chapter beside notes, with Back, passthrough, mic and exit available', () => {
+  const buttons = ['back','rain','land','stretch','journey','nextPhoto','room','voice','exit']
+    .map(icon => ({icon, fixed:['room','exit'].includes(icon)}));
+  expect(headsetRows(buttons).primary.map(b=>b.icon))
+    .toEqual(['back','journey','nextPhoto','room','voice','exit']);
+});
+
 it('keeps both Dragonfly steps next to Back with room and microphone controls', () => {
   const buttons = ['sound','back','previousPhoto','nextPhoto','fly','waves','room','stop','exit']
     .map(icon => ({icon, fixed:['room','stop','exit'].includes(icon)}));

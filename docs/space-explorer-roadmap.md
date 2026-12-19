@@ -189,7 +189,7 @@ Check `node scripts/check-io-section.mjs` on the production preview and `IO_SECT
 
 ## Outer Worlds
 
-[Start at Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds) or open Explore scenes and select Outer Worlds. Copying the gallery link always shares the start. In the headset, select Go to space first. At the system overview, select the route icon. In either app say “start the Outer Worlds journey” to Stella. Each stop waits for a choice.
+[Start at Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds) or open Explore scenes and select Outer Worlds. Copying the gallery link always shares the start. In the headset, choose the route icon from the room overview or in space. In the room, select the star in the Titan preview to enter. Back closes the preview. In either app say “start the Outer Worlds journey” to Stella. Each stop waits for a choice.
 
 - The five stops connect the sea, free-orbiting ice, Jupiter’s orbital rhythm, tidal heating and the ice on Europa. Sources are linked in the web notes. The banner is an in-app capture of the illustrative ring scene.
 - Use the arrows or say “next stop” and “previous stop”. Select the dots on screen or Journey notes in space for the observation. Read aloud uses an installed English device voice when available outside a conversation. Text stays available without speech support.
@@ -387,3 +387,19 @@ Run `BASE_URL=http://localhost:4326 node scripts/check-orion.mjs` against a prev
 Only the foreground pair exchanges momentum. The larger piece recoils less because mass scales with the cube of radius at equal density. The centers move in straight lines in a local frame over a short interval, with a frictionless impulse along their common axis. The rebounding normal relative speed is 45% of the incoming normal relative speed. [Heißelmann and colleagues](https://arxiv.org/abs/0908.3424) measured that mean in 41 near-central collisions of small ice spheres, with substantial scatter. Extrapolating this to two large irregular pieces is illustrative. The shapes, speeds and placement are staged. Spin continues around the contact axis. The surrounding sheet uses shear alone. Replay leaves the surrounding drift and Sun in place.
 
 Run check-ring-ice.mjs against the build with SHOTS=1 to inspect approach, meeting and separation on phone and desktop. Run check-headset.mjs with XR_RING_ICE=1 and XR_GUIDE pointing to the scripted local guide to check pause at contact and replay. Exercise the room transition with ROOM_GUIDE=1 XR_SPACE=1 as well.
+
+### Outer Worlds from the room
+
+At the room overview, the route icon or “Start Outer Worlds” opens a window onto Kraken Mare. Stay in place. Select the star to enter the scene already running in the window. Back closes the preview without committing a new chapter. Browsing to another window before entering starts at that world’s chapter. A regular window opened outside a journey still works independently.
+
+The web address follows each chapter. The installed headset app accepts the same links when the system forwards the complete address. It waits for placement. Titan, Saturn’s ice and Europa open in a window. Jupiter’s two demonstrations appear on the room model. Entering an immersive chapter still needs a visitor gesture. A link shares a chapter, without the original visitor’s pose, playback or conversation.
+
+| Chapter | Link | In the room |
+| --- | --- | --- |
+| 1 | [Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds) | Window |
+| 2 | [Saturn’s rings](https://spaceexplorer.tech/planets/saturn?rings=1&journey=outer-worlds&stop=ice) | Window |
+| 3 | [Jupiter’s rhythm](https://spaceexplorer.tech/planets/jupiter?scene=resonance&journey=outer-worlds) | Tabletop |
+| 4 | [A tide in solid rock](https://spaceexplorer.tech/planets/jupiter?scene=tide-lineup&journey=outer-worlds) | Tabletop |
+| 5 | [A hidden ocean](https://spaceexplorer.tech/planets/jupiter?scene=europa&journey=outer-worlds) | Window |
+
+Run the screen and headset checks under Outer Worlds. Add `ROOM_GUIDE=1 XR_SPACE=1 OUTER_SILENT=1` to XR_JOURNEY for a controller-only traversal. Replace OUTER_SILENT with `OUTER_LINK='/planets/jupiter?scene=resonance&journey=outer-worlds'` or another path from the table to check installed entry. Verify that closing the next preview restores the current chapter and the same session is kept on entry.
