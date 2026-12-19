@@ -4,6 +4,8 @@ import {
   Color,
   Group,
   Vector3,
+  Vector2,
+  Raycaster,
   Quaternion,
   PerspectiveCamera,
   Scene,
@@ -14,12 +16,13 @@ import {
   Mesh,
 } from 'three';
 import { Line } from '@react-three/drei';
-import { usePlanetTexture, useRingTexture } from '../../utils/textures';
+import { earthNightMap } from '../../data/textureManifest';
+import { usePlanetTexture, useRingTexture, useTexturePath } from '../../utils/textures';
 import { ringFrame } from '../../data/ringBands';
 import { RealisticStarField } from '../../components/scene/RealisticStarField';
 import { MilkyWay } from '../../components/scene/CelestialLayers';
 import { Seasons } from './model';
-import { geometry } from './orbit';
+
 const up = new Vector3(0, 1, 0);
 const bodyVertex = `
  varying vec3 p,n,v;
@@ -34,19 +37,33 @@ const surface = `
  varying vec3 p,n,v;
  varying vec2 tex;
  uniform vec3 sunDir,tint;
- uniform sampler2D globe,bands;
+ uniform sampler2D globe,bands,lights;
+ uniform bool city,iceGiant;
  uniform float innerR,outerR,spin;
  uniform bool mapped;
  void main(){
    vec3 N=normalize(n);
-   vec3 base=mapped?texture2D(globe,vec2(fract(tex.x+spin),tex.y)).rgb:tint;
+   vec2 uvSpin=vec2(fract(tex.x+spin),tex.y);
+   // Differentiate before wrapping longitude so the texture seam stays narrow.
+   vec2 dx=dFdx(tex),dy=dFdy(tex);
+   vec3 base=mapped?textureGrad(globe,uvSpin,dx,dy).rgb:tint;
+   if(iceGiant){
+     // Illustrative zonal contrast and a soft haze around the sunward pole.
+     float cap=smoothstep(.54,.95,n.y*sunDir.y);
+     float bands=.018*sin(62.*n.y)+.012*sin(109.*n.y);
+     base=mix(base*vec3(.69,.96,1.1),vec3(.81,.92,.94),cap*.54)+bands;
+   }
    float light=dot(N,sunDir);
    float limb=pow(1.-max(0.,dot(N,normalize(v))),3.4);
-   float incidence=sqrt(max(0.,light));
+   float incidence=sqrt(max(0.,light)) * (.81+.19*light);
    float k=-p.y/(abs(sunDir.y)<.00001?.00001:sunDir.y);
    float band=(length(p+k*sunDir)-innerR)/max(.01,outerR-innerR);
    if(innerR>0.&&k>0.&&band>0.&&band<1.)incidence*=1.-.84*texture2D(bands,vec2(band,.5)).a;
-   vec3 rgb=base*(vec3(.044,.062,.09)+1.38*incidence)+tint*limb*(.08+.5*incidence);
+   vec3 rgb=base*(vec3(.027,.046,.078)+1.32*incidence)+tint*limb*(.075+.64*incidence);
+   if(city){
+     float intensity=textureGrad(lights,uvSpin,dx,dy).r;
+     rgb+=vec3(1.,.54,.19)*1.7*sqrt(intensity)*(1.-smoothstep(-.23,.01,light));
+   }
    gl_FragColor=vec4(rgb,1.);
    #include <colorspace_fragment>
  }`;
@@ -63,6 +80,7 @@ const ice = `
    float edge=max(.015,fwidth(dist)*.65);
    float shade=smoothstep(1.-edge,1.+edge,dist);
    vec3 rgb=ice.rgb*(.26+shade*(.4+sqrt(abs(sunDir.y))));
+   if(gain>2.)rgb=mix(rgb,vec3(.60,.81,.98),.26*shade);
    gl_FragColor=vec4(rgb,min(1.,ice.a*gain));
    #include <colorspace_fragment>
  }`;
@@ -70,6 +88,7 @@ function Globe({ model }: { model: Seasons }) {
   const map = usePlanetTexture(model.world),
     bands = useRingTexture(model.world);
   const frame = ringFrame(model.world);
+  const lights = useTexturePath(model.world === 'earth' ? earthNightMap.variants[0].path : '');
   const globe = useRef<Group>(null),
     surfaceRef = useRef<ShaderMaterial>(null),
     ringRef = useRef<ShaderMaterial>(null);
@@ -77,20 +96,24 @@ function Globe({ model }: { model: Seasons }) {
     () => ({
       globe: { value: map },
       mapped: { value: !!map },
+      city: { value: !!lights },
+      lights: { value: lights },
+      iceGiant: { value: model.world === 'uranus' },
       sunDir: { value: new Vector3() },
       bands: { value: bands ?? null },
       innerR: { value: frame ? frame.inner / frame.radius : 0 },
       outerR: { value: frame ? frame.outer / frame.radius : 0 },
-      gain: { value: model.world === 'uranus' ? 16 : 1.15 },
+      gain: { value: model.world === 'uranus' ? 32 : 1.2 },
       spin: { value: 0 },
       tint: { value: new Color(model.world === 'saturn' ? '#ffca87' : '#72cef9') },
     }),
-    [map, bands, frame, model.world],
+    [map, bands, frame, model.world, lights],
   );
   const inv = useMemo(() => new Quaternion(), []);
   useFrame(() => {
     if (!globe.current || !model.data) return;
-    const { pole, sunlight } = geometry(model.world, model.time);
+    const { pole } = model.frame;
+    const sunlight = model.frame.sunlight.clone();
     globe.current.quaternion.setFromUnitVectors(up, pole);
     sunlight.applyQuaternion(inv.copy(globe.current.quaternion).invert());
     if (surfaceRef.current) {
@@ -104,7 +127,7 @@ function Globe({ model }: { model: Seasons }) {
       <mesh name="Seasonal planet">
         <sphereGeometry args={[1, 96, 64]} />
         <shaderMaterial
-          key={map?.uuid ?? model.world}
+          key={model.world + (map?.uuid ?? '') + (lights?.uuid ?? '')}
           ref={surfaceRef}
           vertexShader={bodyVertex}
           fragmentShader={surface}
@@ -143,8 +166,29 @@ function Globe({ model }: { model: Seasons }) {
     </group>
   );
 }
-function Year({ model }: { model: Seasons }) {
+type Props = { model: Seasons; press?: (index: number) => void };
+function Target({ index, press, radius }: { index: number; press?: Props['press']; radius: number }) {
+  return (
+    <mesh
+      userData={{ season: index }}
+      name={'Season target ' + index}
+      onPointerDown={
+        press
+          ? (event) => {
+              event.stopPropagation();
+              press(index);
+            }
+          : undefined
+      }
+    >
+      <sphereGeometry args={[radius, 24, 16]} />
+      <meshBasicMaterial visible={false} />
+    </mesh>
+  );
+}
+function Year({ model, press }: Props) {
   const data = model.data!;
+  const sunMap = usePlanetTexture('sun', { maxWidth: 1024 });
   const { orbit, dates } = data;
   const pose = useRef<Group>(null),
     system = useRef<Group>(null),
@@ -161,12 +205,20 @@ function Year({ model }: { model: Seasons }) {
   useFrame(({ camera, gl }, dt) => {
     if (!pose.current || !system.current || !planet.current) return;
     model.advance(dt);
-    const p = geometry(model.world, model.time).position.divideScalar(orbit.radius);
-    follow.current = MathUtils.damp(follow.current, model.close ? 1 : 0, 5, dt);
+    const p = model.frame.position.clone().divideScalar(orbit.radius);
+    follow.current = model.reduced
+      ? Number(model.close)
+      : MathUtils.damp(follow.current, model.close ? 1 : 0, 5, dt);
     pose.current.rotation.set(model.pitch, model.target, 0, 'XYZ');
     system.current.quaternion.copy(angle);
     system.current.position.copy(p).applyQuaternion(angle).multiplyScalar(-follow.current);
-    pose.current.scale.setScalar(model.zoom * (1 + follow.current * 1.6));
+    // Keep the enlarged Sun outside the visitor's head even when the
+    // tilted orbit comes around to the near side in follow mode.
+    const scale = model.zoom * (1 + follow.current * 1.55);
+    pose.current.scale.setScalar(gl.xr.isPresenting ? Math.min(1.75, scale) : Math.min(3.35, scale));
+    planet.current.scale.setScalar(
+      (model.world === 'earth' ? 0.236 : 0.17) * (gl.xr.isPresenting ? scale / Math.min(1.75, scale) : 1),
+    );
     planet.current.position.copy(p);
     if (halo.current) {
       const h = halo.current;
@@ -174,20 +226,34 @@ function Year({ model }: { model: Seasons }) {
       h.quaternion.copy(facing);
       if (gl.xr.isPresenting) h.quaternion.multiply(camera.quaternion);
     }
-  });
+  }, -1);
   return (
     <group ref={pose} name="Seasons">
       <group ref={system}>
         <Line points={points} color="#99caff" transparent opacity={0.43} lineWidth={1.45} />
-        {dates.slice(0, 4).map(({ time, position }) => (
+        {dates.slice(0, 4).map(({ time, position }, index) => (
           <mesh key={time} position={position.clone().divideScalar(orbit.radius)}>
-            <sphereGeometry args={[0.014, 16, 12]} />
+            <Target index={index} radius={0.077} press={press} />
+            <sphereGeometry args={[0.016, 16, 12]} />
             <meshBasicMaterial toneMapped={false} color="#ffdfad" />
           </mesh>
         ))}
+        <Target index={5} radius={0.11} press={press} />
         <mesh name="Seasonal Sun">
           <sphereGeometry args={[0.105, 64, 32]} />
-          <meshBasicMaterial toneMapped={false} color="#ffefc9" />
+          <shaderMaterial
+            key={sunMap?.uuid ?? 'fallback'}
+            uniforms={{ photo: { value: sunMap }, mapped: { value: !!sunMap } }}
+            vertexShader={bodyVertex}
+            fragmentShader={`varying vec3 n,v;varying vec2 tex; uniform bool mapped;uniform sampler2D photo;
+             void main(){
+               float g=mapped?texture2D(photo,tex).g:.4;
+               float mu=max(0.,dot(normalize(n),normalize(v)));
+               vec3 color=mix(vec3(1.,.32,.035),vec3(1.,.93,.63),clamp(.62*sqrt(mu)+.76*g,0.,1.));
+               gl_FragColor=vec4(color,1.);
+               #include <colorspace_fragment>
+             }`}
+          />
         </mesh>
         <mesh ref={halo}>
           <planeGeometry args={[1.65, 1.65]} />
@@ -198,32 +264,44 @@ function Year({ model }: { model: Seasons }) {
             vertexShader="varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}"
             fragmentShader={`
      varying vec2 v;
-     void main(){float d=max(0.,length(v)-.0636);gl_FragColor=vec4(1.,.54,.13,.62*exp(-45.*d)+.24*exp(-11.*d));
+     void main(){float d=max(0.,length(v)-.0636);gl_FragColor=vec4(1.,.54,.13,(.70*exp(-45.*d)+.26*exp(-11.*d))*smoothstep(.049,.064,length(v)));
      #include <colorspace_fragment>
      }`}
           />
         </mesh>
         <group ref={planet} scale={model.world === 'earth' ? 0.244 : 0.172} name="Seasonal position">
+          <Target index={4} radius={1.04} press={press} />
           <Globe model={model} />
         </group>
       </group>
     </group>
   );
 }
-export function SeasonModel({ model }: { model: Seasons }) {
+export function SeasonModel({ model, press }: Props) {
   useEffect(() => {
     if (!model.data) void model.start();
   }, [model]);
-  return model.data ? <Year model={model} /> : null;
+  return model.data ? <Year model={model} press={press} /> : null;
+}
+function frameCamera(camera: PerspectiveCamera, aspect: number) {
+  camera.aspect = aspect;
+  camera.position.z = 4.55;
+  camera.zoom = Math.min(1.18, aspect * 0.93);
+  camera.updateProjectionMatrix();
 }
 export function SeasonLayer({ model }: { model: Seasons }) {
   const scene = useMemo(() => new Scene(), []);
   const camera = useMemo(() => new PerspectiveCamera(35, 1, 0.05, 2000), []);
+  useEffect(() => {
+    const ray = new Raycaster();
+    return model.bindPicker((x, y) => {
+      ray.setFromCamera(new Vector2(x, y), camera);
+      const hits = ray.intersectObjects(scene.children, true);
+      return hits.find((h) => h.object.userData.season !== undefined)?.object.userData.season;
+    });
+  }, [camera, model, scene]);
   useFrame(({ gl, size }) => {
-    camera.aspect = size.width / size.height;
-    camera.position.z = 4.55;
-    camera.zoom = Math.min(1.3, camera.aspect * 0.91);
-    camera.updateProjectionMatrix();
+    frameCamera(camera, size.width / size.height);
     gl.setRenderTarget(null);
     gl.clear();
     gl.render(scene, camera);
@@ -231,7 +309,7 @@ export function SeasonLayer({ model }: { model: Seasons }) {
   return createPortal(
     <>
       <color attach="background" args={['#01040c']} />
-      <MilkyWay opacity={0.38} />
+      <MilkyWay opacity={0.19} />
       <RealisticStarField sizeScale={0.9} />
       <SeasonModel model={model} />
     </>,

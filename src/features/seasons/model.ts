@@ -5,7 +5,7 @@ import { geometry, orbitPath, seasonBoundaries, type SeasonalWorld } from './orb
 export const worlds = ['uranus', 'saturn', 'earth'] as const;
 export const title = 'A year on Uranus';
 export const credit =
-  'A dated orbit and geographic poles. The worlds, ring widths, Sun and spin speeds are illustrative. The amber tip marks geographic north. Each comparison plays one local year in the same time.';
+  'A dated orbit and geographic poles. The worlds, haze, ring widths, Sun and spin speeds are illustrative. The amber tip marks geographic north. Each comparison plays one local year in the same time.';
 export const source = 'https://science.nasa.gov/helio-and-you-seasons-on-earth-mars-and-beyond/';
 const clean = (q: string) =>
   q
@@ -41,7 +41,29 @@ export class Seasons {
   pitch = 0.56;
   zoom = 1;
   fraction = 0;
+  readonly reduced: boolean;
+  pick?: (x: number, y: number) => number | undefined;
+  bindPicker(pick: NonNullable<Seasons['pick']>) {
+    this.pick = pick;
+    return () => {
+      this.pick = undefined;
+    };
+  }
+  select(index: number) {
+    if (index === 4) this.toggle();
+    else if (index === 5) {
+      this.close = false;
+      this.changed();
+    } else if (index >= 0 && index < 4) this.stop(index);
+  }
+  get next() {
+    return worlds[(worlds.indexOf(this.world) + 1) % worlds.length];
+  }
+  get nextName() {
+    return this.next[0].toUpperCase() + this.next.slice(1);
+  }
   constructor(reduced: boolean) {
+    this.reduced = reduced;
     this.paused = reduced;
   }
   private listeners = new Set<() => void>();
@@ -67,7 +89,7 @@ export class Seasons {
   async start() {
     try {
       await preload();
-      this.compare(this.world);
+      this.install(this.world);
     } catch {
       this.failed = true;
       this.changed();
@@ -85,9 +107,16 @@ export class Seasons {
     if (!times) return 0;
     return times.slice(1, 4).filter((t) => this.time >= t - 1).length;
   }
+  private last?: ReturnType<typeof geometry> & { world: SeasonalWorld };
+  get frame() {
+    const time = this.time;
+    if (this.last?.world !== this.world || this.last.time !== time)
+      this.last = { world: this.world, ...geometry(this.world, time) };
+    return this.last;
+  }
   get reading() {
     if (!this.data) return this.failed ? 'Orbit data unavailable' : 'Loading orbit';
-    const at = geometry(this.world, this.time);
+    const at = this.frame;
     const date = new Date(at.time).toISOString().slice(0, 10);
     const angle = Math.abs(at.latitude);
     return (
@@ -101,6 +130,9 @@ export class Seasons {
     );
   }
   compare(world: SeasonalWorld) {
+    if (this.data) this.install(world);
+  }
+  private install(world: SeasonalWorld) {
     const q = this.quarter;
     const initial = this.data?.times;
     const part = initial ? (this.time - initial[q]) / (initial[q + 1] - initial[q]) : 0;
@@ -112,6 +144,7 @@ export class Seasons {
     this.changed();
   }
   seek(value: number) {
+    if (!Number.isFinite(value)) return;
     this.fraction = MathUtils.clamp(value, 0, 1);
     this.paused = true;
     this.changed();
@@ -143,17 +176,31 @@ export class Seasons {
     this.close = !this.close;
     this.changed();
   }
-  brief() {
+  get season() {
+    return ['winter', 'spring', 'summer', 'autumn'][this.fraction === 1 ? 0 : this.quarter];
+  }
+  brief(live = false) {
     if (!this.data) return this.reading;
     return (
       '[Planetary seasons] ' +
-      this.reading +
+      (this.paused || live ? this.reading : this.name) +
+      '. Northern ' +
+      this.season +
       '. ' +
       this.data.orbit.tilt.toFixed(1) +
       '° spin tilt. ' +
       (this.paused ? 'Paused. ' : 'Playing one local year in 36 seconds. ') +
       credit +
-      ' The equator meets direct sunlight at each equinox. At a solstice the Sun reaches its greatest angular distance from the equator. Offer “northern summer”, “equinox”, “compare Earth”, “compare Saturn”, “closer”, “whole orbit” or “resume”.'
+      ' Compare matching points in each season. ' +
+      (this.world === 'earth'
+        ? 'The Earth comparison follows one Earth year. '
+        : 'One orbit here takes about ' +
+          Math.round((this.data.times[4] - this.data.times[0]) / 31557600000) +
+          ' Earth years. ') +
+      (this.world === 'uranus'
+        ? 'Uranus turns backwards. The spin axis points opposite the marked geographic north pole. During each polar summer the Sun stays up for decades at that pole. '
+        : '') +
+      ' At equinox the Sun is directly above the equator. At a solstice the Sun reaches its greatest angular distance from the equator. Offer “northern summer”, “equinox”, “compare Earth”, “compare Saturn”, “closer”, “whole orbit” or “resume”.'
     );
   }
   command(message: string, back: () => unknown) {
@@ -162,13 +209,18 @@ export class Seasons {
       back();
       return 'Returning to Uranus.';
     }
-    if (!this.data) return;
+    if (!this.data) return this.reading;
     const compare = q.match(/^(?:compare (?:with |to )?|switch to )(uranus|saturn|earth)$/);
     if (compare) this.compare(compare[1] as SeasonalWorld);
-    else if (/^(?:northern summer|north(?:ern)? (?:summer )?solstice|summer solstice)$/.test(q)) this.stop(2);
+    else if (
+      /^(?:northern summer|northern summer solstice|north(?:ern)? (?:summer )?solstice|summer solstice)$/.test(
+        q,
+      )
+    )
+      this.stop(2);
     else if (/^(?:southern summer|northern winter|winter solstice|southern solstice)$/.test(q)) this.stop(0);
-    else if (/^(?:(?:spring|march) )?equinox$/.test(q)) this.stop(1);
-    else if (/^(?:autumn|fall) equinox$/.test(q)) this.stop(3);
+    else if (/^(?:(?:spring|northern spring|first) )?equinox$/.test(q)) this.stop(1);
+    else if (/^(?:autumn|fall|second) equinox$/.test(q)) this.stop(3);
     else if (q === 'next season') this.step(1);
     else if (q === 'previous season') this.step(-1);
     else if (/^(?:pause|stop|freeze)$/.test(q)) this.paused = true;
@@ -177,6 +229,6 @@ export class Seasons {
     else if (/^(?:whole orbit|pull back|zoom out)$/.test(q)) this.close = false;
     else if (!/^(?:what (?:season|year) is it|where is the sun|what am i seeing)$/.test(q)) return;
     this.changed();
-    return this.brief();
+    return this.brief(true);
   }
 }

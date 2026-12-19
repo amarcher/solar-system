@@ -44,6 +44,15 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## A year on Uranus
+
+Open [the seasons view](https://spaceexplorer.tech/planets/uranus?seasons=1) from Uranus on web or Quest. Drag the model and tap a dot for a solstice or equinox. Tap the planet to follow it. Pull back with the lens control. The amber end of the axis marks geographic north. Ask Stella to “show me northern summer”, “compare Saturn”, “compare Earth” or “resume”. Comparisons preserve the fractional progress through a season. The demonstration plays independently of the Orrery clock.
+
+- Astronomy Engine supplies the heliocentric position and IAU pole in one J2000 frame. The angle between the pole and the direction to the Sun determines subsolar latitude. The retrograde spin axis points opposite geographic north on Uranus. Event times are numerical estimates. See [NASA’s explanation of seasons](https://science.nasa.gov/helio-and-you-seasons-on-earth-mars-and-beyond/).
+- Checked 1,035 geometric ICRF samples at 30-day intervals from 1985 to 2070 against [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/app.html) with target 799, center 500@10 and [NAIF pck00011](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc). The maximum solar latitude difference was under 0.004°. Five reference values are in the tests.
+- Each year plays in about 36 seconds. The size relationship of Sun, planet and orbit, the three animated turns per orbit, ring widths, polar haze and glow are artistic. Earth uses the 2016 Black Marble lights where available. The comparison shows illumination, with no seasonal weather prediction.
+- Run `FULL_YEAR=1 node scripts/check-seasons.mjs` with BASE_URL pointing to the preview. With the scripted agent run `SEASONS=1 node scripts/check-guide.mjs` and `SEASONS=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324`. Add `ROOM_GUIDE=1 XR_SPACE=1` for passthrough transitions. Hardware comfort and long sessions need wearer assessment.
+
 ## Earth observatory in Quest
 
 Open [tonight’s sky](https://spaceexplorer.tech/planets/earth?sky=tonight) on web or in the installed Quest app. In Quest, focus Earth and tap its surface to pick a site. The window button opens that site's sky. With no mark, Greenwich is the default. The link has no coordinates. The headset does not request geolocation. Stella gets a general site label and a list of angles and times. Those measurements may reveal the approximate observing location.

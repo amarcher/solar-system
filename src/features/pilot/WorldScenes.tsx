@@ -269,7 +269,7 @@ export function WorldScenes({
           {(choices.length>0 || seasons || descent || dawn || dive || plumes) && (
             <div className="world-scenes__gallery">
               {seasons && <button type="button" className="world-scenes__shot" data-scene-id="seasons" data-scene-title="A year on Uranus" onClick={()=>choose(seasons)}>
-                <img src="/scenes/uranus-flight.webp" alt=""/>
+                <img src="/scenes/uranus-year.jpg" alt=""/>
                 <span>A year on Uranus</span>
               </button>}
               {descent && <button type="button" className="world-scenes__shot" data-scene-id="descent" data-scene-title="Descent to Venus" onClick={()=>choose(descent)}>

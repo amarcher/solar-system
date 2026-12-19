@@ -591,6 +591,59 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.SEASONS){
+        try{
+          await say('Show me a year on Uranus');
+          await context('[Planetary seasons]');
+          const shot=async id=>{
+            await p.waitForTimeout(730);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/year-'+room+'-'+id+'.jpg',quality:96});
+          };
+          const sun=()=>p.evaluate(()=>scene.getObjectByName('Seasonal planet').material.uniforms.sunDir.value.y);
+          await p.waitForFunction(()=>!!scene.getObjectByName('Seasonal rings'));
+          await say('Show me northern summer');
+          await context('82.2° N');
+          await shot('north');
+          assert.ok(await sun()>.99);
+          if(room){
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          if(room)await press('Next season');
+          else {
+            await p.evaluate(()=>aimAt('Season target 3'));
+            for(const value of [1,0]){
+              await p.waitForTimeout(300);
+              await p.evaluate(v=>trigger(v),value);
+            }
+          }
+          await context('Sun over equator');
+          assert.ok(Math.abs(await sun())<.001);
+          await shot('crossing');
+          await press('Follow planet');
+          await shot('follow');
+          await press('Compare Saturn');
+          await context('Saturn ·');
+          await shot('saturn');
+          await say('Compare Earth');
+          await context('Earth ·');
+          await shot('earth');
+          await press('Whole orbit');
+          await say('Compare Uranus');
+          await context('Uranus ·');
+          await press('Resume');
+          const start=await sun();
+          await p.waitForTimeout(1100);
+          assert.ok(Math.abs(await sun()-start)>.04);
+          if(room)await press('Back to my room');
+          await press('Back to Uranus');
+          await p.waitForFunction(()=>!scene.getObjectByName('Seasons exhibit'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Planetary seasons passed',room);
+        }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.OBSERVATORY){
         try{
           await p.evaluate(()=>window.keepHeadsetScene=true);
