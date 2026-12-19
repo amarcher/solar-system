@@ -81,7 +81,6 @@
 .jupiter-photo__earth {
   position: absolute;
   top: 50%;
-
   border-radius: 50%;
   overflow: hidden;
   pointer-events: none;
@@ -101,4 +100,15 @@
   .jupiter-photo__earth {
     transition: transform .45s cubic-bezier(.3, 0, .2, 1);
   }
+}
+.jupiter-photo a.jupiter-photo__winds {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .jupiter-photo a { padding: 0 7px; font-size: 11px; }
+  .jupiter-photo header { gap: 2px; padding-inline: 6px; }
+  .jupiter-photo strong { font-size: 12px; }
 }

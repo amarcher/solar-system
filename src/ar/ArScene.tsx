@@ -1,3 +1,4 @@
+import { useWindGrid } from '../features/pilot/jovianWind';
 import { RoomWindow, type Placement } from './RoomWindow';
 import { adjacentWindow, defaultWindow, windowNames, type WindowWorld } from './worldWindows';
 import { ShoreWindow } from '../features/pilot/aperture';
@@ -740,6 +741,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const active=session && exhibit?.session===session ? exhibit : undefined;
   const display = active && 'photo' in active ? active : undefined;
   const photo = display?.photo;
+  const windGrid = useWindGrid(!!photo?.earth && photo.winds !== 'off');
   useEffect(() => {
     if (session && photo?.relief) {
       const href = melasLink(photo.relief);
@@ -2408,6 +2410,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const cassini = 'instrument' in photo.image;
     if (!cassini) add('previousPhoto', 'Previous photo', () => showPhoto(adjacentPhoto(photo, -1)));
     if (photo.earth) {
+      add('wind',photo.winds === 'off' ? 'Show winds' : 'Hide winds', () =>
+        changePhoto({...photo, winds:photo.winds === 'off' ? 'flow' : 'off'}),photo.winds !== 'off');
+      if (windGrid && !reducedMotion) add(photo.winds === 'flow' ? 'pause' : 'play',
+        photo.winds === 'flow' ? 'Pause winds' : 'Resume winds',
+        () => changePhoto({...photo, winds:photo.winds === 'flow' ? 'still' : 'flow'}));
       add('lineup', 'Hide Earth', () => showPhoto('red-spot'), true);
       add('lens', 'Full image', () => showPhoto('opal'));
     } else if (photo.image === opal && photo.status === 'ready') {
@@ -2714,6 +2721,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
       rock,openBennu,signal:signal?.model,openSignal,
       photo,
+      reducedWinds: reducedMotion,
+      windGrid,
       refreshFlyby:()=>{if(photo?.flyby)changePhoto({...photo});},
       visitMap,
       fromMap: !!surface?.fromMap && !byVehicle,
@@ -3013,7 +3022,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [journey.brief,component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [reducedMotion,windGrid,journey.brief,component,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -3052,7 +3061,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {photo?.flyby && <group position={photo.anchor} rotation-y={photo.yaw}>
           <RoomFlyby view={photo.flyby} press={seconds=>holdTap({id:'flyby',seconds})} ended={()=>changePhoto({...photo})}/>
         </group>}
-        {photo && !photo.flyby && <NewsPhoto key={photo.earth ? 'earth-storm' : photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
+        {photo && !photo.flyby && <NewsPhoto windGrid={windGrid} key={photo.earth ? 'earth-storm' : photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
           select={detail => {
             photo.rover?.press(detail);
             pan.current = photo.earth ? { start: detail, center: detail.clone().set(photo.earth.value, 0) } : photo.detail && { start: detail, center: photo.detail.clone().clampScalar(detailSpan(photo)/2,1-detailSpan(photo)/2) };

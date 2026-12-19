@@ -96,7 +96,7 @@ export function PlanetMesh({ melas, stormGuide, skyFrame, lighting, rotationRef,
   const spinSign=useRealRotation && planet.id!=='pluto' && planet.rotationPeriod<0 ? -1 : 1;
   const diffuseMap = usePlanetTexture(planet.id, { detail: teachingPhases, maxWidth: settings.bodyWidth });
   const jupiter = planet.id === 'jupiter' && showMoons && settings.bodyWidth >= 2048;
-  const base = useJupiterClouds(jupiter, meshRef, stormGuide, lighting);
+  const base = useJupiterClouds(jupiter, meshRef, paused, useRealRotation ? timeRef : undefined, stormGuide, lighting);
   const earth = useMemo(() => planet.id === 'earth' ? earthLight() : undefined, [planet.id]);
   const closeEarth = showMoons && !teachingPhases && !lighting && !background ? earth : undefined;
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;

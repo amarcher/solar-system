@@ -1,3 +1,4 @@
+import { WindTrails } from './WindTrails';
 import { MelasRelief } from './MelasRelief';
 import { melasPlate, reliefCaption } from './melasModel';
 import { loadMelas } from '../features/pilot/melas';
@@ -44,7 +45,8 @@ function creditTexture(text: string) {
   return finish(canvas);
 }
 
-export function NewsPhoto({ view, report, select, drag, finishRoute }: {
+export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }: {
+  windGrid?: Uint8Array | null;
   view: PhotoView;
   finishRoute: () => void;
   report: (image: PhotoView['image'], status: PhotoView['status'], playback?:PhotoView['playback'],grid?:DataView) => void;
@@ -82,7 +84,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
     : clipper
     ? view.divider?.value === 0 ? 'Longer wavelength' : view.divider?.value === 1 ? 'Two bands' : image.label
     : view.divider?.value === 0 ? 'Terra · 2026' : view.divider?.value === 1 ? 'Terra · 2000' : image.label;
-  const text = view.relief ? view.status === 'failed' ? 'Terrain unavailable' : reliefCaption(view.relief) : view.status === 'failed' ? 'Image unavailable' : view.coast && view.coast.mode !== 'coast' ? 'Kraken · Imagined relief' : caption;
+  const text = view.relief ? view.status === 'failed' ? 'Terrain unavailable' : reliefCaption(view.relief) : view.status === 'failed' ? 'Image unavailable' : view.coast && view.coast.mode !== 'coast' ? 'Kraken · Imagined relief' : comparison && view.winds !== 'off' ? windGrid === null ? 'Wind unavailable' : 'Wind model · 2019' : caption;
   const attribution = useMemo(() => creditTexture(image === huygens
     ? 'Huygens landed outside Dragonfly’s planned landing region. ' + image.credit
     : image.credit), [image]);
@@ -223,6 +225,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
           );
         }} />
     </mesh>}
+    {scale && later && windGrid && <WindTrails grid={windGrid} moving={view.winds === 'flow' && !reduced} width={width} height={height} />}
     {scale && later && <mesh ref={earth} name="Earth for scale" position-z={.001} raycast={() => {}}>
       <circleGeometry args={[scale.diameter / 2, 128]} />
       <meshBasicMaterial map={later} toneMapped={false} />
@@ -238,7 +241,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
       <planeGeometry args={[1.28, creditHeight]} />
       <meshBasicMaterial map={attribution} transparent depthWrite={false} toneMapped={false} />
     </mesh>}
-    {(!map || !view.rover) && <mesh position-y={view.relief?.grid ? .45 : map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
+    {(!map || !view.rover) && <mesh position-y={comparison ? height / 2 + .075 : view.relief?.grid ? .45 : map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
       <planeGeometry args={[.88, .88 / 6]} />
       <meshBasicMaterial map={credit} transparent depthWrite={false} toneMapped={false} />
     </mesh>}

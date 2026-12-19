@@ -1,3 +1,4 @@
+import { windRequest, windBrief } from '../features/pilot/jovianWind';
 import { windowCommand, windowNames, windowBrief, type WindowWorld } from './worldWindows';
 import {edgeHint,type RingVisit} from '../features/rings/edge';
 import { portraitHint } from '../features/pilot/portraitGuide';
@@ -44,6 +45,8 @@ export interface ArControls {
   journey?:import('../journey/useJourney').Journey;
   ringVisit?:RingVisit;
   photo?: PhotoView;
+  windGrid?: Uint8Array | null;
+  reducedWinds?: boolean;
   visitMap: () => boolean;
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
@@ -146,7 +149,8 @@ function describeView(id: string | null, view: ArControls | null) {
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
   if (view?.photo) {
     const site = view.virtual && titanPhotoSite(view.photo);
-    return photoBrief(view.photo) + (site === 'titan'
+    return photoBrief(view.photo) + (view.photo.earth && view.photo.status === 'ready'
+      ? windBrief(view.photo.winds, view.windGrid, view.reducedWinds) : '') + (site === 'titan'
       ? ' Offer “land there” to stand beside Dragonfly in illustrated dunes, away from the crater. Back returns to this map.'
       : site === 'kraken' ? ' Offer “fly over Kraken Mare” to enter a stationary hover above an imagined coast. Back returns to this image.' : '');
   }
@@ -578,6 +582,14 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return;
           }
           const inMap = view?.photo?.image === opal || !!view?.photo?.earth;
+          const winds = windRequest(message, !!view?.photo?.earth);
+          if (view && winds && (!view.photo || inMap)) {
+            const done = view.photo?.earth ? view.locatePhoto(message) : view.showPhoto('storm-winds');
+            if (done) {
+              turn.begin('atlas');
+              return;
+            }
+          }
           const jovian = focus === 'jupiter' || (focus && galilean(focus));
           const map = inMap || (!view?.photo && (jovian || /\bjupiter\b|\bgreat red spot\b/i.test(message)))
             ? jupiterPhotoRequest(message, inMap) : undefined;

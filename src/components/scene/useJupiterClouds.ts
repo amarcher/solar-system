@@ -1,8 +1,9 @@
+import { center, gridHeight, gridWidth, quantum, useWindGrid } from '../../features/pilot/jovianWind';
 import { opalShift, type StormGuide } from '../../features/pilot/stormGuide';
 import { redSpot } from '../../features/pilot/opal';
-import { useMemo, type RefObject } from 'react';
+import { useEffect, useMemo, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { type Mesh, type SphereGeometry, type MeshStandardMaterial, type Texture } from 'three';
+import { DataTexture, LinearFilter, RGFormat, type Mesh, type SphereGeometry, type MeshStandardMaterial, type Texture } from 'three';
 import { jupiterCloudMap } from '../../data/textureManifest';
 import { useTexturePath } from '../../utils/textures';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -68,6 +69,39 @@ const clouds = `
     float ribbon=1.-smoothstep(.012,.14+.13*footprint,abs(veil+.13*streak));
     belts*=1.+fine*(.28*veil+micro*(.14*streak+.12*(ribbon-.22)));
   }
+  // Keep the photographic belts and landmarks fixed. Two overlapping
+  // parcels of extra cloud texture drift with the local Hubble velocity.
+  // Each fades to zero before resetting, avoiding long-term stretching.
+  if (windStrength > 0. && footprint < 10.) {
+    vec2 offsetJ = (uvJ-vec2(${redSpot.x},${1-redSpot.y}))*vec2(360.,180.);
+    vec2 nodeJ = (offsetJ+vec2(${center.x},${center.y}))*4.;
+    vec2 gridJ = vec2(${gridWidth}.,${gridHeight}.);
+    vec2 edgeJ = min(nodeJ, gridJ-1.-nodeJ);
+    float coverageJ = smoothstep(0.,14.,min(edgeJ.x,edgeJ.y));
+    if (coverageJ > 0.) {
+      vec2 velocityJ = (textureLod(windGrid,(nodeJ+.5)/gridJ,0.).rg*255.-128.)*${quantum};
+      // Angular displacement of a six-hour parcel, centered on the
+      // observation. Local shear stretches the threads on either side.
+      vec2 shiftJ = velocityJ*21600.;
+      vec2 ageJ = fract(windPhase + vec2(0.,.5))-.5;
+      vec2 gainJ = 1.-abs(ageJ)*2.;
+      gainJ = normalize(gainJ);
+      vec2 pJ = offsetJ*1.7;
+      pJ += .6*vec2(beltNoise(pJ*.22,180.),beltNoise(pJ*.24+3.,180.));
+      vec2 aJ = pJ - ageJ.x*shiftJ*1.7;
+      vec2 bJ = pJ - ageJ.y*shiftJ*1.7+57.;
+      // Only the larger plumes resolve at the natural lens on Europa.
+      vec2 plumesJ = vec2(beltNoise(aJ*.28,90.),beltNoise(bJ*.28,90.));
+      vec2 grainJ = .70*plumesJ*(1.-smoothstep(3.,10.,footprint));
+      if (footprint < 3.) {
+        vec2 foldsJ = vec2(beltNoise(aJ,180.),beltNoise(bJ,180.));
+        vec2 threadsJ = vec2(beltNoise(aJ*2.5,360.),beltNoise(bJ*2.5,360.));
+        grainJ += (foldsJ + .52*threadsJ*(1.-smoothstep(.65,1.6,footprint)))
+          * (1.-smoothstep(.6,3.,footprint));
+      }
+      belts *= 1.+.36*dot(gainJ,grainJ)*windStrength*coverageJ;
+    }
+  }
   float pole = abs(vMapUv.y - .5) * 180.;
   float coverage = 1. - smoothstep(67., 78., pole);
   vec3 layer = mix(belts, vec3(dot(belts, vec3(.213,.715,.072))), .18);
@@ -90,17 +124,31 @@ const outline = `
 export function useJupiterClouds(
   active: boolean,
   body: RefObject<Mesh | null>,
+  paused: boolean,
+  timeRef?: RefObject<number>,
   guide?: StormGuide,
   light?: LocalLight,
 ) {
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   const texture = useTexturePath(active && !saveData ? jupiterCloudMap.variants[0].path : '');
   const reduced = useReducedMotion();
+  const field = useWindGrid(!!texture && !reduced);
+  const winds = useMemo(() => {
+    if (!field) return null;
+    const data = new DataTexture(field, gridWidth, gridHeight, RGFormat);
+    data.magFilter = data.minFilter = LinearFilter;
+    data.needsUpdate = true;
+    return data;
+  }, [field]);
+  useEffect(() => () => winds?.dispose(), [winds]);
   const layer = useMemo(
     () => ({
       opalClouds: { value: null as Texture | null },
       opalMix: { value: 0 },
       stormCue: { value: 0 },
+      windGrid: { value: null as DataTexture | null },
+      windPhase: { value: 0 },
+      windStrength: { value: 0 },
     }),
     [],
   );
@@ -111,6 +159,17 @@ export function useJupiterClouds(
         ? guide.frame(body.current as Mesh<SphereGeometry>, eye, !!texture && layer.opalMix.value === 1)
         : 0;
     if (layer.stormCue.value !== cue) Object.assign(layer.stormCue, { value: cue });
+    if (layer.windGrid.value !== winds) Object.assign(layer.windGrid, { value: winds });
+    if (winds && (!paused || timeRef)) {
+      // The Orrery follows its date clock. Explore compresses an hour
+      // into one second. A stopped scene must keep its exact pattern.
+      const phase = timeRef ? (timeRef.current % 21600000) / 21600000
+        : (layer.windPhase.value + Math.min(dt,.1)/6) % 1;
+      Object.assign(layer.windPhase, { value: phase });
+    }
+    if (layer.windStrength.value !== Number(!!winds)) {
+      Object.assign(layer.windStrength, { value: winds ? Math.min(1,layer.windStrength.value+dt*2) : 0 });
+    }
     if (layer.opalClouds.value === texture && layer.opalMix.value === Number(!!texture)) return;
     Object.assign(layer.opalClouds, { value: texture });
     const value = !texture ? 0 : reduced ? 1 : Math.min(1, layer.opalMix.value + dt / 0.55);
@@ -125,7 +184,7 @@ export function useJupiterClouds(
         base?.onBeforeCompile(shader);
         Object.assign(shader.uniforms, layer);
         shader.fragmentShader =
-          'uniform sampler2D opalClouds;\n uniform float opalMix, stormCue;\n' +
+          'uniform sampler2D opalClouds;\n uniform float opalMix, stormCue, windPhase, windStrength; uniform sampler2D windGrid;\n' +
           wisps +
           shader.fragmentShader.replace('#include <map_fragment>', clouds).replace(
             '#include <opaque_fragment>',

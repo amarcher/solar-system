@@ -1306,6 +1306,13 @@ try {
     await wait('Earth for scale');
     const slider = p.getByRole('slider', {name:/Slide Earth/});
     await slider.waitFor();
+    await say('Show the winds');
+    await wait('Wind trails moving');
+    await p.locator('.jupiter-photo__comparison canvas').waitFor();
+    await say('Pause winds');
+    await wait('Wind trails held');
+    await say('Hide winds');
+    await p.locator('.jupiter-photo__comparison canvas').waitFor({state:'detached'});
     await say('Slide Earth over the storm');
     await p.waitForFunction(()=>document.querySelector('.jupiter-photo [role=slider]')?.ariaValueNow==='0');
     await say('Move Earth back');

@@ -33,6 +33,7 @@ try {
           ?.children.find((o) => o.userData.destination?.id === 'jupiter');
         if (!m?.material.map) return;
         const u = gl.properties.get(m.material).uniforms;
+        window.wind = {phase:u?.windPhase?.value, ready:u?.windStrength?.value};
         window.opal = u?.opalMix?.value;
       };
     });
@@ -86,12 +87,17 @@ try {
   assert.equal(await p.evaluate(() => window.opal), 1);
   await p.keyboard.press('4');
   await sample(36, false, false, 1000 / 60);
+  const initial = await p.evaluate(() => window.wind);
+  assert.equal(initial.ready,1);
   const flight = await sample(90, true, true, 1000 / 60);
   console.log('Telescope playback', flight);
+  assert.notEqual(await p.evaluate(() => window.wind.phase),initial.phase);
   await p.keyboard.press('Space');
   await sample(20);
+  const pausedPhase = await p.evaluate(() => window.wind.phase);
   const held = await sample(10, true);
   console.log('Paused', held);
+  assert.equal(await p.evaluate(() => window.wind.phase),pausedPhase);
   assert.ok(
     flight.contrast > 1.2 && flight.delta > 0 && flight.jumps < 0.2,
     'Cloud texture is flat, frozen or flashing',
