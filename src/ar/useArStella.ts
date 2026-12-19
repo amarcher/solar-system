@@ -86,6 +86,7 @@ export interface ArControls {
   orbitTitan:()=>boolean;
   returnToSite:()=>boolean;
   inspectDragonfly:()=>boolean;
+  stepAround:(direction: -1 | 1) => boolean;
   byVehicle:boolean;
   component?: CraftPart;
   selectable:boolean;
@@ -178,7 +179,7 @@ function describeView(id: string | null, view: ArControls | null) {
     (view.orbits === 'all' ? '' : ' The 4:2:1 cycle continues here on ' + view.orbits +
       ' orbits. Stretching is visible only on the floating model. Hover stops travel. Pause holds the moons independently. ' +
       [view.alignment, view.paceStatus, view.geometry].filter(Boolean).join(' '));
-  if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. Head tracking and scale are unchanged. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component);
+  if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component);
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
     view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
       (view?.fromMap ? ' Say “back to the map” to restore the image and its zoom.' : '');
@@ -482,6 +483,14 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return;
           }
           const view = controls.current;
+          if (view?.byVehicle) {
+            const step = message.trim().match(/^(?:please )?(?:step|move) (left|right)(?: around (?:dragonfly|it))?[.!]?$/i);
+            if (step && view.stepAround(step[1].toLowerCase() === 'left' ? -1 : 1)) {
+              turn.begin('stay');
+              conversation.current?.sendContextualUpdate('Stepped one eighth of the way around Dragonfly. Still on the dunes. Keep the new viewpoint.');
+              return;
+            }
+          }
           if (view?.photo?.flyby) {
             const result = view.photo.flyby.command(message);
             if(result) {

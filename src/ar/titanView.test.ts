@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { advanceTitan, enterTitan, steerTitan, titanAnchor } from './titanSite';
+import { circleDragonfly, advanceTitan, enterTitan, steerTitan, titanAnchor } from './titanSite';
 import { titanReturn, titanView } from './titanView';
 import { titanFloor } from '../features/pilot/titan';
 
@@ -89,4 +89,20 @@ it('preserves Dragonfly hardware only in a close inspection', () => {
   };
   expect(read(true)).toMatchObject({grounded:true,inspection:{part:'skids'}});
   expect(read(false).inspection).toBeUndefined();
+});
+
+it('shares the chosen side and selected assembly after a walk around Dragonfly', () => {
+  const head = new Vector3(0.62, 1.45, -0.31);
+  const forward = new Vector3(1, 0, 0);
+  const view = titanView('?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1')!;
+  let { anchor } = enterTitan(view, head, forward);
+  for (let i = 0; i < 8; i++) {
+    anchor = circleDragonfly(anchor, head, 1);
+    const route = titanReturn('https://example.org', anchor, 42, true, 'rotors')!;
+    const next = titanView(new URL(route.href).search)!;
+    expect(next.inspection?.part).toBe('rotors');
+    const restored = enterTitan(next, head, forward).anchor;
+    expect(restored.x).toBeCloseTo(anchor.x, 4);
+    expect(restored.z).toBeCloseTo(anchor.z, 4);
+  }
 });

@@ -54,7 +54,7 @@ import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading
 import { lander, nearLander, duneHeight } from '../features/pilot/titan';
 import { useTitanSound } from '../features/pilot/titanSound';
 import { TitanGround } from '../features/pilot/TitanLandscape';
-import { enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
+import { circleDragonfly, enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
 import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
 import { transitRadius } from '../features/pilot/ioTransit';
@@ -1131,6 +1131,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(!step)return false;
     if (part) setMark({model:step.anchor,part});
     setLanding({...surface,...step,dune:undefined});
+    controls.show(2);
+    return true;
+  }
+  function stepAround(direction: -1 | 1) {
+    if (!surface?.previous || surface.anchor.motion !== 'ground' || signal || photo) return false;
+    const anchor = circleDragonfly(surface.anchor, trackedHead(), direction);
+    if (component) setMark({ model: anchor, part: component });
+    setLanding({ ...surface, anchor });
     controls.show(2);
     return true;
   }
@@ -2481,6 +2489,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const returning = byVehicle || !!surface.trail?.length;
     add(surface.dune || returning || surface.fromMap ? 'back' : 'up',
       surface.dune ? 'Cancel marker' : returning ? 'Back to my spot' : surface.fromMap ? 'Back to map' : 'Back to model', back);
+    if (byVehicle) {
+      add('previousPhoto', 'Step left around Dragonfly', () => stepAround(-1));
+      add('nextPhoto', 'Step right around Dragonfly', () => stepAround(1));
+    }
     if(selectable&&!byVehicle)add('lens','Inspect Dragonfly',()=>inspectDragonfly());
     const state=surface.anchor.motion;
     if(state==='flight'||state==='landing')add('hover','Hover',()=>titanAction('hover'));
@@ -2640,7 +2652,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
   if (session) add('exit', 'Leave', onLeave, false, true);
 
-  const {primary,secondary} = headsetRows(buttons);
+  const {primary,secondary} = headsetRows(buttons, byVehicle);
   if (secondary.length) {
     const slot = primary.findIndex(b => b.icon === 'voice' || b.icon === 'muted' || b.icon === 'stop' || b.icon === 'exit');
     primary.splice(slot < 0 ? primary.length : slot, 0, {
@@ -2771,7 +2783,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       eclipsePaused:visiting?.eclipse?.paused ?? eclipse?.paused,openEclipse:()=>openEclipse(),pauseEclipse,
       moonMarker:!!visiting?.marker,moonReturn:!!visiting?.trail?.length,confirmMoonStep,undoMoonStep,
       moonPin:markedSpot,ioOrigin:visiting?.ioOrigin,moonSite:portal?undefined:visiting?.anchor.id,moonMoving:visiting?.moving,visitMoon,steerMoon,
-      titanAction,inspectDragonfly,byVehicle,selectable,
+      titanAction,inspectDragonfly,stepAround,byVehicle,selectable,
       titanMotion:surface?.anchor.motion,
       savedSite:saved?.site,
       previousPassage: !!surface?.departure,

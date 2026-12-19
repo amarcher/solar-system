@@ -3230,6 +3230,13 @@ try {
     if(process.env.DRAGONFLY){
       await say('Land on Titan');
       await context('inspect Dragonfly');
+      const position = () => p.evaluate(() => {
+        const [left,right] = eye.cameras.map(c=>scene.position.clone().setFromMatrixPosition(c.matrixWorld));
+        const ipd = left.distanceTo(right);
+        const v = left.lerp(right,.5).sub(scene.getObjectByName('Dragonfly LV').position);
+        return { angle:Math.atan2(v.x,v.z), distance:Math.hypot(v.x,v.z), ipd };
+      });
+      const original = await position();
       await say('Show me the skids');
       await context('Beside the parked Dragonfly');
       await p.waitForFunction(()=>messages.some(s=>s.includes('Landing skids highlighted')));
@@ -3237,9 +3244,32 @@ try {
       await context('Stationary surface view');
       await say('Inspect Dragonfly');
       await context('Beside the parked Dragonfly');
+      await say('How big is Dragonfly?');
+      await context('3.85 metres');
+      await say('Show me the rotors');
+      await context('Rotor assemblies highlighted');
+      await p.waitForFunction(()=>scene.getObjectByName('Rotor paths')?.visible);
+      const start = await position();
+      for (let i=1;i<=8;i++) {
+        if(i===1) await select('Step right around Dragonfly');
+        else await say('Step right');
+        await p.waitForTimeout(350);
+        const here = await position();
+        assert.ok(Math.cos(here.angle-start.angle-i*Math.PI/4)>.9999, JSON.stringify({i,here,start}));
+        assert.ok(Math.abs(here.distance-3.35)<.002 && Math.abs(here.ipd-start.ipd)<.0001);
+        assert.ok(await p.evaluate(()=>scene.getObjectByName('Rotor paths').visible));
+        if (process.env.SHOTS) await p.screenshot({path:'/tmp/step-'+i+'.jpg',quality:96});
+      }
+      await say('Step left');
+      await p.waitForTimeout(350);
+      assert.ok(Math.cos((await position()).angle-start.angle+Math.PI/4)>.9999);
       await inspectParts();
+      await p.waitForFunction(()=>!scene.getObjectByName('Rotor paths').visible);
       await say('Back to my spot');
       await context('Stationary surface view');
+      await p.waitForTimeout(250);
+      const restored = await position();
+      assert.ok(Math.abs(original.distance-restored.distance)<.002 && Math.abs(original.angle-restored.angle)<.001);
       assert.deepEqual(guideErrors,[]);
       console.log('VR Stella approach and return passed');
       await browser.close();

@@ -1,3 +1,4 @@
+import { RotorPaths } from '../features/dragonfly/RotorPaths';
 import { partIds, type CraftPart } from '../features/dragonfly/parts';
 import { roomFinish } from '../features/dragonfly/finish';
 import { useFrame } from '@react-three/fiber';
@@ -75,6 +76,7 @@ export function RoomDragonfly({
         scale={0.195 * craft.zoom}
       >
         <mesh ref={mesh} name="Room rotorcraft" visible={false} position-y={-0.8}>
+          <RotorPaths focus={focus} />
           <meshStandardMaterial onBeforeCompile={shader => roomFinish(focus,shader)} vertexColors side={DoubleSide} metalness={0.24} roughness={0.49} />
         </mesh>
       </group>

@@ -176,6 +176,20 @@ export function stepToDragonfly(anchor: TitanAnchor, head: Vector3) {
   return { anchor: titanAnchor('titan', head, new Vector3(), destination), previous };
 }
 
+// One intentional snap around the parked model. Rotate the origin by the
+// same angle so the vehicle stays in front without steering the head.
+// Start from the previous station, not a lean toward the controls.
+export function circleDragonfly(anchor: TitanAnchor, head: Vector3, direction: -1 | 1) {
+  const angle = direction * Math.PI / 4;
+  const yaw = Math.atan2(anchor.x - lander.x, anchor.z - lander.z) + angle;
+  const x = lander.x + 3.35 * Math.sin(yaw);
+  const z = lander.z + 3.35 * Math.cos(yaw);
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), angle).multiply(anchor.turn);
+  return titanAnchor('titan', head, new Vector3(), {
+    x, z, height: titanFloor(x, z), turn, bearing: yaw, motion: 'ground',
+  });
+}
+
 // The target ray is in the headset reference space. Move both origin
 // and direction into the same metre-scale frame as the dune mesh.
 export function pointDune(anchor: TitanAnchor, position: Vector3, orientation: Quaternion) {

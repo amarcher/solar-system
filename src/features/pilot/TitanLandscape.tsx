@@ -1,3 +1,4 @@
+import { RotorPaths } from '../dragonfly/RotorPaths';
 import {windowFragment, type ShoreWindow} from './aperture';
 import { mistAmount } from './titanMist';
 import { craftContact } from '../dragonfly/contact';
@@ -1345,6 +1346,7 @@ function Dragonfly({
       quaternion={orientation}
       renderOrder={1}
     >
+      <RotorPaths focus={uniforms.craftFocus} />
       <shaderMaterial
         vertexColors
         uniforms={uniforms}
