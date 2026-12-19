@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import type { Mesh, ShaderMaterial, Texture } from 'three';
 import { ringFrames } from '../../data/ringBands';
 import { edge, outer, type RingVisit } from './edge';
+import { polarRadius } from './rain';
 import { approachFrame } from './approach';
 
 const { radius, inner, outer: rim } = ringFrames.saturn;
@@ -12,11 +13,12 @@ export function ApproachSheet({ view, map }: { view: RingVisit; map?: Texture })
   const uniforms = useMemo(
     () => ({
       radial: { value: map },
+      direction: { value: view.sun.direction },
       km: { value: 0 },
       travel: { value: 0 },
       alpha: { value: 0 },
     }),
-    [map],
+    [map, view],
   );
   useFrame(() => {
     if (!plane.current || !material.current) return;
@@ -45,6 +47,7 @@ export function ApproachSheet({ view, map }: { view: RingVisit; map?: Texture })
         fragmentShader={`
         varying vec2 p;
         uniform sampler2D radial;
+        uniform vec3 direction;
         uniform float km, travel, alpha;
         float grain(vec2 p){
           vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -73,7 +76,7 @@ export function ApproachSheet({ view, map }: { view: RingVisit; map?: Texture })
           vec4 shore=texture2D(radial,vec2(${(edge - inner - 72) / (rim - inner)},.5));
           band=mix(band,shore,local*(1.-smoothstep(24.,70.,abs(delta))));
           float depth=band.a*(1.-gap*local);
-          vec3 sun=normalize(vec3(-.929,.318,.188));
+          vec3 sun=normalize(direction/vec3(1.,${polarRadius},1.));
           vec3 v=vec3(r.x,0.,r.y);
           float shadow=length(v+sun*max(0.,-dot(v,sun)));
           float lit=smoothstep(.98,1.02,shadow/${radius}.);

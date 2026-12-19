@@ -2798,6 +2798,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('gravity','Show Pan’s wakes',()=>view.setPan(true));
       add('stretch',breakupLabel,()=>view.openStudy());
       add('rain','Show ring rain',()=>view.openRain());
+      add(view.sun.shadow?'light':'occultation',view.sun.label,()=>view.selectShadow(),view.sun.shadow);
       add('land','Descend to ring plane',()=>view.command('descend', back),view.target===0);
       if(view.target===10 && !reducedMotion)add('replay','Replay approach',()=>view.flyIn());
       else add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);

@@ -290,6 +290,14 @@ Look across the sea during a shower and ask “What are those curtains?” Wind 
 
 Compare `BASE_URL=http://localhost:4326 RAIN=1 node scripts/check-kraken.mjs` with the default run. The fixed-clock check measures moving and paused frames, isolates streaks, ripples, reflected light and drifting rain, and compares the restored frame. For stereo simulation run the XR_SPACE room test with XR_SOUND=1 and XR_RAIN=1. Controller, scripted speech, both eyes, pause, mute, travel and return were exercised. Check actual Quest GPU load and perceived stereo depth and rain balance with a wearer.
 
+### Saturn eclipses the Sun
+
+[Fly into the rings](https://spaceexplorer.tech/planets/saturn?rings=1). After arrival select the crescent or ask Stella “Enter Saturn’s shadow”. Watch the Sun slip behind the upper left limb. Descend for a view between the ice particles. Ask “Why did the ice go dark?” or “Restore sunlight”. This comparison also works in immersive Quest. Pause holds both the lighting and drift. A new lighting choice while paused or with reduced motion switches directly. Replaying the approach restores daylight.
+
+The comparison uses the Encke Gap radius and the same oblate Saturn as the ring rain model. The direction of sunlight turns in the local frame at constant elevation. The two orbital positions are illustrative, independent of the Orrery date. Solar size, atmospheric scattering, indirect light, timing and the width of the shadow transition are embellished. [Cassini’s view from the shadow](https://science.nasa.gov/image-article/apod-2012-december-22-saturn-at-night/) was farther away and below the rings.
+
+The ring checks below measure ice and planet pixels, time, reversal, headset commands and return. Run `RING_SHADOW=1 node scripts/check-guide.mjs` for browser speech with the scripted voice server. Verify brightness and comfort with a wearer.
+
 ### From Saturn to the Encke Gap
 
 [Visit the ring ice](https://spaceexplorer.tech/planets/saturn?rings=1) on screen. In the room open the Saturn window or ask Stella “Fly through Saturn’s rings”. The window holds the oblique view until you choose Enter. Pause to hold a band in view, skip to the ice or replay the approach. Descend to settle among the ice. Back returns to Saturn. Reduced motion opens on the local field. The existing guided cut from Titan and the ring experiments retain their own entrances.

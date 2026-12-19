@@ -1,3 +1,4 @@
+import { RingSun, shadowCredit } from './ringSun';
 import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
 import { panBrief, showPan } from './pan';
@@ -27,9 +28,18 @@ export const enterEdge = (message: string) =>
   );
 
 export class RingVisit {
+  readonly sun = new RingSun();
+  selectShadow(enabled = !this.sun.shadow) {
+    this.sun.shadow = enabled;
+    if (this.paused || this.reduced) this.sun.advance(0, true);
+    this.change?.();
+    return this.sun.status(this.paused);
+  }
   approach = 1;
   flyIn() {
     if (this.reduced || this.diagram) return;
+    this.sun.shadow = false;
+    this.sun.advance(0, true);
     this.angle = 0.12;
     this.pitch = -0.11;
     this.target = this.height = 10;
@@ -130,7 +140,7 @@ export class RingVisit {
       );
     if (!this.ready) return 'Loading the Encke Gap. Wait for confirmation.';
     return (
-      edgeBrief +
+      edgeBrief + ' ' + this.sun.status(this.paused) + ' Offer “' + this.sun.label + '”. ' + shadowCredit +
       (this.fallback ? ' The planet may be using fallback shading.' : '') +
       (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') +
       (this.paused ? ' Drift paused.' : ' Drift playing.') +
@@ -165,6 +175,10 @@ export class RingVisit {
     if (this.study) {
       this.study.advance(step);
       return;
+    }
+    if (!this.diagram && this.approach === 1 && this.sun.moving && (!this.paused || reduced)) {
+      this.sun.advance(step, reduced);
+      if (!this.sun.moving) queueMicrotask(() => this.change?.());
     }
     if (!this.paused) {
       if (this.rain) this.rain.seconds += step;
@@ -282,6 +296,15 @@ export class RingVisit {
       }
       if (enterEdge(q) || /^(what|where|how|are we)/.test(q)) return this.brief();
     }
+    const request=q.replace(/^(?:(?:can|could|would) (?:you|we) )?(?:please )?/,'');
+    const shadow=/^(?:enter|show(?: me)?|go into|take me (?:in|into)|fly (?:me )?into|move into) (?:the |saturn['’]s )?(?:shadow|eclipse)$/.test(request);
+    const sunlight=/^(?:restore (?:the )?sunlight|(?:go |take me )?back (?:in|into|to) (?:the )?sunlight|leave (?:the |saturn['’]s )?shadow)$/.test(request);
+    if (shadow || sunlight) {
+      if (this.approach < 1) return 'Wait for the ice or say “skip approach” before changing the light.';
+      return this.selectShadow(shadow) + ' ' + shadowCredit;
+    }
+    if(/^(?:why (?:did (?:the ice|it) (?:go|turn) dark|is (?:the ice|it) (?:so )?dark)|where (?:is|did) the sun(?: go)?|what causes (?:this|the) (?:shadow|eclipse))$/.test(q))
+      return this.sun.status(this.paused)+' As the ice orbits, Saturn can come between it and the Sun. That cuts off direct sunlight. '+shadowCredit;
     if (/^(?:go down|descend|take me closer|go closer|go down to the ice)$/.test(q)) {
       this.target = 0;
       this.change?.();
@@ -303,7 +326,7 @@ export class RingVisit {
         q,
       )
     )
-      return this.ready ? edgeBrief : 'The ring view is still loading.';
+      return this.ready ? edgeBrief+' '+this.sun.status(this.paused) : 'The ring view is still loading.';
   }
 }
 

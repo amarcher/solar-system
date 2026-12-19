@@ -1,3 +1,4 @@
+import { polarRadius } from './rain';
 import { ApproachSheet } from './ApproachSheet';
 import { approachFrame } from './approach';
 import {RingRainModel} from './RingRainModel';
@@ -6,7 +7,7 @@ import { PanWake } from './PanWake';
 import { useMemo, useRef, useEffect } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
-  BackSide,
+  AdditiveBlending, BackSide,
   Vector3,
   type Mesh,
   ShaderMaterial,
@@ -23,7 +24,10 @@ import { ringFrames } from '../../data/ringBands';
 import { usePlanetTexture, useRingTexture } from '../../utils/textures';
 import { angularRadius, particles, shear, type RingVisit } from './edge';
 
-const light = 'const vec3 sun = vec3(-.929,.318,.188);';
+const light = 'uniform vec3 sun; uniform float sunlight;';
+function lighting(view:RingVisit){
+  return {sun:{value:view.sun.direction},sunlight:{get value(){return view.sun.light;}}};
+}
 const vertex = `
   attribute vec4 field;
   varying vec3 pos, face, rounded;
@@ -75,15 +79,24 @@ const fragment = `
     n=normalize(n-.055*abs(det)/(abs(det)+.00000001)*bump/max(.00000001,abs(det)));
     float ref=dot(n,sun);
     float exposed=smoothstep(-3.2,3.2,face.y+salt*1.7);
-    float diffuse=max(0.,ref)*(.035+.965*exposed*exposed);
+    float diffuse=sunlight*max(0.,ref)*(.035+.965*exposed*exposed);
     float glaze=pow(max(0.,dot(n,normalize(sun+vec3(0,0,1)))),16.);
     vec3 color=mix(vec3(.23,.22,.21),vec3(.85,.96,1.12),smoothstep(.14,.79,frost));
     vec3 ambient=vec3(.052,.076,.119)*(.54+.46*n.y)+vec3(.085,.058,.036)*max(0.,-n.z);
+    // Faint fill from the lit ring beyond the shadow and Saturn's limb.
+    // The contrast is lifted for headset displays in the dark.
+    float bounce=pow(max(0.,dot(n,normalize(vec3(.36,.75,-.72)))),2.);
+    ambient=mix(vec3(.013,.023,.047)+vec3(.13,.19,.26)*bounce,ambient,sunlight);
     vec3 tint=color*(ambient+vec3(1.72,1.53,1.29)*diffuse+.58*glaze*diffuse)*(.38+salt*.77);
     float glint=pow(1.-max(0.,dot(n,normalize(-face))),3.)*max(0.,ref+.2);
-    tint+=vec3(.30,.46,.57)*glint*exposed;
+    tint+=vec3(.30,.46,.57)*glint*exposed*sunlight;
+    // A soft forward lobe lights the fractured edges before occultation.
+    float backlight=pow(max(0.,dot(sun,normalize(face))),8.);
+    float fringe=pow(1.-clamp(dot(n,normalize(-face)),0.,1.),2.4);
+    tint+=vec3(1.,.77,.46)*fringe*backlight*exposed*sunlight*(.18+.55*frost);
+    tint+=(1.-sunlight)*fringe*(.21+.65*frost)*(.2+.8*bounce)*vec3(.29,.35,.44);
     float horizon=smoothstep(20.,140.,length(face));
-    gl_FragColor=vec4(mix(tint,vec3(.26,.214,.17),.51*horizon),1.);
+    gl_FragColor=vec4(mix(tint,mix(vec3(.027,.043,.087),vec3(.26,.214,.17),sunlight),.51*horizon),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -112,7 +125,7 @@ function Ice({
     return g;
   }, [near, far, size, count, detail]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const uniforms = useMemo(() => ({ elapsed: { value: 0 }, resolveIce: { value: 1 } }), []);
+  const uniforms = useMemo(() => ({ ...lighting(view),elapsed: { value: 0 }, resolveIce: { value: 1 } }), [view]);
   const material = useRef<ShaderMaterial>(null);
   useFrame(() => {
     if (!material.current) return;
@@ -134,8 +147,8 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
   const globe = useRef<Mesh>(null);
   const near = useRef<Group>(null);
   const uniforms = useMemo(
-    () => ({ bands: { value: texture }, ringMap: { value: rings }, loaded: { value: !!texture } }),
-    [texture, rings],
+    () => ({ ...lighting(view),bands: { value: texture }, ringMap: { value: rings }, loaded: { value: !!texture } }),
+    [texture, rings, view],
   );
   useFrame((_, dt) => {
     // The globe itself can be behind a turned headset. Arrival must not
@@ -146,13 +159,14 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
     if (globe.current && near.current) {
       const frame = approachFrame(view.approach);
       globe.current.position.y = frame.globeY;
-      globe.current.scale.set(1, .902, 1).multiplyScalar(frame.globeScale);
+      globe.current.scale.set(1, polarRadius, 1).multiplyScalar(frame.globeScale);
       near.current.visible = frame.local > 0;
       near.current.position.y = -6 * (1 - frame.local) ** 2;
     }
   }, -1);
   const horizon = useMemo(
     () => ({
+      ...lighting(view),
       resolved: { get value() { return approachFrame(view.approach).local; } },
       altitude: {
         get value() {
@@ -183,7 +197,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
         ref={globe}
         name="Saturn from Encke"
         position={[0, 0, -280]}
-        scale-y={0.902}
+        scale-y={polarRadius}
       >
         <sphereGeometry args={[280 * Math.sin(angularRadius), 128, 80]} />
         <shaderMaterial
@@ -200,22 +214,54 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
         uniform bool loaded;
         ${light}
         void main(){
-          vec3 N=normalize(n);
+          vec3 N=normalize(n/vec3(1.,${polarRadius},1.));
           float day=dot(N,sun);
-          vec3 p=N*vec3(1.,.902,1.);
+          vec3 p=normalize(n)*vec3(1.,${polarRadius},1.);
           float radial=length(p.xz-sun.xz*p.y/sun.y);
           float lookup=(radial*${ringFrames.saturn.radius}.0-${ringFrames.saturn.inner}.0)/${ringFrames.saturn.outer - ringFrames.saturn.inner};
           float shade=texture2D(ringMap,vec2(lookup,.5),.3).a;
           float transmission=1.-.88*shade*step(0.,lookup)*step(lookup,1.)*step(p.y,0.);
-          float rim=pow(1.-max(0.,(N.z-.452)/.548),4.);
+          float rim=pow(1.-clamp((normalize(n).z-${Math.sin(angularRadius)})/${1-Math.sin(angularRadius)},0.,1.),4.);
           vec3 cloud=texture2D(bands,st).rgb;
           vec3 base=loaded?pow(cloud,vec3(1.23))*vec3(.94,.81,.68):vec3(.63,.475,.28);
           vec3 rgb=base*(.019+1.38*transmission*smoothstep(-.13,.9,day));
           rgb+=vec3(.49,.43,.33)*rim*smoothstep(-.1,.54,day);
+          float night=smoothstep(.39,.93,-sun.z);
+          float arc=pow(max(0.,dot(normalize(p-vec3(0.,0.,${1/Math.sin(angularRadius)})),sun)),22.);
+          // Ring shine is strongest toward low latitudes. Keep the
+          // reconstructed night bands indirect even in deep shadow.
+          float belt=exp(-3.7*abs(p.y))*(.58+.42*max(N.z,0.));
+          rgb+=night*(base*vec3(.083,.098,.15)*belt+vec3(1.,.65,.34)*rim*rim*(.09+1.65*arc));
           gl_FragColor=vec4(rgb,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`}
+        />
+      </mesh>
+      <mesh name="Sun beyond Encke" frustumCulled={false} renderOrder={-22}>
+        <sphereGeometry args={[440,48,24]}/>
+        <shaderMaterial uniforms={horizon} side={BackSide} transparent blending={AdditiveBlending} depthWrite={false}
+          vertexShader={`
+            varying vec3 ray;
+            void main(){
+              ray=position;
+              gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+              gl_Position.z=gl_Position.w;
+            }`}
+          fragmentShader={`
+            varying vec3 ray;
+            ${light}
+            uniform float resolved;
+            void main(){
+              vec3 d=normalize(ray);
+              float a=length(d-sun);
+              float h=length(normalize(d/vec3(1.,${polarRadius},1.)).xy)-${Math.sin(angularRadius)};
+              float limb=exp(-max(0.,h)*110.)*step(d.z,0.)*smoothstep(.39,.93,-sun.z);
+              float halo=.42*exp(-a*19.)+2.1*exp(-a*112.);
+              float disc=1.-smoothstep(.001,.0035,a);
+              float glow=(halo*sunlight+disc*2.)+limb*(.09+.69*exp(-a*5.));
+              gl_FragColor=vec4(vec3(1.,.81,.54)*glow,resolved);
+            }`}
         />
       </mesh>
       <ApproachSheet view={view} map={rings} />
@@ -234,7 +280,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
           void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
         `}
           fragmentShader={`
-          uniform float altitude, resolved;
+          uniform float altitude, resolved, sunlight;
           varying vec3 p;
           float grain(vec2 point) {
             vec3 v=fract(point.xyx*vec3(.1031,.103,.0973));
@@ -258,6 +304,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
             float sweep=rough(vec2(p.x*.029,p.y*1.6));
             vec3 c=mix(vec3(.086,.071,.059),vec3(.32,.31,.3),rim)
               *mix(.22+flecks*flecks*2.25+.3*sweep,.88,smoothstep(2.,max(5.,altitude),y));
+            c*=mix(vec3(.09,.16,.31),vec3(1.),sunlight);
             gl_FragColor=vec4(c,.98*density*resolved);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>

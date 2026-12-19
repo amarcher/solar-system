@@ -533,6 +533,14 @@ try {
         await say('resume');
         await context('Each piece of ice');
         await capture('arrival');
+        await say('Enter Saturn’s shadow');
+        await p.waitForFunction(()=>scene.getObjectByName('A ring ice').material.uniforms.sunlight.value===0);
+        await p.waitForTimeout(900);
+        await capture('shadow');
+        await say('Why did the ice go dark?');
+        await context('cuts off direct sunlight');
+        await press('Restore sunlight');
+        await p.waitForFunction(()=>scene.getObjectByName('A ring ice').material.uniforms.sun.value.z>.18);
         await say('Replay the approach');
         await context('Approaching the inner edge');
         await press('Skip approach');
