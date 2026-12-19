@@ -98,6 +98,8 @@ export interface ArControls {
   byVehicle:boolean;
   component?: CraftPart;
   rotorsOn?:boolean;
+  scouting?:'paused'|'flying';
+  holdScout?:(held:boolean)=>void;
   selectable:boolean;
   seaPaused?:boolean;
   titanMotion?:import('./titanSite').TitanMotion;
@@ -190,7 +192,8 @@ function describeView(id: string | null, view: ArControls | null) {
     (view.orbits === 'all' ? '' : ' The 4:2:1 cycle continues here on ' + view.orbits +
       ' orbits. Stretching is visible only on the floating model. Hover stops travel. Pause holds the moons independently. ' +
       [view.alignment, view.paceStatus, view.geometry].filter(Boolean).join(' '));
-  if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component) + (view.rotorsOn?' Rotor demo enabled. Offer “stop the rotors”.':' Offer “spin the rotors”.');
+  if(view?.scouting)return '[VR · Titan] Dragonfly scouting flight '+view.scouting+'. The visitor stays on the dunes. This imagined loop returns to the original skid marks. Offer “pause flight” or “resume flight”.';
+  if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “fly Dragonfly” to watch a scouting flight. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. ' + partBrief(view.component) + (view.rotorsOn?' Rotor demo enabled. Offer “stop the rotors”.':' Offer “spin the rotors”.');
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
     view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
       (view?.surface==='kraken'?rainBrief(view.raining):'') +
@@ -371,6 +374,10 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         }
         if (scene==='shore' && controls.current?.surface==='kraken') {
           return controls.current.land('kraken')?'Returning to the starting bank.':'The shore is unavailable.';
+        }
+        if(controls.current?.scouting && (scene==='pause'||scene==='play')){
+          controls.current.holdScout?.(scene==='pause');
+          return scene==='pause'?'Scouting flight paused.':'Scouting flight resuming.';
         }
         if(controls.current?.surface && (scene==='pause'||scene==='play')){
           if(controls.current.surface!=='kraken')return 'Say “start flying” to fly in the direction you are facing.';

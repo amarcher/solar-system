@@ -1,3 +1,5 @@
+import {sampleScout,scoutDuration,pad,parkedPose} from '../dragonfly/scout';
+import {FlightDiscs} from '../dragonfly/FlightDiscs';
 import type {RotorDrive} from '../dragonfly/useRotorDrive';
 import { RotorPaths } from '../dragonfly/RotorPaths';
 import {windowFragment, type ShoreWindow} from './aperture';
@@ -17,7 +19,6 @@ import {
   Scene,
   type Group,
   Vector3, Vector4, AlwaysDepth, LessEqualDepth,
-  Quaternion,
   RedFormat,
   Mesh,
   type BufferGeometry,
@@ -39,6 +40,9 @@ uniform bool mare;
 uniform bool photographic;
 uniform sampler2D landerShade;
 uniform float parked;
+// Vehicle centre XZ, skid clearance, lift power.
+uniform vec4 craftPose;
+uniform float scoutTime;
 const vec2 landing = vec2(${lander.x},${lander.z});
 uniform sampler2D coast;
 const vec2 coastSize=vec2(${width}.,${coastLength}.);
@@ -480,10 +484,23 @@ vec3 duneHaze(vec3 v){
 // Use the same soft shadow for sediment, gravel and boulders. The
 // contact term is local to the skids and fades above the receiving bed.
 float landingLight(vec2 p, float direct, float elevation){
- vec2 uv=.5+(p-landing)/12.;
- if(parked<=0. || max(abs(uv.x-.5),abs(uv.y-.5))>=.5)return 1.;
- float shade=texture2D(landerShade,uv).r;
- float contact=1.-smoothstep(-.04,.14,skidGap(p));
+ vec2 delta=p-craftPose.xy;
+ float h=craftPose.z;
+ vec2 uv=.5+delta/12.;
+ if(parked<=0.)return 1.;
+ bool inside=max(abs(uv.x-.5),abs(uv.y-.5))<.5;
+ if(!inside && h==0.)return 1.;
+ float shade=inside?texture2D(landerShade,uv).r:0.;
+ if(h>0.){
+   // The overhead sky occlusion stays under the vehicle. Sunlight casts
+   // a softer shadow downrange. Retain the original mask at touchdown.
+   vec2 shadowDelta=delta+sun.xz*(h/sun.y);
+   float penumbra=1.45+.54*h;
+   float air=.31*exp(-dot(delta,delta)/(1.5+h*h)) / (1.+.8*h)
+       +.26*direct*exp(-dot(shadowDelta,shadowDelta)/(penumbra*penumbra))/(1.+.62*h);
+   shade=mix(shade,air,smoothstep(0.,.85,h));
+ }
+ float contact=(1.-smoothstep(-.04,.14,skidGap(p)))*(1.-smoothstep(.0,.19,h));
  float transmission=max(.16,1.-shade*mix(.64,1.08,direct));
  transmission*=1.-.66*contact*(1.-smoothstep(.015,.14,elevation));
  return mix(1.,transmission,parked);
@@ -919,6 +936,17 @@ void main(){
  if(!mare){
    c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit);
    c*=landingLight(p,sunlit,0.);
+   // Low, outward-moving veils of loose grains. Keep the bed fixed.
+   if(craftPose.w>0. && craftPose.z<3.){
+     vec2 away=p-craftPose.xy;
+     float radius=length(away);
+     float lift=craftPose.w*(1.-smoothstep(.35,3.,craftPose.z));
+     float edge=smoothstep(.65,1.9,radius)*(1.-smoothstep(2.4,5.3,radius));
+     vec2 radial=away/max(.1,radius);
+     float streak=noise(radial*13.+radius*.53-scoutTime*1.43);
+     float wisp=noise(radial*38.+radius*.74-scoutTime*2.06);
+     c=mix(c,vec3(.78,.46,.24),lift*edge*(.19*streak+.09*wisp));
+   }
    c*=1.+driftTail*smoothstep(.46,1.44,s)*vec3(.34,.39,.37);
    float exposure=smoothstep(.09,.77,length(duneTravel(point)));
    c*=1.-(.42-.13*exposure)*sunlit*(1.-shadow);
@@ -1136,6 +1164,8 @@ function useTitanResources(native?: TrackedSite) {
       photographic: { value: photographic },
       landerShade: { value: null as DataTexture | null },
       parked: { value: 0 },
+      craftPose:{value:new Vector4(pad.x,pad.z,0,0)},
+      scoutTime:{value:0},
       craftFocus: { value: 0 },
       coast: { value: null as DataTexture | null },
       fracturedRock: { value: null as Texture | null },
@@ -1293,11 +1323,6 @@ void main(){
   gl_FragColor=atmosphere(identify(c,dot(n,v)),0.);
   gl_FragColor.a*=parked;
 }`;
-// Match the local tangent frame used to bake the diffuse contact shadow.
-const orientation = new Quaternion()
-  .setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(-0.025, 1, -0.14).normalize())
-  .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), lander.yaw));
-
 function Dragonfly({
   uniforms,
   native,
@@ -1363,18 +1388,30 @@ function Dragonfly({
   useFrame((_, dt) => {
     if (uniforms.mare.value || uniforms.alpha.value === 0) return;
     load.current();
-    if (vehicle.current?.visible) uniforms.parked.value = Math.min(1, uniforms.parked.value + dt * 2.5);
-  });
+    if (!vehicle.current?.visible)return;
+    uniforms.parked.value = Math.min(1, uniforms.parked.value + dt * 2.5);
+    const flight=drive?.flight;
+    if(flight && !drive.paused){
+      sampleScout(flight,flight.seconds+Math.min(dt,.08));
+      if(flight.seconds>=scoutDuration)drive.touchdown();
+    }
+    const position=flight?.position??pad;
+    vehicle.current.position.copy(position);
+    vehicle.current.quaternion.copy(flight?.rotation??parkedPose);
+    uniforms.craftPose.value.set(position.x,position.z,flight?.height??0,flight?.blur??0);
+    uniforms.scoutTime.value=flight?.seconds??0;
+  },-1);
   return (
     <mesh
       ref={vehicle}
       name="Dragonfly LV"
       raycast={selectable ? Mesh.prototype.raycast : ignoreRaycast}
       visible={false}
-      position={[lander.x, duneHeight(lander.x, lander.z) - 0.024, lander.z]}
-      quaternion={orientation}
+      position={pad}
+      quaternion={parkedPose}
       renderOrder={1}
     >
+      {drive?.flight && <FlightDiscs flight={drive.flight}/> }
       <RotorPaths drive={drive} eye={eye} focus={uniforms.craftFocus} />
       <shaderMaterial
         vertexColors
@@ -1534,6 +1571,7 @@ export function TitanLandscape({
   const eye = useMemo(() => new PerspectiveCamera(72, 1, 0.04, 2500), []);
   const ready = useRef(false);
   const inspection = useMemo(() => new InspectionCamera(), []);
+  const follow=useRef<number | null>(null);
   useEffect(() => {
     const state = view.current;
     const ray = new Raycaster();
@@ -1609,6 +1647,21 @@ export function TitanLandscape({
     }
     if (!visible || cruise?.moving) inspection.reset();
     else inspection.apply(eye, view.current.inspection, dt, !!view.current.instant);
+    const scout=drive?.flight;
+    if(!scout)follow.current=null;
+    if (scout && view.current.inspection) {
+      const target=Number(!scout.fixed);
+      const delta=1.25*Math.min(.08,dt);
+      follow.current=follow.current===null || view.current.instant ? target :
+        MathUtils.clamp(target,follow.current-delta,follow.current+delta);
+      const mix=MathUtils.smootherstep(follow.current,0,1);
+      // Keep the visitor's azimuth, pitch and lens. Follow without inheriting bank.
+      const pullback=mix*scout.follow*(eye.aspect<.8?.31:.63);
+      eye.position.sub(pad);
+      eye.position.y-=.8;
+      eye.position.multiplyScalar(1+pullback).addScaledVector(scout.position,mix).addScaledVector(pad,1-mix);
+      eye.position.y=Math.max(eye.position.y+.8,duneHeight(eye.position.x,eye.position.z)+.54);
+    }
     if (sound) {
       eye.updateMatrix();
       sound.update(eye.position.x, eye.position.y, eye.position.z, eye.matrix.elements[0],

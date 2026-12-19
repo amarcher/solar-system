@@ -1,3 +1,4 @@
+import {scoutFlight,scoutNote} from '../dragonfly/scout';
 import {useRotorDrive,rotorNote} from '../dragonfly/useRotorDrive';
 import { useCloudSound } from './cloudSound';
 import { useTitanSound } from './titanSound';
@@ -629,7 +630,19 @@ function Flight({ host, saved }: FlightProps) {
   const setRain=(enabled:boolean)=>setShower(weatherChange(shower,enabled,seaClock.value,paused||reducedMotion));
   const titanSound = useTitanSound(titan && !host.mapOpen && !photo && !chart, !!host.talking, paused);
   const inspectingCraft=titan && !!entry.aim.dragonfly && modelReady;
-  const drive=useRotorDrive(inspectingCraft,paused,()=>identifyPart('rotors'));
+  const drive=useRotorDrive(inspectingCraft,paused,()=>identifyPart('rotors'),()=>{
+    const view=entry.aim.dragonfly!;
+    if(reducedMotion){
+      // A stationary wide view with room above the pad for liftoff.
+      setEntry({...entry,aim:{...entry.aim,dragonfly:{...view,part:undefined,zoom:1.18,elevation:.09}}});
+    }else identifyPart(undefined);
+    return scoutFlight(view.yaw+Math.PI,reducedMotion);
+  },setPaused,(flight,fixed)=>{
+    const view=entry.aim.dragonfly!;
+    setEntry({...entry,aim:{...entry.aim,dragonfly:{
+      ...view,yaw:flight.bearing-Math.PI,elevation:fixed?.09:.34,zoom:fixed?1.18:1,framing:true,
+    }}});
+  });
   function openMelas() {
     if (chart) return;
     close();
@@ -2319,8 +2332,9 @@ function Flight({ host, saved }: FlightProps) {
                 clock.clearPullStop();
                 setGravity(nextPullPair(pullPair));
               })}
-              {lineup ? button('resonance','Orbital resonance',()=>explore('resonance')) : entry.aim.dragonfly ? lensButton : firstAction}
-              {inspectingCraft && (!paused || drive.running) && button(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running)}
+              {lineup ? button('resonance','Orbital resonance',()=>explore('resonance')) : inspectingCraft && !drive.flight && !paused ? button('fly','Fly Dragonfly',drive.depart) : entry.aim.dragonfly ? lensButton : firstAction}
+              {drive.flight && button(drive.flight.fixed?'fly':'dunes',drive.flight.fixed?'Follow Dragonfly':'Watch from the dunes',()=>drive.watch(!drive.flight!.fixed))}
+              {inspectingCraft && !drive.flight && (!paused || drive.running) && button(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running)}
               {lineup ? comparisonButton : !entry.aim.dragonfly && secondAction}
               {button(paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause', () =>
                 send(paused ? 'play' : 'pause'),
@@ -2592,7 +2606,7 @@ function Flight({ host, saved }: FlightProps) {
                 )}
                 {selected.id === 'titan' && !entry.aim.mare && (
                   <small className="pilot-note">
-                    {entry.aim.dragonfly && rotorNote+' '}
+                    {entry.aim.dragonfly && (drive.flight?scoutNote:rotorNote)+' '}
                     {entry.aim.dragonfly?.part && (
                       <>{hardware[entry.aim.dragonfly.part].fact}{' '}
                         <a href={hardware[entry.aim.dragonfly.part].source} target="_blank" rel="noreferrer">NASA</a>{' · '}</>

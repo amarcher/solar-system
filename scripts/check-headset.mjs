@@ -3566,6 +3566,45 @@ try {
       await say('Show me the rotors');
       await context('Rotor assemblies highlighted');
       await p.waitForFunction(()=>scene.getObjectByName('Rotor paths')?.visible);
+      if(process.env.SCOUT){
+        const read=()=>p.evaluate(()=>{
+          const body=scene.getObjectByName('Dragonfly LV');
+          return {
+            t:body.material.uniforms.scoutTime.value,
+            point:body.position.toArray(),
+            eyes:eye.cameras.map(c=>[...c.matrixWorld.elements]),
+            clip:eye.cameras.map(c=>body.position.clone().project(c).toArray()),
+          };
+        });
+        const before=await read();
+        await say('Fly Dragonfly');
+        await p.waitForFunction(()=>messages.some(s=>s.includes('Starting the scouting flight')));
+        const at=t=>p.waitForFunction(v=>scene.getObjectByName('Dragonfly LV').material.uniforms.scoutTime.value>=v,t);
+        const observe=async t=>{
+          await at(t);
+          const sample=await read();
+          assert.deepEqual(sample.eyes,before.eyes);
+          assert.ok(sample.clip.every(([x,y,z])=>Math.abs(x)<.8 && Math.abs(y)<.8 && z<1));
+          console.log(sample.t,sample.point,sample.clip[0]);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/dragonfly-vr-'+t+'.jpg',quality:95});
+        };
+        await observe(4);
+        await say('Pause flight');
+        await p.waitForTimeout(600);
+        const still=await read();
+        await p.waitForTimeout(600);
+        assert.deepEqual(await read(),still);
+        await say('Resume flight');
+        for(const t of [7,11,14,18,22,25,27])await observe(t);
+        await p.waitForFunction(()=>!scene.getObjectByName('Rotor exposure'));
+        assert.deepEqual((await read()).point,before.point);
+        await say('Back to my spot');
+        await context('Stationary surface view');
+        assert.deepEqual(guideErrors,[]);
+        console.log('Flight, stationary stereo eyes, landing and return passed');
+        await browser.close();
+        process.exit(0);
+      }
       await spinTest();
       const start = await position();
       for (let i=1;i<=8;i++) {

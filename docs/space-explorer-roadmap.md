@@ -10,7 +10,7 @@ The initial audit used main at `1dca800`. The web and installed Quest entries sh
 
 | Area | Available today | What is still missing |
 | --- | --- | --- |
-| Titan | Dunes, Dragonfly rotor demonstration, Cassini observations, illustrated shores, methane showers, flight, local measurements | Mission sequences, extended device performance and listening tests |
+| Titan | Dunes, Dragonfly walkaround and scouting flight, Cassini observations, illustrated shores, methane showers, flight, local measurements | Mission sequences, extended device performance and listening tests |
 | Saturn | Measured band radii, orbital framing, illumination, shadow explanations, local Encke Gap ice, descent and Pan’s gravity experiment | A continuous approach from planetary scale, gap formation and collisions |
 | Jupiter | Volumetric cloud flight on screen and in VR, measured storm winds, moon landscapes, alignment, transit, eclipse, tidal portraits, real-size comparison, mutual gravity, Outer Worlds stops | Quest frame pacing, tactile experiments |
 | Earth and sky | Observer, date and time, ephemerides, terrain pilots and sky navigation | Continuous ascent from a chosen location, geographic streaming and an exact return to the starting sky |
@@ -80,11 +80,19 @@ With a scripted dev server run `XR_GUIDE=http://127.0.0.1:4324 ROOM_GUIDE=1 XR_S
 
 On the Titan dunes in VR, inspect the vehicle and use either chevron or say “step right” or “step left”. Each step moves to a stationary view 45° around the parked model. Back restores the original ground position. A selected assembly and viewing side survive a handoff to a browser. Highlighting the rotors shows the eight blade paths in VR, on the room model and on screens.
 
-[NASA’s specifications](https://science.nasa.gov/mission/dragonfly/spacecraft-and-instruments/) give a rotor diameter of 1.35 m and vehicle dimensions of 3.85 × 3.85 × 1.75 m. Our [printable model](https://science.nasa.gov/3d-resources/dragonfly/) spans about 4.48 × 3.81 × 1.58 m including protrusions. Its proportions, finish and hub placements are approximate. Preserve the blade and skid geometry instead of stretching it to the bounding box. The paths show swept diameters with separate colors for the upper and lower rotors. The chassis stays still.
+[NASA’s specifications](https://science.nasa.gov/mission/dragonfly/spacecraft-and-instruments/) give a rotor diameter of 1.35 m and vehicle dimensions of 3.85 × 3.85 × 1.75 m. Our [printable model](https://science.nasa.gov/3d-resources/dragonfly/) spans about 4.48 × 3.81 × 1.58 m including protrusions. Its proportions, finish and hub placements are approximate. Preserve the blade and skid geometry instead of stretching it to the bounding box. The paths show swept diameters with separate colors for the upper and lower rotors. The chassis stays still during the rotor inspection.
 
 [Inspect the rotors](https://spaceexplorer.tech/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1). Tap empty sky for controls, then select the rotorcraft icon. On Quest inspect Dragonfly on the room model or beside the vehicle in VR. Ask Stella to “spin the rotors” or “stop the rotors”. Enable the speaker separately for illustrative sound. Leaving inspection ends the demonstration. Shared views retain the selected part and start still and silent.
 
-[NASA’s interview with Elizabeth Turtle](https://www.nasa.gov/podcasts/small-steps-giant-leaps/episode-168-dragonfly-mission-to-titan/) describes the four counter-rotating pairs with three blades per rotor. Speed, handedness, spin-up, mechanical noise and the sound of air passing the blades are illustrative. This is a slow demonstration on the printable model. The diffuse parked shadow stays baked. No takeoff or flight performance is simulated.
+[NASA’s interview with Elizabeth Turtle](https://www.nasa.gov/podcasts/small-steps-giant-leaps/episode-168-dragonfly-mission-to-titan/) describes the four counter-rotating pairs with three blades per rotor. Speed, handedness, spin-up, mechanical noise and the sound of air passing the blades are illustrative. This is a slow demonstration on the printable model. The slow demonstration uses the parked shadow.
+
+### Watching Dragonfly fly
+
+From inspection on Titan’s surface, select the flight arrow or say “Fly Dragonfly”. The 28-second demonstration lifts off, travels 18 metres from the pad and settles onto the original skid marks. The route, banking, dust, moving shadow, blade blur and audio are artistic interpretations. This is a choreographed path over generated dunes, without mission telemetry or aerodynamic prediction.
+
+On screen, drag to orbit, or switch between “Watch from the dunes” and “Follow Dragonfly”. Reduced motion starts in the stationary view. In VR stand beside the vehicle, look down for flight controls and turn to follow the vehicle. The visitor never rides along in VR. The tabletop model supports the rotor demonstration only. “Pause flight” and “Resume flight” hold and release the loop. Back ends inspection. The link reopens the parked vehicle.
+
+SCOUT=1 in scripts/check-titan-sound.mjs verifies framing, pause and landing. Add TOUCH=1 to switch cameras during playback or STILL=1 for a stationary camera. For headset simulation add SCOUT=1 to the DRAGONFLY inspection check below. Check real headset comfort, overhead clearance and sound direction with a wearer.
 
 Use ROTORS=1 in the Titan sound check, with TOUCH=1 for mobile. Add XR_SOUND=1 to the two inspection checks below to verify the four head-relative audio sources and voice mute. Check loudness, localization and control discovery with a wearer.
 
