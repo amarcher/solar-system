@@ -4823,10 +4823,11 @@ try {
         }
       };
       const choose = async label => {
-        await look(.25);
-        await look(0);
-        if(!await page.evaluate(k=>!!panels()[k],label)) await hit('More controls');
+        // Hold the downward gaze until selection. Looking up first starts
+        // a 1.6 second dismissal timer, only a few frames on SwiftShader.
+        await look(.28);
         await hit(label);
+        await look(0);
       };
       await choose('Go to space');
       assert.equal(await page.evaluate(()=>!!panels()['Talk to Stella']),false);
