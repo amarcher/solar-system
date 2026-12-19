@@ -67,9 +67,10 @@ interface PlanetOrbitProps {
   moonsInteractive?: boolean;
   /** When false the whole orbit group is hidden (but stays mounted so the orbit angle persists). */
   visible?: boolean;
+  hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pullPair, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pullPair, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const globe = useRef<Group>(null);
   const cameraSpace = useRef(new Vector3());
   const inFlight = useRef(false);
@@ -176,7 +177,7 @@ export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pu
 
       {/* Planet group (orbiting) */}
       <group ref={groupRef}>
-        <group ref={globe} visible={!visit?.pilot?.aim.dated}>
+        <group ref={globe} visible={!hideGlobe && !visit?.pilot?.aim.dated}>
         <PlanetMesh cloudSound={visit?.pilot?.place.planet === planet.id ? visit.pilot.cloudSound : undefined} cruising={visit?.pilot?.aim.cruise?.moving} melas={planet.id === 'mars' && visit?.pilot?.place.melas} stormGuide={planet.id==='jupiter' ? stormGuide ?? visit?.pilot?.stormGuide : undefined} skyFrame={planet.id==='jupiter'?skyFrame:undefined} lighting={lighting} rotationRef={rotationRef} timeScale={rotationRef ? .68 : 1} teachingPhases={!!visit && showMoons} planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
 
         </group>

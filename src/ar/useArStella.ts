@@ -47,6 +47,7 @@ import { moonVisitRequest, FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, 
 export interface ArControls {
   clouds?:CloudFlight;
   cloudCommand:(action: CloudAction)=>string;
+  skyJourney?:string;
   windowWorld?:WindowWorld;
   previewWorld?:(world:WindowWorld)=>boolean;
   journey?:import('../journey/useJourney').Journey;
@@ -157,6 +158,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
 }
 
 function describeView(id: string | null, view: ArControls | null) {
+  if(view?.skyJourney)return view.skyJourney;
   if(view?.section)return view.section.brief();
   if(view?.clouds)return view.clouds.brief();
   if(view?.windowWorld)return windowBrief(view.windowWorld);

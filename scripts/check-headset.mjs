@@ -113,7 +113,7 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
-    if(process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
+    if(process.env.OBSERVATORY || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
       if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
     });
     const room=!!process.env.ROOM_GUIDE;
@@ -876,7 +876,45 @@ try {
           await say('One hour earlier');
           await context('01:30 UTC');
           assert.deepEqual(await direction(),initialPosition);
-          if(room)await press('Fly to Jupiter');
+          if(process.env.SKY_ASCENT){
+            if(room)await press('Rise above Earth');
+            else await say('Rise above Earth');
+            await context('Holding above Earth');
+            await p.evaluate(()=>device.quaternion.set(-Math.SQRT1_2,0,0,Math.SQRT1_2));
+            await p.waitForTimeout(500);
+            const radius=()=>p.evaluate(()=>scene.getObjectByName('Sky launch horizon').material.uniforms.radius.value);
+            const held=await radius();
+            assert.ok(held>1.6&&held<1.9);
+            const center=async()=>{
+              const image=(await p.screenshot()).toString('base64');
+              return p.evaluate(async data=>{
+                const img=new Image();
+                img.src='data:image/png;base64,'+data;
+                await img.decode();
+                const ctx=document.createElement('canvas').getContext('2d');
+                return [0,1].map(i=>{
+                  ctx.drawImage(img,img.width*(.25+.5*i)-26,img.height*.5-26,52,52,0,0,52,52);
+                  return Array.from(ctx.getImageData(0,0,52,52).data);
+                });
+              },image);
+            };
+            const plain=await center();
+            await shot('held');
+            await say('Mark my launch site');
+            await context('gold circle');
+            await shot('marked-start');
+            const marked=await center();
+            const change=marked.map((pixels,i)=>pixels.reduce((n,v,k)=>n+Math.abs(v-plain[i][k]),0));
+            console.log('Earth radius ratio and marker pixels',held,change);
+            assert.ok(change.every(v=>v>8000),'launch site missing in an eye');
+            await say('Hide the marker');
+            await p.waitForTimeout(400);
+            assert.deepEqual(await center(),plain);
+            assert.equal(await radius(),held);
+            await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+            await say('Resume');
+            await p.waitForFunction(()=>!scene.getObjectByName('Sky launch horizon'));
+          }else if(room)await press('Fly to Jupiter');
           else {
             await lookUp();
             await p.waitForTimeout(400);
@@ -892,7 +930,7 @@ try {
           await shot('jupiter');
           const focus=await p.evaluate(()=>scene.getObjectByName('target-jupiter').getWorldPosition(scene.position.clone()).project(eye.cameras[0]).toArray());
           console.log('Jupiter arrival',focus);
-          assert.ok(Math.abs(focus[0])<.5&&Math.abs(focus[1])<.5);
+          assert.ok(Math.abs(focus[0])<.1&&Math.abs(focus[1])<.1&&focus[2]>0&&focus[2]<1);
           await say('Return to my sky');
           await context('[Earth observatory]');
           await p.waitForFunction(()=>!!scene.getObjectByName('Observer horizon'));
@@ -913,6 +951,25 @@ try {
           await press('Sky from this spot');
           await context('Marked Earth site');
           await shot('marked');
+          if(process.env.SKY_ASCENT){
+            if(room)await press('Go to space');
+            await p.waitForFunction(()=>!!scene.getObjectByName('Observer horizon'));
+            const site=await direction();
+            await press('Rise above Earth');
+            await context('Holding above Earth');
+            await press('Mark launch site');
+            await p.waitForFunction(()=>scene.getObjectByName('Sky launch horizon')?.material.uniforms.marker.value);
+            const axis=await p.evaluate(()=>scene.getObjectByName('Sky launch horizon').material.uniforms.up.value.toArray());
+            assert.ok(Math.abs(axis[2]-.782357)>1e-5,'marked location fell back to Greenwich');
+            await p.evaluate(()=>device.quaternion.set(-Math.SQRT1_2,0,0,Math.SQRT1_2));
+            await shot('above-site');
+            await say('Restore my launch moment');
+            await context('Marked Earth site');
+            await p.waitForFunction(()=>!!scene.getObjectByName('Observer horizon'));
+            assert.deepEqual(await direction(),site);
+            assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Sky launch horizon')),false);
+            if(room)await press('Back to my room');
+          }
           await press('Back to Earth');
           assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
           assert.deepEqual(guideErrors,[]);

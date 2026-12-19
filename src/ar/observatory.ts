@@ -162,7 +162,7 @@ export class Observatory {
         ? 'Ceiling sky above passthrough. '
         : this.room
           ? 'Circular room window. Choose Go to space to look all around.'
-          : 'Immersive. Turn your head freely.') +
+          : 'Immersive. Turn your head freely. Say “rise above Earth” to stop and look down on the way to the selected light.') +
       ' Up now: ' +
       this.up
         .map((b) => title(b.id) + ' ' + compassPoint(b.azimuth) + ' ' + Math.round(b.altitude) + '°')
