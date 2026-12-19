@@ -13,6 +13,7 @@ import { lunarFrame } from '../astronomy/telescope';
 import { moonlight } from '../astronomy/moonlight';
 import { Scope } from '../features/interior/Scope';
 import { usePlanetTexture } from '../utils/textures';
+import { skyRadius } from './skyAscent';
 import type { Observatory } from './observatory';
 
 type Props = {
@@ -122,7 +123,7 @@ function Dome({ model, choose, aim, leave }: Props) {
       {model.sky.map(({ id, altitude, direction }) => {
         const face = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), direction.clone().negate());
         const isMoon = id === 'moon';
-        const radius = isMoon ? 3.1 : id === 'sun' ? 2.7 : id === 'venus' || id === 'jupiter' ? 1.25 : 0.84;
+        const radius = skyRadius(id);
         return (
           <group
             key={id}

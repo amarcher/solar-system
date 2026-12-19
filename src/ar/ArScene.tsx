@@ -114,6 +114,8 @@ import { QUALITY_SETTINGS } from '../performance/qualityPolicy';
 import { PlanetOrbit } from '../components/scene/PlanetOrbit';
 import { SunMesh } from '../components/scene/Sun';
 import { celestialVertex } from '../components/scene/celestialShaders';
+import { LaunchHorizon } from './LaunchHorizon';
+import { climb, skyAscent, ascentCommand, ascentDescription, stopProgress, type SkyAscent } from './skyAscent';
 import { FlightSky } from '../components/scene/CelestialLayers';
 import {
   ARRIVAL_PLACEMENT, arrivalTurn, anchorInFront, arcAround, copyView, hazardsFor, type Hazard, createGrab, createView, dragView, flightView, focusScale, keepClear, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
@@ -797,8 +799,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const year=globe?.section instanceof Seasons?globe.section:undefined;
   const lookout=globe?.section instanceof Observatory?globe.section:undefined;
   const [earthPin,markEarth]=useState<{session:typeof session;normal:Vector3}>();
-  const [launchView,saveSky]=useState<{session:typeof session;model:Observatory;id:string}>();
+  const flightRef = useRef(createFlight());
+  const [launchView,saveSky]=useState<{session:typeof session;model:Observatory;id:string;route?:SkyAscent}>();
   const observed=launchView?.session===session&&launchView?.id===focusId?launchView.model:undefined;
+  const ascent=observed && virtual && !active ? launchView?.route : undefined;
+  useLayoutEffect(()=>{
+    if(launchView?.route && !ascent){
+      if(flightRef.current.targetId===launchView.id)flightRef.current.elapsed=FLIGHT_SECONDS;
+      saveSky({...launchView,route:undefined});
+    }
+  },[launchView,ascent]);
   useLayoutEffect(()=>{
     if(lookout&&lookout.room===virtual){lookout.room=!virtual;lookout.changed()}
   },[lookout,virtual]);
@@ -1028,7 +1038,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return () => void group.remove(camera);
   }, [camera]);
 
-  const flightRef = useRef(createFlight());
 
   const placeControl = (panel:Mesh, fixed=false) => {
     const opacity = fixed ? 1 : controls.opacity;
@@ -1089,7 +1098,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       flight.to.turn.copy(flight.from.turn);
       // Keep the planet inside the upward gaze that selected it. The visitor
       // retains head tracking throughout the transition.
-      if(lookout&&body.id!=='earth')flight.to.anchor.copy(trackedHead()).addScaledVector(heading(),FOCUS_PLACEMENT.distance);
+      if(ascent && body.id===focusId)flight.to.anchor.copy(trackedHead()).addScaledVector(ascent.direction,FOCUS_PLACEMENT.distance);
+      else if(lookout&&body.id!=='earth')flight.to.anchor.copy(trackedHead()).addScaledVector(heading(),FOCUS_PLACEMENT.distance);
       else anchorInFront(trackedHead(), heading(), session ? FOCUS_PLACEMENT : PREVIEW_FOCUS_PLACEMENT, flight.to.anchor);
       flight.toDarkness = SKY_DARKNESS;
     } else {
@@ -1170,12 +1180,22 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
     return 'Opening the Earth observatory at '+model.place+'. Wait for the sky.';
   };
-  const launchSky=(id:string)=>{
+  const launchSky=(id:string,stop=false)=>{
     const body=BODY_BY_ID.get(id);
     if(!lookout||!body||!lookout.up.some(b=>b.id===id))return 'That body is below the horizon. Stay in the sky.';
+    const route=virtual && !reducedMotion ? skyAscent(lookout,id,heading(),stop) : undefined;
     if(!flyTo(body))return 'Wait for placement.';
-    saveSky({session,model:lookout,id});
+    if(route)skyOffset.copy(flightRef.current.to.turn).invert().multiply(route.stars);
+    saveSky({session,model:lookout,id,route});
+    if(route)return ascentDescription(route,body.name);
     return 'Flying to '+body.name+'. Say “return to my sky” to follow the clock or “restore my launch moment” to rewind.';
+  };
+  const holdAscent=(held:boolean)=>{
+    if(!ascent || !launchView)return;
+    const route={...ascent,stop:false,held};
+    saveSky({...launchView,route});
+    controls.show();
+    return ascentDescription(route,skyTitle(launchView.id));
   };
   const openBlueDot=(query?:string)=>{
     if(!session||!flyTo(BODY_BY_ID.get('earth')!,true))return;
@@ -1686,7 +1706,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // If a moon is never drawn, the flight goes to where its planet is rather than never leaving.
     if (flight.awaitedId && (getMoonPosition(flight.awaitedId) || ++flight.awaitedFrames > 120)) takeOff(BODY_BY_ID.get(flight.awaitedId) ?? null);
 
-    flight.elapsed = reducedMotion ? FLIGHT_SECONDS : Math.min(flight.elapsed + delta, FLIGHT_SECONDS);
+    // XR and window frame clocks can have different baselines. A negative
+    // step must never extrapolate the logarithmic flight backwards.
+    const travelStep=Math.max(0,delta);
+    if (ascent && !reducedMotion && !flight.awaitedId) {
+      const limit=ascent.stop?FLIGHT_SECONDS*stopProgress:FLIGHT_SECONDS;
+      if(!ascent.held)flight.elapsed=Math.min(flight.elapsed+Math.min(.06,travelStep),limit);
+      if(ascent.stop && flight.elapsed===limit)holdAscent(true);
+    } else flight.elapsed = reducedMotion ? FLIGHT_SECONDS : Math.min(flight.elapsed + travelStep, FLIGHT_SECONDS);
     const progress = easeInOut(flight.elapsed / FLIGHT_SECONDS);
     // The destination keeps orbiting during and after the flight, and the view follows it. The start of
     // the flight is carried along with it, or the destination would drift sideways on its way in.
@@ -1733,13 +1760,18 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       flight.from.focus.copy(flight.leavingNow).add(flight.leavingOffset)
         .addScaledVector(drift.subVectors(flight.to.focus, flight.arrivingThen).sub(flight.leavingNow).add(flight.leavingThen), inStep);
     }
-    const view = flightView(flight.from, flight.to, progress, flight.arc, flight.head, flight.now);
+    const direct = ascent && flight.targetId===focusId && !flight.awaitedId;
+    const view = direct
+      ? climb(ascent,flight.to,flight.head,flight.elapsed/FLIGHT_SECONDS,flight.now)
+      : flightView(flight.from, flight.to, progress, flight.arc, flight.head, flight.now);
+    if(direct && flight.elapsed>=FLIGHT_SECONDS)
+      saveSky(prev=>prev?.route===ascent?{...prev,route:undefined}:prev);
     // The route was planned with everything where it was at take-off; this keeps it clear of what has moved since.
-    if (flight.elapsed < FLIGHT_SECONDS) {
+    if (!direct && flight.elapsed < FLIGHT_SECONDS) {
       // It lets go over the last of the flight, so the arrival is exactly where the viewer was promised.
       const needed = keepClear(scenePosition(view, flight.head, viewerNow), flight.inTheWay, neededNudge)
         .multiplyScalar(1 - smooth(Math.max((progress - 0.85) / 0.15, 0)));
-      flight.nudge.lerp(needed, 1 - Math.exp(-delta * 30));
+      flight.nudge.lerp(needed, 1 - Math.exp(-travelStep * 30));
       view.focus.add(flight.nudge);
     } else {
       flight.nudge.set(0, 0, 0);
@@ -1811,7 +1843,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // A grab or a flight always takes precedence over the short reveal.
     if (flight.dragging || flight.targetId!=='sun' || reducedMotion) live.arrival=2;
     else live.arrival=Math.min(2, live.arrival+Math.min(.08,delta));
-    live.radiusBoost = visiting ? 0 : ROOM_RADIUS_BOOST * (1 - flight.darkness / SKY_DARKNESS) * smooth(Math.min(1,live.arrival/.85));
+    live.radiusBoost = visiting || ascent ? 0 : ROOM_RADIUS_BOOST * (1 - flight.darkness / SKY_DARKNESS) * smooth(Math.min(1,live.arrival/.85));
     if (!focusId && flight.elapsed >= FLIGHT_SECONDS && moonsOf) setMoonsOf(null);
     // Full space only holds on the viewer's spot: step off it and the room comes back.
     const fade = reducedMotion ? 1 : delta / SPACE_FADE_SECONDS;
@@ -1870,7 +1902,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }, [cue]);
   const pointedId = chartOpen ? cue?.id ?? hoveredId : null;
   const family = focused ? focused.parentId ?? focused.id : null;
-  const tappable = eclipse || lineup || visiting || surface || active ? [] : family ? [...(pass && focused ? [focused] : BODIES), ...MOON_BODIES
+  const tappable = ascent || eclipse || lineup || visiting || surface || active ? [] : family ? [...(pass && focused ? [focused] : BODIES), ...MOON_BODIES
     .filter(moon => moon.parentId === family && (!rhythm || resonant(moon.id)) && (!pass || moon.id==='io' || moon.id==='europa'))
     .map(moon => pass && moon.id === 'io'
       ? {...moon, radius: transitRadius(moons.find(m=>m.id==='io')!.diameter)}
@@ -2792,6 +2824,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('lineup','Compare '+year.nextName,()=>year.compare(year.next));
       add('info',year.notes?'Hide season notes':'About planetary seasons',()=>{year.notes=!year.notes;year.changed()});
     }
+  } else if(ascent && observed){
+    add('back','Return to my sky',()=>openSky(observed));
+    motion(ascent.held,()=>holdAscent(!ascent.held));
+    if(ascent.held && launchView)add('pinpoint',ascent.marker?'Hide launch site':'Mark launch site',()=>
+      saveSky({...launchView,route:{...ascent,marker:!ascent.marker}}),ascent.marker);
   } else if(lookout){
     add('back','Back to Earth',back);
     if(lookout.ready){
@@ -2801,6 +2838,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('previousPhoto','One hour earlier',()=>lookout.step(-1));
       add('nextPhoto','One hour later',()=>lookout.step(1));
       if(lookout.up.length>1)add('pinpoint','Next sky object',()=>lookout.next());
+      if(virtual && !reducedMotion && lookout.target)add('climb','Rise above Earth',()=>launchSky(lookout.selected,true));
       if(lookout.target)add('fly','Fly to '+skyTitle(lookout.selected),()=>launchSky(lookout.selected));
       add('lineup',lookout.lines?'Hide constellations':'Show constellations',()=>{lookout.lines=!lookout.lines;lookout.changed()},lookout.lines);
       add('info',lookout.notes?'Hide sky notes':'About this sky',()=>{lookout.notes=!lookout.notes;lookout.changed()});
@@ -3115,16 +3153,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     buttons.length = 0;
     add('close', compact ? 'Close scenes' : 'Close passages', dismissPicker);
     buttons.push(...fixed);
-  } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
-  if (!browsing && !departure && !portal && !journey.active && !active && (!focusId || focusId==='jupiter') && !surface && !visiting && (virtual || !spaceOn))
+  } else if (!ascent && scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
+  if (!ascent && !browsing && !departure && !portal && !journey.active && !active && (!focusId || focusId==='jupiter') && !surface && !visiting && (virtual || !spaceOn))
     add('lap','The Dance of the Moons journey',()=>journey.act('dance'));
-  if(!browsing && !journey.active && !active && focusId==='saturn' && !surface && !visiting && (virtual||!spaceOn))
+  if(!ascent && !browsing && !journey.active && !active && focusId==='saturn' && !surface && !visiting && (virtual||!spaceOn))
     add('journey','The Life and Death of Rings journey',()=>journey.act('rings'));
   if(!browsing && !departure && !active && !surface && focusId==='enceladus' && !journey.active && (virtual||!spaceOn))
     add('journey','The Ocean Worlds journey',()=>journey.act('oceans'));
   if(!browsing && !departure && virtual && !active && !surface && (focusId==='europa'||focusId==='enceladus'))
     add('land','Dive under the ice',()=>openOcean(focusId));
-  if (!browsing && journey.available && !departure) {
+  if (!ascent && !browsing && journey.available && !departure) {
     if (readingJourney) {
       buttons.length=0;
       add('close','Close journey notes',()=>setChapter(undefined));
@@ -3197,6 +3235,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
     controlsRef.current = {
       clouds,cloudCommand,
+      skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
       journey,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world,
       openStudy:(id,query)=>{
@@ -3327,6 +3366,21 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(!active&&!browsing&&observed&&skyReturn(question))return openSky(observed,false,false,/launch moment/i.test(question));
         if(!active&&!surface&&!visiting&&!browsing&&!virtual&&ceilingRequest(question))return openSky(undefined,false,true);
         if(!active&&!surface&&!visiting&&!browsing&&nightRequest(question))return openSky(undefined,/greenwich/i.test(question));
+        const ascentAction=ascentCommand(question);
+        if(lookout && ascentAction==='rise'){
+          if(!virtual)return 'Choose Go to space before rising above Earth.';
+          if(reducedMotion)return 'The ascent is disabled for reduced motion. Select a visible destination to go there directly.';
+          return launchSky(lookout.selected,true);
+        }
+        if(ascent && focusId){
+          if(ascentAction==='pause'||ascentAction==='resume')return holdAscent(ascentAction==='pause');
+          if((ascentAction==='mark'||ascentAction==='hide') && launchView){
+            const route={...ascent,marker:ascentAction==='mark'};
+            saveSky({...launchView,route});
+            return ascentDescription(route,skyTitle(focusId));
+          }
+          if(ascentAction==='info')return ascentDescription(ascent,skyTitle(focusId));
+        }
         const skyFlight=lookout&&fromSky(question);
         if(skyFlight)return launchSky(skyFlight);
         if(!active&&!browsing&&!surface&&!visiting&&!portrait&&dotRequest(question))return openBlueDot();
@@ -3551,7 +3605,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [ascent,reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,tidalView,tides,tideSource,ioFlex,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -3562,6 +3616,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   return (
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
+        {ascent && <LaunchHorizon route={ascent}/>}
         {clouds && <JupiterFlight flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}
         <group ref={skyGroup} visible={false}>
@@ -3770,13 +3825,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {eclipse ? <EclipseGuide offset={eclipse.offset} axis={moonSun} radius={BODY_BY_ID.get('io')!.radius}/> : visiting ? <SurfaceSun eye={moonEye} axis={moonSun}/> : pass
           ? <directionalLight name="Transit sunlight" position={pass.sunlight} intensity={3.5} color="#fff8ee" />
           : <pointLight position={[0, 0, 0]} intensity={1.0} color="#fff8ee" decay={0} />}
-        {!pass && !eclipse && !visiting && <SunGlow />}
+        {!pass && !eclipse && !visiting && (!ascent || focusId==='sun') && <SunGlow />}
         {/* The bodies bring hit areas of their own from the flat-screen app, some larger than the
             tap targets below and so in front of them. Here the tap targets alone take input. */}
         <group pointerEvents="none">
         {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight}
           report={status=>setPass(prev=>prev?.id===pass.id?{...prev,status}:prev)} />}
-        <group visible={!pass && !eclipse && !visiting}><SunMesh showLabel={false} paused={reducedMotion} /></group>
+        <group visible={!pass && !eclipse && !visiting && (!ascent || focusId==='sun')}><SunMesh showLabel={false} paused={reducedMotion} /></group>
         <RingPointer.Provider value={ringPointer}>
         <EarthSiteContext.Provider value={chartOpen&&focusId==='earth'&&earthPin?.session===session ? {site:siteFromNormal(earthPin.normal),select:()=>{}}:undefined}>
         {planets.map((planet) => (
@@ -3790,7 +3845,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             pointedId={!focused || focused.id === planet.id ? pointedId : null}
             stormGuide={planet.id==='jupiter' && !active && !lineup ? stormGuide : undefined}
             roomPass={planet.id==='jupiter'?pass:undefined}
-            visible={(!pass && !eclipse && !visiting) || planet.id==='jupiter'}
+            visible={ascent ? planet.id===family : (!pass && !eclipse && !visiting) || planet.id==='jupiter'}
+            hideGlobe={!!ascent && focusId==='moon' && planet.id==='earth'}
             moons={drawsMoons(planet.id) ? (pass || eclipse ? transitMoons : getMoonsByPlanet(planet.id)) : undefined}
             showMoons={drawsMoons(planet.id)}
             showMoonLabels={false}

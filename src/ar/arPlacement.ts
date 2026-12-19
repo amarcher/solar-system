@@ -139,6 +139,10 @@ const UP = new Vector3(0, 1, 0);
  * viewer's head in room metres.
  */
 export function flightView(from: View, to: View, progress: number, arc: Vector3, head: Vector3, out: View): View {
+  // Do not subtract a distant departure point back out of the result.
+  // At the endpoint the moving destination is already the exact view.
+  if (progress >= 1) return copyView(to, out);
+  if (progress <= 0) return copyView(from, out);
   blendViews(from, to, progress, out);
   if (arc.lengthSq() === 0) return out;
   scenePosition(from, head, flightStart);

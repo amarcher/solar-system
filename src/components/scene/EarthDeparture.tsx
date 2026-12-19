@@ -19,8 +19,13 @@ const vertex = `
    gl_Position=vec4(position.xy,0.,1.);
  }
 `;
-const fragment = `
+export const departureFragment = `
+ #ifdef HEADSET_LAUNCH
+ varying vec3 horizonRay;
+ uniform bool marker;
+ #else
  varying vec2 slope;
+ #endif
  uniform vec3 up,forward,right,light;
  uniform float radius,pitch,progress;
  uniform sampler2D surfaceMap,cloudMap,lightMap;
@@ -35,8 +40,12 @@ const fragment = `
    return textureGrad(layer,uv,dx,dy).rgb;
  }
  void main(){
+   #ifdef HEADSET_LAUNCH
+   vec3 ray=normalize(right*horizonRay.x+up*horizonRay.y-forward*horizonRay.z);
+   #else
    float c=cos(pitch),s=sin(pitch);
    vec3 ray=normalize(right*slope.x+forward*(c-s*slope.y)+up*(s+c*slope.y));
+   #endif
    vec3 origin=up*radius;
    float closest=max(0.,-dot(origin,ray));
    vec3 tangent=origin+ray*closest;
@@ -57,6 +66,10 @@ const fragment = `
    float cloud=sqrt(sampleGlobe(cloudMap,weather).r)*ready.y;
    float cities=pow(sampleGlobe(lightMap,n).r,.70)*ready.z;
    vec3 ground=land*(vec3(.018,.041,.092)+day*(.42+1.22*sunlight));
+   #ifdef HEADSET_LAUNCH
+   // Fade in the finite-resolution light map above the first haze.
+   cities*=smoothstep(.003,.085,radius-1.);
+   #endif
    ground+=vec3(1.,.51,.16)*cities*2.5*(1.-day);
    vec3 ice=mix(vec3(.016,.028,.058),vec3(.66,.77,.94)*(.36+sunlight),day);
    ground=mix(ground,ice+vec3(.38,.098,.019)*dusk,cloud*.86);
@@ -79,7 +92,17 @@ const fragment = `
    float opacity=max(band,veil*(.58+.30*lit));
    vec3 air=sky*veil+glow/max(.01,opacity);
    // Retain the enhanced finder point through the first daylight frames.
+   #ifndef HEADSET_LAUNCH
    air+=vec3(.65,.54,.39)*lit*veil*exp(-length(slope)*130.);
+   #endif
+   #ifdef HEADSET_LAUNCH
+   if(marker){
+     float angle=length(ray+up);
+     float ring=1.-smoothstep(.002,.006,abs(angle-.033));
+     float pin=1.-smoothstep(.004,.009,angle);
+     ground=mix(ground,vec3(1.,.54,.09),max(ring,pin));
+   }
+   #endif
    gl_FragColor=vec4(mix(air,ground,disk),mix(opacity,1.,disk)*falloff);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -152,7 +175,7 @@ export function EarthDeparture({ id, progress }: { id: string; progress: RefObje
         depthWrite={false}
         uniforms={uniforms}
         vertexShader={vertex}
-        fragmentShader={fragment}
+        fragmentShader={departureFragment}
       />
     </mesh>
   );
