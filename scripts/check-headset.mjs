@@ -152,7 +152,8 @@ try {
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
     const lesson = process.env.XR_LESSON;
-    await p.goto(process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1' : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
+    await p.goto(process.env.OCEAN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
+      : process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1' : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
       : lesson === 'titan' ? '/ar?scene=kraken&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0'
       : lesson === 'site' ? '/ar?scene=io-heat&jiram=JRM207&lap=16&viewpoint=1,0,0,1,1,16,0,1,0'
       : lesson === 'lineup' ? '/ar?scene=tide-lineup&viewpoint=1,0,0,1,1,16,1,0,0,16'
@@ -589,6 +590,43 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.OCEANS){
+        try {
+          if(process.env.OCEAN_LINK){
+            await p.waitForFunction(()=>!!scene.getObjectByName('Enceladus south pole') && !!panels()['Journey notes']);
+          }else await say('Start The Ocean Worlds');
+          for(let i=1;i<=5;i++){
+            await context('[The Ocean Worlds '+i+' of 5]');
+            console.log('Ocean Worlds',i,room);
+            if(i!==4)await say('Show me this step');
+            if(i===1&&room){
+              await say('Next stop');
+              await context('Go to space');
+              assert.ok(!await p.evaluate(()=>!!scene.getObjectByName('Ocean exhibit')));
+              await press('Go to space');
+              await context('Go to space active');
+            }
+            if(i===2||i===5){
+              const name='Beneath the ice of '+(i===2?'Enceladus':'Europa');
+              await p.waitForFunction(({name,i})=>{
+                const dive=scene.getObjectByName(name);
+                return dive && (i===2?dive.position.y===31:dive.children[0].material.uniforms.lamp.value<.03)
+              },{name,i});
+              if(i===5)await say('Turn on the lamp');
+              await p.waitForTimeout(920);
+              if(process.env.SHOTS)await p.screenshot({path:'/tmp/sea-'+room+'-'+i+'.jpg'});
+            }
+            if(i<5)await say('Next stop');
+          }
+          await say('End journey');
+          if(room)await press('Back to my room');
+          else await press('Back to Europa');
+          await p.waitForFunction(()=>!scene.getObjectByName('Ocean exhibit'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+        }catch(e){console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.PLUMES){
         const shot=async id=>{
           await p.waitForTimeout(1550);

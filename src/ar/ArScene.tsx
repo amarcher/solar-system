@@ -1,3 +1,5 @@
+import {Dive,credit,diveRequest,type Sea} from '../features/ocean/dive';
+import {Ocean} from '../features/ocean/Ocean';
 import {Enceladus} from '../features/plumes/Enceladus';
 import {Plumes,plumeRequest,title as plumeTitle} from '../features/plumes/model';
 import {namedSection,enterSection,requestedLayer,JupiterSection,insideTitle,illustrated,sections,names,type Layer} from '../features/interior/jupiter';
@@ -750,7 +752,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     {world:'rings';room:RingRoom}
   );
   type ModelExhibit = {session:typeof session} & (
-    Preview | RingRoom | {section:JupiterSection|Plumes;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+    Preview | RingRoom | {section:JupiterSection|Plumes|Dive;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
   const [exhibit,setExhibit]=useState<Exhibit>();
@@ -773,6 +775,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       ? { ...prev, photo: { ...prev.photo, status, relief:prev.photo.relief && {...prev.photo.relief,grid}, playback:playback ?? prev.photo.playback } } : prev);
   }, []);
   const globe=active && 'section' in active?active:undefined;
+  const dive=globe?.section instanceof Dive?globe.section:undefined;
   const plumes=globe?.section instanceof Plumes?globe.section:undefined;
   const section=globe?.section instanceof JupiterSection?globe.section:undefined;
   useLayoutEffect(()=>plumes?.setImmersive(virtual),[plumes,virtual]);
@@ -1109,9 +1112,20 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!rhythm) setOrbits('eccentric');
     return true;
   };
+  const openOcean=(body:Sea)=>{
+    if(!virtual)return 'Choose Go to space first, then ask to dive again.';
+    if(!session||!flyTo(BODY_BY_ID.get(body)!,true))return;
+    holdTravel();takeTap();setHoveredId(null);
+    const direction=heading();
+    const yaw=Math.atan2(-direction.x,-direction.z);
+    const model=new Dive(body,reducedMotion);
+    setExhibit({session,section:model,anchor:trackedHead().clone(),right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
+    controls.show();
+    return 'Opening '+model.title+'. Wait for arrival.';
+  };
   const openPlumes=(message='')=>{
     if(!session || !flightRef.current.placed)return;
-    if(focusId!=='enceladus' && !flyTo(BODY_BY_ID.get('enceladus')!))return;
+    if((focusId!=='enceladus'||active) && !flyTo(BODY_BY_ID.get('enceladus')!))return;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
@@ -1380,7 +1394,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
 
   const returnToRoom = () => {
-    if (ice || clouds || (display?.previous && 'clouds' in display.previous)) setExhibit(undefined);
+    if (dive || ice || clouds || (display?.previous && 'clouds' in display.previous)) setExhibit(undefined);
     // A hidden flight must never resume when space is selected again.
     setLanding(undefined);
     setLunar(undefined);
@@ -1681,11 +1695,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const skyOpacity = (globe || rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = ice?.ice.tabletop && !virtual ? 0 : skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
-      spot.current.visible = !clouds && !ice && !surface && !visiting && flight.space > 0.002;
+      spot.current.visible = !dive && !clouds && !ice && !surface && !visiting && flight.space > 0.002;
       spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
       spotMaterial.current.opacity = flight.space * 0.6;
     }
@@ -1694,7 +1708,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // ignores the origin's scale for the view, so the range is in scene units.
     const unit = session ? 1 : view.scale;
     const near = visiting ? .16 : CLIP_RANGE_METERS[0] * unit;
-    const far = plumes && virtual ? 72000 : visiting ? 250 / live.scale : CLIP_RANGE_METERS[1] * unit;
+    const far = dive?140:plumes && virtual ? 72000 : visiting ? 250 / live.scale : CLIP_RANGE_METERS[1] * unit;
     if ('near' in viewer && (viewer.near !== near || viewer.far !== far)) {
       viewer.near = near;
       viewer.far = far;
@@ -1822,6 +1836,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
   },[ringId]);
   const tap = ({id,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+    if(dive)return;
     if(plumes){
       if(id==='enceladus-ice')plumes.tap();
       return;
@@ -2041,6 +2056,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     if(globe){
       const model=globe.section;
+      if(model instanceof Dive)return; // Keep the ocean fixed in tracking space.
       const state=radioGrip.current;
       const x=first.now.dot(globe.right),y=first.now.y;
       const span=second?second.now.distanceTo(first.now):0;
@@ -2488,7 +2504,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
       return controlsRef.current?.sceneReading?.(prompt);
     },
-    here: ice ? ringScene(ice.ice) : active ? undefined :
+    here:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
       surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance'
         : tidalView && focusId==='io' ? (ioFlex?'io-flex':'io-heat')
         : tidalView && focusId==='europa' ? 'europa-flex' : undefined),
@@ -2498,7 +2514,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPicker(undefined);
       controls.show();
       if(tideSource)setTides(false);
-      if(isRingStop(target)){
+      if(target==='plumes')openPlumes();
+      else if(target==='enceladus-ocean'||target==='europa-ocean')openOcean(target==='enceladus-ocean'?'enceladus':'europa');
+      else if(isRingStop(target)){
         if(ice && ice.ice.tabletop===!virtual){
           visitRing(ice.ice,target);
         }else if(flyTo(BODY_BY_ID.get('saturn')!))openIce(false,false,target);
@@ -2517,10 +2535,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const listen=useReading(readingJourney && stella!=='on' && stella!=='connecting' ? journey.narrative : undefined);
   const selected=section?.layer;
   const showSectionNotes=section?.notes;
+  const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
-  const card=useMemo(()=>plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
-    (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to visit the ice.':'')):undefined,
-    [plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace]);
+  const card=useMemo(()=>diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
+    (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':'')):undefined,
+    [diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace]);
   const buttons: BarAction[] = [];
   const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
     buttons.push({ icon, label, press, selected, fixed });
@@ -2564,7 +2583,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
     }
     if(!study)motion(view.paused,()=>view.command(view.paused?'play':'pause',back));
+  } else if(dive){
+    add('back','Back to '+dive.name,back);
+    add(dive.deep?'up':'land',dive.deep?'Ascend to the ice':'Descend to the seafloor',()=>dive.depth(!dive.deep));
+    add('light',dive.light?'Turn off the lamp':'Turn on the lamp',()=>dive.command(dive.light?'Turn off the lamp':'Turn on the lamp',back));
+    add('info',dive.notes?'Hide ocean notes':'About the ocean',()=>{dive.notes=!dive.notes;dive.changed()});
+    motion(dive.paused,()=>dive.command(dive.paused?'resume':'pause',back));
   } else if(plumes){
+    if(virtual)add('land','Dive under the ice',()=>openOcean('enceladus'));
     add('back','Back to Enceladus',back);
     add(plumes.view==='limb'?'lens':'up',plumes.view==='limb'?'See tiger stripes':'Whole Enceladus',()=>plumes.tap());
     if(virtual)add('fly',plumes.view==='pass'?'Replay flyover':'Fly through the plumes',()=>plumes.go('pass'));
@@ -2849,6 +2875,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('lap','The Dance of the Moons journey',()=>journey.act('dance'));
   if(!browsing && !journey.active && !active && focusId==='saturn' && !surface && !visiting && (virtual||!spaceOn))
     add('journey','The Life and Death of Rings journey',()=>journey.act('rings'));
+  if(!browsing && !departure && !active && !surface && focusId==='enceladus' && !journey.active && (virtual||!spaceOn))
+    add('journey','The Ocean Worlds journey',()=>journey.act('oceans'));
+  if(!browsing && !departure && virtual && !active && !surface && (focusId==='europa'||focusId==='enceladus'))
+    add('land','Dive under the ice',()=>openOcean(focusId));
   if (!browsing && journey.available && !departure) {
     if (readingJourney) {
       buttons.length=0;
@@ -2924,7 +2954,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       clouds,cloudCommand,
       journey,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world,
-      openStudy:id=>!!(id==='jupiter'?openSection():openPlumes()),
+      openStudy:id=>{
+        // ArApp retries the link while the headset establishes its origin.
+        if(!flightRef.current.placed || !session)return false;
+        if(id!=='oceans')return !!(id==='jupiter'?openSection():openPlumes());
+        if(!virtual && (spaceOn || portal))return false;
+        journey.act('oceans');
+        return true;
+      },
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
       back,
       focusId: () => portal ? (portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa') : focusId,
@@ -3032,6 +3069,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
+        const ocean=diveRequest(question,focusId??undefined);
+        if(ocean && !browsing && (!active||globe) && dive?.body!==ocean)return openOcean(ocean);
         if(globe)return globe.section.command(question,back);
         if(!active && !surface && !visiting && !browsing && (!focusId||focusId==='saturn'||focusId==='enceladus') && plumeRequest(question,focusId==='enceladus'))return openPlumes(question);
         if(chartOpen && !browsing && (focusId==='jupiter'?enterSection(question):!focusId && namedSection(question)))return openSection(question);
@@ -3340,6 +3379,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         </group>}
         {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
           <RingIce view={ice.ice} tap={()=>{pressedButton(true);if(ice.ice.rain)ice.ice.setPaths(!ice.ice.rain.visible);else if(ice.ice.study)ice.ice.study.compare();else ice.ice.togglePull()}}/>
+        </group>}
+        {globe && dive && virtual && <group name="Ocean exhibit" position={globe.anchor} rotation-y={globe.yaw}>
+          <Ocean model={dive} xr/>
         </group>}
         {globe && plumes && <group name="Enceladus exhibit" position={globe.anchor} rotation-y={globe.yaw}>
           <Enceladus model={plumes} xr press={()=>holdTap({id:'enceladus-ice'})}/>

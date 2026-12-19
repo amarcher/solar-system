@@ -1,0 +1,215 @@
+import { createPortal, useFrame } from '@react-three/fiber';
+import { useMemo, useEffect, useRef } from 'react';
+import {
+  BackSide,
+  BufferGeometry,
+  DataTexture,
+  Float32BufferAttribute,
+  Group,
+  LinearFilter,
+  LinearMipMapLinearFilter,
+  MathUtils,
+  PerspectiveCamera,
+  RedFormat,
+  RepeatWrapping,
+  Scene,
+} from 'three';
+import { geology, generator } from './geology';
+import type { Dive } from './dive';
+
+function grain() {
+  const random = generator(1234);
+  const t = new DataTexture(
+    Uint8Array.from({ length: 65536 }, () => random() * 256),
+    256,
+    256,
+    RedFormat,
+  );
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipMapLinearFilter;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+const water = `
+uniform float lamp;
+uniform vec3 tint;
+vec3 haze(vec3 dir){
+ float cone=pow(max(0.,dot(normalize(dir),normalize(vec3(.16,.4,-1.)))),4.);
+ return tint*(.085+.24*cone+.08*normalize(dir).y);
+}`;
+const vertexShader = `
+varying vec3 p,v,n;
+void main(){
+ p=position;
+ n=normal;
+ vec4 mv=modelViewMatrix*vec4(position,1.);
+ v=mat3(transpose(modelViewMatrix))*mv.xyz;
+ gl_Position=projectionMatrix*mv;
+}`;
+const fragmentShader =
+  water +
+  `
+uniform sampler2D tex;
+varying vec3 p,v,n;
+float noise(vec2 q){return texture2D(tex,q/256.).r;}
+float vein(vec2 q){return abs(noise(q)-.5);}
+void main(){
+ bool ice=p.y>-10.;
+ vec2 q=p.xz+vec2(.17,.48)*p.y;
+ if(!ice)q+=vec2(.68,-.36)*p.y;
+ float m=noise(q*1.3)+.45*noise(q*4.)+.24*noise(q*12.)+.11*noise(q*32.);
+ float grain=noise(q*240.)-.5;
+ float r=vein(q*.45+vec2(.24*m,-.23*m))+.14*vein(q*4.);
+ float seam=1.-smoothstep(.005,.042+min(.08,fwidth(r)),r);
+ float l=length(v);
+ vec3 eye=-v/l;
+ vec3 normal=normalize(n);
+ float crust=grain*.15+noise(q*49.)*.32+noise(q*15.)*.45+m*.5;
+ vec3 bump=normalize(vec3(dFdx(crust),dFdy(crust),.38));
+ float light=max(.0,dot(normal,normalize(eye+vec3(.63,ice?-.18:.28,.14))));
+ float ao=ice?clamp((7.-p.y)*.25,.16,1.):.45+.55*smoothstep(-35.,-31.,p.y);
+ float gloss=pow(max(0.,dot(eye,normal)+bump.x*.11),13.);
+ vec3 base=ice?
+ mix(tint*.29,vec3(.88,.98,1.),smoothstep(.48,1.6,m))*(.48+crust*.65+seam*.76):
+ mix(vec3(.095,.11,.13),vec3(.74,.59,.43),smoothstep(.54,1.48,m+.43*grain))*(.36+crust*.84);
+ float beam=1./(1.+.026*l*l);
+ vec3 lit=(base*(.19+1.82*light)*(.77+.43*bump.y)+gloss*.21)*ao*beam*1.78;
+ float fog=smoothstep(3.,24.,l);
+ gl_FragColor=vec4(lamp*mix(lit+haze(v)*.46,haze(v),fog),1.);
+}`;
+function drift({ mouths }: ReturnType<typeof geology>, vents: boolean) {
+  const rand = generator(3242);
+  const p: number[] = [],
+    a: number[] = [];
+  for (let i = 0; i < 3200; i++) {
+    p.push(rand() * 32 - 16, rand() * 47 - 37, rand() * 32 - 16);
+    a.push(rand(), rand(), 0);
+  }
+  if (vents)
+    for (const mouth of mouths)
+      for (let i = 0; i < 155; i++) {
+        p.push(...mouth.toArray());
+        a.push(rand(), rand(), 1);
+      }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(p, 3));
+  g.setAttribute('seed', new Float32BufferAttribute(a, 3));
+  return g;
+}
+const particles = `
+attribute vec3 seed;
+uniform float time, pixels;
+varying vec3 dust;
+void main(){
+ vec3 p=position;
+ float t=fract(seed.x+time*.104);
+ float width=.011+.032*seed.y;
+ float alpha=.42;
+ if(seed.z>.5){
+ float angle=seed.y*62.+t*4.;
+ p.y+=t*8.;
+ p.xz+=vec2(sin(angle),cos(angle))*(.05+t*.55)+vec2(t*t*2.,.13*sin(t*16.));
+ width=(.39+t*2.28)*(.62+.76*fract(seed.y*35.));
+ alpha=.168*(1.-smoothstep(.1,.92,t));
+ }else{
+ p.x+=sin(seed.x*23.+time*.17)*.7;
+ p.y+=.35*cos(time*.23+seed.y*26.);
+ }
+ vec4 mv=modelViewMatrix*vec4(p,1.);
+ float l=length(mv.xyz);
+ dust=vec3(alpha*smoothstep(.35,2.,l)*(1.-smoothstep(6.,17.,l)),seed.z,seed.y);
+ gl_PointSize=clamp(width*pixels*projectionMatrix[1][1]/max(.2,-mv.z),1.,165.);
+ gl_Position=projectionMatrix*mv;
+}`;
+export function Ocean({ model, xr = false }: { model: Dive; xr?: boolean }) {
+  const root = useRef<Group>(null);
+  const sea = model.body;
+  const { result, snow, uniforms } = useMemo(() => {
+    const geo = geology(sea);
+    return {
+      result: geo.result,
+      snow: drift(geo, sea === 'enceladus'),
+      uniforms: {
+        lamp: { value: 1 },
+        time: { value: 0 },
+        pixels: { value: 600 },
+        tex: { value: grain() },
+        tint: { value: sea === 'europa' ? [0.15, 0.57, 0.94] : [0.12, 0.67, 0.72] },
+      },
+    };
+  }, [sea]);
+  useEffect(
+    () => () => {
+      result.dispose();
+      snow.dispose();
+      uniforms.tex.value.dispose();
+    },
+    [result, snow, uniforms],
+  );
+  useFrame(({ gl }, delta) => {
+    const dt = Math.min(delta, 0.08);
+    const viewport = xr ? gl.xr.getCamera().cameras[0]?.viewport : undefined;
+    if (!model.paused && !model.reduced) Object.assign(uniforms.time, { value: uniforms.time.value + dt });
+    Object.assign(uniforms.pixels, { value: (viewport?.w ?? gl.domElement.height) * 0.5 });
+    Object.assign(uniforms.lamp, {
+      value: MathUtils.damp(uniforms.lamp.value, model.light ? 1 : 0.018, 14, dt),
+    });
+    const dest = model.deep ? 31 : 0;
+    const pos = root.current!.position;
+    pos.y = xr || model.reduced ? dest : MathUtils.damp(pos.y, dest, 1.1, dt);
+    if (Math.abs(pos.y - dest) < 0.02) pos.y = dest;
+  });
+  return (
+    <group name={model.title} ref={root}>
+      <mesh>
+        <sphereGeometry args={[68, 32, 18]} />
+        <shaderMaterial
+          side={BackSide}
+          uniforms={uniforms}
+          vertexShader={vertexShader}
+          fragmentShader={water + 'varying vec3 v;void main(){gl_FragColor=vec4(lamp*haze(v),1.);}'}
+        />
+      </mesh>
+      <mesh geometry={result}>
+        <shaderMaterial vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms} />
+      </mesh>
+      <points geometry={snow} frustumCulled={false}>
+        <shaderMaterial
+          transparent
+          depthWrite={false}
+          uniforms={uniforms}
+          vertexShader={particles}
+          fragmentShader={
+            water +
+            `
+ varying vec3 dust;
+ void main(){
+ float r=length(gl_PointCoord-.5)*2.;
+ gl_FragColor=vec4(lamp*mix(vec3(.61,.85,1.),vec3(.54,.66,.65),dust.y),dust.x*(1.-smoothstep(.0,1.,r)));
+ }`
+          }
+        />
+      </points>
+    </group>
+  );
+}
+export function OceanLayer({ model }: { model: Dive }) {
+  const scene = useMemo(() => new Scene(), []);
+  const camera = useMemo(() => new PerspectiveCamera(67, 1, 0.04, 130), []);
+  const pitch = useRef(model.pitch);
+  useFrame(({ gl, size }, delta) => {
+    Object.assign(camera, { aspect: size.width / size.height, zoom: model.zoom });
+    pitch.current = model.reduced
+      ? model.pitch
+      : MathUtils.damp(pitch.current, model.pitch, 10, Math.min(delta, 0.08));
+    if (Math.abs(pitch.current - model.pitch) < 0.0001) pitch.current = model.pitch;
+    camera.rotation.set(pitch.current, model.target, 0, 'YXZ');
+    camera.updateProjectionMatrix();
+    gl.setRenderTarget(null);
+    gl.clear();
+    gl.render(scene, camera);
+  }, 10);
+  return createPortal(<Ocean model={model} />, scene);
+}

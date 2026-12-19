@@ -1,7 +1,11 @@
+import { sources } from '../features/ocean/dive';
 import { ringChapters, type RingStop } from './rings';
 import { stops } from './outerWorlds';
 
 export const demonstrations = {
+  stripes: { icon: 'lens', label: 'Find the fractures', prompt: 'Show the tiger stripes' },
+  vents: { icon: 'land', label: 'Visit the possible vents', prompt: 'Descend to the seafloor' },
+  dark: { icon: 'light', label: 'See without the probe lamp', prompt: 'Turn off the lamp' },
   wide: { icon: 'weakPull', label: 'See the wide orbit after three hours', prompt: 'Show me the end' },
   tear: { icon: 'stretch', label: 'Trace the breakup', prompt: 'Follow two pieces' },
   shepherd: { icon: 'gravity', label: 'Compare the wakes without Pan', prompt: 'Turn off Pan’s gravity' },
@@ -73,7 +77,47 @@ const dance = [
     source: europa,
   },
 ] as const;
-export type Stop = RingStop | (typeof stops)[number]['scene'] | (typeof dance)[number]['scene'];
+const oceans = [
+  {
+    scene: 'plumes',
+    title: 'A sample from space',
+    line: 'Start with the spray above the south pole of Enceladus. Cassini flew through it. Can you find where it comes from?',
+    demo: 'stripes',
+    discovery:
+      'Follow the four long fractures across the ice. The jets carry salt-rich grains. They gave us a way to sample an ocean without drilling.',
+    source: 'https://science.nasa.gov/mission/cassini/science/enceladus/',
+  },
+  {
+    scene: 'enceladus-ocean',
+    title: 'A hot spring in the dark?',
+    line: 'Imagine a probe just under the ice. Follow its lamp down to the rocky bottom. Look for something rising from the floor.',
+    demo: 'vents',
+    discovery:
+      'Cassini found tiny grains of silica. They could form when hot water meets cold water. These vents are one guess at what that might look like.',
+    source: sources.enceladus,
+  },
+  stops[0],
+  {
+    scene: 'europa',
+    title: 'Ice that hides a sea',
+    line: 'Try following a ridge with your eyes. We can see the broken surface of Europa. How could we tell if water moves beneath it? Think of Jupiter as a giant magnet.',
+    source: europa,
+  },
+  {
+    scene: 'europa-ocean',
+    title: 'A hidden conductor',
+    line: 'As Jupiter’s magnetic field changes around Europa, Galileo detected a response. A salty ocean that carries electric currents could explain it. Try switching off our probe lamp.',
+    demo: 'dark',
+    discovery:
+      'Down here the Sun is hidden by kilometers of ice. Turn the lamp back on and look up. What would you want a real probe to find first?',
+    source: europa,
+  },
+] as const;
+export type Stop =
+  | (typeof oceans)[number]['scene']
+  | RingStop
+  | (typeof stops)[number]['scene']
+  | (typeof dance)[number]['scene'];
 export type Chapter = {
   scene: Stop;
   title: string;
@@ -83,6 +127,7 @@ export type Chapter = {
   discovery?: string;
 };
 export const routes = {
+  'ocean-worlds': { title: 'The Ocean Worlds', chapters: oceans },
   'life-of-rings': { title: 'The Life and Death of Rings', chapters: ringChapters },
   'outer-worlds': { title: 'Outer Worlds', chapters: stops },
   'dance-of-moons': { title: 'The Dance of the Moons', chapters: dance },
@@ -91,7 +136,10 @@ export type RouteId = keyof typeof routes;
 export function linkedJourney(query: URLSearchParams, scene?: string | null) {
   const id = query.get('journey');
   if (id === 'life-of-rings') scene = query.get('stop') ?? scene ?? ringChapters[0].scene;
-  if (id !== 'life-of-rings' && id !== 'outer-worlds' && id !== 'dance-of-moons') return;
+  if (id === 'ocean-worlds' && !scene)
+    scene = query.get('plumes') === '1' ? 'plumes' : query.get('ocean') === '1' ? query.get('stop') : null;
+  if (id !== 'ocean-worlds' && id !== 'life-of-rings' && id !== 'outer-worlds' && id !== 'dance-of-moons')
+    return;
   const index = routes[id].chapters.findIndex((s) => s.scene === scene);
   if (index >= 0) return { id, index } as const;
 }

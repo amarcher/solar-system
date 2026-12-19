@@ -1,3 +1,4 @@
+import {Dive,diveRequest,europaRoute,type Sea} from './features/ocean/dive';
 import {Plumes,plumeRequest,route as plumeRoute} from './features/plumes/model';
 import {JupiterSection,namedSection,enterSection,requestedLayer} from './features/interior/jupiter';
 import {StudyDialog} from './features/interior/StudyDialog';
@@ -724,8 +725,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setToolbarOpen(false);
   });
   const atEnceladus=!!worldDock&&world.id==='enceladus'&&!wideOrbit&&!cinemaMode;
-  const [section,setSection]=useState<JupiterSection|Plumes>();
-  const interior=(section instanceof Plumes?atEnceladus:atJupiter) && !opal.dialog && !news.reader && !news.atlas ? section:undefined;
+  const [section,setSection]=useState<JupiterSection|Plumes|Dive>();
+  const atEuropa=!!worldDock&&world.id==='europa'&&!wideOrbit&&!cinemaMode;
+  const interior=(section instanceof Dive?(section.body==='europa'?atEuropa:atEnceladus):section instanceof Plumes?atEnceladus:atJupiter) && !opal.dialog && !news.reader && !news.atlas ? section:undefined;
   if(section && !interior)setSection(undefined);
   const closeInterior=()=>setSection(undefined);
   const openInterior=(message='')=>{
@@ -736,9 +738,28 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(model);
     return model;
   };
+  const openOcean=(body:Sea)=>{
+    sceneChoices.current?.close();
+    setToolbarOpen(false);
+    setFlight(null);
+    setExpedition(null);
+    closeIce();
+    if(body==='europa'?!atEuropa:!atEnceladus){
+      history.pushState({fromExplorer:true},'',body==='europa'?europaRoute:plumeRoute);
+      goToMoon(body==='europa'?'jupiter':'saturn',body);
+    }
+    const view=new Dive(body,reducedMotion);
+    setSection(view);
+    return 'Opening '+view.title+'. Wait for arrival.';
+  };
+  const tryOcean=(message:string)=>{
+    const sea=diveRequest(message,expedition??world?.id);
+    if(sea&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dive && interior.body===sea))return openOcean(sea);
+  };
   const openPlumes=(message='')=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
+    setFlight(null);setExpedition(null);closeIce();
     if(!atEnceladus){
       history.pushState({fromExplorer:true},'',plumeRoute);
       goToMoon('saturn','enceladus');
@@ -748,9 +769,13 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(view);
     return 'Opening the south polar plumes of Enceladus.';
   };
+  const linkedDive=useRef([europaRoute,plumeRoute].includes(location.pathname)&&new URLSearchParams(location.search).get('ocean')==='1');
   const linkedPlumes=useRef(location.pathname===plumeRoute && new URLSearchParams(location.search).get('plumes')==='1');
   const linkedInterior=useRef(location.pathname==='/planets/jupiter' && new URLSearchParams(location.search).get('inside')==='1');
   useEffect(()=>{
+    if((atEuropa||atEnceladus)&&linkedDive.current){
+      linkedDive.current=false;linkedPlumes.current=false;openOcean(atEuropa?'europa':'enceladus');
+    }
     if(atEnceladus&&linkedPlumes.current){linkedPlumes.current=false;openPlumes()}
     if(atJupiter && linkedInterior.current){
       linkedInterior.current=false;
@@ -759,8 +784,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   });
   useEffect(()=>{
     const url=new URL(location.href);
-    if(linkedInterior.current||linkedPlumes.current)return;
-    const key=url.pathname===plumeRoute?'plumes':url.pathname==='/planets/jupiter'?'inside':undefined;
+    if(linkedInterior.current||linkedPlumes.current||linkedDive.current)return;
+    if(url.pathname===europaRoute||url.pathname===plumeRoute){
+      url.searchParams.delete('ocean');
+      url.searchParams.delete('plumes');
+    }
+    const key=interior instanceof Dive||url.pathname===europaRoute?'ocean':url.pathname===plumeRoute?'plumes':url.pathname==='/planets/jupiter'?'inside':undefined;
     if(!key)return;
     if(interior)url.searchParams.set(key,'1');
     else url.searchParams.delete(key);
@@ -769,6 +798,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
+    const ocean=tryOcean(message);if(ocean)return ocean;
     if((atEnceladus||nav.level==='system'&&canExplore&&!wideOrbit&&!cinemaMode)&&!gallery.current?.open&&plumeRequest(message,atEnceladus))return openPlumes(message);
     if(nav.level==='system' && canExplore && !wideOrbit && !cinemaMode && !gallery.current?.open && namedSection(message)){
       history.pushState({fromExplorer:true},'',navToPath({level:'planet',planetId:'jupiter'}));
@@ -821,9 +851,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   // Re-entering that chapter must create a fresh pilot in this case too.
   const [journeyEntry, reenter] = useState(0);
   const journey = useJourney({
-    available:canExplore && !interior && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
+    available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked:journeyLink,
     demonstrate: (demo,prompt) => {
+      if(interior)return interior.command(prompt,closeInterior);
       if(ringVisit){
         const result=ringDemo(ringVisit,demo);
         if(result)return result;
@@ -832,12 +863,15 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if (demo==='loki') return flight?.pilot.locateHeat?.(prompt);
       return flight?.pilot.sceneReading?.(prompt);
     },
-    here:ringVisit ? ringScene(ringVisit) : flight?.pilot.activeScene,
+    here:interior instanceof Plumes?'plumes':interior instanceof Dive?interior.body+'-ocean':ringVisit ? ringScene(ringVisit) : flight?.pilot.activeScene,
     visit: target => {
       gallery.current?.close();
       sceneChoices.current?.close();
       setToolbarOpen(false);
       setFactsFor(null);
+      if(target==='plumes'){openPlumes();return}
+      if(target==='enceladus-ocean'||target==='europa-ocean'){openOcean(target==='enceladus-ocean'?'enceladus':'europa');return}
+      closeInterior();
       if(isRingStop(target)){
         if(ringVisit){visitRing(ringVisit,target);return;}
         history.pushState({},'',navToPath({level:'planet',planetId:'saturn'}));
@@ -868,17 +902,20 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   useEffect(()=>{
     if(journey.active && !journey.ready && !journey.paused)return;
     const url=new URL(location.href);
-    if(journey.active && journey.id==='life-of-rings' && ringVisit && url.pathname==='/planets/saturn'){
+    if(journey.active && journey.id==='ocean-worlds' && interior && journey.ready){
+      url.searchParams.set('journey',journey.id);
+      url.searchParams.set('stop',journey.stop.scene);
+    }else if(journey.active && journey.id==='life-of-rings' && ringVisit && url.pathname==='/planets/saturn'){
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
     }else if(journey.active && journey.stop.scene===url.searchParams.get('scene')){
       url.searchParams.set('journey',journey.id);
     }else{
-      if(url.searchParams.get('journey')==='life-of-rings')url.searchParams.delete('stop');
+      if(['ocean-worlds','life-of-rings'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
       url.searchParams.delete('journey');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[journey.active,journey.ready,journey.paused,journey.id,journey.stop,ringVisit]);
+  },[journey.active,journey.ready,journey.paused,journey.id,journey.stop,ringVisit,interior]);
   const voice = useSolarConversation({
     onWorldScenes: () => {
       if (flight?.pilot.showNearby) return flight.pilot.showNearby();
@@ -1011,7 +1048,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       ioReading: flight?.pilot.lastSpot,
       choosePreview: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.choosePreview ??
         (message => galleryChoice.current?.(message) ?? localChoice.current?.(message)) : undefined,
-      sceneReading: interior ? message=>interior.command(message,closeInterior) : ringVisit ? message => ringVisit.command(message,closeIce)
+      sceneReading: interior ? message=>tryOcean(message)??interior.command(message,closeInterior) : ringVisit ? message => ringVisit.command(message,closeIce)
         : nearSaturn ? message => {
           if(plumeRequest(message))return openPlumes(message);
           if(showRain(message)){
@@ -1024,7 +1061,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           openIce(showPan(message),showBreakup(message));
           if(showBreakup(message))return 'Opening the ice moon experiment.';
           return 'Opening the A ring at the Encke Gap. Wait for the view to load.';
-        } : !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.sceneReading ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
+        } : !news.reader && !news.atlas && !dragonfly.brief ? (flight?.pilot.sceneReading ? message=>tryOcean(message)??flight.pilot.sceneReading?.(message):undefined) ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
       activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
@@ -1121,7 +1158,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
+    <WorldScenes dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
     })} tonight={openTonight} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
@@ -1227,7 +1264,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else goToPlanet(id);
   }
   const scenes = canExplore ? (
-    <ScenePicker resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
+    <ScenePicker resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
       start={startFlight}
       voyager={()=>{setToolbarOpen(false);news.openVoyager()}}
       bennu={() => {
@@ -1304,10 +1341,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   );
   return (
     <div data-sky-idle={skyIdle || undefined} data-overview={dock || undefined} data-world={worldDock ? world.id : undefined} data-visiting={!!visiting || undefined} data-moon-scene={lab !== null || undefined} className={`app${cinemaMode ? ' app--cinema' : ''}`} data-nav-level={nav.level}>
-      {!ringVisit && journeyBar}
+      {!ringVisit && !interior && journeyBar}
       {ringVisit && <EdgeDialog guide={journeyBar} view={ringVisit} back={closeIce} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/>}
-      {interior && <StudyDialog model={interior} back={closeInterior} talking={voice.status!=='off'}
+      {interior && <StudyDialog guide={journeyBar} dive={atEnceladus?()=>openOcean('enceladus'):undefined} model={interior} back={closeInterior} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/>}
       {opal.dialog && <JupiterPhoto {...opal.dialog} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined} />}

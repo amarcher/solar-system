@@ -133,12 +133,12 @@
 }
 /* Group the two Io events with the Moon phases and Tycho eclipse. The other rows retain four large previews. */
 @media (min-width: 760px), (max-height: 520px) and (min-width: 620px) {
-  .scene-picker__body .scene-picker__journey { grid-column:span 7; }
-  .scene-picker__body .scene-picker__journey[data-route="dance-of-moons"]{ grid-column:span 6; }
+  .scene-picker__body .scene-picker__journey { grid-column:span 5; }
+
   .scene-picker__body .scene-picker__shot {
     grid-column: span 5;
   }
-  .scene-picker__shot:nth-of-type(n+8):nth-of-type(-n+12) {
+  .scene-picker__shot:nth-of-type(n+9):nth-of-type(-n+13) {
     grid-column: span 4;
   }
 }
@@ -214,11 +214,14 @@
 }
 .scene-picker__journey small {margin-bottom:3px;}
 
+.scene-picker a[data-route="ocean-worlds"] {
+  background:linear-gradient(90deg,#060c18ed, #060c1844 60%,transparent),url('/scenes/ocean-worlds.jpg') right center / cover no-repeat,#060c18;
+}
 .scene-picker a[data-route="life-of-rings"] {
   background:linear-gradient(90deg,#060c18f0, #060c1877 53%,transparent),url('/scenes/ring-rain.jpg') right center / cover no-repeat,#060c18;
 }
 .scene-picker__journey span {max-width:75%}
 @media(max-width:759px) and (min-height:521px), (max-width:619px){
-  .scene-picker__journey[data-route="life-of-rings"] {grid-column:span 2}
+
   .scene-picker__journey span {max-width:100%}
 }

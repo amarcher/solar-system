@@ -1,3 +1,5 @@
+import {Dive} from '../../features/ocean/dive';
+import {OceanLayer} from '../../features/ocean/Ocean';
 import {PlumeLayer} from '../../features/plumes/Enceladus';
 import {Plumes} from '../../features/plumes/model';
 import { JupiterLayer } from '../../features/interior/JupiterModel';
@@ -86,7 +88,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 }
 
 interface SolarSystemSceneProps {
-  interior?: import('../../features/interior/jupiter').JupiterSection|Plumes;
+  interior?: import('../../features/interior/jupiter').JupiterSection|Plumes|Dive;
   ringVisit?: import('../../features/rings/edge').RingVisit;
   deferOrbitMaps?: boolean;
   meeting?: import('../../astronomy/jovianMeetings').Pair;
@@ -381,7 +383,7 @@ function SceneCanvas({ interior, ringVisit, deferOrbitMaps, meeting, stormGuide,
         {flyby&&!atlas&&<FlybyLayer view={flyby}/>}
         {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
         {bennu && !atlas && <BennuLayer view={bennu}/>}
-        {interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
+        {interior instanceof Dive?<OceanLayer model={interior}/>:interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
         {ringVisit && <EdgeLayer view={ringVisit}/>}
         {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>

@@ -33,7 +33,8 @@ export function useJourney({
   const stop: Chapter = stops[index];
   const active = !!stop;
   const canGuide = available && (!room || id !== 'outer-worlds');
-  const needsSpace = room && active && ['europa', 'ice'].includes(stops[index + 1]?.scene);
+  const immersive = ['europa', 'ice', 'kraken', 'europa-ocean', 'enceladus-ocean'];
+  const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene);
   const present = active && canGuide && here === stop.scene;
   // Give the matching scene a paint before offering an arrival cue. A
   // detour cancels the pending cue and never triggers automatic navigation.
@@ -55,7 +56,7 @@ export function useJourney({
   const brief = !active
     ? available
       ? room
-        ? 'Offer “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
+        ? 'Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
         : invitation
       : ''
     : ready
@@ -96,20 +97,22 @@ export function useJourney({
       return 'Guide paused. Leave the scene and its clock alone. Say “resume journey” to rejoin.';
     }
     const nextId =
-      action === 'rings'
-        ? 'life-of-rings'
-        : action === 'dance'
-          ? 'dance-of-moons'
-          : action === 'start'
-            ? 'outer-worlds'
-            : id;
+      action === 'oceans'
+        ? 'ocean-worlds'
+        : action === 'rings'
+          ? 'life-of-rings'
+          : action === 'dance'
+            ? 'dance-of-moons'
+            : action === 'start'
+              ? 'outer-worlds'
+              : id;
     const route = routes[nextId];
     const next = destination(index, action, route.chapters.length);
     if (next < 0) {
       setPlace({ id, index: -1, paused: false, session });
       return title + ' ended. Stay here for independent exploration.';
     }
-    if (room && (nextId === 'outer-worlds' || ['ice', 'europa'].includes(route.chapters[next].scene)))
+    if (room && (nextId === 'outer-worlds' || immersive.includes(route.chapters[next].scene)))
       return 'Choose Go to space first. Only the visitor can switch. Then repeat the request.';
     if (!available) return 'Return to exploration first. No journey movement made.';
     if (place.paused && action === 'next') return 'Journey paused. Offer “resume journey”.';
