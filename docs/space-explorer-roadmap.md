@@ -1,0 +1,37 @@
+# Space Explorer product roadmap
+
+**Go anywhere. Ask anything. See for yourself.**
+
+The first showcase should let someone stand beside Dragonfly, skim Kraken Mare, travel among Saturn’s ice particles and discover why Jupiter’s moons flex, all in one visit. Begin with an invitation. Wait for a deliberate action before hiding the room or starting motion. Every stop needs a way back.
+
+## Baseline and evidence
+
+The initial audit used main at `1dca800`. The web and installed Quest entries share scene code. Keep the existing renderer while gathering device measurements. The Quest shell starts in room AR. Go to space changes the available views within that same session.
+
+| Area | Available today | What is still missing |
+| --- | --- | --- |
+| Titan | Dunes, parked Dragonfly, Cassini observations, illustrated shores, flight, local measurements | Rain, mission sequences, extended device performance and listening tests |
+| Saturn | Measured band radii, orbital framing, illumination and shadow explanations | A continuous approach to the ring plane, individual ice particles, shepherd moons and ring experiments |
+| Jupiter | Cloud flight on screen, moon landscapes, alignment, transit, eclipse, tidal portraits, real-size comparison, mutual gravity | An interruptible route through those demonstrations, richer weather and more tactile experiments |
+| Earth and sky | Observer, date and time, ephemerides, terrain pilots and sky navigation | Continuous ascent from a chosen location, geographic streaming and an exact return to the starting sky |
+| Navigation and Stella | Focus, deliberate landings, previous views, scene commands and dated news. A wearer confirmed aiming and conversation | Verify post-switch landings while wearing the headset. Improve pointing references, interruptibility and recovery |
+| Editorial and sharing | Scene links, credits, flight paths, telescope photos and recorded tour infrastructure | Reusable journey editor, deterministic exports, authorized offline narration, saved discoveries and shared sessions |
+
+See [headset and screen checks](immersive-pilot.md) and [Stella contracts](voice/stella-scene-tools.md). A running XR session, an emulated pose and a wearer’s assessment are separate evidence.
+
+## Delivery order
+
+1. **Presence.** Add optional directional wind and shore wash to Titan on screen and in the headset. Keep factual imagery distinct from the imagined surface. Check the sound against the same terrain, clock, viewer and controls as the image. Continue with orbital to surface transitions, weather, head-tracked effects and comfort.
+2. **Wonder.** Build Saturn’s approach around a named band and its real radius. Let a visitor descend deliberately to an illustrative local particle field and return to the same orbital framing. Keep ring shadows and plane consistent across both scales. Then tackle room portals, object handling, planetary interiors, true scale, disruption and restoration of hypothetical experiments.
+3. **Guidance.** Connect Titan, Saturn and Jupiter with shared scene steps. Await renderer readiness, preserve time and support interruption, detours, restoration, a nonvoice route and a quiet cinema view. Build the opening minute around the Sun and an optional invitation. Expand into The Ocean Worlds, The Dance of the Moons, The Life and Death of Rings, Standing in the Shadow, The Long Way Home, The Human Footprint, A Pale Blue Dot and The Impossible Worlds. Target five to twelve minutes per journey.
+4. **Breadth.** Complete Earth to Sky, Mercury’s illuminated rims, Venus descent, Mars rover to canyon, giant weather, Uranus seasons, Neptune and Triton. Deepen the Moon, Io, Europa, Ganymede and Callisto, then Enceladus, minor worlds and the journey to stellar and galactic scales. Use measured data where available and identify reconstructions, illustrative scale and experiments.
+5. **Return and sharing.** Connect tonight’s sky and current sourced discoveries with an optional journal and private favorites. Add reproducible camera exports for portrait, landscape and square, spectator views, shared room and remote exploration, and classroom hosts. Test independent head tracking, accessibility, permissions and privacy.
+6. **Commercial readiness.** Measure frame times, dropped frames, memory, thermal behavior, startup and streaming on target hardware. Test long sessions, cold and offline launch, missing assets, voice outages, seated use and reduced motion. Audit family privacy, accessibility, licensing, store requirements, operating costs and willingness to pay. Pricing is a hypothesis. Store submission, billing and external commitments need explicit approval.
+
+## Titan sound verification
+
+Open `/?scene=kraken`, click or tap empty space, choose More, then cycle the speaker through soft, louder and off. On Quest, use Go to space and visit Kraken Mare. Look down for the speaker. Ask Stella “Are these sounds real?” or “Mute Titan sounds”. The sounds are procedural illustrations. No recording or location permission is needed for the sound layer. The microphone is separate.
+
+- Run `node scripts/check-titan-sound.mjs http://127.0.0.1:4324` against a local site for live stereo output, pause, resume, mute and departure.
+- Run `XR_SOUND=1 XR_SPACE=1 ROOM_GUIDE=1 XR_GUIDE=http://127.0.0.1:4324 node scripts/check-headset.mjs` with the scripted guide for room entry, turning, voice clarification, mute, travel and return.
+- Hardware follow-up includes perceived direction, comfort, wind balance under Stella and listening fatigue. Continue ring work independently of wearer availability.

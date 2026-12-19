@@ -40,7 +40,7 @@ export class TitanMeter {
 }
 
 export const titanReadingBrief =
-  'On request, offer “How high are we?” or “How fast are we going?” Use only the latest reading. These are simulated distances and speeds at the moment of the question.';
+  'The speaker icon controls imagined wind and shore sounds. Only the visitor can enable them. On request, offer “How high are we?” or “How fast are we going?” Use only the latest reading. These are simulated distances and speeds at the moment of the question.';
 
 const subjects = {
   speed:

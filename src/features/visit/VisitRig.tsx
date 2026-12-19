@@ -1112,7 +1112,7 @@ export function VisitRig({
       ) : siteOffset && (
         <EuropaSightline sightline={sightline} shadow={shadowPath} />
       )}
-      {planet.id === 'saturn' && <TitanLandscape view={titan} clock={visit.pilot?.seaClock} />}
+      {planet.id === 'saturn' && <TitanLandscape sound={visit.pilot?.titanSound} view={titan} clock={visit.pilot?.seaClock} />}
       {prototype && (
         <mesh ref={crater} visible={false}>
           <ringGeometry args={[0.86, 1, 64]} />

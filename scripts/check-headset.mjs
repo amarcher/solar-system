@@ -168,15 +168,15 @@ try {
         await p.waitForFunction((label) => panels()[label]?.visible, label);
         await p.evaluate((label) => aimAt(label), label);
       }
-      if (audio) {
+      if (audio || process.env.XR_SPACE) {
         // The dock can still be following the head after the glance.
         // Track the icon until the renderer shows its hover enlargement.
         await p.waitForFunction(name => {
           if (!panels()[name]) return false;
-          aimAt(name);
+          aimAt(name,0,false,device.position.x+.22);
           return panels()[name].scale.z > 1;
         }, label);
-        if (label === 'Talk to Stella') {
+        if (audio && label === 'Talk to Stella') {
           // Look back up at the planets while keeping the controller on the mic.
           await p.evaluate(() => device.quaternion.set(0,0,0,1));
           await p.waitForTimeout(3000);
@@ -363,6 +363,33 @@ try {
           scene.getObjectByName('Titan surface')?.children[1].material.uniforms.mare.value);
       };
       await atSea();
+      if (process.env.XR_SOUND) {
+        // Watch the water panner in the real Web Audio graph. No microphone.
+        await p.evaluate(() => {
+          window.pans = [];
+          const make = AudioContext.prototype.createStereoPanner;
+          AudioContext.prototype.createStereoPanner = function() {
+            const pan = make.call(this);
+            pans.push(pan);
+            return pan;
+          };
+        });
+        await press('Enable illustrated Titan sounds');
+        await p.waitForFunction(() => pans.length === 3 && pans[2].context.state === 'running');
+        const turnHead = async angle => {
+          await p.evaluate(a => device.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2)),angle);
+          await p.waitForTimeout(600);
+          return p.evaluate(() => pans[2].pan.value);
+        };
+        const left = await turnHead(-.7), right = await turnHead(.7);
+        console.log('Shore panning',left,right);
+        assert.ok(Math.abs(left-right) > .45);
+        await turnHead(0);
+        await say('Are these sounds real?');
+        await context('artistic interpretation');
+        await say('Mute Titan sounds');
+        await p.waitForFunction(()=>pans[2].context.state === 'closed');
+      }
       await say('Fly over the waves');
       await context('Flying at Kraken Mare');
       await press('Back to my room');
