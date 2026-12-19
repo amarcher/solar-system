@@ -1,3 +1,5 @@
+import { CloudFlight, type CloudAction } from './cloudFlight';
+import { JupiterFlight } from './JupiterFlight';
 import { useWindGrid } from '../features/pilot/jovianWind';
 import { RoomWindow, type Placement } from './RoomWindow';
 import { adjacentWindow, defaultWindow, windowNames, type WindowWorld } from './worldWindows';
@@ -734,11 +736,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     {world:'rings';room:RingRoom}
   );
   type ModelExhibit = {session:typeof session} & (
-    Preview | RingRoom | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+    Preview | RingRoom | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
   const [exhibit,setExhibit]=useState<Exhibit>();
   const active=session && exhibit?.session===session ? exhibit : undefined;
+  const clouds = virtual && active && 'clouds' in active ? active.clouds : undefined;
   const display = active && 'photo' in active ? active : undefined;
   const photo = display?.photo;
   const windGrid = useWindGrid(!!photo?.earth && photo.winds !== 'off');
@@ -1268,6 +1271,31 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
   const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused});
 
+  function cloudCommand(action: CloudAction) {
+    if (!session || !virtual) {
+      controls.show();
+      return 'Only the visitor can enter space. Choose Go to space or return to the marked spot, then ask again.';
+    }
+    if (action === 'open') {
+      if (clouds) return clouds.brief();
+      if (!flyTo(BODY_BY_ID.get('jupiter')!, true)) return 'Wait for the model to appear.';
+      setOrbits('all');
+      setPicker(undefined);
+      setExhibit({session, clouds:new CloudFlight(trackedHead(),heading(),reducedMotion)});
+      controls.show();
+      return 'Opening a stationary view among Jupiter’s illustrated clouds. Wait for confirmation.';
+    }
+    if (!clouds) return 'Open the clouds first.';
+    if (action === 'back') {
+      back();
+      return 'Back to Jupiter.';
+    }
+    if (!clouds.command(action,heading())) return clouds.moving ? 'Already flying.' : 'Look toward the horizon first.';
+    setExhibit({session,clouds});
+    controls.show();
+    return clouds.brief();
+  }
+
   const openIce = () => {
     if (!session || !virtual) return;
     const view = new RingVisit(reducedMotion);
@@ -1285,7 +1313,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
 
   const returnToRoom = () => {
-    if (ice) setExhibit(undefined);
+    if (ice || clouds || (display?.previous && 'clouds' in display.previous)) setExhibit(undefined);
     // A hidden flight must never resume when space is selected again.
     setLanding(undefined);
     setLunar(undefined);
@@ -1506,7 +1534,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     originForView(view, origin.current.position);
     origin.current.quaternion.copy(view.turn).invert();
     if (row.current) row.current.position.copy(bodyPosition('jupiter'));
-    system.current.visible = !ice && !photo && !rock && !ground && !signal && !showingCraft;
+    system.current.visible = !clouds && !ice && !photo && !rock && !ground && !signal && !showingCraft;
     if(surface && !signal){
       const before=surface.anchor.motion;
       const a=surface.anchor;
@@ -1553,7 +1581,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // Looking steeply down, at the buttons themselves, gives no reliable heading; leave them be.
     // A level gaze can still mean a controller is aiming at the microphone.
     const aimingMic = !!aimedControl && 'mic' in aimedControl && aimedControl.mic === true;
-    controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!visiting, byVehicle, aimingMic);
+    controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!visiting || !!clouds, byVehicle, aimingMic);
     if (picker && (!compact || controls.opacity < .03)) setPicker(undefined);
     if (surface?.browsing && controls.opacity < .03) setLanding({ ...surface, browsing: false });
     const level = forward.setY(0).lengthSq() > 0.1;
@@ -1577,7 +1605,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       // The star dome can fade to passthrough. Solid terrain cannot, so
       // leave a surface on the first step out of the existing safe spot.
       const away = strayed > SAFE_SPOT.radius - (space.away ? .05 : 0);
-      if (away && (localSite || moon || ice)) {
+      if (away && (localSite || moon || ice || clouds || (display?.previous && 'clouds' in display.previous))) {
         flight.space = 0;
         returnToRoom();
       } else if (away !== space.away) setSpace({session, away});
@@ -1586,11 +1614,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const skyOpacity = (rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = (!ground || !!departure || !!signal) && skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
-      spot.current.visible = !ice && !surface && !visiting && flight.space > 0.002;
+      spot.current.visible = !clouds && !ice && !surface && !visiting && flight.space > 0.002;
       spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
       spotMaterial.current.opacity = flight.space * 0.6;
     }
@@ -1638,7 +1666,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
   };
   const back = (toReport = false) => {
-    if (ice || portal) {
+    if (ice || portal || clouds) {
       setExhibit(undefined);
       controls.show();
       return true;
@@ -1988,7 +2016,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // After the view has been worked out for this frame.
   useFrame(({ gl }) => {
     if(photo || visiting || (surface && !signal)) return;
-    if (!ice && !portal) dragWithHands(gl, flightRef.current);
+    if (!clouds && !ice && !portal) dragWithHands(gl, flightRef.current);
     if(active)return;
     touchWithFingers(gl, flightRef.current, live.scale);
   }, -1);
@@ -1997,6 +2025,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const tapRef = useRef(tap);
   const terrainTap = useRef<(event: XRInputSourceEvent) => boolean>(() => false);
   const holdTravel = useCallback(() => {
+    setExhibit(prev => {
+      if (!prev || !('clouds' in prev)) return prev;
+      prev.clouds.command('hover',forward);
+      return {...prev};
+    });
     setLunar(prev => {
       if (!prev?.moving) return prev;
       prev.anchor.steer(false,forward);
@@ -2379,6 +2412,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('nextPhoto','Next window',()=>previewWorld(adjacentWindow(portal.world,1)));
   } else if (departure) {
     add('back','Back to Saturn',back);
+  } else if (clouds) {
+    add('back','Back to Jupiter',back);
+    add(clouds.moving?'hover':'fly',clouds.moving?'Hover':'Start flying',()=>cloudCommand(clouds.moving?'hover':'fly'));
+    const high = clouds.target > .024;
+    add(high?'land':'climb',high?'Descend into clouds':'Rise above clouds',()=>cloudCommand(high?'low':'high'));
+    if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
     const view = ice.ice;
     add('back','Back to Saturn',back);
@@ -2565,6 +2604,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(session && focusId==='titan')add('radar','Cassini radar',()=>showPhoto('polar'));
     if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
+    if (virtual && focusId === 'jupiter' && !lineup && !pass) add('wind','Visit Jupiter clouds',()=>cloudCommand('open'));
     if (virtual && focusId === 'saturn') add('orbit','Visit the ring ice',openIce);
     if (focusId === 'saturn')
       add('lens', 'Focus Titan', () => flyTo(BODY_BY_ID.get('titan')!));
@@ -2711,6 +2751,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return true;
     };
     controlsRef.current = {
+      clouds,cloudCommand,
       journey,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world,
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
@@ -3033,6 +3074,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   return (
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
+        {clouds && <JupiterFlight flight={clouds} />}
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}
         <group ref={skyGroup} visible={false}>
           {/* Like the galaxy, place the backdrop at infinity per eye. A

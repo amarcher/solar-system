@@ -1,0 +1,108 @@
+import { useEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Camera, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector4, WebGLRenderTarget } from 'three';
+import { jovianClouds, jovianField } from '../features/pilot/jovianClouds';
+import type { CloudFlight } from './cloudFlight';
+
+// Bound the volume pass independently of headset resolution. Each eye
+// supplies its own view and asymmetric projection. Only the atmosphere
+// goes through the soft reconstruction, never the controller or dock.
+function cloudPass(flight: CloudFlight) {
+  const target = new WebGLRenderTarget(512, 512, { depthBuffer: false });
+  const viewport = new Vector4();
+  const camera = new Camera();
+  const uniforms = {
+    eye: { value: flight.eye },
+    sun: { value: flight.sun },
+    skyFrame: { value: flight.frame },
+    field: { value: jovianField() },
+    seconds: { value: 0 },
+    opacity: { value: 1 },
+    localEye: { value: new Matrix4() },
+    inverseLens: { value: new Matrix4() },
+    radiance: { value: target.texture },
+  };
+  const shader = new ShaderMaterial({
+    defines: { TRACKED: 1 },
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    fragmentShader: jovianClouds,
+    vertexShader: `
+      uniform mat4 localEye,inverseLens;
+      varying vec3 point,offset;
+      void main(){
+        offset=localEye[3].xyz;
+        vec4 ray=inverseLens*vec4(position.xy,0.,1.);
+        point=offset+mat3(localEye)*ray.xyz;
+        gl_Position=vec4(position.xy,0.,1.);
+      }`,
+  });
+  const quad = new Mesh(new PlaneGeometry(2, 2), shader);
+  quad.frustumCulled = false;
+  const render: Mesh['onBeforeRender'] = function (this: Mesh, gl, _, eye) {
+    const previous = gl.getRenderTarget();
+    const xr = gl.xr.enabled;
+    gl.getCurrentViewport(viewport);
+    uniforms.inverseLens.value.copy(eye.projectionMatrixInverse);
+    uniforms.localEye.value.copy(this.matrixWorld).invert().multiply(eye.matrixWorld);
+    try {
+      gl.xr.enabled = false;
+      gl.setRenderTarget(target);
+      gl.render(quad, camera);
+    } finally {
+      gl.setRenderTarget(previous);
+      gl.xr.enabled = xr;
+      gl.state.viewport(viewport);
+    }
+  };
+  return {
+    render,
+    uniforms,
+    dispose() {
+      target.dispose();
+      shader.dispose();
+      quad.geometry.dispose();
+      uniforms.field.value.dispose();
+    },
+  };
+}
+
+export function JupiterFlight({ flight }: { flight: CloudFlight }) {
+  const pass = useMemo(() => cloudPass(flight), [flight]);
+  useEffect(() => () => pass.dispose(), [pass]);
+  useFrame(({ gl }, dt) => {
+    flight.advance(gl.xr.getSession()?.visibilityState === 'visible' ? dt : 0);
+    Object.assign(pass.uniforms.seconds, { value: flight.seconds });
+  });
+  return (
+    <mesh
+      name="Jupiter cloud flight"
+      position={flight.anchor}
+      raycast={() => {}}
+      frustumCulled={false}
+      renderOrder={-120}
+      onBeforeRender={pass.render}
+    >
+      <planeGeometry args={[2, 2]} />
+      <shaderMaterial
+        uniforms={pass.uniforms}
+        depthTest={false}
+        depthWrite={false}
+        vertexShader="varying vec2 screen; void main(){screen=uv;gl_Position=vec4(position.xy,0.,1.);}"
+        fragmentShader={`
+        varying vec2 screen;
+        uniform sampler2D radiance;
+        void main(){
+          vec2 d=vec2(.65)/vec2(textureSize(radiance,0));
+          vec3 col=texture2D(radiance,screen).rgb*.28;
+          col+=.18*(texture2D(radiance,screen+d).rgb+texture2D(radiance,screen-d).rgb
+                 +texture2D(radiance,screen+vec2(d.x,-d.y)).rgb+texture2D(radiance,screen+vec2(-d.x,d.y)).rgb);
+          gl_FragColor=vec4(col,1.);
+          #include <colorspace_fragment>
+        }
+      `}
+      />
+    </mesh>
+  );
+}

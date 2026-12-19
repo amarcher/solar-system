@@ -1,0 +1,107 @@
+import { MathUtils, Matrix4, Matrix3, Quaternion, Vector3 } from 'three';
+import { namedFlight, cloudRequest } from '../voice/guideRequests';
+
+export type CloudAction = 'open' | 'fly' | 'hover' | 'high' | 'low' | 'back' | 'pause' | 'resume';
+
+export function cloudAction(
+  message: string,
+  inside: boolean,
+  focus?: string | null,
+): CloudAction | undefined {
+  if (
+    namedFlight(message) === 'jupiter' ||
+    ((focus === 'jupiter' || inside) && cloudRequest(message, 'jupiter'))
+  )
+    return 'open';
+  if (!inside) return;
+  const text = message
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^please /, '');
+  if (/^(?:start flying|fly|fly forward|keep flying)$/.test(text)) return 'fly';
+  if (/^(?:stop|hover|stop flying|hold position)$/.test(text)) return 'hover';
+  if (/^(?:go higher|fly higher|rise|rise above the clouds|climb)$/.test(text)) return 'high';
+  if (/^(?:go lower|fly lower|descend|descend into the clouds|dive)$/.test(text)) return 'low';
+  if (/^(?:go )?back(?: to (?:orbit|jupiter|the model))?$/.test(text)) return 'back';
+  if (/^(?:pause|freeze)(?: the clouds)?$/.test(text)) return 'pause';
+  if (/^(?:resume|play)(?: the clouds)?$/.test(text)) return 'resume';
+}
+
+// Reference space stays level. Only the local planet frame is transported
+// around the sphere. Capture a course once so looking sideways never steers.
+export class CloudFlight {
+  readonly frame = new Matrix3();
+  readonly eye = new Vector3();
+  readonly sun = new Vector3(-0.43, 0.78, 0.46).normalize();
+  private readonly turn = new Quaternion();
+  private readonly axis = new Vector3();
+  private readonly step = new Quaternion();
+  private speed = 0;
+  moving = false;
+  paused = false;
+  height = 0.017;
+  target = 0.017;
+  seconds = 0;
+
+  private readonly matrix = new Matrix4();
+  readonly anchor: Vector3;
+  readonly reduced: boolean;
+  constructor(anchor: Vector3, forward: Vector3, reduced: boolean) {
+    this.anchor = anchor;
+    this.reduced = reduced;
+    const yaw = Math.atan2(forward.x, -forward.z);
+    this.turn
+      .setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw));
+    this.advance(0);
+  }
+
+  command(action: Exclude<CloudAction, 'open' | 'back'>, forward: Vector3) {
+    if (action === 'fly') {
+      if (this.moving || Math.hypot(forward.x, forward.z) < 0.1) return false;
+      this.axis.set(forward.z, 0, -forward.x).normalize();
+      this.moving = true;
+      this.paused = false;
+    } else if (action === 'hover' || action === 'pause') {
+      this.moving = false;
+      this.speed = 0;
+      this.target = this.height;
+      if (action === 'pause') this.paused = true;
+    } else if (action === 'resume') this.paused = false;
+    else {
+      this.target = action === 'high' ? 0.031 : 0.013;
+      if (this.reduced || this.paused) this.height = this.target;
+    }
+    return true;
+  }
+
+  advance(delta: number) {
+    const dt = this.paused ? 0 : Math.min(delta, 0.05);
+    if (!this.reduced) this.seconds += dt;
+    this.height = MathUtils.damp(this.height, this.target, 1.18, dt);
+    if (this.moving) {
+      this.speed = MathUtils.damp(this.speed, 0.006, 2.3, dt);
+      this.turn.multiply(this.step.setFromAxisAngle(this.axis, this.speed * dt)).normalize();
+    }
+    this.frame.setFromMatrix4(this.matrix.makeRotationFromQuaternion(this.turn));
+    this.eye.set(0, 1 + this.height, 0).applyQuaternion(this.turn);
+  }
+
+  brief() {
+    return (
+      '[VR · Jupiter clouds] ' +
+      (this.paused ? 'Paused.' : this.moving ? 'Flying on a fixed bearing.' : 'Hovering.') +
+      (this.target > this.height + 0.001
+        ? ' Rising.'
+        : this.target < this.height - 0.001
+          ? ' Descending.'
+          : this.height > 0.024
+            ? ' Above the plumes.'
+            : ' Among the clouds.') +
+      ' An artist’s impression of high plumes above deeper cloud banks. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”. Face a direction before starting. Looking around never steers.' +
+      (this.reduced ? ' Cloud drift is off for reduced motion.' : '')
+    );
+  }
+}

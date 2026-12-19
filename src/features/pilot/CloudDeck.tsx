@@ -1,3 +1,4 @@
+import { jovianClouds, jovianField } from './jovianClouds';
 import { useMemo, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, Data3DTexture, LinearFilter, Mesh, RedFormat, RepeatWrapping, Vector3 } from 'three';
@@ -202,6 +203,21 @@ void main(){
  #include <colorspace_fragment>
 }
 `;
+function cloudField() {
+  const pixels = new Uint8Array(64 ** 3);
+  let seed = 934;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const field = new Data3DTexture(pixels, 64, 64, 64);
+  field.format = RedFormat;
+  field.magFilter = field.minFilter = LinearFilter;
+  field.wrapS = field.wrapT = field.wrapR = RepeatWrapping;
+  field.needsUpdate = true;
+  return field;
+}
+
 export function CloudDeck({
   world,
   radius,
@@ -217,19 +233,8 @@ export function CloudDeck({
   const defines = useMemo(() => (world === 'neptune' ? { NEPTUNE: 1 } : {}), [world]);
   const uniforms = useMemo(() => {
     const profile = weather[world];
-    const pixels = new Uint8Array(64 ** 3);
-    let seed = 934;
-    for (let i = 0; i < pixels.length; i++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      pixels[i] = seed >>> 24;
-    }
-    const field = new Data3DTexture(pixels, 64, 64, 64);
-    field.format = RedFormat;
-    field.magFilter = field.minFilter = LinearFilter;
-    field.wrapS = field.wrapT = field.wrapR = RepeatWrapping;
-    field.needsUpdate = true;
     return {
-      field: { value: field },
+      field: { value: world === 'jupiter' ? jovianField() : cloudField() },
       air: { value: new Vector3().fromArray(profile.sky) },
       gold: { value: new Vector3().fromArray(profile.dusk) },
       deep: { value: new Vector3().fromArray(profile.deep) },
@@ -270,7 +275,7 @@ export function CloudDeck({
         depthTest={false}
         uniforms={uniforms}
         vertexShader="varying vec3 point;void main(){point=normalize(position)*1.25;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}"
-        fragmentShader={fragment}
+        fragmentShader={world === 'jupiter' ? jovianClouds : fragment}
       />
     </mesh>
   );

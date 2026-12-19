@@ -12,7 +12,7 @@ export const weather = {
     shear: 1,
     haze: 3.6,
     speed: 0.021,
-    brief: 'Ochre belts and deep billows. This close view is separate from the Hubble map.',
+    brief: 'Illustrated plumes rise above ochre cloud banks. Their heights, colors and motion are artistic choices.',
   },
   saturn: {
     sky: [0.46, 0.345, 0.18],
