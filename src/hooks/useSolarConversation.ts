@@ -317,6 +317,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     return [
     buildSceneContext(sceneRef.current),journey,
     sceneRef.current.canRestoreLaunch?'Offer “restore my launch moment” for the paused original sky and lens or “return to my sky” to keep the clock moving. These are local actions.':'',
+    latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='uranus'&&modeRef.current!=='sky'?'Offer “show me a year on Uranus” for seasonal light, then “compare Earth” or “compare Saturn”.':'',
     latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='venus'&&modeRef.current!=='sky'?descentHint:'',
     latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='mercury'&&modeRef.current!=='sky'?dawnHint:'',
     ((latestNavRef.current.level==='moon'&&latestNavRef.current.moonId==='enceladus')||(latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='saturn'))&&!sceneRef.current.expedition&&modeRef.current!=='sky'?plumeHint:'',

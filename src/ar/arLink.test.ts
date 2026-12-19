@@ -24,6 +24,8 @@ describe('linkedBodyId', () => {
 
 it('opens only explicitly linked studies at matching destinations', () => {
   expect(linkedStudy('/planets/saturn/moons/enceladus?plumes=1&view=pass')).toBe('enceladus');
+  expect(linkedStudy('/planets/uranus?seasons=1')).toBe('uranus');
+  expect(linkedStudy('/planets/uranus?seasons=0')).toBeUndefined();
   expect(linkedStudy('/planets/jupiter?inside=1')).toBe('jupiter');
   expect(linkedStudy('/planets/saturn/moons/enceladus')).toBeUndefined();
   expect(linkedStudy('/planets/jupiter?plumes=1')).toBeUndefined();

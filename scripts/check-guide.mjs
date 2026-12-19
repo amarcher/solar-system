@@ -52,6 +52,32 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.SEASONS) {
+    await p.goto('/', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=async message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=async text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Show me a year on Uranus');
+      await wait('[Planetary seasons]');
+      await say('Northern summer');
+      await wait('82.2° N');
+      await say('Compare Saturn');
+      await wait('26.7° N');
+      await say('Compare Earth');
+      await wait('23.4° N');
+      await say('Equinox');
+      await wait('Sun over equator');
+      await say('Go back');
+      await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
+      assert.equal(new URL(p.url()).pathname,'/planets/uranus');
+      assert.deepEqual(errors,[]);
+      console.log('Stella planetary seasons and back');
+    }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,180))));throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.VENUS_DROP) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
