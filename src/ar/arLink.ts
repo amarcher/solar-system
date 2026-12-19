@@ -21,6 +21,7 @@ export function linkedStudy(path: string | null) {
   if (!path) return;
   const [route, query] = path.split('#')[0].split('?');
   const params = new URLSearchParams(query);
+  if (route === '/planets/mercury' && params.get('dawn') === '1') return 'mercury';
   if (route === '/planets/jupiter' && params.get('inside') === '1') return 'jupiter';
   if (route === '/planets/saturn/moons/enceladus' && params.get('plumes') === '1')
     return params.get('journey') === 'ocean-worlds' ? 'oceans' : 'enceladus';

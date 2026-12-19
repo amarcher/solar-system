@@ -21,6 +21,7 @@ function install(vrOnly) {
   window.__THREE_DEVTOOLS__ = new EventTarget();
   window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
     if (!s.isScene) return;
+    if (window.keepHeadsetScene) return; // A telescope has its own offscreen scene.
     window.scene = s;
     window.draws = 0;
     s.onBeforeRender = (gl, s, cam) => {
@@ -590,6 +591,60 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.MERCURY_DAWN){
+        try{
+          await p.evaluate(()=>window.keepHeadsetScene=true);
+          const request='Show me the double sunrise on Mercury';
+          await say(request);
+          if(room){
+            await p.waitForFunction(()=>!!scene.getObjectByName('Mercury telescope'));
+            assert.ok(!await p.evaluate(()=>!!scene.getObjectByName('MESSENGER ridge')));
+            await say('Show me the first sunrise');
+            await p.waitForTimeout(800);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/dawn-room.jpg'});
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          await context('[Double sunrise on Mercury]');
+          await p.waitForFunction(()=>!!scene.getObjectByName('MESSENGER ridge'));
+          const angle=()=>p.evaluate(()=>scene.getObjectByName('Mercury solar disk').material.uniforms.angle.value);
+          const shot=async id=>{
+            await p.waitForTimeout(600);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/dawn-'+room+'-'+id+'.jpg',quality:96});
+          };
+          await say('Show me the first sunrise');
+          await shot(1);
+          await press('Open telescope');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Mercury telescope'));
+          await shot('lens');
+          const a=await angle();
+          await say('Show me the reversal');
+          await shot(2);
+          assert.ok(await angle()<a-.015);
+          await say('Show me the second sunrise');
+          await shot(3);
+          assert.ok(await angle()>a);
+          await press('Try a circular orbit');
+          await context('Circular orbit');
+          await shot(4);
+          await press('Restore elliptical orbit');
+          await press('Replay sunrise');
+          await p.waitForTimeout(420);
+          const t=await angle();
+          await p.waitForTimeout(420);
+          assert.ok(await angle()>t);
+          if(room){
+            await press('Back to my room');
+            await p.waitForFunction(()=>!scene.getObjectByName('MESSENGER ridge')&&!!scene.getObjectByName('Mercury telescope'));
+          }
+          await press('Back to Mercury');
+          await p.waitForFunction(()=>!scene.getObjectByName('Mercury lookout'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Mercury double sunrise',room);
+        }catch(e){console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.OCEANS){
         try {
           if(process.env.OCEAN_LINK){

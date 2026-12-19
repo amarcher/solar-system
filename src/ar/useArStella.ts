@@ -1,3 +1,4 @@
+import {hint as dawnHint} from '../features/mercury/dawn';
 import {hint as plumeHint} from '../features/plumes/model';
 import { rainBrief } from '../features/pilot/titanRain';
 import { cloudAction, type CloudFlight, type CloudAction } from './cloudFlight';
@@ -56,7 +57,7 @@ export interface ArControls {
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
   showPhoto: (id: string, fromReport?: boolean) => boolean;
-  section?:import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive;
+  section?:import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn;
   rock?:Bennu;
   openBennu:(site?:boolean)=>boolean;
   signal?:Signal;
@@ -128,7 +129,7 @@ export interface ArControls {
   align:(request:AlignmentRequest|'pause'|'play')=>string;
   compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
-  openStudy: (body:'jupiter'|'enceladus'|'oceans')=>boolean;
+  openStudy: (body:'jupiter'|'enceladus'|'oceans'|'mercury')=>boolean;
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
   back: (toReport?:boolean) => boolean;
@@ -216,7 +217,7 @@ function describeView(id: string | null, view: ArControls | null) {
     ' Select nearby sand to mark a spot, then select the marker to step there.' +
     (view.selectable ? ' Select the parked vehicle or say “inspect Dragonfly” to step closer.' : '');
   if(view?.selectable)return scene+' Select the parked vehicle or say “inspect Dragonfly” to step closer.';
-  return [scene,(id==="saturn"||id==="enceladus")&&plumeHint,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “show me Pan” for an experiment with ring wakes in the room or “show me a moon breaking apart” to compare tides.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
+  return [scene,id==='mercury'&&dawnHint,(id==="saturn" ||id==="enceladus")&&plumeHint,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “show me Pan” for an experiment with ring wakes in the room or “show me a moon breaking apart” to compare tides.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
 }
 
 export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error' | 'blocked';

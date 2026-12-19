@@ -1,3 +1,14 @@
+import {
+  Dawn,
+  title as sunrise,
+  start,
+  end,
+  credit as dawnCredit,
+  explanation,
+  source,
+  elements,
+} from '../mercury/dawn';
+import { rocks, terrainSource } from '../pilot/rockyWorld';
 import { Dive, sources, credit } from '../ocean/dive';
 import { Plumes, limits, title } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
@@ -8,6 +19,31 @@ import { icons } from '../pilot/icons';
 import { insideTitle, illustrated, names, sections, insideSource, JupiterSection } from './jupiter';
 import '../rings/edge.css';
 
+function DawnClock({ model }: { model: Dawn }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      if (ref.current) ref.current.value = String(model.day);
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, [model]);
+  return (
+    <input
+      ref={ref}
+      aria-label="Earth days from perihelion"
+      type="range"
+      min={start}
+      max={end}
+      step=".01"
+      defaultValue={model.day}
+      onInput={(e) => model.seek(e.currentTarget.valueAsNumber)}
+    />
+  );
+}
+
 export function StudyDialog({
   model,
   back,
@@ -16,7 +52,7 @@ export function StudyDialog({
   guide,
   dive,
 }: {
-  model: JupiterSection | Plumes | Dive;
+  model: JupiterSection | Plumes | Dive | Dawn;
   guide?: React.ReactNode;
   dive?: () => void;
   back: () => void;
@@ -85,19 +121,22 @@ export function StudyDialog({
     </button>
   );
   const plume = model instanceof Plumes ? model : undefined;
+  const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
   const toggle = () =>
-    model instanceof Dive
-      ? model.depth(!model.deep)
-      : model instanceof Plumes
-        ? model.tap()
-        : model.tap('skin');
+    model instanceof Dawn
+      ? model.command(model.paused ? 'resume' : 'pause', back)
+      : model instanceof Dive
+        ? model.depth(!model.deep)
+        : model instanceof Plumes
+          ? model.tap()
+          : model.tap('skin');
   const layer = model instanceof JupiterSection ? model.layer : undefined;
   return (
     <dialog
       className="ice-view"
       ref={dialog}
-      aria-label={sea ? sea.title : plume ? title : insideTitle}
+      aria-label={dawn ? sunrise : sea ? sea.title : plume ? title : insideTitle}
       tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault();
@@ -159,7 +198,7 @@ export function StudyDialog({
             return;
           }
           const hit =
-            model instanceof Dive
+            model instanceof Dive || model instanceof Dawn
               ? undefined
               : model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
           if (hit === 'ice') plume?.tap();
@@ -174,19 +213,54 @@ export function StudyDialog({
         <header>
           {button(
             'back',
-            sea ? 'Back to ' + sea.name : plume ? 'Back to Enceladus' : 'Back to Jupiter',
+            dawn
+              ? 'Back to Mercury'
+              : sea
+                ? 'Back to ' + sea.name
+                : plume
+                  ? 'Back to Enceladus'
+                  : 'Back to Jupiter',
             back,
           )}
           {voice &&
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
-          {button('info', sea ? 'About the ocean' : plume ? 'About the plumes' : 'About the cutaway', () =>
-            read(!notes),
+          {button(
+            'info',
+            dawn
+              ? 'About the double sunrise'
+              : sea
+                ? 'About the ocean'
+                : plume
+                  ? 'About the plumes'
+                  : 'About the cutaway',
+            () => read(!notes),
           )}
         </header>
       )}
       {notes && (
         <aside>
-          {model instanceof Dive ? (
+          {model instanceof Dawn ? (
+            <>
+              <strong>{sunrise}</strong>
+              <p>{explanation}</p>
+              <p>
+                {model.circular ? 'Circular orbit experiment.' : 'Elliptical orbit.'} The slider spans 20
+                Earth days in 32 seconds. Drag it to pause at any point. Pinch or scroll to change the lens.
+              </p>
+              <p>
+                {terrainSource('mercury')} {dawnCredit}
+              </p>
+              <a href={source} target="_blank" rel="noreferrer">
+                NASA · Mercury’s day ↗
+              </a>
+              <a href={elements} target="_blank" rel="noreferrer">
+                JPL · Orbital elements ↗
+              </a>
+              <a href={rocks.mercury.url} target="_blank" rel="noreferrer">
+                USGS · MESSENGER terrain ↗
+              </a>
+            </>
+          ) : model instanceof Dive ? (
             <>
               <strong>{model.title}</strong>
               <p>{model.evidence}</p>
@@ -253,8 +327,19 @@ export function StudyDialog({
         </aside>
       )}
       {!cinema && (
-        <footer>
-          {model instanceof Dive ? (
+        <footer className={dawn ? 'ice-study' : undefined}>
+          {model instanceof Dawn ? (
+            <>
+              {button('replay', 'Replay sunrise', () => model.replay())}
+              <DawnClock model={model} />
+              {button('sunrise', 'Center the Sun', () => model.center())}
+              {button(
+                model.circular ? 'ellipseOrbit' : 'circleOrbit',
+                model.circular ? 'Restore elliptical orbit' : 'Try a circular orbit',
+                () => model.compare(),
+              )}
+            </>
+          ) : model instanceof Dive ? (
             <>
               {button(
                 model.deep ? 'up' : 'land',

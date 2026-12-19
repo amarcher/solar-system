@@ -44,6 +44,15 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## Double sunrise on Mercury
+
+Open Mercury’s scenes, say “Show me the double sunrise on Mercury” or follow `/planets/mercury?dawn=1`. Drag the time slider to stop the Sun, then switch the orbit from eccentric to circular while keeping the spin rate and instant. Stella can pause at the first rise, reversal and second rise. A shared clock runs for 32 seconds across 20 Earth days, independent of the Orrery date. Reduced motion starts paused. Use C for cinema mode.
+
+The installed app starts with a telescope in the room. Go to space reveals the sky at natural angular scale. The optional telescope magnifies the same view. Return to the room with the clock intact. [NASA](https://science.nasa.gov/mercury/facts/) describes the reversal. [JPL’s J2000 elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html) drive an idealized equatorial view at 89.3125° E with zero tilt and 3:2 spin. Local craters, the elevated lookout and glare are artistic. Regional relief uses the MESSENGER grid when available. Longitude and solar phase are illustrative, without a dated ephemeris.
+
+- `node scripts/check-mercury.mjs` checks two appearances in the actual pixel column, touch controls and a round trip. Unit tests check both horizon sources and compare the shadow calculation to direct sight lines.
+- With the local scripted voice session, run `MERCURY_DAWN=1 node scripts/check-guide.mjs` and `MERCURY_DAWN=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs`. Add `ROOM_GUIDE=1 XR_SPACE=1` for room transitions. Simulated stereo, controller, pinch, linked launch and one scripted SDK conversation passed. Check telescope focus, frame pacing, comfort and speech with a wearer.
+
 ## The Ocean Worlds
 
 Select The Ocean Worlds in Explore scenes, say “Start The Ocean Worlds” or open `/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds`. The visitor sets the pace across five stops. Trace the fractures, dive under Enceladus, trigger methane rain at Kraken Mare, look up at Jupiter from Europa and turn off the probe lamp below the ice. The notes and Stella distinguish [Cassini’s silica evidence](https://www.jpl.nasa.gov/news/spacecraft-data-suggest-saturn-moons-ocean-may-harbor-hydrothermal-activity/) and [Galileo’s magnetic measurements](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/) from imagined environments.
