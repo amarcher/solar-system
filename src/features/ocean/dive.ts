@@ -1,0 +1,113 @@
+import { MathUtils } from 'three';
+
+export type Sea = 'europa' | 'enceladus';
+export const europaRoute = '/planets/jupiter/moons/europa';
+export const sources = {
+  europa: 'https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/',
+  enceladus:
+    'https://www.jpl.nasa.gov/news/spacecraft-data-suggest-saturn-moons-ocean-may-harbor-hydrothermal-activity/',
+};
+export const credit =
+  'Artist’s impression under probe lights. Ice, currents, rocks and possible vents are imagined. Depths are compressed. No camera has visited these waters.';
+function clean(message: string) {
+  return message
+    .toLowerCase()
+    .trim()
+    .replace(/[.?!]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:(?:can|could|would) (?:we|you|i) )?(?:please )?/, '');
+}
+export function diveRequest(message: string, local?: string): Sea | undefined {
+  const match = clean(message).match(
+    /^(?:dive|go|take me|take us|show me|explore|visit) (?:down )?(?:(?:to|into|under|beneath|below|through) )?(?:the )?(?:(europa|enceladus)(?:['’]s?)? )?(?:subsurface |hidden )?(?:ice|ocean|water)(?: (?:on|of|under) (europa|enceladus))?$/,
+  );
+  if (!match) return;
+  const body = match[1] ?? match[2] ?? local;
+  if (body === 'europa' || body === 'enceladus') return body;
+}
+export class Dive {
+  readonly body: Sea;
+  readonly reduced: boolean;
+  constructor(body: Sea, reduced: boolean) {
+    this.body = body;
+    this.reduced = reduced;
+  }
+  get name() {
+    return this.body === 'europa' ? 'Europa' : 'Enceladus';
+  }
+  get title() {
+    return 'Beneath the ice of ' + this.name;
+  }
+  get evidence() {
+    return this.body === 'europa'
+      ? 'Galileo measured a changing magnetic field near Europa. A conducting layer of salty water could explain it.'
+      : 'Cassini found tiny silica grains. One explanation is hot water reacting with rock and mixing with cold ocean water. The chimneys here illustrate that possibility.';
+  }
+  private listeners = new Set<() => void>();
+  subscribe = (f: () => void) => {
+    this.listeners.add(f);
+    return () => {
+      this.listeners.delete(f);
+    };
+  };
+  snapshot = () => [this.body, this.deep, this.light, this.paused, this.notes].join('/');
+  changed() {
+    this.listeners.forEach((f) => f());
+  }
+  notes = false;
+  deep = false;
+  light = true;
+  paused = false;
+  pitch = 0.58;
+  target = 0;
+  zoom = 1;
+  drag(yaw: number, pitch = this.pitch) {
+    this.target = yaw;
+    this.pitch = MathUtils.clamp(pitch, -Math.PI / 2, Math.PI / 2);
+  }
+  magnify(z: number) {
+    this.zoom = MathUtils.clamp(z, 0.76, 3);
+  }
+  depth(deep: boolean) {
+    this.deep = deep;
+    this.drag(0, deep ? 0.055 : 0.58);
+    this.zoom = 1;
+    this.changed();
+  }
+  brief() {
+    return (
+      '[' +
+      this.title +
+      '] ' +
+      (this.deep ? 'Seafloor' : 'Ice ceiling') +
+      '. Probe lamp ' +
+      (this.light ? 'on' : 'off') +
+      '. ' +
+      (this.paused ? 'Particles paused. ' : '') +
+      this.evidence +
+      ' ' +
+      credit +
+      ' Offer “descend to the seafloor”, “ascend to the ice” or “turn off the lamp”.'
+    );
+  }
+  command(message: string, back: () => void) {
+    const q = clean(message);
+    if (/^(?:go back|back|leave the ocean|return to orbit)$/.test(q)) {
+      back();
+      return 'Leaving the ocean.';
+    }
+    if (
+      /^(?:descend|go deeper|dive deeper|(?:descend to|show me|go down to) (?:the )?(?:seafloor|sea floor|vents|bottom))$/.test(
+        q,
+      )
+    )
+      this.depth(true);
+    else if (/^(?:ascend|go up|ascend to the ice|return to the ice)$/.test(q)) this.depth(false);
+    else if (/^(?:turn|switch) (?:on|off) (?:the )?(?:probe )?(?:lamp|lights?)$/.test(q))
+      this.light = q.includes(' on');
+    else if (/^(?:pause|resume|play)(?: motion)?$/.test(q)) this.paused = q.startsWith('pause');
+    else return;
+    this.changed();
+    return this.brief();
+  }
+}

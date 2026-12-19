@@ -589,6 +589,41 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.OCEANS){
+        try {
+          await say('Start The Ocean Worlds');
+          for(let i=1;i<=5;i++){
+            await context('[The Ocean Worlds '+i+' of 5]');
+            console.log('Ocean Worlds',i,room);
+            if(i!==4)await say('Show me this step');
+            if(i===1&&room){
+              await say('Next stop');
+              await context('Go to space');
+              assert.ok(!await p.evaluate(()=>!!scene.getObjectByName('Ocean exhibit')));
+              await press('Go to space');
+              await context('Go to space active');
+            }
+            if(i===2||i===5){
+              const name='Beneath the ice of '+(i===2?'Enceladus':'Europa');
+              await p.waitForFunction(({name,i})=>{
+                const dive=scene.getObjectByName(name);
+                return dive && (i===2?dive.position.y===31:dive.children[0].material.uniforms.lamp.value<.03)
+              },{name,i});
+              if(i===5)await say('Turn on the lamp');
+              await p.waitForTimeout(920);
+              if(process.env.SHOTS)await p.screenshot({path:'/tmp/sea-'+room+'-'+i+'.jpg'});
+            }
+            if(i<5)await say('Next stop');
+          }
+          await say('End journey');
+          if(room)await press('Back to my room');
+          else await press('Back to Europa');
+          await p.waitForFunction(()=>!scene.getObjectByName('Ocean exhibit'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+        }catch(e){console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.PLUMES){
         const shot=async id=>{
           await p.waitForTimeout(1550);

@@ -52,6 +52,32 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.OCEANS) {
+    await p.goto('/', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=async message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=async text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Start the Ocean Worlds');
+      for(let i=1;i<=5;i++){
+        await wait('[The Ocean Worlds '+i+' of 5]');
+        console.log('Stella Ocean Worlds',i);
+        if(i!==4)await say('Show me this step');
+        if(i===2)await wait('Seafloor');
+        if(i===5)await wait('Probe lamp off');
+        if(i<5)await say('Next stop');
+      }
+      await say('End journey');
+      await say('Go back');
+      await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
+      await say('Dive into the ocean of Enceladus');
+      await wait('[Beneath the ice of Enceladus]');
+      assert.deepEqual(errors,[]);
+    }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,180))));throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.PLUMES) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

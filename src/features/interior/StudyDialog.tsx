@@ -1,10 +1,11 @@
+import { Dive, sources, credit } from '../ocean/dive';
 import { Plumes, limits, title } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
 import { fieldSource, fieldNote } from './field';
 import { useEffect, useRef, useState } from 'react';
 import { jupiterCloudMap } from '../../data/textureManifest';
 import { icons } from '../pilot/icons';
-import { insideTitle, illustrated, names, sections, insideSource, type JupiterSection } from './jupiter';
+import { insideTitle, illustrated, names, sections, insideSource, JupiterSection } from './jupiter';
 import '../rings/edge.css';
 
 export function StudyDialog({
@@ -12,8 +13,12 @@ export function StudyDialog({
   back,
   voice,
   talking,
+  guide,
+  dive,
 }: {
-  model: JupiterSection | Plumes;
+  model: JupiterSection | Plumes | Dive;
+  guide?: React.ReactNode;
+  dive?: () => void;
   back: () => void;
   voice?: () => void;
   talking: boolean;
@@ -80,13 +85,19 @@ export function StudyDialog({
     </button>
   );
   const plume = model instanceof Plumes ? model : undefined;
-  const toggle = () => (model instanceof Plumes ? model.tap() : model.tap('skin'));
-  const layer = model instanceof Plumes ? undefined : model.layer;
+  const sea = model instanceof Dive ? model : undefined;
+  const toggle = () =>
+    model instanceof Dive
+      ? model.depth(!model.deep)
+      : model instanceof Plumes
+        ? model.tap()
+        : model.tap('skin');
+  const layer = model instanceof JupiterSection ? model.layer : undefined;
   return (
     <dialog
       className="ice-view"
       ref={dialog}
-      aria-label={plume ? title : insideTitle}
+      aria-label={sea ? sea.title : plume ? title : insideTitle}
       tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault();
@@ -111,6 +122,7 @@ export function StudyDialog({
         e.preventDefault();
       }}
     >
+      {!cinema && !notes && guide}
       <div
         className="ice-view__sky"
         onPointerDown={(e) => {
@@ -146,9 +158,12 @@ export function StudyDialog({
             read(false);
             return;
           }
-          const hit = model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
+          const hit =
+            model instanceof Dive
+              ? undefined
+              : model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
           if (hit === 'ice') plume?.tap();
-          else if (hit && !(model instanceof Plumes)) model.tap(hit);
+          else if (hit && model instanceof JupiterSection) model.tap(hit);
           else if (cinema) setCinema(false);
         }}
         onLostPointerCapture={(e) => {
@@ -157,15 +172,30 @@ export function StudyDialog({
       />
       {!cinema && (
         <header>
-          {button('back', plume ? 'Back to Enceladus' : 'Back to Jupiter', back)}
+          {button(
+            'back',
+            sea ? 'Back to ' + sea.name : plume ? 'Back to Enceladus' : 'Back to Jupiter',
+            back,
+          )}
           {voice &&
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
-          {button('info', plume ? 'About the plumes' : 'About the cutaway', () => read(!notes))}
+          {button('info', sea ? 'About the ocean' : plume ? 'About the plumes' : 'About the cutaway', () =>
+            read(!notes),
+          )}
         </header>
       )}
       {notes && (
         <aside>
-          {model instanceof Plumes ? (
+          {model instanceof Dive ? (
+            <>
+              <strong>{model.title}</strong>
+              <p>{model.evidence}</p>
+              <p>{credit}</p>
+              <a href={sources[model.body]} target="_blank" rel="noreferrer">
+                NASA · Ocean evidence ↗
+              </a>
+            </>
+          ) : model instanceof Plumes ? (
             <>
               <strong>{title}</strong>
               <p>{model.note}</p>
@@ -224,7 +254,18 @@ export function StudyDialog({
       )}
       {!cinema && (
         <footer>
-          {model instanceof Plumes ? (
+          {model instanceof Dive ? (
+            <>
+              {button(
+                model.deep ? 'up' : 'land',
+                model.deep ? 'Ascend to the ice' : 'Descend to the seafloor',
+                toggle,
+              )}
+              {button('light', model.light ? 'Turn off the lamp' : 'Turn on the lamp', () =>
+                model.command(model.light ? 'turn off the lamp' : 'turn on the lamp', back),
+              )}
+            </>
+          ) : model instanceof Plumes ? (
             <>
               {button(
                 model.view === 'limb' ? 'lens' : 'up',
@@ -234,6 +275,7 @@ export function StudyDialog({
               {button('fly', model.view === 'pass' ? 'Replay flyover' : 'Fly through the plumes', () =>
                 model.go('pass'),
               )}
+              {dive && button('land', 'Dive under the ice', dive)}
               {button('plume', model.compare ? 'Hide paths' : 'Compare ice grains', () => model.toggle())}
             </>
           ) : (

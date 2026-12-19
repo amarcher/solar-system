@@ -44,6 +44,14 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## The Ocean Worlds
+
+Select The Ocean Worlds in Explore scenes, say “Start The Ocean Worlds” or open `/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds`. The visitor sets the pace across five stops. Trace the fractures, dive under Enceladus, trigger methane rain at Kraken Mare, look up at Jupiter from Europa and turn off the probe lamp below the ice. The notes and Stella distinguish [Cassini’s silica evidence](https://www.jpl.nasa.gov/news/spacecraft-data-suggest-saturn-moons-ocean-may-harbor-hydrothermal-activity/) and [Galileo’s magnetic measurements](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/) from imagined environments.
+
+- Open either moon’s scenes or say “Dive under Europa’s ice”. On the web add `?ocean=1` to the moon URL. Drag to look, pinch to zoom, use the arrow to change depth and C for a clean view. The lamp and particle motion work independently.
+- The room begins with a stationary model. Select Go to space before diving. The headset uses fixed depth stations with free head tracking. Returning to the room clears the dive. Depth, illumination, terrain, clouds of minerals and vents are illustrative. The scene transition skips drilling through the shell.
+- Verified locally with the production web build on desktop and emulated touch, rendered pause comparison, scripted Stella, simulated stereo, controller and hand input. Recheck with `node scripts/check-oceans.mjs`, `OCEANS=1 node scripts/check-guide.mjs` and `XR_JOURNEY=1 OCEANS=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` with the local scripted session. Add `ROOM_GUIDE=1 XR_SPACE=1` for the room. Physical comfort, headset frame pacing during transitions and live recognition still need a wearer.
+
 ## Enceladus and the E ring
 
 Open Enceladus plumes at Saturn or Enceladus, or share `/planets/saturn/moons/enceladus?plumes=1`. Tap the globe for the south pole, drag to turn, zoom by pinch or wheel and compare two launches. Choose the flyover for a 32-second pass. On the web C hides the controls for recording. The installed app accepts an explicit plume or Jupiter cutaway link in its room launch path. It waits for Go to space before offering flight. Try “Show me the plumes of Enceladus”, “show me the tiger stripes”, “compare the grains” and “fly through the plumes”.
