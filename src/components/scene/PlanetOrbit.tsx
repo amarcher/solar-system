@@ -57,7 +57,7 @@ interface PlanetOrbitProps {
   alignmentClock?:ResonanceClock;
   circularOrbits?:boolean;
   /** Tabletop visibility aid in scene units. Never scale the moon system. */
-  room?: {radiusBoost:number};
+  room?: {radiusBoost:number;arrival:number};
   selectedMoonId?: string;
   pointedId?: string | null;
   ioFlex?: boolean;
@@ -95,7 +95,8 @@ export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pu
     }
     if (!track.current) return;
     globe.current.scale.setScalar(1 + room.radiusBoost / planet.visualRadius);
-    track.current.opacity = Math.min(.25, .5 * room.radiusBoost);
+    const start = planet.orbitRadius * .028;
+    track.current.opacity = Math.min(.25, .5 * room.radiusBoost) * MathUtils.smoothstep(room.arrival, start, start + .7);
     track.current.visible = track.current.opacity > .005;
   });
   const groupRef = useRef<Group>(null);

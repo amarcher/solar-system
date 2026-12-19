@@ -97,7 +97,7 @@ import {resonant} from '../features/pilot/resonance';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { XROrigin, useXR } from '@react-three/xr';
-import { note } from './launch';
+import { linkedPath, note } from './launch';
 import type { SceneStatus } from './sceneStatus';
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Quaternion, Vector3,
@@ -116,7 +116,7 @@ import { SunMesh } from '../components/scene/Sun';
 import { celestialVertex } from '../components/scene/celestialShaders';
 import { FlightSky } from '../components/scene/CelestialLayers';
 import {
-  anchorInFront, arcAround, copyView, hazardsFor, type Hazard, createGrab, createView, dragView, flightView, focusScale, keepClear, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
+  ARRIVAL_PLACEMENT, arrivalTurn, anchorInFront, arcAround, copyView, hazardsFor, type Hazard, createGrab, createView, dragView, flightView, focusScale, keepClear, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
   FOCUS_PLACEMENT, PREVIEW_FOCUS_PLACEMENT, PREVIEW_PLACEMENT, ROOM_PLACEMENT, SAFE_SPOT, UNITS_PER_METER, ROOM_RADIUS_BOOST,
 } from './arPlacement';
 import { SpaceHands } from './SpaceHands';
@@ -232,7 +232,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Scene units per metre right now. Written once a frame by the scene, read by every panel. */
-const live = { radiusBoost: ROOM_RADIUS_BOOST, scale: UNITS_PER_METER, up: new Vector3(0, 1, 0) };
+const live = { arrival: 2, radiusBoost: ROOM_RADIUS_BOOST, scale: UNITS_PER_METER, up: new Vector3(0, 1, 0) };
 const visibleRadius = (body: Body) =>
   body.radius + (body.parentId || body.id === 'sun' ? 0 : live.radiusBoost);
 
@@ -668,6 +668,7 @@ const createFlight = () => ({
   provisional: null as null | { head: Vector3; forward: Vector3; frames: number },
   /** Where the Sun rests in the room view, in metres. */
   home: new Vector3(),
+  homeTurn:new Quaternion(),
   /** The middle of the row of buttons, in metres, where it is heading, and which way the row runs. */
   bar: new Vector3(),
   barTarget: new Vector3(),
@@ -1094,7 +1095,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     } else {
       flight.targetId = 'sun';
       flight.to.scale = UNITS_PER_METER;
-      flight.to.turn.identity();
+      flight.to.turn.copy(flight.homeTurn);
       flight.to.anchor.copy(flight.home);
       flight.toDarkness = 0;
     }
@@ -1589,11 +1590,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           flight.provisional = { head: head.clone(), forward: flat.normalize(), frames: 0 };
         }
       }
-      anchorInFront(head, direction, session ? ROOM_PLACEMENT : PREVIEW_PLACEMENT, flight.home);
+      const arrival = session && (!linkedPath || linkedPath === '/') &&
+        !moonLink && !eclipseLink && !titan && !lesson;
+      if(arrival)arrivalTurn(direction,bodyPosition('saturn'),flight.homeTurn);
+      else flight.homeTurn.identity();
+      live.arrival=arrival&&!reducedMotion?0:2;
+      anchorInFront(head, direction, arrival ? ARRIVAL_PLACEMENT : session ? ROOM_PLACEMENT : PREVIEW_PLACEMENT, flight.home);
       flight.bar.copy(anchorInFront(head, direction, BAR, flight.barTarget));
       flight.targetId = 'sun';
       flight.to.scale = UNITS_PER_METER;
-      flight.to.turn.identity();
+      flight.to.turn.copy(flight.homeTurn);
       flight.to.anchor.copy(flight.home);
       flight.toDarkness = 0;
       flight.space = 0;
@@ -1801,7 +1807,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     flight.barRight.set(-toBar.z, 0, toBar.x);
 
     flight.darkness = flight.fromDarkness + (flight.toDarkness - flight.fromDarkness) * progress;
-    live.radiusBoost = visiting ? 0 : ROOM_RADIUS_BOOST * (1 - flight.darkness / SKY_DARKNESS);
+    // A grab or a flight always takes precedence over the short reveal.
+    if (flight.dragging || flight.targetId!=='sun' || reducedMotion) live.arrival=2;
+    else live.arrival=Math.min(2, live.arrival+Math.min(.08,delta));
+    live.radiusBoost = visiting ? 0 : ROOM_RADIUS_BOOST * (1 - flight.darkness / SKY_DARKNESS) * smooth(Math.min(1,live.arrival/.85));
     if (!focusId && flight.elapsed >= FLIGHT_SECONDS && moonsOf) setMoonsOf(null);
     // Full space only holds on the viewer's spot: step off it and the room comes back.
     const fade = reducedMotion ? 1 : delta / SPACE_FADE_SECONDS;
