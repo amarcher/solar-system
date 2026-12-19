@@ -14,6 +14,7 @@ import { portraitBrief, ioHeatBrief,siteBrief } from './ioHeat';
 import { pathToNav } from '../../utils/routes';
 import { tideGuide } from './tideSource';
 import { pullExplanation } from './pullGuide';
+import { forcingBrief } from './ioForcing';
 import { ioInteriorBrief, ioInteriorHint } from './ioInterior';
 import { resonant, sweepBrief } from './resonance';
 import { alignmentBrief, pausedGeometry } from './alignment';
@@ -247,7 +248,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       pullBrief + (pilot.alignmentClock?.paceBrief() ?? '') + ' ' +
       alignmentBrief(pilot.alignmentClock?.snapshot() ?? '') +
       (paused && pilot.alignmentClock && !pilot.alignmentClock.scrubbing
-        ? ' ' + pausedGeometry(pilot.alignmentClock.current, !!pilot.circular) : '') +
+        ? ' ' + pausedGeometry(pilot.alignmentClock.current, !!pilot.circular, pilot.alignmentClock.ioForcing?.fraction) : '') +
       (place.moon ? ' The camera follows the moon around Jupiter. Offer “play one lap” to count. During a count dots above this moon fill once per orbit. Ask “how many laps so far?”' : ' Drag a moon along its orbit to move all three through time. Tap Io for a close-up. Offer “compare the moons’ tides” for simultaneous portraits, “show me Europa’s tides” or “show me Ganymede flex”.');
   if (pilot.alignmentClock && resonant(name) && !pilot.cinema && !pilot.hotSpot)
     scene += ' In the inset, tap a moon to follow it, tap Jupiter to pull back, or drag along a ring to scrub all three. Gold is Io, blue is Europa and violet is Ganymede. The spoke identifies the followed moon.';
@@ -261,7 +262,9 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
   if (pilot.resonance && place.level === 'orbit' && place.planet === 'jupiter' && resonant(name) && !pilot.cinema)
     scene += (pilot.hotSpot ? '' : ' Hold another moon or Jupiter on the orbit map to toggle its direct tide without changing the camera. A dashed teal link identifies a moon pair.') +
       (pilot.tidalArrows ? ' ' + tideGuide(pilot.tideSource) + (pilot.tideSource ? ' Tap the highlighted moon on the orbit map to swap roles.' : '') : ' Offer “show tidal arrows” to see how Jupiter stretches both sides.');
-  if(pilot.resonance && place.level==='orbit' && place.planet==='jupiter')scene+=' '+(pilot.insideIo?ioInteriorBrief:ioInteriorHint);
+  if(pilot.resonance && place.level==='orbit' && place.planet==='jupiter')scene+=' '+(pilot.insideIo
+    ? ioInteriorBrief + (pilot.circular ? '' : ' ' + forcingBrief(!!pilot.alignmentClock?.tugsOff()))
+    : ioInteriorHint);
   if (pilot.ioHeat) {
     scene += ' ' + ioHeatBrief + ' Tap a glow or say “Show me Loki Patera” or “Find Pele”.';
     if (pilot.landingTarget?.hotSpot) scene += ' Offer “Can I see Jupiter from there?” to preview this detection’s sky, then “land here” for the illustrated landscape at its coordinates.';

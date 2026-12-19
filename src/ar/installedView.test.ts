@@ -37,3 +37,9 @@ it('does not treat an unrelated or malformed link as a launch', () => {
     '/?scene=titan&viewpoint=1,NaN', '/?scene=titan&x=' + 'a'.repeat(8192),
   ]) expect(installedView(path)).toBeUndefined();
 });
+
+it('keeps the force comparison when sharing a pair with the headset', () => {
+  for(const url of ['/?scene=resonance&pull=io-europa&quantity=acceleration',
+    '/view/resonance/1,0,0,1,1,13,0,0,0/pull/io-europa/quantity/acceleration/'])
+    expect(jupiterLesson(installedView(url)!)).toMatchObject({gravity:'io-europa',acceleration:true});
+});

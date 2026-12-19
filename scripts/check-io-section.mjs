@@ -35,6 +35,7 @@ try {
           const g = scene.getObjectByName('Io mantle');
           window.slice = g
             ? {
+                oval: g.children[0].children[0].material.uniforms.oval.value,
                 stretch: g.parent.scale.x,
                 activity: g.children[0].children[0].material.uniforms.activity.value,
                 position: g.parent.parent.position.toArray(),
@@ -88,6 +89,16 @@ try {
       assert.ok(
         avg(frames.filter((f) => f.activity > 0.85)) > 1.2 * avg(frames.filter((f) => f.activity < 0.1)),
       );
+      await more();
+      await press('Turn off resonant tugs');
+      const fading = await sample(192);
+      const last = fading.at(-1);
+      console.log('Tugs off, one Io orbit', last);
+      assert.ok(last.oval > .12 && last.oval < .16 && last.activity < .04);
+      assert.ok(fading.every((v,i) => !i || v.oval <= fading[i-1].oval));
+      assert.ok(last.stretch > 1 && last.stretch < 1.13);
+      assert.ok(avg(fading.slice(-32)) < avg(frames.filter(f=>f.activity>.85))*.8);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/io-damped'+touch+'.jpg'});
       await p.keyboard.press('Space');
       const hold = (await sample(20)).at(-1);
       assert.deepEqual((await sample(10)).at(-1), hold);
@@ -97,8 +108,17 @@ try {
       assert.ok(href.includes('/section/io/'), href);
       await p.goto(href, { waitUntil: 'networkidle' });
       const restored = (await sample(50)).at(-1);
+      assert.ok(href.includes('/forcing/off-'), href);
+      assert.ok(Math.abs(restored.oval - hold.oval) < .0001);
       assert.ok(Math.abs(restored.stretch - hold.stretch) < 0.001);
       assert.ok(Math.abs(restored.activity - hold.activity) < 0.002);
+      await more();
+      await press('Restore resonant tugs');
+      assert.ok(Math.abs((await sample(5)).at(-1).oval - hold.oval) < .0001);
+      await p.keyboard.press('Space');
+      const recovery = await sample(192);
+      assert.ok(recovery.at(-1).oval > .86 && recovery.some(f=>f.activity>.5));
+      await p.keyboard.press('Space');
       await p.keyboard.press('o');
       await sample(20);
       await p.keyboard.press('Space');

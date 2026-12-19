@@ -42,6 +42,7 @@ import { nextDiscovery } from '../../voice/discovery';
 import { icons } from './icons';
 import { photographic } from './kraken';
 import { glance, isPassage, passages, type FlightControl } from './flightControls';
+import { forcingLabel, forcingBrief, forcingRequest, forcingReading, forcingNote } from './ioForcing';
 import {ioInteriorRequest,ioInteriorBrief,ioInteriorNote,ioInteriorSource} from './ioInterior';
 import {portraitReading, type IoAnswer, ioObservation, ioSurfaceAnswer, ioNormal, brightest, brightnessRank, ioReadingAnswer, linkedSite,measurement,nextFainter,requestedSite,siteBrief,type IoSite} from './ioHeat';
 import { IoHeatCredit } from './IoHeatCredit';
@@ -407,6 +408,7 @@ function Flight({ host, saved }: FlightProps) {
   const holdPass = place.ioPass !== undefined && playedPass !== place.ioPass && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [clock] = useState(() => {
     const value = new ResonanceClock(saved?.pace);
+    if (saved?.ioForcing) value.ioForcing = { ...saved.ioForcing };
     const stop = new URLSearchParams(location.search).get('alignment');
     if (!saved && isNamedStop(stop) && host.start === stopScene(stop))
       value.stage(stop, matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -511,6 +513,10 @@ function Flight({ host, saved }: FlightProps) {
   const flexing = outlined && world === 'io';
   const showingHeat=comparing && world==='io' && heat;
   const insideIo=section && flexing && !heat;
+  const tugsOff = useSyncExternalStore(clock.subscribe, clock.tugsOff);
+  useEffect(() => {
+    if (!insideIo || circular) clock.resetForcing();
+  }, [insideIo, circular, clock]);
   useEffect(()=>{ if(section && !insideIo)setSection(false); },[section,insideIo]);
   function seeIo(open:boolean){
     if(open){
@@ -563,6 +569,7 @@ function Flight({ host, saved }: FlightProps) {
     if (!url.searchParams.has('scene')) return;
     const passage = destination === 'kraken' ? entry.aim.passage : undefined;
     const snapshot = destination === 'kraken' && entry.step === 0 ? originalSea : undefined;
+    if (!insideIo || circular) url.searchParams.delete('forcing');
     if (insideIo) url.searchParams.set('section', 'io');
     else if (url.searchParams.get('section') === 'io') url.searchParams.delete('section');
     const wet=destination==='kraken' && shower.enabled;
@@ -598,7 +605,7 @@ function Flight({ host, saved }: FlightProps) {
     url.searchParams.delete('outline');
     url.searchParams.delete('alignment');
     history.replaceState(history.state, '', url);
-  }, [destination, direct, entry.aim.passage, entry.step, originalSea, shower.enabled,insideIo]);
+  }, [destination, direct, entry.aim.passage, entry.step, originalSea, shower.enabled,insideIo,circular]);
   const profile = !lineup && comparing && !showingHeat && selected && resonant(selected.id) ? selected.id : undefined;
   const Notes = profile ? 'details' : 'div';
   const hotSpot=showingHeat && !cinema && (panel==='focus'||panel==='info'||panel==='voice') ? selected?.hotSpot : undefined;
@@ -1490,10 +1497,18 @@ function Flight({ host, saved }: FlightProps) {
   }
   function sceneReading(question: string) {
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
+      const forcing = insideIo && forcingRequest(question);
+      if (forcing) {
+        if (circular) return 'Restore eccentric orbits first. The circular comparison holds all three tracks round.';
+        if (forcing === 'read') return forcingReading(clock.ioForcing);
+        clock.setForcing(forcing === 'on');
+        close();
+        return forcingBrief(forcing === 'off') + (paused ? ' Resume to see the change.' : '');
+      }
       const action=ioInteriorRequest(question);
       if(action==='open'){seeIo(true);return ioInteriorBrief;}
       if(action==='close' && insideIo){seeIo(false);return 'The cutaway is closed. The same orbit continues.';}
-      if(action==='explain' && insideIo)return ioInteriorBrief;
+      if(action==='explain' && insideIo)return ioInteriorBrief + (circular ? '' : ' ' + forcingBrief(tugsOff));
     }
     if (titan || cloudFlight) {
       const answer = (titan?titanSound:windSound).answer(question);
@@ -1997,7 +2012,7 @@ function Flight({ host, saved }: FlightProps) {
   function snapshotLink() {
     return viewLink(location.origin, place, {
       aim: entry.aim, paused, skyFrame, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
-      circular, heat, insideIo, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
+      circular, heat, insideIo, ioForcing: clock.ioForcing, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
     });
   }
   function openHeadset() {
@@ -2402,6 +2417,10 @@ function Flight({ host, saved }: FlightProps) {
                 {!lineup && place.level === 'orbit' && landing(landingTarget)}
                 {comparing && !lineup && !related.includes('tide-lineup') && button('lineup','Compare tides',()=>explore('tide-lineup'))}
                 {lineup && button('heat', 'Juno infrared hot spots', () => { setPortraitHeat(!portraitHeat); close(); }, portraitHeat)}
+                {insideIo && !circular && button(tugsOff ? 'relink' : 'unlink', forcingLabel(tugsOff), () => {
+                  clock.setForcing(tugsOff);
+                  close();
+                }, tugsOff)}
                 {comparing && world==='io' && button('interior',insideIo?'Close cutaway':'Inside Io',()=>seeIo(!insideIo),insideIo)}
                 {(tideSource || !flexing || circular) && heatButton}
                 {showingHeat && button('brightest','Brightest hot spot on Io',()=>visitReading(brightest))}
@@ -2572,7 +2591,7 @@ function Flight({ host, saved }: FlightProps) {
                       ? 'Circular comparison. The moons keep the same rhythm. Each stays the same distance from Jupiter, so its tidal bulge holds steady in this model.'
                       : 'Io makes four circuits to Europa’s two and Ganymede’s one. Gold links mark alignments. Repeated tugs keep the orbits oval. Each moon stretches more as it nears Jupiter. Internal friction turns flexing into heat.'}{' '}
                     {outlined && !flexing && 'The dashed circle shows a sphere of the same volume. Each moon’s shape change is magnified separately. Drag violet Ganymede through one lap to compare the rhythm. '}
-                    {insideIo && <>{ioInteriorNote} <a href={ioInteriorSource} target="_blank" rel="noreferrer">NASA · Inside Io</a>{' '}</>}
+                    {insideIo && <>{ioInteriorNote} {forcingNote} <a href={ioInteriorSource} target="_blank" rel="noreferrer">NASA · Inside Io</a>{' '}</>}
                     {flexing && 'Drag any moon in the inset. In one lap of violet Ganymede, blue Europa makes two and gold Io makes four. Orbit spacing is compressed. The dashed outline marks a sphere with the same volume as Io. Compare the limb nearest Jupiter with the top and bottom. On Io the solid surface can move by about 100 metres. '}
                     {tidalArrows && <>{fieldBrief(tideSource)} <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL</a>{' '}</>}
                     {pullPair && <>{pullExplanation(pullPair, acceleration)} <a href={acceleration ? "https://ssd.jpl.nasa.gov/sats/phys_par/" : "https://ssd.jpl.nasa.gov/sats/elem/"} target="_blank" rel="noreferrer">JPL</a>{' '}</>}

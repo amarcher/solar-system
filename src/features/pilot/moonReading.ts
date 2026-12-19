@@ -131,6 +131,7 @@ export class MoonReading {
     viewpoint: 'orbit' | 'surface',
     shown?: PullPair,
     meeting?: PullPair,
+    changingIo = false,
   ) {
     const text = message
       .toLowerCase()
@@ -234,6 +235,14 @@ export class MoonReading {
         ' This compares the tidal gradient at different distances. The orbit is exaggerated. This percentage does not measure heating.';
     }
     if (selected && askPull) return pull(selected[0], selected[1], gap(selected[0], selected[1]));
+    if (changingIo && (compare || body === 'io')) {
+      const e = this.positions.io.e;
+      const fraction = Math.round(100 * e / displayEccentricity('io'));
+      return 'Io’s orbit was at about ' + fraction + '% of its original illustrated eccentricity. ' +
+        'For that orbit, Jupiter’s tidal gradient drops by ' + tideDrop(e) +
+        ' from nearest to farthest. The smaller the drop, the less the bulge changes. ' +
+        'Europa and Ganymede keep their original tracks in this experiment.';
+    }
     if (compare) {
       if (trio.every(id=>this.positions[id].e === 0))
         return 'All three shapes stay steady on circular orbits in this model.';
