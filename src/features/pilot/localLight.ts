@@ -6,12 +6,13 @@ import { tycho, east, lunarNorth } from './tycho';
 import { Color, Vector3, Vector4, type MeshStandardMaterial } from 'three';
 import type { Moon, Planet } from '../../types/celestialBody';
 import { transitRadius } from './ioTransit';
+import { iceEdges, iceSampler } from './headsetIce';
 import { moonVisualRadius } from '../../utils/moonFraming';
 import { getPlanetPosition, getMoonPosition } from '../../utils/planetPositions';
 
 // Parallel rays match the local Explore lamp. The compressed distances
 // illustrate transits and eclipses, and are not an ephemeris.
-export function localLight(planet: Planet) {
+export function localLight(planet: Planet, ice?: import('three').Data3DTexture) {
   const sun = new Vector3();
   const parent = new Vector4();
   const casters = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0));
@@ -87,11 +88,13 @@ export function localLight(planet: Planet) {
     }
   }
   function material(layer: 'planet' | 'satellite' | 'cloud' | 'terrain') {
+    const field = layer === 'terrain' ? ice : undefined;
     const satellite = layer === 'satellite' || (layer === 'terrain' && !rockyWorld(planet.id));
     const mutual = satellite && planet.id === 'jupiter';
     const receiver = mutual ? 'varying vec3 receiverCenter;\n' : '';
     const compile = (shader: Parameters<MeshStandardMaterial['onBeforeCompile']>[0]) => {
       Object.assign(shader.uniforms, uniforms);
+      if (field) shader.uniforms.iceField = {value:field};
       const lunar = layer === 'terrain' && planet.id === 'earth';
       if (lunar) Object.assign(shader.uniforms, dawnUniforms);
       shader.vertexShader =
@@ -162,7 +165,7 @@ export function localLight(planet: Planet) {
       shader.fragmentShader =
         receiver + declarations +
         (lunar ? dawnShader : '') +
-        (layer === 'terrain' ? surfaceNoise : '') +
+        (field ? iceSampler : layer === 'terrain' ? surfaceNoise : '') +
         shader.fragmentShader.replace(
           '#include <lights_fragment_end>',
           `
@@ -219,7 +222,7 @@ export function localLight(planet: Planet) {
     };
     return {
       onBeforeCompile: compile,
-      customProgramCacheKey: () => 'pilot-light-' + layer + '-' + planet.id,
+      customProgramCacheKey: () => 'pilot-light-' + layer + '-' + planet.id + (field ? '-headset-ice' : ''),
     };
   }
   return {
@@ -367,7 +370,11 @@ const surfaceRelief = `
  #endif
  vec3 q=patchPoint*materialScale;
  float footprint=max(length(fwidth(q)),minimumFootprint);
+ #ifdef HEADSET_ICE
+ ${iceEdges}
+ #else
  ${plateEdges}
+ #endif
  #ifdef IO_FLOW
  // Broken clinker ridges above a recessed seam. Preserve broad hills and
  // collision heights while giving the small facets their own lighting.
@@ -379,7 +386,12 @@ const surfaceRelief = `
     .16*clinker*broken+.039*scoria+.087*plates;
  roughnessFactor=clamp(.78+.22*clinker+.12*split,.6,.99);
  #else
+ #ifdef HEADSET_ICE
+ vec4 surfaceGrain=packedIce(q*.89+vec3(bend*.35))-.5;
+ float chipped=surfaceGrain.x;
+ #else
  float chipped=crystals(q*.84+vec3(bend*.35));
+ #endif
  float wear=smoothstep(-.16,.35,bend+.43*chipped);
  split*=.48+.48*wear;
  float lip=exp(-14.*abs(edge-.075)) * wear * (1.-smoothstep(.15,.95,footprint));
@@ -408,9 +420,14 @@ const frost = `
  vec3 q=patchPoint*360000.;
  float footprint=length(fwidth(q));
  #endif
+ #ifdef HEADSET_ICE
+ float grain=1.+.35*surfaceGrain.y*(1.-smoothstep(.4,1.5,footprint));
+ grain+=.44*flakes;
+ #else
  float grain=1.+.35*crystals(q)*(1.-smoothstep(.4,1.5,footprint));
  grain+=.44*crystals(q*4.1)*(1.-smoothstep(.1,.37,footprint));
  grain+=.36*crystals(q*16.7)*(1.-smoothstep(.025,.09,footprint));
+ #endif
  #ifdef JOVIAN_ROCK
    float bedding=crystals(q*.14)+.35*crystals(q*.61);
    float rough=grain*(1.+.69*bedding*(1.-smoothstep(.9,6.,footprint)));

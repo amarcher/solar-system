@@ -1,3 +1,4 @@
+import { checkIcePlayback } from './check-ice-playback.mjs';
 import { prepareAudioTest } from './check-stella-audio.mjs';
 import { checkNewsTool } from './check-news-tool.mjs';
 import { checkPortraitGuide } from './check-portrait-guide.mjs';
@@ -113,7 +114,7 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
-    if(process.env.OBSERVATORY || process.env.IO_SECTION || process.env.RAIN_LINK || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
+    if(process.env.OUTER_LINK || process.env.OBSERVATORY || process.env.IO_SECTION || process.env.RAIN_LINK || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
       if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
     });
     const room=!!process.env.ROOM_GUIDE;
@@ -1469,6 +1470,7 @@ try {
           await p.waitForTimeout(1500);
           const restored=await sizes();
           assert.ok(Math.abs(restored.jupiter[0]-before.jupiter[0])<.1);
+          await checkIcePlayback(p,say,context,press);
           assert.deepEqual(guideErrors,[]);
         }
         console.log('Outer Worlds shared chapter and room entry passed',target);

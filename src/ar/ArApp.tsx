@@ -1,3 +1,4 @@
+import { useFramePace } from './useFramePace';
 import { moonView } from './moonView';
 import { skyNames } from '../features/pilot/galileanSky';
 import { installedView } from './installedView';
@@ -116,18 +117,7 @@ function LaunchSession() {
     return () => { clearTimeout(pending); release(); };
   }, [gl]);
 
-  // How smoothly the first half minute ran, for the launch log.
-  const pace = useRef({ frames: 0, seconds: 0, slowest: 0, reports: 0 });
-  useFrame(({ gl: renderer }, delta) => {
-    const count = pace.current;
-    if (!renderer.xr.isPresenting || count.reports >= 6) return;
-    count.frames++;
-    count.seconds += delta;
-    count.slowest = Math.max(count.slowest, delta);
-    if (count.seconds < 5) return;
-    note(`${Math.round(count.frames / count.seconds)} frames a second, slowest frame ${Math.round(count.slowest * 1000)} ms`);
-    pace.current = { frames: 0, seconds: 0, slowest: 0, reports: count.reports + 1 };
-  });
+  useFramePace('Launch', 6);
   return null;
 }
 

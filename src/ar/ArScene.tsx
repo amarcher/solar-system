@@ -1,3 +1,4 @@
+import { useFramePace } from './useFramePace';
 import {restoreStudy} from '../features/interior/studyLink';
 import {BlueDot,dotRequest,title as dotTitle} from '../features/dot/model';
 import {DotModel} from '../features/dot/BlueDot';
@@ -966,10 +967,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     scoutHeld || (!!surface?.anchor.mare && surface.paused));
   const miniatureSound=useEnvironmentSound(showingCraft?'Dragonfly':undefined,stella==='on'||stella==='connecting',false,rotorMix,rotorNote);
   // Give the stereo landscape a sustainable budget. Keep the room's
-  // higher refresh rate outside Titan and restore it on return.
+  // higher refresh rate outside Titan and Europa and restore it on return.
   const titanVisible = !!ground && !signal;
+  const europaVisible = visiting?.anchor.id === 'europa';
+  const landscape = titanVisible || europaVisible;
   useEffect(() => {
-    if (!titanVisible || !session?.supportedFrameRates?.includes(72) || !session.updateTargetFrameRate) return;
+    if (!landscape || !session?.supportedFrameRates?.includes(72) || !session.updateTargetFrameRate) return;
     const previous = session.frameRate;
     if (!previous || previous <= 72) return;
     const target = (rate:number) => session.updateTargetFrameRate!(rate)
@@ -977,25 +980,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       .catch(() => note('frame rate request unavailable'));
     void target(72);
     return () => { void target(previous); };
-  }, [session, titanVisible]);
-  // Most landings happen well after startup diagnostics end. Keep two
-  // short samples per activity on device, ignoring suspended sessions.
-  const titanPace = useRef({ motion: '', seconds: 0, frames: 0, slowest: 0, reports: 0 });
-  useFrame((_, delta) => {
-    const motion = titanVisible ? (ground.site === 'titan' ? 'Titan dunes ' : 'Kraken Mare ') + ground.anchor.motion : '';
-    const sample = titanPace.current;
-    if (motion !== sample.motion || (motion && (delta > 1 || session?.visibilityState === 'hidden'))) {
-      titanPace.current = { motion, seconds: 0, frames: 0, slowest: 0, reports: 0 };
-      return;
-    }
-    if (!motion || sample.reports >= 2) return;
-    sample.frames++;
-    sample.seconds += delta;
-    sample.slowest = Math.max(sample.slowest, delta);
-    if (sample.seconds < 5) return;
-    note(`${motion} ${Math.round(sample.frames / sample.seconds)} fps, slowest ${Math.round(sample.slowest*1000)} ms`);
-    titanPace.current = { motion, seconds: 0, frames: 0, slowest: 0, reports: sample.reports + 1 };
-  });
+  }, [session, landscape]);
+  useFramePace(titanVisible
+    ? (ground.site === 'titan' ? 'Titan dunes ' : 'Kraken Mare ') + ground.anchor.motion
+    : europaVisible ? 'Europa ' + (portal ? 'window' : visiting.moving ? 'flight' : 'hover') : '', 2);
   const titanSite = surface?.anchor;
   const titanClock = surface?.clock;
   const raining=surface?.shower?.enabled;
