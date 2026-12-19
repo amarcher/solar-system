@@ -11,6 +11,7 @@ import { ConstellationLines } from './ConstellationLines';
 import { celestialVertex, galaxyFragment } from './celestialShaders';
 
 interface CelestialLayersProps {
+  above?: boolean;
   frame: CelestialFrame;
   showConstellations: boolean;
   showNames: boolean;
@@ -61,7 +62,7 @@ export function FlightSky({ dimRef, headset = false }: { dimRef?: React.RefObjec
 }
 
 /** A common J2000 frame prevents drift between the image, stars and teaching lines. */
-export function CelestialLayers({ frame, showConstellations, showNames, dimRef }: CelestialLayersProps) {
+export function CelestialLayers({ above, frame, showConstellations, showNames, dimRef }: CelestialLayersProps) {
   const { moonFrame, engineReady, timeRef, observer } = useAstronomy();
   const group = useRef<Group>(null);
   const matrix = useMemo(() => new Matrix4(), []);
@@ -83,11 +84,11 @@ export function CelestialLayers({ frame, showConstellations, showNames, dimRef }
     <group ref={group} visible={engineReady}>
       {frame === 'ecliptic' && !moonFrame ? <SystemSky /> : (
         <>
-          <MilkyWay opacity={moonFrame ? .055 : undefined} dimRef={dimRef} horizon={frame === 'horizon'} />
-          <RealisticStarField sizeScale={moonFrame ? 1.45 : 1} dimRef={dimRef} horizon={frame === 'horizon'} />
+          <MilkyWay opacity={moonFrame ? .055 : above ? .42 : undefined} dimRef={dimRef} horizon={!above && frame === 'horizon'} />
+          <RealisticStarField sizeScale={moonFrame || above ? 1.45 : 1} dimRef={dimRef} horizon={!above && frame === 'horizon'} />
         </>
       )}
-      {showConstellations && <ConstellationLines showNames={showNames} dimRef={dimRef} horizon={frame === 'horizon'} />}
+      {showConstellations && <ConstellationLines showNames={showNames} dimRef={dimRef} horizon={!above && frame === 'horizon'} />}
     </group>
   );
 }

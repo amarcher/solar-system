@@ -43,6 +43,7 @@ export function OverviewDock({
   const {events, hint, selected, hide} = useDockHint();
   const active = more ? 'more' : panel;
   const skyMode = !!sky;
+  const lift = sky?.finder.lift;
   function closeFinder() {
     const trigger = dock.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]');
     if (document.activeElement?.matches(':focus-visible')) trigger?.focus();
@@ -115,6 +116,7 @@ export function OverviewDock({
         wake();
         if (e.key === 'Escape') {
           if (active || cinema) close();
+          else if(lift)lift.move('down');
           else if (world) onBack();
         }
       }
@@ -137,7 +139,7 @@ export function OverviewDock({
       listeners.abort();
       window.clearTimeout(timer);
     };
-  }, [active, cinema, setCinema, setMore, world, onBack, skyMode]);
+  }, [active, cinema, setCinema, setMore, world, onBack, skyMode, lift]);
 
   function button(id: Panel, label: string, icon: ReactNode) {
     return (
@@ -229,14 +231,14 @@ export function OverviewDock({
           {scenes}
         </ShortcutHint.Provider>
         {sky && <>
-          {button('finder', 'Find in sky', <>
+          {!sky.finder.lift && button('finder', 'Find in sky', <>
             <circle cx="10" cy="10" r="7.5" />
             <path d="M15.5 15.5 22 22M10 5.5 11.2 9 14.5 10 11.2 11 10 14.5 8.8 11 5.5 10 8.8 9Z" />
           </>)}
           {!cinema && <SkyFinder {...sky.finder} open={active === 'finder'} close={closeFinder} showLaunch={!active && !sky.idle} />}
-          <ObserverPicker expanded={active === 'site'} toggle={() => toggle('site')} tracking={sky.tracking}>
+          {!sky.finder.lift && <ObserverPicker expanded={active === 'site'} toggle={() => toggle('site')} tracking={sky.tracking}>
             {sky.compass}
-          </ObserverPicker>
+          </ObserverPicker>}
         </>}
         {(mode === 'orrery' || skyMode) &&
           button(
@@ -268,7 +270,7 @@ export function OverviewDock({
             {meetings.pair && <button className="time-controls__now-btn" type="button" onClick={()=>{meetings.restore();closeFinder();}}>Restore time</button>}
           </>}
         </TimeControls>}
-        {button(
+        {!sky?.finder.lift && button(
           'mode',
           'Change view',
           <>
@@ -278,7 +280,7 @@ export function OverviewDock({
         )}
         {panel === 'mode' && <ModeToggle onSelect={() => setPanel(null)} />}
         {stella}
-        {button(
+        {!sky?.finder.lift && button(
           'more',
           'More controls',
           [5, 12, 19].map((x) => <circle key={x} cx={x} cy="12" r="1.6" fill="currentColor" stroke="none" />),

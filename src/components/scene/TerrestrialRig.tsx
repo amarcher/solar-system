@@ -35,6 +35,7 @@ export type SkyLookRequest =
 const skyLenses = { wide: 1, natural: 2, telephoto: 10, telescope: 96 };
 
 interface TerrestrialRigProps {
+  lift?: import('../../sceneLayout/skyLift').SkyLift;
   recorder?: React.RefObject<SkyCamera>;
   labels?: boolean;
   constellations?: boolean;
@@ -55,6 +56,7 @@ interface TerrestrialRigProps {
  * in altitude-azimuth style. Supports device orientation for mobile.
  */
 export function TerrestrialRig({
+  lift,
   selected,
   satelliteZoom,
   recorder,
@@ -285,12 +287,24 @@ export function TerrestrialRig({
     }
   }, [deviceOrientation]);
 
+  useFrame((_,dt)=>{
+    const c=controlsRef.current;
+    if(!lift || !c)return;
+    const pose=lift.advance({azimuth:c.azimuthAngle,polar:c.polarAngle,zoom:c.camera.zoom},dt,reducedMotion);
+    if(!pose)return;
+    aim.current=null;
+    c.stop();
+    c.rotateTo(pose.azimuth,pose.polar,false);
+    c.zoomTo(pose.zoom,false);
+    c.update(0);
+  },-1.3);
+
   // A telescope aimed with the finder follows the selected body as Earth
   // turns. Any manual pan releases it. Use the same time sample as SkyScene.
   useFrame(() => {
     const controls = controlsRef.current;
     const target = aim.current;
-    if (!controls || !target?.id || !engineReady || deviceOrientation || controls.camera.zoom < 10) return;
+    if (lift || !controls || !target?.id || !engineReady || deviceOrientation || controls.camera.zoom < 10) return;
     if (fixed.current !== null) {
       if (Math.trunc(timeRef.current) === fixed.current) return;
       fixed.current = null;
@@ -311,9 +325,10 @@ export function TerrestrialRig({
     // CameraControls pivots around a nearby target. Center the optical
     // projection on the observer so magnification cannot amplify parallax.
     controls.camera.position.set(0, 0, 0);
+    lift?.orient(controls.camera.quaternion,controls.azimuthAngle,controls.polarAngle);
     controls.camera.updateMatrixWorld();
     const zoom = controls.camera.zoom;
-    if (recorder && engineReady) {
+    if (recorder && engineReady && !lift) {
       recorder.current.frame = {
         time: Math.trunc(timeRef.current),
         site: observer,
@@ -336,8 +351,12 @@ export function TerrestrialRig({
         const altitude = target.altitude + (wide.altitude - target.altitude) / (zoom * zoom);
         turnTo({ azimuth: target.azimuth, altitude }, false);
       }
-      controls.azimuthRotateSpeed = controls.polarRotateSpeed = 1 / zoom;
     }
+    // CameraControls maps one viewport height to a whole turn. Let the
+    // globe follow a fingertip at the current angular scale instead.
+    const speed = lift && 'fov' in controls.camera
+      ? -Math.tan(controls.camera.fov * Math.PI / 360) / Math.PI : 1;
+    controls.azimuthRotateSpeed = controls.polarRotateSpeed = speed / zoom;
     if (!deviceOrientation || !headingRef || !pitchRef) return;
 
     const heading = headingRef.current;
@@ -352,7 +371,7 @@ export function TerrestrialRig({
       ref={controlsRef}
       minZoom={1}
       maxZoom={
-        isDiscPlanet(selected)
+        lift?.phase==='above'?6:isDiscPlanet(selected)
           ? 80000
           : look && 'shadow' in look && look.shadow && look.id === 'jupiter'
             ? 3400

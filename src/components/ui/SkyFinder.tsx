@@ -1,3 +1,5 @@
+import type { SkyLift, LiftAction } from '../../sceneLayout/skyLift';
+import { icons } from '../../features/pilot/icons';
 import { SkyAlbum } from './SkyAlbum';
 import type { Album } from '../../hooks/useSkyMoments';
 import { useMemo, useState } from 'react';
@@ -10,6 +12,8 @@ import { compassPoint, skyBodyColor, sortForFinder, type SkyBody } from '../../a
 import './SkyFinder.css';
 
 export interface SkyFinderProps {
+  lift?:SkyLift;
+  liftAction:(action:LiftAction)=>void;
   album: Album;
   shadow: ReturnType<typeof useSkyShadow>;
   planets: Planet[];
@@ -33,6 +37,7 @@ function describeHeight(altitude: number): string {
  * around a sky full of stars until a dot turns up.
  */
 export function SkyFinder({
+  lift, liftAction,
   album,
   shadow,
   planets,
@@ -97,13 +102,25 @@ export function SkyFinder({
     [engineReady, open, displayTime, observer],
   );
   if (!engineReady) return null;
+  const action=(id:LiftAction,label:string,path:string)=>(
+    <button className={lift?'app__toolbar-btn':undefined} type="button" title={label} aria-label={label} onClick={()=>{if(open)close();liftAction(id)}}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
+    </button>
+  );
+  if(lift)return <>
+    {action('down','Return to my sky',icons.land)}
+    {action(lift.marker?'hide':'mark',lift.marker?'Hide launch site':'Mark launch site','M3 12h4m10 0h4M12 3v4m0 10v4M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0')}
+    {target&&action('continue','Continue to '+target.name,icons.fly)}
+  </>;
   if (!open)
     return (
       <>
         {target && showLaunch && (
+          <div className="sky-finder__launch">
+          {!shadow.kind&&action('up','Rise above Earth',icons.climb)}
           <button
             type="button"
-            className="sky-finder__chip sky-finder__launch"
+            className="sky-finder__chip"
             onClick={() => onLaunch(target.id)}
             aria-label={'Fly to ' + target.name + ' in the Orrery'}
           >
@@ -121,6 +138,7 @@ export function SkyFinder({
             </svg>
             {target.name}
           </button>
+          </div>
         )}
       </>
     );
@@ -256,6 +274,7 @@ export function SkyFinder({
         </p>
       )}
       <div className="sky-finder__actions">
+        {!shadow.kind && action('up','Rise above Earth',icons.climb)}
         {dusk && (
           <button
             className="sky-finder__chip"

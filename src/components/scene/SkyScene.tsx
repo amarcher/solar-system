@@ -16,6 +16,7 @@ import { usePlanetTexture } from '../../utils/textures';
 import { displayAltitude } from '../../features/moonLab/skyline';
 import { LocalHorizon } from '../../features/moonLab/LocalHorizon';
 import { HorizonCompass } from './HorizonCompass';
+import { LiftEarth } from './LiftEarth';
 import { EarthHorizon } from './EarthHorizon';
 import { setPlanetPosition } from '../../utils/planetPositions';
 import { skyMarkers, type SkyPoint } from '../../astronomy/skyMarkers';
@@ -43,6 +44,7 @@ function applySkyBackground(scene: Scene, color: Color): () => void {
 }
 
 interface SkySceneProps {
+  lift?: import('../../sceneLayout/skyLift').SkyLift;
   selected?: string | null;
   planets: Planet[];
   nav: NavigationState;
@@ -81,7 +83,7 @@ function magToSize(name: string): number {
   return sizes[name] ?? 0.5;
 }
 
-export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
+export function SkyScene({ lift, selected, planets, onSunClick, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
   const { timeRef, observer, engineReady, moonFrame } = useAstronomy();
   const { scene } = useThree();
   const lastComputedTime = useRef(NaN);
@@ -98,6 +100,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
 
   // 0 = night, 1 = full day. Drives sky color and star/figure fading.
   const daylightRef = useRef(0);
+  const surfaceDay = useRef(0);
   const skyColor = useRef(new Color().copy(NIGHT_SKY));
 
   // Which bodies are above the horizon — gates the HTML labels, which
@@ -133,7 +136,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
           // Daylight: 0 below -12° sun altitude, 1 above +5°, smooth in between
           const night = AstronomyService.skyNightAltitude;
           const t = Math.min(1, Math.max(0, (hor.altitude - night) / (5 - night)));
-          daylightRef.current = t * t * (3 - 2 * t);
+          surfaceDay.current = t * t * (3 - 2 * t);
         } catch { /* ignore */ }
       }
 
@@ -184,7 +187,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
     }
 
     // Blend the sky color toward the current daylight level every frame
-    const d = daylightRef.current;
+    const d = daylightRef.current = surfaceDay.current * Math.max(0,1-(lift?.height??0)*5);
     if (d < 0.5) {
       skyColor.current.lerpColors(NIGHT_SKY, TWILIGHT_SKY, d * 2);
     } else {
@@ -278,7 +281,7 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
 
   return (
     <>
-      <CelestialLayers frame="horizon" showConstellations={showConstellations} showNames={showLabels} dimRef={daylightRef} />
+      <CelestialLayers key={lift?"above":"surface"} above={!!lift} frame="horizon" showConstellations={showConstellations} showNames={showLabels} dimRef={daylightRef} />
 
       {/* Sun */}
       <group ref={sunRef} onClick={(e) => { e.stopPropagation(); onSunClick?.(); }}>
@@ -326,7 +329,8 @@ export function SkyScene({ selected, planets, onSunClick, onPlanetClick, onMoonC
       ))}
 
       {/* Horizon + compass */}
-      {moonFrame ? <LocalHorizon daylight={daylightRef} /> : <EarthHorizon daylight={daylightRef} sun={sunRef} moon={moonRef} moonLevel={moonLevel} />}
+      {moonFrame ? <LocalHorizon daylight={daylightRef} /> : <EarthHorizon lift={lift} daylight={daylightRef} sun={sunRef} moon={moonRef} moonLevel={moonLevel} />}
+      {lift && !moonFrame && <LiftEarth lift={lift} />}
       {!moonFrame && showLabels && <HorizonCompass />}
 
       {/* Parallel sunlight follows the apparent Sun even below the horizon. */}

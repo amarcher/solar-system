@@ -128,6 +128,7 @@ interface SolarSystemSceneProps {
   /** Sky mode: turn the view toward this point. */
   earthPicker?: EarthPicker;
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
+  skyLift?: import('../../sceneLayout/skyLift').SkyLift;
   skyTarget?: string | null;
   skyLook?: SkyLookRequest | null;
   recordLabels?: boolean;
@@ -178,7 +179,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -345,6 +346,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
           />
         ) : (
           <SkyScene
+            lift={skyLift}
             selected={skyTarget}
             planets={planets}
             nav={nav}
@@ -369,6 +371,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
           <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
         ) : mode === 'sky' ? (
           <TerrestrialRig
+            lift={skyLift}
             selected={skyTarget}
             satelliteZoom={satelliteZoom}
             deviceOrientation={deviceOrientation}

@@ -47,6 +47,13 @@ try {
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
         if (!detail.isScene) return;
         detail.onBeforeRender = (renderer, scene, camera) => {
+          const globe = scene.getObjectByName('Earth below');
+          if(globe || scene.getObjectByName('Sky Moon')){
+            const u=globe?.material.uniforms;
+            window.earthView={angles:camera.quaternion.toArray(),zoom:camera.zoom,
+              height:u?.progress.value, radius:u?.radius.value, marker:u?.marker.value,
+              sun:u?.up.value.dot(u.light.value),ready:u?.ready.value.toArray()};
+          }
           if (!window.tracking) return;
           const axis = scene.getObjectByName('planet-axis-' + window.tracking);
           if (!axis) return;
@@ -109,6 +116,66 @@ try {
       await launch.waitFor();
       await page.waitForTimeout(1300);
       await shot('up');
+      if(process.env.SKY_LIFT){
+        const read=()=>page.evaluate(()=>earthView);
+        const start=await read();
+        const wake=async()=>touch?page.touchscreen.tap(35,180):page.mouse.move(91,205);
+        const rise=async()=>{
+          await press(button('Rise above Earth'));
+          await page.waitForFunction(()=>earthView.height===.7);
+          await page.waitForTimeout(330);
+        };
+        await rise();
+        const high=await read();
+        assert.ok(high.radius>1.5 && high.ready[0] && high.ready[1]);
+        assert.equal(high.sun>0,daytime);
+        assert.ok(!/40\.73|73\.95/.test(await page.evaluate(()=>location.href+JSON.stringify(history.state))));
+        await shot('high');
+        const client=await page.context().newCDPSession(page);
+        const finger=(type,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:161,y}]:[]});
+        if(touch){
+          await finger('touchStart',320);await finger('touchMove',445);await finger('touchEnd');
+        }else{
+          await page.mouse.move(530,320);await page.mouse.down();
+          await page.mouse.move(545,465,{steps:8});await page.mouse.up();
+        }
+        await page.waitForTimeout(500);
+        const panned=await read();
+        assert.ok(panned.angles.some((v,i)=>Math.abs(v-high.angles[i])>.01),'drag did not pan');
+        if(touch){
+          const pinch=(type,r)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:r?[{x:190-r,y:400,id:1},{x:190+r,y:400,id:2}]:[]});
+          await pinch('touchStart',36);
+          for(let r=52;r<=148;r+=16){await pinch('touchMove',r);await page.waitForTimeout(80);}
+          await pinch('touchEnd');
+        }else await page.mouse.wheel(0,-120);
+        await page.waitForFunction(()=>earthView.zoom>1.05);
+        await shot('pan');
+        await press(button('Mark launch site'));
+        await page.waitForFunction(()=>earthView.marker && earthView.zoom===1);
+        await page.waitForTimeout(1400);
+        await shot('mark');
+        if(touch)await press(button('Return to my sky'));else await page.keyboard.press('Escape');
+        await launch.waitFor();
+        await page.waitForTimeout(400);
+        const returned=await read();
+        assert.ok(returned.angles.every((v,i)=>Math.abs(v-start.angles[i])<.002),JSON.stringify({start,returned}));
+        assert.equal(returned.zoom,start.zoom);
+        await wake();
+        await rise();
+        await page.evaluate(id=>window.tracking=id,name.toLowerCase());
+        await press(button('Continue to '+name));
+        await page.waitForURL('**/planets/'+name.toLowerCase());
+        await page.waitForFunction(()=>tripFrames.length>3&&tripFrames.at(-1).guides===1);
+        assert.ok(await page.evaluate(()=>tripFrames.every(f=>f.radius===undefined)),'second takeoff');
+        await shot('arrival');
+        await page.mouse.move(75,90);
+        await press(button('Go back'));
+        await launch.waitFor();
+        await button(/40.7N/).waitFor();
+        assert.deepEqual(errors,[]);
+        console.log({name,touch,daytime,high});
+        continue;
+      }
       const clock = page.locator('.time-controls__display');
       assert.equal(await finder.count(),0);
       await press(time);

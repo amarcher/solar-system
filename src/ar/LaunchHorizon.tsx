@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, Vector3, type Mesh, type ShaderMaterial } from 'three';
-import { departureFragment } from '../components/scene/EarthDeparture';
+import { departureFragment, limbVertex } from '../components/scene/EarthDeparture';
 import { departureView } from '../sceneLayout/departure';
 import { earthNightMap } from '../data/textureManifest';
 import { usePlanetTexture, useTexturePath } from '../utils/textures';
@@ -9,14 +9,6 @@ import type { SkyAscent } from './skyAscent';
 
 // Direction in the departing observatory's east/up/south axes. A sphere
 // avoids projecting one eye's frustum into the other during head turns.
-const vertex = `
-  varying vec3 horizonRay;
-  void main(){
-    horizonRay=position;
-    gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);
-    gl_Position.z=gl_Position.w;
-  }
-`;
 export function LaunchHorizon({ route }: { route: SkyAscent }) {
   const map = usePlanetTexture('earth');
   const cloud = useTexturePath('/textures/2k/earth_clouds.jpg');
@@ -94,11 +86,11 @@ export function LaunchHorizon({ route }: { route: SkyAscent }) {
         <shaderMaterial
           ref={material}
           uniforms={uniforms}
-          defines={{ HEADSET_LAUNCH: 1 }}
+          defines={{ SPHERICAL_LAUNCH: 1 }}
           side={BackSide}
           transparent
           depthWrite={false}
-          vertexShader={vertex}
+          vertexShader={limbVertex}
           fragmentShader={departureFragment}
         />
       </mesh>

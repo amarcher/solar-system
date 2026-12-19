@@ -95,7 +95,7 @@ export function useSkyApproach(
       guides(1);
       state.phase = 'idle';
       if (tripRef.current?.retreat === retreat)
-        tripRef.current = { id: journey.id, started: tripRef.current.started };
+        tripRef.current = { id: journey.id, started: tripRef.current.started, fromAbove:journey.fromAbove };
     };
   }, [tripRef, target, controls, reduced, base, far, guides, lunar, camera, spacing]);
 
@@ -138,7 +138,7 @@ export function useSkyApproach(
     s.elapsed += Math.min(dt, 0.08);
     const t = reduced ? 1 : MathUtils.smoothstep(s.elapsed, 0, duration);
     const elapsed = s.elapsed / duration;
-    departure.current = reduced
+    departure.current = reduced || (!returning && tripRef.current.fromAbove)
       ? 1
       : MathUtils.clamp(returning ? Math.min(1, (1 - elapsed) / 0.72) * s.returnFrom : elapsed / 0.69, 0, 1);
     // Geometric interpolation gives a steady change in apparent diameter.
