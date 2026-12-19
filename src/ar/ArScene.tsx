@@ -29,14 +29,14 @@ import { CloudFlight, type CloudAction } from './cloudFlight';
 import { JupiterFlight } from './JupiterFlight';
 import { useWindGrid } from '../features/pilot/jovianWind';
 import { RoomWindow, type Placement } from './RoomWindow';
-import { adjacentWindow, defaultWindow, windowNames, type WindowWorld } from './worldWindows';
+import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWorld } from './worldWindows';
 import { ShoreWindow } from '../features/pilot/aperture';
 import {useJourney} from '../journey/useJourney';
 import {useReading} from '../journey/useReading';
 import {journeyCard,probeStrip} from './textSprite';
 import { RingIce } from '../features/rings/RingIce';
 import { showPan } from '../features/rings/pan';
-import { enterEdge, RingVisit } from '../features/rings/edge';
+import { enterEdge, flyThroughRings, RingVisit } from '../features/rings/edge';
 import { moonReturn, type moonView } from './moonView';
 import { SkyFrame } from '../features/pilot/skyFrame';
 import { stretchLapRequest } from '../features/pilot/portraitGuide';
@@ -1514,6 +1514,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       direction:new Vector3(-Math.sin(yaw),0,-Math.cos(yaw)).applyQuaternion(surface.anchor.turn),
     } : undefined;
     if(departure)view.fromShore();
+    else if(!pan && !study && !chapter && !reducedMotion)view.flyIn();
     setExhibit({session,ice:view,anchor:trackedHead(),yaw,departure});
     controls.show();
     return view;
@@ -2395,6 +2396,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setSkyWanted(true);
       if(world==='rings'){
         const ice=new RingVisit(reducedMotion);
+        if(!reducedMotion){
+          ice.approach=.2;
+          ice.paused=true;
+        }
         ice.change=()=>setExhibit(prev=>{
           if(prev && 'ice' in prev && prev.ice===ice)return {...prev};
           if(prev && 'world' in prev && prev.world==='rings' && prev.room.ice===ice)return {...prev};
@@ -2422,7 +2427,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       // The sky inside the window is already fully lit.
       flightRef.current.space=1;
       if(opening)setEntry({pose:opening,target:portal.world==='rings'?portal.room.ice:portal.moon.anchor});
-      if(portal.world==='rings')setExhibit({session,...portal.room});
+      if(portal.world==='rings'){
+        if(portal.room.ice.approach < 1)portal.room.ice.paused=false;
+        setExhibit({session,...portal.room});
+      }
       else setLunar(portal.moon);
     }
     controls.show();
@@ -2726,7 +2734,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const view = ice.ice;
     add('back',view.diagram && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
     const study=view.study;
-    if(view.rain){
+    if(view.approach<1){
+      add('nextPhoto','Skip approach',()=>view.command('skip approach',back));
+    }else if(view.rain){
       add('rain',view.rain.visible?'Hide the paths':'Show the paths',()=>view.setPaths(!view.rain?.visible),view.rain.visible);
     }else if(study){
       if(study.status==='failed')add('replay','Retry ice moon',()=>study.replay());
@@ -2743,7 +2753,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('stretch',breakupLabel,()=>view.openStudy());
       add('rain','Show ring rain',()=>view.openRain());
       add('land','Descend to ring plane',()=>view.command('descend', back),view.target===0);
-      add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
+      if(view.target===10 && !reducedMotion)add('replay','Replay approach',()=>view.flyIn());
+      else add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
     }
     if(!study)motion(view.paused,()=>view.command(view.paused?'play':'pause',back));
   } else if(portrait){
@@ -3191,6 +3202,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       openStudy:(id,query)=>{
         // ArApp retries the link while the headset establishes its origin.
         if(!flightRef.current.placed || !session)return false;
+        if(id==='rings')return virtual ? flyTo(BODY_BY_ID.get('saturn')!) : previewWorld('rings');
         if(id==='earth')return !!openSky(undefined,true);
         if(id==='pale')return !!openBlueDot(query);
         if(id==='neptune')return !!openEncounter(query);
@@ -3329,6 +3341,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(chartOpen && !browsing && (focusId==='jupiter'?enterSection(question):!focusId && namedSection(question)))return openSection(question);
         if (clouds) return windSound.answer(question);
         if (ice && !portal) return ice.ice.command(question,back);
+        if(canPreview && flyThroughRings(question) && previewWorld('rings'))return windowBrief('rings');
         if(chartOpen && focusId==='saturn' && showRain(question)){
           const view=openIce(false,false,'ring-rain');
           view?.setPaths(true);

@@ -19,7 +19,9 @@ try {
     p.on('console', (m) => {
       if (/Shader Error|GL_INVALID/.test(m.text())) errors.push(m.text());
     });
-    await p.route('**/*', (r) => (new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort()));
+    await p.route('**/*', (r) =>
+      new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort(),
+    );
     await p.addInitScript(() => {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
@@ -28,6 +30,9 @@ try {
           const mesh = scene.getObjectByName('A ring ice');
           if (mesh)
             window.ring = {
+              sheet: scene.getObjectByName('Approach to Encke')?.visible,
+              distance: scene.getObjectByName('Approach to Encke')?.material.uniforms.travel.value,
+              scale: scene.getObjectByName('Saturn from Encke').scale.x,
               height: -mesh.parent.position.y,
               t: mesh.material.uniforms.elapsed.value,
               yaw: cam.rotation.y,
@@ -47,6 +52,22 @@ try {
     await p.waitForFunction(() => window.ring?.t > 0.3);
     const initial = await p.evaluate(() => ring);
     assert.equal(initial.height, 10);
+    assert.ok(initial.sheet && initial.distance > 100000 && initial.scale < 0.5);
+    await press('Pause approach');
+    await p.waitForTimeout(200);
+    const held = await p.evaluate(() => ring);
+    await p.waitForTimeout(300);
+    assert.deepEqual(await p.evaluate(() => ring), held);
+    await press('Resume approach');
+    await p.waitForFunction(() => ring.distance < 500 && ring.sheet);
+    assert.ok(await p.evaluate(() => ring.scale > 0.99));
+    await p.waitForFunction(() => !ring.sheet);
+    assert.equal(await p.evaluate(() => ring.scale), 1);
+    if (touch) await p.touchscreen.tap(190, 320);
+    else await p.mouse.move(420, 310);
+    await press('Replay approach');
+    await p.waitForFunction(() => ring.distance > 100000 && ring.sheet);
+    await press('Skip approach');
     await press('Descend to ring plane');
     await p.waitForFunction(() => ring.height === 0);
     if (touch) await p.touchscreen.tap(190, 320);

@@ -12,18 +12,34 @@ export const angularRadius = Math.asin(ringFrames.saturn.radius / edge);
 export const angularSpeed = Math.sqrt((6.6743e-11 * 5.68e26) / (edge * 1000) ** 3);
 export const shear = -1.5 * angularSpeed;
 export const edgeBrief =
-  'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. No collisions are modeled.';
+  'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. No collisions are modeled. The approach compresses time and distance, blending the ring bands into an illustrative local ice field.';
 export const edgeHint =
   'At Saturn, offer “show me the ring ice” to see the Encke Gap up close or “show me Pan” to compare ring wakes. ' +
   breakupHint;
+export const flyThroughRings = (message: string) =>
+  /^(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you) )?(?:fly|take|go) (?:me )?(?:into|through) saturn['’]s rings[.!?]?$/i.test(
+    message.trim(),
+  );
 export const enterEdge = (message: string) =>
+  flyThroughRings(message) ||
   /^(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you) )?(?:show me|visit|explore|see|take me to|fly (?:me )?(?:to|through|into)|go (?:to|into)) (?:the )?(?:ring ice|ring particles|ice in (?:saturn['’]s|the) rings|saturn['’]s rings up close|encke gap up close|inside saturn['’]s rings)[.!?]?$/i.test(
     message.trim(),
   );
 
 export class RingVisit {
+  approach = 1;
+  flyIn() {
+    if (this.reduced || this.diagram) return;
+    this.angle = 0.12;
+    this.pitch = -0.11;
+    this.target = this.height = 10;
+    this.approach = 0;
+    this.paused = false;
+    this.change?.();
+  }
   rain?: RingRain;
   openRain(visible = true) {
+    this.approach = 1;
     this.study = undefined;
     this.pan = false;
     this.rain = new RingRain();
@@ -42,6 +58,7 @@ export class RingVisit {
   openStudy() {
     this.rain = undefined;
     this.pan = false;
+    this.approach = 1;
     this.study = new Breakup(this.paused, () => this.change?.());
     this.change?.();
   }
@@ -56,6 +73,7 @@ export class RingVisit {
 
   setPan(open: boolean) {
     this.rain = undefined;
+    this.approach = 1;
     this.study = undefined;
     this.pan = open;
     this.change?.();
@@ -75,7 +93,7 @@ export class RingVisit {
   private waited = 0;
   private fallback = false;
   get ready() {
-    return this.textured && this.reveal === 1;
+    return this.approach === 1 && this.textured && this.reveal === 1;
   }
   get opening() {
     return smoothOpening(this.reveal);
@@ -102,21 +120,32 @@ export class RingVisit {
           ? ' This is a tabletop model. Back returns to Saturn.'
           : ' Back returns to the ring ice.')
       );
+    if (this.approach < 1)
+      return (
+        'Approaching the inner edge of the Encke Gap in Saturn’s A ring. The flight compresses distance and time. ' +
+        (this.paused
+          ? 'Approach paused. Say resume.'
+          : 'Say pause to hold the approach or skip approach to reach the ice now.') +
+        ' Wait for arrival before describing the local ice.'
+      );
     if (!this.ready) return 'Loading the Encke Gap. Wait for confirmation.';
     return (
       edgeBrief +
       (this.fallback ? ' The planet may be using fallback shading.' : '') +
       (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') +
       (this.paused ? ' Drift paused.' : ' Drift playing.') +
+      (this.reduced ? '' : ' Say “replay approach” to see the flight again.') +
       ' Offer “show me Pan”, “descend”, “rise”, “pause”, “resume” or “back to Saturn”.'
     );
   }
   change?: () => void;
+  readonly reduced: boolean;
   constructor(reduced: boolean) {
+    this.reduced = reduced;
     this.paused = reduced;
   }
   advance(dt: number, reduced: boolean) {
-    if (this.reveal < 1 && !this.textured) {
+    if ((this.reveal < 1 || this.approach < 1) && !this.textured) {
       this.waited += dt;
       if (this.waited > 2) {
         this.fallback = true;
@@ -128,6 +157,11 @@ export class RingVisit {
       if (this.ready) queueMicrotask(() => this.change?.());
     }
     const step = Math.min(0.06, Math.max(0, dt));
+    if (this.approach < 1) {
+      if (reduced) this.approach = 1;
+      else if (!this.paused && this.textured) this.approach = Math.min(1, this.approach + step / 6.5);
+      if (this.approach === 1) queueMicrotask(() => this.change?.());
+    }
     if (this.study) {
       this.study.advance(step);
       return;
@@ -183,6 +217,7 @@ export class RingVisit {
         return this.tabletop ? 'Returning to Saturn.' : 'Returning to the nearby ice.';
       }
       if (/^(?:go )?back to (?:saturn|orbit|the model)$/.test(q)) {
+        this.approach = 1;
         this.study = undefined;
         back();
         return 'Returning to Saturn.';
@@ -228,6 +263,24 @@ export class RingVisit {
     if (/^(?:go )?back(?: to (?:saturn|orbit|the model))?$/.test(q)) {
       back();
       return 'Returning to the previous orbital view.';
+    }
+    if (/^(?:replay|restart|repeat) (?:the )?(?:ring )?approach$/.test(q)) {
+      if (this.reduced) return 'The approach is disabled with reduced motion.';
+      this.flyIn();
+      return this.brief();
+    }
+    if (this.approach < 1) {
+      if (/^(?:skip (?:the )?approach|skip to (?:the )?ice)$/.test(q)) {
+        this.approach = 1;
+        this.change?.();
+        return this.brief();
+      }
+      if (/^(?:pause|resume|play|stop)$/.test(q)) {
+        this.paused = q === 'pause' || q === 'stop';
+        this.change?.();
+        return this.brief();
+      }
+      if (enterEdge(q) || /^(what|where|how|are we)/.test(q)) return this.brief();
     }
     if (/^(?:go down|descend|take me closer|go closer|go down to the ice)$/.test(q)) {
       this.target = 0;

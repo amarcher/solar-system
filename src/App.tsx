@@ -713,6 +713,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     view.pan=pan;
     if(study)view.openStudy();
     if(chapter)visitRing(view,chapter);
+    else if(!pan && !study && !reducedMotion && !flight?.pilot.activeScene)view.flyIn();
     view.change = () => refreshIce(i => i + 1);
     setIce(view);
     return view;
@@ -721,32 +722,37 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const journeyLink=linkedJourney(new URLSearchParams(location.search),expedition);
   const ringLink=useRef(location.pathname==='/planets/saturn' && journeyLink?.id==='life-of-rings'?ringChapters[journeyLink.index]?.scene:undefined);
   const linkedStudy=useRef(location.pathname==='/planets/saturn' && new URLSearchParams(location.search).get('breakup')==='1');
+  const linkedRings = useRef(location.pathname === '/planets/saturn' && new URLSearchParams(location.search).get('rings')==='1');
   const linkedPan = useRef(location.pathname === '/planets/saturn' && new URLSearchParams(location.search).get('pan')==='1');
   useEffect(()=>{
     if(!nearSaturn)return;
     if(ringLink.current){
       openIce(false,false,ringLink.current);
       ringLink.current=undefined;
-      linkedPan.current=linkedStudy.current=false;
+      linkedRings.current=linkedPan.current=linkedStudy.current=false;
       return;
     }
-    if(!(linkedPan.current||linkedStudy.current))return;
-    openIce(!linkedStudy.current,linkedStudy.current);
+    if(!(linkedRings.current||linkedPan.current||linkedStudy.current))return;
+    openIce(linkedPan.current && !linkedStudy.current,linkedStudy.current);
+    linkedRings.current=false;
     linkedStudy.current=false;
     linkedPan.current=false;
   });
   const showingStudy=!!ringVisit?.study;
   const showingPan=!!ringVisit?.pan;
+  const showingRings=!!ringVisit && !ringVisit.diagram && !journeyLink;
   useEffect(()=>{
-    if(linkedPan.current||linkedStudy.current)return;
+    if(linkedRings.current||linkedPan.current||linkedStudy.current)return;
     const url=new URL(location.href);
     if(url.pathname!=='/planets/saturn')return;
+    if(showingRings)url.searchParams.set('rings','1');
+    else url.searchParams.delete('rings');
     if(showingStudy)url.searchParams.set('breakup','1');
     else url.searchParams.delete('breakup');
     if(showingPan)url.searchParams.set('pan','1');
     else url.searchParams.delete('pan');
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[showingPan,showingStudy]);
+  },[showingPan,showingStudy,showingRings]);
   const atVenus=!!worldDock && world.id==='venus' && !wideOrbit && !cinemaMode;
   const atMercury=!!worldDock && world.id==='mercury' && !wideOrbit && !cinemaMode;
   const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;

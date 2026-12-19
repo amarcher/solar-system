@@ -46,6 +46,7 @@ export function EdgeDialog({
   guide?: React.ReactNode;
 }) {
   const { study, diagram } = view;
+  const approaching = view.approach < 1;
   const leave = () => (view.diagram ? view.setPan(false) : back());
   const dialog = useRef<HTMLDialogElement>(null);
   const dragged = useRef(false);
@@ -68,8 +69,11 @@ export function EdgeDialog({
       event.stopPropagation();
       if (view.diagram)
         view.diagram.zoom = Math.min(3, Math.max(0.65, view.diagram.zoom * Math.exp(-event.deltaY * 0.0015)));
-      else
+      else if (view.approach === 1) {
+        const replay = view.target === 10;
         view.target = Math.min(24, Math.max(0, view.target + event.deltaY * (event.deltaMode ? 0.7 : 0.022)));
+        if (replay !== (view.target === 10)) view.change?.();
+      }
       show();
     };
     d.addEventListener('wheel', wheel, { passive: false });
@@ -286,8 +290,10 @@ export function EdgeDialog({
               ? button('gravity', view.gravity ? 'Turn off Pan’s gravity' : 'Restore Pan’s gravity', () =>
                   view.togglePull(),
                 )
+              : approaching ? null : view.target===10 && !view.reduced
+              ? button('replay','Replay approach',()=>view.flyIn())
               : button('up', 'Rise above the rings', () => view.command('rise', back))}
-            {button(view.paused ? 'play' : 'pause', view.paused ? 'Resume drift' : 'Pause drift', () => {
+            {button(view.paused ? 'play' : 'pause', approaching ? (view.paused ? 'Resume approach' : 'Pause approach') : view.paused ? 'Resume drift' : 'Pause drift', () => {
               view.command(view.paused ? 'play' : 'pause', back);
             })}
             {view.pan
@@ -296,10 +302,11 @@ export function EdgeDialog({
                   view.yaw = -0.12;
                   view.tilt = 0.75;
                 })
+              : approaching ? button('land','Skip approach',()=>view.command('skip approach',back))
               : button('land', 'Descend to ring plane', () => view.command('descend', back))}
-            {!view.pan && button('stretch', breakupLabel, () => view.openStudy())}
-            {!view.pan && button('rain', 'Show ring rain', () => view.openRain())}
-            {!view.pan && button('gravity', 'Show Pan’s wakes', () => view.setPan(true))}
+            {!approaching && !view.pan && button('stretch', breakupLabel, () => view.openStudy())}
+            {!approaching && !view.pan && button('rain', 'Show ring rain', () => view.openRain())}
+            {!approaching && !view.pan && button('gravity', 'Show Pan’s wakes', () => view.setPan(true))}
           </footer>
         )
       )}

@@ -3,7 +3,7 @@ export type WindowWorld = (typeof worlds)[number];
 export const windowNames = { kraken: 'Kraken Mare', rings: 'Saturn’s rings', europa: 'Europa' };
 const observations = {
   kraken: 'an illustrated shore at Kraken Mare on Titan',
-  rings: 'the ice at the Encke Gap in Saturn’s A ring. Reconstructed with accelerated drift',
+  rings: 'Saturn’s rings and the route to the Encke Gap. The approach and nearby ice are reconstructed',
   europa: 'Europa’s illustrated ice beneath the sky of Jupiter. The terrain and scale are artistic',
 };
 
