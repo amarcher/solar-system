@@ -284,6 +284,8 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         const view = controls.current;
         if(scene==='europa-eclipse') return view?.openEclipse()
           ? 'Opening the staged eclipse over Europa’s ice. Wait for the playback state.' : 'Enter AR or VR first.';
+        if(view?.skyJourney && (scene==='pause'||scene==='play'))
+          return view.sceneReading?.(scene) ?? 'Check the current destination.';
         if (view?.sharedPaused !== undefined && (scene === 'pause' || scene === 'play')) {
           view.pauseSharedSky(scene === 'pause');
           return scene === 'pause' ? 'Holding the orbits.' : 'Resuming the orbits.';

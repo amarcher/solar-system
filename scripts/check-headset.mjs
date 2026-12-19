@@ -926,7 +926,15 @@ try {
             }
           }
           await p.waitForFunction(()=>!scene.getObjectByName('Observer horizon'));
-          await p.waitForTimeout(1550);
+          // The hit target is absent while the destination is approaching.
+          // Check the actual globe mid-flight, then wait for the handoff.
+          if(!process.env.SKY_ASCENT){
+            await p.waitForFunction(()=>scene.getObjectByName('Sky launch horizon')?.material.uniforms.progress.value>.35);
+            const mid=await p.evaluate(()=>eye.cameras.map(c=>scene.getObjectByName('planet-axis-jupiter')
+              .getWorldPosition(scene.position.clone()).project(c).toArray()));
+            assert.ok(mid.length===2 && mid.flat().every(v=>Math.abs(v)<1),'lost Jupiter on ascent');
+          }
+          await p.waitForFunction(()=>!scene.getObjectByName('Sky launch horizon') && !!scene.getObjectByName('target-jupiter'));
           await shot('jupiter');
           const focus=await p.evaluate(()=>scene.getObjectByName('target-jupiter').getWorldPosition(scene.position.clone()).project(eye.cameras[0]).toArray());
           console.log('Jupiter arrival',focus);

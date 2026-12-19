@@ -3153,16 +3153,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     buttons.length = 0;
     add('close', compact ? 'Close scenes' : 'Close passages', dismissPicker);
     buttons.push(...fixed);
-  } else if (scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
-  if (!browsing && !departure && !portal && !journey.active && !active && (!focusId || focusId==='jupiter') && !surface && !visiting && (virtual || !spaceOn))
+  } else if (!ascent && scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
+  if (!ascent && !browsing && !departure && !portal && !journey.active && !active && (!focusId || focusId==='jupiter') && !surface && !visiting && (virtual || !spaceOn))
     add('lap','The Dance of the Moons journey',()=>journey.act('dance'));
-  if(!browsing && !journey.active && !active && focusId==='saturn' && !surface && !visiting && (virtual||!spaceOn))
+  if(!ascent && !browsing && !journey.active && !active && focusId==='saturn' && !surface && !visiting && (virtual||!spaceOn))
     add('journey','The Life and Death of Rings journey',()=>journey.act('rings'));
   if(!browsing && !departure && !active && !surface && focusId==='enceladus' && !journey.active && (virtual||!spaceOn))
     add('journey','The Ocean Worlds journey',()=>journey.act('oceans'));
   if(!browsing && !departure && virtual && !active && !surface && (focusId==='europa'||focusId==='enceladus'))
     add('land','Dive under the ice',()=>openOcean(focusId));
-  if (!browsing && journey.available && !departure) {
+  if (!ascent && !browsing && journey.available && !departure) {
     if (readingJourney) {
       buttons.length=0;
       add('close','Close journey notes',()=>setChapter(undefined));
