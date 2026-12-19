@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { Vector3, Vector4 } from 'three';
 import { ShoreWindow, windowDistance } from './aperture';
 import { RingVisit } from '../rings/edge';
-import { seaWindowCommand } from '../../ar/seaWindowCommand';
+import { windowCommand } from '../../ar/worldWindows';
 
 it('keeps the aperture in Titan coordinates until explicit entry', () => {
   const eye = new Vector3(-26, 3.1, 246);
@@ -50,10 +50,10 @@ it('will not trap a visitor when ring textures fail', () => {
 });
 
 it('keeps window requests separate from a landing, question or immersion', () => {
-  expect(seaWindowCommand('Show me a window into Kraken Mare', false)).toBe('preview');
-  expect(seaWindowCommand('Can we enter?', true)).toBe('enter');
-  expect(seaWindowCommand('Close the portal.', true)).toBe('close');
-  expect(seaWindowCommand('Fly to Kraken Mare', false)).toBeUndefined();
-  expect(seaWindowCommand('What is that window?', false)).toBeUndefined();
-  expect(seaWindowCommand('go back', false)).toBeUndefined();
+  expect(windowCommand('Show me a window into Kraken Mare')).toBe('kraken');
+  expect(windowCommand('Can we enter?', 'kraken')).toBe('enter');
+  expect(windowCommand('Close the portal.', 'kraken')).toBe('close');
+  expect(windowCommand('Fly to Kraken Mare')).toBeUndefined();
+  expect(windowCommand('What is that window?')).toBeUndefined();
+  expect(windowCommand('go back')).toBeUndefined();
 });

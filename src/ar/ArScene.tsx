@@ -1,3 +1,5 @@
+import { RoomWindow, type Placement } from './RoomWindow';
+import { adjacentWindow, defaultWindow, windowNames, type WindowWorld } from './worldWindows';
 import { ShoreWindow } from '../features/pilot/aperture';
 import {useJourney} from '../journey/useJourney';
 import {useReading} from '../journey/useReading';
@@ -190,6 +192,7 @@ const positionOf = (body: Body): Vector3 => {
 };
 const bodyPosition = (id: string) => { const body = BODY_BY_ID.get(id); return body ? positionOf(body) : SUN_POSITION; };
 const ignoreRaycast = () => null;
+const roomUp = new Vector3(0,1,0);
 const keepInPlace = () => {};
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -721,8 +724,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // A visit belongs to the session it began in; starting or ending a session returns to the room.
   const [visit, setVisit] = useState<{ id: string; session: typeof session } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
+  type Lunar = {session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
+  type RingRoom = {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}};
+  type Preview = Placement & (
+    {world:'kraken';site:Landing;window:ShoreWindow} |
+    {world:'europa';moon:Lunar} |
+    {world:'rings';room:RingRoom}
+  );
   type ModelExhibit = {session:typeof session} & (
-    {window:ShoreWindow;site:Landing;head:Vector3} | {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+    Preview | RingRoom | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
   const [exhibit,setExhibit]=useState<Exhibit>();
@@ -743,7 +753,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       ? { ...prev, photo: { ...prev.photo, status, relief:prev.photo.relief && {...prev.photo.relief,grid}, playback:playback ?? prev.photo.playback } } : prev);
   }, []);
   const asteroid = active && 'rock' in active ? active : undefined;
-  const ice = active && 'ice' in active ? active : undefined;
+  const portal = !spaceOn && !nativeVR && active && 'world' in active ? active : undefined;
+  const ice = portal?.world==='rings' ? portal.room : active && 'ice' in active ? active : undefined;
   const rock = asteroid?.rock;
   const signal=active && 'model' in active ? active : undefined;
   const craft=active && 'craft' in active ? active.craft : undefined;
@@ -766,9 +777,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [vehicleReady,setVehicleReady]=useState(false);
   const [moonEye] = useState(()=>new Vector3());
   const [moonSun] = useState(()=>new Vector3());
-  const [lunar,setLunar] = useState<{session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]}>();
+  const [lunar,setLunar] = useState<Lunar>();
   const moon = virtual && session && lunar?.session === session ? lunar : undefined;
-  const visiting = moon && !signal && !photo && !rock ? moon : undefined;
+  const visiting = portal?.world==='europa' ? portal.moon : moon && !signal && !photo && !rock ? moon : undefined;
   const onMoon = !!visiting;
   const scene = useThree(state=>state.scene);
   useLayoutEffect(() => {
@@ -801,7 +812,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     fromMap?: { display: NonNullable<typeof display>; site?: Landing; moon?: typeof moon };
   };
   const [landing, setLanding] = useState<Landing>();
-  const portal = !spaceOn && !nativeVR && active && 'window' in active ? active : undefined;
   const localSite = virtual && landing?.session === session ? landing : undefined;
   const comparisonHere = rhythm && session && comparison?.session===session ? comparison : undefined;
   const lineup = comparisonHere && !comparisonHere.following && focusId==='jupiter' && !active && !visiting ? comparisonHere : undefined;
@@ -809,7 +819,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const saved = localSite?.saved ? localSite : undefined;
   const surface = photo || rock || localSite?.saved ? undefined : localSite;
   const departure = ice?.departure;
-  const ground = departure?.site ?? portal?.site ?? surface;
+  const ground = departure?.site ?? (portal?.world==='kraken'?portal.site:surface);
+  // Titan clips its own terrain. The other windows composite a full sky and foreground.
+  const [entry,setEntry]=useState<{pose:Placement; target:RingVisit | Lunar['anchor']}>();
+  const entering=entry && (entry.target===ice?.ice || entry.target===visiting?.anchor);
+  if(entry && !entering)setEntry(undefined);
+  const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
+  const watchingEuropa = portal?.world==='europa';
   const titanSound = useTitanSound(!!surface && !signal, stella === 'on' || stella === 'connecting',
     !!surface?.anchor.mare && surface.paused);
   const [soundRight] = useState(() => new Vector3());
@@ -836,14 +852,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const returnFrame = useMemo(() => sharedSky?.frame ?? (returnSite ? new SkyFrame() : undefined),
     [sharedSky?.frame, returnSite]);
   useLayoutEffect(() => {
-    if (!returnFrame) return;
+    if (!returnFrame || portal) return;
     const source = returnSite ?? (roomPin && moonLink ? { id: moonLink.id, cruise: moonLink.site } : undefined);
     if (!source) return;
     return () => {
       const route = moonReturn(location.origin, source.id, source.cruise, returnFrame);
       onRoute(route && { href: route.href, label: 'Continue on ' + skyNames[route.moon] });
     };
-  }, [returnFrame, returnSite, roomPin, moonLink, onRoute]);
+  }, [returnFrame, returnSite, roomPin, moonLink, onRoute, portal]);
   function pauseSharedSky(paused: boolean) {
     if (!sharedSky) return;
     const shared = { ...sharedSky, paused };
@@ -914,6 +930,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // The planet whose moons are drawn: the last one visited, so they do not vanish mid-flight on the way out.
   const [moonsOf, setMoonsOf] = useState<string | null>(null);
+  // A preview can add Jupiter's moons without disturbing the family
+  // being tracked by the room model underneath it.
+  const showingJupiterMoons=watchingEuropa || moonsOf==='jupiter';
+  const drawsMoons=(id:string)=>id==='jupiter'?showingJupiterMoons:id===moonsOf;
   // The detailed sky is only fetched once somebody asks for it.
   const [skyWanted, setSkyWanted] = useState(false);
   const spaceDim = useRef(1);
@@ -1155,7 +1175,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return true;
   };
   function confirmMoonStep() {
-    if (!visiting?.marker || visiting.moving || !origin.current) return false;
+    if (portal || !visiting?.marker || visiting.moving || !origin.current) return false;
     const id = visiting.anchor.id;
     const center = getMoonPosition(id);
     const rotation = getMoonOrientation(id);
@@ -1178,7 +1198,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return true;
   }
   const steerMoon = (moving:boolean) => {
-    if (!visiting || !visiting.anchor.steer(moving,heading())) return false;
+    if (portal || !visiting || !visiting.anchor.steer(moving,heading())) return false;
     setLunar({...visiting,moving,marker:undefined});
     return true;
   };
@@ -1497,7 +1517,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     // The real sky keeps its place against the planets, so it turns and tips with them.
     if(realSky.current){
-      realSky.current.quaternion.copy(view.turn).multiply(skyOffset);
+      if(ice)realSky.current.quaternion.setFromAxisAngle(roomUp,ice.yaw);
+      else realSky.current.quaternion.copy(view.turn).multiply(skyOffset);
     }
     live.scale = ground && !signal ? 1 : view.scale;
     if (visiting) {
@@ -1535,7 +1556,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     flight.barRight.set(-toBar.z, 0, toBar.x);
 
     flight.darkness = flight.fromDarkness + (flight.toDarkness - flight.fromDarkness) * progress;
-    live.radiusBoost = ROOM_RADIUS_BOOST * (1 - flight.darkness / SKY_DARKNESS);
+    live.radiusBoost = visiting ? 0 : ROOM_RADIUS_BOOST * (1 - flight.darkness / SKY_DARKNESS);
     if (!focusId && flight.elapsed >= FLIGHT_SECONDS && moonsOf) setMoonsOf(null);
     // Full space only holds on the viewer's spot: step off it and the room comes back.
     const fade = reducedMotion ? 1 : delta / SPACE_FADE_SECONDS;
@@ -1550,7 +1571,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         returnToRoom();
       } else if (away !== space.away) setSpace({session, away});
     }
-    const immersion = nativeVR ? 1 : flight.space * (1 - roomReveal(strayed));
+    const immersion = nativeVR || (!!portal && !!aperture) ? 1 : flight.space * (1 - roomReveal(strayed));
     const skyOpacity = (rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
@@ -1577,8 +1598,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   // Moons that are no longer drawn have no place; one kept from an earlier visit would send a flight astray.
   useEffect(() => () => {
-    if (moonsOf) for (const moon of getMoonsByPlanet(moonsOf)) forgetMoonPosition(moon.id);
+    if (moonsOf && moonsOf!=='jupiter') for (const moon of getMoonsByPlanet(moonsOf)) forgetMoonPosition(moon.id);
   }, [moonsOf]);
+  useEffect(()=>()=>{
+    if(showingJupiterMoons)for(const moon of getMoonsByPlanet('jupiter'))forgetMoonPosition(moon.id);
+  },[showingJupiterMoons]);
 
   const focused = focusId ? BODY_BY_ID.get(focusId) : undefined;
   // While visiting a planet or one of its moons, that planet's moons can be chosen too.
@@ -2041,26 +2065,55 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
-  const canPreviewSea=!!session && !nativeVR && !spaceOn && !active && !rhythm && !pass && !eclipse &&
-    (!focusId || focusId==='titan' || focusId==='saturn');
-  const previewSea=()=>{
-    if(!canPreviewSea || !flightRef.current.placed)return false;
-    const head=trackedHead();
-    const anchor=titanAnchor('kraken',head,heading());
-    const eye=head.clone().applyQuaternion(anchor.turn).add(anchor.position);
-    const window=new ShoreWindow(eye);
+  const canPreview=!!session && !nativeVR && !spaceOn && (!active || !!portal) && !rhythm && !pass && !eclipse;
+  const previewWorld=(world:WindowWorld)=>{
+    if(!canPreview || !flightRef.current.placed)return false;
+    if(world===portal?.world)return true;
+    const head=portal?.head ?? trackedHead();
+    const direction=heading();
+    const yaw=portal?.yaw ?? (Math.hypot(direction.x,direction.z)<.1?0:Math.atan2(-direction.x,-direction.z));
+    const facing=new Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+    const pose={session,world,head,yaw};
     setPicker(undefined);
-    setExhibit({session,window,head,site:{session,site:'kraken',anchor,clock:{value:0},paused:reducedMotion,window}});
+    if(world==='kraken'){
+      const anchor=titanAnchor('kraken',head,facing);
+      const eye=head.clone().applyQuaternion(anchor.turn).add(anchor.position);
+      const window=new ShoreWindow(eye);
+      setExhibit({...pose,world,window,site:{session,site:'kraken',anchor,clock:{value:0},paused:reducedMotion,window}});
+    }else{
+      setSkyWanted(true);
+      if(world==='rings'){
+        const ice=new RingVisit(reducedMotion);
+        ice.change=()=>setExhibit(prev=>{
+          if(prev && 'ice' in prev && prev.ice===ice)return {...prev};
+          if(prev && 'world' in prev && prev.world==='rings' && prev.room.ice===ice)return {...prev};
+          return prev;
+        });
+        setExhibit({...pose,world,room:{ice,anchor:head,yaw}});
+      }else{
+        setExhibit({...pose,world,moon:{session,anchor:moonSite('europa',head,facing),moving:false}});
+      }
+    }
     takeTap();
     controls.show();
     return true;
   };
-  const enterSea=()=>{
+  const enterWindow=()=>{
     if(!portal || portal.head.distanceTo(trackedHead())>SAFE_SPOT.radius)return;
+    const target=portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa';
+    if(!flyTo(BODY_BY_ID.get(target)!))return;
     toggleSpace();
-    portal.window.enter(reducedMotion);
-    flyTo(BODY_BY_ID.get('titan')!);
-    setLanding(portal.site);
+    const opening=reducedMotion?undefined:{head:portal.head,yaw:portal.yaw};
+    if(portal.world==='kraken'){
+      portal.window.enter(reducedMotion);
+      setLanding(portal.site);
+    }else{
+      // The sky inside the window is already fully lit.
+      flightRef.current.space=1;
+      if(opening)setEntry({pose:opening,target:portal.world==='rings'?portal.room.ice:portal.moon.anchor});
+      if(portal.world==='rings')setExhibit({session,...portal.room});
+      else setLunar(portal.moon);
+    }
     controls.show();
   };
   const pauseSea = (paused:boolean) => {
@@ -2139,7 +2192,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     holdTravel();
     takeTap();
-    const previous = active && 'photo' in active ? active.previous : active;
+    const previous = portal ? undefined : active && 'photo' in active ? active.previous : active;
     // Keep the spot across plate switches, even if the visitor walks
     // around the room while studying the image. Return at rest.
     const spot = display?.spot ?? (surface ? titanSpot(surface.anchor, trackedHead()) : undefined);
@@ -2305,7 +2358,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add(paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause', toggle);
   if(portal){
     add('back','Close window',back);
-    add('stella','Enter Kraken Mare',enterSea);
+    add('previousPhoto','Previous window',()=>previewWorld(adjacentWindow(portal.world,-1)));
+    add('stella','Enter '+windowNames[portal.world],enterWindow);
+    add('nextPhoto','Next window',()=>previewWorld(adjacentWindow(portal.world,1)));
   } else if (departure) {
     add('back','Back to Saturn',back);
   } else if (ice) {
@@ -2457,7 +2512,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('weakPull', 'Show weakest pull', () => clock.seekPull(gravity, 'weakest', visibleOrbits === 'circular', reducedMotion));
     if (!reducedMotion || clock.counting) motion(clock.held, () => clock.held ? clock.release() : clock.pause());
   } else {
-    if(canPreviewSea)add('window','Window to Kraken Mare',previewSea);
+    if(canPreview && (!focusId || ['titan','saturn','europa','jupiter'].includes(focusId))){
+      const destination=defaultWindow(focusId);
+      add('window','Window to '+windowNames[destination],()=>previewWorld(destination));
+    }
     if (session && !focused) {
       add('photo', 'Telescope photos', () => showPhoto(archive[0]));
       add('play','Roman coronagraph sequence',()=>showPhoto('beta-carinae'));
@@ -2605,7 +2663,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       const pose = event.frame.getPose(event.inputSource.targetRaySpace, space);
       if (!pose) return false;
       if (visiting) {
-        if (visiting.moving || !origin.current) return false;
+        if (portal || visiting.moving || !origin.current) return false;
         const terrain = scene.getObjectByName('surface-tiles-' + visiting.anchor.id);
         if (!terrain?.visible) return false;
         const marker = terrainMark(terrain,origin.current,new Vector3().copy(pose.transform.position),
@@ -2622,11 +2680,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return true;
     };
     controlsRef.current = {
-      journey,ringVisit:ice?.ice,
-      previewSea:canPreviewSea?previewSea:undefined, seaWindow:!!portal,
+      journey,ringVisit:portal?undefined:ice?.ice,
+      previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world,
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
       back,
-      focusId: () => focusId,
+      focusId: () => portal ? (portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa') : focusId,
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
       lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
       gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity) : undefined,
@@ -2712,7 +2770,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       sharedPaused: sharedSky?.paused, pauseSharedSky,
       eclipsePaused:visiting?.eclipse?.paused ?? eclipse?.paused,openEclipse:()=>openEclipse(),pauseEclipse,
       moonMarker:!!visiting?.marker,moonReturn:!!visiting?.trail?.length,confirmMoonStep,undoMoonStep,
-      moonPin:markedSpot,ioOrigin:visiting?.ioOrigin,moonSite:visiting?.anchor.id,moonMoving:visiting?.moving,visitMoon,steerMoon,
+      moonPin:markedSpot,ioOrigin:visiting?.ioOrigin,moonSite:portal?undefined:visiting?.anchor.id,moonMoving:visiting?.moving,visitMoon,steerMoon,
       titanAction,inspectDragonfly,byVehicle,selectable,
       titanMotion:surface?.anchor.motion,
       savedSite:saved?.site,
@@ -3062,6 +3120,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             ? <SceneButton key={choice.label} path={choice.path} {...props} />
             : <BarButton key={choice.label} {...props} />;
         })}
+        {aperture && <RoomWindow placement={aperture} entering={!portal} onEntered={()=>setEntry(undefined)}/>}
+        <group renderOrder={aperture?1001:0}>
         {[primary,secondary].map((row, level) => row.map((action, index) => (
           <BarButton
             key={action.label}
@@ -3082,6 +3142,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             }}
           />
         )))}
+        </group>
       </XROrigin>
       {(signal||showingCraft||selectable)&&<AimDot/>}
       {visiting?.marker && <TerrainMarker id={visiting.anchor.id} point={visiting.marker} confirm={confirmMoonStep}/>}
@@ -3131,8 +3192,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             stormGuide={planet.id==='jupiter' && !active && !lineup ? stormGuide : undefined}
             roomPass={planet.id==='jupiter'?pass:undefined}
             visible={(!pass && !eclipse && !visiting) || planet.id==='jupiter'}
-            moons={planet.id === moonsOf ? (pass || eclipse ? transitMoons : getMoonsByPlanet(planet.id)) : undefined}
-            showMoons={planet.id === moonsOf}
+            moons={drawsMoons(planet.id) ? (pass || eclipse ? transitMoons : getMoonsByPlanet(planet.id)) : undefined}
+            showMoons={drawsMoons(planet.id)}
             showMoonLabels={false}
             alignmentClock={rhythm && planet.id==='jupiter'?clock:undefined}
             circularOrbits={visibleOrbits==='circular'}

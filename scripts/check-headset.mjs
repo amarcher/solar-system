@@ -371,7 +371,7 @@ try {
             const alpha=scan.filter((_,i)=>i%4===3);
             const start=alpha.findIndex(a=>a>240);
             const end=alpha.findLastIndex(a=>a>240);
-            return {left:alpha[0],right:alpha[w-1],width:(end-start+1)/w,center:(end+start)/2/w};
+            return {left:alpha[0],right:alpha[w-1],width:start<0?0:(end-start+1)/w,center:(end+start)/2/w};
           }));
         };
       }));
@@ -408,11 +408,62 @@ try {
       assert.ok(inside.same && inside.mask[3]===-1 && inside.t>leaned.t);
       await press('Back to my room');
       await p.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
+      await p.evaluate(()=>device.position.x-=.24);
+      await p.waitForTimeout(350);
       await press('Window to Kraken Mare');
+      await context('circular window');
+      await press('Next window');
+      await context('Encke Gap');
+      await p.waitForTimeout(1200);
+      await capture('rings');
+      await say('Open a window to Europa');
+      await context('Europa’s illustrated ice');
+      await p.waitForTimeout(1800);
+      await capture('europa');
+      console.log('Europa spans',await spans());
+      await press('Previous window');
+      await context('Encke Gap');
+      for (const [name,mesh] of [['Saturn’s rings','A ring ice'],['Europa','surface-tiles-europa']]){
+        if(name==='Europa'){
+          await say('Open a window to Europa');
+          await context('Europa’s illustrated ice');
+        }
+        await p.waitForFunction(m=>!!scene.getObjectByName(m),mesh);
+        await p.waitForTimeout(1250);
+        const first=await spans();
+        console.log(name,first,guideErrors);
+        await p.evaluate(m=>{window.entryMesh=scene.getObjectByName(m);device.position.x+=.24},mesh);
+        await p.waitForTimeout(650);
+        await capture(name+'-lean');
+        const off=await spans();
+        for(const [i,disc] of first.entries()){
+          assert.equal(disc.left+disc.right,0);
+          assert.ok(Math.abs(disc.width-straight[i].width)<.01);
+          assert.ok(disc.center-off[i].center>.07);
+        }
+        await p.evaluate(()=>device.quaternion.set(0,1,0,0));
+        await p.waitForTimeout(350);
+        await capture(name+'-away');
+        for(const eye of await spans())assert.ok(eye.width===0,'turning away must reveal passthrough');
+        await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+        await p.waitForTimeout(400);
+        await say('Go inside');
+        await p.waitForTimeout(400);
+        assert.ok(await p.evaluate(()=>!!panels()['Close window']));
+        await press('Enter '+name);
+        await p.waitForTimeout(1500);
+        await capture(name+'-entry');
+        assert.ok(await p.evaluate(m=>entryMesh===scene.getObjectByName(m),mesh));
+        for(const eye of await spans())assert.ok(eye.width>.99);
+        await press('Back to my room');
+        await p.waitForFunction(m=>!scene.getObjectByName(m),mesh);
+        await p.evaluate(()=>device.position.x-=.24);
+      }
+      await say('Open a window to Kraken Mare');
       await context('circular window');
       await press('Close window');
       await p.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
-      await press('Window to Kraken Mare');
+      await say('Open a window to Kraken Mare');
       await context('circular window');
       await p.evaluate(()=>device.position.x+=.51);
       await p.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
