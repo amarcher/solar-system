@@ -1,3 +1,5 @@
+import { Plumes, limits, title } from '../plumes/model';
+import { survey, cassini, atlas } from '../plumes/flight';
 import { fieldSource, fieldNote } from './field';
 import { useEffect, useRef, useState } from 'react';
 import { jupiterCloudMap } from '../../data/textureManifest';
@@ -5,13 +7,13 @@ import { icons } from '../pilot/icons';
 import { insideTitle, illustrated, names, sections, insideSource, type JupiterSection } from './jupiter';
 import '../rings/edge.css';
 
-export function JupiterDialog({
+export function StudyDialog({
   model,
   back,
   voice,
   talking,
 }: {
-  model: JupiterSection;
+  model: JupiterSection | Plumes;
   back: () => void;
   voice?: () => void;
   talking: boolean;
@@ -77,13 +79,14 @@ export function JupiterDialog({
       </svg>
     </button>
   );
-  const toggle = () => model.tap('skin');
-  const layer = model.layer;
+  const plume = model instanceof Plumes ? model : undefined;
+  const toggle = () => (model instanceof Plumes ? model.tap() : model.tap('skin'));
+  const layer = model instanceof Plumes ? undefined : model.layer;
   return (
     <dialog
       className="ice-view"
       ref={dialog}
-      aria-label={insideTitle}
+      aria-label={plume ? title : insideTitle}
       tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault();
@@ -144,7 +147,8 @@ export function JupiterDialog({
             return;
           }
           const hit = model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
-          if (hit) model.tap(hit);
+          if (hit === 'ice') plume?.tap();
+          else if (hit && !(model instanceof Plumes)) model.tap(hit);
           else if (cinema) setCinema(false);
         }}
         onLostPointerCapture={(e) => {
@@ -153,38 +157,64 @@ export function JupiterDialog({
       />
       {!cinema && (
         <header>
-          {button('back', 'Back to Jupiter', back)}
+          {button('back', plume ? 'Back to Enceladus' : 'Back to Jupiter', back)}
           {voice &&
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
-          {button('info', 'About the cutaway', () => read(!notes))}
+          {button('info', plume ? 'About the plumes' : 'About the cutaway', () => read(!notes))}
         </header>
       )}
       {notes && (
         <aside>
-          <strong>{layer ? names[layer] : insideTitle}</strong>
-          <p>
-            {layer
-              ? sections[layer]
-              : sections.clouds +
-                ' Drag sideways to open or close Jupiter. Select a region inside to explore it.'}
-          </p>
-          {layer === 'metal' && <p>{fieldNote}</p>}
-          {illustrated}
-          {layer === 'metal' && (
-            <a href={fieldSource} target="_blank" rel="noreferrer">
-              NASA · Dipole tilt ↗
-            </a>
-          )}
-          <a href={insideSource} target="_blank" rel="noreferrer">
-            NASA · Jupiter’s structure ↗
-          </a>
-          {model.map.startsWith('Hubble') ? (
-            <a href={jupiterCloudMap.provenance.sourceUrl} target="_blank" rel="noreferrer">
-              Clouds · Hubble OPAL 2019 ↗<br />
-              <small>{jupiterCloudMap.provenance.credit}</small>
-            </a>
+          {model instanceof Plumes ? (
+            <>
+              <strong>{title}</strong>
+              <p>{model.note}</p>
+              {limits}
+              <p>
+                Drag to turn. Tap the globe to see the fractures. The flyover crosses the pole in 32 seconds.
+                Jet motion runs at 180× and the two test grains at 240×.
+              </p>
+              <a href={cassini} target="_blank" rel="noreferrer">
+                Cassini · Enceladus and the E ring ↗
+              </a>
+              <a href={survey} target="_blank" rel="noreferrer">
+                Jet locations · PIA17188 ↗
+              </a>
+              <a href={atlas} target="_blank" rel="noreferrer">
+                {model.mapped ? 'Polar mosaic · PIA14940' : 'Polar map unavailable · PIA14940'} ↗
+              </a>
+              <small>
+                NASA/JPL-Caltech/Space Science Institute · Global map with Lunar and Planetary Institute
+              </small>
+            </>
           ) : (
-            <p>{model.map}</p>
+            <>
+              <strong>{layer ? names[layer] : insideTitle}</strong>
+              <p>
+                {layer
+                  ? sections[layer]
+                  : sections.clouds +
+                    ' Drag sideways to open or close Jupiter. Select a region inside to explore it.'}
+              </p>
+              {layer === 'metal' && <p>{fieldNote}</p>}
+              {illustrated}
+              {layer === 'metal' && (
+                <a href={fieldSource} target="_blank" rel="noreferrer">
+                  NASA · Dipole tilt ↗
+                </a>
+              )}
+              <a href={insideSource} target="_blank" rel="noreferrer">
+                NASA · Jupiter’s structure ↗
+              </a>
+              {model.map.startsWith('Hubble') ? (
+                <a href={jupiterCloudMap.provenance.sourceUrl} target="_blank" rel="noreferrer">
+                  Clouds · Hubble OPAL 2019 ↗<br />
+                  <small>{jupiterCloudMap.provenance.credit}</small>
+                </a>
+              ) : (
+                <p>{model.map}</p>
+              )}
+            </>
           )}
           <p>For a clear view, press C or use cinema mode. Tap empty space to return.</p>
           <footer style={{ position: 'static', transform: 'none' }}>
@@ -194,10 +224,26 @@ export function JupiterDialog({
       )}
       {!cinema && (
         <footer>
-          {button('dipole', layer === 'metal' ? 'Hide magnetic field' : 'Show magnetic field', () =>
-            model.tap('metal'),
+          {model instanceof Plumes ? (
+            <>
+              {button(
+                model.view === 'limb' ? 'lens' : 'up',
+                model.view === 'limb' ? 'See tiger stripes' : 'Whole Enceladus',
+                toggle,
+              )}
+              {button('fly', model.view === 'pass' ? 'Replay flyover' : 'Fly through the plumes', () =>
+                model.go('pass'),
+              )}
+              {button('plume', model.compare ? 'Hide paths' : 'Compare ice grains', () => model.toggle())}
+            </>
+          ) : (
+            <>
+              {button('dipole', layer === 'metal' ? 'Hide magnetic field' : 'Show magnetic field', () =>
+                model.tap('metal'),
+              )}
+              {button('interior', model.target < 0.2 ? 'Open Jupiter' : 'Close cutaway', toggle)}
+            </>
           )}
-          {button('interior', model.target < 0.2 ? 'Open Jupiter' : 'Close cutaway', toggle)}
           {button(model.paused ? 'play' : 'pause', model.paused ? 'Resume motion' : 'Pause motion', () =>
             model.command(model.paused ? 'resume' : 'pause', back),
           )}

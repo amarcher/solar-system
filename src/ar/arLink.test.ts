@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkedBodyId } from './arLink';
+import { linkedBodyId, linkedStudy } from './arLink';
 
 describe('linkedBodyId', () => {
   it('finds the Sun, planets and moons from the main site’s addresses', () => {
@@ -20,4 +20,12 @@ describe('linkedBodyId', () => {
     expect(linkedBodyId('/planets/sun')).toBeNull();
     expect(linkedBodyId('/planets/saturn/moons/nowhere')).toBeNull();
   });
+});
+
+it('opens only explicitly linked studies at matching destinations', () => {
+  expect(linkedStudy('/planets/saturn/moons/enceladus?plumes=1&view=pass')).toBe('enceladus');
+  expect(linkedStudy('/planets/jupiter?inside=1')).toBe('jupiter');
+  expect(linkedStudy('/planets/saturn/moons/enceladus')).toBeUndefined();
+  expect(linkedStudy('/planets/jupiter?plumes=1')).toBeUndefined();
+  expect(linkedStudy('/planets/saturn/moons/enceladus?plumes=0')).toBeUndefined();
 });

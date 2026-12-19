@@ -1,0 +1,225 @@
+import { MathUtils } from 'three';
+import { escapeSpeed, period } from './flight';
+
+export const title = 'Enceladus plumes';
+export const hint =
+  'Offer “show me the plumes of Enceladus”, then “show the tiger stripes” or “compare the grains”.';
+const speed = Math.round(escapeSpeed);
+export const science =
+  'Cassini found jets of water vapor and ice above four fractures near the south pole. Some ice falls back like snow. Some escapes and helps supply Saturn’s E ring. The jets give us a way to sample a salty ocean beneath the ice.';
+export const compareNote =
+  'Gold launches at 145 m/s and falls back. Blue launches at 310 m/s and escapes the moon in this model. Escape speed here is about ' +
+  speed +
+  ' m/s. The paths ignore gas drag, rotation and Saturn’s gravity.';
+export const limits =
+  'Artist’s reconstruction. Selected source locations follow Cassini’s survey. Jet directions, brightness, grain sizes and speeds are illustrative. Surface relief is inferred artistically from the mosaic.';
+export const route = '/planets/saturn/moons/enceladus';
+export type View = 'limb' | 'pole' | 'pass';
+const presets = {
+  limb: { yaw: -0.43, pitch: 0.2, zoom: 1 },
+  pole: { yaw: 0, pitch: 1.53, zoom: 4.8 },
+  pass: { yaw: -0.19, pitch: 0.037, zoom: 1 },
+};
+const clean = (m: string) =>
+  m
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:(?:could|would|can) (?:you|we|i) )?(?:please )?/, '');
+export function plumeRequest(m: string, local = false) {
+  const q = clean(m);
+  if (
+    /^(?:fly (?:through|over)|visit|explore|open|see|watch|show(?: me| us)?|take (?:me|us) to) (?:the )?(?:(?:ice |water )?(?:plumes|jets|geysers|tiger stripes) (?:on|of|at|from) enceladus|enceladus(?:['’]s?)? (?:ice |water )?(?:plumes|jets|geysers|tiger stripes))$/.test(
+      q,
+    )
+  )
+    return true;
+  return (
+    local &&
+    /^(?:fly (?:through|over)|see|visit|explore|show(?: me| us)?) (?:the )?(?:plumes|geysers|jets|tiger stripes)$/.test(
+      q,
+    )
+  );
+}
+export class Plumes {
+  private listeners = new Set<() => void>();
+  subscribe = (f: () => void) => {
+    this.listeners.add(f);
+    return () => {
+      this.listeners.delete(f);
+    };
+  };
+  snapshot = () =>
+    [this.view, this.paused, this.compare, this.notes, this.mapped, this.immersive, this.crossing === 1].join(
+      '/',
+    );
+  changed = () => this.listeners.forEach((f) => f());
+  pick?: (x: number, y: number) => 'ice' | undefined;
+  bindPicker(pick: NonNullable<Plumes['pick']>) {
+    this.pick = pick;
+    return () => {
+      this.pick = undefined;
+    };
+  }
+  view: View = 'limb';
+  pitch = presets.limb.pitch;
+  target = presets.limb.yaw;
+  zoom = 1;
+  paused: boolean;
+  notes = false;
+  mapped = false;
+  compare = false;
+  immersive = true;
+  reduced: boolean;
+  time = 0;
+  testTime = 0;
+  crossing = 0;
+  blend = 0;
+  private moving = false;
+  constructor(reduced: boolean, immersive = true) {
+    this.reduced = reduced;
+    this.paused = reduced;
+    this.immersive = immersive;
+  }
+  ready(value: boolean) {
+    this.mapped = value;
+    this.changed();
+  }
+  setImmersive(value: boolean) {
+    if (value === this.immersive) return;
+    this.immersive = value;
+    if (!value && this.view === 'pass') {
+      this.go('limb');
+      this.blend = 0;
+    }
+    this.changed();
+  }
+  go(view: View) {
+    if (view === 'pass' && !this.immersive) return;
+    this.view = view;
+    if (view === 'pass') {
+      this.crossing = 0;
+      this.paused = false;
+    }
+    if (view !== 'limb') this.compare = false;
+    this.moving = true;
+    if (this.reduced) this.advance(0);
+    this.changed();
+  }
+  drag(yaw: number, pitch = this.pitch) {
+    this.moving = false;
+    this.target = yaw;
+    this.pitch = MathUtils.clamp(pitch, this.view === 'pass' ? -1.4 : -0.22, 1.57);
+  }
+  magnify(zoom: number) {
+    this.zoom = MathUtils.clamp(zoom, 0.72, this.immersive ? 5 : 1.65);
+  }
+  toggle() {
+    this.compare = !this.compare;
+    if (this.compare) this.testTime = 0;
+    this.go('limb');
+  }
+  advance(dt: number) {
+    const step = Math.min(0.06, dt);
+    const aim = presets[this.view],
+      mix = this.reduced ? 1 : 1 - Math.exp(-4.6 * step);
+    if (this.moving) {
+      const delta = Math.atan2(Math.sin(aim.yaw - this.target), Math.cos(aim.yaw - this.target));
+      this.target += delta * mix;
+      this.pitch += (aim.pitch - this.pitch) * mix;
+      const zoom = this.compare ? 0.745 : this.immersive ? aim.zoom : Math.min(1.64, aim.zoom);
+      this.zoom += (zoom - this.zoom) * mix;
+      if (Math.abs(delta) + Math.abs(aim.pitch - this.pitch) + Math.abs(zoom - this.zoom) < 0.001) {
+        this.target = aim.yaw;
+        this.pitch = aim.pitch;
+        this.zoom = zoom;
+        this.moving = false;
+      }
+    }
+    const end = Number(this.view === 'pass');
+    this.blend += (end - this.blend) * mix;
+    if (Math.abs(end - this.blend) < 0.0001) this.blend = end;
+    if (this.paused) return;
+    this.time += step;
+    if (this.compare) this.testTime = (this.testTime + step * 240) % period;
+    if (this.view === 'pass' && this.blend > 0.995 && this.crossing < 1) {
+      this.crossing = Math.min(1, this.crossing + step / 32);
+      if (this.crossing === 1) this.changed();
+    }
+  }
+  tap() {
+    this.go(this.view === 'limb' ? 'pole' : 'limb');
+  }
+  pause() {
+    this.paused = !this.paused;
+    this.changed();
+  }
+  get note() {
+    return this.compare
+      ? compareNote
+      : this.view === 'pass'
+        ? 'The camera crosses the south pole above the fractures. At the pole, Saturn’s center is near the horizon. The rings appear nearly edge-on.'
+        : science;
+  }
+  brief() {
+    return (
+      '[Enceladus plumes] ' +
+      (this.mapped ? 'Cassini polar mosaic. ' : 'Using the globe while the polar map is unavailable. ') +
+      {
+        limb: 'Across the limb.',
+        pole: 'Looking down on four tiger stripes.',
+        pass:
+          this.crossing === 1 ? 'At the end of the pass. Offer “replay flyover”.' : 'South polar flyover.',
+      }[this.view] +
+      ' ' +
+      (this.paused ? 'Paused. ' : 'In motion. ') +
+      'Jets use accelerated time. Comparison markers show 240 times real time. ' +
+      this.note +
+      ' ' +
+      limits +
+      ' Say “show the tiger stripes”, “compare the grains”, “show the whole moon” or “go back”. ' +
+      (this.immersive ? 'Offer “fly through the plumes”.' : 'Go to space is required only for the flyover.')
+    );
+  }
+  command(message: string, back: () => void) {
+    const q = clean(message);
+    if (
+      /^(?:fly (?:through|over)|enter|start|replay) (?:the )?(?:enceladus(?:['’]s?)? )?(?:ice |water )?(?:flyover|jets|plumes|geysers|fractures|tiger stripes)(?: (?:on|of|at|from) enceladus)?$/.test(
+        q,
+      )
+    ) {
+      if (!this.immersive) return 'Choose Go to space first for the flyover. Stay with the tabletop model.';
+      this.go('pass');
+    } else if (
+      /^(?:show(?: me| us)?|visit|find|see|focus on|go to) (?:the )?(?:enceladus(?:['’]s?)? )?(?:south pole|fractures|tiger stripes)(?: (?:on|of|at|from) enceladus)?$/.test(
+        q,
+      )
+    )
+      this.go('pole');
+    else if (
+      /^(?:compare|trace|follow|show(?: me| us)?|launch) (?:the |two )?(?:ice )?(?:grains|particles|paths|trajectories)$/.test(
+        q,
+      )
+    ) {
+      if (!this.compare) this.toggle();
+      else this.testTime = 0;
+    } else if (/^(?:hide|clear) (?:the )?(?:grains|paths|comparison)$/.test(q)) {
+      if (this.compare) this.toggle();
+    } else if (
+      /^(?:show(?: me| us)?|see|back to) (?:the )?(?:whole moon|limb|plumes|orbit)$/.test(q) ||
+      plumeRequest(q)
+    )
+      this.go('limb');
+    else if (/^(?:pause|resume|play)$/.test(q)) {
+      this.paused = q === 'pause';
+      this.changed();
+    } else if (/^(?:go )?back(?: to (?:enceladus|saturn|the model))?$/.test(q)) {
+      back();
+      return 'Leaving the plume model.';
+    } else if (/^(?:what|why|how|is |does |where|can |tell me)/.test(q))
+      return this.brief() + ' Answer in place. ' + science;
+    else return;
+    return this.brief();
+  }
+}

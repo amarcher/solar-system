@@ -14,7 +14,7 @@ import { XR, DefaultXRController, createXRStore, useXRSessionModeSupported } fro
 import { ACESFilmicToneMapping } from 'three';
 import { ArScene, type WebReturn } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
-import { linkedBodyId } from './arLink';
+import { linkedBodyId, linkedStudy } from './arLink';
 import { finishLaunch, retryOnFirstFrame, subscribeLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
 import { allowMicrophone, useArStella, type ArControls } from './useArStella';
@@ -221,7 +221,9 @@ export default function ArApp() {
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
-      if (!linked.current || !controls.current?.flyTo(linked.current)) return;
+      if (!linked.current || !controls.current) return;
+      const study=linkedStudy(linkedPath);
+      if (!(study ? controls.current.openStudy(study) : controls.current.flyTo(linked.current))) return;
       note(`flying to the linked page: ${linked.current}`);
       linked.current = null;
       clearInterval(timer);

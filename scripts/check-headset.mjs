@@ -152,7 +152,7 @@ try {
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
     const lesson = process.env.XR_LESSON;
-    await p.goto(process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
+    await p.goto(process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1' : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
       : lesson === 'titan' ? '/ar?scene=kraken&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0'
       : lesson === 'site' ? '/ar?scene=io-heat&jiram=JRM207&lap=16&viewpoint=1,0,0,1,1,16,0,1,0'
       : lesson === 'lineup' ? '/ar?scene=tide-lineup&viewpoint=1,0,0,1,1,16,1,0,0,16'
@@ -589,6 +589,57 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.PLUMES){
+        const shot=async id=>{
+          await p.waitForTimeout(1550);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/enc-'+room+'-'+id+'.jpg',quality:96});
+        };
+        try{
+          if(process.env.PLUME_LINK){
+            await p.waitForFunction(()=>!!scene.getObjectByName('Enceladus exhibit'));
+          }else if(room){
+            await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Saturn'}));
+            await p.waitForTimeout(2500);
+            await press('Enceladus plumes');
+          }else await say('Show me the plumes of Enceladus');
+          await context('[Enceladus plumes]');
+          await p.waitForFunction(()=>scene.getObjectByName('Enceladus south pole')?.material.uniforms.mapped.value);
+          console.log('mapped',room);
+          await shot(0);
+          await say('Show the tiger stripes');
+          await context('Looking down on four tiger stripes');
+          await shot(1);
+          await press('Compare ice grains');
+          await p.waitForFunction(()=>!!scene.getObjectByName('145 m/s ice grain'));
+          await shot(2);
+          if(room){
+            await say('Fly through the plumes');
+            await context('Go to space');
+            assert.ok(!await p.evaluate(()=>!!panels()['Fly through the plumes']));
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          await say('Fly through the plumes');
+          await context('South polar flyover');
+          await p.waitForFunction(()=>scene.getObjectByName('Enceladus plume system')?.scale.x>40);
+          await shot(3);
+          await press('Pause');
+          const clock=()=>p.evaluate(()=>scene.getObjectByName('Enceladus ice jets').material.uniforms.elapsed.value);
+          const held=await clock();await p.waitForTimeout(430);assert.equal(await clock(),held);
+          await press('Resume');await p.waitForTimeout(460);assert.ok(await clock()>held);
+          if(room){
+            await press('Back to my room');
+            await p.waitForFunction(()=>scene.getObjectByName('Enceladus plume system')?.scale.x<1);
+            assert.ok(!await p.evaluate(()=>!!scene.getObjectByName('Saturn over Enceladus')));
+          }
+          await press('Back to Enceladus');
+          await p.waitForFunction(()=>!scene.getObjectByName('Enceladus exhibit'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Enceladus, ice flights, return',room);
+        }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)?.slice(0,360)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.INTERIOR){
         if(room)await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Jupiter'}));
         await p.waitForTimeout(2500);

@@ -1,3 +1,4 @@
+import {hint as plumeHint} from '../features/plumes/model';
 import {insideHint} from '../features/interior/jupiter';
 import { observationCommand, sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
 import { earthNightMap } from '../data/textureManifest';
@@ -312,6 +313,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     if(sceneRef.current.expedition)return sceneRef.current.expedition+' '+journey;
     return [
     buildSceneContext(sceneRef.current),journey,
+    ((latestNavRef.current.level==='moon'&&latestNavRef.current.moonId==='enceladus')||(latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='saturn'))&&!sceneRef.current.expedition&&modeRef.current!=='sky'?plumeHint:'',
     latestNavRef.current.level==='planet' && latestNavRef.current.planetId==='jupiter' && !sceneRef.current.expedition && modeRef.current!=='sky' ? insideHint : '',
     modeRef.current === 'sky' ? buildSkyContext(displayTimeRef.current, observerRef.current)
       : modeRef.current === 'orrery' ? buildOrreryContext(displayTimeRef.current, latestNavRef.current) : '',

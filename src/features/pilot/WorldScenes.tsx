@@ -29,7 +29,7 @@ export function WorldScenes({
   dragonfly,
   ringVisit,breakup,
   survey,
-  interior, jupiterMap,
+  plumes, interior, jupiterMap,
   compare,
   companion,
 }: {
@@ -58,6 +58,7 @@ export function WorldScenes({
   ringVisit: () => void;
   breakup:()=>void;
   survey: () => void;
+  plumes?:()=>void;
   interior?: () => void;
   jupiterMap?: () => void;
   compare?: () => void;
@@ -93,7 +94,7 @@ export function WorldScenes({
   const preview = useScenePreview(dialog, choice);
   const choices = nearby[world.id] ?? [];
   const flightInGallery = choices.some(id => id in flightTitles);
-  const hasChoices = choices.length > 0 || !!compare || !!returnToObserver;
+  const hasChoices = !!plumes || choices.length > 0 || !!compare || !!returnToObserver;
   function choose(action: () => void) {
     dialog.current?.close();
     action();
@@ -255,8 +256,12 @@ export function WorldScenes({
             )}
             {closeButton}
           </header>
-          {choices.length > 0 && (
+          {(choices.length>0 || plumes) && (
             <div className="world-scenes__gallery">
+              {plumes && <button type="button" className="world-scenes__shot" data-scene-id="plumes" data-scene-title="Enceladus plumes" onClick={()=>choose(plumes)}>
+                <img src="/scenes/enceladus.jpg" alt=""/>
+                <span>Enceladus plumes</span>
+              </button>}
               {choices.map((id) => (
                 <button
                   type="button"
