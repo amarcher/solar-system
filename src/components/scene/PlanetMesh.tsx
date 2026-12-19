@@ -280,6 +280,7 @@ export function PlanetMesh({ cloudSound, cruising, melas, stormGuide, skyFrame, 
         {/* Planet sphere */}
         <mesh
           ref={meshRef}
+          name={planet.id==='earth'?'Earth map':undefined}
           onPointerOut={sizing ? leave : undefined}
           userData={{destination:{kind:'planet',id:planet.id,name:planet.name}}}
           onClick={pick}

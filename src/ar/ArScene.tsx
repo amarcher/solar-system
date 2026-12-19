@@ -1,3 +1,6 @@
+import {EarthSiteContext} from '../components/scene/earthSiteContext';
+import {Observatory,siteFromNormal,ceilingRequest,nightRequest,fromSky,skyReturn,title as skyTitle} from './observatory';
+import {EarthSky} from './EarthSky';
 import {Descent,title as venusTitle,requestDescent,greenhouse,readout} from '../features/venus/descent';
 import {Venus} from '../features/venus/Venus';
 import {Dawn,title as sunriseTitle,requestDawn,explanation as sunriseExplanation} from '../features/mercury/dawn';
@@ -250,7 +253,7 @@ const pointAt = (target: object, inspect = false, control = false) => ({
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
  * drag of the selected resonant moon or the whole scene if it moves first.
  */
-type Tap = { id: string; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+type Tap = { id: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
 const pinch = { pendingTap: null as Tap | null, onButton: false };
 const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
@@ -518,6 +521,8 @@ function TapTarget({ body, precise, ioMap, onTap, onHover }: { body: Body; preci
     // Preserve generous small targets, but cap the halo on a nearby
     // planet so its invisible edge cannot swallow a passing moon.
     const radius = visibleRadius(body);
+    // The Earth pin is a location on the visible sphere, without a pick halo.
+    if(precise&&body.id==='earth'){ref.current.scale.setScalar(radius);return}
     const halo = Math.min(radius * .25, .01 * live.scale);
     ref.current.scale.setScalar(Math.max(radius + halo, TAP_RADIUS_METERS * live.scale));
   });
@@ -756,7 +761,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     {world:'rings';room:RingRoom}
   );
   type ModelExhibit = {session:typeof session} & (
-    Preview | RingRoom | {section:JupiterSection|Plumes|Dive|Dawn|Descent;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+    Preview | RingRoom | {section:JupiterSection|Plumes|Dive|Dawn|Descent|Observatory;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
   const [exhibit,setExhibit]=useState<Exhibit>();
@@ -779,6 +784,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       ? { ...prev, photo: { ...prev.photo, status, relief:prev.photo.relief && {...prev.photo.relief,grid}, playback:playback ?? prev.photo.playback } } : prev);
   }, []);
   const globe=active && 'section' in active?active:undefined;
+  const lookout=globe?.section instanceof Observatory?globe.section:undefined;
+  const [earthPin,markEarth]=useState<{session:typeof session;normal:Vector3}>();
+  const [launchView,saveSky]=useState<{session:typeof session;model:Observatory;id:string}>();
+  const observed=launchView?.session===session&&launchView?.id===focusId?launchView.model:undefined;
+  useLayoutEffect(()=>{
+    if(lookout&&lookout.room===virtual){lookout.room=!virtual;lookout.changed()}
+  },[lookout,virtual]);
   const descent=globe?.section instanceof Descent?globe.section:undefined;
   useLayoutEffect(()=>descent?.setRoom(!virtual),[descent,virtual]);
   const dawn=globe?.section instanceof Dawn?globe.section:undefined;
@@ -1064,7 +1076,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       flight.targetId = body.id;
       flight.to.scale = focusScale(body.radius);
       flight.to.turn.copy(flight.from.turn);
-      anchorInFront(trackedHead(), heading(), session ? FOCUS_PLACEMENT : PREVIEW_FOCUS_PLACEMENT, flight.to.anchor);
+      // Keep the planet inside the upward gaze that selected it. The visitor
+      // retains head tracking throughout the transition.
+      if(lookout&&body.id!=='earth')flight.to.anchor.copy(trackedHead()).addScaledVector(heading(),FOCUS_PLACEMENT.distance);
+      else anchorInFront(trackedHead(), heading(), session ? FOCUS_PLACEMENT : PREVIEW_FOCUS_PLACEMENT, flight.to.anchor);
       flight.toDarkness = SKY_DARKNESS;
     } else {
       flight.targetId = 'sun';
@@ -1088,6 +1103,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const flight = flightRef.current;
     if (!flight.placed) return false;
     if (!body) setMoved(false);
+    if (launchView && body?.id!==launchView.id) saveSky(undefined);
     setCue(undefined);
     setComparison(undefined);
     setExhibit(undefined);
@@ -1125,6 +1141,30 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setComparison({session,turn,portraitHeat: fromRow && comparisonHere?.portraitHeat});
     if (!rhythm) setOrbits('eccentric');
     return true;
+  };
+  const openSky=(restore?:Observatory,greenwich=false,ceiling=false,exact=false)=>{
+    if(!session||!flyTo(BODY_BY_ID.get('earth')!,true))return;
+    holdTravel();takeTap();setHoveredId(null);
+    const direction=heading();
+    const yaw=restore && virtual ? restore.yaw : Math.atan2(-direction.x,-direction.z);
+    const model=restore??new Observatory(!greenwich&&earthPin?.session===session?siteFromNormal(earthPin.normal):undefined);
+    model.yaw=yaw;
+    model.room=!virtual;
+    if(restore){
+      if(exact)model.setRunning(false);
+      else model.tick();
+    }else model.ceiling=ceiling;
+    saveSky(undefined);
+    setExhibit({session,section:model,anchor:trackedHead().clone(),right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
+    controls.show();
+    return 'Opening the Earth observatory at '+model.place+'. Wait for the sky.';
+  };
+  const launchSky=(id:string)=>{
+    const body=BODY_BY_ID.get(id);
+    if(!lookout||!body||!lookout.up.some(b=>b.id===id))return 'That body is below the horizon. Stay in the sky.';
+    if(!flyTo(body))return 'Wait for placement.';
+    saveSky({session,model:lookout,id});
+    return 'Flying to '+body.name+'. Say “return to my sky” to follow the clock or “restore my launch moment” to rewind.';
   };
   const openDescent=()=>{
     if(!session||!flyTo(BODY_BY_ID.get('venus')!,true))return;
@@ -1734,11 +1774,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const skyOpacity = (globe || rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = ice?.ice.tabletop && !virtual ? 0 : skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = !descent && !dawn && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = !lookout && !descent && !dawn && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
-      spot.current.visible = !descent && !dawn && !dive && !clouds && !ice && !surface && !visiting && flight.space > 0.002;
+      spot.current.visible = !lookout && !descent && !dawn && !dive && !clouds && !ice && !surface && !visiting && flight.space > 0.002;
       spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
       spotMaterial.current.opacity = flight.space * 0.6;
     }
@@ -1786,6 +1826,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
   };
   const back = (toReport = false) => {
+    if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!openSky(observed);
     if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
     if (globe || ice || portal || clouds) {
       setExhibit(undefined);
@@ -1849,6 +1890,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
   // Resolve the surface feature on press. Release may come several frames later.
   const targetAt = (id:string, point:Vector3, normal?:Vector3):Tap => {
+    if(id==='earth'&&chartOpen&&focusId==='earth'){
+      const map=scene.getObjectByName('Earth map');
+      if(map)return {id,earthNormal:map.worldToLocal(point.clone()).normalize()};
+    }
     if (pickMoon && id === pickMoon) {
       const rotation = getMoonOrientation(id);
       if (normal) return {id,spot:{id:pickMoon,normal}};
@@ -1874,8 +1919,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       press:(band:RingContact)=>holdTap({id:ringId,band}),
     };
   },[ringId]);
-  const tap = ({id,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+  const tap = ({id,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+    if(lookout){if(id.startsWith('sky-'))launchSky(id.slice(4));return}
     if(dive||dawn||descent)return;
+    if(earthNormal&&chartOpen&&focusId==='earth'){markEarth({session,normal:earthNormal});controls.show(5);return}
     if(plumes){
       if(id==='enceladus-ice')plumes.tap();
       return;
@@ -2095,7 +2142,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     if(globe){
       const model=globe.section;
-      if(model instanceof Dawn||model instanceof Dive||model instanceof Descent)return; // Keep the landscape fixed in tracking space.
+      if(model instanceof Observatory||model instanceof Dawn||model instanceof Dive||model instanceof Descent)return; // Keep the landscape fixed in tracking space.
       const state=radioGrip.current;
       const x=first.now.dot(globe.right),y=first.now.y;
       const span=second?second.now.distanceTo(first.now):0;
@@ -2574,14 +2621,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const listen=useReading(readingJourney && stella!=='on' && stella!=='connecting' ? journey.narrative : undefined);
   const selected=section?.layer;
   const showSectionNotes=section?.notes;
+  const skyNote=lookout&&(lookout.failed?'Sky data unavailable. Return to Earth and try again.':lookout.notes?lookout.reading+'. Simulated compass, enlarged lights and illustrative landscape.':undefined);
   const strip=!!descent?.instruments && !descent.notes;
   const venusNotes=descent?.notes?greenhouse+' Illustrated descent, rocks and clouds. Magellan relief when available.':descent?.instruments?readout(descent.height):undefined;
   const dawnNotes=dawn?.notes?sunriseExplanation+' MESSENGER regional relief when available. Artist’s foreground. 20 days in 32 seconds.':undefined;
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
-  const card=useMemo(()=>strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
+  const card=useMemo(()=>skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':'')):undefined,
-    [strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace]);
+    [skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace]);
   const buttons: BarAction[] = [];
   const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
     buttons.push({ icon, label, press, selected, fixed });
@@ -2625,6 +2673,19 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
     }
     if(!study)motion(view.paused,()=>view.command(view.paused?'play':'pause',back));
+  } else if(lookout){
+    add('back','Back to Earth',back);
+    if(lookout.ready){
+      if(!virtual)add('window',lookout.ceiling?'Sky window':'Sky on my ceiling',()=>{lookout.ceiling=!lookout.ceiling;lookout.changed()});
+      motion(!lookout.running,()=>lookout.setRunning(!lookout.running));
+      add('replay','Sky now',()=>lookout.now());
+      add('previousPhoto','One hour earlier',()=>lookout.step(-1));
+      add('nextPhoto','One hour later',()=>lookout.step(1));
+      if(lookout.up.length>1)add('pinpoint','Next sky object',()=>lookout.next());
+      if(lookout.target)add('fly','Fly to '+skyTitle(lookout.selected),()=>launchSky(lookout.selected));
+      add('lineup',lookout.lines?'Hide constellations':'Show constellations',()=>{lookout.lines=!lookout.lines;lookout.changed()},lookout.lines);
+      add('info',lookout.notes?'Hide sky notes':'About this sky',()=>{lookout.notes=!lookout.notes;lookout.changed()});
+    }
   } else if(descent){
     add('back','Back to Venus',back);
     add('replay','Replay descent',()=>descent.replay());
@@ -2848,6 +2909,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
     if(session && focusId==='titan')add('radar','Cassini radar',()=>showPhoto('polar'));
     if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
+    if(session&&observed&&!active)add('window','Return to my sky',()=>openSky(observed));
+    if(chartOpen&&focusId==='earth')add('window',earthPin?.session===session?'Sky from this spot':'Tonight’s sky · Greenwich',()=>openSky());
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
     if(session && !active && (focusId==='enceladus'||focusId==='saturn'))add('plume',plumeTitle,()=>openPlumes());
     if(chartOpen && focusId==='venus')add('land',venusTitle,()=>openDescent());
@@ -3017,6 +3080,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       openStudy:id=>{
         // ArApp retries the link while the headset establishes its origin.
         if(!flightRef.current.placed || !session)return false;
+        if(id==='earth')return !!openSky(undefined,true);
         if(id==='venus')return !!openDescent();
         if(id==='mercury')return !!openDawn();
         if(id!=='oceans')return !!(id==='jupiter'?openSection():openPlumes());
@@ -3024,7 +3088,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         journey.act('oceans');
         return true;
       },
-      flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
+      flyTo: (id) => {
+        if (lookout && id && lookout.up.some(b=>b.id===id)) {launchSky(id);return true;}
+        return flyTo(id ? BODY_BY_ID.get(id) ?? null : null);
+      },
       back,
       focusId: () => portal ? (portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa') : focusId,
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
@@ -3131,6 +3198,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
+        if(!active&&!browsing&&observed&&skyReturn(question))return openSky(observed,false,false,/launch moment/i.test(question));
+        if(!active&&!surface&&!visiting&&!browsing&&!virtual&&ceilingRequest(question))return openSky(undefined,false,true);
+        if(!active&&!surface&&!visiting&&!browsing&&nightRequest(question))return openSky(undefined,/greenwich/i.test(question));
+        const skyFlight=lookout&&fromSky(question);
+        if(skyFlight)return launchSky(skyFlight);
         if(!active&&!browsing&&requestDescent(question,focusId==='venus'))return openDescent();
         if(!active&&!browsing&&requestDawn(question,focusId==='mercury'))return openDawn();
         const ocean=diveRequest(question,focusId??undefined);
@@ -3444,6 +3516,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
           <RingIce view={ice.ice} tap={()=>{pressedButton(true);if(ice.ice.rain)ice.ice.setPaths(!ice.ice.rain.visible);else if(ice.ice.study)ice.ice.study.compare();else ice.ice.togglePull()}}/>
         </group>}
+        {globe && lookout && <group name="Earth observatory" position={globe.anchor} rotation-y={globe.yaw}>
+          <EarthSky model={lookout} choose={id=>holdTap({id:'sky-'+id})} aim={point=>setAim(point,lookout)} leave={()=>clearAim(lookout)}/>
+        </group>}
         {globe && descent && <group name="Venus probe" position={globe.anchor} rotation-y={globe.yaw}>
           <Venus model={descent} xr/>
         </group>}
@@ -3564,6 +3639,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           report={status=>setPass(prev=>prev?.id===pass.id?{...prev,status}:prev)} />}
         <group visible={!pass && !eclipse && !visiting}><SunMesh showLabel={false} paused={reducedMotion} /></group>
         <RingPointer.Provider value={ringPointer}>
+        <EarthSiteContext.Provider value={chartOpen&&focusId==='earth'&&earthPin?.session===session ? {site:siteFromNormal(earthPin.normal),select:()=>{}}:undefined}>
         {planets.map((planet) => (
           <PlanetOrbit
             key={planet.id}
@@ -3597,6 +3673,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             showLabel={false}
           />
         ))}
+        </EarthSiteContext.Provider>
         </RingPointer.Provider>
         </group>
         {ringId && focused && bandReading && bandReading.ring.userData.destination.id===ringId && <RingReading body={focused} contact={bandReading}/>}
@@ -3605,7 +3682,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <RecordTarget inner="europa" />
         </>}
         {tappable.map((body) => (
-          <TapTarget key={body.id} body={body} precise={pickMoon===body.id} ioMap={inspecting && body.id==='io' ? ioMap : undefined}
+          <TapTarget key={body.id} body={body} precise={pickMoon===body.id||(body.id==='earth'&&!!chartOpen&&focusId==='earth')} ioMap={inspecting && body.id==='io' ? ioMap : undefined}
             onTap={(point,normal)=>{
               const target=targetAt(body.id,point,normal);
               if (flightRef.current.grips.size > 0) holdTap(target);

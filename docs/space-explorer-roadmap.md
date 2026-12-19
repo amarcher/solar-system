@@ -44,6 +44,15 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## Earth observatory in Quest
+
+Open [tonight’s sky](https://spaceexplorer.tech/planets/earth?sky=tonight) on web or in the installed Quest app. In Quest, focus Earth and tap its surface to pick a site. The window button opens that site's sky. With no mark, Greenwich is the default. The link has no coordinates. The headset does not request geolocation. Stella gets a general site label and a list of angles and times. Those measurements may reveal the approximate observing location.
+
+- A room window previews the sky. Say “Put the stars on my ceiling” for stars over passthrough. Choose **Go to space** for the surrounding sky. Head tracking remains independent of the sky. The sky uses a virtual compass aligned to an initial target. It has no alignment to physical north or scanned ceilings.
+- The initial time is now if dark, otherwise the next crossing of −12° solar altitude within a day, paused. Without a crossing, keep the present time. Use “Sky now”, “One hour later”, “Pause”, “Show constellations” or “Find Jupiter”. Select a light or say “Fly to Jupiter”. “Return to my sky” follows the clock. “Restore my launch moment” pauses at departure. The headset’s destination is the Explore model, with illustrative orbital phases. The browser Orrery carries a dated flight. The private album remains browser-only.
+- Uses the web star catalog, Milky Way, local horizontal ephemeris and horizon inputs. Planet lights and lunar size are enhanced. The horizon is illustrative. The Moon has oriented texture and phase lighting. Use the web telescope for eclipses and measured apparent diameters.
+- Verify with `OBSERVATORY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` using the scripted guide. Add `ROOM_GUIDE=1 XR_SPACE=1` for the installed entry simulation. Tests check rendered Jupiter pixels in each eye, a globe pin, time changes, direct selection, arrival framing and return in one XR and voice session. Hand and controller simulations do not establish physical comfort, sustained performance, passthrough contrast or live speech quality.
+
 ## Return to a moment in Sky
 
 From Earth, open Local sky and the finder. Save a view or say “Save this sky”. Tap a preview or say “Show my last saved sky”. Recall pauses the clock and restores the site, orientation, lens, selection and label preferences. If compass tracking was on, it stops so a physical turn cannot override the restored view. After flying to Jupiter, the clock arrow in its scene picker restores the launch moment. Back and “Return to my sky” carry the running clock.
