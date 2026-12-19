@@ -2875,7 +2875,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('lap','The Dance of the Moons journey',()=>journey.act('dance'));
   if(!browsing && !journey.active && !active && focusId==='saturn' && !surface && !visiting && (virtual||!spaceOn))
     add('journey','The Life and Death of Rings journey',()=>journey.act('rings'));
-  if(!browsing && !departure && !active && !surface && focusId==='enceladus' && !journey.active && journey.available)
+  if(!browsing && !departure && !active && !surface && focusId==='enceladus' && !journey.active && (virtual||!spaceOn))
     add('journey','The Ocean Worlds journey',()=>journey.act('oceans'));
   if(!browsing && !departure && virtual && !active && !surface && (focusId==='europa'||focusId==='enceladus'))
     add('land','Dive under the ice',()=>openOcean(focusId));
@@ -2954,7 +2954,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       clouds,cloudCommand,
       journey,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world,
-      openStudy:id=>id==='oceans'?!!journey.act('oceans'):!!(id==='jupiter'?openSection():openPlumes()),
+      openStudy:id=>{
+        // ArApp retries the link while the headset establishes its origin.
+        if(!flightRef.current.placed || !session)return false;
+        if(id!=='oceans')return !!(id==='jupiter'?openSection():openPlumes());
+        if(!virtual && (spaceOn || portal))return false;
+        journey.act('oceans');
+        return true;
+      },
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
       back,
       focusId: () => portal ? (portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa') : focusId,
