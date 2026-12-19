@@ -1,3 +1,4 @@
+import { icePosition } from './contact';
 import { polarRadius } from './rain';
 import { ApproachSheet } from './ApproachSheet';
 import { approachFrame } from './approach';
@@ -8,7 +9,7 @@ import { useMemo, useRef, useEffect } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending, BackSide,
-  Vector3,
+  Vector3, Vector4,
   type Mesh,
   ShaderMaterial,
   Group,
@@ -51,7 +52,31 @@ const vertex = `
     face=center+p*field.w*resolveIce*(1.-smoothstep(.86,1.,abs(center.x)/span));
     gl_Position=projectionMatrix*modelViewMatrix*vec4(face,1.);
   }`;
+// Rotate about the impact axis. Both tips stay at x = ±radius, so
+// the irregular surfaces just meet at the analytic contact instant.
+const contactVertex = `
+  uniform vec4 body;
+  uniform float elapsed, seed;
+  varying vec3 pos, face, rounded;
+  varying float salt;
+  void main(){
+    salt=seed;
+    float a=elapsed*(seed-.72)*.94+seed*13.;
+    vec3 p=position;
+    float shape=sin(5.*p.y+seed*21.)*cos(5.*p.z)+.48*sin(7.*p.x-2.*p.z);
+    p.yz*=vec2(.86,.91)*(1.+.105*shape);
+    p.x*=1.-.09*(1.-p.x*p.x)*(.8+.5*shape);
+    pos=p;
+    p.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.yz;
+    rounded=normalize(p);
+    face=body.xyz+p*body.w*(1.-smoothstep(75.,90.,elapsed));
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(face,1.);
+  }`;
 const fragment = `
+  #ifdef CONTACT
+    uniform vec4 neighbor;
+    uniform float elapsed, seed;
+  #endif
   varying vec3 pos, face, rounded;
   varying float salt;
   ${light}
@@ -72,17 +97,39 @@ const fragment = `
     float frost=ice(grain*4.)*.52+ice(grain*13.)*.32+ice(grain*34.)*.16;
     n=normalize(mix(n,rounded,.58));
     // Roughness is tied to the ice, so a head turn cannot move the grain.
+    #ifdef CONTACT
+    // Sample the slope in local ice coordinates. Screen-space differences
+    // form visible two-pixel squares on these large foreground silhouettes.
+    vec3 samplePoint=grain*13.;
+    vec3 e=vec3(.12,0.,0.);
+    vec3 slope=vec3(ice(samplePoint+e.xyy)-ice(samplePoint-e.xyy),
+                    ice(samplePoint+e.yxy)-ice(samplePoint-e.yxy),
+                    ice(samplePoint+e.yyx)-ice(samplePoint-e.yyx));
+    float spin=elapsed*(seed-.72)*.94+seed*13.;
+    slope.yz=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*slope.yz;
+    n=normalize(n-.95*(slope-n*dot(n,slope)));
+    #else
     vec3 dx=dFdx(face),dy=dFdy(face);
     vec3 r=cross(dy,n),u=cross(n,dx);
     float det=dot(dx,r);
     vec3 bump=dFdx(frost)*r+dFdy(frost)*u;
     n=normalize(n-.055*abs(det)/(abs(det)+.00000001)*bump/max(.00000001,abs(det)));
+    #endif
     float ref=dot(n,sun);
     float exposed=smoothstep(-3.2,3.2,face.y+salt*1.7);
     float diffuse=sunlight*max(0.,ref)*(.035+.965*exposed*exposed);
+    #ifdef CONTACT
+      vec3 delta=neighbor.xyz-face;
+      float along=dot(delta,sun);
+      float offAxis=length(delta-along*sun)/neighbor.w;
+      diffuse*=mix(1.,smoothstep(.65,1.08,offAxis),smoothstep(0.,.2,along));
+    #endif
     float glaze=pow(max(0.,dot(n,normalize(sun+vec3(0,0,1)))),16.);
     vec3 color=mix(vec3(.23,.22,.21),vec3(.85,.96,1.12),smoothstep(.14,.79,frost));
     vec3 ambient=vec3(.052,.076,.119)*(.54+.46*n.y)+vec3(.085,.058,.036)*max(0.,-n.z);
+    #ifdef CONTACT
+      ambient*=1.-.72*(1.-smoothstep(.81,1.68,length(delta)/neighbor.w));
+    #endif
     // Faint fill from the lit ring beyond the shadow and Saturn's limb.
     // The contrast is lifted for headset displays in the dark.
     float bounce=pow(max(0.,dot(n,normalize(vec3(.36,.75,-.72)))),2.);
@@ -100,6 +147,36 @@ const fragment = `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
+
+function Encounter({ view }: { view: RingVisit }) {
+  const group = useRef<Group>(null);
+  const pair = useMemo(() => {
+    const bodies = [new Vector4(), new Vector4()];
+    return bodies.map((body, i) => ({
+      ...lighting(view), body: { value: body }, neighbor: { value: bodies[1-i] },
+      seed: { value: i ? .91 : .55 }, elapsed: { get value() { return view.contactTime ?? 0; } },
+    }));
+  }, [view]);
+  useFrame(() => {
+    if (!group.current) return;
+    const t = view.contactTime;
+    group.current.visible = t !== undefined && t < 90 && view.approach === 1;
+    if (t === undefined) return;
+    icePosition(0, t, pair[0].body.value);
+    icePosition(1, t, pair[1].body.value);
+  });
+  return (
+    <group ref={group} name="Ring encounter">
+      {pair.map((uniforms, i) => (
+        <mesh key={i} name={'Colliding ice ' + i} frustumCulled={false}>
+          <icosahedronGeometry args={[1, 13]} />
+          <shaderMaterial uniforms={uniforms} vertexShader={contactVertex}
+            fragmentShader={fragment} defines={{ CONTACT: 1 }} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
 
 function Ice({
   near,
@@ -312,8 +389,9 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
         />
       </mesh>
       <group ref={field}>
-        <Ice near={2.7} far={16} size={1.13} count={97} detail={6} view={view} />
-        <Ice near={3.4} far={36} size={0.21} count={1750} detail={1} view={view} />
+        <Encounter view={view} />
+        <Ice near={4.4} far={16} size={1.13} count={97} detail={6} view={view} />
+        <Ice near={4.4} far={36} size={0.21} count={1750} detail={1} view={view} />
         <Ice near={14} far={66} size={1.38} count={1100} detail={2} view={view} />
         <Ice near={7} far={135} size={0.088} count={9500} detail={0} view={view} />
         <Ice near={40} far={138} size={1.55} count={6800} detail={0} view={view} />

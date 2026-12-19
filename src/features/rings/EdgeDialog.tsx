@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
 import { panBrief } from './pan';
+import { contactSource } from './contact';
 import { edgeBrief, type RingVisit } from './edge';
 import './edge.css';
 
@@ -71,9 +72,7 @@ export function EdgeDialog({
       if (view.diagram)
         view.diagram.zoom = Math.min(3, Math.max(0.65, view.diagram.zoom * Math.exp(-event.deltaY * 0.0015)));
       else if (view.approach === 1) {
-        const replay = view.target === 10;
-        view.target = Math.min(24, Math.max(0, view.target + event.deltaY * (event.deltaMode ? 0.7 : 0.022)));
-        if (replay !== (view.target === 10)) view.change?.();
+        view.adjustHeight(event.deltaY * (event.deltaMode ? 0.7 : 0.022));
       }
       show();
     };
@@ -196,7 +195,7 @@ export function EdgeDialog({
           }
           p.x = e.clientX;
           p.y = e.clientY;
-          if (prev) view.target = Math.min(24, Math.max(0, view.target + (prev - span()) * 0.055));
+          if (prev) view.adjustHeight((prev - span()) * 0.055);
         }}
       />
       {view.opening === 1 && guide}
@@ -253,6 +252,7 @@ export function EdgeDialog({
           ) : (
             <>
               {edgeBrief} {shadowCredit}
+              <a href={contactSource} target="_blank" rel="noreferrer">Ice collisions in microgravity ↗</a>
               <a href={shadowSource} target="_blank" rel="noreferrer">Cassini · Saturn at night ↗</a>
             </>
           )}
@@ -309,6 +309,8 @@ export function EdgeDialog({
                   view.tilt = 0.75;
                 })
               : approaching ? button('land','Skip approach',()=>view.command('skip approach',back))
+              : view.target === 0 && view.contactTime !== undefined
+                ? button('replay', 'Replay ice collision', () => view.command('replay collision', back))
               : button('land', 'Descend to ring plane', () => view.command('descend', back))}
             {!approaching && !view.pan && button('stretch', breakupLabel, () => view.openStudy())}
             {!approaching && !view.pan && button('rain', 'Show ring rain', () => view.openRain())}

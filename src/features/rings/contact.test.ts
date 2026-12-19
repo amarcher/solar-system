@@ -1,0 +1,58 @@
+import { expect, it, vi } from 'vitest';
+import { Vector4 } from 'three';
+import { icePosition, radii, rebound } from './contact';
+import { RingVisit } from './edge';
+
+function pair(t: number) {
+  const a = new Vector4(), b = new Vector4();
+  icePosition(0,t,a);
+  icePosition(1,t,b);
+  return { a,b, gap: b.x-a.x-a.w-b.w, slide: b.y-a.y,
+    weighted: a.clone().multiplyScalar(radii[0]**3).addScaledVector(b,radii[1]**3) };
+}
+
+it('meets once, keeps the center of mass stationary and loses only normal speed', () => {
+  const before = pair(-1), at = pair(0), after = pair(1);
+  expect(at.gap).toBeCloseTo(0, 10);
+  expect(at.slide).toBe(0);
+  expect(at.a.z).toBe(at.b.z);
+  expect(after.gap / before.gap).toBeCloseTo(rebound);
+  expect(after.slide).toBeCloseTo(-before.slide);
+  for (const t of [-9, -1, -.001, .001, 1, 30, 80]) {
+    const p = pair(t);
+    expect(p.gap).toBeGreaterThan(0);
+    expect(p.weighted.sub(at.weighted).length()).toBeLessThan(1e-10);
+    for (const body of [p.a,p.b]) expect(-body.z - body.w*1.2).toBeGreaterThan(2.7);
+  }
+});
+
+it('supports gesture descent, freezing exactly at impact and replay without rewinding the field', () => {
+  const view = new RingVisit(false), back = vi.fn();
+  view.rendered();
+  view.adjustHeight(-15);
+  for(let i=0;i<200;i++) view.advance(1/60,false);
+  expect(view.height).toBeCloseTo(0);
+  expect(view.contactTime).toBeCloseTo(-4);
+  view.command('Pause at contact',back);
+  view.advance(.04,false);
+  expect(view.contactTime).toBe(0);
+  const drift = view.seconds;
+  view.command('Replay the collision',back);
+  view.advance(.04,false);
+  expect(view.seconds).toBeGreaterThan(drift);
+  expect(view.contactTime).toBeCloseTo(-3.96);
+  view.flyIn();
+  expect(view.contactTime).toBeUndefined();
+  expect(view.command('Show me a collision',back)).toContain('arrival');
+  expect(view.target).toBe(10);
+});
+
+it('keeps reduced motion still until explicitly played', () => {
+  const view = new RingVisit(true);
+  view.command('descend',vi.fn());
+  view.advance(.05,true);
+  expect(view.contactTime).toBe(-4);
+  expect(view.height).toBe(0);
+  expect(view.command('Do the particles collide?',vi.fn())).toContain('laboratory');
+  expect(view.paused).toBe(true);
+});

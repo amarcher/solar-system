@@ -1,3 +1,4 @@
+import { contactBrief, contactSeconds, contactSource } from './contact';
 import { RingSun, shadowCredit } from './ringSun';
 import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
@@ -6,14 +7,14 @@ import { advanceOpening, smoothOpening } from '../pilot/aperture';
 import { ringFrames, saturnBands } from '../../data/ringBands';
 
 // In the co-orbiting frame +z points into the gap, +x along the orbit.
-// At this scale use linearized Kepler shear, ignoring collisions and wakes.
+// At this scale use linearized Kepler shear, outside the staged foreground encounter.
 // Saturn mass rounded from https://ssd.jpl.nasa.gov/planets/phys_par.html
 export const [edge, outer] = saturnBands['Encke Gap'];
 export const angularRadius = Math.asin(ringFrames.saturn.radius / edge);
 export const angularSpeed = Math.sqrt((6.6743e-11 * 5.68e26) / (edge * 1000) ** 3);
 export const shear = -1.5 * angularSpeed;
 export const edgeBrief =
-  'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. No collisions are modeled. The approach compresses time and distance, blending the ring bands into an illustrative local ice field.';
+  'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. Descend to the ring plane to watch two pieces rebound. The approach compresses time and distance, blending the ring bands into an illustrative local ice field. ' + contactBrief;
 export const edgeHint =
   'At Saturn, offer “show me the ring ice” to see the Encke Gap up close or “show me Pan” to compare ring wakes. ' +
   breakupHint;
@@ -42,6 +43,7 @@ export class RingVisit {
     this.sun.advance(0, true);
     this.angle = 0.12;
     this.pitch = -0.11;
+    this.contactTime = undefined;
     this.target = this.height = 10;
     this.approach = 0;
     this.paused = false;
@@ -96,6 +98,23 @@ export class RingVisit {
   pitch = -0.11;
   height = 10;
   target = 10;
+  contactTime?: number;
+  adjustHeight(delta: number) {
+    const old = this.target;
+    this.target = Math.min(24, Math.max(0, old + delta));
+    if (old === this.target) return;
+    if (this.target === 0 && (this.contactTime === undefined || this.contactTime > 12))
+      this.startEncounter();
+    if ([old, this.target].some(h => h === 0 || h === 10)) this.change?.();
+  }
+  private startEncounter() {
+    this.contactTime = -contactSeconds - (this.paused || this.reduced ? 0 : this.height / 3);
+  }
+  get contactStatus() {
+    if (this.contactTime === undefined) return '';
+    const phase = this.contactTime === 0 ? 'At contact' : this.contactTime < 0 ? 'Closing in' : this.contactTime < 12 ? 'Separating' : 'Encounter over';
+    return ' ' + phase + '. Say “replay the collision” or “pause at contact”.';
+  }
   seconds = 0;
   paused = false;
   private textured = false;
@@ -142,7 +161,7 @@ export class RingVisit {
     return (
       edgeBrief + ' ' + this.sun.status(this.paused) + ' Offer “' + this.sun.label + '”. ' + shadowCredit +
       (this.fallback ? ' The planet may be using fallback shading.' : '') +
-      (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') +
+      (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') + this.contactStatus +
       (this.paused ? ' Drift paused.' : ' Drift playing.') +
       (this.reduced ? '' : ' Say “replay approach” to see the flight again.') +
       ' Offer “show me Pan”, “descend”, “rise”, “pause”, “resume” or “back to Saturn”.'
@@ -183,6 +202,12 @@ export class RingVisit {
     if (!this.paused) {
       if (this.rain) this.rain.seconds += step;
       this.seconds += step;
+      if (!this.diagram && this.contactTime !== undefined && this.contactTime < 90) {
+        const before = this.contactTime;
+        this.contactTime += step;
+        if ((before < 0 && this.contactTime >= 0) || (before < 12 && this.contactTime >= 12))
+          queueMicrotask(() => this.change?.());
+      }
       if (this.pan) this.panTime += step;
     }
     this.strength += (Number(this.gravity) - this.strength) * (reduced ? 1 : 1 - Math.exp(-step * 8));
@@ -305,10 +330,23 @@ export class RingVisit {
     }
     if(/^(?:why (?:did (?:the ice|it) (?:go|turn) dark|is (?:the ice|it) (?:so )?dark)|where (?:is|did) the sun(?: go)?|what causes (?:this|the) (?:shadow|eclipse))$/.test(q))
       return this.sun.status(this.paused)+' As the ice orbits, Saturn can come between it and the Sun. That cuts off direct sunlight. '+shadowCredit;
-    if (/^(?:go down|descend|take me closer|go closer|go down to the ice)$/.test(q)) {
+    if (/^(?:what happened|why did they bounce|do (?:they|the (?:ice|particles|rings)) collide|how (?:do|did) they collide)$/.test(request))
+      return contactBrief + ' ' + contactSource + this.contactStatus;
+    const hold = /^(?:pause|freeze|stop) at (?:the )?(?:contact|impact|collision)$/.test(request);
+    const replay = /^(?:watch|show(?: me)?|replay|see|play) (?:a |the )?(?:ring |ice )?(?:collision|impact|ice collide|pieces collide)(?: again)?$/.test(request);
+    if (hold || replay || /^(?:go down|descend|take me closer|go closer|go down to the ice)$/.test(q)) {
+      if (this.approach < 1) return 'Wait for arrival or say “skip approach” first.';
+      if (hold) {
+        this.paused = true;
+        this.contactTime = 0;
+      } else {
+        if (replay) this.paused = false;
+        if (replay || this.target !== 0 || this.contactTime === undefined) this.startEncounter();
+      }
       this.target = 0;
       this.change?.();
-      return 'Moving to the ring plane beside the ice.';
+      return (hold ? 'Paused at contact.' : 'Moving to the ring plane beside the ice.' +
+        (this.paused ? ' Paused. Say resume to watch.' : ' Look toward Saturn to see the collision.')) + ' ' + contactBrief;
     }
     if (/^(?:rise|go up|pull up|rise above the rings)$/.test(q)) {
       this.target = 10;

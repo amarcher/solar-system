@@ -787,7 +787,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return;
     }
     if(!(linkedRings.current||linkedPan.current||linkedStudy.current))return;
-    openIce(linkedPan.current && !linkedStudy.current,linkedStudy.current);
+    const view = openIce(linkedPan.current && !linkedStudy.current,linkedStudy.current);
+    if (!view.diagram && new URLSearchParams(location.search).get('collision')==='1') {
+      view.approach = 1;
+      view.height = view.target = 0;
+      view.command(view.reduced ? 'pause at contact' : 'replay collision', closeIce);
+    }
     linkedRings.current=false;
     linkedStudy.current=false;
     linkedPan.current=false;
@@ -795,18 +800,21 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const showingStudy=!!ringVisit?.study;
   const showingPan=!!ringVisit?.pan;
   const showingRings=!!ringVisit && !ringVisit.diagram && !journeyLink;
+  const showingContact=showingRings && ringVisit.target===0 && ringVisit.contactTime!==undefined;
   useEffect(()=>{
     if(linkedRings.current||linkedPan.current||linkedStudy.current)return;
     const url=new URL(location.href);
     if(url.pathname!=='/planets/saturn')return;
     if(showingRings)url.searchParams.set('rings','1');
     else url.searchParams.delete('rings');
+    if(showingContact)url.searchParams.set('collision','1');
+    else url.searchParams.delete('collision');
     if(showingStudy)url.searchParams.set('breakup','1');
     else url.searchParams.delete('breakup');
     if(showingPan)url.searchParams.set('pan','1');
     else url.searchParams.delete('pan');
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[showingPan,showingStudy,showingRings]);
+  },[showingPan,showingStudy,showingRings,showingContact]);
   const atVenus=!!worldDock && world.id==='venus' && !wideOrbit && !cinemaMode;
   const atMercury=!!worldDock && world.id==='mercury' && !wideOrbit && !cinemaMode;
   const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;

@@ -43,6 +43,8 @@ try {
           }
           if (mesh)
             window.ring = {
+              contact: scene.getObjectByName('Ring encounter')?.visible
+                ? scene.getObjectByName('Colliding ice 0').material.uniforms.elapsed.value : null,
               sheet: scene.getObjectByName('Approach to Encke')?.visible,
               distance: scene.getObjectByName('Approach to Encke')?.material.uniforms.travel.value,
               scale: scene.getObjectByName('Saturn from Encke').scale.x,
@@ -109,8 +111,22 @@ try {
     await press('Skip approach');
     await press('Descend to ring plane');
     await p.waitForFunction(() => ring.height === 0);
+    const snap = async (label) => {
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/contact-'+label+touch+'.jpg',quality:95});
+    };
+    await p.waitForFunction(() => ring.contact !== null && ring.contact > -2);
+    await snap('before');
+    await p.waitForFunction(() => ring.contact >= 0);
+    assert.ok(await p.evaluate(() => ring.contact < .4));
+    await snap('meet');
+    await p.waitForFunction(() => ring.contact > 2);
+    await snap('after');
     if (touch) await p.touchscreen.tap(190, 320);
     else await p.mouse.move(440, 290);
+    assert.equal(new URL(p.url()).searchParams.get('collision'),'1');
+    await press('Replay ice collision');
+    await p.waitForFunction(() => ring.contact < -3);
+    if (!touch) await p.mouse.move(430, 295);
     await press('Pause drift');
     await p.waitForTimeout(300);
     const stopped = await p.evaluate(() => ring);
@@ -137,6 +153,14 @@ try {
     else await p.keyboard.press('Escape');
     await p.locator('.ice-view').waitFor({ state: 'detached' });
     await p.locator('[data-world=saturn]').waitFor();
+    assert.equal(new URL(p.url()).searchParams.has('collision'),false);
+    await p.emulateMedia({reducedMotion:'reduce'});
+    await p.goto(new URL('/planets/saturn?rings=1&collision=1',base).href);
+    await p.waitForFunction(()=>window.ring?.contact===0 && ring.height===0);
+    await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(()=>ring.contact),0);
+    await press('Replay ice collision');
+    await p.waitForFunction(()=>ring.contact < -2);
     assert.deepEqual(errors, []);
     console.log({ touch, initial, stopped });
     await p.close();
