@@ -26,6 +26,19 @@ export interface Placement {
 
 /** In the headset: the Sun floats at chest height, a step and a half away. */
 export const ROOM_PLACEMENT: Placement = { distance: 1.4, drop: 0.45 };
+// A plain arrival uses a slightly higher tabletop so the near planets
+// clear the control strip. Links keep their existing presentation.
+export const ARRIVAL_PLACEMENT:Placement={distance:ROOM_PLACEMENT.distance,drop:.33};
+
+/** Give the visitor a view across the near side of Saturn’s orbit.
+ * Rotate the whole tabletop once, leaving the clock and every orbit
+ * untouched. Saturn then moves naturally from left to right. */
+export function arrivalTurn(forward: Vector3, saturn: Vector3, out=new Quaternion()) {
+  if (saturn.x*saturn.x+saturn.z*saturn.z<1e-8) return out.identity();
+  const heading=forward.x*forward.x+forward.z*forward.z<1e-6?0:Math.atan2(-forward.x,-forward.z);
+  const azimuth=Math.atan2(saturn.z,saturn.x);
+  return out.setFromAxisAngle(new Vector3(0,1,0),heading+azimuth-Math.PI/2-.42);
+}
 /** On a flat screen: far enough back to see the whole system. */
 export const PREVIEW_PLACEMENT: Placement = { distance: 1.5, drop: 0.55 };
 /** After flying to a body in the headset: just below eye level, out of arm's reach. */

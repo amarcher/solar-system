@@ -1,9 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
 import {
-  anchorInFront, arcAround, blendViews, createGrab, createView, dragView, flightView, focusScale, hazardsFor, keepClear, measureGrab, originForView, roomPosition, roomReveal, rollAbout, scenePosition, sharedRoll,
+  arrivalTurn, ARRIVAL_PLACEMENT, anchorInFront, arcAround, blendViews, createGrab, createView, dragView, flightView, focusScale, hazardsFor, keepClear, measureGrab, originForView, roomPosition, roomReveal, rollAbout, scenePosition, sharedRoll,
   FOCUS_RADIUS_METERS, SAFE_SPOT, SCALE_LIMITS, UNITS_PER_METER, type View,
 } from './arPlacement';
+
+describe('opening tabletop', () => {
+  it('frames Saturn left and near, independently of head yaw and orbital phase', () => {
+    const y = new Vector3(0,1,0);
+    for (const heading of [0, .8, -2, Math.PI]) {
+      const forward = new Vector3(0, -.3, -1).applyAxisAngle(y,heading);
+      const head = new Vector3(2,1.68,1);
+      const view = createView();
+      anchorInFront(head,forward,ARRIVAL_PLACEMENT,view.anchor);
+      for (const phase of [-3,-1,0,1,2,3]) {
+        const saturn = new Vector3(27,0,0).applyAxisAngle(y,phase);
+        arrivalTurn(forward,saturn,view.turn);
+        const local=roomPosition(view,saturn).sub(head).applyAxisAngle(y,-heading);
+        expect(local.x).toBeLessThan(-.2);
+        expect(local.z).toBeLessThan(-.7);
+        expect(local.length()).toBeLessThan(.92);
+        expect(local.y).toBeCloseTo(-ARRIVAL_PLACEMENT.drop);
+        // Turning the model preserves its relative distances and orbital plane.
+        const other = new Vector3(10,0,2);
+        expect(roomPosition(view,other).distanceTo(roomPosition(view,saturn))*UNITS_PER_METER)
+          .toBeCloseTo(other.distanceTo(saturn));
+        expect(new Vector3(0,1,0).applyQuaternion(view.turn).distanceTo(y)).toBeLessThan(1e-9);
+      }
+    }
+  });
+  it('has a stable fallback before a horizontal heading or planet is available',()=>{
+    const up=new Vector3(0,1,0), point=new Vector3(3,0,-2);
+    expect(arrivalTurn(up,point).angleTo(arrivalTurn(new Vector3(0,0,-1),point))).toBeCloseTo(0);
+    expect(arrivalTurn(up,new Vector3()).angleTo(new Quaternion())).toBe(0);
+  });
+});
 
 describe('anchorInFront', () => {
   const placement = { distance: 1.5, drop: 0.5 };

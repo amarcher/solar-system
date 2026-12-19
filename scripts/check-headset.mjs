@@ -209,6 +209,45 @@ try {
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
       await p.waitForTimeout(200);
     }
+    if(process.env.ARRIVAL_TARGET){
+      const id=process.env.ARRIVAL_TARGET
+      const hand=!!process.env.HAND
+      if(hand){
+        await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point'})
+        await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand))
+      }
+      await p.waitForFunction(()=>panels().Leave && scene.getObjectByName('target-saturn'))
+      await p.waitForTimeout(450)
+      const pos=await p.evaluate(()=>{
+        const coords=id=>eye.parent.worldToLocal(scene.getObjectByName('target-'+id).getWorldPosition(scene.position.clone()))
+        const head=eye.cameras[0].position.clone().lerp(eye.cameras[1].position,.5)
+        window.originalTurn=eye.parent.quaternion.clone()
+        return {distance:coords('saturn').distanceTo(head),center:coords('sun').toArray(),target:coords('saturn').toArray()}
+      })
+      assert.ok(pos.distance<1.04&&pos.distance>.74,JSON.stringify(pos))
+      const selectTarget=async name=>{
+        for(const v of [-1,1,0]){
+          const before=await p.evaluate(([id,v,h])=>{
+            if(v===-1)aimAt(id,0,h)
+            else if(h)device.hands.right.updatePinchValue(v)
+            else trigger(v)
+            return draws
+          },[name,v,hand])
+          await p.waitForFunction(n=>draws>n+4,before)
+        }
+      }
+      await selectTarget(id)
+      await p.waitForFunction(id=>{
+        const m=scene.getObjectByName('target-'+id)
+        return m && panels()['Fly home'] && Math.abs(m.scale.x/eye.parent.scale.x-.35)<.004
+      },id)
+      await selectTarget('Fly home')
+      await p.waitForFunction(()=>Math.abs(eye.parent.scale.x-40)<.001&&!panels()['Fly home'])
+      assert.ok(await p.evaluate(()=>eye.parent.quaternion.angleTo(originalTurn)<.001))
+      assert.deepEqual(guideErrors,[])
+      console.log('Arrival round trip',room,id,hand,pos)
+      await browser.close();process.exit(0)
+    }
     if (process.env.HOLD_SOURCE) {
       const hand=!!process.env.HAND;
       if(hand){

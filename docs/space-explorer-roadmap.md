@@ -28,6 +28,12 @@ See [headset and screen checks](immersive-pilot.md) and [Stella contracts](voice
 5. **Return and sharing.** Connect tonight’s sky and current sourced discoveries with an optional journal and private favorites. Add reproducible camera exports for portrait, landscape and square, spectator views, shared room and remote exploration, and classroom hosts. Test independent head tracking, accessibility, permissions and privacy.
 6. **Commercial readiness.** Measure frame times, dropped frames, memory, thermal behavior, startup and streaming on target hardware. Test long sessions, cold and offline launch, missing assets, voice outages, seated use and reduced motion. Audit family privacy, accessibility, licensing, store requirements, operating costs and willingness to pay. Pricing is a hypothesis. Store submission, billing and external commitments need explicit approval.
 
+## Starting in a headset
+
+For an ordinary room or space launch, orient the tabletop once with Saturn on the near left. The Sun rests 33 cm below eye level. The viewing angle stays fixed in the room as the planets move. The orbit guides appear from the inner planets out over the first two seconds. The reveal ends immediately on a grab, a flight or reduced motion. Home restores the initial placement while the planets keep moving. Shared destinations and the flat preview keep their existing frames.
+
+At one second in an emulated level headset, the old Saturn center was about 2.12 m away. The new arrangement measured about 0.88 m. Check a full minute and verify each eye. Use `ARRIVAL_TARGET=saturn ROOM_GUIDE=1 XR_SPACE=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs` for a controller visit and return. Try Earth with `HAND=1` and Jupiter in VR without ROOM_GUIDE or XR_SPACE. Check that a wearer can distinguish the close worlds from the controls, seated and standing.
+
 ## Titan sound verification
 
 Open `/?scene=kraken`, click or tap empty space, choose More, then cycle the speaker through soft, louder and off. On Quest, use Go to space and visit Kraken Mare. Look down for the speaker. Ask Stella “Are these sounds real?” or “Mute Titan sounds”. The sounds are procedural illustrations. No recording or location permission is needed for the sound layer. The microphone is separate.
