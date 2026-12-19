@@ -1444,6 +1444,33 @@ try {
         }
         assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
         assert.deepEqual(guideErrors,[]);
+        if(index===5){
+          const sizes=()=>p.evaluate(()=>{
+            const widths={};
+            scene.traverseVisible(m=>{
+              const id=m.userData.destination?.id;
+              if(!['jupiter','io','ganymede','callisto'].includes(id)||m.geometry?.type!=='SphereGeometry')return;
+              const center=m.getWorldPosition(m.position.clone());
+              const r=m.geometry.parameters.radius*m.getWorldScale(m.position.clone()).x;
+              widths[id]=eye.cameras.map(cam=>2*Math.asin(r/center.distanceTo(center.clone().setFromMatrixPosition(cam.matrixWorld)))*180/Math.PI);
+            });
+            return widths;
+          });
+          await p.waitForTimeout(1400);
+          const before=await sizes();
+          await say('Show me this step');
+          await p.waitForTimeout(1600);
+          const natural=await sizes();
+          console.log('Apparent widths',before,natural);
+          if(process.env.XR_CAPTURE)await p.screenshot({path:process.env.XR_CAPTURE});
+          for(const angle of natural.jupiter)assert.ok(Math.abs(angle-12.23)<.04);
+          for(const id of ['io','ganymede','callisto'])assert.ok(natural[id].every(angle=>angle<1));
+          await say('Enlarge Jupiter');
+          await p.waitForTimeout(1500);
+          const restored=await sizes();
+          assert.ok(Math.abs(restored.jupiter[0]-before.jupiter[0])<.1);
+          assert.deepEqual(guideErrors,[]);
+        }
         console.log('Outer Worlds shared chapter and room entry passed',target);
         await browser.close();
         process.exit(0);

@@ -68,6 +68,7 @@ import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto,
 import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
 import { orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
 import { terrainMark, stepOnMoon, markedView, moonSite, moonSpot, saveMoonView, type MoonSpot } from './moonSite';
+import { diskLabel, useJupiterDisk } from '../features/pilot/jupiterDisk';
 import { GalileanSky, markedSkyQuestion, galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
 import { getMoonOrientation } from '../utils/planetPositions';
 import { RoomDragonfly } from './RoomDragonfly';
@@ -907,6 +908,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   if(entry && !entering)setEntry(undefined);
   const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
   const watchingEuropa = portal?.world==='europa';
+  const jupiterDisk = useJupiterDisk(!portal && !visiting?.eclipse ? visiting?.anchor.id : undefined, !!moonLink?.meanSky && visiting?.anchor.id===moonLink.id);
   const windSound = useCloudSound(clouds ? 'jupiter' : undefined, stella === 'on' || stella === 'connecting', !!clouds?.paused);
   const [soundRight] = useState(() => new Vector3());
   const [soundEye] = useState(() => new Vector3());
@@ -936,10 +938,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const source = returnSite ?? (roomPin && moonLink ? { id: moonLink.id, cruise: moonLink.site } : undefined);
     if (!source) return;
     return () => {
-      const route = moonReturn(location.origin, source.id, source.cruise, returnFrame);
+      const route = moonReturn(location.origin, source.id, source.cruise, returnFrame, jupiterDisk?.natural ?? moonLink?.meanSky);
       onRoute(route && { href: route.href, label: 'Continue on ' + skyNames[route.moon] });
     };
-  }, [returnFrame, returnSite, roomPin, moonLink, onRoute, portal]);
+  }, [returnFrame, returnSite, roomPin, moonLink, onRoute, portal, jupiterDisk]);
   function pauseSharedSky(paused: boolean) {
     if (!sharedSky) return;
     const shared = { ...sharedSky, paused };
@@ -1882,7 +1884,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // front once the viewer has turned or walked away from them.
     const head = trackedHead(roomHead);
     if(portal && head.distanceTo(portal.head)>SAFE_SPOT.radius) setExhibit(undefined);
-    if (visiting) origin.current.localToWorld(moonEye.copy(head));
+    if (visiting) {
+      origin.current.localToWorld(moonEye.copy(head));
+      const jupiter = BODY_BY_ID.get('jupiter')!;
+      jupiterDisk?.update(moonEye, positionOf(jupiter), jupiter.radius, delta, reducedMotion);
+    }
     const ideal = anchorInFront(head, heading(), BAR, barIdeal);
     // Looking steeply down, at the buttons themselves, gives no reliable heading; leave them be.
     // A level gaze can still mean a controller is aiming at the microphone.
@@ -3067,6 +3073,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (visiting.marker || visiting.trail?.length)
       add('back',visiting.marker ? 'Cancel marker' : 'Back to my spot',undoMoonStep);
     else add('up','Back to model',back);
+    if (jupiterDisk) add('angular', diskLabel, ()=>jupiterDisk.toggle(), jupiterDisk.natural);
     add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
     if (visiting.eclipse) {
       add('replay','Replay Europa eclipse',()=>openEclipse());
@@ -3453,7 +3460,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       openPass,
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
+      diskBrief:jupiterDisk?.brief,
       sceneReading: question => {
+        const size=jupiterDisk?.command(question);
+        if(size)return size;
         const forcing = insideIo && forcingRequest(question);
         if (forcing) {
           if (visibleOrbits === 'circular') return 'Restore eccentric orbits first. The circular comparison holds all three tracks round.';
@@ -3640,10 +3650,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           const attitude = preview ? view.quaternion : view.quaternion.clone().multiply(camera.quaternion);
           const parent = bodyPosition('jupiter');
           const sunlight = bodyPosition('sun').clone().sub(parent);
-          sky.frame(eye, up, attitude, parent, visibleRadius(BODY_BY_ID.get('jupiter')!), scene, sunlight);
+          sky.frame(eye, up, attitude, parent, jupiterDisk?.radius ?? visibleRadius(BODY_BY_ID.get('jupiter')!), scene, sunlight);
           for (const id of sky.companions) {
             const position = getMoonPosition(id);
-            if (position) sky.record(id, position, BODY_BY_ID.get(id)!.radius);
+            const shown = jupiterDisk?.companion(id);
+            if (position) sky.record(id, shown?.center ?? position, shown?.radius ?? BODY_BY_ID.get(id)!.radius);
           }
           if (preview && visiting?.marker) {
             // The visitor may walk or turn between marking and asking.
@@ -3717,7 +3728,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [ascent,reducedMotion,windGrid,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -3951,6 +3962,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <PlanetOrbit
             key={planet.id}
             planet={planet}
+            roomDisk={jupiterDisk}
             roomSite={planet.id==='jupiter' ? visiting?.anchor.id : undefined}
             roomFrame={returnFrame ?? (planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame : undefined)}
             roomSun={planet.id==='jupiter' && (visiting || eclipse) ? moonSun : undefined}

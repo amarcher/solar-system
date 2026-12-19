@@ -32,6 +32,7 @@ export function moonView(link: string) {
   const site = { ...cruise, orientation: orientation.toArray() };
   return {
     id, normal, site, paused: view.paused,
+    meanSky: view.meanSky,
     frame: () => new SkyFrame(view.phases),
     enter(head: Vector3, facing: Vector3) {
       const anchor = moonSite(id, head, facing);
@@ -45,10 +46,10 @@ export function moonView(link: string) {
 
 // Return just the simulated flight frame. The physical tracking origin,
 // headset attitude, room offsets and controller poses never enter the URL.
-export function moonReturn(origin: string, id: Companion, cruise: Cruise, skyFrame: SkyFrame) {
+export function moonReturn(origin: string, id: Companion, cruise: Cruise, skyFrame: SkyFrame, meanSky = false) {
   const link = viewLink(origin, { planet: 'jupiter', moon: id, level: 'surface' }, {
     aim: { cruise, yaw: 0, pitch: 0, zoom: 1, manual: true },
-    skyFrame, paused: true,
+    skyFrame, meanSky, paused: true,
   });
   if (link && readView('orbit', new URL(link).search, id)) return { href: link, moon: id };
 }

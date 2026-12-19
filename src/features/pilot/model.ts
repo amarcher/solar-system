@@ -71,6 +71,7 @@ export type Intent =
   | 'sunrise'
   | 'cinema';
 export type Pilot = {
+  jupiterDisk?: import('./jupiterDisk').JupiterDisk;
   moonMarker?: boolean;
   markMoonSite?: (site: number[], x: number, y: number) => void;
   markDune?: (site: import('./dragonflyReturn').DuneSite, x: number, y: number) => void;

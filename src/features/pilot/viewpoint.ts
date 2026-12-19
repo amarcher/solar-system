@@ -27,6 +27,7 @@ type View = {
   fromPair?: PullPair;
   phases?: ReadonlyMap<string, number>;
   skyFrame?: SkyFrame;
+  meanSky?: boolean;
   site?: import('./ioHeat').IoSite;
   eclipseTime?: number;
   aim: Aim;
@@ -65,7 +66,10 @@ export function viewLink(origin: string, place: Place, view: View) {
   } else if (place.level === 'surface' && galilean(place.moon) && !place.ioPass) {
     // Capture the local frame, never a viewer's location or a live flight.
     const eclipse = place.feature === 'europa-eclipse';
-    if (!eclipse) url.pathname = '/planets/jupiter/moons/' + place.moon;
+    if (!eclipse) {
+      url.pathname = '/planets/jupiter/moons/' + place.moon;
+      if (view.meanSky) url.searchParams.set('skySize','mean');
+    }
     url.searchParams.set('scene', eclipse ? 'europa-eclipse' : 'orbit');
     const cruise = aim.cruise;
     const phases = view.skyFrame?.encode();
@@ -174,6 +178,7 @@ export function readView(start: Host['start'], search: string, moon?: string): V
     aim.manual = !!manual;
     const phases = readPhases(params.get('phases'));
     const surface: View = { aim, paused: !!phases || !!paused, phases };
+    if (params.get('skySize')==='mean' && params.getAll('skySize').length===1) surface.meanSky = true;
     // Optional resonance suffix follows either a stationary or a flying site.
     if (rest.length === 5 || rest.length === 12) {
       const [phase, circular, speed] = rest.splice(-3);

@@ -79,6 +79,7 @@ export interface ArControls {
   spaceOn:boolean;
   markHorizon:()=>boolean;
   moonPin?: import('./moonSite').MoonSpot;
+  diskBrief?:string;
   moonSite?: Companion;
   moonMoving?: boolean;
   sharedPaused?: boolean;
@@ -194,14 +195,14 @@ function describeView(id: string | null, view: ArControls | null) {
   if(view?.moonSite) return '[VR · '+skyNames[view.moonSite]+'] '+(view.moonMoving
     ? 'Flying on a fixed bearing. Look around freely. Say “hover” or squeeze the trigger on empty space to hold.'
     : 'Hovering above the surface. Look in a level direction and say “start flying” to follow it.') +
-    shared + (view.eclipsePaused !== undefined ? ' Staged solar eclipse on Europa. Io can block the Sun over the ice. Enlarged moons and compressed distances. ' +
+    shared + (view.diskBrief?' '+view.diskBrief:'') + (view.eclipsePaused !== undefined ? ' Staged solar eclipse on Europa. Io can block the Sun over the ice. Enlarged moons and compressed distances. ' +
       (view.eclipsePaused ? 'Eclipse paused. Offer “resume”.' : 'Eclipse playing. Offer “pause” or “replay the Europa eclipse”.') : '') +
     (view.moonMarker ? ' Terrain marked. Offer “Can I see Jupiter from there?” for a preview without moving. Select the icon or say “fly there” to step to the marker. Say “cancel marker” to stay.'
       : view.moonMoving ? '' : ' Select nearby terrain to mark a destination.') +
     (view.moonReturn ? ' Say “back to my spot” for the previous surface viewpoint.' : '') +
     (view.moonSite === 'io' ? ' The lava is imagined. Offer “show me Io flex” to explain the heat, then “back to my spot” to return in hover.' : '') +
     (view.ioOrigin ? ' Started at the coordinates of ' + view.ioOrigin.name + ' (' + view.ioOrigin.code + '). Juno measured infrared emission there.' : '') +
-    ' Offer “show me the original Hubble map” for Jupiter’s clouds. This is an artist’s impression with exaggerated terrain and enlarged bodies. The sky follows the accelerated model. Jupiter may be behind you or below the horizon. Offer “where is Jupiter?” or “which moons are above the horizon?” for the current viewpoint. Ask “What’s blocking the Sun?” about simulated eclipses. Face a disk and ask “What am I looking at?” to identify it by head direction. Say “go back to orbit” to leave.' +
+    ' Offer “show me the original Hubble map” for Jupiter’s clouds. This is an artist’s impression with exaggerated terrain. The sky follows the accelerated model. Jupiter may be behind you or below the horizon. Offer “where is Jupiter?” or “which moons are above the horizon?” for the current viewpoint. Ask “What’s blocking the Sun?” about simulated eclipses. Face a disk and ask “What am I looking at?” to identify it by head direction. Say “go back to orbit” to leave.' +
     (view.orbits === 'all' ? '' : ' The 4:2:1 cycle continues here on ' + view.orbits +
       ' orbits. Stretching is visible only on the floating model. Hover stops travel. Pause holds the moons independently. ' +
       [view.alignment, view.paceStatus, view.geometry].filter(Boolean).join(' '));

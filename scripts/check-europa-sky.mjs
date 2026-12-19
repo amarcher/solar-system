@@ -66,7 +66,7 @@ try {
     await p.goto(
       site !== 'europa'
         ? '/planets/jupiter?pilot=1&moon=' + site + '&land=1'
-        : touch
+        : touch && !process.env.JUPITER_SIZE
           ? '/?scene=io-transit'
           : '/?scene=europa',
     );
@@ -88,6 +88,55 @@ try {
       return (await field.isVisible()) ? p.locator('.pilot-panel [role=status]').innerText() : '';
     };
     const start = await step(125);
+    if(process.env.JUPITER_SIZE){
+      const shot = async label=>p.screenshot({path:'/tmp/sizes-'+site+'-'+touch+'-'+label+'.jpg',quality:96});
+      const press = async name=>{
+        const button = p.getByRole('button',{name,exact:true});
+        return touch ? button.tap() : button.click();
+      };
+      await shot('before');
+      if(touch){
+        await p.touchscreen.tap(10,105);
+        await press('More');
+        await p.getByRole('button',{name:'Compare Jupiter’s apparent size'}).waitFor();
+        await p.waitForTimeout(320);
+        await shot('menu');
+        await press('Compare Jupiter’s apparent size');
+      }else{
+        assert.match(await ask('Show Jupiter at actual size'),/mean apparent size/);
+        await p.keyboard.press('Escape');
+      }
+      const end = await step(78);
+      await shot('natural');
+      const axis = {io:421800,europa:671100,ganymede:1070400,callisto:1882700}[site];
+      const width = 2*end.jupiter.size*180/Math.PI;
+      console.log(site,touch,2*start.jupiter.size*180/Math.PI,width);
+      assert.ok(Math.abs(width-2*Math.asin(71492/axis)*180/Math.PI)<.01);
+      assert.ok(start.jupiter.size > end.jupiter.size);
+      for (const [id,body] of Object.entries(end)) {
+        if(id!=='jupiter' && id!==site)assert.ok(360*body.size/Math.PI < 1.3,id+' remains oversized');
+      }
+      if(site==='europa' && !touch){
+        await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.link=text;}}}));
+        await p.evaluate(()=>document.activeElement?.blur());
+        if(!await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.keyboard.press('m');
+        await press('More');
+        await press('Copy view link');
+        await p.waitForFunction(()=>!!window.link);
+        const url=await p.evaluate(()=>window.link);
+        console.log('Europa snapshot',url);
+        assert.equal(new URL(url).searchParams.get('skySize'),'mean');
+        await p.goto(url,{waitUntil:'networkidle'});
+        const shared=await step(120);
+        assert.ok(Math.abs(shared.jupiter.size-end.jupiter.size)<.0001);
+      }
+      assert.match(await ask('Enlarge Jupiter'), /is enlarged/);
+      const restored = await step(78);
+      assert.ok(Math.abs(restored.jupiter.size-start.jupiter.size)<.003);
+      assert.deepEqual(errors,[]);
+      await p.close();
+      continue;
+    }
     const overview = await ask('Which moons are above the horizon?');
     console.log(touch, overview);
     if (site !== 'europa') {

@@ -133,6 +133,7 @@ function createIrregularGeometry(radius: number, moonId: string): SphereGeometry
 }
 
 interface MoonOrbitProps {
+  disk?: import('../../features/pilot/jupiterDisk').JupiterDisk;
   headsetSpectrum?: import('./TitanHaze').HeadsetSpectrum;
   countClock?: import('../../features/pilot/alignment').ResonanceClock;
   showSweep?: boolean;
@@ -170,7 +171,7 @@ interface MoonOrbitProps {
 const upAxis = new Vector3(0,1,0);
 const ignoreRaycast = () => null;
 
-export function MoonOrbit({ insideIo, countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
+export function MoonOrbit({ disk, insideIo, countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
   const tideInk = useRef<ShaderMaterial>(null);
   const groupRef = useRef<Group>(null);
   const moonMeshRef = useRef<Mesh>(null);
@@ -378,6 +379,14 @@ export function MoonOrbit({ insideIo, countClock, pointed, tideSource, tidalArro
       }
     }
   }, -2);
+  // The orbit callback above writes fresh transforms each frame. Apply
+  // the observer's scale only after its camera has settled at priority -1.
+  useFrame(()=>{
+    const body = disk?.companion(moon.id);
+    if (!body) return;
+    groupRef.current?.position.multiplyScalar(body.factor);
+    moonMeshRef.current?.scale.setScalar(body.radius / visualRadius);
+  }, -.75);
 
   return (
     <group quaternion={shape.frame} name={participant ? 'resonance-plane-' + participant : ''}

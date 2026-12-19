@@ -403,3 +403,13 @@ The web address follows each chapter. The installed headset app accepts the same
 | 5 | [A hidden ocean](https://spaceexplorer.tech/planets/jupiter?scene=europa&journey=outer-worlds) | Window |
 
 Run the screen and headset checks under Outer Worlds. Add `ROOM_GUIDE=1 XR_SPACE=1 OUTER_SILENT=1` to XR_JOURNEY for a controller-only traversal. Replace OUTER_SILENT with `OUTER_LINK='/planets/jupiter?scene=resonance&journey=outer-worlds'` or another path from the table to check installed entry. Verify that closing the next preview restores the current chapter and the same session is kept on entry.
+
+### How big is Jupiter from the ice?
+
+At the final [Outer Worlds stop](https://spaceexplorer.tech/planets/jupiter?scene=europa&journey=outer-worlds), use the small disk between two arcs beside the journey dots or in Quest Journey notes. On Io, Europa, Ganymede or Callisto find the same comparison in the surface controls under More. Try “How big would Jupiter look from here?”, “Show Jupiter at actual size” and “Enlarge Jupiter”. The default view favors visibility. The same button reverses the transition. Copy view link retains the selected scale. The staged Io transit and Europa eclipse keep their own geometry.
+
+The reference width is twice the arcsine of Jupiter’s [equatorial radius](https://ssd.jpl.nasa.gov/planets/phys_par.html) divided by each moon’s [JUP365 mean semimajor axis](https://ssd.jpl.nasa.gov/sats/elem/). From Io outward the results are 19.52°, 12.23°, 7.66° and 4.35°. At Europa that is about 24 full Moons across using the Moon’s [mean radius](https://ssd.jpl.nasa.gov/sats/phys_par/) and 384,400 km as a reference distance.
+
+This is a scale comparison. Jupiter stays spherical. It uses moon-center reference distances, ignoring local altitude, oblateness and orbital distance variations. The local horizon, camera, lens and clock stay in place while the sky changes. The other satellites move to reference distances along their current orbital directions and shrink proportionally. Visibility checks and shadows follow the displayed geometry. The model uses illustrative orbital phases and terrain. It cannot predict the sky for a particular date.
+
+Use JUPITER_SIZE=1 with check-europa-sky.mjs for all four hosts, touch, command entry and a snapshot round trip. Run the Outer Worlds Europa link in check-headset.mjs for per-eye widths, the guided demonstration and restoration. Check flight stability separately with check-europa-ice.mjs.

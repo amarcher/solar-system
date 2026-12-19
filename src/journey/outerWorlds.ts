@@ -33,6 +33,8 @@ export const stops = [
   {
     scene: 'europa',
     title: 'A hidden ocean',
+    demo: 'angular',
+    discovery: 'From Europa, Jupiter would span about 12 degrees at its equator, roughly 24 of our full Moons side by side. Switch between that width and the enlarged view. Notice how tiny the other moons become.',
     line: 'Look down at the ridges, then up at Jupiter. Tidal heating may help keep an ocean of water liquid beneath Europa’s ice. We started at a sea under an orange sky and ended above a sea hidden from sight.',
     source: 'https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/',
   },
