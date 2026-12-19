@@ -126,6 +126,7 @@ export type Pilot = {
   tidalArrows?: boolean;
   tideReference?: boolean;
   portraitHeat?: boolean;
+  insideIo?: boolean;
   ioHeat?: boolean;
   lastSpot?: import('./ioHeat').IoSite;
   hotSpot?: import('./ioHeat').IoSite;

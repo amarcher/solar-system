@@ -113,7 +113,7 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
-    if(process.env.OBSERVATORY || process.env.RAIN_LINK || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
+    if(process.env.OBSERVATORY || process.env.IO_SECTION || process.env.RAIN_LINK || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
       if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
     });
     const room=!!process.env.ROOM_GUIDE;
@@ -153,7 +153,8 @@ try {
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
     const lesson = process.env.XR_LESSON;
-    await p.goto(process.env.RAIN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/?scene=kraken&rain=1&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0')
+    await p.goto(process.env.IO_SECTION ? '/ar?launch=app&link='+encodeURIComponent('/?scene=io-flex&section=io')
+      : process.env.RAIN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/?scene=kraken&rain=1&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0')
       : process.env.RINGS_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn?rings=1')
       : process.env.OCEAN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
       : process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1' : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
@@ -682,6 +683,41 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.IO_SECTION){
+        try{
+          const section=()=>p.waitForFunction(()=>scene.getObjectByName('Io mantle')?.children.length===2);
+          await section();
+          await p.waitForTimeout(1800);
+          await p.screenshot({path:'/tmp/io-stereo.jpg',quality:95});
+          await say('Close the cutaway');
+          await p.waitForFunction(()=>!scene.getObjectByName('Io mantle'));
+          await press('Inside Io');
+          await section();
+          await say('What are those glowing seams?');
+          await context('Internal friction');
+          await say('Resume');
+          await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.activity.value>.7);
+          await say('Compare circular orbits');
+          await p.waitForTimeout(1150);
+          const activity=()=>p.evaluate(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.activity.value);
+          assert.equal(await activity(),0);
+          await say('Restore eccentric orbits');
+          await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.activity.value>.2);
+          await press('Go to space');
+          await section();
+          await p.waitForTimeout(900);
+          await p.screenshot({path:'/tmp/io-stereo-full.jpg',quality:95});
+          await press('Close cutaway');
+          await p.waitForFunction(()=>!scene.getObjectByName('Io mantle'));
+          await say('Show me inside Io');
+          await section();
+          await press('Back to my room');
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Io section, orbital comparison, room and space passed');
+        }finally{console.log(await p.evaluate(()=>Object.keys(panels())))}
+        await browser.close();process.exit(0);
+      }
       if(process.env.RAIN_LINK){
         try {
           await p.waitForFunction(()=>!!panels()['Raise coastline'] || !!panels()['Flatten to radar']);

@@ -24,6 +24,6 @@ export function installedView(link: string | null) {
     : scene === 'io-flex' || scene === 'io-heat' ? 'io' : undefined;
   const url = viewLink(origin, {
     level: 'orbit', planet: 'jupiter', moon, feature: scene === 'tide-lineup' ? 'tide-lineup' : undefined,
-  }, { aim, paused: true, phase: 0, reference: !!moon && scene !== 'io-heat', heat: scene === 'io-heat' });
+  }, { aim, paused: true, phase: 0, reference: !!moon && scene !== 'io-heat', insideIo:scene==='io-flex' && params.get('section')==='io', heat: scene === 'io-heat' });
   return url && new URL(url).search;
 }

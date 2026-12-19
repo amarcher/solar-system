@@ -60,6 +60,7 @@ interface PlanetOrbitProps {
   room?: {radiusBoost:number;arrival:number};
   selectedMoonId?: string;
   pointedId?: string | null;
+  insideIo?: boolean;
   ioFlex?: boolean;
   ioMap?: React.RefObject<import('three').Points | null>;
   ioSpot?: number;
@@ -70,7 +71,7 @@ interface PlanetOrbitProps {
   hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pullPair, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidalArrows, pullPair, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const globe = useRef<Group>(null);
   const cameraSpace = useRef(new Vector3());
   const inFlight = useRef(false);
@@ -201,6 +202,7 @@ export function PlanetOrbit({ stormGuide, pointedId, tideSource, tidalArrows, pu
             tideReference={room
               ? !roomSite && selectedMoonId === moon.id && (moon.id !== 'io' || ioFlex || showingTides || !!clock?.ioExtreme)
               : visit?.moonId === moon.id && visit?.pilot?.tideReference && !visit.pilot.cinema}
+            insideIo={moon.id==='io' && (room ? insideIo : visit?.pilot?.insideIo)}
             ioMap={ioMap}
             hotSpot={ioSpot ?? visit?.pilot?.hotSpot?.index}
             ioHeat={visit?.pilot?.ioHeat || (room && !roomSite && !ioFlex && selectedMoonId === 'io')}

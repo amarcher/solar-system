@@ -17,6 +17,7 @@ const options = new Set([
   'part',
   'coast',
   'rain',
+  'section',
   'look',
   'pull',
   'tideSource',
@@ -44,6 +45,7 @@ export function sharedViewSearch(path: string | null) {
     const key = fields[i],
       value = fields[i + 1];
     if (!options.has(key) || params.has(key) || !/^[a-zA-Z0-9-][a-zA-Z0-9.-]{0,127}$/.test(value)) return;
+    if(key==='section' && (scene!=='io-flex'||value!=='io'))return;
     if(key==='rain' && (scene!=='kraken'||value!=='1'))return;
     params.set(key, value);
   }
@@ -68,6 +70,7 @@ export function linkedViewSearch(link: string | null) {
     if (params.has(key) || value.includes('/')) return;
     params.set(key, value);
   }
+  if(scene==='io-flex' && params.size===2 && params.get('section')==='io')return '?'+params.toString();
   if(scene==='kraken' && params.size===2 && params.get('rain')==='1')return '?'+params.toString();
   if (params.size === 1) return '?' + params.toString();
   return sharedViewSearch(snapshotPath(scene, params));

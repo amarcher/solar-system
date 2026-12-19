@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+
+const baseURL = process.env.BASE_URL || 'http://localhost:4326';
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+});
+try {
+  for (const touch of [false, true]) {
+    const p = await browser.newPage({
+      baseURL,
+      viewport: touch ? { width: 390, height: 844 } : { width: 1080, height: 720 },
+      isMobile: touch,
+      hasTouch: touch,
+    });
+    p.setDefaultTimeout(9000);
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (m) => {
+      if (/Shader Error|GL_INVALID|React has detected/.test(m.text())) errors.push(m.text().slice(-300));
+    });
+    await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
+    await p.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (url) => (window.copied = url) },
+      });
+      window.ms = 0;
+      performance.now = () => ms;
+      window.__THREE_DEVTOOLS__ = new EventTarget();
+      window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
+        if (!s.isScene) return;
+        s.onAfterRender = (_, scene) => {
+          if (!scene.getObjectByName('resonance-plane-io')) return;
+          const g = scene.getObjectByName('Io mantle');
+          window.slice = g
+            ? {
+                stretch: g.parent.scale.x,
+                activity: g.children[0].children[0].material.uniforms.activity.value,
+                position: g.parent.parent.position.toArray(),
+              }
+            : null;
+        };
+      });
+    });
+    const button = (name) => p.getByRole('button', { name, exact: true });
+    const press = (name) => (touch ? button(name).tap() : button(name).click());
+    const more = async () => {
+      if (!(await button('More').isVisible())) {
+        if (touch) await p.touchscreen.tap(22, 50);
+        else await p.keyboard.press('m');
+      }
+      await press('More');
+    };
+    const sample = (count = 1) =>
+      p.evaluate(async (n) => {
+        const list = [];
+        const c = document.createElement('canvas');
+        c.width = 180;
+        c.height = 150;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        for (let i = 0; i < n; i++) {
+          window.ms += 1000 / 24;
+          await new Promise(requestAnimationFrame);
+          const source = document.querySelector('[data-solar-canvas] canvas');
+          const w = Math.min(source.width, source.height) * 0.51;
+          ctx.drawImage(source, (source.width - w) / 2, (source.height - w) / 2, w, w, 0, 0, 180, 150);
+          const rgba = ctx.getImageData(0, 0, 180, 150).data;
+          let glow = 0;
+          for (let i = 0; i < rgba.length; i += 4) if (rgba[i] > 190 && rgba[i] - rgba[i + 2] > 65) glow++;
+          list.push({ ...window.slice, glow });
+        }
+        return list;
+      }, count);
+    try {
+      await p.goto('/?scene=io-flex', { waitUntil: 'networkidle' });
+      await sample(48);
+      await more();
+      await press('Inside Io');
+      await sample(24);
+      await p.waitForFunction(() => !!window.slice);
+      const frames = await sample(192);
+      const count = (key) => [Math.min(...frames.map((f) => f[key])), Math.max(...frames.map((f) => f[key]))];
+      console.log({ touch, activity: count('activity'), glow: count('glow'), stretch: count('stretch') });
+      assert.ok(count('activity')[0] < 0.01 && count('activity')[1] > 0.95);
+      assert.ok(count('stretch')[1] - count('stretch')[0] > 0.16);
+      const avg = (group) => group.reduce((sum, f) => sum + f.glow, 0) / group.length;
+      assert.ok(
+        avg(frames.filter((f) => f.activity > 0.85)) > 1.2 * avg(frames.filter((f) => f.activity < 0.1)),
+      );
+      await p.keyboard.press('Space');
+      const hold = (await sample(20)).at(-1);
+      assert.deepEqual((await sample(10)).at(-1), hold);
+      await more();
+      await press('Copy view link');
+      const href = await p.evaluate(() => window.copied);
+      assert.ok(href.includes('/section/io/'), href);
+      await p.goto(href, { waitUntil: 'networkidle' });
+      const restored = (await sample(50)).at(-1);
+      assert.ok(Math.abs(restored.stretch - hold.stretch) < 0.001);
+      assert.ok(Math.abs(restored.activity - hold.activity) < 0.002);
+      await p.keyboard.press('o');
+      await sample(20);
+      await p.keyboard.press('Space');
+      const circle = await sample(48);
+      assert.ok(circle.every((f) => f.activity === 0 && f.stretch === circle[0].stretch));
+      assert.notDeepEqual(circle[0].position, circle.at(-1).position);
+      await more();
+      await press('Close cutaway');
+      await p.waitForFunction(() => window.slice === null);
+      assert.deepEqual(errors, []);
+    } finally {
+      console.log(errors, p.url());
+      if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-final' + touch + '.jpg' });
+      await p.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
