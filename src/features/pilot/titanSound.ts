@@ -36,10 +36,38 @@ export function findBank(x: number, z: number) {
   return { x: x + distance * east, z: z + distance * south, distance, east, south };
 }
 
+// Two independent beds of short, irregular impacts. Keep the soft hiss
+// between drops. The rain follows the same envelope as the sea shader.
+function patter(ctx: AudioContext, bus: GainNode, side: number) {
+  const source = ctx.createBufferSource();
+  const buffer = ctx.createBuffer(1, side < 0 ? 198571 : 221093, 24000);
+  const samples = buffer.getChannelData(0);
+  let energy = 0;
+  for (let i = 0; i < samples.length; i++) {
+    if (Math.random() < 0.0037) energy = 0.21 + 0.65 * Math.random() ** 3;
+    samples[i] = (0.094 + energy) * (2 * Math.random() - 1);
+    energy *= 0.991;
+  }
+  source.buffer = buffer;
+  source.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 1650 + side * 170;
+  filter.Q.value = 0.63;
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  const pan = ctx.createStereoPanner();
+  pan.pan.value = side;
+  source.connect(filter).connect(gain).connect(pan).connect(bus);
+  source.start();
+  return (v: number) => gain.gain.setTargetAtTime(v, ctx.currentTime, 0.075);
+}
+
 function titanMix(ctx: AudioContext, bus: GainNode) {
   const air = layer(ctx, bus, 160, 5.73);
   const gust = layer(ctx, bus, 480, 7.17);
   const water = layer(ctx, bus, 1200, 4.87);
+  let showers: ReturnType<typeof patter>[] | undefined;
   let bank: ReturnType<typeof findBank> | undefined;
   let lastX = Infinity,
     lastZ = Infinity;
@@ -51,6 +79,7 @@ function titanMix(ctx: AudioContext, bus: GainNode) {
     rightZ: number,
     mare: boolean,
     seconds: number,
+    rain: number,
   ) => {
     const t = ctx.currentTime;
     if (mare && (!bank || Math.hypot(x - lastX, z - lastZ) > 1)) {
@@ -63,6 +92,8 @@ function titanMix(ctx: AudioContext, bus: GainNode) {
     const wind = 0.76 * rightX + 0.42 * rightZ;
     air(0.17 + 0.12 * breath, -0.25 * wind, 115 + 100 * breath);
     gust(0.064 * breath, wind, 330 + 390 * breath);
+    if (rain > 0 && !showers) showers = [patter(ctx, bus, -0.73), patter(ctx, bus, 0.73)];
+    if (showers) for (const channel of showers) channel(mare ? rain * (0.19 + 0.048 * breath) : 0);
     if (mare && bank) {
       const side = bank.east * rightX + bank.south * rightZ;
       const distance = Math.hypot(bank.distance, y);
@@ -80,7 +111,7 @@ export function useTitanSound(visible: boolean, talking: boolean, paused: boolea
     talking,
     paused,
     titanMix,
-    'Titan wind and shoreline sounds are an artistic interpretation. The waves follow the illustrated sea.',
+    'Titan wind, rain and shoreline sounds are an artistic interpretation. The waves follow the illustrated sea.',
   );
   return {
     ...sound,
@@ -93,8 +124,9 @@ export function useTitanSound(visible: boolean, talking: boolean, paused: boolea
       mare: boolean,
       seconds: number,
       hidden = false,
+      rain = 0,
     ) {
-      sound.render(hidden, x, y, z, rightX, rightZ, mare, seconds);
+      sound.render(hidden, x, y, z, rightX, rightZ, mare, seconds, rain);
     },
   };
 }

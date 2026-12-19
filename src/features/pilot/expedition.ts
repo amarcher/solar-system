@@ -2,6 +2,7 @@ import { eclipseSite, lunarArt, tychoRelief } from './lunarGuide';
 import { portraitHint } from './portraitGuide';
 import { rockyWorld, rocks, terrainSource } from './rockyWorld';
 import { cloudWorld, weather } from './cloudWorld';
+import { rainBrief } from './titanRain';
 import { mistBrief } from './titanMist';
 import { partBrief } from '../dragonfly/parts';
 import { ganymedeMapNote } from '../../data/textureManifest';
@@ -199,7 +200,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       ' — Kraken Mare, Titan’s largest northern sea. Methane and ethane are liquid here. The coastline, low mist and wave amplitudes are an artist’s impression. Evidence for waves is indirect. This is separate from the Dragonfly dune exploration. Offer “show me Cassini radar” to see the real seas, “show me Cassini’s glint” for near infrared, or “look at the reflection” to turn toward the simulated glint without steering. ' +
       (aim.cruise?.moving ? 'Flying. ' : 'Hovering. ') +
       (photographic ? 'More shows four coastal previews. Hold or hover to preview, tap to jump or ask “show me the narrows”. Headland, basin and islands also work. These are invented landmarks along a repeating 4.096 km route. ' : '') +
-      coastContext(aim);
+      coastContext(aim)+rainBrief(pilot.shower?.enabled);
   else if (name === 'titan' && place.level === 'surface')
     scene +=
       ' — ' +

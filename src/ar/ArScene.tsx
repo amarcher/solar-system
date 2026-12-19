@@ -28,6 +28,7 @@ import { craftContact } from '../features/dragonfly/contact';
 import { titanReturn, type TitanView } from './titanView';
 import type { jupiterLesson } from './jupiterLesson';
 import { recordCenter } from '../features/pilot/recordPick';
+import { rainAnswer, rainfall, weatherChange, wetSky, type Shower } from '../features/pilot/titanRain';
 import { compareMist } from '../features/pilot/titanMist';
 import { ringAnswer, RingPointer, traceBand, type RingContact } from '../components/scene/ringShadow';
 import { craftReading, type CraftPart } from '../features/dragonfly/parts';
@@ -811,6 +812,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     paused: boolean;
     window?:ShoreWindow;
     clock: { value: number };
+    shower?: Shower;
     previous?: Saved;
     saved?: boolean;
     browsing?: boolean;
@@ -881,10 +883,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const component = inspected && mark?.model === inspected ? mark.part : undefined;
   const titanSite = surface?.anchor;
   const titanClock = surface?.clock;
+  const raining=surface?.shower?.enabled;
   useLayoutEffect(() => {
     if (!titanSite || !titanClock) return;
-    return () => onRoute(titanReturn(location.origin, titanSite, titanClock.value, byVehicle, component));
-  }, [titanSite, titanClock, byVehicle, component, onRoute]);
+    return () => onRoute(titanReturn(location.origin, titanSite, titanClock.value, byVehicle, component,raining));
+  }, [titanSite, titanClock, byVehicle, component, onRoute,raining]);
   const selectable=vehicleReady && !signal && surface?.site==='titan' && surface.anchor.motion==='ground' &&
     (byVehicle || Math.hypot(surface.anchor.x-lander.x,surface.anchor.z-lander.z)<24);
   useEffect(()=>{
@@ -1235,6 +1238,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       trail: previous?.trail,
       departure: passage && surface?.anchor.mare ? titanSpot(surface.anchor, head) : previous?.departure,
       paused: previous?.paused ?? (site===surface?.site?surface.paused:reducedMotion),
+      shower:previous?.shower ?? (site===surface?.site?surface.shower:undefined),
       clock: previous?.clock ?? (site===surface?.site?surface.clock:{value:0}),
     });
     setHoveredId(null);
@@ -1432,7 +1436,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           const visit = enterTitan(titan, head, direction);
           setLanding({
             session, site: titan.site, ...visit,
-            paused: titan.paused || reducedMotion, clock: { value: titan.seconds },
+            paused: titan.paused || reducedMotion, shower:titan.rain?wetSky:undefined, clock: { value: titan.seconds },
           });
           if (titan.inspection?.part) setMark({model: visit.anchor, part: titan.inspection.part});
         } else if (titan.inspection) {
@@ -1552,7 +1556,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         trackedHead(soundEye).applyQuaternion(a.turn).add(a.position);
         soundRight.set(1,0,0).applyQuaternion(camera.quaternion).applyQuaternion(a.turn);
         titanSound.update(soundEye.x, soundEye.y, soundEye.z, soundRight.x, soundRight.z,
-          a.mare, surface.clock.value, session?.visibilityState !== 'visible');
+          a.mare, surface.clock.value, session?.visibilityState !== 'visible',rainfall(surface.shower,surface.clock.value));
       }
     }
     if(ground && (portal || departure)){
@@ -2172,6 +2176,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     controls.show();
   };
+  const setRain=(enabled:boolean)=>{
+    if(surface?.anchor.mare)setLanding({...surface,shower:weatherChange(surface.shower,enabled,surface.clock.value,surface.paused||reducedMotion)});
+  };
   const pauseSea = (paused:boolean) => {
     if(paused)holdTravel();
     setLanding(prev=>prev && {...prev,paused});
@@ -2577,6 +2584,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('radar','Cassini radar',()=>showPhoto('polar'));
       if(state!=='ground')add('shore','Return to bank',()=>land('kraken'));
       add('dunes', 'Titan dunes', () => land('titan'));
+      add('rain',surface.shower?.enabled?'Stop the rain':'Make it rain',()=>setRain(!surface.shower?.enabled),!!surface.shower?.enabled);
       motion(surface.paused, () => pauseSea(!surface.paused));
     } else {
       if(!selectable && !byVehicle)add('rotor','Return to Dragonfly',()=>land('titan'));
@@ -2867,7 +2875,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       duneReturn: !signal && !!surface?.trail?.length,
       returnToSite,
       orbitTitan,
-      seaPaused:surface?.paused,
+      seaPaused:surface?.paused, raining:surface?.shower?.enabled,
       land: (site, passage) => land(site, false, passage),
       pauseSea,
       transit:signal?"":transit,
@@ -2915,7 +2923,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         }
         if (surface && !photo && !signal && !inspected) {
           if (surface.anchor.mare) {
-            const comparison = compareMist(question,surface.clock,reducedMotion);
+            const comparison = rainAnswer(question,setRain) ?? compareMist(question,surface.clock,reducedMotion);
             if(comparison) return comparison;
           }
           const answer = titanSurfaceAnswer(question, surface.anchor.mare);
@@ -3250,7 +3258,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         holdTap({id:'dragonfly', part: byVehicle ? craftContact(e) : undefined});
       }}>
         <TitanGround passage={ice && departure ? {view:ice.ice,direction:departure.direction}:undefined}
-          window={ground.window} part={component} anchor={ground.anchor} mare={ground.anchor.mare} paused={ground.paused}
+          shower={ground.shower} window={ground.window} part={component} anchor={ground.anchor} mare={ground.anchor.mare} paused={ground.paused}
           clock={ground.clock} selectable={selectable} onVehicle={setVehicleReady}/>
       </group>}
       {/* XR hit testing traverses invisible groups. The hidden ring chart

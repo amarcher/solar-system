@@ -87,6 +87,7 @@ export type Pilot = {
   stormGuide?: import('./stormGuide').StormGuide;
   photoBrief?: string;
   sceneReading?: (question: string) => string | undefined;
+  shower?: import('./titanRain').Shower;
   seaClock?: { value: number };
   canReturnToSite?: boolean;
   planetFootprint?: number[];

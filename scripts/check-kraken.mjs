@@ -22,7 +22,7 @@ try {
   await p.route('**/*', (r) =>
     new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort(),
   );
-  if (process.env.DECK || process.env.BANK || process.env.DRIFT || process.env.MIST || process.env.WIND)
+  if (process.env.RAIN || process.env.DECK || process.env.BANK || process.env.DRIFT || process.env.MIST || process.env.WIND)
     await p.addInitScript(() => {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
@@ -38,7 +38,7 @@ try {
     });
   await p.goto(
     new URL(
-      reach ? '/?scene=kraken&reach=' + reach : '/planets/saturn?pilot=1&moon=titan&shot=kraken&fly=1&look=' + (process.env.LOOK || 'photo'),
+      process.env.RAIN ? '/?scene=kraken&rain=1' : reach ? '/?scene=kraken&reach=' + reach : '/planets/saturn?pilot=1&moon=titan&shot=kraken&fly=1&look=' + (process.env.LOOK || 'photo'),
       base,
     ).href,
   );
@@ -164,6 +164,48 @@ try {
   await p.keyboard.press('Space');
   await p.evaluate(() => window.warm(5));
   const paused = await run('paused', 10);
+  if (process.env.RAIN) {
+    const changes = await p.evaluate(async () => {
+      const drops = window.renderScenes.map(s=>s.getObjectByName('Methane shower')).find(Boolean);
+      if(!drops?.visible || drops.material.uniforms.rain.value!==1) throw Error('Rain link opened in dry weather');
+      const sea=drops.parent.children.find(m=>m.material?.fragmentShader.includes('float footprintRain')).material;
+      const source=document.querySelector('[data-solar-canvas] canvas');
+      const canvas=document.createElement('canvas');
+      canvas.width=960; canvas.height=600;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      const read=async()=>{
+        await window.warm(4);
+        ctx.drawImage(source,0,0,960,600);
+        return ctx.getImageData(0,0,960,600).data;
+      };
+      const held=await read();
+      const changed=async()=>{
+        const frame=await read();
+        let sky=0,water=0;
+        for(let i=1;i<frame.length;i+=4){
+          if(Math.abs(frame[i]-held[i])<4)continue;
+          if(i<960*120*4)sky++;
+          if(i>960*350*4)water++;
+        }
+        return {sky,water};
+      };
+      // Remove only the projected drops, then only the contact ripples.
+      drops.material.colorWrite=false;
+      const streaks=await changed();
+      drops.material.colorWrite=true;
+      const shader=sea.fragmentShader;
+      sea.fragmentShader=shader.replace('rain>0. && d<18.', 'false && d<18.');
+      sea.needsUpdate=true;
+      const ripples=await changed();
+      sea.fragmentShader=shader;
+      sea.needsUpdate=true;
+      return {streaks,ripples,restored:await changed()};
+    });
+    console.log('Rain pixels on held sea', changes);
+    assert.ok(changes.streaks.sky>10 && changes.streaks.water>10);
+    assert.ok(changes.ripples.water>100 && !changes.ripples.sky);
+    assert.deepEqual(changes.restored,{sky:0,water:0});
+  }
   if (process.env.LIFT) {
     assert.ok(hz, 'Use the controlled clock for mist comparison');
     await p.evaluate(async () => {

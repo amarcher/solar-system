@@ -1,5 +1,6 @@
 import { RotorPaths } from '../dragonfly/RotorPaths';
 import {windowFragment, type ShoreWindow} from './aperture';
+import { rainfall, type Shower } from './titanRain';
 import { mistAmount } from './titanMist';
 import { craftContact } from '../dragonfly/contact';
 import { partIds, type CraftPart } from '../dragonfly/parts';
@@ -25,7 +26,7 @@ import {
   DoubleSide,
   MathUtils,
   InstancedBufferAttribute,
-  IcosahedronGeometry,
+  IcosahedronGeometry, PlaneGeometry,
   InstancedBufferGeometry,
 } from 'three';
 import { duneHit, type DuneSite } from './dragonflyReturn';
@@ -59,7 +60,7 @@ float bankVertex(vec2 p){
  float chip=textureLod(coast,.5+(p*4.+.5)/coastSize,0.).b-.5;
  return base+.088*chip;
 }
-uniform float seconds;
+uniform float seconds, rain;
 uniform vec2 travel;
 uniform float rise;
 // The ground sweeps radially during a vertical landing. Bound the
@@ -486,6 +487,13 @@ float landingLight(vec2 p, float direct, float elevation){
  transmission*=1.-.66*contact*(1.-smoothstep(.015,.14,elevation));
  return mix(1.,transmission,parked);
 }
+vec3 stormLight(vec3 c,vec3 ray,float distanceToEye){
+ if(rain<=0.)return c;
+ float depth=1.-exp(-distanceToEye*.013);
+ vec3 veil=vec3(.42,.263,.159)+vec3(.19,.17,.135)*pow(max(dot(ray,sun),0.),5.);
+ vec3 wet=mix(c*vec3(.59,.66,.72),veil,.36*depth);
+ return mix(c,wet,rain);
+}
 vec4 atmosphere(vec3 color, float fog){
  vec3 v=normalize(point-cameraPosition);
  if(!mare){
@@ -503,10 +511,15 @@ vec4 atmosphere(vec3 color, float fog){
  vec3 air=horizon + vec3(.25,.23,.17)*pow(max(dot(v,sun),0.),8.);
  if(mare && photographic){
    air=polarHaze(v);
-   vec3 film=throughMist(color,v,coastalAir(cameraPosition,point));
+   vec2 path=coastalAir(cameraPosition,point);
+   vec3 film=throughMist(color,v,path);
+   film=stormLight(film,v,distance(cameraPosition,point));
+   // Diffuse sky light scatters in the shallow sea mist. Preserve the
+   // illuminated foot of the cliffs beneath the darker rain deck.
+   if(rain>0.)film+=rain*lowMist*vec3(.174,.134,.091)*(1.-path.x)*exp(-max(point.y,0.)*.56);
    return vec4(mix(film,air,mist)+.009*(hash(v.xy*1280.)-.5),alpha);
  }
- return vec4(mix(mix(color,air,fog),horizon,mist)+.012*(hash(point.xz*45.)-.5),alpha);
+ return vec4(mix(stormLight(mix(color,air,fog),v,distance(point,cameraPosition)),horizon,mist)+.012*(hash(point.xz*45.)-.5),alpha);
 }
 `;
 const sky = `
@@ -554,6 +567,12 @@ void main(){
    vec3 sky=cloudLight(v,layer);
    float airPath=driftingDepth(cameraPosition,v,120.);
    vec3 film=mix(polarHaze(v),sky,layer*exp(-airPath)*(1.-mist));
+   if(rain>0.){
+     vec2 uv=v.xz/(h+.16)*3.+seconds*vec2(.015,-.034);
+     float cloud=noise(uv)+.48*noise(uv*2.15)+.22*noise(uv*5.4);
+     vec3 deck=vec3(.135,.09,.065)+cloud*vec3(.24,.168,.117);
+     film=mix(stormLight(film,v,300.),deck,rain*smoothstep(.02,.54,h)*.82);
+   }
    // Roll off the brightest clouds before the red channel clips.
    vec3 high=max(film-.86,vec3(0.));
    film+=high/(1.+high/.14)-high;
@@ -1091,6 +1110,7 @@ export type TitanView = {
   cruise?: Cruise;
 };
 type TrackedSite = {
+  shower?: Shower;
   window?:ShoreWindow;
   passage?:{view:import('../rings/edge').RingVisit;direction:Vector3};
   part?: CraftPart;
@@ -1126,6 +1146,7 @@ function useTitanResources(native?: TrackedSite) {
       alpha: { value: stereo ? 1 : 0 },
       mist: { value: 0 },
       lowMist: { value: 1 },
+      rain: { value: 0 },
     }),
     [stereo],
   );
@@ -1139,6 +1160,8 @@ function useTitanResources(native?: TrackedSite) {
     },
     [uniforms],
   );
+  const rainMesh=useRef<Mesh>(null);
+  const drops=useMemo(()=>dropGeometry(),[]);
   const dry = useRef<Group>(null);
   const wet = useRef<Group>(null);
   const rocks = useMemo(() => stoneField(25, 2), []);
@@ -1154,13 +1177,14 @@ function useTitanResources(native?: TrackedSite) {
     }else if(native.window) native.window.update(uniforms.aperture.value,dt);
     else uniforms.aperture.value.setW(-1);
     const { x, z, speed, course } = native.anchor;
-    updateSite(uniforms, x, z, native.mare, native.paused ? 0 : dt, native.clock, native.part);
+    updateSite(uniforms, x, z, native.mare, native.paused ? 0 : dt, native.clock, native.part, native.shower);
+    if(rainMesh.current)rainMesh.current.visible=uniforms.rain.value>0;
     // Share the simulated translation between both eyes. Head rotation,
     // IPD and re-anchoring after a site change must never blur the waves.
     const sweep = native.mare ? speed * nominalExposure : 0;
     uniforms.travel.value.set(sweep * course.x, sweep * course.z);
   });
-  return { uniforms, rocks, gravel, distant, dry, wet, bank, talus };
+  return { uniforms, rocks, gravel, distant, dry, wet, bank, talus, drops, rainMesh };
 }
 function stoneField(radius: number, detail: number) {
   const geo = new InstancedBufferGeometry();
@@ -1193,10 +1217,12 @@ function updateSite(
   delta: number,
   clock?: TrackedSite['clock'],
   part?: CraftPart,
+  shower?: Shower,
 ) {
   uniforms.craftFocus.value = part ? partIds[part] : 0;
   uniforms.gridCenter.value.set(x, z);
   uniforms.mare.value = mare;
+  uniforms.rain.value=mare?rainfall(shower,clock?.value ?? 0):0;
   if (!mare) return;
   uniforms.lowMist.value = mistAmount(clock);
   uniforms.seconds.value = (clock?.value ?? uniforms.seconds.value) + Math.min(0.1, delta);
@@ -1366,7 +1392,7 @@ function TitanMeshes({
   dry,
   wet,
   bank,
-  talus,
+  talus, drops, rainMesh,
   native = false,
   overlay = false,
   mare = false,
@@ -1428,6 +1454,10 @@ function TitanMeshes({
               transparent={!native || overlay}
             />
           </mesh>
+          <mesh ref={rainMesh} name="Methane shower" geometry={drops} raycast={ignoreRaycast} frustumCulled={false} renderOrder={overlay?-10:2}>
+            <shaderMaterial uniforms={uniforms} vertexShader={dropVertex} fragmentShader={dropFragment}
+              transparent depthWrite={false} side={DoubleSide} forceSinglePass/>
+          </mesh>
         </group>
       )}
       {(!native || !mare) && (
@@ -1487,8 +1517,9 @@ export function TitanLandscape({
   crossing,
   sound,
   view,
-  clock,
+  clock, shower,
 }: {
+  shower?:Shower;
   crossing?:import('../rings/edge').RingVisit;
   sound?: ReturnType<typeof import('./titanSound').useTitanSound>;
   view: RefObject<TitanView>;
@@ -1540,7 +1571,8 @@ export function TitanLandscape({
     if (resources.wet.current) resources.wet.current.visible = mare;
     const x = cruise?.east ?? 0,
       z = cruise?.south ?? 0;
-    updateSite(uniforms, x, z, mare, view.current.paused ? 0 : dt, clock, view.current.inspection?.part);
+    updateSite(uniforms, x, z, mare, view.current.paused ? 0 : dt, clock, view.current.inspection?.part,shower);
+    if(resources.rainMesh.current)resources.rainMesh.current.visible=uniforms.rain.value>0;
     // Estimate how far the eye sweeps across the site over a short exposure.
     // Smooth velocity, not the image. Freeze the filter along with the waves
     // on pause, and allow the fine ripples to return gently when hovering.
@@ -1575,7 +1607,7 @@ export function TitanLandscape({
     if (sound) {
       eye.updateMatrix();
       sound.update(eye.position.x, eye.position.y, eye.position.z, eye.matrix.elements[0],
-        eye.matrix.elements[2], mare, uniforms.seconds.value, amount < .95);
+        eye.matrix.elements[2], mare, uniforms.seconds.value, amount < .95,uniforms.rain.value);
     }
     eye.updateProjectionMatrix();
     uniforms.alpha.value = MathUtils.smoothstep(amount, 0, 0.24);
@@ -1661,8 +1693,78 @@ void main(){
  point=vec3(p.x,y,p.y);
  gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }`;
+// A world cell identifies the same impact for the falling bead and sea
+// normal. Change the strike point each cycle, even while hovering.
+const rainPattern = `
+const mat2 slant=mat2(.8,.6,-.6,.8);
+float dropSize(vec2 cell,float cycle){
+  float seed=hash(cell+cycle*vec2(3.,7.)+2.);
+  return smoothstep(.31,.94,seed);
+}
+float showerPhase(vec2 cell){
+  return seconds*(.55+.22*hash(cell+77.))+hash(cell+13.);
+}
+vec2 strike(vec2 cell,float cycle){
+  vec2 key=cell+cycle*vec2(8.,-2.);
+  return .5+.42*(vec2(hash(key),hash(key+31.))-.5);
+}
+`;
+const dropVertex=common+rainPattern+`
+varying vec2 bead;
+varying float opacity;
+void main(){
+  // Interleave two rotated fields to avoid rows of equally spaced impacts.
+  int sheet=gl_InstanceID/(1681*7);
+  mat2 frame=sheet==0?mat2(1.):slant;
+  vec2 shift=sheet==0?vec2(0.):vec2(21.7,4.28);
+  float id=float(gl_InstanceID%(1681*7));
+  float layer=floor(id/1681.)-3.+floor(cameraPosition.y/3.);
+  vec2 wind=vec2(.11,-.26);
+  vec2 cell=floor(frame*(gridCenter-wind*cameraPosition.y)/.72+shift)+vec2(mod(id,41.),mod(floor(id/41.),41.))-20.;
+  float phase=showerPhase(cell);
+  float cycle=floor(phase)+1.+layer;
+  float size=dropSize(cell,cycle);
+  if(size<.035){gl_Position=vec4(2.,2.,2.,1.);return;}
+  vec2 target=transpose(frame)*(cell+strike(cell,cycle)-shift)*.72;
+  float water=0.;
+  ${swells.slice(0,3).map(({x,z,phase,omega,amplitude})=>
+    `water+=${amplitude}*sin(dot(target,vec2(${x},${z}))-seconds*${omega}+${phase});`).join('\n')}
+  float height=(cycle-phase)*3.;
+  vec3 centre=vec3(target.x+height*wind.x,water+height,target.y+height*wind.y);
+  float d=distance(centre,cameraPosition);
+
+  opacity=rain*alpha*(.05+.36*size*size)*smoothstep(.7,1.9,d)*(1.-smoothstep(5.,10.,d));
+  if(height<=0. || opacity<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
+  // Project a short segment of relative travel into each tracked eye.
+  vec3 tail=vec3(wind.x,1.,wind.y)*(.05+.037*size)+vec3(travel.x,0.,travel.y)*.38;
+  vec3 axis=cross(tail,centre-cameraPosition);
+  vec3 right=axis/max(.00001,length(axis));
+  float width=.003+.00196*d;
+  bead=position.xy*2.;
+  point=centre+tail*bead.y+right*bead.x*width;
+  opacity*=.67/(1.+.92*length(travel));
+  gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+}`;
+const dropFragment=common+`
+varying vec2 bead;
+varying float opacity;
+${windowFragment}
+void main(){
+  if(outsideShore())return;
+  float highlight=exp(-3.4*dot(bead,bead));
+  gl_FragColor=vec4(1.,.84,.64,opacity*highlight);
+}`;
+function dropGeometry(){
+  const geo=new InstancedBufferGeometry();
+  const quad=new PlaneGeometry(1,1);
+  geo.setAttribute('position',quad.attributes.position);
+  geo.setIndex(quad.index);
+  geo.instanceCount=41*41*7*2;
+  return geo;
+}
+
 const liquid =
-  common +
+  common + rainPattern +
   `
 uniform float waveExposure;
 varying vec2 gradient;
@@ -1707,6 +1809,27 @@ void main(){
    // filtered field as the eye starts crossing multiple ripples.
    float rippleGain=windGain*(1.+.19*(1.-smoothstep(.02,.27,sweep)));
    slope=gradient+(slope-gradient)*rippleGain;
+ }
+ float impact=0.;
+ float footprintRain=length(fwidth(p))+.63*sweep;
+ if(rain>0. && d<18. && footprintRain<.18){
+   vec2 uv=p/.72;
+   for(int sheet=0;sheet<2;sheet++){
+     vec2 q=sheet==0?uv:slant*uv+vec2(21.7,4.28);
+     vec2 cell=floor(q);
+     float phase=showerPhase(cell);
+     float size=dropSize(cell,floor(phase));
+     vec2 delta=fract(q)-strike(cell,floor(phase));
+     float age=fract(phase);
+     float r=length(delta);
+     float wave=r-(.28+.081*size)*age;
+     float ring=exp(-1250.*wave*wave)+.41*exp(-1800.*(wave+.06)*(wave+.06));
+     float visible=rain*size*(1.-smoothstep(.025,.18,footprintRain))*(1.-smoothstep(.08,.76,age));
+     float crest=visible*(ring+.62*exp(-210.*r*r-22.*age));
+     impact+=crest;
+     vec2 offset=sheet==0?delta:transpose(slant)*delta;
+     slope+=.15*crest*offset/max(.015,r)*sin(wave*87.);
+   }
  }
  vec3 N=normalize(vec3(-slope.x,1.,-slope.y));
  vec3 R=reflect(-V,N);
@@ -1861,6 +1984,7 @@ void main(){
      film+=margin*line*vec3(.112,.078,.047)*smoothstep(.14,.79,gust);
    }
    film*=.96+.04*smoothstep(-.18,.18,point.y);
+   film+=vec3(.37,.283,.192)*impact;
    gl_FragColor=atmosphere(film,1.-exp(-d*.0054));
    return;
  }
@@ -1870,5 +1994,5 @@ void main(){
  float halo=mix(.49*pow(s,92.),.36*pow(s,52.),roughness);
  c+=vec3(1.,.79,.42)*(halo+glint)*(.12+f);
  c*=.92+.08*smoothstep(-.18,.18,point.y);
- gl_FragColor=atmosphere(c,1.-exp(-d*.005));
+ gl_FragColor=atmosphere(c+vec3(.37,.283,.192)*impact,1.-exp(-d*.005));
 }`;

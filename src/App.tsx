@@ -477,6 +477,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.delete('clouds');
       url.searchParams.delete('terrain');
       url.searchParams.delete('melas');
+      url.searchParams.delete('rain');
       url.searchParams.delete('reach');
       url.searchParams.delete('coast');
       url.searchParams.delete('jiram');
@@ -525,6 +526,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     url.searchParams.delete('part');
     url.searchParams.delete('phases');
     url.searchParams.delete('reach');
+    url.searchParams.delete('rain');
     url.searchParams.delete('coast');
     if (next === 'clouds') url.searchParams.set('clouds','1');
     else url.searchParams.delete('clouds');

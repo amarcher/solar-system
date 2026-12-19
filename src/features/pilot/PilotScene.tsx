@@ -12,6 +12,7 @@ import { planetFlight, rockyWorld, melasGrid, loadTerrain, type FlightPlanet } f
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
 import { source as grainSource } from '../curiosity/mars';
 import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
+import { rainAnswer, rainSource, drySky, wetSky, weatherChange } from './titanRain';
 import { compareMist, fogSource, hazeSource } from './titanMist';
 import { TideProfile } from './TideProfile';
 import { craftReading, hardware, type CraftPart } from '../dragonfly/parts';
@@ -294,6 +295,7 @@ function Flight({ host, saved }: FlightProps) {
   const [originalSea] = useState(() =>
     host.start === 'kraken' && saved ? new URLSearchParams(location.search) : undefined,
   );
+  const [shower,setShower]=useState(()=>new URLSearchParams(location.search).get('rain')==='1' && host.start==='kraken'?wetSky:drySky);
   const [seaClock] = useState(() => ({ value: saved?.seaTime ?? 0 }));
   const [sharedSite] = useState(() =>
     (host.start === 'io-heat' || host.start === 'io-flex') && saved?.heat !== false
@@ -544,10 +546,14 @@ function Flight({ host, saved }: FlightProps) {
     if (!url.searchParams.has('scene')) return;
     const passage = destination === 'kraken' ? entry.aim.passage : undefined;
     const snapshot = destination === 'kraken' && entry.step === 0 ? originalSea : undefined;
+    const wet=destination==='kraken' && shower.enabled;
     if (url.searchParams.get('scene') === destination &&
+        url.searchParams.get('rain')===(wet?'1':null) &&
         url.searchParams.get('reach') === (passage ?? null) &&
         (!snapshot || url.searchParams.get('viewpoint') === snapshot.get('viewpoint'))) return;
     url.searchParams.set('scene', destination);
+    if(wet) url.searchParams.set('rain','1');
+    else url.searchParams.delete('rain');
     url.searchParams.delete('jiram');
     url.searchParams.delete('part');
     url.searchParams.delete('pull');
@@ -570,7 +576,7 @@ function Flight({ host, saved }: FlightProps) {
     url.searchParams.delete('outline');
     url.searchParams.delete('alignment');
     history.replaceState(history.state, '', url);
-  }, [destination, direct, entry.aim.passage, entry.step, originalSea]);
+  }, [destination, direct, entry.aim.passage, entry.step, originalSea, shower.enabled]);
   const profile = !lineup && comparing && !showingHeat && selected && resonant(selected.id) ? selected.id : undefined;
   const Notes = profile ? 'details' : 'div';
   const hotSpot=showingHeat && !cinema && (panel==='focus'||panel==='info'||panel==='voice') ? selected?.hotSpot : undefined;
@@ -619,6 +625,7 @@ function Flight({ host, saved }: FlightProps) {
   const [chart,setChart] = useState<Relief>();
   const titan = world === 'titan' && place.level === 'surface';
   const windSound=useCloudSound(cloudFlight && !host.mapOpen && !photo && !chart ? world : undefined, !!host.talking, paused);
+  const setRain=(enabled:boolean)=>setShower(weatherChange(shower,enabled,seaClock.value,paused||reducedMotion));
   const titanSound = useTitanSound(titan && !host.mapOpen && !photo && !chart, !!host.talking, paused);
   function openMelas() {
     if (chart) return;
@@ -1553,7 +1560,7 @@ function Flight({ host, saved }: FlightProps) {
     if (inCycle) return clock.answer(question, world, paused, resonantSky ? 'surface' : 'orbit', cinema ? undefined : pullPair);
     if (titan && !entry.aim.dragonfly) {
       if(entry.aim.mare) {
-        const response = compareMist(question,seaClock,reducedMotion);
+        const response = rainAnswer(question,setRain) ?? compareMist(question,seaClock,reducedMotion);
         if(response) return response;
       }
       return titanMeter.answer(question, !!entry.aim.mare);
@@ -1935,7 +1942,7 @@ function Flight({ host, saved }: FlightProps) {
   }, [panel, entry, selected, eclipse, paused]);
   function snapshotLink() {
     return viewLink(location.origin, place, {
-      aim: entry.aim, paused, skyFrame, site: readingSite, seaTime: seaClock.value, phase: inCycle ? clock.current : undefined, pace,
+      aim: entry.aim, paused, skyFrame, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
       circular, heat, portraitHeat, reference, light, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
     });
   }
@@ -1956,7 +1963,7 @@ function Flight({ host, saved }: FlightProps) {
         onClick={click}
         data-icon={icon}
         data-on={active}
-        aria-pressed={['light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'tidal'].includes(icon) ? active : undefined}
+        aria-pressed={['light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'tidal', 'rain'].includes(icon) ? active : undefined}
       >
         <svg
           width="21"
@@ -2093,7 +2100,7 @@ function Flight({ host, saved }: FlightProps) {
     cloudSound: windSound.enabled ? windSound : undefined,
     titanSound: titanSound.enabled ? titanSound : undefined,
     titanMeter: titan ? titanMeter : undefined,
-    seaClock,
+    seaClock, shower,
     reportDragonfly: setModelReady,
     returnDragonfly,
     inspectDragonfly,
@@ -2365,6 +2372,7 @@ function Flight({ host, saved }: FlightProps) {
                 {outlined && button('stretch', 'Hide reference outline', () => { setReference(false); close(); })}
                 {(tideSource || pullPair || (flexing && !circular) || (comparing && clock.held && !clock.ioExtreme && !clock.opposite)) && comparisonButton}
                 {cloudFlight && button(windSound.icon, windSound.label, windSound.cycle, windSound.enabled)}
+                {titan && entry.aim.mare && button('rain',shower.enabled?'Stop the rain':'Make it rain',()=>setRain(!shower.enabled),shower.enabled)}
                 {titan && button(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled)}
                 {entry.aim.mare && !entry.aim.shoreRun && button('brightest', 'Look at the reflection', () => flightControl('look-glint'))}
                 {place.level !== 'system' && place.planet === 'jupiter' &&
@@ -2570,6 +2578,7 @@ function Flight({ host, saved }: FlightProps) {
                     >
                       Wave research
                     </a>{' · '}
+                    <a href={rainSource} target="_blank" rel="noreferrer">NASA · Methane rain</a> (shower imagined){' · '}
                     <a href={fogSource} target="_blank" rel="noreferrer">South polar fog study</a>{' · '}
                     <a href={hazeSource} target="_blank" rel="noreferrer">NASA · Haze</a>
                   </small>

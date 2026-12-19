@@ -17,7 +17,7 @@ export function installedView(link: string | null) {
   if (scene === 'titan' || scene === 'kraken') {
     aim.mare = scene === 'kraken';
     if (!aim.mare) aim.dragonfly = inspectFrom(aim);
-    const url = viewLink(origin, { level: 'surface', planet: 'saturn', moon: 'titan' }, { aim, paused: true });
+    const url = viewLink(origin, { level: 'surface', planet: 'saturn', moon: 'titan' }, { aim, paused: true, rain:params.get('rain')==='1' });
     return url && new URL(url).search;
   }
   const moon = scene === 'europa-flex' ? 'europa' : scene === 'ganymede-flex' ? 'ganymede'
