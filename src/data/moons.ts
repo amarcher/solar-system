@@ -577,13 +577,16 @@ export const moons: Moon[] = [
     distanceFromPlanet: 354_759,
     discoveredBy: 'William Lassell',
     yearDiscovered: 1846,
-    notableFeature: 'Orbits Neptune backwards and is destined to be torn apart',
+    // Voyager 2 observations and interpretation
+    // https://science.nasa.gov/neptune/moons/triton/
+    // https://science.nasa.gov/photojournal/tritons-dark-plume/
+    notableFeature: 'Orbits against Neptune’s spin',
     summary:
-      "Triton is Neptune's largest moon and one of the most fascinating objects in the outer solar system. It orbits Neptune in the retrograde direction — opposite to Neptune's rotation — almost certainly because it was captured from the Kuiper Belt long ago. It is geologically active, with nitrogen geysers, and is slowly spiralling inward toward Neptune.",
+      "Triton is Neptune’s largest moon. Its backward orbit suggests that Neptune captured it long ago. Voyager 2 photographed dark plumes rising above the frozen surface in 1989.",
     funFacts: [
-      "Triton orbits Neptune backwards (retrograde), which no other large moon in the solar system does — strong evidence it was captured, not formed in place.",
-      "In about 3.6 billion years, Triton will cross Neptune's Roche limit and be torn into a spectacular ring system.",
-      "Triton has the coldest measured surface temperature of any solid body in the solar system: about -235°C.",
+      "Triton travels in the opposite direction to Neptune’s rotation. Astronomers call this a retrograde orbit.",
+      "Voyager 2 saw a plume rise nearly 8 km before winds swept its dark particles about 150 km west. Pressurized nitrogen gas may have driven the eruption.",
+      "Voyager 2 measured a surface temperature of about −235°C. It is cold enough for nitrogen to freeze on the ground.",
     ],
     orbitRadius: 2.2,
     retrograde: true,

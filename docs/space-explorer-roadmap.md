@@ -44,6 +44,14 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## Voyager 2 at Neptune
+
+Open [the encounter](https://spaceexplorer.tech/planets/neptune?encounter=1) or ask Stella to “show me Voyager 2 at Neptune”. The 54-second replay follows Neptune and then Triton on 25 August 1989. Tap the disk for the path. Pick a world to track it, or select the probe to resume automatic framing. Scrub or step to a close approach to pause. Stella can answer “how far”, “why does Triton orbit backwards” and questions about the plumes.
+
+- [Trajectory, precision and sources](../src/features/neptune/README.md) include the Horizons generator and independent comparison times. Distances are from centers. The Sun, spacecraft and moon positions share a clock. The apparent size uses an automatic lens on screen. Quest shows an anchored globe with the viewing direction from Voyager, preserving the headset projection. The overview enlarges the moons and the beacon. Color, spin registration and exposure are illustrative.
+- Run `BASE_URL=http://localhost:4326 node scripts/check-neptune.mjs` for desktop and touch. Inspect the shader values after actual draws, including the outbound crescent. Use `NEPTUNE_PASS=1` in the scripted Stella and XR journey checks for room, space and return.
+- The real headset still needs wearer feedback about angular size, target acquisition and comfort during the change of subjects.
+
 ## A year on Uranus
 
 Open [the seasons view](https://spaceexplorer.tech/planets/uranus?seasons=1) from Uranus on web or Quest. Drag the model and tap a dot for a solstice or equinox. Tap the planet to follow it. Pull back with the lens control. The amber end of the axis marks geographic north. Ask Stella to “show me northern summer”, “compare Saturn”, “compare Earth” or “resume”. Comparisons preserve the fractional progress through a season. The demonstration plays independently of the Orrery clock.

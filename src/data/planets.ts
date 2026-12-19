@@ -242,9 +242,9 @@ export const planets: Planet[] = [
     summary:
       'Neptune is the eighth and farthest official planet from the Sun. It is an ice giant with the strongest sustained winds in the solar system. Neptune was the first planet discovered through mathematical prediction rather than direct observation — astronomers noticed Uranus was being pulled off course and calculated where an unknown planet must be. A year on Neptune lasts 165 Earth years.',
     funFacts: [
-      'Neptune has the strongest winds in the solar system — up to 2,100 km/h, nearly supersonic — fast enough to travel from New York to Los Angeles in about 2 minutes!',
+      'Clouds on Neptune can race along at over 2,000 km/h. At that speed they cover more than 33 kilometers in a single minute.',
       'Neptune was discovered by math before it was ever seen through a telescope — scientists predicted its location from its gravitational pull on Uranus.',
-      'Neptune\'s giant moon Triton orbits backwards compared to every other large moon, and it is slowly spiraling inward — in about 3.6 billion years it will break apart and form a new ring system.',
+      'Neptune\'s largest moon, Triton, orbits against the planet’s spin. Tides slowly draw Triton inward. Far in the future, pieces of the moon could form a ring.',
       'One year on Neptune lasts 165 Earth years, which means since its discovery in 1846, Neptune has completed only one full trip around the Sun.',
     ],
     orbitRadius: 37.5,

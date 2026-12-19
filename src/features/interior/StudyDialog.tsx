@@ -1,3 +1,13 @@
+import {
+  Passage,
+  duration,
+  sources as flightSources,
+  evidence,
+  retrograde,
+  plume as tritonPlume,
+  credit as passCredit,
+  title as passTitle,
+} from '../neptune/passage';
 import { earthNightMap } from '../../data/textureManifest';
 import {
   Seasons,
@@ -38,7 +48,7 @@ import { icons } from '../pilot/icons';
 import { insideTitle, illustrated, names, sections, insideSource, JupiterSection } from './jupiter';
 import '../rings/edge.css';
 
-function SeasonReading({ model }: { model: Seasons }) {
+function StudyReading({ model }: { model: Seasons | Passage }) {
   const output = useRef<HTMLElement>(null);
   useEffect(() => {
     const timer = setInterval(() => {
@@ -49,14 +59,20 @@ function SeasonReading({ model }: { model: Seasons }) {
   return <strong ref={output}>{model.reading}</strong>;
 }
 
-function StudyClock({ model }: { model: Dawn | Descent | Seasons }) {
+function StudyClock({ model }: { model: Dawn | Descent | Seasons | Passage }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let id = 0;
     const tick = () => {
       if (ref.current)
         ref.current.value = String(
-          model instanceof Seasons ? model.fraction : model instanceof Dawn ? model.day : model.seconds,
+          model instanceof Passage
+            ? model.elapsed
+            : model instanceof Seasons
+              ? model.fraction
+              : model instanceof Dawn
+                ? model.day
+                : model.seconds,
         );
       id = requestAnimationFrame(tick);
     };
@@ -67,18 +83,34 @@ function StudyClock({ model }: { model: Dawn | Descent | Seasons }) {
     <input
       ref={ref}
       aria-label={
-        model instanceof Seasons
-          ? 'Fraction of the orbit'
-          : model instanceof Dawn
-            ? 'Earth days from perihelion'
-            : 'Descent time in seconds'
+        model instanceof Passage
+          ? 'Encounter playback in seconds'
+          : model instanceof Seasons
+            ? 'Fraction of the orbit'
+            : model instanceof Dawn
+              ? 'Earth days from perihelion'
+              : 'Descent time in seconds'
       }
       type="range"
       min={model instanceof Dawn ? start : 0}
-      max={model instanceof Seasons ? 1 : model instanceof Dawn ? end : lengthSeconds}
+      max={
+        model instanceof Passage
+          ? duration
+          : model instanceof Seasons
+            ? 1
+            : model instanceof Dawn
+              ? end
+              : lengthSeconds
+      }
       step={model instanceof Seasons ? 0.0001 : 0.01}
       defaultValue={
-        model instanceof Seasons ? model.fraction : model instanceof Dawn ? model.day : model.seconds
+        model instanceof Passage
+          ? model.elapsed
+          : model instanceof Seasons
+            ? model.fraction
+            : model instanceof Dawn
+              ? model.day
+              : model.seconds
       }
       onInput={(e) => model.seek(e.currentTarget.valueAsNumber)}
     />
@@ -93,7 +125,7 @@ export function StudyDialog({
   guide,
   dive,
 }: {
-  model: JupiterSection | Plumes | Dive | Dawn | Descent | Seasons;
+  model: JupiterSection | Plumes | Dive | Dawn | Descent | Seasons | Passage;
   guide?: React.ReactNode;
   dive?: () => void;
   back: () => void;
@@ -162,12 +194,13 @@ export function StudyDialog({
     </button>
   );
   const plume = model instanceof Plumes ? model : undefined;
+  const flight = model instanceof Passage ? model : undefined;
   const year = model instanceof Seasons ? model : undefined;
   const descent = model instanceof Descent ? model : undefined;
   const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
   const toggle = () =>
-    model instanceof Dawn || model instanceof Descent || model instanceof Seasons
+    model instanceof Dawn || model instanceof Passage || model instanceof Descent || model instanceof Seasons
       ? model.command(model.paused ? 'resume' : 'pause', back)
       : model instanceof Dive
         ? model.depth(!model.deep)
@@ -180,17 +213,19 @@ export function StudyDialog({
       className="ice-view"
       ref={dialog}
       aria-label={
-        year
-          ? seasonsTitle
-          : descent
-            ? venusTitle
-            : dawn
-              ? sunrise
-              : sea
-                ? sea.title
-                : plume
-                  ? title
-                  : insideTitle
+        flight
+          ? passTitle
+          : year
+            ? seasonsTitle
+            : descent
+              ? venusTitle
+              : dawn
+                ? sunrise
+                : sea
+                  ? sea.title
+                  : plume
+                    ? title
+                    : insideTitle
       }
       tabIndex={-1}
       onCancel={(e) => {
@@ -253,6 +288,14 @@ export function StudyDialog({
             read(false);
             return;
           }
+          if (model instanceof Passage) {
+            if (cinema) setCinema(false);
+            else {
+              const view = model.pick?.((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight);
+              if (view) model.look(view);
+            }
+            return;
+          }
           if (model instanceof Seasons && !cinema) {
             const index = model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
             if (index !== undefined) model.select(index);
@@ -277,34 +320,38 @@ export function StudyDialog({
         <header>
           {button(
             'back',
-            year
-              ? 'Back to Uranus'
-              : descent
-                ? 'Back to Venus'
-                : dawn
-                  ? 'Back to Mercury'
-                  : sea
-                    ? 'Back to ' + sea.name
-                    : plume
-                      ? 'Back to Enceladus'
-                      : 'Back to Jupiter',
+            flight
+              ? 'Back to Neptune'
+              : year
+                ? 'Back to Uranus'
+                : descent
+                  ? 'Back to Venus'
+                  : dawn
+                    ? 'Back to Mercury'
+                    : sea
+                      ? 'Back to ' + sea.name
+                      : plume
+                        ? 'Back to Enceladus'
+                        : 'Back to Jupiter',
             back,
           )}
           {voice &&
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
           {button(
             'info',
-            year
-              ? 'About planetary seasons'
-              : descent
-                ? 'About Venus descent'
-                : dawn
-                  ? 'About the double sunrise'
-                  : sea
-                    ? 'About the ocean'
-                    : plume
-                      ? 'About the plumes'
-                      : 'About the cutaway',
+            flight
+              ? 'About Voyager 2'
+              : year
+                ? 'About planetary seasons'
+                : descent
+                  ? 'About Venus descent'
+                  : dawn
+                    ? 'About the double sunrise'
+                    : sea
+                      ? 'About the ocean'
+                      : plume
+                        ? 'About the plumes'
+                        : 'About the cutaway',
             () => read(!notes),
           )}
         </header>
@@ -315,12 +362,38 @@ export function StudyDialog({
           {button('atmosphere', 'Stop at Earth pressure', () => descent.stop(50.4))}
         </div>
       )}
+      {flight?.failed && <aside role="alert">{flight.reading}</aside>}
       {year?.failed && <aside role="alert">{year.reading}</aside>}
       {notes && (
         <aside>
-          {model instanceof Seasons ? (
+          {model instanceof Passage ? (
             <>
-              <SeasonReading model={model} />
+              <strong>25 August 1989</strong>
+              <p>
+                <StudyReading model={model} />
+              </p>
+              <p>
+                {evidence} The lens adjusts as Voyager flies. Tap the disk to see the route, or tap a world on
+                the route to track it.
+              </p>
+              <p>{retrograde}</p>
+              <p>{tritonPlume}</p>
+              <p>
+                {passCredit} Triton mosaic by NASA/JPL-Caltech/Lunar &amp; Planetary Institute (Paul Schenk).
+              </p>
+              <a href={flightSources.mission} target="_blank" rel="noreferrer">
+                NASA · Voyager 2 ↗
+              </a>{' '}
+              <a href={flightSources.maps} target="_blank" rel="noreferrer">
+                Triton ↗
+              </a>{' '}
+              <a href={flightSources.trajectory} target="_blank" rel="noreferrer">
+                JPL Horizons ↗
+              </a>
+            </>
+          ) : model instanceof Seasons ? (
+            <>
+              <StudyReading model={model} />
               <p>{seasonCredit}</p>
               {model.world === 'earth' && <p>{earthNightMap.coverage}</p>}
               <p>
@@ -456,8 +529,25 @@ export function StudyDialog({
         </aside>
       )}
       {!cinema && (
-        <footer className={year || dawn || descent ? 'ice-study' : undefined}>
-          {model instanceof Seasons ? (
+        <footer className={flight || year || dawn || descent ? 'ice-study' : undefined}>
+          {model instanceof Passage ? (
+            <>
+              {button(
+                model.view === 'system' ? 'fly' : 'ellipseOrbit',
+                model.view === 'system' ? 'Ride with Voyager' : 'Whole path',
+                () => (model.view === 'system' ? model.ride() : model.look('system')),
+              )}
+              <StudyClock model={model} />
+              {button('lens', model.other === 'triton' ? 'Look at Triton' : 'Look at Neptune', () =>
+                model.look(model.other),
+              )}
+              {button(
+                'brightest',
+                model.nextPass === 'neptune' ? 'Closest to Neptune' : 'Closest to Triton',
+                () => model.visit(model.nextPass),
+              )}
+            </>
+          ) : model instanceof Seasons ? (
             <>
               {button('light', 'Next season', () => model.step(1))}
               <StudyClock model={model} />

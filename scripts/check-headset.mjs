@@ -591,6 +591,47 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.NEPTUNE_PASS){
+        try{
+          await say('Show me Voyager 2 at Neptune');
+          await context('[Voyager 2 ·');
+          const shot=async id=>{
+            await p.waitForTimeout(550);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/pass-'+room+'-'+id+'.jpg',quality:96});
+          };
+          await shot('start');
+          if(room){
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          await press('Closest to Neptune');
+          await context('03:55:40 UTC');
+          if(room)await press('Whole path');
+          else {
+            await p.evaluate(()=>aimAt('Encounter neptune'));
+            for(const value of [1,0]){
+              await p.waitForTimeout(300);
+              await p.evaluate(v=>trigger(v),value);
+            }
+          }
+          await context('Whole path.');
+          await shot('route');
+          await press('Closest to Triton');
+          await context('09:10:07 UTC · Triton · 39,734');
+          await press('Ride with Voyager');
+          await context('Looking at triton from the probe.');
+          await shot('moon');
+          await press('Resume');
+          await context('Playing a 12-hour pass');
+          if(room)await press('Back to my room');
+          await press('Back to Neptune');
+          await p.waitForFunction(()=>!scene.getObjectByName('Encounter exhibit'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Voyager 2 passed',room);
+        }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.SEASONS){
         try{
           await say('Show me a year on Uranus');
