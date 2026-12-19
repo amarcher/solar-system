@@ -418,6 +418,12 @@ This is a scale comparison. Jupiter stays spherical. It uses moon-center referen
 
 Use JUPITER_SIZE=1 with check-europa-sky.mjs for all four hosts, touch, command entry and a snapshot round trip. Run the Outer Worlds Europa link in check-headset.mjs for per-eye widths, the guided demonstration and restoration. Check flight stability separately with check-europa-ice.mjs.
 
+### Entering Europa
+
+A short-lived worker prepares the four ice tiles around the default site during the XR session. Their coarse and fine arrays occupy under 10 MiB. The room bundle embeds the worker for offline startup. The stream uses matching tile keys and radius and builds everything else as usual. A missed or unavailable worker never gates entry. Desktop cloud decks belong to pilot flights. The headset has a separate Jupiter flight renderer.
+
+With the scripted guide, run `XR_GUIDE=http://localhost:4324 XR_WINDOW=1 ROOM_GUIDE=1 XR_SPACE=1 node scripts/check-headset.mjs` to visit the ice twice and inspect the prepared meshes. Repeat with `XR_COLD_ICE=1` to exercise direct generation. Check the cloud flight separately with `XR_GUIDE=http://localhost:4324 XR_CLOUD=1 ROOM_GUIDE=1 node scripts/check-headset.mjs`.
+
 ### Europa frame pacing on Quest
 
 On Quest 3 with build 9b70934, the room ran at 120 Hz. The Europa surface often delivered 36–37 frames per second with roughly 26 ms of application GPU time. Temporarily omitting the ice recovered 120 FPS. Keeping the same geometry with a flat fragment shader also recovered 120 FPS. Removing the nearest-plate calculation alone reached roughly 66 FPS. These were short off-head measurements using the installed app and VrApi. Startup texture uploads and interruptions around headset sleep produced additional stalls.

@@ -154,6 +154,15 @@ try {
       const path = new URL(r.url()).pathname;
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
+    if(process.env.XR_COLD_ICE) await p.addInitScript(() => {
+      const Original = Worker;
+      window.Worker = class extends Original {
+        constructor(url, options) {
+          if (options?.name === 'europa-ice') throw Error('Terrain worker unavailable');
+          super(url, options);
+        }
+      };
+    });
     let releaseSky;
     if(process.env.XR_MAPS) {
       const ready = new Promise(resolve => { releaseSky = resolve; });
@@ -668,6 +677,15 @@ try {
       await p.waitForTimeout(1800);
       await capture('europa');
       console.log('Europa spans',await spans());
+      const prepared = () => p.evaluate(() => {
+        let hiddenDeck = false;
+        scene.traverse(m=>{ if (m.material?.uniforms?.hazeRate && m.material.uniforms.field) hiddenDeck = true; });
+        const tiles = scene.getObjectByName('surface-tiles-europa').children;
+        return { hiddenDeck, prepared:tiles.filter(t=>t.geometry.userData.preparedIce).length };
+      });
+      console.log('Europa entry', await prepared());
+      const expected = process.env.XR_COLD_ICE ? 0 : 4;
+      assert.deepEqual(await prepared(), { hiddenDeck:false, prepared:expected });
       await press('Previous window');
       await context('Encke Gap');
       for (const [name,mesh] of [['Saturn’s rings','A ring ice'],['Europa','surface-tiles-europa']]){
@@ -677,6 +695,7 @@ try {
         }
         await p.waitForFunction(m=>!!scene.getObjectByName(m),mesh);
         await p.waitForTimeout(1250);
+        if(name==='Europa') assert.equal((await prepared()).prepared,expected);
         const first=await spans();
         console.log(name,first,guideErrors);
         await p.evaluate(m=>{window.entryMesh=scene.getObjectByName(m);device.position.x+=.24},mesh);
@@ -4978,6 +4997,7 @@ try {
         panels().Titan && scene.getObjectByName('Titan haze') && draws>100);
       // Terrain preparation must be available without a worker download.
       await page.waitForFunction(() => performance.getEntriesByName('kraken-coast-ready').length > 0);
+      await page.waitForFunction(() => performance.getEntriesByName('europa-ice-ready').length > 0);
       await page.screenshot({path:'/tmp/offline-room.jpg'});
       // Look down to recall the dock. Wait for actual controller hover,
       // since the dock can still be moving after an XR frame on slow GPUs.

@@ -1,7 +1,9 @@
 import { rockyWorld, rocks, terrainReady } from './rockyWorld';
 import { skyNames } from './galileanSky';
 import { peakStream } from './peakMesh';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { EntryIce } from './entryIceContext';
+import { iceGeometry } from './entryIce';
+import { useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   type BufferGeometry,
@@ -25,6 +27,7 @@ export function MoonTerrain({
   id: import('./relief').TerrainId;
   lighting: LocalLight;
 }) {
+  const prepared = useContext(EntryIce);
   const root = useRef<Group>(null);
   const stream = useMemo(
     () => ({
@@ -144,16 +147,18 @@ export function MoonTerrain({
       const distance = tile.center.distanceToSquared(direction);
       if (performance.now() - start > 3 && distance > 0.031 ** 2) break;
       stream.queue.pop();
+      const patch = id === 'europa' ? prepared?.get(tile.key) : undefined;
+      const ready = patch?.radius === radius ? patch : undefined;
       let mesh = active.get(tile.key);
       if (!mesh) {
-        mesh = new Mesh(buildTile(tile, radius, id), stream.material);
+        mesh = new Mesh(ready ? iceGeometry(ready.base) : buildTile(tile, radius, id), stream.material);
         mesh.userData.destination = rockyWorld(id) ? { kind: 'planet', id, name: rocks[id].name } : { kind: 'moon', id, name: id === 'moon' ? 'The Moon' : skyNames[id] };
         active.set(tile.key, mesh);
         group.add(mesh);
       }
       if (distance < 0.052 ** 2) {
         coarse.set(tile.key, mesh.geometry);
-        mesh.geometry = buildTile(tile, radius, id, mesh.geometry);
+        mesh.geometry = ready ? iceGeometry(ready.fine) : buildTile(tile, radius, id, mesh.geometry);
         mesh.material = detail;
       }
     }

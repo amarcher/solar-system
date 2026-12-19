@@ -191,7 +191,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidal
       {/* Planet group (orbiting) */}
       <group ref={groupRef}>
         <group ref={globe} visible={!hideGlobe && !visit?.pilot?.aim.dated}>
-        <PlanetMesh cloudSound={visit?.pilot?.place.planet === planet.id ? visit.pilot.cloudSound : undefined} cruising={visit?.pilot?.aim.cruise?.moving} melas={planet.id === 'mars' && visit?.pilot?.place.melas} stormGuide={planet.id==='jupiter' ? stormGuide ?? visit?.pilot?.stormGuide : undefined} skyFrame={planet.id==='jupiter'?skyFrame:undefined} lighting={lighting} rotationRef={rotationRef} timeScale={rotationRef ? .68 : 1} teachingPhases={!!visit && showMoons} planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
+        <PlanetMesh cloudFlight={!!visit?.pilot} cloudSound={visit?.pilot?.place.planet === planet.id ? visit.pilot.cloudSound : undefined} cruising={visit?.pilot?.aim.cruise?.moving} melas={planet.id === 'mars' && visit?.pilot?.place.melas} stormGuide={planet.id==='jupiter' ? stormGuide ?? visit?.pilot?.stormGuide : undefined} skyFrame={planet.id==='jupiter'?skyFrame:undefined} lighting={lighting} rotationRef={rotationRef} timeScale={rotationRef ? .68 : 1} teachingPhases={!!visit && showMoons} planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
 
         </group>
         {/* Moons orbiting this planet */}
