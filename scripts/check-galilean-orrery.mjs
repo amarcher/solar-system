@@ -99,12 +99,31 @@ try {
     assert.ok(max < 1e-6 && offset < 0.0002);
   };
   check(await read(10), start);
+  // Open and close the layered scene without resetting the orbital clock.
+  await page.mouse.move(240, 220);
+  await page.getByRole('button', { name: 'Explore scenes at Jupiter' }).click();
+  await page.getByRole('button', { name: 'Inside Jupiter', exact: true }).click();
+  await page.getByRole('button', { name: 'Show magnetic field' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Back to Jupiter', exact: true }).click();
+  await page.evaluate(() => (framesSeen.length = 0));
+  check(await read(6), start);
   await page.getByRole('button', { name: 'Time controls' }).click();
+  // The precise clock preserves the UTC minute on a date-only jump.
+  const time = page.getByLabel('UTC time');
+  const originalTime = start.slice(11, 16);
   for (const day of ['2100-01-01', '1980-01-01', '2026-12-17']) {
     await page.getByLabel('Jump to date').fill(day);
     await page.waitForTimeout(170);
     await page.evaluate(() => (framesSeen.length = 0));
+    assert.equal(await time.inputValue(), originalTime);
+    check(await read(6), day + 'T' + originalTime + 'Z');
+    await time.fill('12:00');
+    await page.waitForTimeout(170);
+    await page.evaluate(() => (framesSeen.length = 0));
     check(await read(6), day + 'T12:00Z');
+    await time.fill(originalTime);
+    await page.waitForTimeout(170);
   }
   await page.getByRole('radio', { name: '1 hr/s' }).click();
   await page.evaluate(() => (framesSeen.length = 0));

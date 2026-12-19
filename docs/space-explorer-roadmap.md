@@ -46,7 +46,7 @@ Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local serv
 
 ## Inside Jupiter
 
-Open **Inside Jupiter** at Jupiter in Explore, the Orrery, room mode or VR. Share `/planets/jupiter?inside=1`. Try “Show me inside Jupiter” from the overview, “Show me the magnetic field”, “Show me the fuzzy core” and “Back to Jupiter”. Drag sideways or spread two hands. Select the cross section to inspect a region. The simulation behind it keeps its own time. The cutaway can be paused separately.
+Open **Inside Jupiter** at Jupiter in Explore, the Orrery, room mode or VR. Share `/planets/jupiter?inside=1`. Try “Show me inside Jupiter” from the overview, “Show me the magnetic field”, “Show me the fuzzy core” and “Back to Jupiter”. Drag sideways or spread two hands. Select the cross section to inspect a region. The simulation behind it keeps its own time. The cutaway can be paused separately. For web capture press C or choose Cinema mode within the notes. Tap empty sky to return.
 
 The [OPAL cloud map](https://science.nasa.gov/asset/hubble/jupiter-global-map-2019/) is historical. [Juno’s findings](https://science.nasa.gov/jupiter/jupiter-facts/) inform the diffuse core. The cross section illustrates materials with soft boundaries and artistic colors. The centered field uses a [9.6° tilt](https://radiojove.gsfc.nasa.gov/education/educationalcd/Posters%26Fliers/FactSheets/JupiterFactSheet.pdf#page=3) with illustrative longitude. It omits observed asymmetry, solar wind and higher-order magnetic structure.
 

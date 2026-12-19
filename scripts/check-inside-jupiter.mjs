@@ -72,8 +72,16 @@ try {
       );
       await p.waitForTimeout(1400);
       await shot('wide');
+      if (touch) {
+        await press('About the cutaway');
+        await press('Cinema mode');
+      } else await p.keyboard.press('c');
+      assert.equal(await p.locator('dialog[open] button').count(), 0);
       await at(width / 2, height / 2);
       await p.waitForFunction(() => find('Jupiter section 0').material.uniforms.mark.value === 0.125);
+      assert.equal(await p.locator('dialog[open] button').count(), 0);
+      if (touch) await at(12, 144);
+      else await p.keyboard.press('Escape');
       await press('About the cutaway');
       assert.match(await p.locator('dialog[open] aside').innerText(), /Diffuse core/);
       await shot('core');

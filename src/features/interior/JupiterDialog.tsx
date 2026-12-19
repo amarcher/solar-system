@@ -18,6 +18,12 @@ export function JupiterDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [notes, read] = useState(false);
+  const [cinema, setCinema] = useState(false);
+  const enterCinema = () => {
+    read(false);
+    setCinema(true);
+    dialog.current?.focus();
+  };
   const fingers = useRef(new Map<number, { x: number; y: number }>()).current;
   const drag = useRef({ x: 0, y: 0, moved: false });
   const distance = () => {
@@ -81,12 +87,18 @@ export function JupiterDialog({
       tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault();
-        if (notes) read(false);
+        if (cinema) setCinema(false);
+        else if (notes) read(false);
         else back();
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (!e.repeat) {
+            if (cinema) setCinema(false);
+            else enterCinema();
+          }
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           model.drag(model.target + (e.key === 'ArrowLeft' ? -0.1 : 0.1));
           model.changed();
         } else if (e.key === '+' || e.key === '-')
@@ -133,16 +145,20 @@ export function JupiterDialog({
           }
           const hit = model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
           if (hit) model.tap(hit);
+          else if (cinema) setCinema(false);
         }}
         onLostPointerCapture={(e) => {
           if (fingers.delete(e.pointerId)) model.changed();
         }}
       />
-      <header>
-        {button('back', 'Back to Jupiter', back)}
-        {voice && button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
-        {button('info', 'About the cutaway', () => read(!notes))}
-      </header>
+      {!cinema && (
+        <header>
+          {button('back', 'Back to Jupiter', back)}
+          {voice &&
+            button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
+          {button('info', 'About the cutaway', () => read(!notes))}
+        </header>
+      )}
       {notes && (
         <aside>
           <strong>{layer ? names[layer] : insideTitle}</strong>
@@ -170,17 +186,23 @@ export function JupiterDialog({
           ) : (
             <p>{model.map}</p>
           )}
+          <p>For a clear view, press C or use cinema mode. Tap empty space to return.</p>
+          <footer style={{ position: 'static', transform: 'none' }}>
+            {button('cinema', 'Cinema mode', enterCinema)}
+          </footer>
         </aside>
       )}
-      <footer>
-        {button('dipole', layer === 'metal' ? 'Hide magnetic field' : 'Show magnetic field', () =>
-          model.tap('metal'),
-        )}
-        {button('interior', model.target < 0.2 ? 'Open Jupiter' : 'Close cutaway', toggle)}
-        {button(model.paused ? 'play' : 'pause', model.paused ? 'Resume motion' : 'Pause motion', () =>
-          model.command(model.paused ? 'resume' : 'pause', back),
-        )}
-      </footer>
+      {!cinema && (
+        <footer>
+          {button('dipole', layer === 'metal' ? 'Hide magnetic field' : 'Show magnetic field', () =>
+            model.tap('metal'),
+          )}
+          {button('interior', model.target < 0.2 ? 'Open Jupiter' : 'Close cutaway', toggle)}
+          {button(model.paused ? 'play' : 'pause', model.paused ? 'Resume motion' : 'Pause motion', () =>
+            model.command(model.paused ? 'resume' : 'pause', back),
+          )}
+        </footer>
+      )}
     </dialog>
   );
 }
