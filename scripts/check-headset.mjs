@@ -153,7 +153,8 @@ try {
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
     const lesson = process.env.XR_LESSON;
-    await p.goto(process.env.OCEAN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
+    await p.goto(process.env.RINGS_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn?rings=1')
+      : process.env.OCEAN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
       : process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1' : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
       : lesson === 'titan' ? '/ar?scene=kraken&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0'
       : lesson === 'site' ? '/ar?scene=io-heat&jiram=JRM207&lap=16&viewpoint=1,0,0,1,1,16,0,1,0'
@@ -502,6 +503,48 @@ try {
         window.firstSky??=shore;
         return {mask:u.aperture.value.toArray(),t:u.seconds.value,same:shore===firstSky};
       });
+      if(process.env.RINGS_LINK){
+        await p.waitForFunction(()=>!!panels()['Enter Saturn’s rings']);
+        const distance=()=>p.evaluate(()=>scene.getObjectByName('Approach to Encke').material.uniforms.travel.value);
+        await p.evaluate(()=>{
+          const saturn=scene.getObjectByName('Saturn from Encke');
+          const after=saturn.onAfterRender;
+          window.drawnEyes=new Set();
+          saturn.onAfterRender=function(...args){
+            drawnEyes.add(eye.cameras.indexOf(args[2]));
+            after.apply(this,args);
+          };
+        });
+        const first=await distance();
+        await p.waitForTimeout(500);
+        assert.ok(first>100000 && await distance()===first);
+        assert.ok(await p.evaluate(()=>drawnEyes.has(0)&&drawnEyes.has(1)),'Saturn missing in stereo');
+        await capture('preview');
+        await press('Enter Saturn’s rings');
+        await context('Approaching the inner edge');
+        await p.waitForTimeout(1100);
+        await say('pause');
+        await context('Approach paused');
+        const at=await distance();
+        await capture('pause');
+        await p.waitForTimeout(400);
+        assert.ok(at<first && await distance()===at);
+        await say('resume');
+        await context('Each piece of ice');
+        await capture('arrival');
+        await say('Replay the approach');
+        await context('Approaching the inner edge');
+        await press('Skip approach');
+        await context('Each piece of ice');
+        await press('Back to my room');
+        await p.waitForFunction(()=>!scene.getObjectByName('Encke Gap'));
+        await say('Fly through Saturn’s rings');
+        await context('circular window');
+        assert.ok(await p.evaluate(()=>initial===xr.getSession() && guide===call && !!panels()['Enter Saturn’s rings']));
+        assert.deepEqual(guideErrors,[]);
+        console.log('Ring window link, entry, voice hold, arrival, replay and return passed');
+        await browser.close();process.exit(0);
+      }
       await say('Open a window to Kraken Mare');
       await context('circular window');
       await p.waitForTimeout(1200);

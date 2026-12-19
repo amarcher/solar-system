@@ -1,3 +1,5 @@
+import { ApproachSheet } from './ApproachSheet';
+import { approachFrame } from './approach';
 import {RingRainModel} from './RingRainModel';
 import { IceMoon } from './IceMoon';
 import { PanWake } from './PanWake';
@@ -26,7 +28,7 @@ const vertex = `
   attribute vec4 field;
   varying vec3 pos, face, rounded;
   varying float salt;
-  uniform float elapsed;
+  uniform float elapsed, resolveIce;
   void main(){
     salt=fract(field.x*37.61+field.z*11.19);
     float a=salt*50.+elapsed*(salt-.5)*.11;
@@ -42,7 +44,7 @@ const vertex = `
     float span=min(160.,-field.z*1.6+8.);
     // Wrap outside the local field. 20 seconds of shear per second.
     center.x=mod(center.x+span+${shear * 20}*center.z*elapsed,2.*span)-span;
-    face=center+p*field.w*(1.-smoothstep(.86,1.,abs(center.x)/span));
+    face=center+p*field.w*resolveIce*(1.-smoothstep(.86,1.,abs(center.x)/span));
     gl_Position=projectionMatrix*modelViewMatrix*vec4(face,1.);
   }`;
 const fragment = `
@@ -110,10 +112,12 @@ function Ice({
     return g;
   }, [near, far, size, count, detail]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const uniforms = useMemo(() => ({ elapsed: { value: 0 } }), []);
+  const uniforms = useMemo(() => ({ elapsed: { value: 0 }, resolveIce: { value: 1 } }), []);
   const material = useRef<ShaderMaterial>(null);
   useFrame(() => {
-    if (material.current) material.current.uniforms.elapsed.value = view.seconds;
+    if (!material.current) return;
+    material.current.uniforms.elapsed.value = view.seconds;
+    material.current.uniforms.resolveIce.value = view.approach === 1 ? 1 : approachFrame(view.approach).local;
   });
   return (
     <mesh geometry={geometry} frustumCulled={false} name="A ring ice">
@@ -127,6 +131,8 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
   const rings = useRingTexture('saturn');
   const reduced = useReducedMotion();
   const field = useRef<Group>(null);
+  const globe = useRef<Mesh>(null);
+  const near = useRef<Group>(null);
   const uniforms = useMemo(
     () => ({ bands: { value: texture }, ringMap: { value: rings }, loaded: { value: !!texture } }),
     [texture, rings],
@@ -134,12 +140,20 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
   useFrame((_, dt) => {
     // The globe itself can be behind a turned headset. Arrival must not
     // depend on looking straight ahead during the crossing.
-    if (view.diagram || (texture && rings && view.opening < 1)) view.rendered();
+    if (view.diagram || (texture && rings && (view.opening < 1 || view.approach < 1))) view.rendered();
     view.advance(dt, reduced);
     if (field.current) field.current.position.y = -view.height;
+    if (globe.current && near.current) {
+      const frame = approachFrame(view.approach);
+      globe.current.position.y = frame.globeY;
+      globe.current.scale.set(1, .902, 1).multiplyScalar(frame.globeScale);
+      near.current.visible = frame.local > 0;
+      near.current.position.y = -6 * (1 - frame.local) ** 2;
+    }
   }, -1);
   const horizon = useMemo(
     () => ({
+      resolved: { get value() { return approachFrame(view.approach).local; } },
       altitude: {
         get value() {
           return view.height;
@@ -163,6 +177,10 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
         onAfterRender={() => {
           if (texture && rings) view.rendered();
         }}
+        // The combined XR frustum can reject this compressed sphere before
+        // either eye draws it under the scaled room origin. Clip per eye.
+        frustumCulled={false}
+        ref={globe}
         name="Saturn from Encke"
         position={[0, 0, -280]}
         scale-y={0.902}
@@ -200,6 +218,8 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
         }`}
         />
       </mesh>
+      <ApproachSheet view={view} map={rings} />
+      <group ref={near}>
       {/* The unresolved A ring beyond the local field. Project the top of
         the distant layer towards eye level as the visitor rises. */}
       <mesh renderOrder={-20}>
@@ -214,7 +234,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
           void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
         `}
           fragmentShader={`
-          uniform float altitude;
+          uniform float altitude, resolved;
           varying vec3 p;
           float grain(vec2 point) {
             vec3 v=fract(point.xyx*vec3(.1031,.103,.0973));
@@ -238,7 +258,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
             float sweep=rough(vec2(p.x*.029,p.y*1.6));
             vec3 c=mix(vec3(.086,.071,.059),vec3(.32,.31,.3),rim)
               *mix(.22+flecks*flecks*2.25+.3*sweep,.88,smoothstep(2.,max(5.,altitude),y));
-            gl_FragColor=vec4(c,.98*density);
+            gl_FragColor=vec4(c,.98*density*resolved);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`}
@@ -250,6 +270,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
         <Ice near={14} far={66} size={1.38} count={1100} detail={2} view={view} />
         <Ice near={7} far={135} size={0.088} count={9500} detail={0} view={view} />
         <Ice near={40} far={138} size={1.55} count={6800} detail={0} view={view} />
+      </group>
       </group>
     </group>
   );
