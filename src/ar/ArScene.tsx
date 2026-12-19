@@ -1,3 +1,4 @@
+import {restoreStudy} from '../features/interior/studyLink';
 import {Passage as Encounter,passageRequest,title as encounterTitle} from '../features/neptune/passage';
 import {EncounterModel} from '../features/neptune/Encounter';
 import {Seasons,seasonRequest,title as yearTitle} from '../features/seasons/model';
@@ -1172,24 +1173,26 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     saveSky({session,model:lookout,id});
     return 'Flying to '+body.name+'. Say “return to my sky” to follow the clock or “restore my launch moment” to rewind.';
   };
-  const openEncounter=()=>{
+  const openEncounter=(query?:string)=>{
     if(!session||!flyTo(BODY_BY_ID.get('neptune')!,true))return;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const anchor=anchorInFront(trackedHead(),direction,{distance:1.55,drop:.04});
     const model=new Encounter(reducedMotion);
+    if(query)restoreStudy(model,query);
     setExhibit({session,section:model,anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return 'Opening Voyager 2 at Neptune. Wait for the model.';
   };
-  const openYear=()=>{
+  const openYear=(query?:string)=>{
     if(!session||!flyTo(BODY_BY_ID.get('uranus')!,true))return;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const anchor=anchorInFront(trackedHead(),direction,{distance:1.55,drop:.04});
     const model=new Seasons(reducedMotion);
+    if(query)restoreStudy(model,query);
     setExhibit({session,section:model,anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return 'Opening a year on Uranus. Wait for the model.';
@@ -3139,12 +3142,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       clouds,cloudCommand,
       journey,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world,
-      openStudy:id=>{
+      openStudy:(id,query)=>{
         // ArApp retries the link while the headset establishes its origin.
         if(!flightRef.current.placed || !session)return false;
         if(id==='earth')return !!openSky(undefined,true);
-        if(id==='neptune')return !!openEncounter();
-        if(id==='uranus')return !!openYear();
+        if(id==='neptune')return !!openEncounter(query);
+        if(id==='uranus')return !!openYear(query);
         if(id==='venus')return !!openDescent();
         if(id==='mercury')return !!openDawn();
         if(id!=='oceans')return !!(id==='jupiter'?openSection():openPlumes());

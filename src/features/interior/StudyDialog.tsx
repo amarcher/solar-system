@@ -8,6 +8,8 @@ import {
   credit as passCredit,
   title as passTitle,
 } from '../neptune/passage';
+import { CopyView } from '../pilot/CopyView';
+import { studyLink } from './studyLink';
 import { earthNightMap } from '../../data/textureManifest';
 import {
   Seasons,
@@ -334,6 +336,9 @@ export function StudyDialog({
                         ? 'Back to Enceladus'
                         : 'Back to Jupiter',
             back,
+          )}
+          {(model instanceof Passage || model instanceof Seasons) && model.data && (
+            <CopyView link={() => studyLink(model, location.origin)} />
           )}
           {voice &&
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
