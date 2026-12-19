@@ -1,5 +1,7 @@
 import {Descent} from '../../features/venus/descent';
 import {VenusLayer} from '../../features/venus/Venus';
+import {Passage} from '../../features/neptune/passage';
+import {EncounterLayer} from '../../features/neptune/Encounter';
 import {Seasons} from '../../features/seasons/model';
 import {SeasonLayer} from '../../features/seasons/Seasons';
 import {Dawn} from '../../features/mercury/dawn';
@@ -94,7 +96,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 }
 
 interface SolarSystemSceneProps {
-  interior?: import('../../features/interior/jupiter').JupiterSection|Plumes|Dive|Dawn|Descent|Seasons;
+  interior?: import('../../features/interior/jupiter').JupiterSection|Plumes|Dive|Dawn|Descent|Seasons|Passage;
   ringVisit?: import('../../features/rings/edge').RingVisit;
   deferOrbitMaps?: boolean;
   meeting?: import('../../astronomy/jovianMeetings').Pair;
@@ -392,7 +394,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
         {flyby&&!atlas&&<FlybyLayer view={flyby}/>}
         {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
         {bennu && !atlas && <BennuLayer view={bennu}/>}
-        {interior instanceof Seasons?<SeasonLayer model={interior}/>:interior instanceof Descent?<VenusLayer model={interior}/>:interior instanceof Dawn?<SunriseLayer model={interior}/>:interior instanceof Dive?<OceanLayer model={interior}/>:interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
+        {interior instanceof Passage?<EncounterLayer model={interior}/>:interior instanceof Seasons?<SeasonLayer model={interior}/>:interior instanceof Descent?<VenusLayer model={interior}/>:interior instanceof Dawn?<SunriseLayer model={interior}/>:interior instanceof Dive?<OceanLayer model={interior}/>:interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
         {ringVisit && <EdgeLayer view={ringVisit}/>}
         {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>

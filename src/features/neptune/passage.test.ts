@@ -50,3 +50,19 @@ it('opens on a named request and leaves Voyager 1 alone', () => {
   expect(passageRequest('Replay the Triton flyby')).toBe(true);
   expect(passageRequest('Show me Voyager 1', true)).toBe(false);
 });
+it('can repeat either stop and return to the automatic camera without moving the clock', () => {
+  const m = new Passage(true);
+  const bytes = readFileSync('public/data/neptune-1989.bin');
+  m.data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (const id of ['neptune', 'triton', 'neptune'] as const) {
+    expect(m.nextPass).toBe(id);
+    m.visit(id);
+    expect(m.view).toBe(id);
+    const t = m.seconds;
+    m.look('system');
+    m.ride();
+    expect(m.seconds).toBe(t);
+    expect(m.view).toBe(id);
+    expect(m.paused).toBe(true);
+  }
+});

@@ -272,6 +272,7 @@
 @media (max-height: 540px) and (min-width: 600px) {
   .world-scenes:has([data-scene-id="descent"]),
   .world-scenes:has([data-scene-id="dawn"]),
+  .world-scenes:has([data-scene-id="encounter"]),
   .world-scenes:has([data-scene-id="seasons"]),
   .world-scenes:has(.world-scenes__shot:only-child),
   .world-scenes:has(.world-scenes__sky) {

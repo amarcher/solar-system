@@ -18,7 +18,7 @@ export const retrograde =
 export const plume =
   'Voyager 2 photographed a plume nearly 8 km tall on Triton. Wind carried the dark particles about 150 km westward. Nitrogen gas under pressure is one possible cause.';
 export const credit =
-  'Spacecraft positions and sunlight use JPL Horizons vectors. The view is a reconstruction. Sizes in the overview, clouds, color and exposure are illustrative. Gray on Triton marks gaps in Voyager imagery.';
+  'Spacecraft positions and sunlight use JPL Horizons vectors. The view is a reconstruction with an adaptive lens. In a headset the globe stays anchored at a comfortable distance. Sizes in the overview, clouds, color and exposure are illustrative. Gray on Triton marks gaps in Voyager imagery.';
 function clean(m: string) {
   return m
     .trim()
@@ -83,12 +83,44 @@ export class Passage {
   data?: DataView;
   failed = false;
   elapsed = 0;
-  view: View = 'system';
+  private pinned?: View;
+  get exposure() {
+    return this.auto && !this.paused ? Math.max(0.003, Math.min(1, Math.abs(this.elapsed - 26) * 3)) : 1;
+  }
+  get view(): View {
+    return this.pinned ?? (this.elapsed < 26 ? 'neptune' : 'triton');
+  }
+  get auto() {
+    return !this.pinned;
+  }
+  pick?: (x: number, y: number) => View | undefined;
+  bindPicker(pick: NonNullable<Passage['pick']>) {
+    this.pick = pick;
+    return () => {
+      this.pick = undefined;
+    };
+  }
+  ride() {
+    this.pinned = undefined;
+    this.changed();
+  }
+  get other() {
+    return this.view === 'triton' ? 'neptune' : 'triton';
+  }
+  // Navigation stops are rounded to the second immediately before
+  // each minimum. This keeps the skip icon useful at either stop.
+  get nextPass() {
+    return this.seconds < approach + 14139 || this.seconds >= approach + 33006 ? 'neptune' : 'triton';
+  }
+  visit(id: 'triton' | 'neptune') {
+    if (this.view !== 'system') this.pinned = undefined;
+    this.pass(id);
+  }
   paused: boolean;
   notes = false;
   zoom = 1;
-  pitch = 0.23;
-  target = -1.16;
+  pitch = 0.64;
+  target = -2.05;
   constructor(reduced: boolean) {
     this.paused = reduced;
   }
@@ -102,6 +134,8 @@ export class Passage {
   snapshot = () =>
     [
       this.view,
+      this.auto,
+      this.nextPass,
       !!this.data,
       this.failed,
       this.paused,
@@ -154,7 +188,7 @@ export class Passage {
     if (this.data) this.seek(seekTime(closest(this.data, body).seconds));
   }
   look(id: View) {
-    this.view = id;
+    this.pinned = id;
     this.changed();
   }
   drag(yaw: number, pitch = this.pitch) {
@@ -172,10 +206,11 @@ export class Passage {
       '. ' +
       (this.paused ? 'Paused. ' : 'Playing a 12-hour pass in 54 seconds with variable speed. ') +
       (this.view === 'system' ? 'Whole path. ' : 'Looking at ' + this.view + ' from the probe. ') +
+      (this.auto ? 'The camera follows Neptune first, then Triton. ' : '') +
       evidence +
       ' ' +
       credit +
-      ' Try “closest to Neptune”, “closest to Triton”, “look at Triton”, “whole path”, “resume”.'
+      ' Try “closest to Neptune”, “closest to Triton”, “look at Triton”, “whole path”, “ride with Voyager”, “resume”.'
     );
   }
   command(m: string, back: () => unknown) {
@@ -187,7 +222,8 @@ export class Passage {
     if (!this.data) return this.reading;
     const pass = q.match(/^(?:closest to |closest approach to |pass by )(neptune|triton)$/);
     const view = q.match(/^(?:look at |see |face )(neptune|triton)(?: from voyager 2)?$/);
-    if (pass) this.pass(pass[1] as Exclude<View, 'system'>);
+    if (q === 'ride with voyager' || q === 'follow the flyby') this.ride();
+    else if (pass) this.pass(pass[1] as Exclude<View, 'system'>);
     else if (view) this.look(view[1] as View);
     else if (/^(?:whole path|pull back|overview)$/.test(q)) this.look('system');
     else if (/^(?:resume|play|replay|restart)$/.test(q)) {
