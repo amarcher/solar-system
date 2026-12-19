@@ -20,14 +20,24 @@
          index.html here. -->
     <meta name="rating" content="general" />
 
+    <script async src="/room-recovery.js"></script>
     <style>
       *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
       html { color-scheme: dark; }
       body { background: #050510; color: #e8e8f0; min-height: 100vh; overflow: hidden; -webkit-font-smoothing: antialiased; }
+      /* Keep a manual retry available even if both scripts fail. */
+      #room-reload {
+        position: fixed; inset: 0; display: grid; place-items: center;
+        visibility: hidden; animation: reveal-retry 0s 8s forwards;
+      }
+      #room-reload a { color: inherit; padding: 1rem; font: 500 1.2rem system-ui; }
+      @keyframes reveal-retry { to { visibility: visible; } }
     </style>
   </head>
   <body>
-    <div id="root" data-page="room"></div>
+    <div id="root" data-page="room">
+      <div id="room-reload"><a href="">Reload Space Explorer</a></div>
+    </div>
     <script type="module" src="/src/ar/main.tsx"></script>
   </body>
 </html>

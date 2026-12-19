@@ -4747,11 +4747,26 @@ try {
       };
     });
     const linkedLaunch = '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Ftitan';
+    // One edge cached a 404 for a newly deployed entry bundle. Fail
+    // before launch.ts can run, then check that only one session starts.
+    const entryPattern=/\/assets\/ar-[\w-]+\.js(?:\?.*)?$/;
+    const attempts=[];
+    const rejectEntry=async route=>{
+      const url=new URL(route.request().url());
+      attempts.push(url.search);
+      if(url.search==='?retry=1')return route.continue();
+      return route.fulfill({status:404,contentType:'text/plain',body:'NOT_FOUND'});
+    };
+    await page.route(entryPattern,rejectEntry);
     await page.goto(linkedLaunch,{waitUntil:'domcontentloaded'});
     const log = () => page.evaluate(()=>localStorage.getItem('ar-launch-log-app'));
     const state = () => page.evaluate(()=>[window.starts,window.rates,window.draws,window.xr?.isPresenting,window.scene&&Object.keys(panels())]);
     try {
       await page.waitForFunction(()=>window.xr?.isPresenting && window.eye.cameras?.length===2 && panels()['Loading the solar system…'] && panels().Leave);
+      await page.unroute(entryPattern,rejectEntry);
+      assert.deepEqual(attempts,['','?retry=1']);
+      assert.equal(new URL(page.url()).searchParams.get('link'),'/planets/saturn/moons/titan');
+      assert.equal(await page.locator('#room-reload').count(),0);
       await page.evaluate(()=>navigator.xr.dispatchEvent(new Event('sessiongranted')));
       await page.waitForTimeout(250);
       await page.screenshot({path:'/tmp/installed-loading.jpg'});
