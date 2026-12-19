@@ -1,7 +1,7 @@
 import { jovianClouds, jovianField } from './jovianClouds';
 import { useMemo, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BackSide, Data3DTexture, LinearFilter, Mesh, RedFormat, RepeatWrapping, Vector3 } from 'three';
+import { BackSide, Data3DTexture, LinearFilter, Matrix3, Matrix4, Mesh, RedFormat, RepeatWrapping, Vector3 } from 'three';
 import { weather, type CloudWorld } from './cloudWorld';
 import type { LocalLight } from './localLight';
 
@@ -219,17 +219,21 @@ function cloudField() {
 }
 
 export function CloudDeck({
+  sound, moving,
   world,
   radius,
   lighting,
   paused,
 }: {
+  sound?: import('./cloudSound').CloudSound;
+  moving?: boolean;
   world: CloudWorld;
   radius: number;
   lighting: LocalLight;
   paused: boolean;
 }) {
   const mesh = useRef<Mesh>(null);
+  const listener = useMemo(()=>({rotation:new Matrix3(), relative:new Matrix4()}),[]);
   const defines = useMemo(() => (world === 'neptune' ? { NEPTUNE: 1 } : {}), [world]);
   const uniforms = useMemo(() => {
     const profile = weather[world];
@@ -263,6 +267,11 @@ export function CloudDeck({
     const material = m.material as import('three').ShaderMaterial;
     material.uniforms.opacity.value = Math.max(0, Math.min(1, (1.09 - eye.length()) / 0.057));
     if (!paused) material.uniforms.seconds.value += dt;
+    if (sound) {
+      listener.relative.copy(m.matrixWorld).invert().multiply(camera.matrixWorld);
+      listener.rotation.setFromMatrix4(listener.relative.extractRotation(listener.relative));
+      sound.render(false,world,eye,material.uniforms.seconds.value,uniforms.field.value.image.data as Uint8Array,listener.rotation,!!moving);
+    }
   });
   return (
     <mesh name={'weather-' + world} ref={mesh} renderOrder={20} raycast={() => {}}>

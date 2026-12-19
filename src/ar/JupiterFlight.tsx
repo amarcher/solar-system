@@ -1,6 +1,15 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Camera, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector4, WebGLRenderTarget } from 'three';
+import {
+  Camera,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  PlaneGeometry,
+  ShaderMaterial,
+  Vector4,
+  WebGLRenderTarget,
+} from 'three';
 import { jovianClouds, jovianField } from '../features/pilot/jovianClouds';
 import type { CloudFlight } from './cloudFlight';
 
@@ -68,12 +77,33 @@ function cloudPass(flight: CloudFlight) {
   };
 }
 
-export function JupiterFlight({ flight }: { flight: CloudFlight }) {
+export function JupiterFlight({
+  flight,
+  sound,
+}: {
+  flight: CloudFlight;
+  sound?: import('../features/pilot/cloudSound').CloudSound;
+}) {
   const pass = useMemo(() => cloudPass(flight), [flight]);
   useEffect(() => () => pass.dispose(), [pass]);
-  useFrame(({ gl }, dt) => {
+  const head = useMemo(() => ({ rotation: new Matrix3(), pose: new Matrix4() }), []);
+  useFrame(({ gl, camera }, dt) => {
     flight.advance(gl.xr.getSession()?.visibilityState === 'visible' ? dt : 0);
     Object.assign(pass.uniforms.seconds, { value: flight.seconds });
+    if (sound) {
+      head.rotation
+        .setFromMatrix4(head.pose.makeRotationFromQuaternion(camera.quaternion))
+        .premultiply(flight.frame);
+      sound.render(
+        gl.xr.getSession()?.visibilityState !== 'visible',
+        'jupiter',
+        flight.eye,
+        flight.seconds,
+        pass.uniforms.field.value.image.data as Uint8Array,
+        head.rotation,
+        flight.moving,
+      );
+    }
   });
   return (
     <mesh

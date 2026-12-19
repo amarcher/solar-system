@@ -56,6 +56,7 @@ import { portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } 
 import type { Points } from 'three';
 import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading';
 import { lander, nearLander, duneHeight } from '../features/pilot/titan';
+import { useCloudSound } from '../features/pilot/cloudSound';
 import { useTitanSound } from '../features/pilot/titanSound';
 import { TitanGround } from '../features/pilot/TitanLandscape';
 import { circleDragonfly, enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
@@ -832,6 +833,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   if(entry && !entering)setEntry(undefined);
   const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
   const watchingEuropa = portal?.world==='europa';
+  const windSound = useCloudSound(clouds ? 'jupiter' : undefined, stella === 'on' || stella === 'connecting', !!clouds?.paused);
   const titanSound = useTitanSound(!!surface && !signal, stella === 'on' || stella === 'connecting',
     !!surface?.anchor.mare && surface.paused);
   const [soundRight] = useState(() => new Vector3());
@@ -2417,6 +2419,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add(clouds.moving?'hover':'fly',clouds.moving?'Hover':'Start flying',()=>cloudCommand(clouds.moving?'hover':'fly'));
     const high = clouds.target > .024;
     add(high?'land':'climb',high?'Descend into clouds':'Rise above clouds',()=>cloudCommand(high?'low':'high'));
+    add(windSound.icon,windSound.label,windSound.cycle,windSound.enabled);
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
     const view = ice.ice;
@@ -2861,6 +2864,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
+        if (clouds) return windSound.answer(question);
         if (ice) return ice.ice.command(question,back);
         if (chartOpen && focusId==='saturn' && enterEdge(question)) {
           if (!virtual) {
@@ -3074,7 +3078,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   return (
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
-        {clouds && <JupiterFlight flight={clouds} />}
+        {clouds && <JupiterFlight flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}
         <group ref={skyGroup} visible={false}>
           {/* Like the galaxy, place the backdrop at infinity per eye. A
