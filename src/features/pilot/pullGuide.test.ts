@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { nextPullPhase, ResonanceClock } from './alignment';
 import { solveElliptic } from '../../astronomy/keplerOrbit';
 import { beats, displayEccentricity, stretch, laplace, type ResonantMoon } from './resonance';
-import { tidalRequest, pullPairs, type PullPair, pullComparison, pullStopRequest, pullRequest, readPull } from './pullGuide';
+import { accelerationShare } from './moonGravity';
+import { accelerationReading, accelerationRequest, tidalRequest, pullPairs, type PullPair, pullComparison, pullStopRequest, pullRequest, readPull } from './pullGuide';
 import { relativePull } from './moonReading';
 import { viewLink } from './viewpoint';
 import { neutral } from './model';
@@ -170,4 +171,18 @@ it('selects both the pair and the requested phase without guessing on ambiguous 
     'Show me the strongest pull between Io and Callisto']) {
     expect(pullComparison(text)).toBeUndefined();
   }
+});
+
+it('uses the companion mass for acceleration and normalizes each pair together', () => {
+  for (const [a,b] of Object.values(pullPairs)) {
+    const masses = { io: 5959.91547, europa: 3202.7121, ganymede: 9887.83275 };
+    expect(Math.max(accelerationShare(a,b), accelerationShare(b,a))).toBe(1);
+    expect(accelerationShare(a,b) * masses[a]).toBeCloseTo(accelerationShare(b,a) * masses[b], 7);
+  }
+  expect(accelerationReading('io-europa')).toMatch(/Europa is lighter.*1.86 times/);
+  expect(accelerationReading('io-ganymede')).toMatch(/Io is lighter.*1.66 times/);
+  expect(accelerationRequest('Stella, compare their accelerations.')).toBe('on');
+  expect(accelerationRequest('Back to forces')).toBe('off');
+  expect(accelerationRequest('Which moon accelerates more?')).toBe('explain');
+  expect(accelerationRequest('Do not compare accelerations')).toBeUndefined();
 });

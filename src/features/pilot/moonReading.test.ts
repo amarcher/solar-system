@@ -202,3 +202,15 @@ it('explains the held meeting without confusing mutual pull and tidal gradients'
   expect(clock.answer(why, 'jupiter')).toBeUndefined();
   expect(clock.answer('How far apart are they?', 'jupiter')).toBeUndefined();
 });
+
+it('samples mutual acceleration only for the selected pair at the last rendered angle', () => {
+  const clock = new ResonanceClock();
+  const ask = () => clock.answer('How much are they accelerating?', 'jupiter', false, 'orbit', 'io-europa');
+  frame(clock, [0, 0, 180]);
+  expect(ask()).toMatch(/Io accelerates toward Europa at about 0.052 .*Europa accelerates toward Io at about 0.096 /);
+  frame(clock, [0, 180, 0]);
+  expect(ask()).toContain('0.0027 millimeters');
+  expect(clock.answer('How much are they accelerating?')).toBeUndefined();
+  clock.advance(0.25);
+  expect(ask()).toContain('still being placed');
+});

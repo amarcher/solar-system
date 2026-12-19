@@ -48,6 +48,7 @@ interface PlanetOrbitProps {
   showMoons?: boolean;
   tideSource?: import('../../features/pilot/tideSource').TideSource;
   tidalArrows?: boolean;
+  acceleration?: boolean;
   pullPair?: import('../../features/pilot/pullGuide').PullPair;
   showResonance?:boolean;
   roomSite?: string;
@@ -71,7 +72,7 @@ interface PlanetOrbitProps {
   hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidalArrows, pullPair, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const globe = useRef<Group>(null);
   const cameraSpace = useRef(new Vector3());
   const inFlight = useRef(false);
@@ -185,7 +186,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidal
         {/* Moons orbiting this planet */}
         {/* The conjunction beam can cover both gold arrows at the held stop. */}
         {guides && !showingTides && !visit?.pilot?.cinema && <Conjunctions guides={guides} clock={!countFocus && !roomSite ? clock : undefined}/>}
-        {guides && attraction && !visit?.pilot?.cinema && <PullGuide pair={attraction} guides={guides} />}
+        {guides && attraction && !visit?.pilot?.cinema && <PullGuide acceleration={acceleration ?? visit?.pilot?.acceleration} pair={attraction} guides={guides} />}
         {showMoons && moons.filter(m=>!resonance || resonant(m.id)).map((moon) => (
           <MoonOrbit
             key={moon.id}

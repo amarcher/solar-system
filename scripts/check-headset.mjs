@@ -4034,6 +4034,12 @@ try {
       await p.waitForTimeout(450);
       assert.ok(await p.evaluate(()=>panels()['Hide gravity arrows'] && panels().Leave && !panels()['Compare tides']));
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/controls41'+room+'.jpg'});
+      await select('Compare accelerations');
+      await p.waitForFunction(() => panels()['Show equal forces'] &&
+        scene.getObjectByName('Gravity toward io')?.material.uniforms.response.value === 1);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/acceleration-'+room+'.jpg'});
+      await select('Show equal forces');
+      await p.waitForFunction(() => scene.getObjectByName('Gravity toward io')?.material.uniforms.response.value === 0);
       await select('Show strongest pull');
       await context('Held at strongest modeled pull between Io and Europa');
       await say('How hard are they pulling on each other?');

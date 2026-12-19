@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Vector3, type Mesh, type ShaderMaterial } from 'three';
 import { getMoonPosition, getPlanetPosition } from '../../utils/planetPositions';
+import { accelerationShare } from './moonGravity';
 import { relativePull } from './moonReading';
 import { pullPairs, type PullPair } from './pullGuide';
 import type { Guides } from './resonanceGuides';
@@ -38,6 +39,7 @@ varying vec2 p;
 varying float facing;
 varying float space;
 uniform float force;
+uniform float response;
 void main(){
   // Compress the dynamic range so weak attraction remains legible.
   float light = sqrt(force);
@@ -49,6 +51,23 @@ void main(){
   float aa = max(.015,fwidth(r)*.55);
   float line = .045+.046*light;
   float curve = smoothstep(.35,1.,p.x/max(r,.001));
+  if (response > 0.) {
+    // Fraction of a 270 degree arc, so the smaller moon can carry the
+    // larger reading. A faint full scale stays visible on each disk.
+    float angle = atan(abs(p.y),max(abs(p.x),.00001) * (p.x < 0. ? -1. : 1.));
+    float edge = 2.35619449*response - angle;
+    float fill = smoothstep(-aa,aa,edge);
+    float stroke = 1.-smoothstep(.075-aa,.075+aa,rim);
+    float tip = length(vec2(rim,edge*1.16));
+    float cap = 1.-smoothstep(.11-aa,.11+aa,tip);
+    float track = .23*(1.-smoothstep(.035-aa,.035+aa,rim))*step(angle,2.35619449);
+    float glow = exp(-7.*rim)*fill;
+    float alpha = max(track,max(cap,stroke*fill)+.46*glow);
+    vec3 tint = mix(vec3(1.,.045,.20),vec3(1.,.74,.64),max(cap,stroke*.52));
+    gl_FragColor=vec4(tint,min(1.,alpha)*(.68+.32*light)*facing*smoothstep(.88,1.18,space));
+    #include <colorspace_fragment>
+    return;
+  }
   float core = max(curve*(1.-smoothstep(line-aa,line+aa,rim)),
                    room*(1.-smoothstep(line-aa,line+aa,arrow)));
   float halo = max(curve*exp(-8.*rim),room*exp(-8.*arrow));
@@ -58,7 +77,8 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-function Marker({ pair, end, guides }: { pair: PullPair; end: 0 | 1; guides: Guides }) {
+type Props = { pair: PullPair; guides: Guides; acceleration?: boolean };
+function Marker({ pair, end, guides, acceleration }: Props & { end: 0 | 1 }) {
   const id = pullPairs[pair][end];
   const other = pullPairs[pair][1 - end];
   const mesh = useRef<Mesh>(null);
@@ -70,6 +90,7 @@ function Marker({ pair, end, guides }: { pair: PullPair; end: 0 | 1; guides: Gui
         radius: { value: 0 },
         otherRadius: { value: 0 },
         force: { value: 0 },
+        response: { value: 0 },
       },
       offset: new Vector3(),
     }),
@@ -89,6 +110,7 @@ function Marker({ pair, end, guides }: { pair: PullPair; end: 0 | 1; guides: Gui
     values.radius.value = disk.w;
     values.otherRadius.value = guides.disks[lineupMoons.indexOf(other)].w;
     values.companion.value.copy(there);
+    values.response.value = acceleration ? accelerationShare(id, other) : 0;
     values.force.value = relativePull(id, other, m.position.angleTo(offset.subVectors(there, center)));
   });
   return (
@@ -106,11 +128,11 @@ function Marker({ pair, end, guides }: { pair: PullPair; end: 0 | 1; guides: Gui
     </mesh>
   );
 }
-export function PullGuide({ pair, guides }: { pair: PullPair; guides: Guides }) {
+export function PullGuide(props: Props) {
   return (
     <>
-      <Marker pair={pair} end={0} guides={guides} />
-      <Marker pair={pair} end={1} guides={guides} />
+      <Marker {...props} end={0} />
+      <Marker {...props} end={1} />
     </>
   );
 }
