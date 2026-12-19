@@ -174,9 +174,17 @@ The breakup tests one possible origin. The [ring rain](https://science.nasa.gov/
 
 Run `node scripts/check-rings-journey.mjs <origin>` on desktop and touch emulation. For scripted headset checks use `RINGS=1 XR_JOURNEY=1 XR_GUIDE=<local-origin> node scripts/check-headset.mjs <local-origin>`, optionally with `ROOM_GUIDE=1 XR_SPACE=1` for the room handoff. Both simulated XR routes ran through all five demonstrations in one session. Still to assess in a worn headset are path legibility, hand comfort and conversational pacing.
 
+## Share a journey chapter
+
+Open the dots above a journey and choose the chain icon. Send the copied link to start at that stop with the guide and experiments available. All 21 stops across the four journeys have their own address. This shares the lesson without copying a camera pose or the state of a demonstration. Existing saved views remain separate.
+
+Try [Europa pulling on Io](https://spaceexplorer.tech/planets/jupiter?scene=io-flex&journey=dance-of-moons). Ask Stella “Show me this step” or use the amber icon. In the installed Quest app, shared tabletop chapters open in the room. Windows preview the rings, Kraken Mare and Europa. A [shared ocean dive](https://spaceexplorer.tech/planets/jupiter/moons/europa?ocean=1&stop=europa-ocean&journey=ocean-worlds) focuses the moon until the visitor selects the star to enter. Ending the journey leaves the visitor free to explore.
+
+On the scripted dev server at port 4324, run `node scripts/check-chapter-links.mjs` with and without `TOUCH=1`. For a simulated controller and Stella session, run `XR_GUIDE=http://localhost:4324 XR_JOURNEY=1 ROOM_GUIDE=1 XR_SPACE=1 OUTER_LINK='/planets/jupiter?scene=io-flex&journey=dance-of-moons' CHAPTER_CHECK='The Dance of the Moons 3 of 6' CHAPTER_DEMO='europa tidal field' CHAPTER_BACK='The Dance of the Moons 2 of 6' node scripts/check-headset.mjs`. Add `CHAPTER_ENTER` with the matching entry label for immersive chapters.
+
 ## The Dance of the Moons
 
-[Begin at Jupiter](https://spaceexplorer.tech/?scene=resonance&journey=dance-of-moons), choose the second journey in Explore scenes or ask Stella to “Start the Dance of the Moons”. Each stop waits for the visitor. Copy the address at any of these six stops to share that chapter. Jupiter keeps its simulation between views.
+[Begin at Jupiter](https://spaceexplorer.tech/?scene=resonance&journey=dance-of-moons), select The Dance of the Moons in Explore scenes or ask Stella to “Start the Dance of the Moons”. Each stop waits for the visitor. Copy the address at any of these six stops to share that chapter. Jupiter keeps its simulation between views.
 
 - Count one Ganymede orbit, light the stretching tracks, isolate Europa’s tide on Io, find Loki in Juno’s heat map, reverse the tide experiment and explore Europa’s illustrated ice.
 - Use the amber action beside the dots, open Journey notes in XR or say “Show me this step”. Reopen notes after a demonstration for a follow-up observation. Outer Worlds also offers methane rain and a detour to Pan’s wakes. Resume returns to the ring ice.

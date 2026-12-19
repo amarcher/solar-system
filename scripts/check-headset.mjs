@@ -748,6 +748,36 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.CHAPTER_CHECK) {
+        try {
+          const title=process.env.CHAPTER_CHECK;
+          const enter=process.env.CHAPTER_ENTER;
+          if(enter) {
+            assert.ok(await p.evaluate(()=>!panels()['Back to my room'] && !scene.getObjectByName('Ocean exhibit')));
+            if(enter.endsWith('ocean')) await context('Only the visitor can enter the ocean');
+            else await context(' preview]');
+            await press(enter);
+          }
+          await context('['+title+']');
+          await press('Journey notes');
+          if(process.env.CHAPTER_DEMO) {
+            await say('Show me this step');
+            await p.waitForFunction(name=>!!scene.getObjectByName(name),process.env.CHAPTER_DEMO);
+          }
+          if(process.env.CHAPTER_BACK) {
+            await say('Previous stop');
+            await context('['+process.env.CHAPTER_BACK+']');
+          }
+          assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Shared chapter',title);
+        } catch(e) {
+          console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)?.slice(-580)]));
+          throw e;
+        }
+        await browser.close();
+        process.exit(0);
+      }
       if(process.env.IO_SECTION){
         try{
           const section=()=>p.waitForFunction(()=>scene.getObjectByName('Io mantle')?.children.length===2);

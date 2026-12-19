@@ -1,3 +1,5 @@
+import { CopyView } from '../features/pilot/CopyView';
+import { chapterPath } from './chapterLink';
 import { useReading } from './useReading';
 import { useEffect, useState, useRef } from 'react';
 import type { Journey } from './useJourney';
@@ -82,6 +84,8 @@ export function JourneyBar({ journey, talking }: { journey: Journey; talking: bo
           {narrative}
           <div>
             {button('Pause journey', 'M8 5v14M16 5v14', () => act('pause'))}
+            <CopyView key={journey.id + index} label="Copy chapter link"
+              link={() => location.origin + chapterPath(journey)} />
             {!talking &&
               listen &&
               button('Read aloud', 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14', listen)}

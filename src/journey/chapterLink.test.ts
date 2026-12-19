@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { chapterPath, readChapter } from './chapterLink';
+import { routes, type RouteId } from './routes';
+
+describe('chapter sharing', () => {
+  for (const id of Object.keys(routes) as RouteId[]) {
+    it('restores each stop in ' + id, () => {
+      routes[id].chapters.forEach((_,index) => {
+        const path = chapterPath({id,index});
+        expect(readChapter(path)).toEqual({id,index});
+        expect(readChapter(path+'&utm_source=class')).toEqual({id,index});
+        for (const extra of ['&viewpoint=1','&journey='+id,'&scene=europa','&stop=other'])
+          expect(readChapter(path+extra)).toBeUndefined();
+      });
+    });
+  }
+  it('keeps the existing gallery entrances and rejects conflicting destinations', () => {
+    expect(readChapter('/planets/saturn?journey=life-of-rings')).toEqual({id:'life-of-rings',index:0});
+    expect(readChapter('/?scene=resonance&journey=dance-of-moons')).toEqual({id:'dance-of-moons',index:0});
+    expect(readChapter('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds&stop=plumes')).toEqual({id:'ocean-worlds',index:0});
+    expect(readChapter('/planets/saturn?scene=io-flex&journey=dance-of-moons')).toBeUndefined();
+    expect(readChapter('/planets/saturn/moons/enceladus?ocean=1&stop=europa-ocean&journey=ocean-worlds')).toBeUndefined();
+  });
+});
