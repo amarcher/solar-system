@@ -44,6 +44,12 @@ Direct entry from the orbital model uses a cut. The Outer Worlds route from Krak
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
+## A Pale Blue Dot
+
+[Start with Voyager 1’s photograph](https://spaceexplorer.tech/planets/earth?pale=1). The journey retraces the Jupiter and Saturn encounters, then follows the sightline back to Earth. At the Earth–Moon stop, the three circles reveal the actual spacing in Earth diameters. The link icon saves the comparison. On Quest, open the journey at Earth or ask Stella for A Pale Blue Dot.
+
+The 61-second overview has nine visitor-paced stops, optional local readings and context for live questions. [Source, scale and verification notes](../src/features/dot/README.md) distinguish the historical image from the reconstruction. Measure unaided discovery and headset comfort before treating this as a finished guided tour.
+
 ## Share a moment
 
 In Voyager 2 at Neptune or A year on Uranus, reveal the controls and use the chain icon to copy a link. The original keeps playing. The recipient starts paused on the same target at the same instant, with the model angles and zoom restored. The lens adapts to the recipient’s screen, and Quest places the scene in their own room. Follow mode settles at its destination if copied during a transition.

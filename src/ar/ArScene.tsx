@@ -1,4 +1,6 @@
 import {restoreStudy} from '../features/interior/studyLink';
+import {BlueDot,dotRequest,title as dotTitle} from '../features/dot/model';
+import {DotModel} from '../features/dot/BlueDot';
 import {Passage as Encounter,passageRequest,title as encounterTitle} from '../features/neptune/passage';
 import {EncounterModel} from '../features/neptune/Encounter';
 import {Seasons,seasonRequest,title as yearTitle} from '../features/seasons/model';
@@ -766,7 +768,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     {world:'rings';room:RingRoom}
   );
   type ModelExhibit = {session:typeof session} & (
-    Preview | RingRoom | {section:JupiterSection|Plumes|Dive|Dawn|Descent|Observatory|Seasons|Encounter;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+    Preview | RingRoom | {section:JupiterSection|Plumes|Dive|Dawn|Descent|Observatory|Seasons|Encounter|BlueDot;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
   const [exhibit,setExhibit]=useState<Exhibit>();
@@ -789,6 +791,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       ? { ...prev, photo: { ...prev.photo, status, relief:prev.photo.relief && {...prev.photo.relief,grid}, playback:playback ?? prev.photo.playback } } : prev);
   }, []);
   const globe=active && 'section' in active?active:undefined;
+  const portrait=globe?.section instanceof BlueDot?globe.section:undefined;
   const encounter=globe?.section instanceof Encounter?globe.section:undefined;
   const year=globe?.section instanceof Seasons?globe.section:undefined;
   const lookout=globe?.section instanceof Observatory?globe.section:undefined;
@@ -1172,6 +1175,18 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(!flyTo(body))return 'Wait for placement.';
     saveSky({session,model:lookout,id});
     return 'Flying to '+body.name+'. Say “return to my sky” to follow the clock or “restore my launch moment” to rewind.';
+  };
+  const openBlueDot=(query?:string)=>{
+    if(!session||!flyTo(BODY_BY_ID.get('earth')!,true))return;
+    holdTravel();takeTap();setHoveredId(null);
+    const direction=heading();
+    const yaw=Math.atan2(-direction.x,-direction.z);
+    const anchor=anchorInFront(trackedHead(),direction,{distance:1.55,drop:.04});
+    const model=new BlueDot(reducedMotion);
+    if(query)restoreStudy(model,query);
+    setExhibit({session,section:model,anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
+    controls.show();
+    return 'Opening A Pale Blue Dot. Wait for the model.';
   };
   const openEncounter=(query?:string)=>{
     if(!session||!flyTo(BODY_BY_ID.get('neptune')!,true))return;
@@ -1951,6 +1966,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
   },[ringId]);
   const tap = ({id,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+    if(portrait){
+      if(id==='dot-photo')portrait.step(1);
+      return;
+    }
     if(encounter){
       if(id==='encounter-neptune')encounter.look('neptune');
       if(id==='encounter-triton')encounter.look('triton');
@@ -2191,7 +2210,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         Object.assign(state,{x,y,span,yaw:model.target,pitch:model.pitch,zoom:model.zoom});
         flight.regrip=false;
       }
-      if((model instanceof Plumes||model instanceof Encounter||model instanceof Seasons) && second && state.span>.025)model.magnify(state.zoom*span/state.span);
+      if((model instanceof Plumes||model instanceof BlueDot||model instanceof Encounter||model instanceof Seasons) && second && state.span>.025)model.magnify(state.zoom*span/state.span);
       else model.drag(state.yaw+(second ? span-state.span : x-state.x)*3.4,state.pitch+(state.y-y)*3.1);
       return;
     }
@@ -2662,6 +2681,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const listen=useReading(readingJourney && stella!=='on' && stella!=='connecting' ? journey.narrative : undefined);
   const selected=section?.layer;
   const showSectionNotes=section?.notes;
+  const dotNote=portrait&&(portrait.failed?portrait.reading:portrait.notes?portrait.line+' · NASA/JPL-Caltech. Illustrated journey.':undefined);
+  const dotListen=useReading(portrait?.paused&&stella!=='on'&&stella!=='connecting'?portrait.narration:undefined);
   const passNote=encounter&&(encounter.failed?encounter.reading:encounter.notes?'25 Aug 1989 · '+encounter.reading+'. JPL Horizons reconstruction. Moons enlarged on path. Adaptive lens, illustrative colors. Gray marks gaps in Voyager imagery.':undefined);
   const yearNote=year&&(year.failed?year.reading:year.notes?(year.paused?year.reading:year.name+' · Northern '+year.season)+'. Amber marks north. Four dots mark equinoxes and solstices. Sizes and spin rates are illustrative.':undefined);
   const skyNote=lookout&&(lookout.failed?'Sky data unavailable. Return to Earth and try again.':lookout.notes?lookout.reading+'. Simulated compass, enlarged lights and illustrative landscape.':undefined);
@@ -2670,9 +2691,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const dawnNotes=dawn?.notes?sunriseExplanation+' MESSENGER regional relief when available. Artist’s foreground. 20 days in 32 seconds.':undefined;
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
-  const card=useMemo(()=>passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
+  const card=useMemo(()=>dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':'')):undefined,
-    [passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace]);
+    [dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace]);
   const buttons: BarAction[] = [];
   const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
     buttons.push({ icon, label, press, selected, fixed });
@@ -2716,6 +2737,21 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
     }
     if(!study)motion(view.paused,()=>view.command(view.paused?'play':'pause',back));
+  } else if(portrait){
+    add('back','Back to Earth',back);
+    if(portrait.data){
+      add('previousPhoto','Previous stop',()=>portrait.step(-1));
+      motion(portrait.paused,()=>portrait.command(portrait.paused?'resume':'pause',back));
+      add('nextPhoto','Next stop',()=>portrait.step(1));
+      if(portrait.chapter===7)add('lineup',portrait.ruler?'Restore size':'Show true scale',()=>portrait.compare(),portrait.ruler)
+      else add('photo','Original photograph',()=>portrait.command('back to the photo',back));
+      add('info',portrait.notes?'Hide Voyager notes':'About A Pale Blue Dot',()=>{
+        portrait.notes=!portrait.notes;
+        if(portrait.notes)portrait.command('pause',back);
+        else portrait.changed();
+      });
+      if(dotListen)add('narrate','Read aloud',()=>{portrait.notes=false;portrait.changed();dotListen()});
+    }
   } else if(encounter){
     add('back','Back to Neptune',back);
     if(encounter.data){
@@ -2976,6 +3012,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(chartOpen&&focusId==='earth')add('window',earthPin?.session===session?'Sky from this spot':'Tonight’s sky · Greenwich',()=>openSky());
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
     if(session && !active && (focusId==='enceladus'||focusId==='saturn'))add('plume',plumeTitle,()=>openPlumes());
+    if(chartOpen && focusId==='earth')add('photo',dotTitle,()=>openBlueDot());
     if(chartOpen && focusId==='neptune')add('fly',encounterTitle,()=>openEncounter());
     if(chartOpen && focusId==='uranus')add('light',yearTitle,()=>openYear());
     if(chartOpen && focusId==='venus')add('land',venusTitle,()=>openDescent());
@@ -3146,6 +3183,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         // ArApp retries the link while the headset establishes its origin.
         if(!flightRef.current.placed || !session)return false;
         if(id==='earth')return !!openSky(undefined,true);
+        if(id==='pale')return !!openBlueDot(query);
         if(id==='neptune')return !!openEncounter(query);
         if(id==='uranus')return !!openYear(query);
         if(id==='venus')return !!openDescent();
@@ -3270,6 +3308,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(!active&&!surface&&!visiting&&!browsing&&nightRequest(question))return openSky(undefined,/greenwich/i.test(question));
         const skyFlight=lookout&&fromSky(question);
         if(skyFlight)return launchSky(skyFlight);
+        if(!active&&!browsing&&!surface&&!visiting&&!portrait&&dotRequest(question))return openBlueDot();
         if(!active&&!browsing&&!surface&&!visiting&&!encounter&&passageRequest(question,focusId==='neptune'))return openEncounter();
         if(!active&&!browsing&&!surface&&!visiting&&seasonRequest(question,focusId==='uranus'))return openYear();
         if(!active&&!browsing&&requestDescent(question,focusId==='venus'))return openDescent();
@@ -3584,6 +3623,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         </group>}
         {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
           <RingIce view={ice.ice} tap={()=>{pressedButton(true);if(ice.ice.rain)ice.ice.setPaths(!ice.ice.rain.visible);else if(ice.ice.study)ice.ice.study.compare();else ice.ice.togglePull()}}/>
+        </group>}
+        {globe && portrait && <group name="Blue dot exhibit" position={globe.anchor} rotation-y={globe.yaw} scale={.66}>
+          <DotModel model={portrait} xr tap={()=>holdTap({id:'dot-photo'})}/>
         </group>}
         {globe && encounter && <group name="Encounter exhibit" position={globe.anchor} rotation-y={globe.yaw} scale={.66}>
           <EncounterModel model={encounter} press={view=>holdTap({id:'encounter-'+view})}/>

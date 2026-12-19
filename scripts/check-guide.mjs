@@ -52,6 +52,38 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.PALE_DOT) {
+    await p.goto('/', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=async message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=async text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Show me A Pale Blue Dot');
+      await wait('[A Pale Blue Dot] A photograph');
+      await say('Find Earth');
+      await wait('The speck. Paused.');
+      await say('Show the flight path');
+      await wait('Looking back. Paused.');
+      await say('Next stop');
+      await wait('Following the light. Paused.');
+      await say('Show the Earth and Moon');
+      await wait('Two worlds. Paused.');
+      await say('Show true scale');
+      await wait('Earth to Moon at true scale. Paused.');
+      await say('Resume');
+      await wait('Two worlds. Playing.');
+      await say('Back to the photo');
+      await wait('A photograph from space. Paused.');
+      await say('Go back');
+      await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
+      assert.equal(new URL(p.url()).pathname,'/planets/earth');
+      assert.deepEqual(errors,[]);
+      console.log('Stella Pale Blue Dot and back');
+    }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,180))));throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.NEPTUNE_PASS) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

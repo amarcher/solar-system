@@ -8,6 +8,15 @@ import {
   credit as passCredit,
   title as passTitle,
 } from '../neptune/passage';
+import { useReading } from '../../journey/useReading';
+import {
+  BlueDot,
+  credit as photoCredit,
+  title as dotTitle,
+  photoURL,
+  missionURL,
+  length as homeLength,
+} from '../dot/model';
 import { CopyView } from '../pilot/CopyView';
 import { studyLink } from './studyLink';
 import { earthNightMap } from '../../data/textureManifest';
@@ -61,59 +70,44 @@ function StudyReading({ model }: { model: Seasons | Passage }) {
   return <strong ref={output}>{model.reading}</strong>;
 }
 
-function StudyClock({ model }: { model: Dawn | Descent | Seasons | Passage }) {
+function StudyClock({ model }: { model: Dawn | Descent | Seasons | Passage | BlueDot }) {
   const ref = useRef<HTMLInputElement>(null);
+  const read = () =>
+    model instanceof BlueDot || model instanceof Passage
+      ? model.elapsed
+      : model instanceof Seasons
+        ? model.fraction
+        : model instanceof Dawn
+          ? model.day
+          : model.seconds;
+  const [min, max, label] =
+    model instanceof BlueDot
+      ? ([0, homeLength, 'Journey through A Pale Blue Dot'] as const)
+      : model instanceof Passage
+        ? ([0, duration, 'Encounter playback in seconds'] as const)
+        : model instanceof Seasons
+          ? ([0, 1, 'Fraction of the orbit'] as const)
+          : model instanceof Dawn
+            ? ([start, end, 'Earth days from perihelion'] as const)
+            : ([0, lengthSeconds, 'Descent time in seconds'] as const);
   useEffect(() => {
     let id = 0;
     const tick = () => {
-      if (ref.current)
-        ref.current.value = String(
-          model instanceof Passage
-            ? model.elapsed
-            : model instanceof Seasons
-              ? model.fraction
-              : model instanceof Dawn
-                ? model.day
-                : model.seconds,
-        );
+      if (ref.current) ref.current.value = String(read());
       id = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(id);
-  }, [model]);
+  });
   return (
     <input
       ref={ref}
-      aria-label={
-        model instanceof Passage
-          ? 'Encounter playback in seconds'
-          : model instanceof Seasons
-            ? 'Fraction of the orbit'
-            : model instanceof Dawn
-              ? 'Earth days from perihelion'
-              : 'Descent time in seconds'
-      }
       type="range"
-      min={model instanceof Dawn ? start : 0}
-      max={
-        model instanceof Passage
-          ? duration
-          : model instanceof Seasons
-            ? 1
-            : model instanceof Dawn
-              ? end
-              : lengthSeconds
-      }
+      aria-label={label}
+      min={min}
+      max={max}
       step={model instanceof Seasons ? 0.0001 : 0.01}
-      defaultValue={
-        model instanceof Passage
-          ? model.elapsed
-          : model instanceof Seasons
-            ? model.fraction
-            : model instanceof Dawn
-              ? model.day
-              : model.seconds
-      }
+      defaultValue={read()}
       onInput={(e) => model.seek(e.currentTarget.valueAsNumber)}
     />
   );
@@ -127,7 +121,7 @@ export function StudyDialog({
   guide,
   dive,
 }: {
-  model: JupiterSection | Plumes | Dive | Dawn | Descent | Seasons | Passage;
+  model: JupiterSection | Plumes | Dive | Dawn | Descent | Seasons | Passage | BlueDot;
   guide?: React.ReactNode;
   dive?: () => void;
   back: () => void;
@@ -196,13 +190,19 @@ export function StudyDialog({
     </button>
   );
   const plume = model instanceof Plumes ? model : undefined;
+  const portrait = model instanceof BlueDot ? model : undefined;
+  const listen = useReading(!talking && portrait?.paused ? portrait.narration : undefined);
   const flight = model instanceof Passage ? model : undefined;
   const year = model instanceof Seasons ? model : undefined;
   const descent = model instanceof Descent ? model : undefined;
   const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
   const toggle = () =>
-    model instanceof Dawn || model instanceof Passage || model instanceof Descent || model instanceof Seasons
+    model instanceof BlueDot ||
+    model instanceof Dawn ||
+    model instanceof Passage ||
+    model instanceof Descent ||
+    model instanceof Seasons
       ? model.command(model.paused ? 'resume' : 'pause', back)
       : model instanceof Dive
         ? model.depth(!model.deep)
@@ -215,19 +215,21 @@ export function StudyDialog({
       className="ice-view"
       ref={dialog}
       aria-label={
-        flight
-          ? passTitle
-          : year
-            ? seasonsTitle
-            : descent
-              ? venusTitle
-              : dawn
-                ? sunrise
-                : sea
-                  ? sea.title
-                  : plume
-                    ? title
-                    : insideTitle
+        portrait
+          ? dotTitle
+          : flight
+            ? passTitle
+            : year
+              ? seasonsTitle
+              : descent
+                ? venusTitle
+                : dawn
+                  ? sunrise
+                  : sea
+                    ? sea.title
+                    : plume
+                      ? title
+                      : insideTitle
       }
       tabIndex={-1}
       onCancel={(e) => {
@@ -290,6 +292,11 @@ export function StudyDialog({
             read(false);
             return;
           }
+          if (model instanceof BlueDot) {
+            if (cinema) setCinema(false);
+            else model.step(1);
+            return;
+          }
           if (model instanceof Passage) {
             if (cinema) setCinema(false);
             else {
@@ -322,42 +329,53 @@ export function StudyDialog({
         <header>
           {button(
             'back',
-            flight
-              ? 'Back to Neptune'
-              : year
-                ? 'Back to Uranus'
-                : descent
-                  ? 'Back to Venus'
-                  : dawn
-                    ? 'Back to Mercury'
-                    : sea
-                      ? 'Back to ' + sea.name
-                      : plume
-                        ? 'Back to Enceladus'
-                        : 'Back to Jupiter',
+            portrait
+              ? 'Back to Earth'
+              : flight
+                ? 'Back to Neptune'
+                : year
+                  ? 'Back to Uranus'
+                  : descent
+                    ? 'Back to Venus'
+                    : dawn
+                      ? 'Back to Mercury'
+                      : sea
+                        ? 'Back to ' + sea.name
+                        : plume
+                          ? 'Back to Enceladus'
+                          : 'Back to Jupiter',
             back,
           )}
-          {(model instanceof Passage || model instanceof Seasons) && model.data && (
-            <CopyView link={() => studyLink(model, location.origin)} />
-          )}
+          {(model instanceof BlueDot || model instanceof Passage || model instanceof Seasons) &&
+            model.data && <CopyView link={() => studyLink(model, location.origin)} />}
+          {listen &&
+            button('soundHigh', 'Read aloud', () => {
+              read(false);
+              listen();
+            })}
           {voice &&
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
           {button(
             'info',
-            flight
-              ? 'About Voyager 2'
-              : year
-                ? 'About planetary seasons'
-                : descent
-                  ? 'About Venus descent'
-                  : dawn
-                    ? 'About the double sunrise'
-                    : sea
-                      ? 'About the ocean'
-                      : plume
-                        ? 'About the plumes'
-                        : 'About the cutaway',
-            () => read(!notes),
+            portrait
+              ? 'About A Pale Blue Dot'
+              : flight
+                ? 'About Voyager 2'
+                : year
+                  ? 'About planetary seasons'
+                  : descent
+                    ? 'About Venus descent'
+                    : dawn
+                      ? 'About the double sunrise'
+                      : sea
+                        ? 'About the ocean'
+                        : plume
+                          ? 'About the plumes'
+                          : 'About the cutaway',
+            () => {
+              if (portrait && !notes) portrait.command('pause', back);
+              read(!notes);
+            },
           )}
         </header>
       )}
@@ -367,11 +385,27 @@ export function StudyDialog({
           {button('atmosphere', 'Stop at Earth pressure', () => descent.stop(50.4))}
         </div>
       )}
+      {portrait?.failed && <aside role="alert">{portrait.reading}</aside>}
       {flight?.failed && <aside role="alert">{flight.reading}</aside>}
       {year?.failed && <aside role="alert">{year.reading}</aside>}
       {notes && (
         <aside>
-          {model instanceof Passage ? (
+          {model instanceof BlueDot ? (
+            <>
+              <strong>{model.reading}</strong>
+              <p>{model.line}</p>
+              <p>{photoCredit}</p>
+              <a href={photoURL} target="_blank" rel="noreferrer">
+                NASA · Photograph ↗
+              </a>{' '}
+              <a href={missionURL} target="_blank" rel="noreferrer">
+                Voyager 1 ↗
+              </a>{' '}
+              <a href="https://ssd.jpl.nasa.gov/horizons/app.html" target="_blank" rel="noreferrer">
+                JPL Horizons ↗
+              </a>
+            </>
+          ) : model instanceof Passage ? (
             <>
               <strong>25 August 1989</strong>
               <p>
@@ -534,8 +568,17 @@ export function StudyDialog({
         </aside>
       )}
       {!cinema && (
-        <footer className={flight || year || dawn || descent ? 'ice-study' : undefined}>
-          {model instanceof Passage ? (
+        <footer className={portrait || flight || year || dawn || descent ? 'ice-study' : undefined}>
+          {model instanceof BlueDot ? (
+            <>
+              {button('back', 'Previous stop', () => model.step(-1))}
+              <StudyClock model={model} />
+              {button('nextStop', 'Next stop', () => model.step(1))}
+              {model.chapter === 7
+                ? button('lineup', model.ruler ? 'Restore size' : 'Show true scale', () => model.compare())
+                : button('photo', 'Original photograph', () => model.command('back to the photo', back))}
+            </>
+          ) : model instanceof Passage ? (
             <>
               {button(
                 model.view === 'system' ? 'fly' : 'ellipseOrbit',

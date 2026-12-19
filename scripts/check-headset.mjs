@@ -591,6 +591,53 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.PALE_DOT){
+        try{
+          await say('Show me A Pale Blue Dot');
+          await context('[A Pale Blue Dot]');
+          const shot=async id=>{
+            await p.waitForTimeout(550);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/portrait-'+room+'-'+id+'.jpg',quality:96});
+          };
+          await shot('start');
+          if(room){
+            await press('Go to space');
+            await context('Go to space active');
+          }
+          if(room)await press('Next stop');
+          else{
+            await p.evaluate(()=>aimAt('Voyager photograph'));
+            for(const value of [1,0]){
+              await p.waitForTimeout(300);
+              await p.evaluate(v=>trigger(v),value);
+            }
+          }
+          await context('The speck. Paused.');
+          await shot('dot');
+          await say('Show the flight path');
+          await context('Looking back. Paused.');
+          await shot('path');
+          await say('Show the Earth and Moon');
+          await context('Two worlds. Paused.');
+          await shot('pair');
+          await press('Show true scale');
+          await context('Earth to Moon at true scale. Paused.');
+          await p.waitForFunction(()=>scene.getObjectByName('Earth diameters')?.parent.visible);
+          await shot('gap');
+          await press('Next stop');
+          await context('Home. Paused.');
+          await shot('home');
+          await press('Original photograph');
+          await context('A photograph from space. Paused.');
+          if(room)await press('Back to my room');
+          await press('Back to Earth');
+          await p.waitForFunction(()=>!scene.getObjectByName('Blue dot exhibit'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Pale Blue Dot passed',room);
+        }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.NEPTUNE_PASS){
         try{
           await say('Show me Voyager 2 at Neptune');

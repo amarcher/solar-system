@@ -317,6 +317,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     return [
     buildSceneContext(sceneRef.current),journey,
     sceneRef.current.canRestoreLaunch?'Offer “restore my launch moment” for the paused original sky and lens or “return to my sky” to keep the clock moving. These are local actions.':'',
+    latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='earth'&&modeRef.current!=='sky'?'Offer “show me A Pale Blue Dot” for Voyager 1’s photograph and the route back to Earth.':'',
     latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='neptune'&&modeRef.current!=='sky'?'Offer “show me Voyager 2 at Neptune” to explore the encounter, then “whole path” or “look at Triton”.':'',
     latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='uranus'&&modeRef.current!=='sky'?'Offer “show me a year on Uranus” for seasonal light, then “compare Earth” or “compare Saturn”.':'',
     latestNavRef.current.level==='planet'&&latestNavRef.current.planetId==='venus'&&modeRef.current!=='sky'?descentHint:'',

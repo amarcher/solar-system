@@ -1,7 +1,8 @@
+import { BlueDot, length as homeLength } from '../dot/model';
 import { Passage, duration } from '../neptune/passage';
 import { Seasons, worlds } from '../seasons/model';
 
-type Study = Passage | Seasons;
+type Study = Passage | Seasons | BlueDot;
 const views = ['auto', 'neptune', 'triton', 'system'] as const;
 const framing = ['follow', 'wide'] as const;
 
@@ -10,11 +11,19 @@ const framing = ['follow', 'wide'] as const;
 export function studyLink(model: Study, origin: string) {
   if (!model.data) return;
   const year = model instanceof Seasons;
-  const path = year ? '/planets/uranus?seasons=1' : '/planets/neptune?encounter=1';
+  const path =
+    model instanceof BlueDot
+      ? '/planets/earth?pale=1'
+      : year
+        ? '/planets/uranus?seasons=1'
+        : '/planets/neptune?encounter=1';
   const url = new URL(path, origin);
-  const pose = year
-    ? [model.world, model.close ? 'follow' : 'wide', model.fraction]
-    : ['voyager', model.auto ? 'auto' : model.view, model.elapsed];
+  const pose =
+    model instanceof BlueDot
+      ? ['portrait', model.ruler ? 'gap' : 'home', model.elapsed]
+      : year
+        ? [model.world, model.close ? 'follow' : 'wide', model.fraction]
+        : ['voyager', model.auto ? 'auto' : model.view, model.elapsed];
   const yaw = Math.atan2(Math.sin(model.target), Math.cos(model.target));
   url.searchParams.set(
     'moment',
@@ -40,7 +49,16 @@ export function restoreStudy(model: Study, query: string) {
   if (!numbers.every((n) => /^-?\d{1,2}(?:\.\d{1,10})?$/.test(n))) return false;
   const [time, yaw, pitch, zoom] = numbers.map(Number);
   if (time < 0 || Math.abs(yaw) > 3.141593 || Math.abs(pitch) > 1.52) return false;
-  if (model instanceof Seasons) {
+  if (model instanceof BlueDot) {
+    if (
+      body !== 'portrait' ||
+      (view !== 'home' && !(view === 'gap' && time === 48)) ||
+      time > homeLength ||
+      zoom < 0.6 ||
+      zoom > 2.4
+    )
+      return false;
+  } else if (model instanceof Seasons) {
     if (!valid(worlds, body) || !valid(framing, view) || time > 1 || zoom < 0.55 || zoom > 2.1) return false;
     model.world = body;
     model.close = view === 'follow';
@@ -53,5 +71,6 @@ export function restoreStudy(model: Study, query: string) {
   model.drag(yaw, pitch);
   model.magnify(zoom);
   model.seek(time);
+  if (model instanceof BlueDot && view === 'gap') model.ruler = true;
   return true;
 }
