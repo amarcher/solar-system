@@ -4,6 +4,12 @@
 
 The first showcase should let someone stand beside Dragonfly, skim Kraken Mare, travel among Saturn’s ice particles and discover why Jupiter’s moons flex, all in one visit. Begin with an invitation. Wait for a deliberate action before hiding the room or starting motion. Every stop needs a way back.
 
+## Quest arrival performance
+
+On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.
+
+The scripted stereo Dragonfly check below verifies all six programs are reused. For release checks, compare first landing and a return from the model in the installed app. Check missed frames during preparation too, especially while casting.
+
 ## Baseline and evidence
 
 The initial audit used main at `1dca800`. The web and installed Quest entries share scene code. Keep the existing renderer while gathering device measurements. The Quest shell starts in room AR. Go to space changes the available views within that same session.

@@ -4552,8 +4552,25 @@ try {
       process.exit(0);
     }
     if(process.env.DRAGONFLY){
+      // Give the session's one-link-per-frame queue time to finish. Each
+      // rendered program must share a reference with its preparation material.
+      await p.evaluate(async () => {
+        for (let i=0; i<14; i++) await new Promise(resolve => scene.__r3f.root.getState().gl.xr.getSession().requestAnimationFrame(resolve));
+      });
       await say('Land on Titan');
       await context('inspect Dragonfly');
+      await p.waitForFunction(() => scene.getObjectByName('Dragonfly LV')?.visible);
+      const prepared = await p.evaluate(() => {
+        const gl = scene.__r3f.root.getState().gl;
+        const shared = [];
+        scene.getObjectByName('Titan surface').traverseVisible(mesh => {
+          if (!mesh.material?.isShaderMaterial) return;
+          const program = gl.properties.get(mesh.material).currentProgram;
+          shared.push(program?.usedTimes >= 2);
+        });
+        return shared;
+      });
+      assert.deepEqual(prepared, Array(6).fill(true), 'Sky, sand, three rock fields and Dragonfly reuse XR programs');
       const position = () => p.evaluate(() => {
         const [left,right] = eye.cameras.map(c=>scene.position.clone().setFromMatrixPosition(c.matrixWorld));
         const ipd = left.distanceTo(right);

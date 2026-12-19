@@ -270,7 +270,12 @@ export default function ArApp() {
       <Canvas
         camera={{ position: [0, 1.5, 0], rotation: [-0.35, 0, 0], fov: 55 }}
         gl={{ antialias: true, alpha: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.75 }}
-        onCreated={({ gl }) => gl.domElement.setAttribute('aria-hidden', 'true')}
+        onCreated={({ gl }) => {
+          gl.domElement.setAttribute('aria-hidden', 'true');
+          // On Quest each synchronous shader info log can cost an entire XR
+          // frame, even for a successful link. Keep diagnostics in development.
+          if (import.meta.env.PROD) gl.debug.checkShaderErrors = false;
+        }}
       >
         <XR store={store}>
           {openedAsApp && <LaunchSession />}

@@ -33,7 +33,7 @@ import {
   PerspectiveCamera,
   DoubleSide,
   MathUtils,
-  InstancedBufferAttribute,
+  BufferAttribute, InstancedBufferAttribute,
   IcosahedronGeometry, PlaneGeometry,
   InstancedBufferGeometry,
 } from 'three';
@@ -1519,7 +1519,7 @@ function TitanMeshes({
   // After opaque terrain, skip sky shading under the landscape. Portals
   // still need to reset depth inside the window before drawing the shore.
   const skyLast = native && !overlay;
-  const duneDefines = dunes ? { XR_DUNES: 1 } : {};
+  const duneDefines = dunes ? xrDunes : {};
   return (
     <>
       <mesh raycast={ignoreRaycast} renderOrder={overlay?-15:skyLast?2:-2} frustumCulled={false}>
@@ -1931,6 +1931,16 @@ function dropGeometry(stereo: boolean){
 }
 
 const farSky = { FAR_SKY: 1 };
+const xrDunes = { XR_DUNES: 1 };
+const duneStone = { vertexShader: stones, fragmentShader: stoneColor };
+const dunePrograms = [
+  { vertexShader: terrain, fragmentShader: headsetSand, defines: xrDunes, side: DoubleSide },
+  { ...duneStone, defines: { ...xrDunes, DISTANT: 1 } },
+  { ...duneStone, defines: { ...xrDunes, GRAVEL: 1 } },
+  { ...duneStone, defines: xrDunes },
+  { vertexShader: sky, fragmentShader: skyColor, defines: farSky, side: DoubleSide },
+  { vertexShader: vehicleVertex, fragmentShader: vehicleFragment, vertexColors: true, side: DoubleSide },
+] as const;
 const bankShader = { vertexShader: stones, fragmentShader: common + marineRock };
 const seaPrograms = {
   sky: { vertexShader: common + marineSky, fragmentShader: common + marineSkyColor, defines: farSky, side: DoubleSide },
@@ -1942,8 +1952,8 @@ const seaPrograms = {
 
 // Queue a single link per XR frame without drawing a hidden landscape or
 // waiting for shader status. Keep the program references across visits.
-function warmSeaPrograms(session: XRSession, gl: WebGLRenderer, camera: Camera) {
-  const queue = Object.values(seaPrograms);
+function warmTitanPrograms(session: XRSession, gl: WebGLRenderer, camera: Camera) {
+  const queue = [...Object.values(seaPrograms), ...dunePrograms];
   const materials: ShaderMaterial[] = [];
   const geometry = new PlaneGeometry();
   let frame = session.requestAnimationFrame(compile);
@@ -1951,6 +1961,9 @@ function warmSeaPrograms(session: XRSession, gl: WebGLRenderer, camera: Camera) 
     const program = queue.shift();
     if (!program) return;
     const material = new ShaderMaterial(program);
+    // Dragonfly's glTF colors include alpha. Three keys this shader
+    // variant on the color attribute width even during compile-only work.
+    if (material.vertexColors) geometry.setAttribute('color', new BufferAttribute(new Float32Array(16), 4));
     materials.push(material);
     gl.compile(new Mesh(geometry, material), camera);
     if (queue.length) frame = session.requestAnimationFrame(compile);
@@ -1962,11 +1975,11 @@ function warmSeaPrograms(session: XRSession, gl: WebGLRenderer, camera: Camera) 
   };
 }
 
-export function PrepareKraken({session}: {session: XRSession}) {
+export function PrepareTitan({session}: {session: XRSession}) {
   const camera = useThree(state => state.camera);
   const renderer = useThree(state => state.gl);
   useEffect(() => {
-    return warmSeaPrograms(session, renderer, camera);
+    return warmTitanPrograms(session, renderer, camera);
   }, [session, renderer, camera]);
   // Prepare the shared collision and rendering field off the XR frame loop.
   // Inline the worker so the installed offline room has the same generator.
