@@ -11,7 +11,7 @@ The initial audit used main at `1dca800`. The web and installed Quest entries sh
 | Area | Available today | What is still missing |
 | --- | --- | --- |
 | Titan | Dunes, parked Dragonfly, Cassini observations, illustrated shores, flight, local measurements | Rain, mission sequences, extended device performance and listening tests |
-| Saturn | Measured band radii, orbital framing, illumination and shadow explanations | A continuous approach to the ring plane, individual ice particles, shepherd moons and ring experiments |
+| Saturn | Measured band radii, orbital framing, illumination, shadow explanations, local Encke Gap ice and controlled descent | A continuous approach from planetary scale, shepherd moons and ring experiments |
 | Jupiter | Cloud flight on screen, moon landscapes, alignment, transit, eclipse, tidal portraits, real-size comparison, mutual gravity | An interruptible route through those demonstrations, richer weather and more tactile experiments |
 | Earth and sky | Observer, date and time, ephemerides, terrain pilots and sky navigation | Continuous ascent from a chosen location, geographic streaming and an exact return to the starting sky |
 | Navigation and Stella | Focus, deliberate landings, previous views, scene commands and dated news. A wearer confirmed aiming and conversation | Verify post-switch landings while wearing the headset. Improve pointing references, interruptibility and recovery |
@@ -35,3 +35,11 @@ Open `/?scene=kraken`, click or tap empty space, choose More, then cycle the spe
 - Run `node scripts/check-titan-sound.mjs http://127.0.0.1:4324` against a local site for live stereo output, pause, resume, mute and departure.
 - Run `XR_SOUND=1 XR_SPACE=1 ROOM_GUIDE=1 XR_GUIDE=http://127.0.0.1:4324 node scripts/check-headset.mjs` with the scripted guide for room entry, turning, voice clarification, mute, travel and return.
 - Hardware follow-up includes perceived direction, comfort, wind balance under Stella and listening fatigue. Continue ring work independently of wearer availability.
+
+## Saturn ring visit
+
+Focus Saturn in Explore and open the scene picker. In a headset, enter space and focus Saturn. Choose **Visit the ring ice** or ask Stella to “show me the ring ice”. Start ten meters above the plane. Descend, rise, pause or resume independently. Drag to look around and use wheel or pinch to change height on screens. In XR look around naturally and use the dock. Back returns to Saturn.
+
+The switch to local scale is a cut. The descent is continuous unless reduced motion is enabled. The location uses the [PDS ring table](https://pds-rings.seti.org/saturn/saturn_rings_table.html). Saturn retains its equatorial angular diameter. The planet and distant horizon are compressed for rendering. Spin, lighting, texture and the arrangement of ice are illustrative. The linearized Kepler shear uses [JPL mass data](https://ssd.jpl.nasa.gov/planets/phys_par.html) with drift accelerated 20×. No collisions, self-gravity or Pan encounters are simulated. The layer has a separate clock. See [NASA’s Cassini FAQ](https://science.nasa.gov/mission/cassini/faq/).
+
+Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.

@@ -168,7 +168,7 @@ try {
         await p.waitForFunction((label) => panels()[label]?.visible, label);
         await p.evaluate((label) => aimAt(label), label);
       }
-      if (audio || process.env.XR_SPACE) {
+      if (audio || process.env.XR_SPACE || process.env.XR_RING_ICE) {
         // The dock can still be following the head after the glance.
         // Track the icon until the renderer shows its hover enlargement.
         await p.waitForFunction(name => {
@@ -198,7 +198,7 @@ try {
     await p.waitForTimeout(1250);
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -330,6 +330,51 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if (process.env.XR_RING_ICE) {
+      await p.waitForFunction(() => window.guide);
+      await p.evaluate(() => guide.clientTools.navigate_to_planet({name:'Saturn'}));
+      await p.waitForTimeout(2400);
+      const press = async label => {
+        await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
+        await p.waitForTimeout(400);
+        await p.evaluate(() => device.quaternion.set(0,0,0,1));
+        await p.waitForFunction(name => !!panels()[name], label);
+        await select(label);
+      };
+      if (room) {
+        await say('show me the ring ice');
+        await context('Go to space');
+        assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Encke Gap')),false);
+        await press('Go to space');
+        await context('Go to space active');
+      }
+      await press('Visit the ring ice');
+      await context('Each piece of ice');
+      assert.ok(await p.evaluate(()=>eye.cameras.length===2 && !!scene.getObjectByName('Saturn from Encke')));
+      await press('Descend to ring plane');
+      await p.waitForFunction(()=>scene.getObjectByName('A ring ice').parent.position.y===0);
+      await say('pause');
+      const elapsed = () => p.evaluate(()=>scene.getObjectByName('A ring ice').material.uniforms.elapsed.value);
+      await p.waitForTimeout(400);
+      const t = await elapsed();
+      await p.waitForTimeout(500);
+      assert.equal(await elapsed(),t);
+      if(process.env.XR_CAPTURE) await p.screenshot({path:process.env.XR_CAPTURE});
+      await press('Resume');
+      await p.waitForTimeout(450);
+      assert.ok(await elapsed()>t);
+      await press('Back to Saturn');
+      await p.waitForFunction(()=>!scene.getObjectByName('Encke Gap'));
+      await say('show me the ring ice');
+      await context('Each piece of ice');
+      if (room) await p.evaluate(()=>device.position.x+=1.5);
+      else await say('back to Saturn');
+      await p.waitForFunction(()=>!scene.getObjectByName('Encke Gap'));
+      assert.deepEqual(guideErrors,[]);
+      console.log('Stereo ring ice, descent, pause, resume, return, voice re-entry and exit passed', {room});
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.XR_SPACE) {
       assert.ok(room);
       await p.waitForFunction(() => window.guide);

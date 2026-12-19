@@ -1,0 +1,265 @@
+import { useMemo, useRef, useEffect } from 'react';
+import { createPortal, useFrame } from '@react-three/fiber';
+import {
+  BackSide,
+  ShaderMaterial,
+  Group,
+  IcosahedronGeometry,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  PerspectiveCamera,
+  Scene,
+} from 'three';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { RealisticStarField } from '../../components/scene/RealisticStarField';
+import { ringFrames } from '../../data/ringBands';
+import { usePlanetTexture, useRingTexture } from '../../utils/textures';
+import { angularRadius, particles, shear, type RingVisit } from './edge';
+
+const light = 'const vec3 sun = vec3(-.929,.318,.188);';
+const vertex = `
+  attribute vec4 field;
+  varying vec3 pos, face, rounded;
+  varying float salt;
+  uniform float elapsed;
+  void main(){
+    salt=fract(field.x*37.61+field.z*11.19);
+    float a=salt*50.+elapsed*(salt-.5)*.11;
+    mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
+    vec3 p=position;
+    p*=vec3(1.,.64+.32*salt,.82+.14*cos(salt*44.));
+    p*=1.+.12*sin(p.x*4.+salt*22.)*cos(p.z*6.)+.11*cos(4.*p.y+2.*p.z+salt*6.);
+    pos=p;
+    p.xy=spin*p.xy;
+    p.xz=spin*p.xz;
+    rounded=normalize(p);
+    vec3 center=field.xyz;
+    float span=min(160.,-field.z*1.6+8.);
+    // Wrap outside the local field. 20 seconds of shear per second.
+    center.x=mod(center.x+span+${shear * 20}*center.z*elapsed,2.*span)-span;
+    face=center+p*field.w*(1.-smoothstep(.86,1.,abs(center.x)/span));
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(face,1.);
+  }`;
+const fragment = `
+  varying vec3 pos, face, rounded;
+  varying float salt;
+  ${light}
+  float hash(vec3 p){
+    p=fract(p*.1031);p+=dot(p,p.yzx+33.33);
+    return fract((p.x+p.y)*p.z);
+  }
+  float ice(vec3 v){
+    vec3 i=floor(v), f=fract(v);f=f*f*(3.-2.*f);
+    return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),
+      mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+      mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
+      mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);
+  }
+  void main(){
+    vec3 n=normalize(cross(dFdx(face),dFdy(face)));
+    vec3 grain=pos+salt*15.;
+    float frost=ice(grain*4.)*.52+ice(grain*13.)*.32+ice(grain*34.)*.16;
+    n=normalize(mix(n,rounded,.58));
+    // Roughness is tied to the ice, so a head turn cannot move the grain.
+    vec3 dx=dFdx(face),dy=dFdy(face);
+    vec3 r=cross(dy,n),u=cross(n,dx);
+    float det=dot(dx,r);
+    vec3 bump=dFdx(frost)*r+dFdy(frost)*u;
+    n=normalize(n-.055*abs(det)/(abs(det)+.00000001)*bump/max(.00000001,abs(det)));
+    float ref=dot(n,sun);
+    float exposed=smoothstep(-3.2,3.2,face.y+salt*1.7);
+    float diffuse=max(0.,ref)*(.035+.965*exposed*exposed);
+    float glaze=pow(max(0.,dot(n,normalize(sun+vec3(0,0,1)))),16.);
+    vec3 color=mix(vec3(.23,.22,.21),vec3(.85,.96,1.12),smoothstep(.14,.79,frost));
+    vec3 ambient=vec3(.052,.076,.119)*(.54+.46*n.y)+vec3(.085,.058,.036)*max(0.,-n.z);
+    vec3 tint=color*(ambient+vec3(1.72,1.53,1.29)*diffuse+.58*glaze*diffuse)*(.38+salt*.77);
+    float glint=pow(1.-max(0.,dot(n,normalize(-face))),3.)*max(0.,ref+.2);
+    tint+=vec3(.30,.46,.57)*glint*exposed;
+    float horizon=smoothstep(20.,140.,length(face));
+    gl_FragColor=vec4(mix(tint,vec3(.26,.214,.17),.51*horizon),1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+function Ice({
+  near,
+  far,
+  size,
+  count,
+  detail,
+  view,
+}: {
+  near: number;
+  far: number;
+  size: number;
+  count: number;
+  detail: number;
+  view: RingVisit;
+}) {
+  const geometry = useMemo(() => {
+    const stone = new IcosahedronGeometry(1, detail);
+    const g = new InstancedBufferGeometry();
+    g.setAttribute('position', stone.getAttribute('position'));
+    g.setAttribute('field', new InstancedBufferAttribute(particles(count, 42 + count, near, far, size), 4));
+    g.instanceCount = count;
+    return g;
+  }, [near, far, size, count, detail]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const uniforms = useMemo(() => ({ elapsed: { value: 0 } }), []);
+  const material = useRef<ShaderMaterial>(null);
+  useFrame(() => {
+    if (material.current) material.current.uniforms.elapsed.value = view.seconds;
+  });
+  return (
+    <mesh geometry={geometry} frustumCulled={false} name="A ring ice">
+      <shaderMaterial ref={material} vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms} />
+    </mesh>
+  );
+}
+
+export function RingIce({ view }: { view: RingVisit }) {
+  const texture = usePlanetTexture('saturn');
+  const rings = useRingTexture('saturn');
+  const reduced = useReducedMotion();
+  const field = useRef<Group>(null);
+  const uniforms = useMemo(
+    () => ({ bands: { value: texture }, ringMap: { value: rings }, loaded: { value: !!texture } }),
+    [texture, rings],
+  );
+  useFrame((_, dt) => {
+    view.advance(dt, reduced);
+    if (field.current) field.current.position.y = -view.height;
+  }, -1);
+  return (
+    <group pointerEvents="none" name="Encke Gap">
+      {/* Compress only the distant globe, keeping its angular diameter. */}
+      <mesh
+        onAfterRender={() => {
+          if (texture && rings) view.rendered();
+        }}
+        name="Saturn from Encke"
+        position={[0, 0, -280]}
+        scale-y={0.902}
+      >
+        <sphereGeometry args={[280 * Math.sin(angularRadius), 128, 80]} />
+        <shaderMaterial
+          uniforms={uniforms}
+          vertexShader={`
+        varying vec3 n;
+        varying vec2 st;
+        void main(){n=normal;st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+      `}
+          fragmentShader={`
+        varying vec3 n;
+        varying vec2 st;
+        uniform sampler2D bands, ringMap;
+        uniform bool loaded;
+        ${light}
+        void main(){
+          vec3 N=normalize(n);
+          float day=dot(N,sun);
+          vec3 p=N*vec3(1.,.902,1.);
+          float radial=length(p.xz-sun.xz*p.y/sun.y);
+          float lookup=(radial*${ringFrames.saturn.radius}.0-${ringFrames.saturn.inner}.0)/${ringFrames.saturn.outer - ringFrames.saturn.inner};
+          float shade=texture2D(ringMap,vec2(lookup,.5),.3).a;
+          float transmission=1.-.88*shade*step(0.,lookup)*step(lookup,1.)*step(p.y,0.);
+          float rim=pow(1.-max(0.,(N.z-.452)/.548),4.);
+          vec3 cloud=texture2D(bands,st).rgb;
+          vec3 base=loaded?pow(cloud,vec3(1.23))*vec3(.94,.81,.68):vec3(.63,.475,.28);
+          vec3 rgb=base*(.019+1.38*transmission*smoothstep(-.13,.9,day));
+          rgb+=vec3(.49,.43,.33)*rim*smoothstep(-.1,.54,day);
+          gl_FragColor=vec4(rgb,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`}
+        />
+      </mesh>
+      {/* The unresolved A ring beyond the local field. Project the top of
+        the distant layer towards eye level as the visitor rises. */}
+      <mesh>
+        <cylinderGeometry args={[146, 146, 58, 128, 1, true, Math.PI / 2, Math.PI]} />
+        <shaderMaterial
+          side={BackSide}
+          transparent
+          depthWrite={false}
+          uniforms={useMemo(
+            () => ({
+              altitude: {
+                get value() {
+                  return view.height;
+                },
+              },
+            }),
+            [view],
+          )}
+          vertexShader={`
+          varying vec3 p;
+          void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+        `}
+          fragmentShader={`
+          uniform float altitude;
+          varying vec3 p;
+          float grain(vec2 point) {
+            vec3 v=fract(point.xyx*vec3(.1031,.103,.0973));
+            v+=dot(v,v.yzx+33.33);
+            return fract((v.x+v.y)*v.z);
+          }
+          float rough(vec2 uv) {
+            vec2 i=floor(uv),f=fract(uv);
+            f=f*f*(3.-2.*f);
+            return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),
+              mix(grain(i+vec2(0.,1.)),grain(i+1.),f.x),f.y);
+          }
+          void main(){
+            float y=p.y+altitude;
+            float edge=smoothstep(-4.,1.,y)*(1.-smoothstep(max(2.,altitude)-.5,max(4.,altitude)+.2,y));
+            float rim=smoothstep(0.,3.,y);
+            float density=edge*smoothstep(0.,9.,-p.z);
+            if(density<.001)discard;
+            vec2 uv=vec2(atan(p.x,-p.z)*146.,p.y)*vec2(1.3,4.);
+            float flecks=rough(uv)*.7+rough(uv*.41)*.3;
+            float sweep=rough(vec2(p.x*.029,p.y*1.6));
+            vec3 c=mix(vec3(.086,.071,.059),vec3(.32,.31,.3),rim)
+              *mix(.22+flecks*flecks*2.25+.3*sweep,.88,smoothstep(2.,max(5.,altitude),y));
+            gl_FragColor=vec4(c,.98*density);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`}
+        />
+      </mesh>
+      <group ref={field}>
+        <Ice near={2.7} far={16} size={1.13} count={97} detail={6} view={view} />
+        <Ice near={3.4} far={36} size={0.21} count={1750} detail={1} view={view} />
+        <Ice near={14} far={66} size={1.38} count={1100} detail={2} view={view} />
+        <Ice near={7} far={135} size={0.088} count={9500} detail={0} view={view} />
+        <Ice near={40} far={138} size={1.55} count={6800} detail={0} view={view} />
+      </group>
+    </group>
+  );
+}
+
+function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
+  camera.aspect = aspect;
+  camera.fov = aspect < 0.9 ? 86 : 65;
+  camera.rotation.set(view.pitch, view.angle, 0, 'YXZ');
+  camera.updateProjectionMatrix();
+}
+
+export function EdgeLayer({ view }: { view: RingVisit }) {
+  const scene = useMemo(() => new Scene(), []);
+  const camera = useMemo(() => new PerspectiveCamera(65, 1, 0.03, 500), []);
+  useFrame(({ gl, size }) => {
+    orient(camera, size.width / size.height, view);
+    gl.setRenderTarget(null);
+    gl.clear();
+    gl.render(scene, camera);
+  }, 10);
+  return createPortal(
+    <>
+      <color attach="background" args={['#020308']} />
+      <RealisticStarField sizeScale={0.93} />
+      <RingIce view={view} />
+    </>,
+    scene,
+  );
+}

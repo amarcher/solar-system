@@ -1,3 +1,5 @@
+import { RingIce } from '../features/rings/RingIce';
+import { enterEdge, RingVisit } from '../features/rings/edge';
 import { moonReturn, type moonView } from './moonView';
 import { SkyFrame } from '../features/pilot/skyFrame';
 import { stretchLapRequest } from '../features/pilot/portraitGuide';
@@ -716,7 +718,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [visit, setVisit] = useState<{ id: string; session: typeof session } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
   type ModelExhibit = {session:typeof session} & (
-    {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+    {ice:RingVisit;anchor:Vector3;yaw:number} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
   const [exhibit,setExhibit]=useState<Exhibit>();
@@ -737,6 +739,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       ? { ...prev, photo: { ...prev.photo, status, relief:prev.photo.relief && {...prev.photo.relief,grid}, playback:playback ?? prev.photo.playback } } : prev);
   }, []);
   const asteroid = active && 'rock' in active ? active : undefined;
+  const ice = active && 'ice' in active ? active : undefined;
   const rock = asteroid?.rock;
   const signal=active && 'model' in active ? active : undefined;
   const craft=active && 'craft' in active ? active.craft : undefined;
@@ -1226,7 +1229,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
   const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused});
 
+  const openIce = () => {
+    if (!session || !virtual || focusId !== 'saturn' || active) return;
+    const view = new RingVisit(reducedMotion);
+    view.change = () => setExhibit(prev => prev && 'ice' in prev && prev.ice === view ? {...prev} : prev);
+    const dir = heading();
+    setExhibit({session,ice:view,anchor:trackedHead(),yaw:Math.atan2(-dir.x,-dir.z)});
+    controls.show();
+  };
+
   const returnToRoom = () => {
+    if (ice) setExhibit(undefined);
     // A hidden flight must never resume when space is selected again.
     setLanding(undefined);
     setLunar(undefined);
@@ -1447,7 +1460,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     originForView(view, origin.current.position);
     origin.current.quaternion.copy(view.turn).invert();
     if (row.current) row.current.position.copy(bodyPosition('jupiter'));
-    system.current.visible = !photo && !rock && !surface && !signal && !showingCraft;
+    system.current.visible = !ice && !photo && !rock && !surface && !signal && !showingCraft;
     if(surface && !signal){
       const before=surface.anchor.motion;
       const a=surface.anchor;
@@ -1512,7 +1525,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       // The star dome can fade to passthrough. Solid terrain cannot, so
       // leave a surface on the first step out of the existing safe spot.
       const away = strayed > SAFE_SPOT.radius - (space.away ? .05 : 0);
-      if (away && (localSite || moon)) {
+      if (away && (localSite || moon || ice)) {
         flight.space = 0;
         returnToRoom();
       } else if (away !== space.away) setSpace({session, away});
@@ -1525,7 +1538,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
-      spot.current.visible = !surface && !visiting && flight.space > 0.002;
+      spot.current.visible = !ice && !surface && !visiting && flight.space > 0.002;
       spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
       spotMaterial.current.opacity = flight.space * 0.6;
     }
@@ -1570,6 +1583,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
   };
   const back = (toReport = false) => {
+    if (ice) {
+      setExhibit(undefined);
+      controls.show();
+      return true;
+    }
     if (photo?.flyby && !toReport) {
       changePhoto({...photo, flyby:undefined, status:'loading'});
       controls.show();
@@ -1910,7 +1928,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // After the view has been worked out for this frame.
   useFrame(({ gl }) => {
     if(photo || visiting || (surface && !signal)) return;
-    dragWithHands(gl, flightRef.current);
+    if (!ice) dragWithHands(gl, flightRef.current);
     if(active)return;
     touchWithFingers(gl, flightRef.current, live.scale);
   }, -1);
@@ -2219,7 +2237,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     buttons.push({ icon, label, press, selected, fixed });
   const motion = (paused: boolean, toggle: () => void) =>
     add(paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause', toggle);
-  if (rock) {
+  if (ice) {
+    const view = ice.ice;
+    add('back','Back to Saturn',back);
+    add('land','Descend to ring plane',()=>view.command('descend', back),view.target===0);
+    add('up','Rise above the rings',()=>view.command('rise', back),view.target>0);
+    motion(view.paused,()=>view.command(view.paused?'play':'pause',back));
+  } else if (rock) {
     add('back', 'Back to model', back);
     if (rock.status === 'failed') add('replay','Retry Bennu',()=>openBennu());
     if (rock.status === 'ready') {
@@ -2380,6 +2404,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(session && focusId==='titan')add('radar','Cassini radar',()=>showPhoto('polar'));
     if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
+    if (virtual && focusId === 'saturn') add('orbit','Visit the ring ice',openIce);
     if (focusId === 'saturn')
       add('lens', 'Focus Titan', () => flyTo(BODY_BY_ID.get('titan')!));
     if (focusId === 'titan')
@@ -2504,6 +2529,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return true;
     };
     controlsRef.current = {
+      ringVisit:ice?.ice,
       flyTo: (id) => flyTo(id ? BODY_BY_ID.get(id) ?? null : null),
       back,
       focusId: () => focusId,
@@ -2609,6 +2635,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
       sceneReading: question => {
+        if (ice) return ice.ice.command(question,back);
+        if (chartOpen && focusId==='saturn' && enterEdge(question)) {
+          if (!virtual) {
+            controls.show();
+            return 'Select Go to space in the room or return to the marked spot, then ask again.';
+          }
+          openIce();
+          return 'Opening the Encke Gap. Wait for confirmation.';
+        }
         if (surface && !signal) {
           const sound = titanSound.answer(question);
           if (sound) return sound;
@@ -2886,6 +2921,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           }} />}
         {craft && <group visible={showingCraft} onPointerDown={e=>{e.stopPropagation();holdTap({id:'miniature', part: craftContact(e)})}} {...pointAt(craft, true)}>
           <RoomDragonfly part={component} key={craftId} craft={craft} report={setCraftStatus}/>
+        </group>}
+        {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
+          <RingIce view={ice.ice}/>
         </group>}
         {asteroid && <group position={asteroid.anchor} rotation-y={asteroid.yaw} name="Bennu exhibit">
           <RoomBennu view={asteroid.rock} tap={()=>holdTap({id:'bennu'})}/>

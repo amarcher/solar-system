@@ -1,3 +1,4 @@
+import {edgeHint,type RingVisit} from '../features/rings/edge';
 import { portraitHint } from '../features/pilot/portraitGuide';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
@@ -37,6 +38,7 @@ import { moonVisitRequest, FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, 
 
 /** What the scene lets the voice guide do. */
 export interface ArControls {
+  ringVisit?:RingVisit;
   photo?: PhotoView;
   visitMap: () => boolean;
   fromMap: boolean;
@@ -133,6 +135,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
 }
 
 function describeView(id: string | null, view: ArControls | null) {
+  if (view?.ringVisit) return view.ringVisit.brief();
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
   if (view?.photo) {
     const site = view.virtual && titanPhotoSite(view.photo);
@@ -187,7 +190,7 @@ function describeView(id: string | null, view: ArControls | null) {
     ' Select nearby sand to mark a spot, then select the marker to step there.' +
     (view.selectable ? ' Select the parked vehicle or say “inspect Dragonfly” to step closer.' : '');
   if(view?.selectable)return scene+' Select the parked vehicle or say “inspect Dragonfly” to step closer.';
-  return [scene,view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
+  return [scene,id==="saturn" && view?.virtual && edgeHint,view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
 }
 
 export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error' | 'blocked';

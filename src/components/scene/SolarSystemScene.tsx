@@ -1,3 +1,4 @@
+import { EdgeLayer } from '../../features/rings/RingIce';
 import {FlybyLayer} from '../../features/clipper/FlybyLayer';
 import { MeetingPair } from './labelLayout';
 import { JovianMeeting } from './JovianMeeting';
@@ -82,6 +83,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 }
 
 interface SolarSystemSceneProps {
+  ringVisit?: import('../../features/rings/edge').RingVisit;
   deferOrbitMaps?: boolean;
   meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
@@ -158,7 +160,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -360,7 +362,7 @@ function SceneCanvas({ deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,vo
           <CameraRig locate={earthPicker?.locate && !!earthPicker.site} meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
         )}
 
-        {(visit || (!reducedMotion && settings.bloom)) && (
+        {!ringVisit && (visit || (!reducedMotion && settings.bloom)) && (
           <EffectComposer multisampling={settings.bloom && !reducedMotion ? 8 : 0}>
             <>
               {!reducedMotion && settings.bloom && (
@@ -374,6 +376,7 @@ function SceneCanvas({ deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,vo
         {flyby&&!atlas&&<FlybyLayer view={flyby}/>}
         {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
         {bennu && !atlas && <BennuLayer view={bennu}/>}
+        {ringVisit && <EdgeLayer view={ringVisit}/>}
         {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>
       </Canvas>
