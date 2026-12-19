@@ -17,7 +17,7 @@ import { canyons, canyonBrief, huygens, huygensBrief, mapCommand, mission, sourc
 import { abell, abellBrief, abellRequest, abellSpots } from '../features/atlas/abell';
 import { Vector3, Vector2 } from 'three';
 import { ROMAN_GALACTIC_CENTER } from "../data/romanGalacticCenter";
-import { Plate, globules, northern, supernova, mosaicFor } from '../features/atlas/mosaics';
+import { orionDivider, orionPair, orionOffer, orionComparison, Plate, globules, northern, supernova, mosaicFor } from '../features/atlas/mosaics';
 import { archiveRequest as telescopeRequest, adjacentPhoto as adjacentTelescope } from '../features/atlas/targets';
 import { cassini, coastView, pinpoint } from './cassini';
 export { archive } from '../features/atlas/targets';
@@ -100,7 +100,7 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
+  return { winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
     playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
@@ -217,10 +217,15 @@ export function photoBrief(view: PhotoView) {
   }
   if (view.status === 'loading') return 'Loading the telescope image. Wait for confirmation.';
   if (view.status === 'failed') return 'The telescope image failed to load. Offer “next photo” or “back to the model”.';
+  if (image === orionPair) return '[Headset photo] ' + orionComparison +
+    (view.divider?.value === 0 ? ' Only Roman is visible.' : view.divider?.value === 1 ? ' Only Hubble is visible.' : '') +
+    ' Hold a trigger or pinch and move sideways. Select to magnify a detail, then select again to return. ' +
+    'Say “show me the Roman image” or “show me the Hubble image” for the separate originals. ' + image.credit;
   return [
     '[Headset photo] ' + view.image.label + '. Credit ' + view.image.credit + '.',
     'Enlarged flat telescope image, not the actual angular size or a 3D reconstruction.',
     image === fornax ? fornaxBrief + " " + fornaxProcessing : image === romanOrion ? orionBrief : image === abell ? abellBrief : image.telescope === 'Roman' ? 'Infrared mosaic with assigned colors. The black hole itself is unresolved.' : '',
+    image === romanOrion || image === mosaicFor('orion') ? orionOffer : '',
     !view.fromReport ? 'Archive photograph. Do not describe it as a current news image.' : '',
     view.image === mosaicFor('orion') ? 'The Orion Nebula mosaic includes ground-based imagery. The Trapezium stars illuminate the nebula.' :
     view.marker ?? (image === abell || image === fornax || image === romanOrion ? '' : view.image === supernova ? 'Offer “where is the supernova?”' :
@@ -239,6 +244,10 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
   const text = message.trim().toLowerCase().replace(/^stella,? /, '').replace(/[.?!]+$/, '');
   if (/^(?:show|hide) (?:the )?(?:image |photo )?credits$/.test(text))
     return { ...view, credits: text.startsWith('show') };
+  if (view.image === orionPair) {
+    const split = orionDivider(message);
+    if (split !== undefined) return {...view, divider:{value:split}, credits:false};
+  }
   // The comparison loads a different image pair. Leave switching to
   // showPhoto so that load status and texture lifetime follow both sources.
   if (view.earth) {

@@ -133,6 +133,8 @@ import { galleryCue } from '../voice/discovery';
 import { nearbyTitles, galleryRequest } from '../features/pilot/nearby';
 import { passageName, passageStops, type Passage } from '../features/pilot/flightControls';
 import { useTexturePath } from '../utils/textures';
+import { orion, orionPair } from '../features/atlas/mosaics';
+import { romanOrion } from '../features/atlas/romanOrion';
 import { controlIcon, passagePoster, type ControlIcon } from './controlIcon';
 import { LABEL_ASPECT, createFlightHint, createGlowTexture, createLabelTexture } from './textSprite';
 import { FINGERTIP, POKE_JOINTS, TOUCH_HOVER_METERS, TOUCH_REACH_METERS, bodyInReach, isPoking } from './arTouch';
@@ -2596,6 +2598,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (photo) {
       view.anchor.copy(photo.anchor);
       view.yaw = photo.yaw;
+      if ((photo.image === orion && view.image === orionPair) ||
+          (photo.image === orionPair && view.image === orion)) view.detail = photo.detail?.clone();
       if (view.image === photo.image) {
         if (photo.relief) return true;
         if (photo.player) { photo.player.run('replay'); return true; }
@@ -2957,6 +2961,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   } else if (photo) {
     add('back', (display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
     // Avoid implying that Kraken is the highlighted site on other seas.
+    if (photo.image === orion || photo.image === romanOrion)
+      add('lineup', 'Compare Hubble and Roman', () => showPhoto('orion-pair',photo.fromReport));
     if (photo.image===clipperPair) add('orbit','Earth flyby',()=>showPhoto('clipper-flyby'));
     const otherSea = photo.marker && (photo.feature === 'Punga Mare' || photo.feature === 'Ligeia Mare');
     const site = virtual && !otherSea && titanPhotoSite(photo);
@@ -2964,6 +2970,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       site === 'titan' ? 'Visit illustrated dunes' : 'Hover over Kraken Mare', visitMap);
     const cassini = 'instrument' in photo.image;
     if (!cassini) add('previousPhoto', 'Previous photo', () => showPhoto(adjacentPhoto(photo, -1)));
+    if (photo.image === orionPair) add('nextPhoto', 'Next photo', () => showPhoto('roman-orion'));
     if (photo.earth) {
       add('wind',photo.winds === 'off' ? 'Show winds' : 'Hide winds', () =>
         changePhoto({...photo, winds:photo.winds === 'off' ? 'flow' : 'off'}),photo.winds !== 'off');
@@ -3001,7 +3008,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         else motion(photo.playback !== 'playing',()=>player.run('toggle'));
       }
     } else if (photo.divider) {
-      if (photo.status === 'ready') add('photo', photo.image === clipperPair || photo.image === goldPair ? 'Compare both wavelengths' : 'Compare both years', () => changePhoto({...photo, divider:{value:.5}}));
+      if (photo.status === 'ready') add('photo', photo.image === orionPair ? 'Center Orion divider' : photo.image === clipperPair || photo.image === goldPair ? 'Compare both wavelengths' : 'Compare both years', () => changePhoto({...photo, divider:{value:.5}}));
     } else if (photo.coast) {
       const mode = photo.coast.mode;
       if (mode === 'coast') add('room', 'Raise coastline', () => showPhoto('aerial'));
@@ -3740,7 +3747,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {photo?.flyby && <group position={photo.anchor} rotation-y={photo.yaw}>
           <RoomFlyby view={photo.flyby} press={seconds=>holdTap({id:'flyby',seconds})} ended={()=>changePhoto({...photo})}/>
         </group>}
-        {photo && !photo.flyby && <NewsPhoto windGrid={windGrid} key={photo.earth ? 'earth-storm' : photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
+        {photo && !photo.flyby && <NewsPhoto windGrid={windGrid} key={photo.earth ? 'earth-storm' : photo.image === orionPair ? 'orion-pair' : photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
           select={detail => {
             photo.rover?.press(detail);
             pan.current = photo.earth ? { start: detail, center: detail.clone().set(photo.earth.value, 0) } : photo.detail && { start: detail, center: photo.detail.clone().clampScalar(detailSpan(photo)/2,1-detailSpan(photo)/2) };

@@ -7,7 +7,7 @@ import { Scene, MathUtils, TextureLoader, SRGBColorSpace, type ShaderMaterial } 
 import { MilkyWay } from '../../components/scene/CelestialLayers';
 import { ConstellationLines } from '../../components/scene/ConstellationLines';
 import { RealisticStarField } from '../../components/scene/RealisticStarField';
-import { mosaicGeometry } from './mosaics';
+import { mosaicGeometry, orionPair, romanUv } from './mosaics';
 
 import type { Atlas } from './targets';
 
@@ -22,6 +22,8 @@ function Mosaic({ atlas }: { atlas: Atlas }) {
     return () => {
       mat.uniforms.image.value?.dispose();
       mat.uniforms.image.value = null;
+      mat.uniforms.infrared.value?.dispose();
+      mat.uniforms.infrared.value = null;
     };
   }, [atlas]);
   useEffect(() => {
@@ -32,29 +34,27 @@ function Mosaic({ atlas }: { atlas: Atlas }) {
       return;
     }
     let cancelled = false;
-    new TextureLoader().load(
-      image.src,
-      (texture) => {
-        if (cancelled || atlas.snapshot() !== 'loading') {
-          texture.dispose();
-          return;
-        }
-        texture.colorSpace = SRGBColorSpace;
-        mat.uniforms.image.value = texture;
-
-        atlas.setExposure('photo');
-      },
-      undefined,
-      () => {
-        if (!cancelled) atlas.setExposure('error');
-      },
-    );
+    const loader = new TextureLoader();
+    const sources = image === orionPair ? [image.src, romanOrion.src] : [image.src];
+    Promise.allSettled(sources.map(src => loader.loadAsync(src))).then(results => {
+      const textures = results.flatMap(r => r.status === 'fulfilled' ? [r.value] : []);
+      if (cancelled || atlas.snapshot() !== 'loading' || textures.length !== sources.length) {
+        textures.forEach(texture => texture.dispose());
+        if (!cancelled && atlas.snapshot() === 'loading') atlas.setExposure('error');
+        return;
+      }
+      textures.forEach(texture => { texture.colorSpace = SRGBColorSpace; });
+      mat.uniforms.image.value = textures[0];
+      mat.uniforms.infrared.value = textures[1] ?? null;
+      atlas.setExposure('photo');
+    });
     return () => {
       cancelled = true;
     };
   }, [atlas, requested, image]);
   useFrame(() => {
     const mat = material.current!;
+    mat.uniforms.split.value = atlas.split();
     mat.uniforms.strength.value = MathUtils.smoothstep(atlas.mix, 0.27, 0.8);
     // Keep Roman's incomplete outer rows masked through the camera roll.
     // Release the radial blend only once the footprint fills the screen.
@@ -67,6 +67,7 @@ function Mosaic({ atlas }: { atlas: Atlas }) {
       ...details,
       inset: { value: image === romanOrion ? .1 : image.telescope === 'Roman' && image !== abell ? 0.07 : 0 },
       image: { value: null },
+      infrared: { value: null }, split: { value: .5 },
       strength: { value: 0 },
       feather: { value: 1 },
     }),
@@ -78,21 +79,26 @@ function Mosaic({ atlas }: { atlas: Atlas }) {
       <shaderMaterial
         uniforms={uniforms}
         vertexShader={`
-      varying vec2 coords;
+      varying vec2 coords, clipX;
       void main(){
         coords=uv;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        clipX = gl_Position.xw;
       }`}
         fragmentShader={`
       ${details ? galaxyShader : ''}
       uniform sampler2D image;
+      ${image === orionPair ? romanUv + 'uniform sampler2D infrared; uniform float split;' : ''}
       uniform float strength, feather, inset;
-      varying vec2 coords;
+      varying vec2 coords, clipX;
       void main(){
         float edge=smoothstep(.24,.5,distance(coords,vec2(.5)));
         vec2 margin=min(coords,1.-coords);
         float coverage=smoothstep(inset-.023,inset,min(margin.x,margin.y));
         vec3 sampleColor=texture2D(image,coords).rgb;
+        ${image === orionPair ? `
+        vec3 other = texture2D(infrared,romanUv(coords)).rgb;
+        if (.5+.5*clipX.x/clipX.y > split) sampleColor = other;` : ''}
         ${details ? 'sampleColor=cluster(sampleColor,coords);' : ''}
         gl_FragColor=vec4(sampleColor,coverage*strength*(1.-edge*feather));
         #include <colorspace_fragment>

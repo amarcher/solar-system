@@ -3,6 +3,7 @@ import { abellProcessing } from './abell';
 import { useRef, useEffect, useState, useSyncExternalStore } from 'react';
 import { MathUtils } from 'three';
 import { CopyView } from '../pilot/CopyView';
+import { romanOrion } from './romanOrion';
 import { adjacentPhoto, type Atlas } from './targets';
 
 import './atlas.css';
@@ -46,6 +47,8 @@ export function AtlasDialog({
     setInfo(false);
     browse(adjacentPhoto({ image }, step));
   }
+  const comparing = photo && field.id === 'orion-pair';
+  const split = useSyncExternalStore(atlas.subscribe, atlas.split);
   const sn = field.id === 'sn2023ono';
   const north = field.id === 'northern-coalsack';
   const pair=field.id==='fornax-a';
@@ -207,6 +210,29 @@ export function AtlasDialog({
           )}
         </span>
       </div>
+      {comparing && (
+        <div className="atlas__seam" style={{left: split * 100 + '%'}}>
+          <div role="slider" tabIndex={0} aria-label="Hubble and Roman divider"
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(split*100)}
+            aria-valuetext={Math.round(split*100)+'% Hubble on the left, '+Math.round((1-split)*100)+'% Roman on the right'}
+            onPointerDown={e=>{
+              if (!e.isPrimary || e.button !== 0) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={e=>{
+              if(e.currentTarget.hasPointerCapture(e.pointerId)) atlas.setSplit(e.clientX / innerWidth);
+            }}
+            onKeyDown={e=>{
+              const values: Record<string,number> = { ArrowLeft:split-.05,ArrowRight:split+.05,Home:0,End:1 };
+              if (!Object.hasOwn(values,e.key)) return;
+              e.stopPropagation();
+              e.preventDefault();
+              atlas.setSplit(values[e.key]);
+            }}>
+            <span aria-hidden="true">‹ ›</span>
+          </div>
+        </div>
+      )}
       {photo && !info && ([-1, 1] as const).map(step => (
         <button key={step} className="atlas__page" type="button"
           aria-label={step < 0 ? 'Previous photo' : 'Next photo'} onClick={() => page(step)}>
@@ -215,7 +241,7 @@ export function AtlasDialog({
           </svg>
         </button>
       ))}
-      {photo && image && (
+      {photo && image && !comparing && (
         <footer>
           <a href={image.source} target="_blank" rel="noreferrer">
             {image.credit}
@@ -241,7 +267,13 @@ export function AtlasDialog({
         <button type="button" aria-label="Back" onClick={back}>
           ←
         </button>
-        <span>{atlas.previous?.plate.image?.label ?? (photo ? image?.label : field.name)}</span>
+        <span>{atlas.previous?.plate.image?.label ?? (comparing && split === 0 ? 'Orion · Roman' : comparing && split === 1 ? 'Orion · Hubble' : photo ? image?.label : field.name)}</span>
+        {photo && (field.id==='orion' || field.id==='roman-orion') &&
+          <button type="button" aria-label="Compare Hubble and Roman" onClick={()=>{
+            ref.current?.focus();
+            setInfo(false);
+            browse('orion-pair');
+          }}>◐</button>}
         {hangUp && (
           <button type="button" aria-label="End conversation" onClick={hangUp}>
             ■
@@ -284,7 +316,14 @@ export function AtlasDialog({
           · J2000
           <br />
           RA {field.ra.toFixed(3)}° · Dec {field.dec.toFixed(3)}°
-          {pair ? <p>
+          {comparing && image ? <p>
+            Hubble and ground-based imagery on the left. Roman infrared on the right. Drag the divider across
+            the dust. Filters, assigned colors and resolution differ. This is an approximate alignment.
+            <br/><a href={image.source} target="_blank" rel="noreferrer">ESA/Hubble</a> ·{' '}
+            <a href={romanOrion.source} target="_blank" rel="noreferrer">NASA Roman</a> ·{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0 (Hubble)</a>
+            <br/>{image.credit}
+          </p> : pair ? <p>
             Roman · 7 December 2026. Tap ◎ to visit Fornax A, the spiral NGC 1317 and the wider field.
             Colors represent filters. The view crops the irregular edges. {fornaxProcessing}
           </p> : field.id === 'roman-orion' ? <p>

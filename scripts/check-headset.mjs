@@ -3527,6 +3527,14 @@ try {
       await say('Show me the Hubble image of the Orion Nebula');
       await context('Orion · Hubble');
       await context('Archive photograph');
+      await say('Compare Hubble and Roman');
+      await context('Roman infrared on the right');
+      await say('Roman only');
+      await context('Only Roman is visible');
+      await say('Center the divider');
+      await p.waitForFunction(()=>panels()['Center Orion divider']);
+      await say('Show me the Hubble image');
+      await context('Orion · Hubble');
       await say('Next photo');
       await context('Galactic center · Roman');
       await say('Where is Sagittarius A star?');
@@ -6058,6 +6066,41 @@ try {
       await click('Telescope photos');
       await check('heic0601a.jpg');
       await shot(mode+'-orion');
+      await click('Compare Hubble and Roman');
+      await panel('Center Orion divider');
+      await page.waitForTimeout(350);
+      await shot(mode+'-comparison');
+      await page.evaluate(()=>aimAt('Telescope photograph'));
+      await page.waitForTimeout(180);
+      await page.evaluate(()=>trigger(1));
+      await page.waitForTimeout(180);
+      for (let i=1;i<=8;i++) {
+        await page.evaluate(i=>aimAt('Telescope photograph',0,false,.22,[.05*i,0,0]),i);
+        await page.waitForTimeout(48);
+      }
+      await page.evaluate(()=>trigger(0));
+      await page.waitForTimeout(250);
+      await shot(mode+'-comparison-slide');
+      await page.evaluate(() => {
+        const mesh = scene.getObjectByName('Telescope photograph');
+        const previous = mesh.onAfterRender;
+        window.dividerEyes = [];
+        mesh.onAfterRender = (renderer, _, cam) => {
+          const gl = renderer.getContext();
+          const program = gl.getParameter(gl.CURRENT_PROGRAM);
+          const split = gl.getUniformLocation(program, 'terraSplit');
+          if (!split) return;
+          dividerEyes[eye.cameras.indexOf(cam)] = gl.getUniform(program,split);
+          if (dividerEyes[0] && dividerEyes[1]) mesh.onAfterRender = previous;
+        };
+      });
+      await page.waitForFunction(() => dividerEyes[0] && dividerEyes[1]);
+      const fractions = await page.evaluate(()=>dividerEyes);
+      assert.ok(fractions.every(x=>Math.abs(x-(.5+.4/1.51))<.025),JSON.stringify(fractions));
+      console.log(mode,'Orion split per eye',fractions);
+      await click('Center Orion divider');
+      await click('Previous photo');
+      await check('heic0601a.jpg');
       await click('Photo credits');
       await page.waitForFunction(()=>!!scene.getObjectByName('Photo attribution'));
       await shot(mode+'-credit');

@@ -1,6 +1,6 @@
 import { abell, abellSpots } from './abell';
-import { mosaicGeometry } from './mosaics';
-import { reportImage } from './targets';
+import { mosaicGeometry, orion, orionDivider, orionFit, orionPair } from './mosaics';
+import { adjacentPhoto, archiveRequest, reportImage } from './targets';
 import { romanPixelToEquatorial } from '../../data/romanGalacticCenter';
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
@@ -313,4 +313,50 @@ it('places each Roman landmark near the center of its native tile', () => {
     expect(Math.abs((x + .5) * field[0] - left - tile[0] / 2)).toBeLessThan(16);
     expect(Math.abs((y / fornax.ratio + .5) * field[1] - top - tile[1] / 2)).toBeLessThan(16);
   });
+});
+
+it('keeps the comparison scoped to Orion and lets either telescope fill the same field', () => {
+  expect(archiveRequest('Compare Hubble and Roman')).toBeUndefined();
+  expect(archiveRequest('Compare the images', { image: abell })).toBeUndefined();
+  expect(archiveRequest('Compare Hubble and Roman in Orion')).toBe('orion-pair');
+  expect(archiveRequest('Compare both photos', { image: orion })).toBe('orion-pair');
+  expect(adjacentPhoto({ image: orionPair }, -1)).toBe('orion');
+  expect(adjacentPhoto({ image: orionPair }, 1)).toBe('roman-orion');
+  expect(orionDivider('Stella, could you show me just Roman?')).toBe(0);
+  expect(orionDivider('Hubble only')).toBe(1);
+  expect(orionDivider('center the divider')).toBe(.5);
+  expect(orionDivider('Does Roman only see infrared?')).toBeUndefined();
+});
+
+it('preserves a magnified Hubble crop and bounds the divider', () => {
+  const view = new Atlas(fields.find(f => f.id === 'orion')!);
+  view.setExposure('photo');
+  view.zoom(.5);
+  view.pan(2, 3);
+  const pair = view.browse('orion-pair')!;
+  expect(pair.plate).toMatchObject({ x: view.plate.x, y: view.plate.y, scale: 2 });
+  pair.setSplit(1.5);
+  expect(pair.split()).toBe(1);
+  pair.setSplit(-1);
+  expect(pair.split()).toBe(0);
+  pair.setSplit(.25);
+  pair.setSplit(NaN);
+  expect(pair.split()).toBe(.25);
+});
+
+it('maps held-out stars to their Roman centroids and keeps all four corners on the raster', () => {
+  const { a, b, x, y } = orionFit;
+  const project = (u: number, v: number) => [x + a*u - b*v, y + b*u + a*v];
+  for (const [u,v,i,j] of [
+    [.1103148,.4413237,950.36779,1281.34455],
+    [.3265473,.0874267,1156.31347,1168.76189],
+    [.2033588,.00737767,1118.4509,1094.75015],
+  ]) {
+    const [px,py] = project(u,v);
+    expect(Math.hypot(px-i,py-j)).toBeLessThan(.3);
+  }
+  for (const u of [-.5,.5]) for (const v of [-.5,.5]) {
+    const [px,py] = project(u,v);
+    expect(px > 0 && px < 1913 && py > 0 && py < 2000).toBe(true);
+  }
 });

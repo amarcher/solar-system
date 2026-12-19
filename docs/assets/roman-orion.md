@@ -21,3 +21,16 @@ The full JPEG's embedded AVM metadata specifies an ICRS tangent projection. On t
 Apply the matrix to the offset from that pixel to (27660.5, 28922.5), then invert the tangent projection. This gives the central direction (83.854767°, −5.416530°). A one-pixel step to the right gives a counterclockwise roll of 29.891° from west. The atlas approximates the original plane with this centered tangent plane at 0.11 arcseconds per original pixel. The chart points to M42 at (83.82°, −5.3875°), around (1007, 991) on the displayed raster from the top left.
 
 Nine catalog stars within 0.7° on each coordinate of the mosaic center landed on bright pixels in the JPEG. One other catalog star landed outside the observed area. The browser excludes the outer ten percent on each edge. The headset presents the full published mosaic on a flat panel, including unobserved edges.
+
+## Matching the Hubble footprint
+
+[Compare the two mosaics](https://spaceexplorer.tech/?atlas=orion-pair&image=both). The left side uses the [ESA/Hubble mosaic with ground-based data](https://esahubble.org/images/heic0601a/). The right samples the existing Roman JPEG directly. The original images remain available independently. Differences in filters, color assignments, observing dates and resolution limit interpretation. This is a visual comparison of dust and stars, unsuitable for measuring changes over time.
+
+For the 4000 × 4000 Hubble raster, take pixel positions from the upper left and set x = X/4000 − 0.5 and y = Y/4000 − 0.5. The corresponding pixel in the 1913 × 2000 Roman raster is
+
+    U = 1020.75212 + 490.57407 x − 282.12369 y
+    V = 1033.71902 + 282.12369 x + 490.57407 y
+
+Both shaders use the same transform with the vertical axis flipped for texture coordinates. The Hubble field spans about 566 Roman pixels. Zooming in makes the difference in sampling particularly apparent.
+
+The published framing gave the initial scale, rotation and center. I refined these with brightness-weighted centroids of local peaks, keeping the nearest unique matches and reducing the maximum residual from 6 to 1.2 Roman pixels in successive least-squares fits. The fit used 85 matches outside the lower-right quadrant. In that reserved quadrant 48 peaks matched within two Roman pixels with a median separation of 0.154 pixels. This statistic describes accepted matches only. The atlas tests retain three reference pairs and check coverage at the corners. Repeat the alignment if either raster changes.

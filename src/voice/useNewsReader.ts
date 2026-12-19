@@ -1,6 +1,7 @@
 import {Flyby,flybyRequest} from '../features/clipper/model';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanView } from './romanViews';
+import { orionDivider } from '../features/atlas/mosaics';
 import { fornaxRequest, fornaxSpots } from '../features/atlas/fornax';
 import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './coronagraph';
 import type { ClipControl } from './RomanClip';
@@ -91,6 +92,7 @@ function atlasFromUrl() {
   const view = new Atlas(field);
   if (view.plate.image && query.get('image') === view.plate.image.telescope.toLowerCase()) {
     view.restoreCrop(query.get('crop'));
+    if (query.has('split')) view.setSplit(Number(query.get('split')));
     view.setExposure('loading');
   }
   return view;
@@ -156,6 +158,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     if (!url.searchParams.has('atlas')) return;
     if (!atlas || url.searchParams.get('atlas') !== atlas.field.id || exposure === 'map')
       url.searchParams.delete('crop');
+    if (atlas?.field.id !== 'orion-pair') url.searchParams.delete('split');
     if (atlas) url.searchParams.set('atlas', atlas.field.id);
     else url.searchParams.delete('atlas');
     if (atlas?.plate.image && (exposure === 'photo' || exposure === 'loading'))
@@ -653,6 +656,14 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       return atlasBrief(atlas.field, 'loading');
     }
     const image = atlas?.snapshot() === 'photo' && atlas.plate.image;
+    if (atlas?.field.id === 'orion-pair' && image) {
+      const split = orionDivider(message);
+      if (split !== undefined) {
+        atlas.setSplit(split);
+        return split === 0 ? 'Roman infrared only, same crop.' : split === 1
+          ? 'Hubble only, same crop.' : 'Divider centered. Hubble left, Roman right.';
+      }
+    }
     const requested = archiveRequest(message, image ? { image } : undefined);
     if (requested) {
       const neighbor = browsePhoto(requested);
