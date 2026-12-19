@@ -52,6 +52,32 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.MERCURY_DAWN) {
+    await p.goto('/', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=async message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=async text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Show me the double sunrise on Mercury');
+      await wait('First sunrise playing');
+      await say('Show me the reversal');
+      await wait('Sun moving back paused');
+      await say('Make the orbit circular');
+      await wait('Circular orbit paused');
+      await say('Restore the real orbit');
+      await wait('Sun moving back paused');
+      await say('Show me the second sunrise');
+      await wait('Second sunrise paused');
+      await say('Go back');
+      await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
+      assert.equal(new URL(p.url()).pathname,'/planets/mercury');
+      assert.deepEqual(errors,[]);
+      console.log('Stella Mercury, compare and back');
+    }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,180))));throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.OCEANS) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
