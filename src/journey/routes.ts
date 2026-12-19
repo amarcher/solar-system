@@ -12,6 +12,7 @@ export const demonstrations = {
   descend: { icon: 'land', label: 'Go down to the ice', prompt: 'Descend' },
   paths: { icon: 'rain', label: 'Trace charged grains', prompt: 'Show the paths' },
   rain: { icon: 'rain', label: 'Start a methane shower', prompt: 'Make it rain' },
+  angular: { icon:'angular', label:'Compare Jupiter’s apparent size', prompt:'Compare Jupiter’s apparent size' },
   pan: { icon: 'gravity', label: 'Explore Pan’s wakes', prompt: 'Show me Pan’s wakes' },
   count: { icon: 'lap', label: 'Count one Ganymede orbit', prompt: 'Play one Ganymede lap' },
   stretch: { icon: 'lap', label: 'Light the stretching tracks', prompt: 'Show me one lap of stretching' },

@@ -116,6 +116,10 @@ try {
     await chapter('A tide in solid rock', 'Tide portrait io');
     await press('Next stop');
     await chapter('A hidden ocean', 'surface-tiles-europa');
+    await press('Compare Jupiter’s apparent size');
+    await press('About this stop · A hidden ocean');
+    await p.locator('.journey__caption').filter({hasText:/24 of our full Moons/}).waitFor();
+    await press('Compare Jupiter’s apparent size');
     await press('End journey');
     assert.equal(await p.locator('.journey').count(), 0);
     assert.deepEqual(errors, []);

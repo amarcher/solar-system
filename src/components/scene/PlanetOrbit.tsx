@@ -52,6 +52,7 @@ interface PlanetOrbitProps {
   pullPair?: import('../../features/pilot/pullGuide').PullPair;
   showResonance?:boolean;
   roomSite?: string;
+  roomDisk?: import('../../features/pilot/jupiterDisk').JupiterDisk;
   roomFrame?: import('../../features/pilot/skyFrame').SkyFrame;
   roomSun?: Vector3;
   roomPass?: { id: number; bearing: Vector3; sunlight: Vector3 };
@@ -72,13 +73,20 @@ interface PlanetOrbitProps {
   hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const globe = useRef<Group>(null);
+  // The camera rig updates this radius at priority -1, before both the
+  // shadow uniforms and the globe transform. Leave all satellite orbits alone.
+  const disk = planet.id==='jupiter' ? roomDisk ?? visit?.pilot?.jupiterDisk : undefined;
   const cameraSpace = useRef(new Vector3());
   const inFlight = useRef(false);
   const track = useRef<import('three').LineBasicMaterial>(null);
   useFrame(({camera},dt) => {
     if (!globe.current) return;
+    if (disk?.radius !== undefined) {
+      globe.current.scale.setScalar(disk.radius / planet.visualRadius);
+      return;
+    }
     if (!room) {
       let scale = overview ? exploreGlobeScale(camera.position.length()) : 1;
       if (visit?.pilot && !rotationRef && groupRef.current) {
@@ -167,7 +175,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidal
   const lighting = useMemo(() => illuminated ? localLight(planet) : undefined, [illuminated, planet]);
   const casters = useMemo(() => resonance ? major.filter(m => resonant(m.id)) : major, [major, resonance]);
   const pass = planet.id === 'jupiter' ? roomPass?.id ?? visit?.pilot?.place.ioPass : undefined;
-  useFrame(({camera})=>lighting?.update(casters, planet.id==='earth'?camera.userData.tychoDawn:undefined, !!pass, roomPass?.sunlight ?? roomSun, room?.radiusBoost),-.5);
+  useFrame(({camera})=>lighting?.update(casters, planet.id==='earth'?camera.userData.tychoDawn:undefined, !!pass, roomPass?.sunlight ?? roomSun, disk?.radius === undefined ? room?.radiusBoost : disk.radius - planet.visualRadius, disk),-.5);
   const spacing = visit && !ringSystem(planet.id) && major.length ? Math.min(1, 3.6*planet.visualRadius/Math.max(...major.map(m => m.orbitRadius), 0)) : 1;
   return (
     <group visible={visible}>
@@ -192,6 +200,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidal
             key={moon.id}
             moon={moon}
             pointed={pointedId === moon.id}
+            disk={disk}
             skyFrame={skyFrame}
             headsetSpectrum={moon.id === 'titan' ? headsetSpectrum : undefined}
             guides={guides}

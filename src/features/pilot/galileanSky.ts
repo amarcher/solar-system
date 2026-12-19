@@ -244,7 +244,7 @@ export class GalileanSky {
     }
     if (!blocker) return site + 'the Sun was above the horizon and clear of Jupiter and the other large moons. Nearby terrain may still block it.';
     return site + skyNames[blocker] + (strongest === 0 ? ' blocked' : ' partly blocked') +
-      ' the Sun. The shadow is simulated with enlarged bodies and compressed distances.';
+      ' the Sun. The shadow uses the displayed disks and simulated orbits.';
   }
   answer(question: string, marked: boolean | 'waypoint' = false) {
     const text = question

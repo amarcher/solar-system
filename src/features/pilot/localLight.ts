@@ -46,7 +46,7 @@ export function localLight(planet: Planet) {
     airTint: { value: new Color(air) },
     bounceTint: { value: new Color(planet.color).lerp(new Color('#fff'), 0.47) },
   };
-  function update(major: Moon[], dawn?: DawnLight, pass = false, stagedSun?: Vector3, radiusBoost = 0) {
+  function update(major: Moon[], dawn?: DawnLight, pass = false, stagedSun?: Vector3, radiusBoost = 0, disk?: import('./jupiterDisk').JupiterDisk) {
     const center = getPlanetPosition(planet.id),
       source = getPlanetPosition('sun');
     if (!center) return;
@@ -74,13 +74,14 @@ export function localLight(planet: Planet) {
     // uniform array so a hidden moon cannot keep casting a shadow.
     for (let i = 0; i < casters.length; i++) {
       const moon = major[i];
-      const p = moon && getMoonPosition(moon.id);
+      const shown = moon && disk?.companion(moon.id);
+      const p = shown?.center ?? (moon && getMoonPosition(moon.id));
       if (p)
         casters[i].set(
           p.x,
           p.y,
           p.z,
-          pass && moon.id === 'io' ? transitRadius(moon.diameter) : moonVisualRadius(moon.diameter),
+          shown?.radius ?? (pass && moon.id === 'io' ? transitRadius(moon.diameter) : moonVisualRadius(moon.diameter)),
         );
       else casters[i].w = 0;
     }

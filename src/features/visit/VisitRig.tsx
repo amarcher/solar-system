@@ -874,16 +874,18 @@ export function VisitRig({
       if (u === 1 && !turning) transfer.current = null;
     } else transfer.current = null;
     if (visit.pilot?.reportHorizon && landing && t === 1 && !leg) {
+      const diskRadius = visit.pilot.jupiterDisk?.update(camera.position, center, r, dt, !!reduced) ?? r;
       const skyMeter = visit.pilot.galileanSky;
       if (skyMeter) {
-        skyMeter.frame(camera.position, radial, camera.quaternion, center, r, scene, axis);
+        skyMeter.frame(camera.position, radial, camera.quaternion, center, diskRadius, scene, axis);
         for (const id of skyMeter.companions) {
           const position = getMoonPosition(id);
           const radius = visit.pilot.place.ioPass && id === 'io' ? transitRadius : moonVisualRadius;
-          if (position) skyMeter.record(id, position, radius(getMoonById(id)!.diameter));
+          const shown = visit.pilot.jupiterDisk?.companion(id);
+          if (position) skyMeter.record(id, shown?.center ?? position, shown?.radius ?? radius(getMoonById(id)!.diameter));
         }
       }
-      const band = horizonBand(right.subVectors(center, camera.position).dot(radial), r);
+      const band = horizonBand(right.subVectors(center, camera.position).dot(radial), diskRadius);
       if (band !== visit.pilot.horizon) visit.pilot.reportHorizon(band);
     }
     const offsetFromEuropa = siteOffset;

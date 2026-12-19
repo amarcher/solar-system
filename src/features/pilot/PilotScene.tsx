@@ -31,6 +31,7 @@ import { NeptuneCredit } from '../../components/detail/NeptuneCredit';
 import { advanceHop, planHop } from './moonHop';
 import { planReturn, advanceReturn, type DuneSite } from './dragonflyReturn';
 import { waypointSky, landingSky, horizonSite, siteGeometry } from './landingSky';
+import { diskLabel, useJupiterDisk } from './jupiterDisk';
 import { markedSkyQuestion, galilean, GalileanSky, skyNames, type Companion } from './galileanSky';
 import { TitanMeter, titanSurfaceAnswer, type TitanAnswer } from './titanReading';
 import { nearLander } from './titan';
@@ -398,6 +399,7 @@ function Flight({ host, saved }: FlightProps) {
   const abovePass = place.feature === 'io-transit' && place.level === 'orbit';
   const [crossing, setCrossing] = useState<{ place: Place; status: string }>();
   const europaPass = place.feature === 'europa-eclipse';
+  const jupiterDisk = useJupiterDisk(watchSky && !pass && !europaPass ? galileanSky?.site : undefined, !!saved?.meanSky && world===orbitAt(location.pathname)?.moon);
   const shareMoon = galileanSky && place.level === 'surface' && !place.ioPass;
   const mutual = europaPass && place.level === 'surface';
   const sharedEclipse = mutual && host.start === 'europa-eclipse' && !!saved?.phases && !entry.step;
@@ -1496,6 +1498,8 @@ function Flight({ host, saved }: FlightProps) {
     explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id]);
   }
   function sceneReading(question: string) {
+    const size = jupiterDisk?.command(question);
+    if (size) return size;
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
       const forcing = insideIo && forcingRequest(question);
       if (forcing) {
@@ -2011,7 +2015,7 @@ function Flight({ host, saved }: FlightProps) {
   }, [panel, entry, selected, eclipse, paused]);
   function snapshotLink() {
     return viewLink(location.origin, place, {
-      aim: entry.aim, paused, skyFrame, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
+      aim: entry.aim, paused, skyFrame, meanSky:jupiterDisk?.natural, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
       circular, heat, insideIo, ioForcing: clock.ioForcing, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
     });
   }
@@ -2032,7 +2036,7 @@ function Flight({ host, saved }: FlightProps) {
         onClick={click}
         data-icon={icon}
         data-on={active}
-        aria-pressed={['light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain'].includes(icon) ? active : undefined}
+        aria-pressed={['angular', 'light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain'].includes(icon) ? active : undefined}
       >
         <svg
           width="21"
@@ -2165,6 +2169,7 @@ function Flight({ host, saved }: FlightProps) {
     photoBrief: chart ? reliefBrief(chart, 'browser') : opal.brief,
     sceneReading: (question: string) => surfaceAnswer(question)?.answer ?? sceneReading(question),
     markHorizon: choosingSite ? markHorizon : undefined,
+    jupiterDisk,
     galileanSky: watchSky || aboveEclipse ? galileanSky : undefined,
     cloudSound: windSound.enabled ? windSound : undefined,
     drive: inspectingCraft?drive:undefined,
@@ -2402,6 +2407,7 @@ function Flight({ host, saved }: FlightProps) {
           {panel === 'more' && (
             <>
               <div className="pilot-tools pilot-actions" role="group" aria-label="Scene actions">
+                {jupiterDisk && button('angular',diskLabel,()=>{jupiterDisk.toggle(); close();},jupiterDisk.natural)}
                 {world==='mars' && button('radar','Melas Chasma route map',openMelas)}
                 {overDunes &&
                   modelReady &&
@@ -2582,6 +2588,10 @@ function Flight({ host, saved }: FlightProps) {
                     Staged alignment with enlarged moons, compressed distances and accelerated motion.
                   </small>
                 )}
+                {jupiterDisk && <small className="pilot-note">{jupiterDisk.explanation}{' '}
+                  <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noreferrer">JPL · Radius ↗</a>{' '}
+                  <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL · Distances ↗</a>
+                </small>}
                 {lineup && portraitHeat && <small className="pilot-note"><IoHeatCredit /></small>}
                 {lineup && <small className="pilot-note">Io, Europa and Ganymede normally appear at equal size. Ask “show me their real sizes” for a ten-second comparison using <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">JPL mean radii</a>. Each dot tracks one orbit. Play one lap to fill a dot for each completed orbit. Drag sideways to rewind or advance. Shared links hold the count. The dashed circles show spheres of equal volume. Stretch is magnified separately for each moon. Lighting is illustrative.</small>}
                 {!lineup && resonance && place.planet === 'jupiter' && place.level === 'orbit' && (
@@ -2619,15 +2629,15 @@ function Flight({ host, saved }: FlightProps) {
                   <small className="pilot-note">
                     Artist’s impression of {skyNames[selected.id]}’s surface. Relief and lighting are illustrative.
                     {selected.id==='io' && ' Glowing fissures are imagined, separate from Juno measurements.'}
-                    Jupiter and the moons are enlarged.{' '}
+                    {!jupiterDisk?.natural && ' Jupiter and the moons are enlarged. ' }
                     <a href={'https://science.nasa.gov/jupiter/jupiter-moons/'+selected.id+'/facts/'}
                       target="_blank" rel="noreferrer">NASA · {skyNames[selected.id]}</a>
                   </small>
                 )}
                 {selected.id === 'europa' && (
                   <small className="pilot-note">
-                    Artist’s impression of Europa’s ice. The ridges and fractures are generated. Jupiter and
-                    its moons are enlarged for visibility.{' '}
+                    Artist’s impression of Europa’s ice. The ridges and fractures are generated.{' '}
+                    {!jupiterDisk?.natural && 'Jupiter and its moons are enlarged for visibility. '}
                     {europaPass && 'Staged eclipse · Enlarged moons and compressed distances. Shadow lighting and ice are illustrative. '}
                     {pass && 'The transit is staged with compressed distances and time. '}
                     <a

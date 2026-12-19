@@ -137,13 +137,13 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     if (place.ioOrigin) scene += ' Started at the coordinates of ' + place.ioOrigin.name + ' (' + place.ioOrigin.code + '). Juno measured infrared emission here. The visitor can move away from that position.';
     const target = name === 'io' ? 'Europa' : 'Io';
     scene += ' — '+(aim.cruise?.moving?'Flying over ':'Looking out from ')+skyNames[name]+
-      '. The local terrain and lighting are an artist’s impression. '+(name==='io'?'The glowing fissures are imagined and do not mark measured hot spots. For the cause, offer “show me Io flex” and wait for consent. Offer “show me Io’s hot spots” to compare with historical Juno measurements from orbit. ':'')+'Jupiter and the moons are enlarged. Motion is accelerated. Offer “start flying”, “hover”, “which moons are above the horizon?”, “look at '+target+'” or “look back at Jupiter”. A turn stays at this site and releases the camera.';
+      '. The local terrain and lighting are an artist’s impression. '+(name==='io'?'The glowing fissures are imagined and do not mark measured hot spots. For the cause, offer “show me Io flex” and wait for consent. Offer “show me Io’s hot spots” to compare with historical Juno measurements from orbit. ':'')+'Motion is accelerated. Offer “start flying”, “hover”, “which moons are above the horizon?”, “look at '+target+'” or “look back at Jupiter”. A turn stays at this site and releases the camera.';
   }
   if (name === 'europa' && place.level === 'surface')
     scene +=
       ' — ' +
       (aim.cruise?.moving ? 'flying over' : aim.cruise ? 'hovering above' : 'standing on') +
-      ' Europa’s ice. The reddish fractures and ridges are an artist’s impression. Jupiter and the moons are enlarged, their motion accelerated. Ask “Which moons are above the horizon?” or “Where is Io?” for a live reading. “Look at Io”, “look at Ganymede” and “look at Callisto” turn once from here without landing or locking on. Offer “start flying”, “hover” or “show me Jupiter’s tides”.';
+      ' Europa’s ice. The reddish fractures and ridges are an artist’s impression. Motion is accelerated. Ask “Which moons are above the horizon?” or “Where is Io?” for a live reading. “Look at Io”, “look at Ganymede” and “look at Callisto” turn once from here without landing or locking on. Offer “start flying”, “hover” or “show me Jupiter’s tides”.';
   if (place.ioPass && place.level === 'orbit')
     scene +=
       ' Same staged Io passage with compressed distances. Io travels on the inner orbit. ' +
@@ -276,6 +276,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene += ' The 4:2:1 resonance model continues overhead at ' + pilot.surfaceClock.pace() +
       '×. The three moons follow ' + (pilot.circular ? 'circular' : 'exaggerated oval') +
       ' orbits. Tidal stretching is shown only in orbit. An alignment around Jupiter need not be visible from here. Offer “which moons are up?” or “which moons are lining up?”.';
+  if (pilot.jupiterDisk) scene += ' ' + pilot.jupiterDisk.brief;
   if (pilot.skyFrame)
     scene += ' Copy view link in More shares this site and the illustrated sky. It opens stationary with time paused. Resume advances the sky. Flight is separate.';
   if ((place.level === 'surface' && name === 'titan') ||
