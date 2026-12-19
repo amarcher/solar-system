@@ -1,0 +1,40 @@
+import type { Texture } from 'three';
+
+// Only the opaque, equirectangular maps in the opening tabletop. Gallery
+// photographs and scientific layers keep their original HTML images.
+const roomMap =
+  /\/textures\/2k\/(?:(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune|pluto|ceres)_diffuse|earth_clouds)\.jpg$/;
+const owned = new WeakMap<Texture, ImageBitmap>();
+
+/** Stage the first upload while each JPEG arrives, before the first stereo
+ * draw needs all of them at once. ImageBitmap ignores UNPACK_FLIP_Y_WEBGL,
+ * so apply the texture's vertical flip exactly once, without resampling. */
+export function prepareRoomMap(texture: Texture, url: string) {
+  if (!roomMap.test(url) || typeof OffscreenCanvas === 'undefined' || owned.has(texture)) return;
+  const image = texture.image as HTMLImageElement;
+  if (image.width !== 2048 || image.height !== 1024) return;
+  try {
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx || typeof canvas.transferToImageBitmap !== 'function') return;
+    if (texture.flipY) {
+      ctx.translate(0, image.height);
+      ctx.scale(1, -1);
+    }
+    ctx.drawImage(image, 0, 0);
+    if (ctx.isContextLost?.()) return;
+    const bitmap = canvas.transferToImageBitmap();
+    owned.set(texture, bitmap);
+    texture.image = bitmap;
+    texture.flipY = false;
+    texture.needsUpdate = true;
+  } catch {
+    // Keep the loaded JPEG if this browser cannot transfer the surface.
+  }
+}
+
+export function disposeMap(texture: Texture) {
+  texture.dispose();
+  owned.get(texture)?.close();
+  owned.delete(texture);
+}
