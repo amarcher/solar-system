@@ -113,7 +113,7 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
-    if(process.env.OBSERVATORY || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
+    if(process.env.OBSERVATORY || process.env.RAIN_LINK || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
       if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
     });
     const room=!!process.env.ROOM_GUIDE;
@@ -153,7 +153,8 @@ try {
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
     const lesson = process.env.XR_LESSON;
-    await p.goto(process.env.RINGS_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn?rings=1')
+    await p.goto(process.env.RAIN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/?scene=kraken&rain=1&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0')
+      : process.env.RINGS_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn?rings=1')
       : process.env.OCEAN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
       : process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1' : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
       : lesson === 'titan' ? '/ar?scene=kraken&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0'
@@ -673,6 +674,34 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.RAIN_LINK){
+        try {
+          await p.waitForFunction(()=>!!panels()['Raise coastline'] || !!panels()['Flatten to radar']);
+          assert.ok(await p.evaluate(()=>!scene.getObjectByName('Titan surface')));
+          await press('Go to space');
+          await press('Hover over Kraken Mare');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
+          await p.waitForTimeout(750);
+          const snapshot=await p.evaluate(()=>{
+            const shower=scene.getObjectByName('Methane shower');
+            const [a,b]=eye.cameras.map(cam=>scene.position.clone().setFromMatrixPosition(cam.matrixWorld));
+            return {rain:shower.visible,seconds:shower.material.uniforms.seconds.value,position:a.lerp(b,.5).toArray()};
+          });
+          console.log('Installed Kraken arrival',snapshot);
+          assert.ok(snapshot.rain);
+          assert.equal(snapshot.seconds,73.45);
+          assert.ok(snapshot.position.every((v,i)=>Math.abs(v-[2,3.8,-1105][i])<.001));
+          await press('More controls');
+          await press('Resume');
+          await p.waitForFunction(()=>scene.getObjectByName('Methane shower').material.uniforms.seconds.value>74);
+          await press('Back to map');
+          await p.waitForFunction(()=>!!panels()['Flatten to radar'] && !scene.getObjectByName('Titan surface'));
+          await press('Back to my room');
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+        } finally {console.log(await p.evaluate(()=>Object.keys(panels())))}
+        await browser.close();process.exit(0);
+      }
       if(process.env.PALE_DOT){
         try{
           await say('Show me A Pale Blue Dot');
@@ -1566,6 +1595,8 @@ try {
           const held=await elapsed();
           await p.waitForTimeout(600);
           assert.equal(await elapsed(),held);
+          await say('What are those curtains?');
+          await context('wind tilts sheets');
           await say('Does it rain on Titan?');
           await context('Cassini saw evidence');
           await say('Stop the rain');

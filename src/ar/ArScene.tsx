@@ -773,7 +773,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   type ModelExhibit = {session:typeof session} & (
     Preview | RingRoom | {section:JupiterSection|Plumes|Dive|Dawn|Descent|Observatory|Seasons|Encounter|BlueDot;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
-  type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved};
+  type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved;sharedShore?:TitanView};
   const [exhibit,setExhibit]=useState<Exhibit>();
   const active=session && exhibit?.session===session ? exhibit : undefined;
   const clouds = virtual && active && 'clouds' in active ? active.clouds : undefined;
@@ -1460,15 +1460,32 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     takeTap();
     return true;
   };
+  // Native VR enters the shared view directly. Installed room mode
+  // first presents Cassini's map and waits for a deliberate visit.
+  const linkedLanding = (view: TitanView, head: Vector3, direction: Vector3): Landing => ({
+    session, site: view.site, ...enterTitan(view, head, direction),
+    paused: view.paused || reducedMotion,
+    shower: view.rain ? wetSky : undefined,
+    clock: { value: view.seconds },
+  });
   const visitMap = () => {
     if (!display || !virtual) return false;
     const site = titanPhotoSite(display.photo);
     if (!site) return false;
     // Stationary on arrival. Do not resume or advance the origin's clock
     // until the visitor has closed the image and returned to that site.
-    return land(site, false, site === 'kraken' ? 'headland' : undefined, {
-      display, site: localSite, moon,
-    });
+    const fromMap = { display, site: localSite, moon };
+    if (site === 'kraken' && display.sharedShore) {
+      if (!session || !flightRef.current.placed) return false;
+      setExhibit(undefined);
+      setLunar(undefined);
+      setLanding({ ...linkedLanding(display.sharedShore, trackedHead(), heading()), fromMap });
+      setHoveredId(null);
+      controls.show(3);
+      takeTap();
+      return true;
+    }
+    return land(site, false, site === 'kraken' ? 'headland' : undefined, fromMap);
   };
   const restoreMap = (savedMap: NonNullable<Landing['fromMap']>) => {
     const { display, site, moon } = savedMap;
@@ -1657,11 +1674,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         flyTo(BODY_BY_ID.get('titan')!,true);
         flight.elapsed = FLIGHT_SECONDS;
         if (virtual) {
-          const visit = enterTitan(titan, head, direction);
-          setLanding({
-            session, site: titan.site, ...visit,
-            paused: titan.paused || reducedMotion, shower:titan.rain?wetSky:undefined, clock: { value: titan.seconds },
-          });
+          const visit = linkedLanding(titan, head, direction);
+          setLanding(visit);
           if (titan.inspection?.part) setMark({model: visit.anchor, part: titan.inspection.part});
         } else if (titan.inspection) {
           openMiniature(roomDragonfly(head, direction, titan.inspection), titan.inspection.part);
@@ -1669,7 +1683,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           // The installed shell opens in passthrough. Keep the room visible
           // and present the Cassini coast model with its route stopped.
           const view = photoView('aerial', head, direction);
-          if (view) setExhibit({session, photo: view});
+          if (view) setExhibit({session, photo: view, sharedShore:titan});
         }
         system.current.visible = false;
         return;
@@ -2550,7 +2564,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // Keep the spot across plate switches, even if the visitor walks
     // around the room while studying the image. Return at rest.
     const spot = display?.spot ?? (surface ? titanSpot(surface.anchor, trackedHead()) : undefined);
-    setExhibit({ session, photo: view, previous, spot });
+    setExhibit({ session, photo: view, previous, spot, sharedShore: view.coast ? display?.sharedShore : undefined });
     controls.show(3);
     return true;
   }
