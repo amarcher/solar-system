@@ -37,16 +37,18 @@ try {
       }),
     }));
   };
-  await p.goto('/?scene=kraken');
+  const world=process.env.SOUND_WORLD ?? 'Titan';
+  const titan=world==='Titan';
+  await p.goto(titan?'/?scene=kraken':'/planets/'+world.toLowerCase()+'?scene=orbit&clouds=1');
   await p.waitForSelector('.pilot',{state:'attached'});
   await p.waitForTimeout(3000);
   await p.mouse.click(400,280);
   await press('More');
   assert.equal(await p.evaluate(()=>!!window.meter),false);
-  await press('Enable illustrated Titan sounds');
+  await press('Enable illustrated '+world+' sounds');
   const soft = await sample();
   assert.ok(soft.rms.every(v=>v>.0001 && v<.15),JSON.stringify(soft));
-  await press('Raise Titan sounds');
+  await press('Raise '+world+' sounds');
   const high = await sample();
   assert.ok(high.volume>1.8*soft.volume && high.rms.every(v=>v>.0002 && v<.25));
   await press('Close');
@@ -58,12 +60,12 @@ try {
   assert.ok(resumed.rms.every(v=>v>.0002));
   await p.mouse.click(400,280);
   await press('More');
-  await press('Mute Titan sounds');
+  await press('Mute '+world+' sounds');
   await p.waitForFunction(()=>meter.ctx.state==='closed');
-  await press('Enable illustrated Titan sounds');
+  await press('Enable illustrated '+world+' sounds');
   await press('Pull back');
   await p.waitForFunction(()=>meter.ctx.state==='closed');
-  console.log({soft, high, paused, resumed});
+  console.log({world,soft, high, paused, resumed});
 } finally {
   await browser.close();
 }

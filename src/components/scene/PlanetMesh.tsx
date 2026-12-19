@@ -34,6 +34,8 @@ interface PlanetMeshProps {
   melas?: boolean;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   skyFrame?: import('../../features/pilot/skyFrame').SkyFrame;
+  cloudSound?: import('../../features/pilot/cloudSound').CloudSound;
+  cruising?: boolean;
   lighting?: LocalLight;
   planet: Planet;
   rotationRef?: React.RefObject<import("three").Quaternion>;
@@ -54,7 +56,7 @@ interface PlanetMeshProps {
 
 const TWO_PI = Math.PI * 2;
 
-export function PlanetMesh({ melas, stormGuide, skyFrame, lighting, rotationRef, background, teachingPhases, planet, onClick, showLabel = true, showMoons = false, paused = false, timeScale = 1, useRealRotation = false, timeRef }: PlanetMeshProps) {
+export function PlanetMesh({ cloudSound, cruising, melas, stormGuide, skyFrame, lighting, rotationRef, background, teachingPhases, planet, onClick, showLabel = true, showMoons = false, paused = false, timeScale = 1, useRealRotation = false, timeRef }: PlanetMeshProps) {
   const morningSet = useRef(false);
   const hitRadius = Math.max(planet.visualRadius * 3, 1);
   const sizing = useContext(GlobeSizing);
@@ -299,7 +301,7 @@ export function PlanetMesh({ melas, stormGuide, skyFrame, lighting, rotationRef,
           />
           {lighting && rockyWorld(planet.id) && <MoonTerrain key={planet.id} id={planet.id} radius={planet.visualRadius} lighting={lighting}/>}
           {lighting && (planet.id === 'venus' || planet.id === 'mars') && <RockySky id={planet.id} radius={planet.visualRadius} lighting={lighting}/>}
-          {lighting && cloudWorld(planet.id) && <CloudDeck world={planet.id} radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
+          {lighting && cloudWorld(planet.id) && <CloudDeck sound={cloudSound} moving={cruising} world={planet.id} radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
         </mesh>
 
         {teachingPhases && !lighting && planet.id === 'earth' && (

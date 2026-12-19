@@ -356,6 +356,46 @@ try {
         if(process.env.SHOTS)await p.screenshot({path:'/tmp/xr-jove-'+(room?'room':'vr')+id+'.jpg',quality:95});
       };
       await capture('entry');
+      if (process.env.XR_SOUND) {
+        await p.evaluate(() => {
+          const make = AudioContext.prototype.createPanner;
+          AudioContext.prototype.createPanner = function() {
+            window.jet = make.call(this);
+            const splitter=this.createChannelSplitter(2);
+            jet.connect(splitter);
+            window.ears=[0,1].map(i=>{
+              const analyser=this.createAnalyser();
+              analyser.fftSize=16384;
+              splitter.connect(analyser,i);
+              return analyser;
+            });
+            return jet;
+          };
+        });
+        if (await p.evaluate(()=>!panels()['Enable illustrated Jupiter sounds'])) await select('More controls');
+        await select('Enable illustrated Jupiter sounds');
+        await p.waitForFunction(()=>window.jet?.context.state==='running' && jet.panningModel==='HRTF');
+        const turnHead = async angle => {
+          await p.evaluate(a=>device.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2)),angle);
+          await p.waitForTimeout(550);
+          return p.evaluate(()=>[jet.positionX.value,...ears.map(ear=>{
+            const f=new Float32Array(ear.fftSize);
+            ear.getFloatTimeDomainData(f);
+            return Math.sqrt(f.reduce((s,x)=>s+x*x,0)/f.length);
+          })]);
+        };
+        const start=await turnHead(0), turned=await turnHead(Math.PI);
+        console.log('Wind direction and stereo RMS',start,turned);
+        assert.ok(start[1]>start[2] && turned[1]<turned[2]);
+        assert.ok(start[0]*turned[0]<-.6);
+        await turnHead(0);
+        await say('Are these sounds real?');
+        await context('filtered noise');
+        await say('Mute Jupiter sounds');
+        await p.waitForFunction(()=>jet.context.state==='closed');
+        await say('Show controls');
+        await p.waitForTimeout(350);
+      }
       await select('Start flying');
       await context('Flying on a fixed bearing');
       await p.waitForTimeout(1600);

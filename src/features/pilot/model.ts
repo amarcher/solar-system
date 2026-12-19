@@ -78,6 +78,7 @@ export type Pilot = {
   resumeSky?: boolean;
   activeScene?: import('./expedition').Expedition;
   discovery?: import('./expedition').Expedition;
+  cloudSound?: import('./cloudSound').CloudSound;
   titanSound?: ReturnType<typeof import('./titanSound').useTitanSound>;
   titanMeter?: import('./titanReading').TitanMeter;
   choosePreview?: (message: string) => string | undefined;
