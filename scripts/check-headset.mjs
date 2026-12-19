@@ -1564,10 +1564,22 @@ try {
       const t = await elapsed();
       await p.waitForTimeout(500);
       assert.equal(await elapsed(),t);
+      await say('Pause at contact');
+      await p.waitForFunction(()=>scene.getObjectByName('Colliding ice 0').material.uniforms.elapsed.value===0);
+      const contact = await p.evaluate(()=>{
+        const {body,neighbor}=scene.getObjectByName('Colliding ice 0').material.uniforms;
+        const a=body.value,b=neighbor.value;
+        return [a.x+a.w,b.x-b.w,a.y-b.y,a.z-b.z];
+      });
+      assert.ok(Math.abs(contact[0]-contact[1])<1e-6 && !contact[2] && !contact[3]);
       if(process.env.XR_CAPTURE) await p.screenshot({path:process.env.XR_CAPTURE});
       await press('Resume');
       await p.waitForTimeout(450);
       assert.ok(await elapsed()>t);
+      await press('Replay ice collision');
+      await p.waitForFunction(()=>scene.getObjectByName('Colliding ice 0').material.uniforms.elapsed.value < -2);
+      await p.waitForFunction(()=>scene.getObjectByName('Colliding ice 0').material.uniforms.elapsed.value > .5);
+      console.log('Ice impact, hold and replay passed',contact);
       await press('Back to Saturn');
       await p.waitForFunction(()=>!scene.getObjectByName('Encke Gap'));
       await say('show me the ring ice');
