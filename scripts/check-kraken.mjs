@@ -199,11 +199,27 @@ try {
       const ripples=await changed();
       sea.fragmentShader=shader;
       sea.needsUpdate=true;
-      return {streaks,ripples,restored:await changed()};
+      // Hold the waves, foreground drops and sun fixed. Isolate the
+      // reflected bands first, then move just the distant shower.
+      const sky=drops.parent.parent.children.find(m=>m.material?.fragmentShader?.includes('film=rainBands(film,cameraPosition,v,500.')).material;
+      const skyCode=sky.fragmentShader;
+      sea.fragmentShader=shader.replace('cloudRay,500.,.72+', 'cloudRay,0.,.72+');
+      sea.needsUpdate=true;
+      const reflected=await changed();
+      sea.fragmentShader=shader;
+      sea.needsUpdate=true;
+      sky.fragmentShader=skyCode.replace('origin.y+seconds*vec2(.38', 'origin.y+(seconds+8.)*vec2(.38');
+      sky.needsUpdate=true;
+      const drifting=await changed();
+      sky.fragmentShader=skyCode;
+      sky.needsUpdate=true;
+      return {streaks,ripples,reflected,drifting,restored:await changed()};
     });
     console.log('Rain pixels on held sea', changes);
     assert.ok(changes.streaks.sky>10 && changes.streaks.water>10);
     assert.ok(changes.ripples.water>100 && !changes.ripples.sky);
+    assert.ok(changes.reflected.water>100 && !changes.reflected.sky);
+    assert.ok(changes.drifting.sky>1000 && !changes.drifting.water);
     assert.deepEqual(changes.restored,{sky:0,water:0});
   }
   if (process.env.LIFT) {

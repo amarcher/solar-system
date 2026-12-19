@@ -1,7 +1,7 @@
 export const rainSource =
   'https://science.nasa.gov/missions/cassini/cassini-prepares-to-say-goodbye-to-a-true-titan/';
 export const rainFact =
-  'Cassini saw evidence of methane rain on Titan. This shower at Kraken Mare, the drop sizes, ripples and sounds are imagined.';
+  'Cassini saw evidence of methane rain on Titan. The bands of rain at Kraken Mare, drop sizes, ripples and sounds are imagined.';
 export type Shower = { enabled: boolean; from: number; start: number };
 export const drySky: Shower = { enabled: false, from: 0, start: 0 };
 export const wetSky: Shower = { enabled: true, from: 1, start: 0 };
@@ -23,7 +23,7 @@ export function weatherChange(
 }
 export function rainBrief(enabled = false) {
   return enabled
-    ? ' The illustrated methane shower is selected. Offer “stop the rain”. ' + rainFact
+    ? ' The illustrated methane shower is selected. Offer “What are those curtains?” or “stop the rain”. ' + rainFact
     : ' Dry weather selected. Offer “make it rain” to illustrate methane rain at this sea.';
 }
 export function rainRequest(message: string) {
@@ -34,6 +34,7 @@ export function rainRequest(message: string) {
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:can|could|would) (?:you|we) /, '')
     .replace(/^please /, '');
+  if (/^(?:what are (?:those|these|the) (?:bright |dark )?(?:curtains|rain bands|streaks in the sky)|why (?:is|are) (?:the |those )?(?:rain|rain bands|curtains) (?:glowing|bright))$/.test(text)) return 'curtains';
   if (
     /^(?:make it rain(?: methane)?|(?:start|turn on|see|show(?: me| us)?) (?:the |a |some )?(?:methane )?(?:rain|shower|rainstorm))$/.test(
       text,
@@ -56,9 +57,11 @@ export function rainRequest(message: string) {
 export function rainAnswer(message: string, set: (on: boolean) => void) {
   const action = rainRequest(message);
   if (!action) return;
+  if (action === 'curtains')
+    return 'In the illustrated shower, wind tilts sheets of methane rain. Sunlight makes them glow in one direction and they obscure the hills in another. Look for the broken reflection on the waves. ' + rainFact;
   if (action === 'explain') return rainFact;
   set(action === 'start');
   return action === 'start'
-    ? 'Methane shower selected. Look down for expanding rings on the liquid. ' + rainFact
+    ? 'Methane shower selected. Look across the sea for curtains of rain, then down for expanding rings. ' + rainFact
     : 'Shower switched off. The wind waves remain.';
 }

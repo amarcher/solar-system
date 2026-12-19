@@ -286,7 +286,9 @@ Run `node scripts/check-pan.mjs http://localhost:4326` and the existing ring ice
 
 [Cassini found evidence for methane precipitation](https://science.nasa.gov/missions/cassini/cassini-prepares-to-say-goodbye-to-a-true-titan/). This local shower is an artist’s impression. Drop sizes, speed, timing, lighting and sound are illustrative. Impacts perturb the reflected light, leaving the flight path and underlying wave geometry intact. The falling drops and contact rings share a world-space time and position function. Drop heights approximate the three largest swells. Smaller wavelets and shelves can shift the apparent contact.
 
-Compare `BASE_URL=http://localhost:4326 RAIN=1 node scripts/check-kraken.mjs` with the default run. The fixed-clock check measures moving and paused frames, isolates streaks and ripples, and compares the restored frame. For stereo simulation run the XR_SPACE room test with XR_SOUND=1 and XR_RAIN=1. Controller, scripted speech, both eyes, pause, mute, travel and return were exercised. Check actual Quest GPU load and perceived stereo depth and rain balance with a wearer.
+Look across the sea during a shower and ask “What are those curtains?” Wind tilts the illustrated rain above the waves. Two sets of soft bands move with the sea clock. Nearby hills interrupt them. Reflections use the broad swell direction and omit fine streaks to limit shimmer. The bands approximate a rain field, with softer transitions where the sheets meet land. They do not reconstruct observed weather.
+
+Compare `BASE_URL=http://localhost:4326 RAIN=1 node scripts/check-kraken.mjs` with the default run. The fixed-clock check measures moving and paused frames, isolates streaks, ripples, reflected light and drifting rain, and compares the restored frame. For stereo simulation run the XR_SPACE room test with XR_SOUND=1 and XR_RAIN=1. Controller, scripted speech, both eyes, pause, mute, travel and return were exercised. Check actual Quest GPU load and perceived stereo depth and rain balance with a wearer.
 
 ### From Saturn to the Encke Gap
 

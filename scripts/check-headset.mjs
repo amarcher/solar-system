@@ -1566,6 +1566,8 @@ try {
           const held=await elapsed();
           await p.waitForTimeout(600);
           assert.equal(await elapsed(),held);
+          await say('What are those curtains?');
+          await context('wind tilts sheets');
           await say('Does it rain on Titan?');
           await context('Cassini saw evidence');
           await say('Stop the rain');

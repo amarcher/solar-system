@@ -3,6 +3,7 @@ import {FlightDiscs} from '../dragonfly/FlightDiscs';
 import type {RotorDrive} from '../dragonfly/useRotorDrive';
 import { RotorPaths } from '../dragonfly/RotorPaths';
 import {windowFragment, type ShoreWindow} from './aperture';
+import { rainBands } from './rainBands';
 import { rainfall, type Shower } from './titanRain';
 import { mistAmount } from './titanMist';
 import { craftContact } from '../dragonfly/contact';
@@ -505,6 +506,7 @@ float landingLight(vec2 p, float direct, float elevation){
  transmission*=1.-.66*contact*(1.-smoothstep(.015,.14,elevation));
  return mix(1.,transmission,parked);
 }
+${rainBands}
 vec3 stormLight(vec3 c,vec3 ray,float distanceToEye){
  if(rain<=0.)return c;
  float depth=1.-exp(-distanceToEye*.013);
@@ -532,6 +534,7 @@ vec4 atmosphere(vec3 color, float fog){
    vec2 path=coastalAir(cameraPosition,point);
    vec3 film=throughMist(color,v,path);
    film=stormLight(film,v,distance(cameraPosition,point));
+   film=rainBands(film,cameraPosition,v,distance(cameraPosition,point),0.);
    // Diffuse sky light scatters in the shallow sea mist. Preserve the
    // illuminated foot of the cliffs beneath the darker rain deck.
    if(rain>0.)film+=rain*lowMist*vec3(.174,.134,.091)*(1.-path.x)*exp(-max(point.y,0.)*.56);
@@ -590,6 +593,7 @@ void main(){
      float cloud=noise(uv)+.48*noise(uv*2.15)+.22*noise(uv*5.4);
      vec3 deck=vec3(.135,.09,.065)+cloud*vec3(.24,.168,.117);
      film=mix(stormLight(film,v,300.),deck,rain*smoothstep(.02,.54,h)*.82);
+     film=rainBands(film,cameraPosition,v,500.,0.);
    }
    // Roll off the brightest clouds before the red channel clips.
    vec3 high=max(film-.86,vec3(0.));
@@ -1777,7 +1781,7 @@ void main(){
   vec2 shift=sheet==0?vec2(0.):vec2(21.7,4.28);
   float id=float(gl_InstanceID%(1681*7));
   float layer=floor(id/1681.)-3.+floor(cameraPosition.y/3.);
-  vec2 wind=vec2(.11,-.26);
+  vec2 wind=dropLean;
   vec2 cell=floor(frame*(gridCenter-wind*cameraPosition.y)/.72+shift)+vec2(mod(id,41.),mod(floor(id/41.),41.))-20.;
   float phase=showerPhase(cell);
   float cycle=floor(phase)+1.+layer;
@@ -1965,6 +1969,13 @@ void main(){
      cliff*=mix(1.,diffuse*(1.+.64*band+.85*grain),contrast);
    }
    vec3 bank=throughMist(cliff,R,bankPath);
+   if(rain>0.){
+     vec3 wetSky=rainBands(light,point,cloudRay,500.,.72+.28*roughness);
+     // Shorten the reflected contrast range as the camera crosses
+     // multiple ripples per exposure. Preserve the underlying glint.
+     float bandGain=.82-.42*roughness*smoothstep(1.,2.,waveExposure);
+     light=mix(light,wetSky,bandGain*smoothstep(.0,.16,cloudRay.y));
+   }
    vec3 reflected=mix(light,bank,blocker);
    vec3 film=mix(ground,reflected,pow(reflection,.68));
    // Spread the solar glint over a wider cone when several wave normals

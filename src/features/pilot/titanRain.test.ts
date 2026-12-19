@@ -22,6 +22,8 @@ describe('Kraken Mare showers', () => {
     const change = vi.fn();
     expect(rainAnswer('Does it rain on Titan?', change)).toContain('Cassini');
     expect(rainAnswer('Do not make it rain.', change)).toBeUndefined();
+    expect(rainAnswer('What are those curtains?', change)).toContain('imagined');
+    expect(rainAnswer('Why is the rain glowing?', change)).toContain('Sunlight');
     expect(change).not.toHaveBeenCalled();
     rainAnswer('Stella, can we see methane rain?', change);
     rainAnswer('Stop the rain!', change);
