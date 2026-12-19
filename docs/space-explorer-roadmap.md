@@ -420,7 +420,7 @@ Use JUPITER_SIZE=1 with check-europa-sky.mjs for all four hosts, touch, command 
 
 ### Entering Europa
 
-A short-lived worker prepares the four ice tiles around the default site during the XR session. Their coarse and fine arrays occupy under 10 MiB. The room cache includes the worker for offline startup. The stream uses matching tile keys and radius and builds everything else as usual. A missed or unavailable worker never gates entry. Desktop cloud decks belong to pilot flights. The headset has a separate Jupiter flight renderer.
+A short-lived worker prepares the four ice tiles around the default site during the XR session. Their coarse and fine arrays occupy under 10 MiB. The room bundle embeds the worker for offline startup. The stream uses matching tile keys and radius and builds everything else as usual. A missed or unavailable worker never gates entry. Desktop cloud decks belong to pilot flights. The headset has a separate Jupiter flight renderer.
 
 With the scripted guide, run `XR_GUIDE=http://localhost:4324 XR_WINDOW=1 ROOM_GUIDE=1 XR_SPACE=1 node scripts/check-headset.mjs` to visit the ice twice and inspect the prepared meshes. Repeat with `XR_COLD_ICE=1` to exercise direct generation. Check the cloud flight separately with `XR_GUIDE=http://localhost:4324 XR_CLOUD=1 ROOM_GUIDE=1 node scripts/check-headset.mjs`.
 

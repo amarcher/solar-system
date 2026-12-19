@@ -88,7 +88,7 @@ function offlineRoom(): Plugin {
       // Vite's lazy Three loader facade can be present only in a rewritten
       // preload map, outside the dynamicImports reported by the bundler.
       for (const file of Object.keys(bundle)) {
-        if (file.startsWith('assets/GLTFLoader-') || file.startsWith('assets/entryIce.worker-')) include(file)
+        if (file.startsWith('assets/GLTFLoader-')) include(file)
       }
       const profiles = ['meta-quest-touch-plus', 'meta-quest-touch-plus-v2', 'oculus-touch-v3', 'generic-hand']
       for (const model of profiles) {

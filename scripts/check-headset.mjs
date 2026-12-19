@@ -158,7 +158,7 @@ try {
       const Original = Worker;
       window.Worker = class extends Original {
         constructor(url, options) {
-          if (String(url).includes('entryIce.worker')) throw Error('Terrain worker unavailable');
+          if (options?.name === 'europa-ice') throw Error('Terrain worker unavailable');
           super(url, options);
         }
       };
@@ -4997,6 +4997,7 @@ try {
         panels().Titan && scene.getObjectByName('Titan haze') && draws>100);
       // Terrain preparation must be available without a worker download.
       await page.waitForFunction(() => performance.getEntriesByName('kraken-coast-ready').length > 0);
+      await page.waitForFunction(() => performance.getEntriesByName('europa-ice-ready').length > 0);
       await page.screenshot({path:'/tmp/offline-room.jpg'});
       // Look down to recall the dock. Wait for actual controller hover,
       // since the dock can still be moving after an XR frame on slow GPUs.
