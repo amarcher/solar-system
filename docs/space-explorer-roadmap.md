@@ -40,6 +40,10 @@ The opening tabletop draws eleven 2K JPEGs together. Profiling the first stereo 
 
 Run `TRIALS=3 BASE_URL=http://localhost:4326 node scripts/check-room-maps.mjs` against a production preview. The paired runs disable and enable transfers, hold the pose, compare the two-eye pixels and measure gaps between browser draws. On the development machine the longest interval fell from 236–250 ms to 75–92 ms. The largest difference across the three stereo pairs was one channel step. These are Chrome results with simulated poses. The Quest launch log reports five-second windows. Check actual device response, memory and sustained behavior separately.
 
+For the Milky Way and Hubble Jupiter maps the room uses asynchronous bitmap decode directly from the source files. A Quest 3 probe with the same renderer and warmed image data measured 34 ms and 124 ms respectively for synchronous HTML uploads, versus 1 ms and 6 ms after asynchronous decode. These are individual API calls. Loading, decoding and first scene setup still take time.
+
+Run `XR_MAPS=1 XR_GUIDE=http://localhost:4324 XR_JOURNEY=1 XR_SPACE=1 ROOM_GUIDE=1 OUTER_LINK='/planets/jupiter?scene=europa&journey=outer-worlds' node scripts/check-headset.mjs` with the local scripted guide. The test delays the 4K Milky Way until the renderer binds the 2K overview. It checks that the renderer actually switches to the sharper image, then compares every RGB channel of both the 4K sky and Jupiter against the original loader. Avoid timing the readback run.
+
 ## Titan sound verification
 
 Open `/?scene=kraken`, click or tap empty space, choose More, then cycle the speaker through soft, louder and off. On Quest, use Go to space and visit Kraken Mare. Look down for the speaker. Ask Stella “Are these sounds real?” or “Mute Titan sounds”. The sounds are procedural illustrations. No recording or location permission is needed for the sound layer. The microphone is separate.

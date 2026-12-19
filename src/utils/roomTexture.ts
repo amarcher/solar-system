@@ -1,10 +1,39 @@
-import type { Texture } from 'three';
+import { Texture } from 'three';
 
-// Only the opaque, equirectangular maps in the opening tabletop. Gallery
-// photographs and scientific layers keep their original HTML images.
+// Opaque equirectangular maps in the opening tabletop.
 const roomMap =
   /\/textures\/2k\/(?:(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune|pluto|ceres)_diffuse|earth_clouds)\.jpg$/;
 const owned = new WeakMap<Texture, ImageBitmap>();
+
+// The full-size sky and cloud maps arrive during flight. Drawing the
+// 3600px PNG through a canvas can itself block several headset frames.
+// Decode the encoded bytes asynchronously with the WebGL orientation.
+const flightMap = /\/textures\/(?:skybox\/galaxy_milky_way_[24]k\.jpg|hubble\/jupiter-2019\.png)$/;
+
+function adopt(texture: Texture, bitmap: ImageBitmap) {
+  owned.set(texture, bitmap);
+  texture.image = bitmap;
+  texture.flipY = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export async function loadRoomMap(url: string, fallback: () => Promise<Texture>) {
+  if (flightMap.test(url) && typeof createImageBitmap === 'function') {
+    try {
+      const response = await fetch(url);
+      if (response.ok) {
+        const bitmap = await createImageBitmap(await response.blob(), { imageOrientation: 'flipY' });
+        return adopt(new Texture(), bitmap);
+      }
+    } catch {
+      // Fetch or bitmap decode unavailable. Keep the original image loader.
+    }
+  }
+  const texture = await fallback();
+  prepareRoomMap(texture, url);
+  return texture;
+}
 
 /** Stage the first upload while each JPEG arrives, before the first stereo
  * draw needs all of them at once. ImageBitmap ignores UNPACK_FLIP_Y_WEBGL,
@@ -23,11 +52,7 @@ export function prepareRoomMap(texture: Texture, url: string) {
     }
     ctx.drawImage(image, 0, 0);
     if (ctx.isContextLost?.()) return;
-    const bitmap = canvas.transferToImageBitmap();
-    owned.set(texture, bitmap);
-    texture.image = bitmap;
-    texture.flipY = false;
-    texture.needsUpdate = true;
+    adopt(texture, canvas.transferToImageBitmap());
   } catch {
     // Keep the loaded JPEG if this browser cannot transfer the surface.
   }
