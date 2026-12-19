@@ -319,3 +319,9 @@ Run `node scripts/check-ring-ice.mjs http://localhost:4326` and `RINGS_LINK=1 XR
 A production browser received a cached 404 for the hashed room entry while the identical filename with a fresh query served JavaScript. The scene loader cannot recover until that entry executes. A small independent script now retries that same-origin entry once with a different cache key, keeping the URL and linked destination in place. After eight seconds without startup the HTML offers a manual reload. This does not fix missing deployments or guarantee recovery of every dependency.
 
 Exercise the first-request failure in XR_BOOT and the sustained outage with a delayed helper in check-explorer. Check a single session, the linked destination, the room security policy and the manual return after service recovers.
+
+### Quest 3 dune flight
+
+The installed app reached about 118 fps in the room but only 20 fps standing on Titan, even without starting a cast. At 72 Hz the original terrain still delivered about 20 fps. Separately, the same headset confirmed a cached startup script 404 and a successful retry. After launch recovery shipped, Leave and relaunch worked with the original APK.
+
+Keep the web and Kraken treatments. For stereo dunes, use a lighter sand shader, a world-fixed grid with fewer outer cells, shorter transitions between stone detail levels and a 72 Hz target where supported. The local launch log samples ground and flight separately. Test with TITAN_ONLY=1 and SHOTS=1 in check-headset, then repeat on USB hardware. Check casting and sustained thermals with a wearer. Fine gravel, sand shadows and windblown dust are less detailed in stereo.

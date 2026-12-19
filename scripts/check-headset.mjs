@@ -6307,6 +6307,18 @@ try {
       await page.waitForTimeout(2900);
       await click('Land on Titan');
       await panel('Back to model');
+      const duneBudget = await page.evaluate(() => {
+        const site = scene.getObjectByName('Titan surface');
+        let triangles = 0;
+        site.traverseVisible(mesh => {
+          const g = mesh.geometry;
+          if (!g || mesh.material?.uniforms?.parked === undefined || mesh.name.startsWith('Dragonfly')) return;
+          triangles += (g.index?.count ?? g.attributes.position.count) * (g.instanceCount ?? 1) / 3;
+        });
+        return [site.children[1].geometry.parameters.widthSegments, triangles];
+      });
+      assert.equal(duneBudget[0], 128);
+      assert.ok(duneBudget[1] > 32000 && duneBudget[1] < 140000, JSON.stringify(duneBudget));
       if(process.env.DRAGONFLY){
         await page.waitForFunction(()=>scene.getObjectByName('Dragonfly LV')?.material.uniforms.parked.value===1);
         const projection=await page.evaluate(()=>{

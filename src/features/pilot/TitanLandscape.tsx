@@ -618,11 +618,21 @@ void main(){
  if(!mare){
    // Keep all near knots fixed in world space. Change resolution only
    // outside the displaced ripple band, with a continuous far horizon.
+   #ifdef XR_DUNES
+   // Preserve the 12.5 cm knots underfoot and at Dragonfly's skids.
+   // Widen the outer cells gradually to reach the same hazy skyline.
+   vec2 grid=round(q*64.);
+   vec2 g=abs(grid);
+   vec2 rim=max(g-32.,0.)/32.;
+   vec2 origin=mix(floor(gridCenter*2.)*.5,gridCenter,smoothstep(34.,46.,g));
+   vec2 reach=g*.125+rim*rim*(32.+rim*rim*660.);
+   #else
    vec2 grid=round(q*192.);
    vec2 g=abs(grid);
    vec2 rim=max(g-120.,0.)/72.;
    vec2 origin=mix(floor(gridCenter*2.)*.5,gridCenter,smoothstep(119.,132.,g));
    vec2 reach=g*.125+.375*max(g-120.,0.)+rim*rim*(235.+rim*420.);
+   #endif
    p=origin+sign(grid)*reach;
    point=vec3(p.x,duneSurface(p),p.y);
    sunlit=duneLight(point);
@@ -651,6 +661,32 @@ void main(){
  point=vec3(p.x,height(p),p.y);
  gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }`;
+// Keep the dune palette, lee light, skid shadow and altitude fog in stereo.
+// Filter wind ripples and grit by pixel footprint instead of tracing nearby
+// stones and their shadows for every fragment in both eyes.
+const headsetSand = common + `
+varying float sunlit;
+void main(){
+ vec2 p=point.xz;
+ float d=length(point-cameraPosition);
+ vec3 n=normalize(cross(dFdx(point),dFdy(point)));
+ if(n.y<0.)n=-n;
+ float drift=noise(p*.097)+.4*noise(p*.39);
+ float band=noise(p*vec2(.059,.39)+drift*2.);
+ float f=dot(p,vec2(7.84,3.62))+3.1*sin(.81*p.y-.29*p.x)+1.65*sin(dot(p,vec2(.92,.58)))+3.8*noise(p*.69);
+ float sweep=(1.-smoothstep(.32,2.,fwidth(f)))*(1.-smoothstep(4.,28.,d));
+ float rib=cos(f)*sweep;
+ n=normalize(n-vec3(.094,0.,.043)*rib);
+ float shade=clamp(.59+1.13*dot(n,sun),.34,1.26);
+ vec3 c=mix(vec3(.19,.098,.067),vec3(.55,.345,.19),clamp(.4+.37*(drift-.65)+.25*(band-.5)-.023*point.y,0.,1.));
+ float footprint=max(length(dFdx(p)),length(dFdy(p)));
+ float fleck=(noise(p*33.)-.5)*(1.-smoothstep(.013,.065,footprint));
+ float grain=(noise(p*110.)-.5)*(1.-smoothstep(.004,.017,footprint));
+ c*=shade*(.81+.27*drift+.39*fleck+.57*grain+.16*(noise(p*3.2)-.5));
+ c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit)*landingLight(p,sunlit,0.);
+ gl_FragColor=atmosphere(c,0.);
+}
+`;
 const sand =
   common +
   `
@@ -989,12 +1025,21 @@ void main(){
    mat2 turn=stoneTurn(k);
    #ifdef GRAVEL
    r=chip.z;
+   #ifdef XR_DUNES
+   r*=1.-smoothstep(1.8,3.,distance(p,gridCenter));
+   #endif
    #else
    r=stoneRadius(k,p);
    // Hand off to a coarser shell inside each nearby stone. Both meshes
    // have the same anchor, orientation and material through the overlap.
    float range=distance(p,gridCenter);
+   #ifdef XR_DUNES
    #ifdef DISTANT
+   r*=smoothstep(3.,4.,range)*(1.-smoothstep(13.,19.,range));
+   #else
+   r*=1.-smoothstep(4.,6.,range);
+   #endif
+   #elif defined(DISTANT)
    r*=smoothstep(13.,18.,range);
    #else
    r*=1.-smoothstep(18.,24.,range);
@@ -1201,11 +1246,11 @@ function useTitanResources(native?: TrackedSite) {
   const drops=useMemo(()=>dropGeometry(),[]);
   const dry = useRef<Group>(null);
   const wet = useRef<Group>(null);
-  const rocks = useMemo(() => stoneField(25, 2), []);
+  const rocks = useMemo(() => stereo ? stoneField(7, 1) : stoneField(25, 2), [stereo]);
   const talus = useMemo(() => stoneField(38, 0), []);
   const bank = useMemo(() => stoneField(25, 1), []);
-  const distant = useMemo(() => stoneField(54, 0), []);
-  const gravel = useMemo(() => stoneField(33, 1), []);
+  const distant = useMemo(() => stoneField(stereo ? 20 : 54, 0), [stereo]);
+  const gravel = useMemo(() => stereo ? stoneField(13, 0) : stoneField(33, 1), [stereo]);
   useFrame((_, dt) => {
     if (!native) return;
     if(native.passage){
@@ -1443,6 +1488,8 @@ function TitanMeshes({
   onVehicle,
   selectable, drive,eye,
 }: Resources & Pick<TrackedSite, 'onVehicle' | 'selectable' | 'drive' | 'eye'> & { native?: boolean; mare?: boolean; overlay?: boolean }) {
+  const dunes = native && !mare;
+  const duneDefines = dunes ? { XR_DUNES: 1 } : {};
   return (
     <>
       <mesh raycast={ignoreRaycast} renderOrder={overlay?-15:-2} frustumCulled={false}>
@@ -1460,11 +1507,13 @@ function TitanMeshes({
         />
       </mesh>
       <mesh raycast={ignoreRaycast} renderOrder={overlay?-14:-1} frustumCulled={false}>
-        <planeGeometry args={[1, 1, 384, 384]} />
+        <planeGeometry args={dunes ? [1, 1, 128, 128] : [1, 1, 384, 384]} />
         <shaderMaterial
           uniforms={uniforms}
+          key={dunes ? 'dunes' : 'terrain'}
+          defines={duneDefines}
           vertexShader={terrain}
-          fragmentShader={sand}
+          fragmentShader={dunes ? headsetSand : sand}
           transparent={!native || overlay}
           side={DoubleSide}
         />
@@ -1509,7 +1558,7 @@ function TitanMeshes({
           <Dragonfly drive={drive} eye={eye} uniforms={uniforms} native={native} onVehicle={onVehicle} selectable={selectable} />
           <mesh raycast={ignoreRaycast} geometry={distant} frustumCulled={false}>
             <shaderMaterial
-              defines={{ DISTANT: 1 }}
+              defines={{ ...duneDefines, DISTANT: 1 }}
               uniforms={uniforms}
               vertexShader={stones}
               fragmentShader={stoneColor}
@@ -1518,7 +1567,7 @@ function TitanMeshes({
           </mesh>
           <mesh raycast={ignoreRaycast} geometry={gravel} frustumCulled={false}>
             <shaderMaterial
-              defines={{ GRAVEL: 1 }}
+              defines={{ ...duneDefines, GRAVEL: 1 }}
               uniforms={uniforms}
               vertexShader={stones}
               fragmentShader={stoneColor}
@@ -1527,6 +1576,7 @@ function TitanMeshes({
           </mesh>
           <mesh raycast={ignoreRaycast} geometry={rocks} frustumCulled={false}>
             <shaderMaterial
+              defines={duneDefines}
               uniforms={uniforms}
               vertexShader={stones}
               fragmentShader={stoneColor}
