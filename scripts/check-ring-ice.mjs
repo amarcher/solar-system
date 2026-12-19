@@ -28,6 +28,19 @@ try {
         if (!s.isScene) return;
         s.onAfterRender = (_gl, scene, cam) => {
           const mesh = scene.getObjectByName('A ring ice');
+          if (mesh && window.sampleIce) {
+            const gl=_gl.getContext();
+            const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+            const data=new Uint8Array(w*h*4);
+            gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+            let planet=0,ice=0;
+            for(let i=0;i<w*h;i++){
+              if(i>w*h*.65)planet+=data[i*4];
+              if(i>w*h*.18 && i<w*h*.48)ice+=data[i*4+1];
+            }
+            window.illumination=[planet/(w*h*.35),ice/(w*h*.3)];
+            window.sampleIce=false;
+          }
           if (mesh)
             window.ring = {
               sheet: scene.getObjectByName('Approach to Encke')?.visible,
@@ -35,6 +48,8 @@ try {
               scale: scene.getObjectByName('Saturn from Encke').scale.x,
               height: -mesh.parent.position.y,
               t: mesh.material.uniforms.elapsed.value,
+              light: mesh.material.uniforms.sunlight.value,
+              sun: mesh.material.uniforms.sun.value.toArray(),
               yaw: cam.rotation.y,
             };
         };
@@ -65,6 +80,30 @@ try {
     assert.equal(await p.evaluate(() => ring.scale), 1);
     if (touch) await p.touchscreen.tap(190, 320);
     else await p.mouse.move(420, 310);
+    const measure = async name=>{
+      await p.evaluate(()=>window.sampleIce=true);
+      await p.waitForFunction(()=>!sampleIce);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/encke-'+name+touch+'.jpg',quality:95});
+      return p.evaluate(()=>illumination);
+    };
+    const day=await measure('day');
+    await press('Enter Saturn’s shadow');
+    await p.waitForFunction(()=>ring.sun[2]<-.52);
+    await press('Pause drift');
+    const frozen=await p.evaluate(()=>ring);
+    await p.waitForTimeout(300);
+    assert.deepEqual(await p.evaluate(()=>ring),frozen);
+    await press('Resume drift');
+    await p.waitForFunction(()=>ring.light===0 && ring.sun[0]>-.18);
+    const dark=await measure('shadow');
+    console.log({touch,day,dark});
+    assert.ok(dark[0]<day[0]*.6 && dark[1]<day[1]*.7 && dark[1]>4);
+    if(touch)await p.touchscreen.tap(180,450);else await p.mouse.move(260,280);
+    await press('Pause drift');
+    await press('Restore sunlight');
+    await p.waitForFunction(()=>ring.sun[2]>.18 && ring.light===1);
+    const restored=await measure('restored');
+    assert.ok(Math.abs(day[0]-restored[0])<1);
     await press('Replay approach');
     await p.waitForFunction(() => ring.distance > 100000 && ring.sheet);
     await press('Skip approach');

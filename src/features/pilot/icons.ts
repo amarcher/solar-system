@@ -1,4 +1,5 @@
 export const icons = {
+  occultation: 'M14 4a8 8 0 1 0 0 16A9 9 0 0 1 14 4ZM17 4l1-2m2 6 2-1m-2 9 2 1m-5 3 1 2',
   atmosphere:'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20q9-10 0-20',
   infrared:'M5 22V3l-3 4m3-4 3 4m3 15V4l8 7v10l-3-4m3 4 3-4',
   pressure:'M4 19a10 10 0 1 1 16 0H4ZM12 16l5-8M6 10l1 1m5-6v2m-1 9a1 1 0 1 0 2 0a1 1 0 1 0-2 0',

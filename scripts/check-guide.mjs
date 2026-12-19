@@ -52,6 +52,27 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.RING_SHADOW) {
+    await p.goto('/planets/saturn?rings=1', {waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Skip approach'}).click();
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Enter Saturn’s shadow');
+      await wait('Saturn is blocking the Sun');
+      await say('Why did the ice go dark?');
+      await wait('cuts off direct sunlight');
+      await say('Restore sunlight');
+      await wait('The nearby ice is in sunlight');
+      await say('Back to Saturn');
+      await p.locator('.ice-view').waitFor({state:'detached'});
+      assert.deepEqual(errors,[]);
+      console.log('Saturn shadow, explanation, sunlight and return passed');
+    }finally{ console.log(await p.evaluate(()=>updates.slice(-3).map(t=>t.slice(0,170)))) }
+    await browser.close();process.exit(0);
+  }
   if (process.env.PALE_DOT) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

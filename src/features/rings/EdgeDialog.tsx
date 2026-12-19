@@ -1,3 +1,4 @@
+import { shadowCredit, shadowSource } from './ringSun';
 import { rainBrief, rainSource } from './rain';
 import { breakupBrief, breakupLabel, minutes, type Breakup } from './breakup';
 import { useEffect, useRef, useState } from 'react';
@@ -201,6 +202,8 @@ export function EdgeDialog({
       {view.opening === 1 && guide}
       <header>
         {button('back', diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
+        {!approaching && !diagram && view.opening===1 &&
+          button(view.sun.shadow?'light':'occultation',view.sun.label,()=>view.selectShadow())}
         {voice && button('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
         {view.opening === 1 &&
           button(
@@ -248,7 +251,10 @@ export function EdgeDialog({
               </a>
             </>
           ) : (
-            edgeBrief
+            <>
+              {edgeBrief} {shadowCredit}
+              <a href={shadowSource} target="_blank" rel="noreferrer">Cassini · Saturn at night ↗</a>
+            </>
           )}
           <a href={ringFrames.saturn.source} target="_blank" rel="noreferrer">
             PDS · Ring dimensions ↗
