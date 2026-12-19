@@ -66,3 +66,11 @@ Titan clips its own shore shaders. The other two views use a shared mask in room
 On screens and in headsets, Outer Worlds keeps that coast live briefly as Saturn’s rings open through it. The opening is a storytelling effect. Reduced motion skips expansion. Watch for dropped frames on hardware during the short double render.
 
 With a scripted dev server run `XR_GUIDE=http://127.0.0.1:4324 ROOM_GUIDE=1 XR_SPACE=1 XR_WINDOW=1 node scripts/check-headset.mjs`. The check reads both eye buffers before and after a 24 cm lateral lean, checks turning away, verifies that the original mesh survives entry for each world, and checks close and step-away behavior. Verify tracking, performance and passthrough separately in a worn headset. Run the screen and stereo journey checks above for the crossing and `BASE_URL=http://127.0.0.1:4324 node scripts/check-kraken.mjs` for water stability.
+
+### Walking around Dragonfly
+
+On the Titan dunes in VR, inspect the vehicle and use either chevron or say “step right” or “step left”. Each step moves to a stationary view 45° around the parked model. Back restores the original ground position. A selected assembly and viewing side survive a handoff to a browser. Highlighting the rotors shows the eight blade paths in VR, on the room model and on screens.
+
+[NASA’s specifications](https://science.nasa.gov/mission/dragonfly/spacecraft-and-instruments/) give a rotor diameter of 1.35 m and vehicle dimensions of 3.85 × 3.85 × 1.75 m. Our [printable model](https://science.nasa.gov/3d-resources/dragonfly/) spans about 4.48 × 3.81 × 1.58 m including protrusions. Its proportions, finish and hub placements are approximate. Preserve the blade and skid geometry instead of stretching it to the bounding box. The paths show swept diameters with separate colors for the upper and lower rotors. The parked craft stays still.
+
+Run the scripted dev server checks with `XR_GUIDE=http://localhost:4324 DRAGONFLY=1 node scripts/check-headset.mjs http://localhost:4324` and replace `DRAGONFLY=1` with `MINIATURE=1 ROOM_GUIDE=1` for the tabletop. Stereo simulation verified the circuit, eye separation, highlight and return. Check whether the step size feels comfortable and the controls are discoverable in a worn Quest.

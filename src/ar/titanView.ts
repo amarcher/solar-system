@@ -1,4 +1,4 @@
-import { inspectFrom, showPart } from '../features/dragonfly/inspection';
+import { inspectFrom } from '../features/dragonfly/inspection';
 import type { CraftPart } from '../features/dragonfly/parts';
 import { launch } from '../features/pilot/flight';
 import { neutral } from '../features/pilot/model';
@@ -38,7 +38,9 @@ export function titanReturn(origin: string, anchor: TitanAnchor, seconds: number
     const inspection = inspectFrom(aim);
     if (inspection) {
       inspection.yaw = Math.atan2(x - lander.x, z - lander.z);
-      aim.dragonfly = part ? showPart(inspection, part) : inspection;
+      // Keep the side the visitor chose. A preset close-up can flip
+      // to the opposite side or jump above the craft on XR exit.
+      aim.dragonfly = { ...inspection, part };
     }
   }
   const href = viewLink(origin, { level: 'surface', planet: 'saturn', moon: 'titan' },

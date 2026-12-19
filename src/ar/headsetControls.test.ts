@@ -110,3 +110,10 @@ it('keeps the aimed mic available after a glance and still honors hide', () => {
   lookUp(true);
   expect(bar.opacity).toBe(0);
 });
+
+it('keeps both Dragonfly steps next to Back with room and microphone controls', () => {
+  const buttons = ['sound','back','previousPhoto','nextPhoto','fly','waves','room','stop','exit']
+    .map(icon => ({icon, fixed:['room','stop','exit'].includes(icon)}));
+  const {primary} = headsetRows(buttons, true);
+  expect(primary.map(b => b.icon)).toEqual(['back','previousPhoto','nextPhoto','room','stop','exit']);
+});

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
-import { pointDune, stepToDune, stepToDragonfly, advanceTitan, steerTitan, titanAnchor, titanSpot } from './titanSite';
+import { circleDragonfly, pointDune, stepToDune, stepToDragonfly, advanceTitan, steerTitan, titanAnchor, titanSpot } from './titanSite';
 import { lander, titanFloor } from '../features/pilot/titan';
 import { shore } from '../features/pilot/kraken';
 import { arSceneContext } from './arVoice';
@@ -211,4 +211,24 @@ it('projects a rotated room ray onto the dunes and retains head pose across a de
   expect(moved.anchor.motion).toBe('ground');
   expect(pointDune(titanAnchor('kraken', head, direction), head, aim)).toBeUndefined();
   expect(pointDune({...anchor, motion:'flight'}, head, aim)).toBeUndefined();
+});
+
+it('circles Dragonfly in eight stationary views without rotating the craft or changing eye height', () => {
+  const head = new Vector3(1, 1.19, -0.8);
+  const forward = new Vector3(1, 0, 0);
+  const {anchor: start} = stepToDragonfly(titanAnchor('titan', head, forward), head)!;
+  let anchor = start;
+  for (let i = 0; i < 8; i++) {
+    head.x += 0.05;
+    anchor = circleDragonfly(anchor, head, 1);
+    const eye = head.clone().applyQuaternion(anchor.turn).add(anchor.position);
+    expect(eye.y - titanFloor(eye.x, eye.z)).toBeCloseTo(head.y);
+    const toward = new Vector3(lander.x - eye.x, 0, lander.z - eye.z);
+    expect(toward.length()).toBeCloseTo(3.35);
+    expect(toward.normalize().dot(forward.clone().applyQuaternion(anchor.turn))).toBeGreaterThan(0.999);
+    expect(anchor.motion).toBe('ground');
+  }
+  expect(anchor.x).toBeCloseTo(start.x);
+  expect(anchor.z).toBeCloseTo(start.z);
+  expect(anchor.turn.angleTo(start.turn)).toBeCloseTo(0);
 });
