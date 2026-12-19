@@ -7,9 +7,11 @@ import { huygens } from '../features/dragonfly/mission';
 import { KrakenRelief } from './KrakenRelief';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SRGBColorSpace, TextureLoader, type Texture, Vector2 } from 'three';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { MathUtils, SRGBColorSpace, TextureLoader, type Texture, type Mesh, Vector2 } from 'three';
 import { abell } from '../features/atlas/abell';
 import { galaxyShader, useGalaxyDetails } from '../features/atlas/GalaxyDetails';
+import { blueMarble, stormScale } from '../features/pilot/stormScale';
 import { goldPair, clipperPair, terraPair, opal, detailSpan, landmarkOffset, type PhotoView } from './photoView';
 import { createLabelTexture, finish } from './textSprite';
 
@@ -67,6 +69,10 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
   const [later, setLater] = useState<Texture>();
   const split = useRef({value:.5});
   const image = view.image;
+  const earth = useRef<Mesh>(null);
+  const comparison = !!view.earth;
+  const slide = useRef(view.earth?.value ?? 1);
+  const reduced = useReducedMotion();
   const frame = image === huygens ? huygens.frame : undefined;
   const details = useGalaxyDetails(image, view.status === 'ready');
   const clipper = image === clipperPair;
@@ -93,14 +99,18 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
       return ()=>{live=false;};
     }
     const loader = new TextureLoader();
-    if (image === terraPair || image === goldPair) {
+    if (image === terraPair || image === goldPair || comparison) {
       // Publish a comparison only after both registered layers arrive.
       const first = loader.loadAsync(image.src);
-      const last = loader.loadAsync(image.later);
+      const last = loader.loadAsync(image === terraPair || image === goldPair ? image.later : blueMarble.src);
       Promise.all([first, last]).then(([a,b]) => {
         if (!live) return;
         a.colorSpace = b.colorSpace = SRGBColorSpace;
         setMap(a);
+        if (comparison) {
+          b.repeat.setScalar(blueMarble.span);
+          b.offset.setScalar((1 - blueMarble.span) / 2);
+        }
         setLater(b);
         report(image, 'ready');
       }, () => { if (live) report(image, 'failed'); });
@@ -116,12 +126,26 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
       report(image, 'ready');
     }, undefined, () => { if (live) report(image, 'failed'); });
     return () => { live = false; texture.dispose(); };
-  }, [image, player, report]);
+  }, [image, player, report, comparison]);
+
+  const height = image === abell ? 1.16 : 1.51;
+  const creditHeight = 1.28 * attribution.image.height / attribution.image.width;
+  const width = clipper || gold ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
+  const scale = comparison ? stormScale(width, height) : undefined;
 
   // Magnify at the chosen UV without changing either eye's projection.
   // Clamp the crop at the plate boundary so every pixel remains real.
-  useFrame(() => {
+  useFrame((_, dt) => {
     if (!map || view.rover) return;
+    if (view.earth && scale) {
+      map.repeat.set(width / scale.mapWidth, height / scale.mapHeight);
+      map.offset.set(-scale.left / scale.mapWidth, 1 + (scale.top - height) / scale.mapHeight);
+      const { value, direct } = view.earth;
+      slide.current = direct || reduced || Math.abs(value - slide.current) < 0.0005
+        ? value : MathUtils.damp(slide.current, value, 19, dt);
+      if (earth.current) earth.current.position.x = (slide.current - 0.5) * scale.travel;
+      return;
+    }
     if (view.divider) split.current.value = view.divider.value;
     const span = detailSpan(view);
     map.repeat.setScalar(span);
@@ -140,9 +164,6 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
     }
   });
 
-  const height = image === abell ? 1.16 : 1.51;
-  const creditHeight = 1.28 * attribution.image.height / attribution.image.width;
-  const width = clipper || gold ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
   return <group position={view.anchor} rotation-y={view.yaw}>
     {view.relief?.grid && <MelasRelief view={{...view.relief,grid:view.relief.grid}} press={select}/>}
     {map && view.coast && <KrakenRelief map={map} coast={view.coast} press={()=>select(new Vector2(.5,.5))} finish={finishRoute}/>}
@@ -150,9 +171,9 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
     {map && !view.rover && !view.coast && <mesh name="Telescope photograph" {...pointer}>
       <planeGeometry args={[width, height]} />
       <meshBasicMaterial map={map} toneMapped={false}
-        customProgramCacheKey={() => gold ? 'gold-comparison' : clipper ? 'clipper-comparison' : later ? 'terra-comparison' : details ? image.src : 'photo'}
+        customProgramCacheKey={() => gold ? 'gold-comparison' : clipper ? 'clipper-comparison' : later && !comparison ? 'terra-comparison' : details ? image.src : 'photo'}
         onBeforeCompile={shader => {
-          if (clipper || later) {
+          if (clipper || (later && !comparison)) {
             shader.uniforms.terraLater = {value:later ?? map};
             shader.uniforms.terraSplit = split.current;
             // Compare the same image UV on each side. The divider uses
@@ -201,6 +222,10 @@ export function NewsPhoto({ view, report, select, drag, finishRoute }: {
             sample, sample + '\ndiffuseColor.rgb = cluster(diffuseColor.rgb, vMapUv);'
           );
         }} />
+    </mesh>}
+    {scale && later && <mesh ref={earth} name="Earth for scale" position-z={.001} raycast={() => {}}>
+      <circleGeometry args={[scale.diameter / 2, 128]} />
+      <meshBasicMaterial map={later} toneMapped={false} />
     </mesh>}
     {map && view.marker && view.detail && <mesh name="Telescope landmark" position={[
       width * landmarkOffset(view.detail.x, detailSpan(view)),

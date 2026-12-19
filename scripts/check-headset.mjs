@@ -1507,6 +1507,53 @@ try {
       assert.equal(crop.eyes,2);
       assert.ok(Math.abs(crop.x-725)<1 && Math.abs(crop.y-1128)<1);
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/opal82'+mode+'.jpg',quality:96});
+      if (room) {
+        await say('Show controls');
+        await select('Compare with Earth');
+      } else await say('Put Earth next to the Great Red Spot');
+      await context('Earth for scale');
+      await p.waitForFunction(()=>scene.getObjectByName('Earth for scale')?.position.x > 0);
+      await p.waitForTimeout(500);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/storm-'+mode+'.jpg',quality:96});
+      const measure = () => p.evaluate(()=>{
+        const earth = scene.getObjectByName('Earth for scale');
+        const plate = scene.getObjectByName('Telescope photograph');
+        const { offset,repeat } = plate.material.map;
+        const { width,height } = plate.geometry.parameters;
+        const stormX = ((725/3600-offset.x)/repeat.x-.5)*width;
+        const stormY = ((1-1128/1800-offset.y)/repeat.y-.5)*height;
+        const diameter = 2*earth.geometry.parameters.radius;
+        return {distance:(earth.position.x-stormX)/diameter, stormY,
+          pixels:diameter/width*repeat.x*3600, eyes:eye.cameras.length};
+      });
+      const side=await measure();
+      console.log('Earth and storm',side);
+      assert.ok(Math.abs(side.distance-1.36)<.001 && Math.abs(side.stormY)<.001);
+      assert.ok(side.pixels>112 && side.pixels<115 && side.eyes===2);
+      // Drag halfway with a real trigger gesture. A tap alone toggles the ends.
+      await p.evaluate(()=>aimAt('Telescope photograph',0,false,.22,[.57,0,0]));
+      await p.waitForTimeout(180);
+      await p.evaluate(()=>trigger(1));
+      await p.waitForTimeout(160);
+      for (let i=1; i<=6; ++i) {
+        await p.evaluate(x=>aimAt('Telescope photograph',0,false,.22,[x,0,0]),.57-.09*i);
+        await p.waitForTimeout(65);
+      }
+      await p.evaluate(()=>trigger(0));
+      await p.waitForTimeout(250);
+      const middle = await measure();
+      console.log('Dragged Earth', middle.distance);
+      assert.ok(middle.distance>.52 && middle.distance<.9);
+      await say('Move Earth back');
+      await p.waitForTimeout(500);
+      await select('Telescope photograph',[.57,0,0]);
+      await p.waitForTimeout(550);
+      assert.ok(Math.abs((await measure()).distance)<.001);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/storm-over-'+mode+'.jpg',quality:96});
+      await say('Move Earth back');
+      await p.waitForFunction(()=>scene.getObjectByName('Earth for scale')?.position.x > 0);
+      await say('Slide Earth over the storm');
+      await p.waitForFunction(()=>scene.getObjectByName('Earth for scale')?.position.x < 0);
       await say('Show the whole map');
       await p.waitForFunction(()=>scene.getObjectByName('Telescope photograph')?.material.map.repeat.x===1);
       await say('Find the Great Red Spot');

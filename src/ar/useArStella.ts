@@ -577,13 +577,15 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             view.back();
             return;
           }
-          const inMap = view?.photo?.image === opal;
+          const inMap = view?.photo?.image === opal || !!view?.photo?.earth;
           const jovian = focus === 'jupiter' || (focus && galilean(focus));
-          const map = inMap || (!view?.photo && (jovian || /\bjupiter\b/i.test(message)))
+          const map = inMap || (!view?.photo && (jovian || /\bjupiter\b|\bgreat red spot\b/i.test(message)))
             ? jupiterPhotoRequest(message, inMap) : undefined;
           if (view && map) {
             const handled = map === 'close' ? view.back()
-              : inMap ? view.locatePhoto(message)
+              : map === 'earth' || map === 'overlap'
+                ? view.photo?.earth ? view.locatePhoto(message) : view.showPhoto(map === 'earth' ? 'earth-storm' : 'earth-over')
+              : inMap && !view.photo?.earth ? view.locatePhoto(message)
               : view.showPhoto(map === 'spot' ? 'red-spot' : 'opal');
             if (handled) {
               turn.begin('atlas');

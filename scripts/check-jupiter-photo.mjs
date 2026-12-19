@@ -72,7 +72,36 @@ try {
     assert.ok(zoomed.width > start.width * 3);
     assert.ok(Math.abs(zoomed.x + (zoomed.width * 725) / 3600 - p.viewportSize().width / 2) < 2);
     if (process.env.SHOTS) await p.screenshot({ path: '/tmp/opal81' + touch + '.jpg', quality: 97 });
+    await press('Compare with Earth');
+    const slider = p.getByRole('slider', { name: /Slide Earth/ });
+    await slider.waitFor();
+    await p.locator('.jupiter-photo__earth img').evaluate(i=>i.decode());
+    assert.equal(new URL(p.url()).searchParams.get('compare'), 'red-spot');
+    const disk = p.locator('.jupiter-photo__earth');
+    const initial = await disk.boundingBox();
+    const x = initial.x + initial.width/2, y = initial.y + initial.height/2;
+    if (touch) {
+      const cdp = await p.context().newCDPSession(p);
+      for (const [type,dx] of [['touchStart',0],['touchMove',-.5],['touchMove',-1.45],['touchEnd',0]])
+        await cdp.send('Input.dispatchTouchEvent', {type,
+          touchPoints:type==='touchEnd' ? [] : [{x:x+dx*initial.width,y}]});
+    } else {
+      await p.mouse.move(x,y);
+      await p.mouse.down();
+      await p.mouse.move(x-initial.width*1.45,y,{steps:10});
+      await p.mouse.up();
+    }
+    await p.waitForFunction(()=>document.querySelector('.jupiter-photo [role=slider]').ariaValueNow==='0');
+    const over = await disk.boundingBox();
+    assert.ok(Math.abs(initial.x-over.x-1.36*initial.width)<.2);
+    const map = await p.locator('.jupiter-photo__comparison > img').boundingBox();
+    assert.ok(Math.abs(map.x+map.width*725/3600-over.x-over.width/2)<.2);
+    assert.ok(Math.abs(map.y+map.height*1128/1800-over.y-over.height/2)<.2);
+    if (touch) await slider.tap();
+    else await p.keyboard.press('End');
+    await p.waitForFunction(()=>document.querySelector('.jupiter-photo [role=slider]').ariaValueNow==='100');
     await press('Whole map');
+    await p.waitForFunction(()=>!new URL(location.href).searchParams.has('compare'));
     if (touch) {
       const cdp = await p.context().newCDPSession(p);
       for (const [type, d] of [
