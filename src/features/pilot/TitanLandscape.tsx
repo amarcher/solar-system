@@ -1,3 +1,4 @@
+import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
 import {sampleScout,scoutDuration,pad,parkedPose} from '../dragonfly/scout';
 import {FlightDiscs} from '../dragonfly/FlightDiscs';
 import type {RotorDrive} from '../dragonfly/useRotorDrive';
@@ -549,6 +550,9 @@ varying vec3 point;
 void main(){
  point=position+cameraPosition;
  gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+ #ifdef FAR_SKY
+ gl_Position.z=gl_Position.w;
+ #endif
 }`;
 const skyColor =
   common +
@@ -1005,6 +1009,10 @@ varying float seed;
 void main(){
  vec2 k=floor(gridCenter)+cell;
  vec2 p=k+vec2(hash(k),hash(k+13.));
+ #if defined(XR_SEA) && !defined(TALUS)
+ // Deeply submerged blocks cannot reach the surface even at low tide.
+ if(shore(p)<-2.5){gl_Position=vec4(2.,2.,2.,1.);return;}
+ #endif
  #ifdef GRAVEL
  k=floor(gridCenter*4.)+cell;
  vec3 chip=gravelAt(k);
@@ -1077,11 +1085,19 @@ void main(){
      anchor=rock.x;
      float pockets=smoothstep(.25,.68,noise(p*.39+31.));
      float washBand=1.-smoothstep(.13,.53,abs(anchor+.035));
+     #ifdef XR_SEA
+     r=(.05+.21*seed*seed)*(.4+.6*pockets)*washBand*(1.-smoothstep(5.,7.5,distance(p,gridCenter)));
+     #else
      r=(.05+.21*seed*seed)*(.4+.6*pockets)*washBand*(1.-smoothstep(10.,15.,distance(p,gridCenter)));
+     #endif
      #else
      vec2 rock=bankStone(k,p-k,sizeAt(k));
      anchor=rock.x;
+     #ifdef XR_SEA
+     r=rock.y*(1.-smoothstep(8.,11.5,distance(p,gridCenter)));
+     #else
      r=rock.y*(1.-smoothstep(18.,24.,distance(p,gridCenter)));
+     #endif
      #endif
      if(r<.008){gl_Position=vec4(2.,2.,2.,1.);return;}
      float phi=hash(k+39.)*6.283;
@@ -1244,12 +1260,12 @@ function useTitanResources(native?: TrackedSite) {
     [uniforms],
   );
   const rainMesh=useRef<Mesh>(null);
-  const drops=useMemo(()=>dropGeometry(),[]);
+  const drops=useMemo(()=>dropGeometry(stereo && photographic),[stereo]);
   const dry = useRef<Group>(null);
   const wet = useRef<Group>(null);
   const rocks = useMemo(() => stereo ? stoneField(7, 1) : stoneField(25, 2), [stereo]);
-  const talus = useMemo(() => stoneField(38, 0), []);
-  const bank = useMemo(() => stoneField(25, 1), []);
+  const talus = useMemo(() => stoneField(stereo && photographic ? 20 : 38, 0), [stereo]);
+  const bank = useMemo(() => stoneField(stereo && photographic ? 13 : 25, 1), [stereo]);
   const distant = useMemo(() => stoneField(stereo ? 20 : 54, 0), [stereo]);
   const gravel = useMemo(() => stereo ? stoneField(13, 0) : stoneField(33, 1), [stereo]);
   useFrame((_, dt) => {
@@ -1490,16 +1506,24 @@ function TitanMeshes({
   onVehicle,
   selectable, drive,eye,
 }: Resources & Pick<TrackedSite, 'onVehicle' | 'selectable' | 'drive' | 'eye'> & { native?: boolean; mare?: boolean; overlay?: boolean }) {
+  const stereoSea = native && mare && photographic;
+  const seaDefines = stereoSea ? { XR_SEA: 1 } : {};
+  const blockDefines = stereoSea ? { XR_SEA: 1, BLOCK: 1 } : {};
   const dunes = native && !mare;
+  // After opaque terrain, skip sky shading under the landscape. Portals
+  // still need to reset depth inside the window before drawing the shore.
+  const skyLast = native && !overlay;
   const duneDefines = dunes ? { XR_DUNES: 1 } : {};
   return (
     <>
-      <mesh raycast={ignoreRaycast} renderOrder={overlay?-15:-2} frustumCulled={false}>
-        <sphereGeometry args={[native ? 420 : 1800, 48, 32]} />
+      <mesh raycast={ignoreRaycast} renderOrder={overlay?-15:skyLast?2:-2} frustumCulled={false}>
+        <sphereGeometry args={stereoSea ? [420,144,88] : [native ? 420 : 1800, 48, 32]} />
         <shaderMaterial
           uniforms={uniforms}
-          vertexShader={sky}
-          fragmentShader={skyColor}
+          key={`${stereoSea ? 'sea-sky' : 'sky'}-${skyLast}`}
+          defines={skyLast ? {FAR_SKY:1} : {}}
+          vertexShader={stereoSea ? common + marineSky : sky}
+          fragmentShader={stereoSea ? common + marineSkyColor : skyColor}
           transparent={!native || overlay}
           side={DoubleSide}
           // During the handoff, the sky resets depth outside the hole.
@@ -1509,25 +1533,26 @@ function TitanMeshes({
         />
       </mesh>
       <mesh raycast={ignoreRaycast} renderOrder={overlay?-14:-1} frustumCulled={false}>
-        <planeGeometry args={dunes ? [1, 1, 128, 128] : [1, 1, 384, 384]} />
+        <planeGeometry args={dunes ? [1, 1, 128, 128] : stereoSea ? [1,1,192,192] : [1, 1, 384, 384]} />
         <shaderMaterial
           uniforms={uniforms}
           key={dunes ? 'dunes' : 'terrain'}
           defines={duneDefines}
-          vertexShader={terrain}
-          fragmentShader={dunes ? headsetSand : sand}
+          vertexShader={stereoSea ? common + marineTerrain : terrain}
+          fragmentShader={dunes ? headsetSand : stereoSea ? common + marineRock : sand}
           transparent={!native || overlay}
           side={DoubleSide}
         />
       </mesh>
       {(!native || mare) && (
         <group ref={wet}>
-          <mesh raycast={ignoreRaycast} frustumCulled={false} renderOrder={overlay?-11:1}>
-            <planeGeometry args={[1, 1, 288, 288]} />
+          <mesh raycast={ignoreRaycast} frustumCulled={false} renderOrder={overlay?-11:stereoSea?-2:1}>
+            <planeGeometry args={stereoSea ? [1,1,144,144] : [1, 1, 288, 288]} />
             <shaderMaterial
               uniforms={uniforms}
+              defines={seaDefines}
               vertexShader={waveVertex}
-              fragmentShader={liquid}
+              fragmentShader={stereoSea ? common + rainPattern + marineLiquid : liquid}
               transparent={!native || overlay}
               side={DoubleSide}
             />
@@ -1535,22 +1560,23 @@ function TitanMeshes({
           {photographic && <mesh raycast={ignoreRaycast} geometry={talus} renderOrder={overlay?-12:0} frustumCulled={false}>
             <shaderMaterial
               uniforms={uniforms}
-              defines={{ TALUS: 1 }}
+              defines={{ ...blockDefines, TALUS: 1 }}
               vertexShader={stones}
-              fragmentShader={stoneColor}
+              fragmentShader={stereoSea ? common + marineRock : stoneColor}
               transparent={!native || overlay}
             />
           </mesh>}
           <mesh raycast={ignoreRaycast} geometry={bank} renderOrder={overlay?-12:0} frustumCulled={false}>
             <shaderMaterial
+              defines={blockDefines}
               uniforms={uniforms}
               vertexShader={stones}
-              fragmentShader={stoneColor}
+              fragmentShader={stereoSea ? common + marineRock : stoneColor}
               transparent={!native || overlay}
             />
           </mesh>
           <mesh ref={rainMesh} name="Methane shower" geometry={drops} raycast={ignoreRaycast} frustumCulled={false} renderOrder={overlay?-10:2}>
-            <shaderMaterial uniforms={uniforms} vertexShader={dropVertex} fragmentShader={dropFragment}
+            <shaderMaterial uniforms={uniforms} vertexShader={stereoSea ? stereoDropVertex : dropVertex} fragmentShader={dropFragment}
               transparent depthWrite={false} side={DoubleSide} forceSinglePass/>
           </mesh>
         </group>
@@ -1770,6 +1796,9 @@ float windField(vec2 p, float t){
 uniform float waveExposure;
 varying vec2 gradient;
 varying float windGain;
+#ifdef XR_SEA
+varying vec3 coastal;
+#endif
 void main(){
  if(!mare){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec2 q=position.xy*2.;
@@ -1786,6 +1815,12 @@ void main(){
  vec2 k=vec2(${x},${z});
  float a=dot(p,k)-seconds*${omega}+${phase};
  float m=${amplitude}*(1.-smoothstep(26.,90.,length(k)*distanceToEye));
+ #ifdef XR_SEA
+ // The cubic mesh stretches outside the central patch. Suppress slopes
+ // finer than two grid intervals before they can fold back into glints.
+ vec2 spacing=(10.+2370.*q*q)/72.;
+ m*=1.-smoothstep(1.55,3.14,length(k*spacing));
+ #endif
  // Leave the three swells driving shoreline wash unchanged.
  m*=mix(1.,windGain,smoothstep(1.5,5.,length(k)));
  y+=m*sin(a);
@@ -1805,6 +1840,9 @@ void main(){
    gradient*=gain;
  }
  point=vec3(p.x,y,p.y);
+ #ifdef XR_SEA
+ ${reflectedShore}
+ #endif
  gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }`;
 // A world cell identifies the same impact for the falling bead and sea
@@ -1823,18 +1861,23 @@ vec2 strike(vec2 cell,float cycle){
   return .5+.42*(vec2(hash(key),hash(key+31.))-.5);
 }
 `;
-const dropVertex=common+rainPattern+`
+// Restrict the stereo shower to the visible near field. Keep the same
+// cell coordinates and cycles as the two impact patterns on the water.
+const dropGrid = (stereo: boolean) => stereo ? 29 : 41;
+function makeDropVertex(stereo: boolean) {
+  const width = dropGrid(stereo);
+  return common+rainPattern+`
 varying vec2 bead;
 varying float opacity;
 void main(){
   // Interleave two rotated fields to avoid rows of equally spaced impacts.
-  int sheet=gl_InstanceID/(1681*7);
+  int sheet=gl_InstanceID/(${width*width}*7);
   mat2 frame=sheet==0?mat2(1.):slant;
   vec2 shift=sheet==0?vec2(0.):vec2(21.7,4.28);
-  float id=float(gl_InstanceID%(1681*7));
-  float layer=floor(id/1681.)-3.+floor(cameraPosition.y/3.);
+  float id=float(gl_InstanceID%(${width*width}*7));
+  float layer=floor(id/${width*width}.)-3.+floor(cameraPosition.y/3.);
   vec2 wind=dropLean;
-  vec2 cell=floor(frame*(gridCenter-wind*cameraPosition.y)/.72+shift)+vec2(mod(id,41.),mod(floor(id/41.),41.))-20.;
+  vec2 cell=floor(frame*(gridCenter-wind*cameraPosition.y)/.72+shift)+vec2(mod(id,${width}.),mod(floor(id/${width}.),${width}.))-${(width-1)/2}.;
   float phase=showerPhase(cell);
   float cycle=floor(phase)+1.+layer;
   float size=dropSize(cell,cycle);
@@ -1847,7 +1890,7 @@ void main(){
   vec3 centre=vec3(target.x+height*wind.x,water+height,target.y+height*wind.y);
   float d=distance(centre,cameraPosition);
 
-  opacity=rain*alpha*(.05+.36*size*size)*smoothstep(.7,1.9,d)*(1.-smoothstep(5.,10.,d));
+  opacity=rain*alpha*(.05+.36*size*size)*smoothstep(.7,1.9,d)*(1.-smoothstep(5.,${stereo ? 8 : 10}.,d));
   if(height<=0. || opacity<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
   // Project a short segment of relative travel into each tracked eye.
   vec3 tail=vec3(wind.x,1.,wind.y)*(.05+.037*size)+vec3(travel.x,0.,travel.y)*.38;
@@ -1859,6 +1902,9 @@ void main(){
   opacity*=.67/(1.+.92*length(travel));
   gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }`;
+}
+const dropVertex = makeDropVertex(false);
+const stereoDropVertex = makeDropVertex(true);
 const dropFragment=common+`
 varying vec2 bead;
 varying float opacity;
@@ -1868,12 +1914,12 @@ void main(){
   float highlight=exp(-3.4*dot(bead,bead));
   gl_FragColor=vec4(1.,.84,.64,opacity*highlight);
 }`;
-function dropGeometry(){
+function dropGeometry(stereo: boolean){
   const geo=new InstancedBufferGeometry();
   const quad=new PlaneGeometry(1,1);
   geo.setAttribute('position',quad.attributes.position);
   geo.setIndex(quad.index);
-  geo.instanceCount=41*41*7*2;
+  geo.instanceCount=dropGrid(stereo)**2*7*2;
   return geo;
 }
 

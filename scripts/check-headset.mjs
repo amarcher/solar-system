@@ -6538,7 +6538,17 @@ try {
       await panel('Titan dunes');
       await page.waitForTimeout(850);
       const sea=await readSite();
-      console.log('VR Kraken Mare',sea);
+      const trianglesPerEye = await page.evaluate(() => {
+        let count = 0;
+        scene.getObjectByName('Titan surface').traverseVisible(mesh => {
+          if (!mesh.isMesh) return;
+          const g = mesh.geometry;
+          count += (g.index?.count ?? g.attributes.position.count) * (g.instanceCount ?? 1) / 3;
+        });
+        return count;
+      });
+      console.log('VR Kraken Mare',sea,{trianglesPerEye});
+      assert.ok(trianglesPerEye > 0 && trianglesPerEye < 240000, 'Kraken stereo terrain budget');
       await page.waitForFunction(()=>!panels()['Back to model'] && panels().Leave);
       await shot('shore');
       assert.ok(Math.abs(sea.pos[0]+26)<.002 && Math.abs(sea.pos[2]-246)<.002);

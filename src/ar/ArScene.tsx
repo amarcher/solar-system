@@ -959,10 +959,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     scoutHeld || (!!surface?.anchor.mare && surface.paused));
   const miniatureSound=useEnvironmentSound(showingCraft?'Dragonfly':undefined,stella==='on'||stella==='connecting',false,rotorMix,rotorNote);
   // Give the stereo landscape a sustainable budget. Keep the room's
-  // higher refresh rate outside the dunes and restore it on return.
-  const dunesVisible = surface?.site === 'titan' && !signal;
+  // higher refresh rate outside Titan and restore it on return.
+  const titanVisible = !!ground && !signal;
   useEffect(() => {
-    if (!dunesVisible || !session?.supportedFrameRates?.includes(72) || !session.updateTargetFrameRate) return;
+    if (!titanVisible || !session?.supportedFrameRates?.includes(72) || !session.updateTargetFrameRate) return;
     const previous = session.frameRate;
     if (!previous || previous <= 72) return;
     const target = (rate:number) => session.updateTargetFrameRate!(rate)
@@ -970,15 +970,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       .catch(() => note('frame rate request unavailable'));
     void target(72);
     return () => { void target(previous); };
-  }, [session, dunesVisible]);
+  }, [session, titanVisible]);
   // Most landings happen well after startup diagnostics end. Keep two
   // short samples per activity on device, ignoring suspended sessions.
-  const dunePace = useRef({ motion: '', seconds: 0, frames: 0, slowest: 0, reports: 0 });
+  const titanPace = useRef({ motion: '', seconds: 0, frames: 0, slowest: 0, reports: 0 });
   useFrame((_, delta) => {
-    const motion = dunesVisible ? surface.anchor.motion : '';
-    const sample = dunePace.current;
+    const motion = titanVisible ? (ground.site === 'titan' ? 'Titan dunes ' : 'Kraken Mare ') + ground.anchor.motion : '';
+    const sample = titanPace.current;
     if (motion !== sample.motion || (motion && (delta > 1 || session?.visibilityState === 'hidden'))) {
-      dunePace.current = { motion, seconds: 0, frames: 0, slowest: 0, reports: 0 };
+      titanPace.current = { motion, seconds: 0, frames: 0, slowest: 0, reports: 0 };
       return;
     }
     if (!motion || sample.reports >= 2) return;
@@ -986,8 +986,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     sample.seconds += delta;
     sample.slowest = Math.max(sample.slowest, delta);
     if (sample.seconds < 5) return;
-    note(`Titan dunes ${motion} ${Math.round(sample.frames / sample.seconds)} fps, slowest ${Math.round(sample.slowest*1000)} ms`);
-    dunePace.current = { motion, seconds: 0, frames: 0, slowest: 0, reports: sample.reports + 1 };
+    note(`${motion} ${Math.round(sample.frames / sample.seconds)} fps, slowest ${Math.round(sample.slowest*1000)} ms`);
+    titanPace.current = { motion, seconds: 0, frames: 0, slowest: 0, reports: sample.reports + 1 };
   });
   const titanSite = surface?.anchor;
   const titanClock = surface?.clock;
