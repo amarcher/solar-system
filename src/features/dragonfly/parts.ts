@@ -10,6 +10,11 @@ export const rotorDiameter = 1.35;
 export const dimensions =
   'NASA lists Dragonfly as 3.85 metres long and wide and 1.75 metres tall. The printable model has approximate proportions.';
 
+export const sampleSource = 'https://ntrs.nasa.gov/citations/20210011122';
+export const sampleFact =
+  'Dragonfly’s DrACO drill will loosen grains beside a landing skid. A stream of Titan’s dense air will carry them through a tube into a sample cup. The DraMS mass spectrometer will study the molecules in the sample.';
+export const sampleNote =
+  'The gold trail shows one sample transfer. The route, drill, cup, grain size and timing are illustrated. No results from Titan are implied.';
 export const hardware = {
   antenna: {
     name: 'High-gain antenna',
@@ -23,8 +28,8 @@ export const hardware = {
   },
   skids: {
     name: 'Landing skids',
-    fact: 'The two long runners under Dragonfly support the craft on the ground. To reach another site it takes off again.',
-    source: hardwareSource,
+    fact: 'The two long runners under Dragonfly support the craft on the ground. ' + sampleFact,
+    source: sampleSource,
   },
 };
 
@@ -35,7 +40,7 @@ export function assemblyPart(index: number, height: number): CraftPart | undefin
 }
 
 export function partBrief(part?: CraftPart) {
-  if (!part) return 'Offer “show me the rotors”, “highlight the antenna” or “show the skids”.';
+  if (!part) return 'Offer “show me the rotors”, “highlight the antenna” or “show me how Dragonfly collects samples”.';
   const item = hardware[part];
   return (
     item.name +
@@ -46,6 +51,7 @@ export function partBrief(part?: CraftPart) {
     (part === 'rotors'
       ? ' The pale blue circles trace the upper rotors and amber circles trace the lower ones. The craft is parked. The demonstration speed and sound are illustrative.'
       : '') +
+    (part === 'skids' ? ' ' + sampleNote : '') +
     ' The color is a guide. The part may be hidden from this angle. Offer “clear highlight”. Source: ' +
     item.source
   );
@@ -57,6 +63,7 @@ export function craftReading(
   selected: CraftPart | undefined,
   select?: (part?: CraftPart) => void,
   frame?: (part: CraftPart) => string | void,
+  flying = false,
 ) {
   const text = message
     .toLowerCase()
@@ -74,6 +81,23 @@ export function craftReading(
     )
   )
     return dimensions + ' Source: ' + dimensionSource;
+  const sampling = /^(?:show(?: me| us)? (?:how (?:dragonfly|it) (?:collects?|takes?|analyzes?) (?:a sample|samples)|(?:the |a |dragonfly's )?(?:sample (?:path|transfer|route)|drill|sampling system))|(?:collect|take|trace|follow) (?:a |the )?sample)$/.test(text);
+  if (/^(?:how (?:does|will|can) (?:dragonfly|it) (?:take|collect|analyze) (?:a sample|samples)|what (?:is|are) (?:draco|drams))$/.test(text) ||
+      (selected === 'skids' && /^(?:what are (?:the |those )?(?:gold|golden|glowing) (?:dots|grains|particles)|where (?:does|do) (?:the |those )?(?:sample|grains|particles) go|what happens (?:to the sample|next))$/.test(text)))
+    return sampleFact + (selected === 'skids' ? ' ' + sampleNote : '') + ' Source ' + sampleSource;
+  if (sampling) {
+    if (flying) return 'Wait until Dragonfly lands before sampling.';
+    if (frame) {
+      const unavailable = frame('skids');
+      if (unavailable) return unavailable;
+    } else if (select) select('skids');
+    else return 'Inspect the parked Dragonfly first.';
+    return 'Landing skids highlighted. ' + sampleFact + ' ' + sampleNote;
+  }
+  if (selected === 'skids' && /^(?:hide|stop|clear) (?:the )?(?:sample (?:path|transfer|route)|sampling)$/.test(text) && select) {
+    select();
+    return 'Sample path hidden.';
+  }
   if (/^(?:clear|hide|remove|turn off) (?:the )?(?:highlight|highlights|selection)$/.test(text)) {
     if (!select) return;
     select();
@@ -85,6 +109,7 @@ export function craftReading(
   if (match) {
     const part = /antenna|dish/.test(match[2]) ? 'antenna' : /skid|gear/.test(match[2]) ? 'skids' : 'rotors';
     if (!/^(what|tell)/.test(match[1])) {
+      if (flying) return 'Wait until Dragonfly lands before inspecting its parts.';
       if (frame && match[1].startsWith('show')) {
         const unavailable = frame(part);
         if (unavailable) return unavailable;

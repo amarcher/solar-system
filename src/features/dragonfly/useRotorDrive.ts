@@ -8,6 +8,7 @@ export const rotorNote =
 export function useRotorDrive(
   available: boolean,
   paused: boolean,
+  sampling: boolean,
   highlight: () => void,
   launch?: () => ScoutFlight,
   setHeld?: (paused: boolean) => void,
@@ -18,7 +19,7 @@ export function useRotorDrive(
   const motion = visit.motion;
   const [running, setRunning] = useState(false);
   const [flight, setFlight] = useState<ScoutFlight>();
-  if (!available && running) setRunning(false);
+  if ((!available || sampling) && running) setRunning(false);
   if (flight && (!available || !launch)) setFlight(undefined);
   const depart = () => {
     if (!launch || !available)
@@ -48,6 +49,7 @@ export function useRotorDrive(
   };
   return {
     motion,
+    sampling: available && sampling && !flight,
     flight,
     depart,
     watch,

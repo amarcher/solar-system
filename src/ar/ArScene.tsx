@@ -948,7 +948,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [scoutHeld,setScoutHeld]=useState(false);
   const holdScout=(held:boolean)=>setScoutHeld(held);
   if(!byVehicle && scoutHeld)holdScout(false);
-  const drive=useRotorDrive(!!inspected && (byVehicle || showingCraft),scoutHeld,()=>{
+  const drive=useRotorDrive(!!inspected && (byVehicle || showingCraft),scoutHeld,component==='skids',()=>{
     if(inspected)setMark({model:inspected,part:'rotors'});
   },byVehicle?()=>{
     const a=surface!.anchor;
@@ -3561,7 +3561,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             inspected ? part => setMark({ model: inspected, part }) : undefined,
             !inspected && surface?.site === 'titan' ? part => {
               if (!inspectDragonfly(part)) return 'Land near Dragonfly and wait for the model to appear first.';
-            } : undefined);
+            } : undefined, !!drive.flight);
           if (answer) return answer;
         }
         if (signal || pass || craft) return;

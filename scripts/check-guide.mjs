@@ -1741,6 +1741,13 @@ try {
     await highlight(2);
     await say('Show the landing gear');
     await highlight(3);
+    await say('What are the glowing grains?');
+    await wait('DraMS mass spectrometer');
+    await say('Hide the sample path');
+    await highlight(0);
+    await say('Show me how Dragonfly collects samples');
+    await highlight(3);
+    await p.waitForFunction(()=>window.scenes.some(s=>s.getObjectByName('Titan grains')?.instanceColor));
     await say('Clear highlight');
     await highlight(0);
     assert.deepEqual(errors,[]);

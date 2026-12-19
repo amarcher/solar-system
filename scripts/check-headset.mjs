@@ -1845,7 +1845,12 @@ try {
         await context('Landing skids highlighted');
         await say('What do those do?');
         await context('Landing skids. The two long runners');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Titan grains')?.instanceColor);
+        await p.screenshot({path:'/tmp/draco-'+(room?'room':'space')+'.jpg',quality:95});
+        await say('What are those glowing grains?');
+        await context('DraMS mass spectrometer');
         await select(name, skid);
+        await p.waitForFunction(()=>!scene.getObjectByName('Titan grains'));
         await context('Offer “show me the rotors”');
         await select(name, [1.32,1,.5]);
         await context('Rotor assemblies highlighted');
