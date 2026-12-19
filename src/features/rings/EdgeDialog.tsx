@@ -9,11 +9,13 @@ export function EdgeDialog({
   back,
   voice,
   talking,
+  guide,
 }: {
   view: RingVisit;
   back: () => void;
   voice?: () => void;
   talking: boolean;
+  guide?:React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
@@ -119,6 +121,7 @@ export function EdgeDialog({
           if (prev) view.target = Math.min(24, Math.max(0, view.target + (prev - span()) * 0.055));
         }}
       />
+      {guide}
       <header>
         {button('back', 'Back to Saturn', back)}
         {voice && button('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}

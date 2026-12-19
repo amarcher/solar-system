@@ -38,6 +38,7 @@ import { moonVisitRequest, FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, 
 
 /** What the scene lets the voice guide do. */
 export interface ArControls {
+  journey?:import('../journey/useJourney').Journey;
   ringVisit?:RingVisit;
   photo?: PhotoView;
   visitMap: () => boolean;
@@ -127,7 +128,7 @@ function headsetLocation(view:ArControls) {
 }
 
 function sceneDescription(id: string | null, view: ArControls | null) {
-  const context = describeView(id, view);
+  const context = describeView(id, view) + (view?.journey?.brief?' '+view.journey.brief:'');
   if (!view?.spaceOn) return context;
   return (view.virtual
     ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. Use explore_scene for requested Titan and Galilean moon visits. Back to my room restores passthrough. '
@@ -410,6 +411,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           const hold = keepView(message);
           turn.begin(hold ? 'stay' : undefined);
           const here = controls.current;
+          const guided = here?.journey?.command(message);
+          if(guided){
+            turn.begin('stay');
+            conversation.current?.sendContextualUpdate(guided.startsWith('Return to exploration')?'Choose Go to space or return to the marked spot, then ask again.':guided);
+            return;
+          }
           if (request === 'europa-eclipse' || ((here?.sharedPaused !== undefined || here?.eclipsePaused !== undefined) && (request === 'play' || request === 'pause'))) {
             turn.begin(request);
             conversation.current?.sendContextualUpdate(explore(request));

@@ -168,7 +168,7 @@ try {
         await p.waitForFunction((label) => panels()[label]?.visible, label);
         await p.evaluate((label) => aimAt(label), label);
       }
-      if (audio || process.env.XR_SPACE || process.env.XR_RING_ICE) {
+      if (audio || process.env.XR_SPACE || process.env.XR_RING_ICE || process.env.XR_JOURNEY) {
         // The dock can still be following the head after the glance.
         // Track the icon until the renderer shows its hover enlargement.
         await p.waitForFunction(name => {
@@ -198,7 +198,7 @@ try {
     await p.waitForTimeout(1250);
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -330,6 +330,55 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if (process.env.XR_JOURNEY) {
+      await p.waitForFunction(()=>!!window.guide);
+      await p.evaluate(()=>{window.initial=xr.getSession();window.call=guide;});
+      const press = async label => {
+        await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
+        await p.waitForTimeout(400);
+        await p.evaluate(() => device.quaternion.set(0,0,0,1));
+        await p.waitForFunction(name => !!panels()[name], label);
+        await select(label);
+      };
+      if(room){
+        await say('Start the Outer Worlds journey');
+        await context('Go to space');
+        await press('Go to space');
+        await context('Go to space active');
+      }
+      if(room)await say('Start the Outer Worlds journey');
+      else await press('Outer Worlds journey');
+      const arrived=async (index,mesh)=>{
+        await context('[Outer Worlds '+index+' of 5]');
+        if(mesh)await p.waitForFunction(m=>!!scene.getObjectByName(m),mesh);
+        console.log('Stop',index,mesh);
+      };
+      await arrived(1,'Titan surface');
+      await press('Journey notes');
+      if(process.env.XR_CAPTURE)await p.screenshot({path:process.env.XR_CAPTURE});
+      await say('Pause journey');
+      await context('Journey paused');
+      await say('Resume journey');
+      await arrived(1,'Titan surface');
+      await say('Next stop');
+      await arrived(2,'Saturn from Encke');
+      await press('Back to Saturn');
+      await p.waitForFunction(()=>!scene.getObjectByName('Encke Gap'));
+      await say('Resume journey');
+      await arrived(2,'Saturn from Encke');
+      await say('Next stop');
+      await arrived(3,'resonance-plane-io');
+      await say('Next stop');
+      await arrived(4,'Tide portrait io');
+      await say('Next stop');
+      await arrived(5,'surface-tiles-europa');
+      await say('End journey');
+      await p.waitForFunction(()=>!panels()['Journey notes']);
+      assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+      assert.deepEqual(guideErrors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.XR_RING_ICE) {
       await p.waitForFunction(() => window.guide);
       await p.evaluate(() => guide.clientTools.navigate_to_planet({name:'Saturn'}));

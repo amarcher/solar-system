@@ -1,0 +1,84 @@
+.journey {
+  position: fixed;
+  z-index: 182;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  background: #060e1cd9;
+  color: #f5f7fc;
+  border: 1px solid #d5e5ff42;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  transition: opacity 0.3s;
+  pointer-events: auto;
+}
+.journey button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  min-width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+.journey button:is(:hover, :focus-visible),
+.journey a {
+  color: #ffcb7e;
+}
+.journey button.journey__dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 13px;
+  border-radius: 24px;
+}
+.journey__dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 100%;
+  background: #9aa3b1;
+}
+.journey__dots i[data-here] {
+  background: #ffcb7e;
+  box-shadow: 0 0 7px #ffc76a;
+}
+.journey__caption {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(342px, 80vw);
+  padding: 16px 18px 4px;
+  background: #071121ed;
+  border-radius: 16px;
+  font:
+    500 16px/1.5 'Space Grotesk',
+    sans-serif;
+  max-height: 60dvh;
+  overflow: auto;
+}
+.journey__caption a {
+  display: block;
+  margin-bottom: 6px;
+}
+.journey__caption div {
+  display: flex;
+  justify-content: center;
+}
+.journey[data-idle]:not([data-reading], :has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+.journey[data-idle]:not([data-reading], :has(:focus-visible)) button {
+  pointer-events: none;
+}
+.app:has(.pilot[data-cinema='true']) .journey {
+  display: none;
+}
+@media (max-width: 620px) {
+  .journey {
+    top: calc(72px + env(safe-area-inset-top));
+  }
+}

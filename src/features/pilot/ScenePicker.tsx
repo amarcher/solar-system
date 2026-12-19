@@ -40,7 +40,7 @@ export function ScenePicker({
   phases,
   phaseLink,
   news,
-  tour,
+  tour, journey, resuming,
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   choice: Ref<GalleryChoice>;
@@ -50,6 +50,8 @@ export function ScenePicker({
   image: (id: 'galactic-center' | 'orion') => void;
   news: () => void;
   tour?: () => void;
+  journey?:()=>void;
+  resuming?:boolean;
   start: (id: Expedition) => void;
   phases: () => void;
   phaseLink: () => string;
@@ -150,6 +152,22 @@ export function ScenePicker({
               </svg>
             </button>
           </header>
+          {moonUrl && journey && <a
+            className="scene-picker__journey"
+            href="/?scene=kraken&journey=outer-worlds"
+            aria-label="Outer Worlds journey"
+            onClick={event=>{
+              if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;
+              event.preventDefault();
+              ref.current?.close();
+              journey();
+            }}>
+            <span><small>{resuming?'Resume journey':'Journey · 5 stops'}</small>Outer Worlds</span>
+            <svg aria-hidden width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <circle cx="5" cy="17" r="3"/><circle cx="19" cy="6" r="3"/>
+              <path d="M8 17h8a3 3 0 0 0 0-6H8a2.5 2.5 0 0 1 0-5h8"/>
+            </svg>
+          </a>}
           {moonUrl &&
             scenes.map(([id, world, title]) => (
               <a

@@ -20,6 +20,7 @@ import { tidesVoiceContext, TIDES_OVERLAY_STATE } from '../lessons/tides/model';
 import { aphelionAu, COMPOSITION_NOTES, getRubinAsteroidById, RUBIN_KIND_LABELS, rubinAsteroids } from '../data/rubinAsteroids';
 
 export interface SceneVoiceState {
+  journey?: import('../journey/useJourney').Journey;
   expedition?: string;
   flightWorld?: string;
   startPlanetFlight?: (world: import('../features/pilot/rockyWorld').FlightPlanet) => string;
@@ -196,7 +197,7 @@ export function buildSceneContext(state: SceneVoiceState): string {
   const lines = ['[CURRENT SCENE FEATURES]', `View: ${state.mode === 'artistic' ? 'Explore' : state.mode === 'orrery' ? 'Orrery' : 'Sky'}. Display preference: ${state.quality}.`];
   if (state.startPlanetFlight) lines.push('On a direct visitor request the app can fly over Mercury, Venus or Mars, or through the clouds of Jupiter, Saturn, Uranus or Neptune. Offer “Fly through Valles Marineris” or “Fly through Neptune’s clouds”. Wait for the flight context. These are illustrated views.');
   if (state.pointOrbit) lines.push(orbitHint);
-  if (state.pointOrbit && state.nav.level==='planet' && state.nav.planetId==='saturn' && state.mode==='artistic') lines.push(edgeHint);
+  if (state.pointOrbit && state.nav.level==='planet' && state.nav.planetId==='saturn') lines.push(edgeHint);
   if (state.pointOrbit && state.nav.level==='planet' && ['saturn','uranus'].includes(state.nav.planetId)) lines.push(ringHint);
   lines.push('Earth’s Kamoʻoalewa companion illustration is available through show_earth_companion (default Follow companion framing) and at /companions/kamo-oalewa. It is separate from the 2025 PN7 quasi-moon find.');
   lines.push(state.detailsVisible ? (state.nav.level === 'system' ? 'Select a world to view its facts.' : 'Detail panels are visible.') : 'Detail panels and Sun peeling controls are hidden. Do not claim property cards or peelable layers are visible.');

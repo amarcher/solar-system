@@ -12,9 +12,9 @@ The initial audit used main at `1dca800`. The web and installed Quest entries sh
 | --- | --- | --- |
 | Titan | Dunes, parked Dragonfly, Cassini observations, illustrated shores, flight, local measurements | Rain, mission sequences, extended device performance and listening tests |
 | Saturn | Measured band radii, orbital framing, illumination, shadow explanations, local Encke Gap ice and controlled descent | A continuous approach from planetary scale, shepherd moons and ring experiments |
-| Jupiter | Cloud flight on screen, moon landscapes, alignment, transit, eclipse, tidal portraits, real-size comparison, mutual gravity | An interruptible route through those demonstrations, richer weather and more tactile experiments |
+| Jupiter | Cloud flight on screen, moon landscapes, alignment, transit, eclipse, tidal portraits, real-size comparison, mutual gravity, Outer Worlds stops | Richer weather and more tactile experiments |
 | Earth and sky | Observer, date and time, ephemerides, terrain pilots and sky navigation | Continuous ascent from a chosen location, geographic streaming and an exact return to the starting sky |
-| Navigation and Stella | Focus, deliberate landings, previous views, scene commands and dated news. A wearer confirmed aiming and conversation | Verify post-switch landings while wearing the headset. Improve pointing references, interruptibility and recovery |
+| Navigation and Stella | Focus, deliberate landings, previous views, scene commands and dated news, a visitor-paced cross-platform journey. A wearer confirmed aiming and conversation | Verify post-switch landings while wearing the headset. Improve pointing references, interruptibility and recovery |
 | Editorial and sharing | Scene links, credits, flight paths, telescope photos and recorded tour infrastructure | Reusable journey editor, deterministic exports, authorized offline narration, saved discoveries and shared sessions |
 
 See [headset and screen checks](immersive-pilot.md) and [Stella contracts](voice/stella-scene-tools.md). A running XR session, an emulated pose and a wearer’s assessment are separate evidence.
@@ -43,3 +43,14 @@ Focus Saturn in Explore and open the scene picker. In a headset, enter space and
 The switch to local scale is a cut. The descent is continuous unless reduced motion is enabled. The location uses the [PDS ring table](https://pds-rings.seti.org/saturn/saturn_rings_table.html). Saturn retains its equatorial angular diameter. The planet and distant horizon are compressed for rendering. Spin, lighting, texture and the arrangement of ice are illustrative. The linearized Kepler shear uses [JPL mass data](https://ssd.jpl.nasa.gov/planets/phys_par.html) with drift accelerated 20×. No collisions, self-gravity or Pan encounters are simulated. The layer has a separate clock. See [NASA’s Cassini FAQ](https://science.nasa.gov/mission/cassini/faq/).
 
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
+
+## Outer Worlds
+
+[Start at Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds) or open Explore scenes and select Outer Worlds. Copying the gallery link always shares the start. In the headset, select Go to space first. At the system overview, select the route icon. In either app say “start the Outer Worlds journey” to Stella. Each stop waits for a choice.
+
+- The five stops connect the sea, free-orbiting ice, Jupiter’s orbital rhythm, tidal heating and the ice on Europa. Sources are linked in the web notes. The banner is an in-app capture of the illustrative ring scene.
+- Use the arrows or say “next stop” and “previous stop”. Select the dots on screen or Journey notes in space for the observation. Read aloud uses an installed English device voice when available outside a conversation. Text stays available without speech support.
+- “Pause journey” leaves the simulation alone. “Resume journey” keeps the current view if still at the stop. After a detour it restores the chapter’s scene, without restoring exact camera position. “End journey” leaves you in the last view. The bookmark lasts for the current page or XR session.
+- The app handles transcripts locally and sends contextual cues to Stella. These cues depend on scene state plus two animation frames, with a texture-ready signal for Saturn. They cannot guarantee exact spoken wording, asset completion or voice availability. No automatic flight, paid narration or changes to the hosted agent.
+
+Run `node scripts/check-journey.mjs http://127.0.0.1:4324` for screen and mobile. On a dev server with the scripted Stella ID, use `XR_GUIDE=http://127.0.0.1:4324 XR_JOURNEY=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Test comfort, readability and natural speech on a worn headset.

@@ -78,7 +78,7 @@ export function headsetRows<T extends {icon:string; fixed?:boolean}>(buttons:T[]
   const hasBack = buttons.some(b=>b.icon === 'up' || b.icon === 'back');
   const rank = (b:T) => {
     if (b.fixed || b.icon === 'voice' || b.icon === 'muted') return 0;
-    if (['up','back'].includes(b.icon) || (!hasBack && b.icon==='home')) return 1;
+    if (b.icon==='journey'||['up','back'].includes(b.icon) || (!hasBack && b.icon==='home')) return 1;
     if (['fly','hover','land','alignment','play'].includes(b.icon)) return 2;
     if (b.icon === 'passages') return 3;
     if (['resonance','waves','lens','home'].includes(b.icon)) return 4;
