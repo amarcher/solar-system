@@ -15,7 +15,8 @@ import { XR, DefaultXRController, createXRStore, useXRSessionModeSupported } fro
 import { ACESFilmicToneMapping } from 'three';
 import { ArScene, type WebReturn } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
-import { outerChapter } from '../journey/outerWorlds';
+import { readChapter } from '../journey/chapterLink';
+import { routes } from '../journey/routes';
 import { linkedBodyId, linkedStudy } from './arLink';
 import { finishLaunch, retryOnFirstFrame, subscribeLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
@@ -126,7 +127,7 @@ export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
   const vrSupported = useXRSessionModeSupported('immersive-vr');
   const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
-  const [chapter] = useState(() => outerChapter(linkedPath));
+  const [chapter] = useState(() => readChapter(linkedPath));
   const [sceneSearch] = useState(() => chapter ? '' : installedView(linkedPath) ?? location.search);
   const [eclipseLink] = useState(()=>new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined);
   const [titan] = useState(() => titanView(sceneSearch));
@@ -226,13 +227,13 @@ export default function ArApp() {
 
   // Handle each link once after placement. A chapter owns its destination,
   // even when the path also names a planet.
-  const linked = useRef(moonLink ? null : chapter ?? linkedBodyId(linkedPath));
+  const linked = useRef(moonLink ? null : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
       if (!linked.current || !controls.current) return;
       const study=linkedStudy(linkedPath);
-      const opened = chapter ? controls.current.openOuter?.(chapter)
+      const opened = chapter ? controls.current.openChapter?.(chapter)
         : study ? controls.current.openStudy(study,linkedPath?.split('?')[1])
         : controls.current.flyTo(linked.current);
       if (!opened) return;

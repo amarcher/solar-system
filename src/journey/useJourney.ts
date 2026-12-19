@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { type OuterScene, destination, invitation, journeyRequest, type Action } from './outerWorlds';
+import type { ChapterLink } from './chapterLink';
+import { destination, invitation, journeyRequest, type Action } from './outerWorlds';
 import { routes, demonstrations, type Demo, type Chapter, type RouteId, type Stop } from './routes';
 
 export type Journey = ReturnType<typeof useJourney>;
@@ -10,11 +11,13 @@ export function useJourney({
   demonstrate,
   linked,
   room = false,
-  previewOuter,
+  previewChapter,
+  stageDive,
   session,
 }: {
   room?: boolean;
-  previewOuter?: (scene: OuterScene) => boolean;
+  previewChapter?: (scene: Stop, route: RouteId) => boolean;
+  stageDive?: (body: 'europa' | 'enceladus') => boolean;
   available: boolean;
   here?: string;
   visit: (target: Stop) => void;
@@ -35,7 +38,7 @@ export function useJourney({
   const stop: Chapter = stops[index];
   const active = !!stop;
   const immersive = ['europa', 'ice', 'kraken', 'europa-ocean', 'enceladus-ocean'];
-  const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene) && !(id==='outer-worlds' && previewOuter);
+  const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene) && !(id==='outer-worlds' && previewChapter);
   const present = active && available && here === stop.scene;
   // Give the matching scene a paint before offering an arrival cue. A
   // detour cancels the pending cue and never triggers automatic navigation.
@@ -57,7 +60,7 @@ export function useJourney({
   const brief = !active
     ? available
       ? room
-        ? (previewOuter ? 'Offer “start Outer Worlds” to preview Titan in a window. ' : '') + 'Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
+        ? (previewChapter ? 'Offer “start Outer Worlds” to preview Titan in a window. ' : '') + 'Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
         : invitation
       : ''
     : ready
@@ -86,15 +89,18 @@ export function useJourney({
         ' Offer “resume journey”.';
   // Commit a window's chapter only after the visitor enters it. The window
   // already owns the running scene, so visiting again would reset its clock.
-  function joinOuter(scene: OuterScene) {
-    const index = routes['outer-worlds'].chapters.findIndex(s => s.scene === scene);
-    if (index >= 0) setPlace({id:'outer-worlds', index, paused:false, session});
+  function joinChapter(link: ChapterLink) {
+    setPlace({...link, paused:false, session});
   }
-  function openOuter(scene: OuterScene) {
+  function openChapter(link: ChapterLink) {
     if (!available) return false;
-    if (room && immersive.includes(scene)) return previewOuter?.(scene) ?? false;
-    visit(scene);
-    joinOuter(scene);
+    const scene = routes[link.id].chapters[link.index].scene;
+    if (room && immersive.includes(scene)) {
+      if (scene === 'enceladus-ocean' || scene === 'europa-ocean') {
+        if (!stageDive?.(scene === 'europa-ocean' ? 'europa' : 'enceladus')) return false;
+      } else return previewChapter?.(scene, link.id) ?? false;
+    } else visit(scene);
+    joinChapter(link);
     return true;
   }
   function act(action: Action) {
@@ -127,9 +133,9 @@ export function useJourney({
       return title + ' ended. Stay here for independent exploration.';
     }
     if (place.paused && action === 'next') return 'Journey paused. Offer “resume journey”.';
-    if (room && nextId === 'outer-worlds' && previewOuter) {
+    if (room && nextId === 'outer-worlds' && previewChapter) {
       const scene = routes['outer-worlds'].chapters[next].scene;
-      if (immersive.includes(scene) && previewOuter(scene))
+      if (immersive.includes(scene) && previewChapter(scene, nextId))
         return 'Outer Worlds preview in the room. Select the star to enter this chapter or Back to cancel. Wait for arrival.';
     }
     if (room && immersive.includes(route.chapters[next].scene))
@@ -151,8 +157,8 @@ export function useJourney({
   }
   return {
     id,
-    joinOuter,
-    openOuter,
+    joinChapter,
+    openChapter,
     title,
     stops,
     demo,

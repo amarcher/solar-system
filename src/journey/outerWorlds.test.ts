@@ -1,6 +1,7 @@
+import { readChapter } from './chapterLink';
 import { linkedJourney, routes } from './routes';
 import { describe, it, expect } from 'vitest';
-import { destination, journeyRequest, outerChapter, stops } from './outerWorlds';
+import { destination, journeyRequest, stops } from './outerWorlds';
 
 describe('Outer Worlds', () => {
   it('restores all five web chapters in the headset including the ring visit', () => {
@@ -15,9 +16,9 @@ describe('Outer Worlds', () => {
       const url = path + '&journey=outer-worlds';
       const q = new URL(url,'https://spaceexplorer.tech').searchParams;
       expect(linkedJourney(q,q.get('scene'))).toEqual({id:'outer-worlds',index});
-      expect(outerChapter(url)).toBe(stops[index].scene);
+      expect(readChapter(url)).toEqual({id:'outer-worlds',index});
     });
-    expect(outerChapter('/?scene=kraken&journey=outer-worlds')).toBe('kraken');
+    expect(readChapter('/?scene=kraken&journey=outer-worlds')).toEqual({id:'outer-worlds',index:0});
   });
 
   it('does not replace saved views, other routes or ambiguous requests', () => {
@@ -29,7 +30,7 @@ describe('Outer Worlds', () => {
       '/planets/saturn?stop=ice',
       '/planets/saturn?rings=1&stop=ice&scene=kraken',
       '/planets/saturn?scene=europa',
-    ]) expect(outerChapter(link+'&journey=outer-worlds')).toBeUndefined();
+    ]) expect(readChapter(link+'&journey=outer-worlds')).toBeUndefined();
   });
 
   it('never takes over ordinary navigation or pauses the simulation', () => {

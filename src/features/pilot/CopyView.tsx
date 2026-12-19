@@ -1,7 +1,7 @@
 import { sharedViewLink } from '../../utils/sharedView';
 import { useEffect, useState } from 'react';
 
-export function CopyView({ link }: { link: () => string | undefined }) {
+export function CopyView({ link, label = 'Copy view link' }: { link: () => string | undefined; label?: string }) {
   const [copied, setCopied] = useState(false);
   const [fallback, setFallback] = useState('');
   useEffect(() => {
@@ -22,7 +22,7 @@ export function CopyView({ link }: { link: () => string | undefined }) {
   }
   return (
     <>
-      <button type="button" onClick={copy} aria-label={copied ? 'Link copied' : 'Copy view link'}>
+      <button type="button" onClick={copy} aria-label={copied ? 'Link copied' : label}>
         <svg
           width="21"
           height="21"

@@ -63,6 +63,7 @@
   display: block;
   margin-bottom: 6px;
 }
+.journey__caption .pilot-copy { min-width: 0; flex: 1; }
 .journey__caption div {
   display: flex;
   justify-content: center;
@@ -86,6 +87,28 @@
 .journey > button:has(+ button[aria-label="Next stop"]):not(.journey__dots) {
   color: #ffcb7e;
 }
-@media(max-width:365px) {
-  .journey button.journey__dots { gap:3px; padding-inline:8px; }
+
+/* Keep the orbit slider available while the chapter controls are visible. */
+@media (max-width: 620px) {
+  .app:has(.io-orbit-guide) .journey {
+    left: 8px;
+    transform: none;
+  }
+  .app:has(.io-orbit-guide) .journey__caption {
+    top: 90px;
+    left: calc(50vw - 8px);
+  }
+  .journey button.journey__dots { gap: 3px; padding-inline: 8px; }
+}
+@media (max-width: 399px) {
+  .app:has(.io-orbit-guide) .journey {
+    top: calc(148px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .app:has(.io-orbit-guide) .journey__caption {
+    top: 54px;
+    left: 50%;
+    max-height: calc(100dvh - 222px - env(safe-area-inset-top));
+  }
 }

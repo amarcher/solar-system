@@ -34,7 +34,7 @@ import { useWindGrid } from '../features/pilot/jovianWind';
 import { RoomWindow, type Placement } from './RoomWindow';
 import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWorld } from './worldWindows';
 import { ShoreWindow } from '../features/pilot/aperture';
-import type { OuterScene } from '../journey/outerWorlds';
+import { routes, type RouteId, type Stop } from '../journey/routes';
 import {useJourney} from '../journey/useJourney';
 import {useReading} from '../journey/useReading';
 import {journeyCard,probeStrip} from './textSprite';
@@ -775,7 +775,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const focusId = visit && visit.session === session ? visit.id : null;
   type Lunar = {session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
   type RingRoom = {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}};
-  type Preview = Placement & { guided?: boolean } & (
+  type Preview = Placement & { guided?: RouteId } & (
     {world:'kraken';site:Landing;window:ShoreWindow} |
     {world:'europa';moon:Lunar} |
     {world:'rings';room:RingRoom}
@@ -1295,8 +1295,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
     return 'Opening the double sunrise. Wait for the terrain.';
   };
-  const openOcean=(body:Sea)=>{
-    if(!virtual)return 'Choose Go to space first, then ask to dive again.';
+  const openOcean=(body:Sea, entering=false)=>{
+    if(!virtual && !entering)return diveEntry
+      ? 'Only the visitor can enter. Select “'+diveEntry+'” or end the journey to explore elsewhere.'
+      : 'Choose Go to space first, then ask to dive again.';
     if(!session||!flyTo(BODY_BY_ID.get(body)!,true))return;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
@@ -2469,7 +2471,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
   const canPreview=!!session && !nativeVR && !spaceOn && (!active || !!portal) && (!rhythm || focusId==='jupiter') && !pass && !eclipse;
-  const previewWorld=(world:WindowWorld, guided = portal?.guided)=>{
+  const previewWorld=(world:WindowWorld, guided: RouteId | undefined = portal?.guided)=>{
+    // Only Outer Worlds follows the whole carousel. Browsing away from
+    // another shared chapter leaves its guide behind.
+    if (portal && world !== portal.world && guided !== 'outer-worlds') guided = undefined;
     if(!canPreview || !flightRef.current.placed)return false;
     if(world===portal?.world){
       if (guided !== portal.guided) setExhibit({...portal,guided});
@@ -2513,7 +2518,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const target=portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa';
     if(!flyTo(BODY_BY_ID.get(target)!))return;
     toggleSpace();
-    if (portal.guided) journey.joinOuter(portal.world==='rings'?'ice':portal.world);
+    if (portal.guided) {
+      const scene = portal.world === 'rings' ? 'ice' : portal.world;
+      const index = routes[portal.guided].chapters.findIndex(stop => stop.scene === scene);
+      if (index >= 0) journey.joinChapter({id: portal.guided, index});
+    }
     const opening=reducedMotion?undefined:{head:portal.head,yaw:portal.yaw};
     if(portal.world==='kraken'){
       portal.window.enter(reducedMotion);
@@ -2748,12 +2757,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     choice.press();
   };
   const [chapter,setChapter]=useState<string>();
-  const previewOuter = (scene: OuterScene) => {
-    if (scene==='resonance' || scene==='tide-lineup') return false;
-    return previewWorld(scene==='ice'?'rings':scene,true);
+  const previewChapter = (scene: Stop, route: RouteId) => {
+    if (scene !== 'ice' && scene !== 'kraken' && scene !== 'europa') return false;
+    return previewWorld(scene==='ice'?'rings':scene,route);
   };
   const journey = useJourney({
-    previewOuter: canPreview ? previewOuter : undefined,
+    previewChapter: canPreview ? previewChapter : undefined,
+    stageDive: body => flyTo(BODY_BY_ID.get(body)!),
     session, available: !!session && (virtual || !spaceOn && !portal), room:!virtual,
     demonstrate:(demo,prompt)=>{
       setChapter(undefined);
@@ -2796,6 +2806,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       else visitMoon(target);
     },
   });
+  // Shared dives start with the moon in the visitor's room. Only a
+  // deliberate controller selection replaces the room with the ocean.
+  const pendingDive = !virtual && !active && !spaceOn && journey.active && !journey.paused &&
+    (focusId === 'europa' || focusId === 'enceladus') && journey.stop.scene === focusId + '-ocean'
+    ? focusId : undefined;
+  const diveEntry = pendingDive && ('Enter ' + (pendingDive === 'europa' ? 'Europa' : 'Enceladus') + ' ocean');
   if(chapter && (!journey.ready || chapter!==journey.stop.scene))setChapter(undefined);
   const readingJourney = journey.ready && chapter===journey.stop.scene && !browsing;
   const listen=useReading(readingJourney && stella!=='on' && stella!=='connecting' ? journey.narrative : undefined);
@@ -3260,7 +3276,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('pause','Pause journey',()=>journey.act('pause'));
       add('stop','End journey',()=>journey.act('finish'));
     } else if (journey.active) {
-      add('journey',journey.ready?'Journey notes':'Resume journey',()=>{
+      if (!pendingDive) add('journey',journey.ready?'Journey notes':'Resume journey',()=>{
         if(journey.ready){
           setChapter(journey.stop.scene);
           controls.expand(18);
@@ -3272,7 +3288,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('journey','Outer Worlds journey',()=>journey.act('start'));
   }
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
-  else if (session && !nativeVR && !browsing && !portal)
+  else if (pendingDive && diveEntry && !browsing) {
+    add('stella', diveEntry, () => {
+      if (openOcean(pendingDive, true)) toggleSpace();
+    });
+  } else if (session && !nativeVR && !browsing && !portal)
     add('stella', 'Go to space', toggleSpace);
   if (session && stella !== 'unavailable') {
     const active = stella === 'on' || stella === 'connecting';
@@ -3323,9 +3343,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controlsRef.current = {
       clouds,cloudCommand,
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
-      journey,ringVisit:portal?undefined:ice?.ice,
-      previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world, guidedWindow:portal?.guided,
-      openOuter:scene=>flightRef.current.placed && journey.openOuter(scene),
+      journey,diveEntry,ringVisit:portal?undefined:ice?.ice,
+      previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world, guidedWindow:portal?.guided ? routes[portal.guided].title : undefined,
+      openChapter:link=>flightRef.current.placed && journey.openChapter(link),
       openStudy:(id,query)=>{
         // ArApp retries the link while the headset establishes its origin.
         if(!flightRef.current.placed || !session)return false;

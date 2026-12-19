@@ -50,8 +50,9 @@ export interface ArControls {
   cloudCommand:(action: CloudAction)=>string;
   skyJourney?:string;
   windowWorld?:WindowWorld;
-  guidedWindow?:boolean;
-  openOuter?:(scene:import('../journey/outerWorlds').OuterScene)=>boolean;
+  guidedWindow?:string;
+  diveEntry?:string;
+  openChapter?:(link:import('../journey/chapterLink').ChapterLink)=>boolean;
   previewWorld?:(world:WindowWorld)=>boolean;
   journey?:import('../journey/useJourney').Journey;
   ringVisit?:RingVisit;
@@ -155,6 +156,7 @@ function headsetLocation(view:ArControls) {
 }
 
 function sceneDescription(id: string | null, view: ArControls | null) {
+  if (view?.diveEntry) return 'The shared underwater chapter is waiting in the room. Only the visitor can enter the ocean. Invite them to select “' + view.diveEntry + '”. Wait for the dive before describing the scene.';
   const context = describeView(id, view) +
     (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (!view?.windowWorld && view?.journey?.brief?' '+view.journey.brief:'');
   if (!view?.spaceOn) return context;
@@ -167,7 +169,7 @@ function describeView(id: string | null, view: ArControls | null) {
   if(view?.skyJourney)return view.skyJourney;
   if(view?.section)return view.section.brief();
   if(view?.clouds)return view.clouds.brief();
-  if(view?.windowWorld)return (view.guidedWindow ? '[Outer Worlds preview] Entering joins the journey at this window. Back cancels the preview. ' : '') + windowBrief(view.windowWorld);
+  if(view?.windowWorld)return (view.guidedWindow ? '['+view.guidedWindow+' preview] Entering joins the journey at this window. Back cancels the preview. ' : '') + windowBrief(view.windowWorld);
   if (view?.ringVisit) return view.ringVisit.brief();
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
   if (view?.photo) {
@@ -317,6 +319,10 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           || scene === 'europa' || scene === 'jupiter-horizon' || (scene && isFlyover(scene));
         if (surfaceRequest && !view?.virtual) {
           if (!view) return 'The scene is loading. Wait for the model.';
+          if(view.diveEntry) {
+            view.requestControls('show');
+            return 'The star enters the shared ocean only. End the journey before choosing a different destination.';
+          }
           if(view.windowWorld){
             view.requestControls('show');
             const destination=scene==='europa'||scene==='kraken'?scene:undefined;
@@ -493,7 +499,8 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             turn.begin('stay');
             conversation.current?.sendContextualUpdate(guided.startsWith('Return to exploration')
               ? here?.windowWorld?'Select the star to enter the window, then ask again.':'Choose Go to space or return to the marked spot, then ask again.'
-              : guided);
+              : here?.diveEntry && guided.startsWith('Choose Go to space')
+                ? 'Only the visitor can enter. Select “'+here.diveEntry+'”.' : guided);
             return;
           }
           if (request === 'europa-eclipse' || ((here?.sharedPaused !== undefined || here?.eclipsePaused !== undefined) && (request === 'play' || request === 'pause'))) {
