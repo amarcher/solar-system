@@ -13,7 +13,7 @@ import {
   type Texture,
 } from 'three';
 import { ringFrames } from '../../data/ringBands';
-import { decodeMoon, orbitRadii, type Breakup } from './breakup';
+import { decodeMoon, orbitChart, orbitRadii, type Breakup } from './breakup';
 
 // One local rigid frame for every chunk. The illumination samples in
 // the path file use this same sun direction, fixed for the comparison.
@@ -159,9 +159,8 @@ function Trails({
   );
 }
 
-// Radii and Saturn share a distance scale. Both experiments share a
-// second, enlarged local scale and the same rotating-frame orientation.
-const chartScale = 0.79 / (orbitRadii[1] - orbitRadii[0]);
+// Align the two local frames and magnify both piles together.
+const chartScale = orbitChart.distanceScale;
 const planetZ = -0.235 - orbitRadii[0] * chartScale;
 
 function Orbits() {
@@ -239,7 +238,7 @@ function Swarm({
         : portrait
           ? 0.49
           : 0.98;
-    const scale = span / Math.max(paired ? span / 0.00027 : 620, extent);
+    const scale = span / Math.max(paired ? span / orbitChart.maxIceScale : 620, extent);
     for (const group of groups.current) group?.scale.setScalar(scale);
   });
   return models.map((model, i) => {
@@ -322,7 +321,7 @@ export function IceMoon({
     frame.current!.rotation.set(study.tilt, study.yaw, study.paired ? -0.13 : -0.28, 'ZXY');
   });
   const radius = study.paired
-    ? ringFrames.saturn.radius * chartScale
+    ? orbitChart.saturnRadius
     : (ringFrames.saturn.radius / orbitRadii[Number(study.wide)]) * (tabletop ? 0.2 : 100);
   return (
     <group

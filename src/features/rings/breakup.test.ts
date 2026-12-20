@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
-import { decodeMoon, showBreakup, minutes } from './breakup';
+import { decodeMoon, orbitChart, orbitRadii, showBreakup, minutes } from './breakup';
 import { RingVisit } from './edge';
 
 describe('Saturn ice moon', () => {
@@ -27,6 +27,25 @@ describe('Saturn ice moon', () => {
     }
     expect(() => decodeMoon(data.slice(0, -1))).toThrow();
   });
+  it('leaves daylight between the enlarged ice and Saturn in the overhead view', () => {
+    const { distanceScale, maxIceScale, saturnRadius } = orbitChart;
+    for (const wide of [false, true]) {
+      const r = orbitRadii[Number(wide)] * distanceScale;
+      let clearance = Infinity;
+      for (let t = 0; t <= minutes; t++) {
+        const { positions } = read(wide, t);
+        for (let i = 0; i < run.count; i++) {
+          const x = positions[3*i], z = positions[3*i+2];
+          // Closest approach over every magnification used on narrow screens.
+          const s = Math.min(maxIceScale, Math.max(0, -r*z / (x*x + z*z || 1)));
+          const block = 1.5 * run.radii[i] * maxIceScale;
+          clearance = Math.min(clearance, Math.hypot(s*x, r+s*z) - block - saturnRadius);
+        }
+      }
+      expect(clearance).toBeGreaterThan(0.02);
+    }
+  });
+
   it('tracks the same particles, with inner ice leading and outer ice trailing', () => {
     expect(run.fragment(591, 0, false).z).toBeLessThan(-300);
     expect(run.fragment(394, 0, false).z).toBeGreaterThan(300);

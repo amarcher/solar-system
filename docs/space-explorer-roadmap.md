@@ -532,7 +532,7 @@ Run `node scripts/check-titan-sound.mjs` for Titan and repeat with SOUND_WORLD s
 
 ### Could a moon become a ring?
 
-[Compare both orbits](https://spaceexplorer.tech/planets/saturn?breakup=both) or choose the double arc in the ice moon experiment. Ask Stella “Show both orbits”. Both runs use the same clock and magnification. Select a pile or a piece of the stream to inspect that orbit. Back restores the previous camera. The comparison keeps both local frames aligned, with the same orbital phase for illustration. Saturn and the two circular paths share one scale. The ice is enlarged relative to the paths.
+[Compare both orbits](https://spaceexplorer.tech/planets/saturn?breakup=both) or choose the double arc in the ice moon experiment. Ask Stella “Show both orbits”. Both runs use the same clock and magnification. Select a pile or a piece of the stream to inspect that orbit. Back restores the previous camera. The comparison keeps both local frames aligned, with the same orbital phase for illustration. The circular paths preserve the ratio of orbital radii. Saturn is reduced and the ice enlarged relative to those paths to keep the inner stream clear of the globe.
 
 For a pile of a given size the [linear tidal force varies with inverse distance cubed](https://physics.uwyo.edu/~chip/Classes/ASTR4610/Lec_Gravity.pdf#page=17). At the start the ratio is (215 / 83)³, about 17.4. The experiment compares two distances and does not determine an exact Roche limit or the origin of Saturn’s rings. The stereo regression points at the leading end of the stream and the intact pile in room and space modes. A wearer still needs to assess comfort and controller reach.
 

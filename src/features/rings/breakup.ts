@@ -1,6 +1,13 @@
 export const minutes = 180;
 export const orbitRadii = [83000, 215000] as const;
-export const orbitComparison = `At the start, the difference in Saturn’s pull across the same pile is about ${Math.round((orbitRadii[1] / orbitRadii[0]) ** 3)} times as strong on the closer orbit. Both piles are enlarged equally. The arcs mark separate experiments lined up for comparison.`;
+// Keep the orbital radius ratio but leave room for magnified debris
+// throughout the run, including its largest radial stretch midway.
+export const orbitChart = {
+  distanceScale: 0.79 / (orbitRadii[1] - orbitRadii[0]),
+  maxIceScale: 0.00027,
+  saturnRadius: 0.232,
+};
+export const orbitComparison = `At the start, the difference in Saturn’s pull across the same pile is about ${Math.round((orbitRadii[1] / orbitRadii[0]) ** 3)} times as strong on the closer orbit. Both piles are enlarged equally and Saturn is shown smaller to leave room for the ice. The arcs mark separate experiments lined up for comparison.`;
 export const breakupHint =
   'Offer “show me a moon breaking apart” to test how Saturn’s tides affect a loose moon.';
 export const breakupBrief =
