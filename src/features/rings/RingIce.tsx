@@ -232,7 +232,7 @@ function Ice({
   );
 }
 
-export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
+export function RingIce({ view, tap }: { view: RingVisit; tap?: (wide?: boolean) => void }) {
   const crystals = useMemo(() => {
     const volume = iceVolume();
     volume.generateMipmaps = true;
@@ -476,17 +476,19 @@ export function EdgeLayer({ view }: { view: RingVisit }) {
     // drag or zoom. Keep a minimum finger-sized target on small fragments.
     const point = new Vector3();
     return study.bindPick((x, y) => {
-      const m = scene.getObjectByName('Ice moon fragments') as Mesh | undefined;
-      if (!m) return false;
-      const centers = m.geometry.getAttribute('center');
-      const radii = m.geometry.getAttribute('radius');
-      const projection = innerHeight * camera.projectionMatrix.elements[5] * 0.5 * m.parent!.scale.x;
-      for (let i = 0; i < centers.count; i++) {
-        point.fromBufferAttribute(centers, i).applyMatrix4(m.matrixWorld);
-        const reach = 13 + (projection * radii.getX(i)) / -point.z;
-        point.project(camera);
-        if (Math.hypot((1 + point.x) * innerWidth * 0.5 - x, (1 - point.y) * innerHeight * 0.5 - y) < reach)
-          return true;
+      for (const name of ['Ice moon fragments', 'Wide ice moon fragments']) {
+        const m = scene.getObjectByName(name) as Mesh | undefined;
+        if (!m) continue;
+        const centers = m.geometry.getAttribute('center');
+        const radii = m.geometry.getAttribute('radius');
+        const projection = innerHeight * camera.projectionMatrix.elements[5] * 0.5 * m.parent!.scale.x;
+        for (let i = 0; i < centers.count; i++) {
+          point.fromBufferAttribute(centers, i).applyMatrix4(m.matrixWorld);
+          const reach = 13 + (projection * radii.getX(i)) / -point.z;
+          point.project(camera);
+          if (Math.hypot((1 + point.x) * innerWidth * 0.5 - x, (1 - point.y) * innerHeight * 0.5 - y) < reach)
+            return name === 'Ice moon fragments' ? 'close' : 'wide';
+        }
       }
       return false;
     });

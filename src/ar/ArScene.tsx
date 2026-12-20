@@ -2223,6 +2223,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(book.visible){book.close();return true;}
     if (diameters.close()) return true;
     if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!returnSky();
+    if(ice?.ice.study?.paired){ice.ice.study.showBoth(false);controls.show();return true;}
     if(ice?.ice.plate){ice.ice.photograph(false);controls.show();return true;}
     if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
     if(shadowReplay && (shadowReplay.crater||shadowReplay.loading||shadowReplay.view.perspective==='earth')){
@@ -3385,7 +3386,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
     const view = ice.ice;
-    add('back',view.plate?panReturn:view.diagram && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
+    add('back',view.study?.paired?view.study.pairLabel:view.plate?panReturn:view.diagram && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
     const study=view.study;
     if(view.approach<1){
       add('nextPhoto','Skip approach',()=>view.command('skip approach',back));
@@ -3394,8 +3395,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }else if(study){
       if(study.status==='failed')add('replay','Retry ice moon',()=>study.replay());
       if(study.status==='ready'){
+        if(!study.paired)add('bothOrbits',study.pairLabel,()=>study.showBoth());
         add('pair',study.traceLabel,()=>study.trace(),study.trails);
-        add(study.wide?'strongPull':'weakPull',study.orbitLabel,()=>study.compare(),study.wide);
+        if(!study.paired)add(study.wide?'strongPull':'weakPull',study.orbitLabel,()=>study.compare(),study.wide);
         add(study.paused?'play':'pause',study.playLabel,()=>study.play());
         add('replay','Restart experiment',()=>study.replay());
       }
@@ -4554,7 +4556,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <RoomDragonfly drive={drive} sound={miniatureSound.enabled?miniatureSound.render:undefined} part={component} key={craftId} craft={craft} report={setCraftStatus}/>
         </group>}
         {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
-          <RingIce view={ice.ice} tap={()=>{pressedButton(true);if(ice.ice.plate)ice.ice.magnifyPan();else if(ice.ice.rain)ice.ice.setPaths(!ice.ice.rain.visible);else if(ice.ice.study)ice.ice.study.compare();else ice.ice.togglePull()}}/>
+          <RingIce view={ice.ice} tap={(wide)=>{pressedButton(true);if(ice.ice.plate)ice.ice.magnifyPan();else if(ice.ice.rain)ice.ice.setPaths(!ice.ice.rain.visible);else if(ice.ice.study)ice.ice.study.compare(wide);else ice.ice.togglePull()}}/>
         </group>}
         {globe && portrait && <group name="Blue dot exhibit" position={globe.anchor} rotation-y={globe.yaw} scale={.66}>
           <DotModel model={portrait} xr tap={()=>holdTap({id:'dot-photo'})}/>

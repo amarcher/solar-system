@@ -2,6 +2,9 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Matrix4,
+  Vector3,
+  type Mesh,
+  DoubleSide,
   type InstancedMesh,
   Group,
   IcosahedronGeometry,
@@ -10,7 +13,7 @@ import {
   type Texture,
 } from 'three';
 import { ringFrames } from '../../data/ringBands';
-import { decodeMoon, orbitRadii, type Breakup } from './breakup';
+import { decodeMoon, orbitChart, orbitRadii, type Breakup } from './breakup';
 
 // One local rigid frame for every chunk. The illumination samples in
 // the path file use this same sun direction, fixed for the comparison.
@@ -97,7 +100,15 @@ function field(paths: ReturnType<typeof decodeMoon>) {
 
 // The same two blocks in both runs, selected on opposite radial faces.
 // Beads show the preceding 48 simulated minutes in the rotating frame.
-function Trails({ study, paths }: { study: Breakup; paths: ReturnType<typeof decodeMoon> }) {
+function Trails({
+  study,
+  paths,
+  wide,
+}: {
+  study: Breakup;
+  wide: boolean;
+  paths: ReturnType<typeof decodeMoon>;
+}) {
   const inner = useRef<InstancedMesh>(null);
   const outer = useRef<InstancedMesh>(null);
   const m = useMemo(() => new Matrix4(), []);
@@ -109,7 +120,7 @@ function Trails({ study, paths }: { study: Breakup; paths: ReturnType<typeof dec
       const scale = 1 / mesh.parent!.scale.x;
       for (let j = 0; j < 97; j++) {
         const age = 0.5 * j;
-        const p = paths.fragment(i, Math.max(0, study.time - age), study.wide);
+        const p = paths.fragment(i, Math.max(0, study.time - age), wide);
         const size =
           j === 0
             ? Math.max(paths.radii[i] * 0.65, scale * 0.019)
@@ -148,32 +159,130 @@ function Trails({ study, paths }: { study: Breakup; paths: ReturnType<typeof dec
   );
 }
 
+// Align the two local frames and magnify both piles together.
+const chartScale = orbitChart.distanceScale;
+const planetZ = -0.235 - orbitRadii[0] * chartScale;
+
+function Orbits() {
+  return (
+    <group position-z={planetZ}>
+      {orbitRadii.map((km) => {
+        const radius = km * chartScale;
+        return (
+          <mesh key={km} name={'Orbit ' + km} rotation-x={Math.PI / 2} raycast={() => {}}>
+            <ringGeometry args={[radius - 0.003, radius + 0.003, 256]} />
+            <meshBasicMaterial
+              transparent
+              opacity={0.38}
+              color="#9bc9ed"
+              depthWrite={false}
+              side={DoubleSide}
+            />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+// The shader places the instances, so the default raycast only sees a
+// single unscaled block at the origin. Test the actual stream, including
+// its ends. Add a small angular tolerance for distant ice in a headset.
+function icePicker(): Mesh['raycast'] {
+  const point = new Vector3();
+  return function (this: Mesh, { ray, near, far }, hits) {
+    const centers = this.geometry.getAttribute('center');
+    const radii = this.geometry.getAttribute('radius');
+    const scale = this.matrixWorld.getMaxScaleOnAxis();
+    let nearest = Infinity;
+    for (let i = 0; i < centers.count; i++) {
+      point.fromBufferAttribute(centers, i).applyMatrix4(this.matrixWorld);
+      const distance = point.distanceTo(ray.origin);
+      if (distance >= nearest || distance < near || distance > far) continue;
+      const reach = radii.getX(i) * scale + 0.024 * distance;
+      if (ray.distanceSqToPoint(point) <= reach * reach) nearest = distance;
+    }
+    if (nearest !== Infinity)
+      hits.push({ object: this, distance: nearest, point: ray.at(nearest, point.clone()) });
+  };
+}
+
 function Swarm({
   study,
   paths,
   tabletop,
+  tap,
 }: {
   study: Breakup;
   paths: ReturnType<typeof decodeMoon>;
   tabletop: boolean;
+  tap?: (wide?: boolean) => void;
 }) {
-  const model = useMemo(() => field(paths), [paths]);
-  useEffect(() => () => model.g.dispose(), [model]);
-  const ref = useRef<Group>(null);
+  const paired = study.paired;
+  const pick = useMemo(() => icePicker(), []);
+  const models = useMemo(() => (paired ? [field(paths), field(paths)] : [field(paths)]), [paths, paired]);
+  useEffect(() => () => models.forEach((model) => model.g.dispose()), [models]);
+  const groups = useRef<(Group | null)[]>([]);
   useFrame(({ size, gl }) => {
-    const extent = model.update(study.time, study.wide);
+    let extent = 0;
+    for (const [i, model] of models.entries()) {
+      extent = Math.max(extent, model.update(study.time, paired ? i === 1 : study.wide));
+    }
     const portrait = !gl.xr.isPresenting && size.width < size.height * 0.9;
-    // Pull back with the debris, keeping its shape and relative scale.
-    ref.current!.scale.setScalar((tabletop ? 0.37 : portrait ? 0.49 : 0.98) / Math.max(620, extent));
+    const span = paired
+      ? gl.xr.isPresenting
+        ? 0.95
+        : Math.min(1.12, ((portrait ? 1.38 : 0.99) * size.width) / size.height)
+      : tabletop
+        ? 0.37
+        : portrait
+          ? 0.49
+          : 0.98;
+    const scale = span / Math.max(paired ? span / orbitChart.maxIceScale : 620, extent);
+    for (const group of groups.current) group?.scale.setScalar(scale);
   });
-  return (
-    <group ref={ref}>
-      {study.trails && <Trails study={study} paths={paths} />}
-      <mesh name="Ice moon fragments" geometry={model.g} frustumCulled={false} raycast={() => {}}>
-        <shaderMaterial vertexShader={vertex} fragmentShader={fragment} />
-      </mesh>
-    </group>
-  );
+  return models.map((model, i) => {
+    const wide = paired ? i === 1 : study.wide;
+    return (
+      <group key={i} position-z={paired ? planetZ + orbitRadii[i] * chartScale : 0}>
+        <group
+          ref={(group) => {
+            groups.current[i] = group;
+          }}
+        >
+          {study.trails && <Trails study={study} wide={wide} paths={paths} />}
+          <mesh
+            name={i ? 'Wide ice moon fragments' : 'Ice moon fragments'}
+            geometry={model.g}
+            frustumCulled={false}
+            raycast={paired && tap ? pick : () => {}}
+            onPointerDown={
+              paired && tap
+                ? (e) => {
+                    e.stopPropagation();
+                    tap(wide);
+                  }
+                : undefined
+            }
+          >
+            <shaderMaterial vertexShader={vertex} fragmentShader={fragment} />
+          </mesh>
+        </group>
+        {!paired && (
+          <mesh
+            name="Compare ice orbits"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              tap?.();
+            }}
+          >
+            <sphereGeometry args={[tabletop ? 0.18 : 0.38, 18, 12]} />
+            <meshBasicMaterial visible={false} />
+          </mesh>
+        )}
+      </group>
+    );
+  });
 }
 
 export function IceMoon({
@@ -185,7 +294,7 @@ export function IceMoon({
   study: Breakup;
   tabletop: boolean;
   bands: Texture | null | undefined;
-  tap?: () => void;
+  tap?: (wide?: boolean) => void;
 }) {
   const [paths, setPaths] = useState<ReturnType<typeof decodeMoon>>();
   const attempt = study.attempt;
@@ -209,14 +318,22 @@ export function IceMoon({
 
   const uniforms = useMemo(() => ({ bands: { value: bands }, loaded: { value: !!bands } }), [bands]);
   useFrame(() => {
-    frame.current!.rotation.set(study.tilt, study.yaw, -0.28, 'ZXY');
+    frame.current!.rotation.set(study.tilt, study.yaw, study.paired ? -0.13 : -0.28, 'ZXY');
   });
-  const radius = (ringFrames.saturn.radius / orbitRadii[Number(study.wide)]) * (tabletop ? 0.2 : 100);
+  const radius = study.paired
+    ? orbitChart.saturnRadius
+    : (ringFrames.saturn.radius / orbitRadii[Number(study.wide)]) * (tabletop ? 0.2 : 100);
   return (
-    <group position={tabletop ? [0, -0.085, -1.14] : [0, 0, -2]} name="Tidal breakup" ref={frame}>
+    <group
+      position={tabletop ? [0, -0.085, -1.14] : [0, 0, -2]}
+      name="Tidal breakup"
+      ref={frame}
+      scale={study.paired && tabletop ? 0.39 : 1}
+    >
+      {study.paired && <Orbits />}
       <mesh
         name="Saturn above the ice moon"
-        position-z={tabletop ? -0.62 : -100}
+        position-z={study.paired ? planetZ : tabletop ? -0.62 : -100}
         scale={[radius, radius * 0.902, radius]}
         raycast={() => {}}
       >
@@ -224,17 +341,23 @@ export function IceMoon({
         <shaderMaterial
           uniforms={uniforms}
           vertexShader={`
-      varying vec3 n; varying vec2 st;
-      void main(){n=normal;st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+      varying vec3 n; varying vec2 st; varying float facing;
+      void main(){
+        n=normal;
+        st=uv;
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        facing=dot(normalize(normalMatrix*normal),normalize(-eye.xyz));
+        gl_Position=projectionMatrix*eye;
+      }
      `}
           fragmentShader={`
-      varying vec3 n;varying vec2 st;
+      varying vec3 n;varying vec2 st; varying float facing;
       uniform sampler2D bands;uniform bool loaded;
       ${light}
       void main(){
         vec3 N=normalize(n);
         float d=dot(N,sun);
-        float rim=pow(1.-clamp(dot(N,normalize(vec3(0,0,1)-N*${(ringFrames.saturn.radius / orbitRadii[Number(study.wide)]).toFixed(6)})),0.,1.),4.);
+        float rim=pow(1.-clamp(facing,0.,1.),4.);
         vec3 cloud=loaded?texture2D(bands,st).rgb:vec3(.7,.52,.34);
         float latitude=st.y+.0007*sin(45.*st.x+11.*st.y);
         float streak=.053*sin(latitude*125.)+.037*sin(latitude*420.)+.015*sin(latitude*950.);
@@ -247,17 +370,7 @@ export function IceMoon({
       }`}
         />
       </mesh>
-      {paths && <Swarm study={study} paths={paths} tabletop={tabletop} />}
-      <mesh
-        name="Compare ice orbits"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          tap?.();
-        }}
-      >
-        <sphereGeometry args={[tabletop ? 0.18 : 0.38, 18, 12]} />
-        <meshBasicMaterial visible={false} />
-      </mesh>
+      {paths && <Swarm study={study} paths={paths} tabletop={tabletop} tap={tap} />}
     </group>
   );
 }

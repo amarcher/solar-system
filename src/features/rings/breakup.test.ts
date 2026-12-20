@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
-import { decodeMoon, showBreakup, minutes } from './breakup';
+import { decodeMoon, orbitChart, orbitRadii, showBreakup, minutes } from './breakup';
 import { RingVisit } from './edge';
 
 describe('Saturn ice moon', () => {
@@ -27,6 +27,25 @@ describe('Saturn ice moon', () => {
     }
     expect(() => decodeMoon(data.slice(0, -1))).toThrow();
   });
+  it('leaves daylight between the enlarged ice and Saturn in the overhead view', () => {
+    const { distanceScale, maxIceScale, saturnRadius } = orbitChart;
+    for (const wide of [false, true]) {
+      const r = orbitRadii[Number(wide)] * distanceScale;
+      let clearance = Infinity;
+      for (let t = 0; t <= minutes; t++) {
+        const { positions } = read(wide, t);
+        for (let i = 0; i < run.count; i++) {
+          const x = positions[3*i], z = positions[3*i+2];
+          // Closest approach over every magnification used on narrow screens.
+          const s = Math.min(maxIceScale, Math.max(0, -r*z / (x*x + z*z || 1)));
+          const block = 1.5 * run.radii[i] * maxIceScale;
+          clearance = Math.min(clearance, Math.hypot(s*x, r+s*z) - block - saturnRadius);
+        }
+      }
+      expect(clearance).toBeGreaterThan(0.02);
+    }
+  });
+
   it('tracks the same particles, with inner ice leading and outer ice trailing', () => {
     expect(run.fragment(591, 0, false).z).toBeLessThan(-300);
     expect(run.fragment(394, 0, false).z).toBeGreaterThan(300);
@@ -34,6 +53,30 @@ describe('Saturn ice moon', () => {
     expect(run.fragment(394, minutes, false).x).toBeLessThan(-3000);
     expect(read(false, minutes).extent).toBeGreaterThan(3800);
     expect(read(true, minutes).extent).toBeLessThan(480);
+  });
+  it('compares the two runs at the same instant without losing the inspected view', () => {
+    const v = new RingVisit(true);
+    const back = vi.fn();
+    v.openStudy();
+    const study = v.study!;
+    study.setStatus('ready');
+    study.compare(true);
+    study.trace(true);
+    study.zoom = 1.7;
+    study.seek(117);
+    expect(v.command('Show both orbits', back)).toContain('17 times');
+    expect(study.paired).toBe(true);
+    expect(study.zoom).toBe(1);
+    v.command('show both orbits', back);
+    v.command('back', back);
+    expect(back).not.toHaveBeenCalled();
+    expect(study).toMatchObject({ paired: false, wide: true, time: 117, paused: true, trails: true, zoom: 1.7 });
+    v.command('resume', back);
+    v.command('compare both orbits', back);
+    v.advance(.03, false);
+    expect(study.time).toBeGreaterThan(117);
+    v.command('show me the close orbit', back);
+    expect(study).toMatchObject({ paired: false, wide: false, paused: false, zoom: 1.7 });
   });
   it('holds the old view through comparison, replay, and return', () => {
     const v = new RingVisit(true),

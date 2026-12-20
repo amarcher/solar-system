@@ -63,7 +63,7 @@ export function visitRing(view: RingVisit, scene: RingStop) {
     if (!view.study) view.openStudy();
     const study = view.study!;
     study.chapter = scene;
-    study.wide = scene === 'ring-wide';
+    study.compare(scene === 'ring-wide');
     study.trails = false;
     study.seek(0);
     return;

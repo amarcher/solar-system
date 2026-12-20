@@ -1,5 +1,13 @@
 export const minutes = 180;
 export const orbitRadii = [83000, 215000] as const;
+// Keep the orbital radius ratio but leave room for magnified debris
+// throughout the run, including its largest radial stretch midway.
+export const orbitChart = {
+  distanceScale: 0.79 / (orbitRadii[1] - orbitRadii[0]),
+  maxIceScale: 0.00027,
+  saturnRadius: 0.232,
+};
+export const orbitComparison = `At the start, the difference in Saturn’s pull across the same pile is about ${Math.round((orbitRadii[1] / orbitRadii[0]) ** 3)} times as strong on the closer orbit. Both piles are enlarged equally and Saturn is shown smaller to leave room for the ice. The arcs mark separate experiments lined up for comparison.`;
 export const breakupHint =
   'Offer “show me a moon breaking apart” to test how Saturn’s tides affect a loose moon.';
 export const breakupBrief =
@@ -13,10 +21,32 @@ export function showBreakup(q: string) {
 }
 
 export class Breakup {
-  chapter:'ring-close'|'ring-wide'='ring-close';
+  chapter: 'ring-close' | 'ring-wide' = 'ring-close';
   time = 0;
   trails = false;
-  pick?: (x: number, y: number) => boolean;
+  pick?: (x: number, y: number) => false | 'close' | 'wide';
+  private single?: { yaw: number; tilt: number; zoom: number };
+  get paired() {
+    return !!this.single;
+  }
+  get pairLabel() {
+    return this.paired ? 'Return to one orbit' : 'Show both orbits';
+  }
+  showBoth(on = !this.paired) {
+    if (on === this.paired) return;
+    if (on) {
+      const { yaw, tilt, zoom } = this;
+      this.single = { yaw, tilt, zoom };
+      this.yaw = 0;
+      this.tilt = Math.PI / 2;
+      this.zoom = 1;
+    } else this.restoreView();
+    this.change();
+  }
+  private restoreView() {
+    if (this.single) Object.assign(this, this.single);
+    this.single = undefined;
+  }
   bindPick(test: NonNullable<Breakup['pick']>) {
     this.pick = test;
     return () => {
@@ -82,6 +112,7 @@ export class Breakup {
     this.change();
   }
   compare(wide = !this.wide) {
+    this.restoreView();
     this.wide = wide;
     this.change();
   }
@@ -90,8 +121,12 @@ export class Breakup {
     if (this.status === 'failed') return 'The moon breakup data did not load. Offer “retry”.';
     return (
       '[Ice moon experiment] ' +
-      (this.wide ? 'Wide orbit, 215,000' : 'Close orbit, 83,000') +
-      ' km from Saturn’s center. ' +
+      (this.paired
+        ? 'Both orbits at the same scale and time, 83,000 and 215,000 km from Saturn’s center. ' +
+          orbitComparison +
+          ' Select either pile for a close look. '
+        : (this.wide ? 'Wide orbit, 215,000' : 'Close orbit, 83,000') +
+          ' km from Saturn’s center. Offer “show both orbits” for a synchronized comparison. ') +
       (this.paused
         ? 'Paused at ' + Math.round(this.time) + ' simulated minutes. '
         : 'Three simulated hours in twenty seconds. ') +
@@ -104,6 +139,14 @@ export class Breakup {
   }
   command(q: string) {
     if (
+      /^(?:show(?: me| us)?|compare|see|watch) (?:the )?(?:both|two)(?: (?:orbits|runs|moons|experiments))?(?: at once| together| side by side)?$/.test(
+        q,
+      )
+    )
+      this.showBoth(true);
+    else if (/^(?:return to |show (?:me )?|go back to )(?:just )?(?:one|a single) orbit$/.test(q))
+      this.showBoth(false);
+    else if (
       /^(?:follow (?:the )?(?:two|2) (?:pieces|fragments|blocks)|(?:show|turn on) (?:me )?(?:the )?(?:fragment )?trails)$/.test(
         q,
       )
