@@ -3887,6 +3887,22 @@ try {
       await browser.close();
       process.exit(0);
     }
+    if (process.env.XR_AURORA) {
+      await p.evaluate(() => guide.clientTools.navigate_to_moon({ name: 'Ganymede' }));
+      await context('ultraviolet auroras');
+      await p.waitForFunction(() => {
+        const ribbons = scene.getObjectByName('ganymede-aurora');
+        return ribbons?.parent.userData.destination.id === 'ganymede' && eye.cameras.length === 2 &&
+          ribbons.material.uniforms.seconds.value > .25;
+      });
+      await say('Show me orbital resonance');
+      await p.waitForFunction(() => scene.getObjectByName('resonance-plane-ganymede') &&
+        !scene.getObjectByName('ganymede-aurora'));
+      assert.deepEqual(guideErrors, []);
+      console.log(room ? 'AR' : 'VR', 'Ganymede auroras, Stella context and clean resonance passed');
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.ORBIT_GUIDE) {
       // Keep the spare controller away from the scene. It otherwise rests
       // on Jupiter while the right ray is aimed at a different moon.

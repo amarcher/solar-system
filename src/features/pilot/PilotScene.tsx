@@ -1,3 +1,4 @@
+import { auroraNote, auroraSource } from '../../data/ganymedeAurora';
 import { moonLaunch } from './moonLaunch';
 import { useJournal } from '../journal/useJournal';
 import {sandStudy,sandNote} from '../dragonfly/washField';
@@ -2802,7 +2803,9 @@ function Flight({ host, saved }: FlightProps) {
                 )}
                 {galilean(selected.id) && selected.id !== 'europa' && !comparing && (
                   <small className="pilot-note">
-                    Artist’s impression of {skyNames[selected.id]}’s surface. Relief and lighting are illustrative.
+                    {selected.id === 'ganymede' && place.level === 'orbit'
+                      ? <>{auroraNote} <a href={auroraSource} target="_blank" rel="noreferrer">NASA · Hubble</a>{' '}</>
+                      : <>Artist’s impression of {skyNames[selected.id]}’s surface. Relief and lighting are illustrative.</>}
                     {selected.id==='io' && ' Glowing fissures are imagined, separate from Juno measurements.'}
                     {!jupiterDisk?.natural && ' Jupiter and the moons are enlarged. ' }
                     <a href={'https://science.nasa.gov/jupiter/jupiter-moons/'+selected.id+'/facts/'}

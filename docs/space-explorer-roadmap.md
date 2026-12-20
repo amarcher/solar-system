@@ -32,6 +32,12 @@ Start [Outer Worlds](https://spaceexplorer.tech/?scene=kraken&journey=outer-worl
 
 The reader waits on detours and pauses. Returning to the stop restarts its line. Starting Stella, hiding the app, changing journeys or leaving the headset session clears the opt-in. A shared link opens silently. Test the controls with scripts/check-journey-voice.mjs. Set NATIVE=1 on a machine with an installed English voice to verify actual utterance events. JOURNEY_VOICE=1 in check-guide tests the handoff to scripted Stella. Add JOURNEY_VOICE=1 to the OUTER_SILENT headset check to test all five chapters with a simulated local voice. Check voice availability, audibility, pronunciation and comfort on each target device.
 
+### Ganymede’s polar light
+
+[Orbit Ganymede](https://spaceexplorer.tech/planets/jupiter/moons/ganymede?scene=orbit), drag around a pole or ask Stella why the ribbons sway. In AR or VR ask Stella to take you to Ganymede. [Hubble’s ultraviolet observations](https://science.nasa.gov/missions/hubble/nasas-hubble-observations-suggest-underground-ocean-on-jupiters-largest-moon/) support a hidden conducting ocean. The visible colors, shape, height and animation are illustrative. Leave the dated Orrery, terrain and resonance comparisons clear. No new controls.
+
+Run `BASE_URL=http://localhost:4326 node scripts/check-aurora.mjs` for reduced-motion desktop and touch screenshot comparisons and motion resumption. On the scripted development server run `XR_AURORA=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1` for voice context and the transition to resonance. Both simulated modes passed. Physical Quest comfort and live speech remain to verify.
+
 ### Turn Jupiter’s moons by hand
 
 Open [Inside Io](https://spaceexplorer.tech/?scene=io-flex&section=io) or [the headset cutaway](https://spaceexplorer.tech/ar?scene=io-flex&section=io). On the small orbit map drag the violet moon through one turn. Count four passes by amber Io and two by cyan Europa. Try just a quarter turn on circular paths. The three tracks brighten by one, half and one quarter of an orbit. A fully lit path means one orbit or more. Reverse the gesture to undo the sweep. Releasing clears the arcs and preserves play or pause. A counted lap stays within its endpoints.

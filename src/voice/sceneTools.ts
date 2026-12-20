@@ -1,3 +1,4 @@
+import { auroraBrief } from '../data/ganymedeAurora';
 import { hexagonHint } from '../features/rings/hexagon';
 import {edgeHint} from '../features/rings/edge';
 import { rockyWorld } from '../features/pilot/rockyWorld';
@@ -232,6 +233,7 @@ export function buildSceneContext(state: SceneVoiceState): string {
   const beltsVisible = state.belts && state.mode !== 'sky' && state.nav.level !== 'sun' && state.nav.level !== 'mission' && !state.missionActive;
   lines.push(beltsVisible ? 'Asteroid and Kuiper belts are shown with enlarged illustrative markers. These are sparse, thick populations left over from planet formation, not dense Saturn-like rings or individually catalogued positions. The asteroid belt lies between Mars and Jupiter; the Kuiper Belt lies beyond Neptune. The menu has a show/hide belts toggle; no voice tool controls it yet.' : 'The illustrative asteroid and Kuiper belt layer is hidden in this view. A show/hide belts toggle is available in the Explore and Orrery menu.');
   if (state.nav.level === 'moon' && state.mode !== 'sky') {
+    if (state.mode === 'artistic' && state.nav.moonId === 'ganymede' && !state.expedition) lines.push(auroraBrief);
     const asset = textureManifest.find(asset => asset.bodyId === (state.nav.level === 'moon' ? state.nav.moonId : '') && asset.kind === 'diffuse');
     lines.push(asset ? `Surface map: ${asset.coverage ?? 'A bundled surface map is available; do not assume complete observed coverage or exact current lighting.'} ${asset.illustration ? 'This surface is invented, not observed; never describe its craters or features as real.' : asset.provenance.status === 'verified' ? `Credit: ${asset.provenance.credit}.` : 'Individual source attribution remains under review.'} Texture loading or quality can limit visible detail.` : 'This moon has no mapped texture in the asset inventory; the rendered surface is an illustration. Do not describe visible photographic detail.');
   }
