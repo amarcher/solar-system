@@ -42,6 +42,8 @@ import { RoomWindow, type Placement } from './RoomWindow';
 import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWorld } from './worldWindows';
 import { ShoreWindow } from '../features/pilot/aperture';
 import { routes, type RouteId, type Stop } from '../journey/routes';
+import { gallery as journeys, gallerySelection, menuBrief } from './journeyGallery';
+import { starts } from '../journey/outerWorlds';
 import {useJourney} from '../journey/useJourney';
 import { demonstrateImpossible, impossibleScene, isImpossibleStop } from '../journey/impossible';
 import { demonstrateFootprint, isFootprintStop } from '../journey/footprint';
@@ -462,26 +464,26 @@ const STELLA_TEXT: Record<StellaState, string> = {
 
 type BarAction = { icon: ControlIcon; label: string; selected?: boolean; press: () => void; fixed?: boolean };
 
-type BarButtonProps = { aboveTerrain?:boolean; voiceFocus?: string; clip?: ReturnType<typeof useHeadsetPreview>['playing']; previewScope?: string; hintBelow?:boolean; action: BarAction; place: (panel: Mesh) => void };
+type BarButtonProps = { journeySize?:number; titleAt?:(panel:Mesh)=>void; aboveTerrain?:boolean; voiceFocus?: string; clip?: ReturnType<typeof useHeadsetPreview>['playing']; previewScope?: string; hintBelow?:boolean; action: BarAction; place: (panel: Mesh) => void };
 
 function SceneButton({ path, ...props }: BarButtonProps & { path: string }) {
   const poster = useTexturePath('/scenes/' + path);
   return <BarButton {...props} image={poster?.image instanceof HTMLImageElement ? poster.image : undefined} />;
 }
 
-function BarButton({ action, place, image, aboveTerrain, hintBelow, previewScope, clip, voiceFocus }: BarButtonProps & { image?: CanvasImageSource }) {
+function BarButton({ action, place, image, journeySize, titleAt, aboveTerrain, hintBelow, previewScope, clip, voiceFocus }: BarButtonProps & { image?: CanvasImageSource }) {
   const { icon, label, selected, press } = action;
   const target = useMemo(() => ({ label, previewScope, mic: icon === 'voice' || icon === 'muted' }), [label, previewScope, icon]);
   const texture = useMemo(
-    () => image ? passagePoster(image, label) : controlIcon(icon, label, !!selected),
-    [icon, label, selected, image],
+    () => image ? passagePoster(image, label, journeySize) : controlIcon(icon, label, !!selected),
+    [icon, label, selected, image, journeySize],
   );
   useEffect(() => {
     if (clip?.id && image) return animatePoster(texture, image, clip.id);
   }, [clip, image, texture]);
   const flightHint = icon === 'fly' || icon === 'hover';
-  const hint = useMemo(() => flightHint ? createFlightHint(label) : createLabelTexture(label, { wide: true }),
-    [flightHint, label]);
+  const hint = useMemo(() => flightHint ? createFlightHint(label) : createLabelTexture(label, { wide: true, button:!!journeySize }),
+    [flightHint, label, journeySize]);
   const button = useRef<Mesh | null>(null);
   const since = useRef<number | null>(null);
   const highlighted = () => voiceFocus ? voiceFocus === label : aimedControl === target;
@@ -498,14 +500,17 @@ function BarButton({ action, place, image, aboveTerrain, hintBelow, previewScope
           else since.current ??= performance.now();
           if (pointed) panel.scale.multiplyScalar(1.1);
         }} />
-      <Panel aboveTerrain={aboveTerrain} hint texture={hint} size={flightHint ? .086 : .047} aspect={flightHint ? 4 : 6} place={panel => {
+      <Panel aboveTerrain={aboveTerrain} hint texture={hint} size={flightHint ? .086 : journeySize ? .066 : .047} aspect={flightHint ? 4 : 6} place={panel => {
         panel.pointerEvents = 'none';
         const source = button.current;
         panel.visible = !!source?.visible && highlighted() &&
           since.current !== null && performance.now() - since.current > 280;
         if (!panel.visible || !source) return;
-        panel.position.copy(source.position);
-        panel.position.y += (hintBelow ? -1 : 1) * (flightHint ? .106 : .09);
+        if(titleAt) titleAt(panel);
+        else {
+          panel.position.copy(source.position);
+          panel.position.y += (hintBelow ? -1 : 1) * (flightHint ? .106 : .09);
+        }
         (panel.material as MeshBasicMaterial).opacity = (source.material as MeshBasicMaterial).opacity;
       }} />
     </>
@@ -3084,8 +3089,18 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   function pickerScope(id: string | null, items: BarAction[]) {
     return items.length ? [id, surface?.site, ...items.map(c=>c.label)].join('/') : undefined;
   }
-  const choices = choicesFor(focusId);
-  const scope = pickerScope(focusId, choices);
+  const scenes = choicesFor(focusId);
+  const sceneScope = pickerScope(focusId, scenes);
+  const overview = !!sceneScope && !focusId && !surface && !ascent && !departure && !portal;
+  const showingJourneys = overview && picker==='journeys';
+  const choices = showingJourneys ? journeys.map(({id,title,path,cue})=>({
+    icon:'journey' as const, label:title, path, cue,
+    press: ():void => {
+      if(id==='pale')openBlueDot();
+      else journey.act(starts[id]);
+    },
+  })) : scenes;
+  const scope = showingJourneys ? 'journeys' : sceneScope;
   const [hideTideMap,setHideTideMap] = useState(false);
   const compact = !!scope && picker === scope;
   const browsing = compact || !!(sea && !active && surface?.browsing);
@@ -3104,7 +3119,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
   const openPicker = () => {
     controls.show(10);
-    setPicker(scope);
+    setPicker(sceneScope);
+  };
+  const openJourneys = () => {
+    controls.show(14);
+    setPicker('journeys');
+    return menuBrief;
   };
   function inquireWorld(id: string, open: boolean) {
     const body = BODY_BY_ID.get(id);
@@ -3763,10 +3783,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // Keep the second row clear for scene and passage previews.
     const fixed = buttons.filter(b => b.fixed);
     buttons.length = 0;
-    add('close', compact ? 'Close scenes' : 'Close passages', dismissPicker);
+    add('close', showingJourneys ? 'Close journeys' : compact ? 'Close scenes' : 'Close passages', dismissPicker);
+    if(overview && !journey.active){
+      if(showingJourneys)add('passages','Nearby scenes',openPicker);
+      else add('journey','Guided journeys',openJourneys);
+    }
     buttons.push(...fixed);
   } else if (!ascent && scope && !sea && !(overviewGravity && gravity)) add('passages', 'Nearby scenes', openPicker);
-  if (!ascent && !browsing && !departure && !portal && !journey.active && !active && (!focusId || focusId==='jupiter') && !surface && !visiting && (virtual || !spaceOn))
+  if (!ascent && !browsing && !departure && !portal && !journey.active && !active && focusId==='jupiter' && !surface && !visiting && (virtual || !spaceOn))
     add('lap','The Dance of the Moons journey',()=>journey.act('dance'));
   if(!ascent && !browsing && !journey.active && !active && focusId==='saturn' && !surface && !visiting && (virtual||!spaceOn))
     add('journey','The Life and Death of Rings journey',()=>journey.act('rings'));
@@ -3804,8 +3828,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }, journey.ready && !!narration?.enabled);
       if(journey.ready&&!journey.last&&!journey.needsSpace)add('nextPhoto','Next stop',()=>journey.act('next'));
       if(!journey.ready)add('close','End journey',()=>journey.act('finish'));
-    } else if (!focusId && !active && !surface && !visiting && (virtual || canPreview))
-      add('journey','Outer Worlds journey',()=>journey.act('start'));
+    } else if (overview) add('journey','Guided journeys',openJourneys);
   }
   if (sizePair) {
     buttons.length = 0;
@@ -3962,10 +3985,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       earthView,
       spectrum,
       titanIR: displayedIR,
+      showingJourneys,
+      openJourneys: overview && !journey.active && !book.visible && !sizePair && journey.available ? openJourneys : undefined,
       nearby: () => {
-        if (scope) {
+        if (sceneScope) {
           openPicker();
-          return (!focusId && !surface ? 'Two rows, starting at the upper left. ' : 'Left to right: ') + choices.map(c=>c.label).join(', ') +
+          return (!focusId && !surface ? 'Two rows, starting at the upper left. ' : 'Left to right: ') + scenes.map(c=>c.label).join(', ') +
             '. Point and select, say “open the second one”, or say “go back” to dismiss.';
         }
         controls.expand();
@@ -3973,11 +3998,22 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       },
       choosePreview: browsing ? message => {
         if (controls.opacity <= .35) return;
-        if (/^(?:go back|back|close (?:the )?(?:scenes|choices|previews))[.!]?$/i.test(message.trim())) {
+        if (/^(?:go back|back|close (?:the )?(?:scenes|choices|previews|journeys|tours))[.!]?$/i.test(message.trim())) {
           dismissPicker();
           return 'Closed choices. Stay here.';
         }
         const focus = clips.playing?.voice ? choices.findIndex(c=>c.label === clips.playing?.label) : pointedChoice();
+        if(showingJourneys){
+          const pick=gallerySelection(message,focus);
+          if(!pick)return;
+          const item=choices[pick.index];
+          if(pick.describe){
+            clips.start(item);
+            return 'Answer in place. '+item.label+'. '+item.cue+' Wait for a selection.';
+          }
+          choose(item);
+          return 'Requested '+item.label+'. Wait for confirmation.';
+        }
         const request = galleryRequest(message, choices.length, focus, choices.map(c=>c.path?.replace(/\.webp$/, '')));
         if (!request) return;
         const item = choices[request.index];
@@ -4335,7 +4371,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -4503,6 +4539,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         }}/>}
         {browsing && choices.map((choice, index) => {
           const props: BarButtonProps = {
+            journeySize:showingJourneys ? journeys[index].count : undefined,
+            titleAt:showingJourneys ? panel=>{
+              panel.position.copy(flightRef.current.bar);
+              panel.position.y += .56;
+            } : undefined,
             previewScope: scope,
             voiceFocus: clips.playing?.voice ? clips.playing.label : undefined,
             hintBelow: !!focusId || !!surface || index>=3,
@@ -4514,12 +4555,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
               // On arrival Saturn crosses the lower row at arm’s reach.
               // Keep the requested gallery clear of the tabletop and its hit targets.
               const home = !focusId && !surface;
-              const offset = home ? ((index % 3) - 1) * .245 : (index - (choices.length - 1) / 2) * .17;
+              const offset = home ? ((index % 3) - 1) * (showingJourneys ? .26 : .245) : (index - (choices.length - 1) / 2) * .17;
               panel.position.copy(flight.bar).addScaledVector(flight.barRight, offset);
-              panel.position.y += home ? (index<3 ? 1.01 : .82) : .19;
+              panel.position.y += showingJourneys ? 1.045-Math.floor(index/3)*.17 : home ? (index<3 ? 1.01 : .82) : .19;
               if (home) {
-                panel.scale.x *= 1.4;
-                panel.scale.y *= 1.4;
+                const factor = showingJourneys ? 1.53 : 1.4;
+                panel.scale.x *= factor;
+                panel.scale.y *= factor;
               }
             },
           };

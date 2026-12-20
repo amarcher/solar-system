@@ -32,6 +32,7 @@ import { flyoverIds, flyoverWorld, isFlyover } from '../features/pilot/expeditio
 import { galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
 import {voyagerRequest,type Signal} from '../features/voyager/model';
 import { nextDiscovery, discoveryBrief } from '../voice/discovery';
+import { browseJourneys, menuBrief } from './journeyGallery';
 import { controlRequest } from './headsetControls';
 import { ioPhoto, ioPhotoRequest, plumePhoto } from '../features/pilot/ioPhotos';
 import { portraitBrief, ioReadingAnswer, requestedSite, type IoSite } from '../features/pilot/ioHeat';
@@ -75,6 +76,8 @@ export interface ArControls {
   signal?:Signal;
   craftStatus?:import('./rotorcraft').CraftStatus;
   openSignal:()=>boolean;
+  showingJourneys?: boolean;
+  openJourneys?: () => string;
   nearby: () => string;
   pointOrbit?: PointOrbit;
   showDiameters?:(pair:import('../voice/diameterPair').DiameterPair)=>boolean;
@@ -176,6 +179,7 @@ function headsetLocation(view:ArControls) {
 }
 
 function sceneDescription(id: string | null, view: ArControls | null) {
+  if (view?.showingJourneys) return menuBrief;
   if (view?.preparingCoast) return 'Preparing Kraken Mare. Keep the current view until arrival is confirmed. Back cancels this request. Do not describe the shore yet.';
   if (view?.diameterPair) {
     const {a,b} = view.diameterPair;
@@ -185,6 +189,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
   }
   if (view?.diveEntry) return 'The shared underwater chapter is waiting in the room. Only the visitor can enter the ocean. Invite them to select “' + view.diveEntry + '”. Wait for the dive before describing the scene.';
   const context = describeView(id, view) +
+    (view?.openJourneys?' Offer “show me the journeys” for a picture gallery without leaving the overview.':'') +
     (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (!view?.windowWorld && view?.journey?.brief?' '+view.journey.brief:'');
   if (!view?.spaceOn) return context;
   return (view.virtual
@@ -545,6 +550,13 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           if (weather && here) {
             turn.begin('stay');
             conversation.current?.sendContextualUpdate(here.cloudCommand(weather));
+            return;
+          }
+          if(here?.openJourneys && browseJourneys(message)){
+            turn.begin('nearby');
+            // Opening it triggers the same scene update as selecting the icon.
+            const menu=here.openJourneys();
+            if(here.showingJourneys)conversation.current?.sendContextualUpdate(menu);
             return;
           }
           const selection = controls.current?.choosePreview?.(message);

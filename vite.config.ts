@@ -97,6 +97,14 @@ function offlineRoom(): Plugin {
       for (const path of ['room-recovery.js', 'xr-input/profilesList.json', 'favicon.svg',
         'ar.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'apple-touch-icon.png', 'favicon-32x32.png',
         'models/orion.glb', 'models/dragonfly.glb', 'models/dragonfly-shadow.bin',
+        // The journey gallery and the data behind the first stops. The
+        // ring breakup needs its simulation even before the first action.
+        'models/ice-moon.bin', 'textures/cassini/enceladus-south.jpg',
+        'textures/nasa/BlackMarble_2016_01deg_gray.jpg', 'terrain/tycho.bin',
+        'scenes/ocean-worlds.jpg', 'scenes/ring-rain.jpg',
+        'scenes/io-flex.webp','scenes/copper-moon.webp','scenes/mercury-dawn.jpg',
+        'scenes/perseverance.webp','scenes/neptune-pass.jpg','scenes/pale.jpg',
+        'data/PIA23645.jpg','data/blue-dot.json',
         'terrain/mercury.bin', 'terrain/venus.bin', 'data/neptune-1989.bin',
         'data/lola-slopes-v1.bin', 'data/bright_stars.json', 'textures/skybox/galaxy_milky_way_4k.jpg',
         'textures/skybox/galaxy_milky_way_2k.jpg', 'scenes/kraken-rock.webp',
