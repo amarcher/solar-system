@@ -5,6 +5,7 @@ import { loadMelas } from '../features/pilot/melas';
 import { RoverArc } from './RoverArc';
 import { fornax, fornaxSpan } from '../features/atlas/fornax';
 import {Pebbles} from '../features/dragonfly/Pebbles';
+import { hexagon } from '../features/rings/hexagon';
 import { huygens } from '../features/dragonfly/mission';
 import { KrakenRelief } from './KrakenRelief';
 import { useFrame } from '@react-three/fiber';
@@ -78,6 +79,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
   const comparison = !!view.earth;
   const slide = useRef(view.earth?.value ?? 1);
   const reduced = useReducedMotion();
+  const polar = image === hexagon;
   const frame = image === huygens ? huygens.frame : undefined;
   const details = useGalaxyDetails(image, view.status === 'ready');
   const clipper = image === clipperPair;
@@ -135,7 +137,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     return () => { live = false; texture.dispose(); };
   }, [image, player, report, comparison]);
 
-  const height = image === abell ? 1.16 : frame ? 1.30 : 1.51;
+  const height = image === abell ? 1.16 : frame || polar ? 1.30 : 1.51;
   const creditHeight = 1.28 * attribution.image.height / attribution.image.width;
   const width = clipper || gold ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
   const scale = comparison ? stormScale(width, height) : undefined;
@@ -180,9 +182,13 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     {map && !view.rover && !view.coast && <mesh name="Telescope photograph" {...pointer}>
       <planeGeometry args={[width, height]} />
       <meshBasicMaterial map={map} toneMapped={false}
-        customProgramCacheKey={() => image === orionPair ? 'orion-comparison' : gold ? 'gold-comparison' : clipper ? 'clipper-comparison' : later && !comparison ? 'terra-comparison' : details ? image.src : 'photo'}
+        customProgramCacheKey={() => polar ? 'saturn-pole' : image === orionPair ? 'orion-comparison' : gold ? 'gold-comparison' : clipper ? 'clipper-comparison' : later && !comparison ? 'terra-comparison' : details ? image.src : 'photo'}
         onBeforeCompile={shader => {
-          if (clipper || (later && !comparison)) {
+          if (polar) {
+            // Only mask the unused corners of Cassini's circular projection.
+            shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+              'if (distance(vMapUv,vec2(.5))>.5) discard;\n#include <map_fragment>');
+          } else if (clipper || (later && !comparison)) {
             shader.uniforms.terraLater = {value:later ?? map};
             shader.uniforms.terraSplit = split.current;
             // Compare the same image UV on each side. The divider uses
@@ -247,11 +253,11 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
       <ringGeometry args={image === opal ? [.287, .294, 96] : [.057, .063, 64]} />
       <meshBasicMaterial color="#ffcf75" toneMapped={false} />
     </mesh>}
-    {view.credits && <mesh name="Photo attribution" position={frame || gold ? [0, (height + creditHeight) / 2 + .04, 0] : view.relief ? [0,.61,.02] : view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
+    {view.credits && <mesh name="Photo attribution" position={frame || polar || gold ? [0, (height + creditHeight) / 2 + .04, 0] : view.relief ? [0,.61,.02] : view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
       <planeGeometry args={[1.28, creditHeight]} />
       <meshBasicMaterial map={attribution} transparent depthWrite={false} toneMapped={false} />
     </mesh>}
-    {(!map || !view.rover) && <mesh position-y={frame ? (view.credits ? -height / 2 - .066 : height / 2 + .075) : comparison ? height / 2 + .075 : view.relief?.grid ? .45 : map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
+    {(!map || !view.rover) && <mesh position-y={frame || polar ? (view.credits ? -height / 2 - .066 : height / 2 + .075) : comparison ? height / 2 + .075 : view.relief?.grid ? .45 : map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
       <planeGeometry args={[.88, .88 / 6]} />
       <meshBasicMaterial map={credit} transparent depthWrite={false} toneMapped={false} />
     </mesh>}

@@ -2917,6 +2917,15 @@ try {
       const mode = room ? 'AR' : 'VR';
       try {
         await p.emulateMedia({reducedMotion:'reduce'});
+        await say('Show me Saturn’s hexagon');
+        await context('Eight false-color mosaics');
+        await say('Show me the pale storm');
+        await context('Fixed 3× crop');
+        await say('Show me the last frame');
+        await p.waitForFunction(()=> {
+          const map = scene.getObjectByName('Telescope photograph')?.material.map;
+          return map?.image.currentTime===3.75 && map.image.paused && Math.abs(map.repeat.x-1/3)<.001;
+        });
         await say('Show me the Roman coronagraph sequence');
         await context('Holding the first frame');
         await p.waitForTimeout(300);

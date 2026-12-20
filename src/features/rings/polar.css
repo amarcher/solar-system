@@ -1,0 +1,34 @@
+dialog.news-reader.polar-weather:has(.roman-clip) {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  background: black;
+  display: grid;
+  place-content: center;
+}
+.polar-weather .roman-clip {
+  width: min(100vw, max(300px, calc(100dvh - 152px)), 1024px);
+}
+.polar-frames {
+  position: relative;
+  margin: auto;
+  width: min(100%, calc(100dvh - 152px));
+  aspect-ratio: 1;
+  overflow: hidden;
+  touch-action: none;
+  cursor: ew-resize;
+}
+.polar-weather .polar-frames video {
+  max-height: none;
+  pointer-events: none;
+}
+.polar-weather .roman-clip__timeline {
+  gap: 12px;
+}
+.polar-weather .roman-clip header strong {
+  color: #fff;
+  font-size: 16px;
+}

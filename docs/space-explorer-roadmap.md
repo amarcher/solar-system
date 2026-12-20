@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### A storm in Saturn’s hexagon
+
+From Saturn’s scene choices select Hexagon, or ask “Show me Saturn’s hexagon”. Direct links open the [screen](https://spaceexplorer.tech/planets/saturn?observation=hexagon) or [headset](https://spaceexplorer.tech/ar?observation=hexagon) sequence. Tap to pause, drag horizontally to select a frame. Use the lens or “Show me the pale storm” for a fixed threefold crop. Watch the pale oval move against the lower edge. “Zoom out” restores the full field. “First frame”, “last frame”, “replay” and “back” work with Stella.
+
+[Cassini PIA17652](https://science.nasa.gov/photojournal/in-full-view-saturns-streaming-hexagon/) is a false-color projection rotating with Saturn. NASA/JPL-Caltech/SSI/Hampton University combined 128 images from 10 Dec 2012 into eight mosaics over ten hours. Each of the original 1024-pixel [GIF](https://science.nasa.gov/wp-content/uploads/2023/09/PIA17652.gif) frames plays for half a second in the silent MP4. No interpolated observations. NASA estimates the bright vortex at about 3,500 km across. The playback control selects observations, with no assumption that their capture times were evenly spaced. The sequence loads on request and needs a connection on first use.
+
+Run scripts/check-hexagon.mjs on the production build and scripts/check-roman-clip.mjs for the shared controls. CORONAGRAPH=1 in check-guide and check-headset exercises Stella’s scripted commands and the transition to Roman. Physical controller and hand tests remain open.
+
 ### The scale of Titan’s pebbles
 
 Open the [Huygens photograph](https://spaceexplorer.tech/?observation=huygens) or [headset view](https://spaceexplorer.tech/ar?observation=huygens). From the Titan dunes, ask Stella “Show me the Huygens photo”. Choose the three shapes or ask “Compare the pebbles”. Drag each model independently. On the web, focus the models and use the arrow keys, Shift with arrows for the smaller one and Home to reset both.

@@ -1835,6 +1835,15 @@ try {
   }
   if (process.env.CORONAGRAPH) {
     await p.waitForFunction(()=>window.session);
+    await say('Show me Saturn’s hexagon');
+    await p.locator('.polar-frames video').waitFor();
+    await wait('Eight false-color mosaics');
+    await say('Show me the pale storm');
+    await wait('Fixed 3× crop');
+    await say('Show me the last frame');
+    await wait('Holding the last frame');
+    await say('Back');
+    await p.locator('.polar-frames video').waitFor({state:'detached'});
     await say('Any news about Beta Carinae?');
     const headline=p.locator('.news-reader h2 a');
     await headline.waitFor();

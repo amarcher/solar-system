@@ -26,6 +26,7 @@ import { clipperCommand } from '../voice/clipper';
 import { terraDates, terraDateQuestion, terraCommand } from '../voice/terra';
 import { photographic } from '../features/pilot/kraken';
 import { jupiterPhotoRequest } from '../features/pilot/opal';
+import { hexagonHint } from '../features/rings/hexagon';
 import { goldPair, clipperPair, terraPair, opal, photoVisitRequest, titanPhotoSite, archiveRequest, photoBrief, type PhotoView } from './photoView';
 import { flyoverIds, flyoverWorld, isFlyover } from '../features/pilot/expedition';
 import { galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
@@ -256,7 +257,7 @@ function describeView(id: string | null, view: ArControls | null) {
     ' Select nearby sand to mark a spot, then select the marker to step there.' +
     (view.selectable ? ' Select the parked vehicle or say “inspect Dragonfly” to step closer.' : '');
   if(view?.selectable)return scene+' Select the parked vehicle or say “inspect Dragonfly” to step closer.';
-  return [scene,id==='earth'&&'Offer “show me A Pale Blue Dot” for a trip from Voyager 1’s photograph to Earth.',id==='neptune'&&'Offer “show me Voyager 2 at Neptune” for the 1989 flyby, then “whole path” or “look at Triton”.',id==='uranus'&&'Offer “show me a year on Uranus” for seasonal light, then “compare Earth” or “compare Saturn”.',id==='earth'&&"Tap the focused Earth to mark a location, then ask for tonight’s sky. Default Greenwich. In the sky use ‘fly to Jupiter’ for a visible planet and ‘return to my sky’ to come back.",id==='venus'&&descentHint,id==='mercury'&&dawnHint,(id==="saturn" ||id==="enceladus")&&plumeHint,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “fly through Saturn’s rings” to open a window. Select Enter to start the approach. Offer “show me Pan” for an experiment with ring wakes in the room or “show me a moon breaking apart” to compare tides.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
+  return [scene,id==='saturn'&&hexagonHint,id==='earth'&&'Offer “show me A Pale Blue Dot” for a trip from Voyager 1’s photograph to Earth.',id==='neptune'&&'Offer “show me Voyager 2 at Neptune” for the 1989 flyby, then “whole path” or “look at Triton”.',id==='uranus'&&'Offer “show me a year on Uranus” for seasonal light, then “compare Earth” or “compare Saturn”.',id==='earth'&&"Tap the focused Earth to mark a location, then ask for tonight’s sky. Default Greenwich. In the sky use ‘fly to Jupiter’ for a visible planet and ‘return to my sky’ to come back.",id==='venus'&&descentHint,id==='mercury'&&dawnHint,(id==="saturn" ||id==="enceladus")&&plumeHint,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “fly through Saturn’s rings” to open a window. Select Enter to start the approach. Offer “show me Pan” for an experiment with ring wakes in the room or “show me a moon breaking apart” to compare tides.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
 }
 
 export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error' | 'blocked';
@@ -753,7 +754,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           }
           const player = view?.photo?.player;
           const clip = coronagraphRequest(message, !!player, !!player);
-          if (view && player && clip && !(view.photo?.fromReport && returnToReport(message))) {
+          if (view && player && clip && !(clip === 'open' && view.photo && 'instrument' in view.photo.image && view.photo.image.instrument === 'hexagon') && !(view.photo?.fromReport && returnToReport(message))) {
             turn.begin('atlas');
             if (clip === 'back') view.back();
             else player.run(clip === 'open' ? 'replay' : clip);
