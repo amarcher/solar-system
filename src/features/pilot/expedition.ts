@@ -78,6 +78,9 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
   if (pilot.photoBrief) return pilot.photoBrief;
   const { place, aim } = pilot;
   const name = place.moon ?? place.planet;
+  if(pilot.rise) return 'Illustrated ascent from Europa to the 4:2:1 resonance model. '+(paused?'Paused. ':'In motion. ')+
+    'Jupiter stays in view. The camera leaves the ice, clears Europa and reveals Io, Europa and Ganymede on gold, blue and violet tracks. The terrain is imagined. Size, orbital shapes and timing are enhanced. Offer pause or resume. Do not claim any specific alignment.';
+
   if (place.feature === 'tide-lineup' && pilot.alignmentClock)
     return '[Tidal comparison] Portraits are equal in size by default. Order across or down: Io, Europa, Ganymede. Fixed light and orientation. Shapes are exaggerated independently, so compare timing only. ' +
       (pilot.cinema ? 'Guides hidden. ' : 'Dashes mark equal-volume spheres. Gold, blue and violet dots show orbital longitude around Jupiter. ') +
@@ -143,7 +146,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene +=
       ' — ' +
       (aim.cruise?.moving ? 'flying over' : aim.cruise ? 'hovering above' : 'standing on') +
-      ' Europa’s ice. The reddish fractures and ridges are an artist’s impression. Motion is accelerated. Ask “Which moons are above the horizon?” or “Where is Io?” for a live reading. “Look at Io”, “look at Ganymede” and “look at Callisto” turn once from here without landing or locking on. Offer “start flying”, “hover” or “show me Jupiter’s tides”.';
+      ' Europa’s ice. Offer “rise from Europa” for a staged ascent to the three resonant moons. The reddish fractures and ridges are an artist’s impression. Motion is accelerated. Ask “Which moons are above the horizon?” or “Where is Io?” for a live reading. “Look at Io”, “look at Ganymede” and “look at Callisto” turn once from here without landing or locking on. Offer “start flying”, “hover” or “show me Jupiter’s tides”.';
   if (place.ioPass && place.level === 'orbit')
     scene +=
       ' Same staged Io passage with compressed distances. Io travels on the inner orbit. ' +
@@ -237,7 +240,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
   if(place.moon==='titan')scene+=' '+mission+'Offer “show me the Dragonfly landing map”. The illustrated dunes have no precise coordinates.';
   if (pilot.resonance && place.planet === 'jupiter' && place.level === 'orbit')
     scene +=
-      ' — Io (gold), Europa (blue) and Ganymede (violet) make 4, 2 and 1 circuits. ' +
+      ' — Io (gold), Europa (blue) and Ganymede (violet) make 4, 2 and 1 circuits. ' + (pilot.startRise?'Offer “rise from Europa” for a staged ascent. ':'') +
       (pilot.cinema ? '' : 'Gold links mark neighboring conjunctions. ' + (place.moon ? '' : sweepBrief)) +
       'This is a staged illustration with exaggerated orbit shapes and deformation, and brightened shadows. ' +
       (pilot.circular

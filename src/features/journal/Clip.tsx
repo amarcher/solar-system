@@ -2,6 +2,7 @@ import type { RootState } from '@react-three/fiber';
 import { useLayoutEffect, useEffect, useRef, useState, type RefObject } from 'react';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import type { Visit } from '../visit/model';
+import { riseLabel, riseLink } from '../pilot/europaRise';
 import { icons } from '../pilot/icons';
 import { eclipseRate, eclipseEnd } from '../pilot/eclipse';
 
@@ -40,6 +41,7 @@ function mark(d: string) {
 
 export function Clip({ visit, renderer, manual, setManual, canvas, path, title, back, review }: Props) {
   const [seconds, duration] = useState(6);
+  const [ascent, rise] = useState(false);
   const [flight, fly] = useState(false);
   const [progress, update] = useState<number>();
   const [failed, fail] = useState(false);
@@ -83,14 +85,16 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
 
       const file = await encode(
         preview,
-        title,
-        path,
+        ascent ? riseLabel : title,
+        ascent ? riseLink : path,
         seconds,
-        flight
-          ? 'Forward flight'
-          : rate !== undefined
-            ? 'Eclipse · ' + Number(rate.toFixed(2)) + '×'
-            : 'Hold position',
+        ascent
+          ? 'Staged Europa ascent · enhanced orbital shapes and tidal flexing'
+          : flight
+            ? 'Forward flight'
+            : rate !== undefined
+              ? 'Eclipse · ' + Number(rate.toFixed(2)) + '×'
+              : 'Hold position',
         async (time) => {
           if (time === 0) {
             setManual(true);
@@ -105,7 +109,18 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
             // switching to manual mode. Drain it with the saved pose held.
             while (renderer.current?.().internal.frames) await wait();
             epoch = renderer.current!().clock.elapsedTime;
-            if (rate === undefined) {
+            if (ascent) {
+              current.current?.pilot?.startRise?.(seconds);
+              while (current.current?.paused || !current.current?.pilot?.rise) await wait();
+              // Let the surface tiles and orbit materials mount at the start pose.
+              await wait();
+              // Resolve the footprint and the camera's split terrain pass
+              // without advancing the motion clock or encoding warmup frames.
+              for (let i = 0; i < 4; i++) {
+                renderer.current!().advance(epoch, false);
+                await wait();
+              }
+            } else if (rate === undefined) {
               current.current?.pilot?.send('play');
               if (flight) current.current?.pilot?.send('fly');
               while (current.current?.paused || (flight && !current.current?.pilot?.aim.cruise?.moving))
@@ -156,7 +171,13 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
           aria-label="Download MP4"
           title="Download MP4"
           href={url}
-          download={'Space-Explorer-' + title.replace(/[^a-z0-9]+/gi, '-') + '-' + seconds + 's.mp4'}
+          download={
+            'Space-Explorer-' +
+            (ascent ? riseLabel : title).replace(/[^a-z0-9]+/gi, '-') +
+            '-' +
+            seconds +
+            's.mp4'
+          }
         >
           {mark('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5')}
         </a>
@@ -178,9 +199,11 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
           ? rate <= 0
             ? 'End of eclipse'
             : Number(rate.toFixed(2)) + '×'
-          : flight
-            ? 'Forward flight'
-            : 'Hold position'}{' '}
+          : ascent
+            ? riseLabel
+            : flight
+              ? 'Forward flight'
+              : 'Hold position'}{' '}
         · MP4 · 30 fps
       </small>
       <button title="Still camera" aria-label="Still camera" onClick={back}>
@@ -191,12 +214,29 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
           {n}s
         </button>
       ))}
+      {pilot?.startRise && (
+        <button
+          aria-label={riseLabel}
+          title={riseLabel}
+          aria-pressed={ascent}
+          onClick={() => {
+            rise(!ascent);
+            fly(false);
+            if (!ascent) duration(30);
+          }}
+        >
+          {mark(icons.up)}
+        </button>
+      )}
       {canFly && (
         <button
           aria-label="Forward flight"
           title="Forward flight"
           aria-pressed={flight}
-          onClick={() => fly(!flight)}
+          onClick={() => {
+            fly(!flight);
+            rise(false);
+          }}
         >
           {mark(icons.fly)}
         </button>

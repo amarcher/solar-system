@@ -19,10 +19,12 @@ import { buildTile, catalog, toSite, type Tile } from './relief';
 
 let tiles: Tile[] | undefined;
 export function MoonTerrain({
+  blendIce = false,
   radius,
   id,
   lighting,
 }: {
+  blendIce?: boolean;
   radius: number;
   id: import('./relief').TerrainId;
   lighting: LocalLight;
@@ -41,15 +43,14 @@ export function MoonTerrain({
       direction: new Vector3(),
       material: new MeshStandardMaterial({
         vertexColors: true,
-        // Let the orbital mosaic show through the outer edge of Io's
-        // illustrated terrain while approaching or leaving a site.
-        transparent: id === 'io',
-        forceSinglePass: id === 'io',
+        // Blend the outer edge of the local terrain into the orbital mosaic.
+        transparent: id === 'io' || blendIce,
+        forceSinglePass: id === 'io' || blendIce,
         side: DoubleSide,
         roughness: id === 'moon' || rockyWorld(id) ? 1 : 0.63,
       }),
     }),
-    [id],
+    [id, blendIce],
   );
   const detail = useMemo(() => {
     const material = stream.material.clone();
@@ -61,6 +62,9 @@ export function MoonTerrain({
     if (!rockyWorld(id) && id !== 'moon' && id !== 'europa') {
       for (const m of [stream.material, detail])
         m.defines = { ...m.defines, JOVIAN_ROCK: 1, ...(id === 'io' ? { IO_FLOW: 1 } : {}) };
+    }
+    if (blendIce) {
+      for (const m of [stream.material, detail]) m.defines = { ...m.defines, ICE_ASCENT: 1 };
     }
     Object.assign(stream.material, lighting.terrain);
     Object.assign(detail, lighting.terrain);
@@ -77,7 +81,7 @@ export function MoonTerrain({
       detail.dispose();
       stream.material.dispose();
     };
-  }, [stream, lighting, detail, id]);
+  }, [stream, lighting, detail, id, blendIce]);
   // Camera has already advanced (-1). Track it in the rotating moon's
   // coordinates, so steering, hovering and restoring history use one cache.
   useFrame(({ camera }, dt) => {
