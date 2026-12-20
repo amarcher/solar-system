@@ -1,3 +1,4 @@
+import {earthWaterGLSL,useEarthWater} from './earthWater';
 import { useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Vector3, type Mesh, type Texture } from 'three';
@@ -39,13 +40,9 @@ export const departureFragment = `
  uniform sampler2D surfaceMap,cloudMap,lightMap;
  uniform vec3 ready;
 
- // Keep mip footprints local across the antimeridian.
+ ${earthWaterGLSL}
  vec3 sampleGlobe(sampler2D layer,vec3 n){
-   vec2 uv=vec2(.5+atan(n.y,n.x)*.159154943,.5+asin(clamp(n.z,-1.,1.))*.318309886);
-   vec2 dx=dFdx(uv),dy=dFdy(uv);
-   dx.x-=floor(dx.x+.5);
-   dy.x-=floor(dy.x+.5);
-   return textureGrad(layer,uv,dx,dy).rgb;
+   return globeSample(layer,n,0.);
  }
  void main(){
    #ifdef SPHERICAL_LAUNCH
@@ -72,8 +69,12 @@ export const departureFragment = `
 
    vec3 land=mix(vec3(.025,.1,.22),sampleGlobe(surfaceMap,n),ready.x);
    float cloud=sqrt(sampleGlobe(cloudMap,weather).r)*ready.y;
+   float water=sampleGlobe(waterMask,n).r;
+   float shade=cloudShade(cloudMap,n,light,.0015,0.)*ready.y;
    float cities=pow(sampleGlobe(lightMap,n).r,.70)*ready.z;
    vec3 ground=land*(vec3(.018,.041,.092)+day*(.42+1.22*sunlight));
+   ground*=1.-.47*shade;
+   ground+=seaLight(n,light,-ray,n,water,land.r)*(1.-.92*shade);
    #ifdef SPHERICAL_LAUNCH
    // Fade in the finite-resolution light map above the first haze.
    cities*=smoothstep(.003,.085,radius-1.);
@@ -124,6 +125,7 @@ export function EarthDeparture({ id, progress }: { id: string; progress: RefObje
   const { observer, engineReady, timeRef } = useAstronomy();
   const { settings } = useGraphicsQuality();
   const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const water = useEarthWater();
   const earth = usePlanetTexture('earth', { maxWidth: settings.bodyWidth });
   const clouds = useTexturePath('/textures/2k/earth_clouds.jpg');
   const lights = useTexturePath(!save && settings.bodyWidth >= 2048 ? earthNightMap.variants[0].path : '');
@@ -133,6 +135,8 @@ export function EarthDeparture({ id, progress }: { id: string; progress: RefObje
     const map = () => ({ value: null as Texture | null });
     const vec = () => ({ value: new Vector3() });
     return {
+      waterMask: map(),
+      waterReady: {value:0},
       surfaceMap: map(),
       cloudMap: map(),
       lightMap: map(),
@@ -172,6 +176,8 @@ export function EarthDeparture({ id, progress }: { id: string; progress: RefObje
     u.progress.value = t;
     u.radius.value = view.radius;
     u.pitch.value = view.pitch;
+    u.waterMask.value = water;
+    u.waterReady.value = Number(!!water);
     u.surfaceMap.value = earth;
     u.cloudMap.value = clouds;
     u.lightMap.value = lights;

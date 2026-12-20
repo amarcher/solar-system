@@ -100,7 +100,7 @@ function offlineRoom(): Plugin {
         // The journey gallery and the data behind the first stops. The
         // ring breakup needs its simulation even before the first action.
         'models/ice-moon.bin', 'textures/cassini/enceladus-south.jpg', 'textures/cassini/PIA07528.jpg',
-        'textures/nasa/BlackMarble_2016_01deg_gray.jpg', 'terrain/tycho.bin',
+        'textures/nasa/BlackMarble_2016_01deg_gray.jpg', 'data/earth-water-v1.bin', 'terrain/tycho.bin',
         'scenes/ocean-worlds.jpg', 'scenes/ring-rain.jpg',
         'scenes/io-flex.webp','scenes/copper-moon.webp','scenes/mercury-dawn.jpg',
         'scenes/perseverance.webp','scenes/neptune-pass.jpg','scenes/pale.jpg',

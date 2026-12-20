@@ -14,8 +14,11 @@ try {
   });
   p.setDefaultTimeout(8000);
   const errors = [];
+  let maskDownloads = 0;
   let downloads = 0;
   p.on('request', (req) => {
+    if (req.url().endsWith('/data/sky-coast.bin')) errors.push('Loaded full coast index before Sky');
+    if (req.url().endsWith('/data/earth-water-v1.bin')) maskDownloads++;
     if (req.url().includes('BlackMarble_')) downloads++;
   });
   p.on('pageerror', (e) => errors.push(e.message));
@@ -39,6 +42,9 @@ try {
         window.globe = mesh;
         window.eye = cam;
         window.sunRay = u.earthSun.value;
+        if (u.waterReady.value) window.water = u.waterMask.value.image;
+        if (window.matte) u.waterReady.value = 0;
+        if (window.noShadows) u.cloudStrength.value = 0;
         if (window.blackout) u.nightStrength.value = 0;
       };
     });
@@ -46,6 +52,7 @@ try {
   await p.clock.setFixedTime(new Date('2026-12-17T19:00:00Z'));
   await p.goto('/', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => window.earthRendered);
+  assert.equal(maskDownloads, 0, 'overview loaded the water mask');
   assert.equal(downloads, 0, 'overview loaded the night map');
   await p.goto('/planets/earth', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => window.sunRay?.length() > 0.99);
@@ -54,14 +61,17 @@ try {
   await p.keyboard.press('Escape');
   await p.mouse.move(460, 340);
   await p.mouse.wheel(0, -205);
-  await p.waitForTimeout(950);
+  await p.waitForTimeout(1600);
+  await p.waitForFunction(() => !!window.water);
+  let reflected = 0,
+    shaded = 0;
   for (const turn of [0, 215, 430]) {
     if (turn) {
       await p.mouse.move(710, 340);
       await p.mouse.down();
       await p.mouse.move(495, 340, { steps: 7 });
       await p.mouse.up();
-      await p.waitForTimeout(850);
+      await p.waitForTimeout(1600);
     }
     const result = await p.evaluate(async () => {
       const w = innerWidth,
@@ -79,6 +89,17 @@ try {
       const lit = await capture(false),
         off = await capture(true),
         restored = await capture(false);
+      window.matte = true;
+      const matte = await capture(false);
+      window.matte = false;
+      window.noShadows = true;
+      const clear = await capture(false);
+      window.noShadows = false;
+      const restoredWater = await capture(false);
+      let reflections = 0,
+        shadows = 0,
+        invalid = 0,
+        wet = 0;
       const center = globe.getWorldPosition(globe.position.clone());
       const radius = globe.geometry.parameters.radius * globe.getWorldScale(globe.position.clone()).x;
       const camera = eye.getWorldPosition(center.clone()),
@@ -94,7 +115,10 @@ try {
         london = 0;
       for (let i = 0; i < lit.length; i += 4) {
         if (Math.abs(lit[i] - restored[i]) > 3) drift++;
-        if (lit[i] - off[i] < 12) continue;
+        if (Math.abs(lit[i] - restoredWater[i]) > 3) drift++;
+        const glint = lit[i] - matte[i] > 12;
+        const shade = clear[i] - lit[i] > 4;
+        if (!glint && !shade && lit[i] - off[i] < 12) continue;
         const x = (i / 4) % w,
           y = Math.floor(i / 4 / w);
         ray
@@ -111,6 +135,27 @@ try {
           .sub(toCenter)
           .normalize();
         const altitude = normal.dot(sunRay);
+        if (shade) shadows++;
+        if (glint) {
+          reflections++;
+          // Independently reconstruct the mirror direction and sphere UV.
+          const reflected = sunRay.clone().negate().reflect(normal);
+          if (altitude <= 0 || -reflected.dot(ray) < 0.89) invalid++;
+          const local = normal.clone().transformDirection(inv);
+          const x = Math.floor((0.5 + Math.atan2(-local.z, local.x) / (2 * Math.PI)) * water.width);
+          const y = Math.floor((0.5 + Math.asin(local.y) / Math.PI) * water.height);
+          if (water.data[y * water.width + x] > 127) wet++;
+          else {
+            // The GPU filters coastline texels. Check the immediate
+            // neighborhood instead of counting a dry inland pixel as coastal.
+            let coastal = false;
+            for (let j = y - 1; j <= y + 1; j++)
+              for (let k = x - 1; k <= x + 1; k++)
+                if (water.data[j * water.width + ((k + water.width) % water.width)] > 127) coastal = true;
+            if (!coastal) invalid++;
+          }
+        }
+        if (lit[i] - off[i] < 12) continue;
         if (altitude > 0) wrongSide++;
         peak = Math.max(peak, altitude);
         normal.transformDirection(inv);
@@ -121,6 +166,10 @@ try {
       }
       return {
         count,
+        reflections,
+        shadows,
+        invalid,
+        wet,
         wrongSide,
         drift,
         london,
@@ -129,11 +178,16 @@ try {
       };
     });
     console.log(turn, result);
+    reflected += result.reflections;
+    shaded += result.shadows;
+    assert.equal(result.invalid, 0);
+    assert.ok(result.wet >= result.reflections * 0.95);
     if (process.env.SHOTS) await p.screenshot({ path: '/tmp/night-' + turn + '.jpg', quality: 97 });
     assert.ok(Math.abs(result.longitude + 105) < 2 && result.wrongSide === 0 && result.drift === 0);
     if (turn === 215) assert.ok(result.count > 500 && result.london > 2);
   }
   await p.getByRole('button', { name: 'Time controls' }).click();
+  assert.ok(reflected > 100 && shaded > 100);
   await p.getByRole('radio', { name: '1 hr/s', exact: true }).click();
   await p.keyboard.press('Escape');
   const animation = await p.evaluate(async (record) => {
@@ -174,21 +228,24 @@ try {
       );
     }
   }
-  await p.evaluate(() => { window.previous = globe; });
+  await p.evaluate(() => {
+    window.previous = globe;
+  });
   await p.mouse.move(36, 40);
   await p.getByRole('button', { name: 'Change view' }).click();
   await p.getByRole('radio', { name: 'Explore', exact: true }).click();
-  await p.waitForFunction(() => globe !== previous && sunRay.length() > .99);
+  await p.waitForFunction(() => globe !== previous && sunRay.length() > 0.99);
   const explore = await p.evaluate(() => {
     const center = globe.getWorldPosition(globe.position.clone());
     return sunRay.dot(center.normalize().negate());
   });
   console.log('Explore Sun alignment', explore);
-  assert.ok(explore > .9999);
+  assert.ok(explore > 0.9999);
   assert.equal(downloads, 1, 'focused Earth should reuse its map');
-  await p.addInitScript(() => Object.defineProperty(navigator.connection, 'saveData', {value: true}));
+  await p.addInitScript(() => Object.defineProperty(navigator.connection, 'saveData', { value: true }));
   await p.goto('/planets/earth', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => window.earthRendered && window.strength === 0);
+  assert.equal(maskDownloads, 1, 'water mask should be reused and skipped with data saver');
   assert.equal(downloads, 1, 'data saver loaded the night map');
   assert.deepEqual(errors, []);
 } finally {

@@ -63,3 +63,16 @@ it('keeps unlit areas dark and rejects blue pixels on narrow coastlines', () => 
   );
   expect(strip.slice(bearings * 4).every((value) => value === 0)).toBe(true);
 });
+
+it('projects water coverage south to north and keeps lake and ocean highlights off land',()=>{
+  const pixels=gunzipSync(readFileSync('public/data/earth-water-v1.bin'));
+  const cols=1800,rows=900;
+  expect(pixels.length).toBe(cols*rows);
+  const at=(lat:number,lon:number)=>pixels[Math.floor((lat+90)*rows/180)*cols+Math.floor((lon+180)*cols/360)];
+  expect(at(0,-150)).toBe(255);
+  expect(at(44,-87)).toBe(255);
+  expect(at(51.5,0)).toBe(0);
+  expect(at(-80,0)).toBe(0);
+  expect(at(0,-179.95)).toBe(at(0,179.95));
+  expect(pixels.some(v=>v>0 && v<255)).toBe(true);
+});

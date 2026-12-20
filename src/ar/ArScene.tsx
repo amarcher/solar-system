@@ -143,6 +143,7 @@ import { SunMesh } from '../components/scene/Sun';
 import { celestialVertex } from '../components/scene/celestialShaders';
 import { Background } from '../sceneLayout/background';
 import { LaunchHorizon } from './LaunchHorizon';
+import { sunglintAnswer } from '../sceneLayout/sunglint';
 import { climb, descend, skyTravelTime, skyAscent, ascentCommand, ascentDescription, stopProgress, type SkyAscent } from './skyAscent';
 import { PrepareJupiter } from '../components/scene/PrepareJupiter';
 import { FlightSky } from '../components/scene/CelestialLayers';
@@ -4170,6 +4171,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(!active&&!browsing&&observed&&skyReturn(question))return returnSky(/launch moment/i.test(question));
         if(!active&&!surface&&!visiting&&!browsing&&!virtual&&ceilingRequest(question))return openSky(undefined,false,true);
         if(!active&&!surface&&!visiting&&!browsing&&nightRequest(question))return openSky(undefined,/greenwich/i.test(question));
+        if(ascent || (chartOpen && focusId==='earth')){
+          const answer=sunglintAnswer(question);
+          if(answer)return answer;
+        }
         const ascentAction=ascentCommand(question);
         if(observed && ascentAction==='descend' && !active && !browsing && !visiting && !surface)return returnSky();
         if(lookout && ascentAction==='rise'){

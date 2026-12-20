@@ -3,7 +3,7 @@ import type { SkyFrame } from '../hooks/useSkyMoments';
 import { skyCameraAngles, type SkyLook } from '../astronomy/skyFinder';
 
 export const liftCredit =
-  'Illustrated ascent above the observing site. Sunlight follows the sky clock. Enhanced city lights use NASA’s 2016 Black Marble map when available. The clouds are illustrative.';
+  'Illustrated ascent above the observing site. Sunlight follows the sky clock. Enhanced city lights use NASA’s 2016 Black Marble map when available. Clouds and reflections are illustrated.';
 
 export type LiftAction = 'up' | 'down' | 'continue' | 'mark' | 'hide' | 'info' | 'center';
 export function liftRequest(message: string): LiftAction | undefined {
