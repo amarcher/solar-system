@@ -40,7 +40,8 @@ export function useJourney({
   const stop: Chapter = stops[index];
   const active = !!stop;
   const inSky = here === 'home-sky' && active && id === 'long-way-home';
-  const available = exploring || inSky;
+  const exhibit = active && id === 'human-footprint' && here === stop.scene;
+  const available = exploring || inSky || exhibit;
   const immersive = ['shadow-tycho', 'europa', 'ice', 'kraken', 'europa-ocean', 'enceladus-ocean'];
   const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene) && !(id==='outer-worlds' && previewChapter);
   const present = active && available && here === stop.scene;
@@ -67,7 +68,7 @@ export function useJourney({
   const brief = !active
     ? available
       ? room
-        ? (previewChapter ? 'Offer “start Outer Worlds” to preview Titan in a window. ' : '') + 'Offer “start The Long Way Home” from Neptune to Earth. Offer “start Standing in the Shadow” for a lunar eclipse. Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
+        ? (previewChapter ? 'Offer “start Outer Worlds” to preview Titan in a window. ' : '') + 'Offer “start The Human Footprint” for robotic exploration. Offer “start The Long Way Home” from Neptune to Earth. Offer “start Standing in the Shadow” for a lunar eclipse. Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
         : invitation
       : ''
     : ready
@@ -127,7 +128,7 @@ export function useJourney({
       return 'Guide paused. Leave the scene and its clock alone. Say “resume journey” to rejoin.';
     }
     const nextId =
-      action === 'home' ? 'long-way-home' : action === 'shadow' ? 'standing-in-shadow' : action === 'oceans'
+      action === 'footprint' ? 'human-footprint' : action === 'home' ? 'long-way-home' : action === 'shadow' ? 'standing-in-shadow' : action === 'oceans'
         ? 'ocean-worlds'
         : action === 'rings'
           ? 'life-of-rings'
@@ -136,6 +137,7 @@ export function useJourney({
             : action === 'start'
               ? 'outer-worlds'
               : id;
+    if (!exploring && exhibit && nextId !== id) return 'Close this observation before starting another journey.';
     if (!exploring && inSky && nextId !== id) return 'Leave the sky before starting a different journey.';
     const route = routes[nextId];
     const next = destination(index, action, route.chapters.length);
@@ -183,7 +185,7 @@ export function useJourney({
     index,
     active,
     ready,
-    arriving: id === 'long-way-home' && present && !place.paused && !ready,
+    arriving: (id === 'long-way-home' || id === 'human-footprint') && present && !place.paused && !ready,
     last,
     stop,
     brief,

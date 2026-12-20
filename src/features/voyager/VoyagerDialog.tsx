@@ -5,11 +5,13 @@ import '../bennu/bennu.css';
 import './voyager.css';
 
 export function VoyagerDialog({
+  guide,
   view,
   back,
   stella,
   talking,
 }: {
+  guide?: React.ReactNode;
   view: Signal;
   back: () => void;
   stella?: () => void;
@@ -95,6 +97,7 @@ export function VoyagerDialog({
         }
       }}
     >
+      {guide}
       <div
         className="bennu__stage"
         onPointerDown={(e) => {

@@ -163,27 +163,34 @@ try {
     } finally {console.log(await p.evaluate(()=>updates.slice(-3).map(u=>u.slice(0,150))))}
     await browser.close();process.exit(0);
   }
-  if (process.env.HOME_JOURNEY) {
+  if (process.env.HOME_JOURNEY || process.env.FOOTPRINT_JOURNEY) {
+    const robots=!!process.env.FOOTPRINT_JOURNEY;
+    const title=robots?'The Human Footprint':'The Long Way Home';
+    const count=robots?5:6;
     await p.goto('/',{waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
     await p.waitForFunction(()=>window.session);
     const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
     const wait=text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
     try{
-      await say('Stella, start The Long Way Home');
-      for(let n=1;n<=6;n++){
-        await wait('The Long Way Home '+n+' of 6');
+      await say('Stella, start '+title);
+      for(let n=1;n<=count;n++){
+        await wait(title+' '+n+' of '+count);
+        if(robots && n===1){
+          await say('Show me this step');
+          await wait('Perseverance left those paired tracks');
+        }
         if(n===3){
           await say('Pause journey');
           await wait('Journey paused');
           await say('Resume journey');
-          await wait('The Long Way Home 3 of 6');
+          await wait(title+' 3 of '+count);
         }
-        if(n<6)await say('Next stop');
+        if(n<count)await say('Next stop');
       }
       await say('End journey');
       await p.locator('.journey').waitFor({state:'detached'});
-      await p.getByRole('button',{name:'Find in sky'}).waitFor();
+      if(!robots)await p.getByRole('button',{name:'Find in sky'}).waitFor();
       assert.deepEqual(errors,[]);
     }finally{console.log(await p.evaluate(()=>updates.slice(-3).map(u=>u.slice(-230))))}
     await browser.close();process.exit(0);

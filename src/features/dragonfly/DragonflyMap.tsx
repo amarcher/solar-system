@@ -5,6 +5,7 @@ import { Coast, type CoastControl } from './Coast';
 import { canyons, huygens, coastSource, isRadar, radarSource, vimsSource, seas, type Sea, source, type MapView } from './mission';
 import './map.css';
 export function DragonflyMap({
+  guide,
   view,
   coastMemory,
   choose,
@@ -16,6 +17,7 @@ export function DragonflyMap({
   notice,
   report,
 }: {
+  guide?: React.ReactNode;
   view: MapView;
   coastMemory: CoastControl;
   choose: (view: MapView) => void;
@@ -126,6 +128,7 @@ export function DragonflyMap({
         if (e.key === '-') back();
       }}
     >
+      {guide}
       <header>
         {control(
           'back',

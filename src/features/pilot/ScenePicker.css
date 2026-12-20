@@ -142,7 +142,7 @@
   .scene-picker__body .scene-picker__journey small {font-size:clamp(9px,1vw,12px)}
 
   .scene-picker__body .scene-picker__shot {
-    grid-column: span 7;
+    grid-column: span 8;
   }
 }
 @media (min-width: 760px) and (min-height: 521px) {
@@ -150,7 +150,7 @@
     width: min(94vw, 1050px, 150dvh);
   }
   .scene-picker__body {
-    grid-template-columns: repeat(35, minmax(0, 1fr));
+    grid-template-columns: repeat(40, minmax(0, 1fr));
     grid-template-rows: auto;
     grid-auto-rows: min(17vw, calc((92dvh - 118px) / 5), 186px);
   }
@@ -160,7 +160,7 @@
     width: min(96vw, 1024px);
   }
   .scene-picker__body {
-    grid-template-columns: repeat(35, minmax(0, 1fr));
+    grid-template-columns: repeat(40, minmax(0, 1fr));
     grid-auto-rows: min(17vw, calc((92dvh - 81px) / 5));
     gap: 4px;
     padding: 4px 9px 9px;
@@ -234,8 +234,8 @@
 .scene-picker a[data-route="long-way-home"] {
   background:linear-gradient(90deg,#060c18ed,#060c1866 65%,transparent),url('/scenes/earth-night.webp') center / cover no-repeat,#060c18;
 }
-@media(max-width:759px) and (min-height:521px), (max-width:619px) {
-  .scene-picker a[data-route="long-way-home"] {grid-column:1/-1;}
+.scene-picker a[data-route="human-footprint"] {
+  background:linear-gradient(90deg,#060c18ed,#060c1855),url('/scenes/perseverance.webp') center / cover no-repeat,#060c18;
 }
 .scene-picker a[data-route="pale"] {
   background:linear-gradient(90deg,#060c18ee, #060c1855 60%,transparent),url('/scenes/pale.jpg') right center / cover no-repeat,#060c18;

@@ -1,10 +1,16 @@
 import { sources } from '../features/ocean/dive';
 import { ringChapters, type RingStop } from './rings';
 import { shadowChapters, shadowChapter } from './shadow';
+import { footprintChapters, type FootprintStop } from './footprint';
 import { homeChapters, type HomeStop } from './home';
 import { stops } from './outerWorlds';
 
 export const demonstrations = {
+  tracks: {icon:'lens',label:'Find the wheel tracks',prompt:'Show the tracks'},
+  layers: {icon:'lens',label:'Explore the layers',prompt:'Show the layers'},
+  stones: {icon:'lineup',label:'Compare their sizes',prompt:'Compare pebbles'},
+  sample: {icon:'lens',label:'Locate Nightingale',prompt:'Show the sample site'},
+  ping: {icon:'lap',label:'Send a simulated signal',prompt:'Send a signal'},
   figures: { icon: 'starFigure', label: 'Trace the constellations', prompt: 'Show constellations' },
   darken: {icon:'occultation',label:'Watch the Moon turn copper',prompt:'Watch the Moon turn copper'},
   crossing: {icon:'circleOrbit',label:'Trace the Moon into shadow',prompt:'Trace the Moon into shadow'},
@@ -121,6 +127,7 @@ const oceans = [
   },
 ] as const;
 export type Stop =
+  | FootprintStop
   | HomeStop
   | (typeof oceans)[number]['scene']
   | (typeof shadowChapters)[number]['scene']
@@ -137,6 +144,7 @@ export type Chapter = {
   discovery?: string;
 };
 export const routes = {
+  'human-footprint': {title:'The Human Footprint',chapters:footprintChapters},
   'long-way-home': { title: 'The Long Way Home', chapters: homeChapters },
   'standing-in-shadow': {title:'Standing in the Shadow',chapters:shadowChapters},
   'ocean-worlds': { title: 'The Ocean Worlds', chapters: oceans },
@@ -147,6 +155,12 @@ export const routes = {
 export type RouteId = keyof typeof routes;
 export function linkedJourney(query: URLSearchParams, scene?: string | null) {
   const id = query.get('journey');
+  if (id === 'human-footprint') {
+    if (query.has('scene') || query.has('atlas') || query.has('story') || query.has('viewpoint') || query.has('stop') || query.getAll('observation').length>1 || query.getAll('journey').length!==1) return;
+    const index = footprintChapters.findIndex(s => s.scene === (query.get('observation') ?? scene));
+    if (index >= 0) return { id, index } as const;
+    return;
+  }
   if (id === 'long-way-home') {
     if (query.has('scene') || query.has('viewpoint') || query.getAll('stop').length > 1 || query.getAll('journey').length !== 1) return;
     const index = homeChapters.findIndex(s => s.scene === (query.get('stop') ?? scene));
