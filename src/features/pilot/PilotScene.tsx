@@ -2323,6 +2323,7 @@ function Flight({ host, saved }: FlightProps) {
     titanSound: titanSound.enabled ? titanSound : undefined,
     titanMeter: titan ? titanMeter : undefined,
     seaClock, shower,
+    nearDragonfly: overDunes && modelReady && !!inspectFrom(entry.aim),
     reportDragonfly: setModelReady,
     returnDragonfly,
     inspectDragonfly,

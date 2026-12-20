@@ -31,6 +31,12 @@ export const demonstrations = {
   shepherd: { icon: 'gravity', label: 'Compare the wakes without Pan', prompt: 'Turn off Pan’s gravity' },
   descend: { icon: 'land', label: 'Go down to the ice', prompt: 'Descend' },
   paths: { icon: 'rain', label: 'Trace charged grains', prompt: 'Show the paths' },
+  dunes: { icon: 'dunes', label: 'Land beside Dragonfly', prompt: 'Land beside Dragonfly' },
+  collectGrains: { icon: 'lens', label: 'Follow a grain into Dragonfly', prompt: 'Show me how Dragonfly collects samples' },
+  unpauseCraft: { icon: 'play', label: 'Resume the sample demonstration', prompt: 'Resume' },
+  scout: { icon: 'fly', label: 'Launch a scouting flight', prompt: 'Fly Dragonfly' },
+  traceScout: { icon: 'flightPath', label: 'Trace the scouting loop', prompt: 'Show the flight path' },
+  hideScout: { icon: 'flightPath', label: 'Clear the scouting loop', prompt: 'Hide the flight path' },
   rain: { icon: 'rain', label: 'Start a methane shower', prompt: 'Make it rain' },
   angular: { icon:'angular', label:'Compare Jupiter’s apparent size', prompt:'Compare Jupiter’s apparent size' },
   pan: { icon: 'gravity', label: 'Explore Pan’s wakes', prompt: 'Show me Pan’s wakes' },
@@ -190,6 +196,8 @@ export function linkedJourney(query: URLSearchParams, scene?: string | null) {
     if(index>=0)return {id,index} as const;
     return;
   }
+  if (id === 'outer-worlds' && scene === 'titan' && query.get('scene') === scene && !query.has('stop') && !query.has('viewpoint') &&
+      query.getAll('scene').length === 1 && query.getAll('journey').length === 1) scene = 'kraken';
   if (id === 'outer-worlds' && query.get('stop') === 'ice' && !scene) {
     const mode = query.has('pan') ? 'pan' : 'rings';
     if (query.has('breakup') || query.has('scene') || (mode === 'pan' && query.has('rings')) ||

@@ -112,6 +112,7 @@ export type Pilot = {
   place: Place;
   aim: Aim;
   flightControl?: (action: import('./flightControls').FlightControl) => string;
+  nearDragonfly?: boolean;
   reportDragonfly?: (ready: boolean) => void;
   returnDragonfly?: () => string;
   inspectDragonfly?: () => string;

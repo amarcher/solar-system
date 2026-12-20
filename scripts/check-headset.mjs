@@ -2174,6 +2174,28 @@ try {
       await context('Journey paused');
       await say('Resume journey');
       await arrived(1,'Titan surface');
+      if(process.env.TITAN_JOURNEY){
+        await say('Show me this step');
+        await context('spreading rings');
+        await press('Journey notes');
+        await press('Land beside Dragonfly');
+        await context('Follow a grain into Dragonfly');
+        await say('Show me this step');
+        await context('gold grains');
+        await p.waitForFunction(()=>!!scene.getObjectByName('DrACO sample route'));
+        await say('Show me this step');
+        await context('scouting loop');
+        await say('Show me this step');
+        await context('solid line');
+        await p.waitForFunction(()=>scene.getObjectByName('Dragonfly flight path') &&
+          scene.getObjectByName('Dragonfly LV').material.uniforms.scoutTime.value>4);
+        await say('Next stop');
+        await arrived(2,'Saturn from Encke');
+        await say('Next stop');
+        await arrived(3,'resonance-plane-io');
+        await browser.close();
+        process.exit(0);
+      }
       await p.evaluate(()=>{
         const draw=scene.onBeforeRender;
         window.crossing=[];

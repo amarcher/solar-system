@@ -1090,12 +1090,18 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const observation=(atHuygens ? dragonfly.ready : rover?.ready ?? (news.reader?.bennu ?? news.reader?.voyager)?.status==='ready')
     ? exhibit : undefined;
   const journey = useJourney({
+    titanView:flight?.pilot.place.moon==='titan' && flight.pilot.place.level==='surface' ? {
+      raining:flight.pilot.shower?.enabled, approaching:!!flight.pilot.aim.descent,
+      nearby:flight.pilot.nearDragonfly, drive:flight.pilot.drive,
+    }:undefined,
     panView:ringVisit?.pan ? ringVisit : undefined,
     moonClock:flight?.pilot.alignmentClock, circular:flight?.pilot.circular,
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked:journeyLink,
     planetReady: scene=>scene==='home-'+framedPlanet.current,
     demonstrate: (demo,prompt) => {
+      if(demo==='dunes')return flight?.pilot.returnDragonfly?.();
+      if(demo==='unpauseCraft' && flight?.pilot.drive){flight.pilot.send('play');return 'Resuming the demonstration.';}
       const study=demonstrateImpossible(interior,demo,reducedMotion);
       if(study)return study;
       if(observation)return demonstrateFootprint(demo,{
@@ -1263,6 +1269,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }else if(journey.active && (journey.id==='life-of-rings' || (journey.id==='outer-worlds' && journey.stop.scene==='ice')) && ringVisit && url.pathname==='/planets/saturn'){
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
+    }else if(journey.onDunes && url.searchParams.get('scene')==='titan'){
+      url.searchParams.set('journey',journey.id);
+      url.searchParams.delete('stop');
     }else if(journey.active && journey.stop.scene===url.searchParams.get('scene')){
       url.searchParams.set('journey',journey.id);
       if(journey.id==='outer-worlds')url.searchParams.delete('stop');
@@ -1271,7 +1280,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.delete('journey');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[journey.active,journey.ready,journey.paused,journey.id,journey.stop,ringVisit,interior,exhibit]);
+  },[journey.onDunes,journey.active,journey.ready,journey.paused,journey.id,journey.stop,ringVisit,interior,exhibit]);
   const voice = useSolarConversation({
     onWorldScenes: () => {
       if (flight?.pilot.showNearby) return flight.pilot.showNearby();
