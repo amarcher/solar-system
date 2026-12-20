@@ -1,3 +1,4 @@
+import { flightCue } from '../dragonfly/scoutGuide';
 import { eclipseSite, lunarArt, tychoRelief } from './lunarGuide';
 import { portraitHint } from './portraitGuide';
 import { rockyWorld, rocks, terrainSource } from './rockyWorld';
@@ -239,7 +240,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene += ' Offer “take me back to Dragonfly” to turn and land facing the parked model. While stationary, hold or right-click nearby sand, then tap the arrow or say “fly there” to land at the marked spot.';
   if (aim.cruise?.moving && !aim.shoreRun && !aim.descent && !aim.homeward && !aim.hop)
     scene += ' Free flight. Offer “look left”, “look right”, “look behind us” or “look ahead” to change the view without steering. “Fly lower”, “fly higher”, “fly faster” and “fly slower” adjust flight independently of time. Do not invent a speed or altitude.';
-  if(pilot.drive?.flight)scene+=' [Dragonfly scouting flight] '+(pilot.drive.paused?'Paused.':'In progress.')+' Illustrative loop from the same tracks and back. Speed, path, rotor wash and sound are imagined. Offer “pause flight” or “resume flight”. '+(pilot.drive.flight.fixed?'Watching from the dunes. Offer “follow Dragonfly”.':'Following Dragonfly. Offer “watch from the dunes”.');
+  if(pilot.drive?.flight)scene+=' [Dragonfly scouting flight] '+(pilot.drive.paused?'Paused.':'In progress.')+' Illustrative loop from the same tracks and back. Speed, path, rotor wash and sound are imagined. '+flightCue+' Offer “pause flight” or “resume flight”. '+(pilot.drive.flight.fixed?'Watching from the dunes. Offer “follow Dragonfly”.':'Following Dragonfly. Offer “watch from the dunes”.');
   else if(aim.dragonfly)scene+=' [Inspecting Dragonfly] The camera circles the parked model. The vehicle is stationary. Offer “fly Dragonfly” for a short scouting loop. Drag to rotate around it and use the lens to see details. Offer “back to my spot” to restore the same view. Tap a component to identify it and tap again to clear. “Show me the antenna” frames it. “Highlight the antenna” keeps the camera still. ' + partBrief(aim.dragonfly.part) + (pilot.drive?.running?' Rotor demo enabled. Loose grains and dust under the hubs are illustrative. Offer “stop the rotors” or '+(pilot.drive.gentle?'“more rotor wash”.':'“less rotor wash”.'):' Offer “test the sand” to see rotor wash or “spin the rotors”.');
   else if(name==='titan' && !aim.mare && place.level==='surface' && !aim.descent && !aim.cruise?.moving)scene+=' When near the parked model, tap it or say “inspect Dragonfly” to circle it. Offer “show me the skids” for a direct close-up.';
   if(place.moon==='titan')scene+=' '+mission+'Offer “show me the Dragonfly landing map”. The illustrated dunes have no precise coordinates.';

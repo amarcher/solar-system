@@ -386,6 +386,14 @@ A [Johns Hopkins APL mission concept, page 10](https://www.jhuapl.edu/sites/defa
 
 Use the scouting checks below to compare the rendered ground with and without the wash at both speeds. With the local scripted guide run `PARTS=1 SCOUT=1 node scripts/check-guide.mjs` and `XR_GUIDE=http://localhost:4324 DRAGONFLY=1 SCOUT=1 node scripts/check-headset.mjs`. These exercise the local commands, pause, stereo flight and return.
 
+### Measuring Dragonfly’s scouting loop
+
+During the loop, choose the arc above a dotted vertical line or ask Stella to “show the flight path”. The solid gold line follows the completed flight. Pale dashes trace the remaining path. The marks below the middle of the skids are one metre apart, starting at the simulated sand. Hide the guide with the same icon or say “hide the flight path”. Landing clears the guide. It stays off until requested on another flight.
+
+Try “pause flight”, “how high is Dragonfly?”, “how fast is it flying?”, “how far has it flown?” and “how far is it from takeoff?”. A paused speed describes the replay at that instant. Distance travelled follows the curved route in three dimensions. Distance from the pad is horizontal. All readings describe the illustration. They are unrelated to actual spacecraft telemetry or visitor tracking.
+
+Use SCOUT_PATH=1 with the SCOUT=1 desktop and touch checks below. Compare the guide position and time against the vehicle in each rendered frame. Run the two scripted Stella scouting checks for voice, stereo alignment, pause and dismissal.
+
 ### Watching Dragonfly fly
 
 From inspection on Titan’s surface, select the flight arrow or say “Fly Dragonfly”. The 28-second demonstration lifts off, travels 18 metres from the pad and settles onto the original skid marks. The route, banking, dust, moving shadow, blade blur and audio are artistic interpretations. This is a choreographed path over generated dunes, without mission telemetry or aerodynamic prediction.

@@ -1,5 +1,6 @@
 import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
 import {sampleScout,scoutDuration,pad,parkedPose} from '../dragonfly/scout';
+import {ScoutGuide} from '../dragonfly/FlightPath';
 import {Downwash} from '../dragonfly/Downwash';
 import {FlightDiscs} from '../dragonfly/FlightDiscs';
 import type {RotorDrive} from '../dragonfly/useRotorDrive';
@@ -1589,6 +1590,7 @@ function TitanMeshes({
       )}
       {(!native || !mare) && (
         <group ref={dry}>
+          {drive?.flight?.guide && <ScoutGuide flight={drive.flight} />}
           {drive && <Downwash drive={drive} />}
           <Dragonfly drive={drive} eye={eye} uniforms={uniforms} native={native} onVehicle={onVehicle} selectable={selectable} />
           <mesh raycast={ignoreRaycast} geometry={distant} frustumCulled={false}>

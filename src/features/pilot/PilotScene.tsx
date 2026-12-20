@@ -2176,7 +2176,7 @@ function Flight({ host, saved }: FlightProps) {
         onClick={click}
         data-icon={icon}
         data-on={active}
-        aria-pressed={['angular', 'light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain'].includes(icon) ? active : undefined}
+        aria-pressed={['angular', 'light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain', 'flightPath'].includes(icon) ? active : undefined}
       >
         <svg
           width="21"
@@ -2550,6 +2550,7 @@ function Flight({ host, saved }: FlightProps) {
                   Lens would redirect Space from pausing to changing lenses. */}
               {inspectingCraft && !drive.flight && !paused && button('fly','Fly Dragonfly',drive.depart)}
               {(!inspectingCraft || drive.flight || paused) && (lineup ? button('resonance','Orbital resonance',()=>explore('resonance')) : entry.aim.dragonfly ? lensButton : firstAction)}
+              {drive.flight && button('flightPath',drive.guideLabel,drive.toggleGuide,drive.flight.guide)}
               {drive.flight && button(drive.flight.fixed?'fly':'dunes',drive.flight.fixed?'Follow Dragonfly':'Watch from the dunes',()=>drive.watch(!drive.flight!.fixed))}
               {inspectingCraft && !drive.flight && (!paused || drive.running) && button(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running)}
               {inspectingCraft && drive.running && !drive.flight && !paused &&

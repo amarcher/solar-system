@@ -27,6 +27,13 @@ try {
         if(mesh?.visible){
           window.vehicle=mesh;
           if(window.trace){
+            const guide=mesh.parent.getObjectByName('Dragonfly flight path');
+            if(guide){
+              const u=guide.material.uniforms;
+              window.pathSamples=(window.pathSamples||0)+1;
+              if(u.elapsed.value!==mesh.material.uniforms.scoutTime.value || !u.skid.value.equals(mesh.position))
+                window.pathMismatch=true;
+            }
             const mid=mesh.position.clone().set(0,.8,0).applyMatrix4(mesh.matrixWorld).project(eye);
             trace.push([mesh.material.uniforms.scoutTime.value,...mesh.position.toArray(),...eye.position.toArray(),mid.x,mid.y,mid.z]);
           }
@@ -126,17 +133,29 @@ try {
       await press('Fly Dragonfly');
       const at=sec=>p.waitForFunction(t=>vehicle.material.uniforms.scoutTime.value>=t,sec,{timeout:15000});
       await at(1.4);
+      const path=()=>p.evaluate(()=>!!vehicle.parent.getObjectByName('Dragonfly flight path'));
+      assert.equal(await path(),false);
+      if(process.env.SCOUT_PATH){
+        if(!await p.getByRole('button',{name:'Show flight path'}).isVisible())await menu();
+        await press('Show flight path');
+        await p.waitForFunction(()=>vehicle.parent.getObjectByName('Dragonfly flight path'));
+      }
       await shot('lift');
       await at(4.3);
       await shot('above');
-      await p.keyboard.press('Space');
+      const motion=async name=>{
+        if(!process.env.SCOUT_PATH)return p.keyboard.press('Space');
+        if(!await p.getByRole('button',{name,exact:true}).isVisible())await menu();
+        await press(name);
+      };
+      await motion('Pause');
       await p.waitForTimeout(250);
       const still=()=>p.evaluate(()=>[...trace.at(-1).slice(0,4),
         vehicle.parent.getObjectByName('Rotor wash').material.uniforms.seconds.value]);
       const held=await still();
       await p.waitForTimeout(640);
       assert.deepEqual(await still(),held);
-      await p.keyboard.press('Space');
+      await motion('Resume');
       for(const t of [7,10,14,17,21,24,26,27]){
         await at(t);
         await shot('t'+t);
@@ -146,6 +165,13 @@ try {
         }
       }
       await p.waitForFunction(()=>!vehicle.getObjectByName('Rotor exposure'));
+      await p.waitForFunction(()=>vehicle?.parent && vehicle.material.uniforms.scoutTime.value===0);
+      assert.equal(await path(),false);
+      if(process.env.SCOUT_PATH){
+        const samples=await p.evaluate(()=>[window.pathSamples,!!window.pathMismatch]);
+        console.log('Flight path frames, mismatch',samples);
+        assert.ok(samples[0]>100 && !samples[1]);
+      }
       await shot('land');
       const data=await p.evaluate(()=>trace);
       console.log('Launch, far end, landing',data[0],data.find(row=>row[0]>=14),data.at(-1),'frames',data.length);
