@@ -1,3 +1,4 @@
+import { useJournal } from '../features/journal/useJournal';
 import {hint as descentHint} from '../features/venus/descent';
 import {hint as dawnHint} from '../features/mercury/dawn';
 import {hint as plumeHint} from '../features/plumes/model';
@@ -258,6 +259,7 @@ function buildContextForNav(nav: NavigationState, detailsVisible: boolean): stri
 }
 
 export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTurn, onCloseNews, onFlightAction, onWorldScenes, onEarthSite, onEarthView, onTitanSpectrum, onExpedition, onOpenQuasiMoon, onSetRubin, onFocusRubin, onSetTides, onSetConstellations, onSetQuality, currentNav, currentTides = null, currentMode, currentObserver, displayTime, currentRate, onNavigatePlanet, onNavigateMoon, onNavigateSun, onTrackMission, onGoBack, onPeelSunLayer, onSwitchMode, onSetDate, onSetRate, onUnavailable, onSessionRefused }: ConversationCallbacks) {
+  const openJournal = useJournal();
   const agentId = import.meta.env.VITE_ELEVENLABS_AGENT_ID as string | undefined;
 
   // Live Conversation instance from @elevenlabs/client. We hold this in
@@ -649,6 +651,23 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
               : terrainRequest(m.message, focus, !state.expedition) ?? cloudRequest(m.message, focus) ?? earthRequest(m.message, focus === 'earth' && !state.expedition) ?? titanRequest(m.message, atTitan) ?? guideRequest(m.message, !!state.expedition, state.surfaceParent, state.transit);
             turn.begin(m.message && keepView(m.message) ? 'stay' : undefined);
             currentNews=undefined;
+            const journal = document.querySelector<HTMLDialogElement>('dialog.logbook[open]');
+            if (journal) {
+              turn.begin('stay');
+              if (/^(?:stella,? )?(?:(?:close|dismiss) (?:my |the )?(?:expedition )?journal|(?:go )?back)[.!?]?$/i.test(m.message?.trim() ?? '')) {
+                journal.close();
+                convRef.current?.sendContextualUpdate('Journal closed. The previous view is still open.');
+              } else {
+                convRef.current?.sendContextualUpdate('The local journal is open. Let the visitor select or save by hand. You cannot read saved entries. Offer “close the journal”.');
+              }
+              return;
+            }
+            if (/^(?:stella,? )?(?:please )?(?:open|show|show me|see) (?:my |the )?(?:expedition |exploration )?journal[.!?]?$/i.test(m.message?.trim() ?? '')) {
+              turn.begin('stay');
+              openJournal();
+              convRef.current?.sendContextualUpdate('Opening the local journal. Let the visitor choose an entry. You cannot read saved entries.');
+              return;
+            }
             const guided = m.message && !lunarRef.current.active && state.journey?.command(m.message);
             if(guided){
               turn.begin('stay');
@@ -803,7 +822,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
       // The mic already worked (pre-flight above); the session itself failed.
       setMicError('unavailable');
     }
-  }, [agentId, sessionStarted, buildClientTools, sceneContext]);
+  }, [agentId, sessionStarted, buildClientTools, sceneContext, openJournal]);
 
   useEffect(() => {
     if (!convRef.current || rawStatus !== 'connected') return;

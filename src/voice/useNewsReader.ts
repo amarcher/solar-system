@@ -1,3 +1,4 @@
+import { useJournal } from '../features/journal/useJournal';
 import {Flyby,flybyRequest} from '../features/clipper/model';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanView } from './romanViews';
@@ -100,6 +101,7 @@ function atlasFromUrl() {
 }
 
 export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showTitanImage?: (view: 'titan' | 'vims') => void, showIo?: () => void) {
+  const openJournal = useJournal();
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
     if (reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
@@ -511,6 +513,10 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     if (!atlas && visible && reader?.feed && /^(?:back to|list) (?:the )?headlines[.!?]?$/i.test(message.trim()))
       return showHeadlines(headlinePage(reader.index,reader.items!.length));
     if (isTerra && !atlas && terraDateQuestion(message)) return 'Answer in place. ' + terraDates;
+    if (!atlas && story && /^(?:stella,? )?(?:please )?(?:save|bookmark|keep) (?:this|the) (?:story|report|discovery)(?: (?:in|to) (?:my |the )?journal)?[.!?]?$/i.test(message.trim())) {
+      openJournal({story});
+      return 'Opening a journal preview. The visitor can save this archive story on this device.';
+    }
     if (dragonflyStoryRequest(message)) return browseStories('Dragonfly');
     if (cassiniStoryRequest(message)) return browseStories('Cassini');
     if (junoStoryRequest(message)) return browseStories('Juno');

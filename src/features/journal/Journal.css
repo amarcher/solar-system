@@ -1,0 +1,146 @@
+.logbook {
+  width: min(92vw, 660px);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  margin: auto;
+  color: #f3f7ff;
+  border: 1px solid #ffffff28;
+  background: linear-gradient(145deg, #152239, #080e19 60%);
+  padding: 0;
+  border-radius: 24px;
+  font:
+    500 15px/1.4 'Space Grotesk',
+    sans-serif;
+}
+.logbook::backdrop {
+  background: #010307a8;
+  backdrop-filter: blur(10px);
+}
+.logbook section {
+  padding: 14px clamp(14px, 3vw, 24px) 22px;
+}
+.logbook :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.logbook h2 {
+  margin: 0;
+  font-size: clamp(19px, 4vw, 24px);
+  letter-spacing: -0.03em;
+}
+.logbook :is(p, time, [role='status']) {
+  margin: 0;
+  font-size: 13px;
+  color: #b5c4d8;
+}
+.logbook [role='status']:not(:empty) {
+  margin-top: 10px;
+  color: #ffdc99;
+}
+.logbook :is(a, button) {
+  display: block;
+  color: inherit;
+  background: none;
+  text-decoration: none;
+  font: inherit;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 14px;
+}
+.logbook :is(a, button):focus-visible {
+  outline: 2px solid #ffd18a;
+  outline-offset: 2px;
+}
+.logbook :is(button, footer a) {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.logbook :is(button, footer a):hover {
+  background: #ffffff12;
+}
+.logbook button[aria-label] {
+  font-size: 24px;
+  color: #c5d2df;
+}
+.logbook__pending,
+.logbook__grid:not(:empty) {
+  margin-top: 18px;
+}
+.logbook__pending button {
+  width: 100%;
+  margin-top: 10px;
+  color: #191713;
+  background: #ffd18a;
+  font-weight: 700;
+}
+.logbook__pending button:hover {
+  background: #ffdfa9;
+}
+.logbook__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 16px;
+}
+.logbook__frame {
+  background: radial-gradient(at 20% 0%, #344e75, #0d111f 80%);
+  position: relative;
+  height: clamp(165px, 29dvh, 235px);
+  overflow: hidden;
+  border-radius: 15px;
+}
+.logbook__frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s;
+}
+.logbook a:hover img {
+  transform: scale(1.04);
+}
+.logbook__frame div {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 55px 14px 13px;
+  background: linear-gradient(transparent, #02060bea 80%);
+  text-shadow: 0 1px 4px #000;
+}
+.logbook small {
+  color: #ffda98;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+.logbook strong {
+  display: block;
+  font-size: 17px;
+  line-height: 1.18;
+  margin-top: 3px;
+}
+.logbook time {
+  margin-right: auto;
+  padding-left: 4px;
+}
+.logbook footer button:not([aria-label]) {
+  padding: 0 10px;
+  color: #ffda98;
+}
+.logbook__empty {
+  margin-top: 18px;
+  background:
+    linear-gradient(#0208133d, #030712f5),
+    url('/scenes/outer-worlds.jpg') center / cover;
+  border-radius: 16px;
+  padding: 105px 16px 18px;
+}
+.logbook__empty p {
+  margin-top: 8px;
+  color: #dae5fa;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logbook a:hover img {
+    transform: none;
+  }
+}

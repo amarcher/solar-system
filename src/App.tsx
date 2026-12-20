@@ -42,6 +42,7 @@ import { EdgeDialog } from './features/rings/EdgeDialog';
 import { showPan } from './features/rings/pan';
 import { RingVisit, enterEdge } from './features/rings/edge';
 import { WorldScenes } from './features/pilot/WorldScenes';
+import { JournalProvider } from './features/journal/access';
 import { ScenePicker } from './features/pilot/ScenePicker';
 import type { PullPair } from './features/pilot/pullGuide';
 import { sourceRequest } from './features/pilot/tideSource';
@@ -2077,7 +2078,7 @@ function AppWithProviders() {
   return (
     <GraphicsQualityProvider>
       <AstronomyProvider initialExplore={prototype} suspended={!prototype && lab !== null}>
-        <App lab={lab} setLab={setLab} />
+        <JournalProvider><App lab={lab} setLab={setLab} /></JournalProvider>
       </AstronomyProvider>
     </GraphicsQualityProvider>
   );

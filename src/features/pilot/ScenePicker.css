@@ -41,6 +41,12 @@
   color: inherit;
   cursor: pointer;
 }
+@media (max-width: 380px) {
+  .scene-picker header span { font-size: 15px; }
+  .scene-picker header button { flex-shrink: 0; }
+  .scene-picker__body a.scene-picker__journey { font-size: 12px; padding: 0 7px; }
+  .scene-picker__journey small { font-size: 10px; margin-bottom: 0; }
+}
 .scene-picker header button {
   display: grid;
   place-items: center;
