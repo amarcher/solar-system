@@ -1,3 +1,4 @@
+import { JournalButton } from '../journal/access';
 import {
   Passage,
   duration,
@@ -395,6 +396,7 @@ export function StudyDialog({
               <strong>{model.reading}</strong>
               <p>{model.line}</p>
               <p>{photoCredit}</p>
+              <JournalButton target={{ chapter: { id: 'pale', index: model.chapter } }} />
               <a href={photoURL} target="_blank" rel="noreferrer">
                 NASA · Photograph ↗
               </a>{' '}

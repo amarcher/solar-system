@@ -1,3 +1,4 @@
+import { bookmarkPath, saveChapterRequest, type Bookmark } from '../journey/bookmark';
 import { useEffect, useMemo, useState } from 'react';
 import { passageName, passages, passageStops } from '../features/pilot/flightControls';
 import { destination, journal, sitePosters, type Entry } from '../features/journal/entries';
@@ -10,6 +11,14 @@ import type { ControlIcon } from './controlIcon';
 export function journalSite(entry: Entry) {
   const target = destination(entry.path);
   if (!target?.room) return;
+  if (target.chapter)
+    return {
+      entry,
+      chapter: target.chapter,
+      title: target.title,
+      series: target.series,
+      cover: target.cover,
+    };
   const moon = moonView(entry.path);
   if (moon) return { entry, moon, poster: sitePosters[moon.id], title: target.title };
   const titan = titanView(entry.path.slice(1));
@@ -29,12 +38,14 @@ type Page = {
   entries: Site[];
   draft?: Site;
   index: number;
+  chapterPath?: string;
   busy?: boolean;
   deleting?: boolean;
   status?: string;
 };
 
 export function journalRequest(message: string) {
+  if (saveChapterRequest(message)) return 'chapter';
   const q = message
     .trim()
     .toLowerCase()
@@ -62,7 +73,7 @@ export function journalRequest(message: string) {
 // Only an illustrative cover and the simulated bookmark. Never read an
 // eye framebuffer, camera, room pose or voice transcript into the journal.
 function useSiteCard(site: Site | undefined, status: string | undefined, position: string) {
-  const poster = useTexturePath(site ? '/scenes/' + site.poster + '.webp' : '');
+  const poster = useTexturePath(site ? (site.cover ?? '/scenes/' + site.poster + '.webp') : '');
   return useMemo(() => {
     if (!status) return;
     const canvas = document.createElement('canvas');
@@ -94,7 +105,7 @@ function useSiteCard(site: Site | undefined, status: string | undefined, positio
     ctx.fillRect(0, 0, 1024, 432);
     ctx.fillStyle = '#ffda98';
     ctx.font = '600 34px system-ui';
-    ctx.fillText('Expedition journal', 42, 60);
+    ctx.fillText(site?.series ?? 'Expedition journal', 42, 60, 775);
     ctx.textAlign = 'right';
     ctx.fillText(position, 980, 60);
     ctx.textAlign = 'left';
@@ -128,6 +139,8 @@ export function useSiteJournal(
   capture: (() => string | undefined) | undefined,
   restore: (site: Site) => boolean,
   reveal: () => void,
+  chapter?: Bookmark,
+  visitChapters = true,
 ) {
   const [state, set] = useState<Page>();
   useEffect(() => {
@@ -138,7 +151,13 @@ export function useSiteJournal(
     session.addEventListener('visibilitychange', dismiss);
     return () => session.removeEventListener('visibilitychange', dismiss);
   }, [session]);
-  const page = session && state?.session === session && available ? state : undefined;
+  // A chapter confirmation is scoped to the current stop. Browsing and
+  // revisiting entries remain in the main model or a supported surface.
+  const path = chapter && bookmarkPath(chapter);
+  const page =
+    session && state?.session === session && (state.chapterPath ? state.chapterPath === path : available)
+      ? state
+      : undefined;
   // Retire stale pages before accepting a storage response or a
   // second visit. A confirmed write may finish after the card closes.
   if (state && !page) set(undefined);
@@ -150,7 +169,10 @@ export function useSiteJournal(
     set(pending);
     void journal(change)
       .then((rows) => {
-        const entries = rows.map(journalSite).filter((s): s is Site => !!s);
+        const entries = rows
+          .filter((r) => !next.chapterPath || r.path === next.chapterPath)
+          .map(journalSite)
+          .filter((s): s is Site => !!s && (!s.chapter || !!next.chapterPath || visitChapters));
         const existing = next.draft && entries.find((s) => s.entry.path === next.draft?.entry.path);
         const selected =
           change && 'put' in change ? entries.find((s) => s.entry.path === change.put.path) : existing;
@@ -159,6 +181,7 @@ export function useSiteJournal(
             ? prev
             : {
                 session: next.session,
+                chapterPath: next.chapterPath,
                 entries,
                 draft: selected ? undefined : next.draft,
                 index: selected ? entries.indexOf(selected) : 0,
@@ -179,6 +202,13 @@ export function useSiteJournal(
             : { ...next, busy: false, deleting: false, status: 'Storage unavailable. Try again later.' },
         );
       });
+  }
+  function proposeChapter() {
+    if (!session || !path) return;
+    const draft = journalSite({ path, saved: Date.now() });
+    if (!draft) return;
+    reveal();
+    load({ session, entries: [], index: 0, draft, chapterPath: path });
   }
   function open(save: boolean) {
     if (!session || !available) return;
@@ -201,14 +231,20 @@ export function useSiteJournal(
     page &&
     (page.status ??
       (page.deleting
-        ? 'Remove this saved spot?'
+        ? site?.chapter
+          ? 'Remove this chapter?'
+          : 'Remove this saved spot?'
         : proposal
-          ? 'Save here? Others on this headset can see it.'
+          ? site?.chapter
+            ? 'Save chapter? Others on this headset can see it.'
+            : 'Save here? Others on this headset can see it.'
           : site
-            ? virtual
-              ? 'Select the star to return here.'
-              : 'Select the star to enter space here.'
-            : 'Open the journal on Titan or a moon of Jupiter.'));
+            ? site.chapter
+              ? 'Select the star to revisit this chapter.'
+              : virtual
+                ? 'Select the star to return here.'
+                : 'Select the star to enter space here.'
+            : 'Bookmark a journey stop or a spot on Titan or Jupiter’s moons.'));
   const card = useSiteCard(
     site,
     status,
@@ -243,10 +279,10 @@ export function useSiteJournal(
             selected: true,
             press: () => load(page, { put: site.entry }),
           });
-        else
+        else if (!page.chapterPath)
           actions.push({
             icon: 'stella',
-            label: 'Visit saved spot',
+            label: site.chapter ? 'Visit saved chapter' : 'Visit saved spot',
             selected: true,
             press: () => {
               if (restore(site)) close();
@@ -255,10 +291,10 @@ export function useSiteJournal(
           });
         if (pages.length > 1)
           actions.push({ icon: 'nextPhoto', label: 'Next journal entry', press: () => turn(1) });
-        if (!proposal)
+        if (!proposal && !page.chapterPath)
           actions.push({
             icon: 'trash',
-            label: 'Remove saved spot',
+            label: site.chapter ? 'Remove saved chapter' : 'Remove saved spot',
             press: () => set({ ...page, deleting: true, status: undefined }),
           });
       }
@@ -277,6 +313,11 @@ export function useSiteJournal(
       }
       return 'The local journal is open. Its contents are private. Let the visitor select by hand. Offer “close the journal”.';
     }
+    if (request === 'chapter') {
+      if (!path) return 'Visit a guided journey stop before saving a chapter.';
+      proposeChapter();
+      return 'Opening the private journal. Only the visitor can confirm saving this chapter.';
+    }
     if (request !== 'save' && request !== 'open') return;
     if (!available) return 'Return to the main model or a supported surface first.';
     if (request === 'save' && !capture)
@@ -286,5 +327,5 @@ export function useSiteJournal(
       ? 'Opening the journal. Only the visitor can confirm saving on this headset.'
       : 'Opening the private journal. Let the visitor choose by hand. Do not guess what is saved.';
   }
-  return { card, actions, close, open, command, visible: !!page };
+  return { card, actions, close, open, proposeChapter, command, visible: !!page };
 }

@@ -1,3 +1,4 @@
+import { chapterEntry, type Bookmark } from '../../journey/bookmark';
 import { linkedViewSearch } from '../../utils/sharedView';
 import { storyArchive } from '../../voice/storyArchive';
 import { readPhases } from '../pilot/skyFrame';
@@ -43,12 +44,14 @@ const covers: Record<string, string> = {
 };
 
 export type Entry = { path: string; saved: number; frame?: string };
-export type Destination = { title: string; cover?: string; room?: string; story?: boolean };
+export type Destination = { title: string; cover?: string; room?: string; story?: boolean; chapter?: Bookmark; series?: string };
 
 // Only accept clean simulation links produced by viewLink or a curated
 // archive slug. Recheck every record before turning it into a link.
 export function destination(path: string): Destination | undefined {
   if (typeof path !== 'string' || path.length > 800) return;
+  const chapter = chapterEntry(path);
+  if (chapter) return chapter;
   const story = /^\/\?story=([a-z0-9-]+)$/.exec(path)?.[1];
   if (story) {
     const item = storyArchive().find((s) => s.archived === story);
@@ -97,16 +100,17 @@ export function destination(path: string): Destination | undefined {
 }
 
 export function validEntry(value: Entry) {
+  const item = value && destination(value.path);
   return (
-    !!value &&
+    !!item &&
     Number.isSafeInteger(value.saved) &&
     value.saved > 0 &&
     value.saved < 8640000000000000 &&
     (!value.frame ||
-      (typeof value.frame === 'string' &&
+      (!item.chapter &&
+        typeof value.frame === 'string' &&
         value.frame.length < 1500000 &&
-        /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(value.frame))) &&
-    !!destination(value.path)
+        /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(value.frame)))
   );
 }
 

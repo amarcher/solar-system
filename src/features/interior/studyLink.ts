@@ -1,4 +1,4 @@
-import { BlueDot, length as homeLength } from '../dot/model';
+import { chapters, BlueDot, length as homeLength } from '../dot/model';
 import { Passage, duration } from '../neptune/passage';
 import { Seasons, worlds } from '../seasons/model';
 
@@ -41,6 +41,12 @@ function valid<T extends string>(items: readonly T[], value: string): value is T
 // entry untouched, including the visitor's reduced motion preference.
 export function restoreStudy(model: Study, query: string) {
   const params = new URLSearchParams(query);
+  if (model instanceof BlueDot && !params.has('moment') && params.getAll('chapter').length === 1) {
+    const i = chapters.findIndex((_, index) => String(index + 1) === params.get('chapter'));
+    if (i < 0) return false;
+    model.seek(chapters[i][0]);
+    return true;
+  }
   const moments = params.getAll('moment');
   if (moments.length !== 1 || moments[0].length > 150) return false;
   const parts = moments[0].split(',');

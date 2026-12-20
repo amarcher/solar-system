@@ -678,9 +678,17 @@ Run `XR_GUIDE=http://localhost:4324 CYCLE_SITE=europa MOON_LIFT=moving node scri
 
 On Titan, over Kraken Mare or on Io, Europa, Ganymede or Callisto, reveal More and select the book. “Save this spot” prepares a bookmark and stops artificial travel. The simulated clock keeps its prior state. Confirm with the gold bookmark. “Open my journal” browses saved sites from the model or a supported surface. Use arrows or say “next entry”. Only selecting the star can enter a saved site from the journal. The bin asks before removal. Back dismisses the card. It also closes on loss of XR visibility or when its controls fade.
 
-A save records the simulated site link and save time in the existing local IndexedDB store. Covers are illustrative scene posters. The app does not capture passthrough, eye imagery, physical head pose or room layout. A user of the same profile can see the sites. Stella receives generic interaction guidance without a list of entries. Returning starts stationary, holds the saved clock and aligns with current tracking. A saved place represents the simulated rig, so walking around a stationary rig does not move the bookmark. The headset browser presents supported surface entries only. Archive reading and the other web bookmarks remain separate.
+A save records the simulated site link and save time in the existing local IndexedDB store. Covers are illustrative scene posters. The app does not capture passthrough, eye imagery, physical head pose or room layout. A user of the same profile can see the sites. Stella receives generic interaction guidance without a list of entries. Returning starts stationary, holds the saved clock and aligns with current tracking. A saved place represents the simulated rig, so walking around a stationary rig does not move the bookmark. The headset journal includes supported surface entries and guided chapters from the main model. Archive reading and the other web bookmarks remain separate.
 
 Use SITE_JOURNAL=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 with scripts/check-headset.mjs. For VR add XR_LESSON=titan. For room entry add ROOM_GUIDE=1 XR_SPACE=1 RAIN_LINK=1 HAND=1. Check both eye centers and sea time, the moon-relative position and forward direction, consent, cancellation, removal and preservation of the session and scripted guide. The hand variant pinches the first save and uses a controller for the remaining actions.
+
+### Returning to a journey chapter
+
+In any of the nine journeys, open the stop notes (the information icon for A Pale Blue Dot) and select the bookmark. In XR, expand More if needed. “Stella, save this chapter” opens the same proposal. Confirm by hand. The local journal stores only a catalogue link and save time for a chapter. It never records progress automatically. On a shared device, other visitors using that browser profile can see the entries.
+
+Reopen Expedition journal in Explore scenes or from the headset’s main solar system. Choose a card on the web or the star in XR. Return visits start the selected chapter afresh. Voyager pauses at the chapter start. Room previews still require an explicit choice to enter space. Covers use existing scene or journey artwork. A bookmark does not download a journey for offline use.
+
+Run scripts/check-journal.mjs and add XR_CHAPTER_JOURNAL=1 to the headset journey gallery check. Exercise HAND=1 in the room and XR_BROWSE_VOICE=1 with a scripted local controller session in VR. Verify Venus in a fresh session after saving the second stop on The Impossible Worlds.
 
 ### The Long Way Home
 

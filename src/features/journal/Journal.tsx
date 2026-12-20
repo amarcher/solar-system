@@ -11,7 +11,7 @@ function Frame({ entry }: { entry: Entry }) {
     <div className="logbook__frame">
       {src && <img src={src} loading="lazy" alt="" draggable={false} />}
       <div>
-        <small>{item.story ? 'NASA archive' : entry.frame ? 'Viewpoint' : 'Saved site · Illustration'}</small>
+        <small>{item.series ?? (item.story ? 'NASA archive' : entry.frame ? 'Viewpoint' : 'Saved site · Illustration')}</small>
         <strong>{item.title}</strong>
       </div>
     </div>
@@ -95,7 +95,7 @@ export default function Journal({ draft, close }: { draft?: Promise<Entry | null
         {!pending && items?.length === 0 && (
           <div className="logbook__empty">
             <strong>Keep a place to come back to</strong>
-            <p>Look for the bookmark in flight options or on a NASA archive story.</p>
+            <p>Look for the bookmark in journey notes, in flight options or on a NASA archive story.</p>
           </div>
         )}
         <div className="logbook__grid">
@@ -124,7 +124,7 @@ export default function Journal({ draft, close }: { draft?: Promise<Entry | null
                   ) : (
                     <>
                       <time>{date}</time>
-                      {!item.story && (
+                      {!item.story && !item.chapter && (
                         <a href={entry.path + '&compose=photo'} title="Compose photo" aria-label={'Compose photo of ' + item.title}>
                           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             strokeWidth="1.65" strokeLinejoin="round" aria-hidden="true">
