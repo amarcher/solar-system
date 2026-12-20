@@ -1,4 +1,4 @@
-import { DiameterDisplay } from '../voice/diameterPair';
+import { DiameterDisplay, moonRuler } from '../voice/diameterPair';
 import { DiameterView } from '../components/scene/DiameterView';
 import { useFramePace } from './useFramePace';
 import {restoreStudy} from '../features/interior/studyLink';
@@ -3297,6 +3297,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   if (sizePair) {
     buttons.length = 0;
     add('back', 'Return to orbits', diameters.close, false, true);
+    if (moonRuler(sizePair)) add(sizePair.spaced?'contractPair':'expandPair',
+      sizePair.spaced?'Bring worlds together':'Show orbital distance',diameters.toggleDistance);
   }
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
   else if (pendingDive && diveEntry && !browsing) {

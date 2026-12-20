@@ -3,6 +3,8 @@ import { finish } from './textSprite';
 
 const paths = {
   ...icons,
+  expandPair:'M2 12h7M6 8l-4 4 4 4M22 12h-7M18 8l4 4-4 4',
+  contractPair:'M2 12h8M6 8l4 4-4 4M22 12h-8M18 8l-4 4 4 4',
   window:'M12 2a10 10 0 1 0 .01 0M3 14q2-3 5 0t5 0t5 0t3 0M6 10h12M9 10a3 3 0 0 1 6 0',
   journey:'M5 14a3 3 0 1 0 .01 0M19 3a3 3 0 1 0 .01 0M8 17h8a3 3 0 0 0 0-6H8a2.5 2.5 0 0 1 0-5h8',
   narrate:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14',

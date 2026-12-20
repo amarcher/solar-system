@@ -1,13 +1,15 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Color, DoubleSide, type Group, type ShaderMaterial, Vector2, Vector3 } from 'three';
+import { Color, DoubleSide, type Group, type Mesh, type ShaderMaterial, Vector2, Vector3 } from 'three';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { usePlanetTexture, useTexturePath } from '../../utils/textures';
-import { pairLayout, type DiameterPair } from '../../voice/diameterPair';
+import { DistanceBeam } from './DistanceBeam';
+import { DistanceFrame } from './moonDistance';
+import { type DiameterPair } from '../../voice/diameterPair';
 
 const vertex = `
 uniform vec2 fit;
-uniform vec2 placement;
+uniform vec3 placement;
 varying vec3 local;
 void main() {
   local = position;
@@ -16,7 +18,7 @@ void main() {
   #else
     // Orthographic on a screen so both apparent diameters use the same
     // pixel scale, even in a wide-angle orbit view.
-    gl_Position = vec4((position.xy * placement.y + vec2(placement.x,0.)) * fit, -position.z*.1, 1.);
+    gl_Position = vec4((position.xy * placement.z + placement.xy) * fit, -position.z*.1, 1.);
   #endif
 }`;
 
@@ -42,29 +44,33 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function Portrait({item,room,span}: {item: ReturnType<typeof pairLayout>[number];room:boolean;span:number}) {
-  const {body, radius, x} = item;
+function Portrait({index,room,frame}: {index:number;room:boolean;frame:DistanceFrame}) {
+  const {body, radius} = frame.items[index];
+  const globe=useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
   const map = usePlanetTexture(body.id);
   const clouds = useTexturePath(body.id==='earth'?'/textures/2k/earth_clouds.jpg':'');
   const reducedMotion = useReducedMotion();
   const uniforms = useMemo(()=>({
-    placement:{value:new Vector2(x,radius)}, fit:{value:new Vector2()},
+    placement:{value:new Vector3(0,0,radius)}, fit:{value:new Vector2()},
     clouds:{value:clouds}, cloudCover:{value:!!clouds},
     surfaceMap:{value:map}, mapped:{value:!!map},
     base:{value:new Color('color' in body ? body.color : '#beb6a6')},
     glow:{value:new Color(body.id==='earth'?'#57baff':body.id==='titan'?'#ffc071':'#818992')},
     phase:{value:body.id==='earth' ? .22 : body.id==='jupiter' ? .09 : 0},
-  }),[body,map,clouds,x,radius]);
+  }),[body,map,clouds,radius]);
   useFrame(({size},dt)=>{
     // Slow display turn, independent of simulation time and physical spin.
     if (!material.current) return;
     if (!reducedMotion) material.current.uniforms.phase.value += Math.min(dt,.05)*.006;
+    const x = frame.items[index].x;
+    if (globe.current) globe.current.position.x=x;
     if (room) return;
-    const scale = Math.min(.84*size.width/span,.56*size.height);
+    material.current.uniforms.placement.value.set(x*Math.cos(frame.angle),x*Math.sin(frame.angle),radius);
+    const scale=frame.scale;
     material.current.uniforms.fit.value.set(scale/size.width,scale/size.height);
   });
-  return <mesh name={'Diameter '+body.id} position-x={x} scale={radius}
+  return <mesh ref={globe} name={'Diameter '+body.id} scale={radius}
     renderOrder={301} frustumCulled={false} raycast={()=>{}}>
     <sphereGeometry args={[1,96,64]}/>
     <shaderMaterial key={`${map?.uuid}-${clouds?.uuid}`} ref={material} uniforms={uniforms} defines={room?{ROOM:1}:{}}
@@ -75,13 +81,31 @@ function Portrait({item,room,span}: {item: ReturnType<typeof pairLayout>[number]
 
 // Keep the two centers in one plane in the room, anchored once at arm's
 // length. Moving the head then gives normal stereo parallax.
-export function DiameterView({pair,room=false,close}: {
-  pair:DiameterPair; room?:boolean; close:()=>void;
+export function DiameterView({pair,room=false,close,toggle}: {
+  pair:DiameterPair; room?:boolean; close:()=>void; toggle?:()=>void;
 }) {
   const group=useRef<Group>(null);
   const {gl,camera}=useThree();
-  const items=pairLayout(pair);
-  const span=items[0].radius+items[1].radius+.15;
+  const {a,b,spaced} = pair;
+  const reduced=useReducedMotion();
+  const frame=useMemo(()=>new DistanceFrame({a,b}),[a,b]);
+  useFrame(({size},dt)=>{
+    frame.update(!!spaced,reduced,dt,room ? 1 : size.width,room ? 1 : size.height);
+    if(room && group.current)group.current.scale.setScalar(Math.min(.19,.52/frame.span));
+  },-1);
+  useLayoutEffect(()=>{
+    if(room || !toggle || !frame.ruler)return;
+    const root=gl.domElement.closest('[data-solar-canvas]');
+    if(!root)return;
+    const button=document.createElement('button');
+    button.className='diameter-spacing';
+    button.setAttribute('aria-label',spaced?'Bring worlds together':'Show orbital distance');
+    button.title=button.getAttribute('aria-label')!;
+    button.textContent=spaced?'→←':'←→';
+    button.onclick=toggle;
+    root.append(button);
+    return ()=>button.remove();
+  },[room,toggle,frame,gl,spaced]);
   useLayoutEffect(()=>{
     if (room) {
       const rig=group.current!;
@@ -129,6 +153,7 @@ export function DiameterView({pair,room=false,close}: {
             #include <colorspace_fragment>
           }`}/>
     </mesh>}
-    {items.map(item=><Portrait key={item.body.id} item={item} span={span} room={room}/>)}
+    {frame.ruler && <DistanceBeam frame={frame} room={room}/>}
+    {frame.items.map((item,index)=><Portrait key={item.body.id} index={index} frame={frame} room={room}/>)}
   </group>;
 }

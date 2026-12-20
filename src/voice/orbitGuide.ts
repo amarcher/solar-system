@@ -1,4 +1,4 @@
-import { requestedPair, type DiameterDisplay } from './diameterPair';
+import { moonRuler, distanceReading, distanceRequest, requestedPair, type DiameterDisplay } from './diameterPair';
 import { moons } from '../data/moons';
 import { planets } from '../data/planets';
 
@@ -93,7 +93,7 @@ function chartWorld(id: string | undefined, parent: string | undefined) {
     : planets.find(p => p.id === id);
 }
 
-function compareDiameters(a: World, b: World, scale = false) {
+function compareDiameters(a: World, b: World, scale = false, spaced = false) {
   const [large, small] = a.diameter >= b.diameter ? [a, b] : [b, a];
   const ratio = large.diameter / small.diameter;
   const relative = ratio < 1.01 ? 'Their catalog diameters are nearly equal.'
@@ -101,7 +101,7 @@ function compareDiameters(a: World, b: World, scale = false) {
   return 'Compare diameters in place. ' + large.name + ' is about ' + large.diameter +
     ' km across. ' + small.name + ' is about ' + small.diameter + ' km across. ' +
     relative + (scale
-      ? ' Showing ' + a.name + ' on the left and ' + b.name + ' on the right, as spheres with proportional diameters. The gap is illustrative. Rings omitted. Say “back to orbits” to return.'
+      ? ' Showing ' + a.name + ' on the left and ' + b.name + ' on the right, as spheres with proportional diameters. ' + (spaced ? 'The gap shows the reference distance.' : 'The gap is illustrative.') + ' Rings omitted. Say “back to orbits” to return.'
       : ' The model enlarges small worlds for visibility. Offer “show them to scale”. Do not infer size from the view or move the camera.');
 }
 
@@ -124,11 +124,22 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
       return trace(id);
     };
     const command = normalize(message);
-    const requested = display && requestedPair(command, pair ?? visible);
+    const distance = display && distanceRequest(command,visible ?? pair);
+    if (display && distance) {
+      const reading = distanceReading(distance);
+      if (!reading) return 'A fixed orbital distance is available for a planet and its own moon. Keep this view.';
+      display.show({a:distance.a,b:distance.b,spaced:true});
+      return reading;
+    }
+    if (visible?.spaced && /^(?:how (?:far apart are they|long does (?:it|light) take)|what(?: is|'s) (?:that|this|the pulse)|what am i looking at)$/.test(command))
+      return distanceReading(visible);
+    const requested = display && (visible && /^(?:bring them (?:back )?together|close the gap|back to sizes)$/.test(command)
+      ? {a:visible.a, b:visible.b} : requestedPair(command, visible ?? pair));
     if (display && requested) {
       display.show(requested);
       comparison = { a: requested.a, b: requested.b, session, until: now + 45000 };
-      return compareDiameters(requested.a, requested.b, true);
+      return compareDiameters(requested.a, requested.b, true) +
+        (moonRuler(requested) ? ' Offer “show their real distance”.' : '');
     }
     if (visible && /^(?:(?:go )?back(?: to (?:the )?(?:orbits|model|solar system))?|close (?:the )?comparison|return to (?:the )?orbits)$/.test(command)) {
       display?.close();
@@ -136,7 +147,7 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
     }
     if (visible && /^which (?:one )?is (?:bigger|larger|smaller|wider)$/.test(command)) {
       comparison = { ...visible, session, until: now + 45000 };
-      return compareDiameters(visible.a, visible.b, true);
+      return compareDiameters(visible.a, visible.b, true, visible.spaced);
     }
     const named = orbitRequest(message, parent, indicate);
     if (named) {
@@ -157,7 +168,7 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
       }
     }
     if (visible && /^(?:what(?:'s| is) (?:this|that)|what am i looking at|which (?:one )?is (?:on the )?(?:left|right))$/.test(command))
-      return compareDiameters(visible.a, visible.b, true);
+      return compareDiameters(visible.a, visible.b, true, visible.spaced);
     if (pointing && /^which (?:one |of (?:these|those|the) two )?is (?:bigger|larger|smaller|wider)$/.test(command)) {
       const hit = pointing();
       const ids = Array.isArray(hit) ? hit : [previous?.id, hit];

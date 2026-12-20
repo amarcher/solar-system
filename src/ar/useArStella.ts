@@ -1,3 +1,4 @@
+import { distanceReading, moonRuler } from '../voice/diameterPair';
 import {hint as descentHint} from '../features/venus/descent';
 import {hint as dawnHint} from '../features/mercury/dawn';
 import {hint as plumeHint} from '../features/plumes/model';
@@ -161,8 +162,9 @@ function headsetLocation(view:ArControls) {
 function sceneDescription(id: string | null, view: ArControls | null) {
   if (view?.diameterPair) {
     const {a,b} = view.diameterPair;
+    if(view.diameterPair.spaced) return '[Orbital distance] '+distanceReading(view.diameterPair);
     return '[Size comparison] ' + a.name + ' on the left (' + a.diameter + ' km across), ' +
-      b.name + ' on the right (' + b.diameter + ' km). The spheres share a diameter scale. The gap, spin and lighting are illustrative. Rings omitted. Say “back to orbits” to return.';
+      b.name + ' on the right (' + b.diameter + ' km). The spheres share a diameter scale. The gap, spin and lighting are illustrative. Rings omitted. Say “back to orbits” to return.' + (moonRuler(view.diameterPair) ? ' Offer “show their real distance”.' : '');
   }
   if (view?.diveEntry) return 'The shared underwater chapter is waiting in the room. Only the visitor can enter the ocean. Invite them to select “' + view.diveEntry + '”. Wait for the dive before describing the scene.';
   const context = describeView(id, view) +
