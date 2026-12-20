@@ -156,6 +156,18 @@ try {
       const path = new URL(r.url()).pathname;
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
+    if (process.env.XR_COLD_COAST) await p.addInitScript(mode => {
+      const Original = Worker;
+      window.Worker = class extends Original {
+        constructor(url, options) {
+          if (options?.name === 'kraken-coast') {
+            if (mode === 'blocked') throw Error('No coastline worker');
+            if (mode === 'stalled') url = URL.createObjectURL(new Blob([''], {type:'text/javascript'}));
+          }
+          super(url, options);
+        }
+      };
+    },process.env.XR_COLD_COAST);
     if(process.env.XR_COLD_ICE) await p.addInitScript(() => {
       const Original = Worker;
       window.Worker = class extends Original {
@@ -226,6 +238,11 @@ try {
     };
     await p.waitForFunction(() => window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 65);
     await p.waitForTimeout(1250);
+    if (process.env.RAIN_LINK || lesson === 'titan') {
+      const mark = process.env.XR_COLD_COAST ? 'kraken-coast-fallback' : 'kraken-coast-ready';
+      await p.waitForFunction(name => performance.getEntriesByName(name).length > 0, mark);
+      assert.equal(await p.evaluate(name=>performance.getEntriesByName(name).length,mark),1);
+    }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
     } else if (process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {

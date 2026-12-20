@@ -15,8 +15,8 @@ import { finishFragment, finishVertex } from '../dragonfly/finish';
 import { seaSun } from './seaLight';
 import { InspectionCamera, type Inspection } from '../dragonfly/inspection';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import CoastWorker from './coast.worker?worker&inline';
-import { acceptCoastline, coastReady, coastline, photographic, width, length as coastLength } from './kraken';
+import { prepareCoast } from './useCoast';
+import { coastline, photographic, width, length as coastLength } from './kraken';
 import { TextureLoader, ImageBitmapLoader, Texture, DataTexture, RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import { createPortal, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
@@ -1984,22 +1984,7 @@ export function PrepareTitan({session}: {session: XRSession}) {
   // Prepare the shared collision and rendering field off the XR frame loop.
   // Inline the worker so the installed offline room has the same generator.
   useEffect(() => {
-    if (coastReady()) return;
-    let worker: Worker;
-    try {
-      worker = new CoastWorker();
-    } catch {
-      return; // The first height query can still generate it synchronously.
-    }
-    worker.onmessage = ({ data }) => {
-      if (acceptCoastline(data)) performance.mark('kraken-coast-ready');
-      worker.terminate();
-    };
-    worker.onerror = event => {
-      event.preventDefault();
-      worker.terminate();
-    };
-    return () => worker.terminate();
+    void prepareCoast();
   }, [session]);
   return null;
 }

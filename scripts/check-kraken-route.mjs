@@ -131,6 +131,7 @@ try {
     await page.goto(new URL('/?scene=kraken&reach=headland', base).href);
     await page.waitForLoadState('networkidle');
     await page.waitForFunction(() => window.samples.length > 0);
+    assert.equal(await page.evaluate(() => performance.getEntriesByName('kraken-coast-ready').length), 1);
     const approach = await run(121);
     const inlet = summary('headland approach', approach);
     assert.ok(inlet.min > 1 && inlet.peak === 0);

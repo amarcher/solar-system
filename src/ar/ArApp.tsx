@@ -2,6 +2,8 @@ import { readDiameterLink } from '../voice/diameterPair';
 import { useFramePace } from './useFramePace';
 import { moonView } from './moonView';
 import { skyNames } from '../features/pilot/galileanSky';
+import { useCoast } from '../features/pilot/useCoast';
+import { linkedViewSearch } from '../utils/sharedView';
 import { installedView } from './installedView';
 import { source as grainSource } from '../features/curiosity/mars';
 import { titanView } from './titanView';
@@ -9,7 +11,7 @@ import { jupiterLesson } from './jupiterLesson';
 import { JupiterCredit } from '../components/detail/JupiterCredit';
 import { EarthCredit } from '../components/detail/EarthCredit';
 import { IoHeatCredit } from '../features/pilot/IoHeatCredit';
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ControllerGrip } from './ControllerGrip';
 import { XR, DefaultXRController, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
@@ -129,10 +131,18 @@ export default function ArApp() {
   const vrSupported = useXRSessionModeSupported('immersive-vr');
   const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
   const [chapter] = useState(() => readChapter(linkedPath));
-  const [sceneSearch] = useState(() => chapter ? '' : installedView(linkedPath) ?? location.search);
-  const [eclipseLink] = useState(()=>new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined);
-  const [titan] = useState(() => titanView(sceneSearch));
+  // Even building a default Kraken pose samples the floor. Resolve the raw
+  // destination first so the XR grant and the first frame needn't wait for it.
+  const [coastLink] = useState(() => !chapter &&
+    new URLSearchParams(linkedViewSearch(linkedPath) ?? location.search).get('scene') === 'kraken');
+  const prepared = useCoast(coastLink);
+  const sceneSearch = useMemo(() => chapter || !prepared ? '' :
+    installedView(linkedPath ?? (coastLink ? '/ar' + location.search : null)) ?? location.search,
+    [chapter, coastLink, prepared]);
+  const eclipseLink = new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined;
+  const titan = useMemo(() => titanView(sceneSearch), [sceneSearch]);
   const [lesson] = useState(() => {
+    if (coastLink) return;
     // A plain /ar scene link has no shell to supply its initial moon phase.
     if (!linkedPath && !new URLSearchParams(sceneSearch).has('viewpoint')) {
       return jupiterLesson(installedView('/ar' + sceneSearch) ?? '');
@@ -301,7 +311,7 @@ export default function ArApp() {
           {/* The scene's pictures take a moment to load; the session need not wait for them. */}
           <SceneFailure statusRef={status}>
             <Suspense fallback={null}>
-              <ArScene moonLink={moonLink} linkedCoast={!!linkedPath && titan?.site === 'kraken'} onRoute={setRoute} eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />
+              {prepared && <ArScene moonLink={moonLink} linkedCoast={!!linkedPath && titan?.site === 'kraken'} onRoute={setRoute} eclipseLink={eclipseLink} titan={titan} lesson={lesson} controlsRef={controls} stella={stella.state} statusRef={status} onStellaTap={stella.toggle} onFocusChange={stella.describe} onLeave={leave} />}
             </Suspense>
           </SceneFailure>
           <Launching statusRef={status} onLeave={leave} />
@@ -310,7 +320,7 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">{lunarLink?'Lunar eclipse':observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          <h1 className="ar-page__title">{coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route.href}>
             {route.label}
           </a>}
@@ -321,7 +331,7 @@ export default function ArApp() {
             </p>
           ) : (
             <>
-              <p className="ar-page__text">{lunarLink?'Select the Moon to see the eclipse from Earth. In VR, choose Tycho and look up.':observationLink==='hexagon' ? 'Watch ten hours of polar weather through Cassini’s cameras.' : observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink
+              <p className="ar-page__text">{coastLink&&!prepared?'Preparing the shore…':lunarLink?'Select the Moon to see the eclipse from Earth. In VR, choose Tycho and look up.':observationLink==='hexagon' ? 'Watch ten hours of polar weather through Cassini’s cameras.' : observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink
                 ? 'Hover above the site in VR or find the gold marker on the moon in your room.'
                 : eclipseLink
                 ? 'In VR, press play to watch Io eclipse the Sun over Europa’s ice. In your room, follow Io’s shadow to the gold dot on Europa. Sizes and distances are illustrated.'
