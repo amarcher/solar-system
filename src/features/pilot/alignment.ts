@@ -352,13 +352,14 @@ export class ResonanceClock {
   }
   readonly portraits = new PortraitGuide();
   readonly figures = {
-    io: {angle: 0, stretch: 1},
-    europa: {angle: 0, stretch: 1},
-    ganymede: {angle: 0, stretch: 1},
+    io: {angle: 0, stretch: 1, eccentricity: 0},
+    europa: {angle: 0, stretch: 1, eccentricity: 0},
+    ganymede: {angle: 0, stretch: 1, eccentricity: 0},
   };
   private reading = new MoonReading();
   private inset?: ResonanceClock['drawMoon'];
   drawMoon(id: ResonantMoon, x: number, z: number, e: number, stretch: number) {
+    this.figures[id].eccentricity = e;
     this.figures[id].stretch = stretch;
     this.figures[id].angle = Math.atan2(-z,x);
     this.reading.record(id, x, z, e, this.current);

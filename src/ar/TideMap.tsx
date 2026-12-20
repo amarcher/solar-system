@@ -1,0 +1,153 @@
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Color, Vector3, Vector4, type Group, type Mesh, type ShaderMaterial } from 'three';
+import type { ResonanceClock } from '../features/pilot/alignment';
+import { beats, conjunctionStrength, type ResonantMoon } from '../features/pilot/resonance';
+import { insetDistance, insetMoons, insetPairs, insetRadius, insetSize } from '../features/pilot/orbitInset';
+import { relativeTide } from '../features/pilot/moonReading';
+import { usePlanetTexture } from '../utils/textures';
+
+type Target = ResonantMoon | 'jupiter';
+const targets = [...insetMoons, 'jupiter'] as const;
+const vertex = `
+varying vec2 point;
+void main(){
+  point = position.xy;
+  gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`;
+
+// Coordinates match the web diagram, with +Y up. The camera sees one
+// plane in the room, never a separate head-locked overlay in each eye.
+const fragment = `
+varying vec2 point;
+uniform sampler2D clouds;
+uniform bool loaded;
+uniform vec4 moon[3]; // xy center, ellipse offset, stretch
+uniform vec3 tint[3], sizes, axes;
+uniform int focus, source, hover;
+uniform vec2 links;
+uniform float tide;
+float line(vec2 a,vec2 b,float width,float aa){
+  vec2 ab=b-a;
+  float t=clamp(dot(point-a,ab)/max(.01,dot(ab,ab)),0.,1.);
+  return 1.-smoothstep(width,width+aa,length(point-a-t*ab));
+}
+void main(){
+  float r=length(point);
+  float aa=max(.35,length(fwidth(point))*.63);
+  vec3 gold=vec3(1.,.62,.19),mint=vec3(.085,1.,.65);
+  vec3 ink=vec3(.002,.005,.014);
+  float alpha=.82*(1.-smoothstep(70.,87.,r));
+  for(int i=0;i<3;i++){
+    // The apsides in this staged model lie on the horizontal axis.
+    float a=axes[i], c=moon[i].z;
+    vec2 p=point-vec2(c,0.);
+    p.y*=a/sqrt(a*a-c*c);
+    float path=1.-smoothstep(.23,.23+aa,abs(length(p)-a));
+    ink+=tint[i]*path*(i==focus?.84:.44);
+    alpha=max(alpha,path);
+  }
+  ink+=gold*(.64*line(vec2(0.),moon[focus].xy,.3,aa)
+    +links.x*line(moon[0].xy,moon[1].xy,.95,aa)
+    +links.y*line(moon[1].xy,moon[2].xy,.95,aa));
+  if(source>=0 && source<3)ink+=mint*tide*line(moon[focus].xy,moon[source].xy,.78,aa);
+  vec3 jupiter=loaded?texture2D(clouds,point/vec2(64.,32.)+vec2(.56,.5)).rgb:vec3(.65,.47,.34);
+  for(int i=0;i<4;i++){
+    vec2 delta=point;
+    float radius=16.;
+    vec3 color=jupiter;
+    if(i<3){
+      vec2 axis=normalize(moon[i].xy);
+      vec2 q=point-moon[i].xy;
+      delta=vec2(dot(q,axis)/moon[i].w,dot(q,vec2(-axis.y,axis.x))*sqrt(moon[i].w));
+      radius=sizes[i];
+      color=tint[i];
+    }
+    float edge=length(delta)-radius;
+    float fill=1.-smoothstep(-aa,aa,edge);
+    float shine=clamp(.82+dot(delta/radius,vec2(-.33,.45)),.25,1.);
+    ink=mix(ink,color*shine,fill);
+    if(i==hover || i==focus || i==source){
+      float rim=1.-smoothstep(.35,.35+aa,abs(edge-(i==hover?2.9:1.)));
+      ink+=rim*(i==hover?vec3(1.):i==source?mint:gold);
+      alpha=max(alpha,rim);
+    }
+    alpha=max(alpha,fill);
+  }
+  gl_FragColor=vec4(ink,alpha);
+  #include <colorspace_fragment>
+}`;
+
+export function TideMap({clock,focus,source,head,anchor,press}:{
+  clock:ResonanceClock; focus:ResonantMoon; source?:Target;
+  head:(out:Vector3)=>Vector3; anchor:()=>Vector3|undefined; press:(id:Target)=>void;
+}) {
+  const map=useRef<Group>(null);
+  const ink=useRef<ShaderMaterial>(null);
+  const hits=useRef<(Mesh|null)[]>([]);
+  const hovered=useRef(-1);
+  const texture=usePlanetTexture('jupiter');
+  const state=useMemo(()=>({
+    last:new Vector3(Infinity,0,0), viewer:new Vector3(), across:new Vector3(),
+    uniforms:{
+      clouds:{value:texture}, loaded:{value:!!texture},
+      tint:{value:insetMoons.map(id=>new Color(beats[id].color))},
+      sizes:{value:insetMoons.map(id=>insetSize[id])},
+      axes:{value:insetMoons.map(id=>insetRadius[id])},
+      moon:{value:insetMoons.map(()=>new Vector4())},
+      focus:{value:0},source:{value:-1},hover:{value:-1},links:{value:[0,0]},tide:{value:0},
+    },
+  }),[texture]);
+  useFrame(()=>{
+    const group=map.current, mat=ink.current;
+    if (!group || !mat) return;
+    const at=anchor();
+    group.visible=!!at;
+    group.pointerEvents=at?'auto':'none';
+    if (!at) return;
+    const {last,viewer,across}=state;
+    if (!last.equals(at)) {
+      last.copy(at);
+      head(viewer);
+      across.subVectors(at,viewer).setY(0).normalize();
+      across.set(-across.z,0,across.x);
+      group.position.copy(at).lerp(viewer,.24).addScaledVector(across,.69);
+      group.position.y+=.39;
+      group.lookAt(group.parent!.localToWorld(viewer));
+    }
+    const u=mat.uniforms;
+    const figures=clock.figures;
+    u.focus.value=insetMoons.indexOf(focus);
+    u.source.value=source?targets.indexOf(source):-1;
+    u.hover.value=hovered.current;
+    for (let i=0;i<3;i++) {
+      const id=insetMoons[i];
+      const {angle,eccentricity:e,stretch}=figures[id];
+      const d=insetDistance(id,angle,e);
+      const x=d*Math.cos(angle), y=d*Math.sin(angle);
+      u.moon.value[i].set(x,y,-insetRadius[id]*e*Math.cos(beats[id].peri),stretch);
+      hits.current[i]?.position.set(x,y,.1);
+    }
+    for(let i=0;i<2;i++){
+      const [a,b]=insetPairs[i];
+      const gap=figures[a].angle-figures[b].angle;
+      u.links.value[i]=conjunctionStrength(Math.abs(Math.atan2(Math.sin(gap),Math.cos(gap))));
+    }
+    if(source && source!=='jupiter')
+      u.tide.value=.42+.58*Math.sqrt(relativeTide(focus,source,figures[source].angle-figures[focus].angle));
+  });
+  return <group name="Tide map" ref={map} scale={.0035}>
+    <mesh renderOrder={116} raycast={()=>{}}>
+      <planeGeometry args={[174,174]}/>
+      <shaderMaterial key={texture?.uuid} ref={ink} uniforms={state.uniforms} transparent
+        depthWrite={false} toneMapped={false} vertexShader={vertex} fragmentShader={fragment}/>
+    </mesh>
+    {targets.map((id,i)=><mesh key={id} name={'Tide dot '+id} ref={m=>{hits.current[i]=m;}}
+      onPointerMove={e=>{e.stopPropagation();hovered.current=i;}}
+      onPointerOut={()=>{if(hovered.current===i)hovered.current=-1;}}
+      onPointerDown={e=>{e.stopPropagation();press(id);}}>
+      <circleGeometry args={[id==='jupiter'?16:9,24]}/>
+      <meshBasicMaterial visible={false}/>
+    </mesh>)}
+  </group>;
+}
