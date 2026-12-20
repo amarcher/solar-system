@@ -574,6 +574,12 @@ A production browser received a cached 404 for the hashed room entry while the i
 
 Exercise the first-request failure in XR_BOOT and the sustained outage with a delayed helper in check-explorer. Check a single session, the linked destination, the room security policy and the manual return after service recovers.
 
+### Titan stereo terrain visibility
+
+Before submitting Titan’s stones, project each tracked eye’s view onto the ground. Keep a shared list that includes cells visible to either eye and allows for each stone’s footprint. Preserve the full angular range when looking vertically. The browser landscape, rock shapes, terrain, rain and simulation speed are unchanged.
+
+Run `STONE_VISIBILITY=1 TITAN_ONLY=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4326` against a build. Compare both eye buffers with every stone submitted, then with none to check sensitivity. Hold the landscape clock fixed and exclude independent controller animations. The local stereo run matched every terrain RGB pixel. Stone triangles per eye fell from 55,000 to 16,120 facing the dunes and 19,600 leaning forward. On the shore they fell from 76,100 to 22,680. These are geometry counts at three poses. Measure app frame pacing and thermal behavior on a worn Quest 3 with and without casting before claiming a speedup.
+
 ### Quest 3 dune flight
 
 The installed app reached about 118 fps in the room but only 20 fps standing on Titan, even without starting a cast. At 72 Hz the original terrain still delivered about 20 fps. Separately, the same headset confirmed a cached startup script 404 and a successful retry. After launch recovery shipped, Leave and relaunch worked with the original APK.

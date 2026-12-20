@@ -1,3 +1,4 @@
+import { TitanVisibility } from './titanVisibility';
 import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
 import {sampleScout,scoutDuration,pad,parkedPose} from '../dragonfly/scout';
 import {ScoutGuide} from '../dragonfly/FlightPath';
@@ -1289,7 +1290,19 @@ function useTitanResources(native?: TrackedSite) {
   const bank = useMemo(() => stoneField(stereo && photographic ? 13 : 25, 1), [stereo]);
   const distant = useMemo(() => stoneField(stereo ? 20 : 54, 0), [stereo]);
   const gravel = useMemo(() => stereo ? stoneField(13, 0) : stoneField(33, 1), [stereo]);
-  useFrame((_, dt) => {
+  const cull = useMemo(() => {
+    if (!stereo) return;
+    const mask = new TitanVisibility();
+    return {
+      mask,
+      rocks: mask.field(rocks, 'rocks'),
+      gravel: mask.field(gravel, 'gravel'),
+      distant: mask.field(distant, 'distant'),
+      bank: mask.field(bank, 'bank'),
+      talus: mask.field(talus, 'talus'),
+    };
+  }, [stereo, rocks, gravel, distant, bank, talus]);
+  useFrame(({ gl, camera }, dt) => {
     if (!native) return;
     if(native.passage){
       const {view,direction}=native.passage;
@@ -1297,6 +1310,18 @@ function useTitanResources(native?: TrackedSite) {
     }else if(native.window) native.window.update(uniforms.aperture.value,dt);
     else uniforms.aperture.value.setW(-1);
     const { x, z, speed, course } = native.anchor;
+    if (cull) {
+      camera.parent?.updateWorldMatrix(true, false);
+      cull.mask.update(gl.xr.getCamera().cameras, camera.parent?.matrixWorld);
+      if (native.mare && photographic) {
+        cull.bank(x, z);
+        cull.talus(x, z);
+      } else if (!native.mare) {
+        cull.rocks(x, z);
+        cull.gravel(x, z);
+        cull.distant(x, z);
+      }
+    }
     updateSite(uniforms, x, z, native.mare, native.paused ? 0 : dt, native.clock, native.part, native.shower, true, native.drive?.before);
     if(rainMesh.current)rainMesh.current.visible=uniforms.rain.value>0;
     // Share the simulated translation between both eyes. Head rotation,
