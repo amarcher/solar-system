@@ -11,7 +11,7 @@ function Frame({ entry }: { entry: Entry }) {
     <div className="logbook__frame">
       {src && <img src={src} loading="lazy" alt="" draggable={false} />}
       <div>
-        <small>{item.story ? 'NASA archive' : 'Viewpoint'}</small>
+        <small>{item.story ? 'NASA archive' : entry.frame ? 'Viewpoint' : 'Saved site · Illustration'}</small>
         <strong>{item.title}</strong>
       </div>
     </div>

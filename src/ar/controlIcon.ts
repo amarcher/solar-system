@@ -3,6 +3,9 @@ import { controlContext, finish } from './textSprite';
 
 const paths = {
   ...icons,
+  journal: 'M19 3H7Q4 3 4 6V19Q4 16 7 16H19V3ZM4 19Q4 21 7 21H19V16M10 3V11L13 9L16 11V3',
+  bookmark: 'M6 4Q6 3 7 3H17Q18 3 18 4V21L12 17L6 21ZM9 10L11 12L15 8',
+  trash: 'M3 6H21M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17',
   expandPair:'M2 12h7M6 8l-4 4 4 4M22 12h-7M18 8l4 4-4 4',
   contractPair:'M2 12h8M6 8l4 4-4 4M22 12h-8M18 8l-4 4 4 4',
   window:'M12 2a10 10 0 1 0 .01 0M3 14q2-3 5 0t5 0t5 0t3 0M6 10h12M9 10a3 3 0 0 1 6 0',

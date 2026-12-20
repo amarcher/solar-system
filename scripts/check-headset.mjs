@@ -794,6 +794,101 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if(process.env.SITE_JOURNAL) {
+        const wait=label=>p.waitForFunction(key=>!!panels()[key],label);
+        const snap=async()=>p.evaluate(()=>{
+          const [a,b]=eye.cameras.map(cam=>scene.position.clone().setFromMatrixPosition(cam.matrixWorld));
+          const rain=scene.getObjectByName('Methane shower');
+          return [rain.visible,rain.material.uniforms.seconds.value,...a.lerp(b,.5).toArray()];
+        });
+        const europaPose=()=>p.evaluate(()=>{
+          const tiles=scene.getObjectByName('surface-tiles-europa');
+          const [left,right]=eye.cameras.map(camera=>scene.position.clone().setFromMatrixPosition(camera.matrixWorld));
+          const midpoint=tiles.worldToLocal(left.lerp(right,.5)).divideScalar(tiles.parent.geometry.parameters.radius);
+          const forward=eye.getWorldDirection(scene.position.clone()).applyQuaternion(tiles.getWorldQuaternion(tiles.quaternion.clone()).invert());
+          return [...midpoint.toArray(),...forward.toArray()];
+        });
+        const rows=()=>p.evaluate(()=>new Promise((resolve,reject)=>{
+          const open=indexedDB.open('space-explorer-journal');
+          open.onsuccess=()=>{
+            const db=open.result;
+            const read=db.transaction('entries').objectStore('entries').getAll();
+            read.onsuccess=()=>{db.close();resolve(read.result)};
+            read.onerror=()=>reject(read.error);
+          };
+        }));
+        try{
+          if(room){
+            await press('Go to space');
+            await press('Hover over Kraken Mare');
+          }
+          await p.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
+          await p.waitForTimeout(750);
+          const sea=await snap();
+          await say('Save this view');
+          await wait('Save on this headset');
+          assert.deepEqual(await rows(),[]);
+          if(process.env.HAND){
+            await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point'});
+            await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand));
+            await p.waitForFunction(()=>{
+              aimAt('Save on this headset',0,true);
+              return panels()['Save on this headset'].scale.z>1;
+            });
+            await p.evaluate(()=>device.hands.right.updatePinchValue(1));
+            await wait('Visit saved spot');
+            await p.evaluate(()=>{device.hands.right.updatePinchValue(0);device.primaryInputMode='controller'});
+          }else await select('Save on this headset');
+          await wait('Visit saved spot');
+          const [item]=await rows();
+          assert.deepEqual(Object.keys(item).sort(),['path','saved']);
+          assert.match(item.path,/scene=kraken/);
+          await say('Close the journal');
+          await wait('Fly over Kraken Mare');
+          await say('Land on Europa');
+          await p.waitForFunction(()=>!!scene.getObjectByName('surface-tiles-europa'));
+          await p.waitForTimeout(700);
+          const europa=await europaPose();
+          await press('Expedition journal');
+          await wait('Save on this headset');
+          await select('Save on this headset');
+          await wait('Visit saved spot');
+          assert.equal((await rows()).length,2);
+          await say('Previous entry');
+          await p.waitForTimeout(550);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/journal-'+room+'.jpg',quality:95});
+          await select('Visit saved spot');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
+          await p.waitForTimeout(800);
+          const restored=await snap();
+          console.log({sea,restored});
+          assert.equal(restored[0],sea[0]);
+          assert.ok(restored.slice(1).every((x,i)=>Math.abs(x-sea[i+1])<.001));
+          if(room)await press('Back to my room');
+          await say('Open my journal');
+          await wait('Visit saved spot');
+          await select('Visit saved spot');
+          await p.waitForFunction(()=>!!scene.getObjectByName('surface-tiles-europa'));
+          await p.waitForTimeout(750);
+          const returned=await europaPose();
+          console.log({europa,returned});
+          assert.ok(returned.every((v,i)=>Math.abs(v-europa[i])<.00001));
+          await say('Open my journal');
+          await wait('Remove saved spot');
+          await select('Remove saved spot');
+          await select('Cancel removal');
+          assert.equal((await rows()).length,2);
+          await select('Remove saved spot');
+          await select('Confirm removal');
+          await wait('Visit saved spot');
+          assert.deepEqual(await rows(),[item]);
+          await select('Close journal');
+          assert.ok(await p.evaluate(()=>initial===xr.getSession() && guide===call));
+          assert.deepEqual(guideErrors,[]);
+          console.log(room?'AR':'VR','journal save, Titan and Europa return, cancel and removal passed');
+        }finally{console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)?.slice(0,120)]))}
+        await browser.close();process.exit(0);
+      }
       if(process.env.CHAPTER_CHECK) {
         try {
           const title=process.env.CHAPTER_CHECK;
