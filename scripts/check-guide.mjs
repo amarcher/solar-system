@@ -1266,6 +1266,14 @@ try {
       assert.equal(new URL(p.url()).pathname, path);
       await p.waitForTimeout(3900);
       const before = p.url();
+      await p.getByRole('button',{name:'Explore '+name,exact:true}).hover({force:true});
+      const identification = await p.evaluate(()=>{
+        session.onMessage({source:'user',message:'What’s that?'});
+        return updates.at(-1);
+      });
+      assert.ok(identification.includes('They pointed to '+name+'.'), identification);
+      await p.mouse.move(5,5);
+      await p.waitForFunction(id=>scenes.some(s=>s.getObjectByName(id)?.material.uniforms.emphasis.value>.9),track);
       const reply = await p.evaluate(async ([message,name])=>{
         session.onMessage({source:'user',message});
         const tool = name==='Europa' ? 'navigate_to_moon' : 'navigate_to_planet';

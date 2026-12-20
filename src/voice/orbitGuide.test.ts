@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createOrbitGuide, orbitRequest } from './orbitGuide';
+import { createOrbitGuide, orbitRequest, OrbitPointers } from './orbitGuide';
 
 it('separates identification and orbit cues from travel and science questions', () => {
   const trace = vi.fn((id:string) => 'Tracing ' + id);
@@ -60,4 +60,45 @@ it('only offers local scenes for a recently identified body in this conversation
   say('Point out Jupiter');
   expect(guide('Open the scenes there', {}, inquire)).toBeUndefined();
   expect(inquire).toHaveBeenCalledTimes(2);
+});
+
+it('identifies a live hit and keeps the answer for deliberate focus when the ray moves', () => {
+  const pointers = new OrbitPointers();
+  const guide = createOrbitGuide('jupiter', id => 'Lit ' + id, () => pointers.read());
+  const session = {};
+  const say = (text:string) => guide(text, session);
+  pointers.aim(1, 'europa');
+  expect(say('Stella, what’s that?')).toContain('Europa orbits Jupiter');
+  pointers.aim(1, 'io');
+  expect(say('Tell me about it')).toContain('3122 km');
+  expect(say('Take me there')).toMatchObject({visit:{id:'europa'}});
+  expect(say('Take me there')).toBeUndefined();
+  expect(say('What moon is this?')).toContain('Io orbits Jupiter');
+  pointers.aim(2, 'ganymede');
+  expect(say('What am I pointing at?')).toContain('lower one hand');
+  expect(say('Take me there')).toBeUndefined();
+  pointers.leave(2, 'ganymede');
+  pointers.aim(1, 'titan');
+  pointers.leave(1, 'io');
+  expect(pointers.read()).toBe('titan');
+  expect(say('What is that?')).toContain('Do not guess');
+  expect(say('What is that sound?')).toBeUndefined();
+});
+
+it('expires disconnected rays and distinguishes a voice highlight from physical input', () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    const pointers = new OrbitPointers();
+    const guide = createOrbitGuide(undefined, id => id, () => pointers.read());
+    const session = {};
+    guide('Which one is Jupiter?', session);
+    expect(guide("What's that?", session)).toContain('Do not guess');
+    pointers.aim(3, 'saturn');
+    pointers.aim(4, 'saturn');
+    expect(guide("What's that planet?", session)).toContain('Saturn orbits the Sun');
+    now.mockReturnValue(700);
+    expect(guide('Identify that one', session)).toContain('Do not guess');
+  } finally {
+    now.mockRestore();
+  }
 });

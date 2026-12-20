@@ -1,7 +1,7 @@
 import { moons } from '../data/moons';
 import { planets } from '../data/planets';
 
-export const orbitHint = 'Visitors can ask “which one is …?” or “trace the orbit of …” for a temporary gold path here. Wait for the app’s cue. Keep the view and avoid navigation tools for these questions.';
+export const orbitHint = 'Visitors can point to one planet or moon and ask “What’s that?” Wait for a confirmed target, never guess. Visitors can ask “which one is …?” or “trace the orbit of …” for a temporary gold path here. Wait for the app’s cue. Keep the view and avoid navigation tools for these questions.';
 export const orbitDuration = 6500;
 type World = (typeof planets)[number] | (typeof moons)[number];
 type SceneInquiry = (id: string, open: boolean) => string | undefined;
@@ -43,9 +43,34 @@ const discoveries = new Map([
   ['titan', 'On Titan, liquid methane can fall as rain and feed rivers and seas.'],
 ]);
 
+// XR rays can hover simultaneously. Only an unambiguous current hit is
+// usable. Expire stale input if a controller disconnects without pointerout.
+export class OrbitPointers {
+  private readonly rays = new Map<number, { id: string; until: number }>();
+  aim(pointer: number, id: string, lifetime = 600) {
+    const current = this.rays.get(pointer);
+    const until = performance.now() + lifetime;
+    if (current?.id === id) current.until = until;
+    else this.rays.set(pointer, { id, until });
+  }
+  leave(pointer: number, id: string) {
+    if (this.rays.get(pointer)?.id === id) this.rays.delete(pointer);
+  }
+  read() {
+    const now = performance.now();
+    let target: string | undefined;
+    for (const [pointer, ray] of this.rays) {
+      if (now >= ray.until) this.rays.delete(pointer);
+      else if (target && target !== ray.id) return null;
+      else target = ray.id;
+    }
+    return target;
+  }
+}
+
 // Keep the referent in this chart and conversation only. Never retain the
 // transcript. An unrelated utterance clears it even if the cue is still lit.
-export function createOrbitGuide(parent: string | undefined, trace: (id: string) => string): PointOrbit {
+export function createOrbitGuide(parent: string | undefined, trace: (id: string) => string, pointing?: () => string | null | undefined): PointOrbit {
   let last: { body: World; session: object; until: number } | undefined;
   return (message, session, inquire) => {
     const now = performance.now();
@@ -57,8 +82,19 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string)
       return trace(id);
     };
     const named = orbitRequest(message, parent, indicate);
-    if (named || !previous) return named;
+    if (named) return named;
     const command = normalize(message);
+    if (pointing && /^(?:what(?:'s| is) (?:this|that)(?: one| planet| moon)?|what (?:moon|planet|world) is (?:this|that)|what am i pointing (?:at|to)|identify (?:this|that)(?: one)?)$/.test(command)) {
+      const id = pointing();
+      if (id === null) return 'Two different targets. Ask them to lower one hand and point with the other. Do not guess or move.';
+      const body = parent ? moons.find(m => m.id === id && m.parentPlanetId === parent)
+        : planets.find(p => p.id === id);
+      if (!body) return 'No single orbiting world confirmed. Ask them to keep pointing at one ' +
+        (parent ? 'moon' : 'planet') + ' while asking, or say its name. Do not guess or move.';
+      return 'They pointed to ' + body.name + '. ' + orbitRequest('point out ' + body.id, parent, indicate) +
+        ' Offer “tell me about it” or “take me there” to focus it.';
+    }
+    if (!previous) return;
     if (inquire) {
       const browse = /^(?:show(?: me| us)?|open|browse|see) (?:the )?scenes (?:there|on (?:it|that one)|for (?:it|that one))$/.test(command);
       if (browse || /^what (?:can (?:we|i) (?:see|do|explore)|scenes are) there$/.test(command)) {

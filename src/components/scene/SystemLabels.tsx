@@ -48,7 +48,7 @@ export function SystemLabels({
     const guide = createOrbitGuide(parent?.id, id => {
       const body = sizing.get(id);
       if (!body) return 'The body is outside this view. No highlight confirmed.';
-      sizing.indicate(id, orbitDuration);
+      sizing.highlight(id, orbitDuration);
       const primary = parent && sizing.get(parent.id);
       const x = body.x ?? .5, y = body.y ?? .5;
       const dx = x - (primary?.x ?? .5), dy = y - (primary?.y ?? .5);
@@ -62,6 +62,10 @@ export function SystemLabels({
           (primary ? parent.name : 'the center of the screen') + '.';
       return 'Tracing its orbit in gold for a few seconds. ' + where +
         (explore ? ' Explore motion is illustrative.' : ' The Orrery uses the simulation date.');
+    }, () => {
+      const id = sizing.pointer.read();
+      const disc = id && sizing.get(id);
+      return disc && !disc.blocked ? id : undefined;
     });
     return (message, session, inquire) => ringAnswer(message,parent?.id,scene) ?? guide(message,session,inquire);
   }, [overview, parent, sizing, explore, scene]);
