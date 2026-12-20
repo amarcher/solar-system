@@ -1,3 +1,4 @@
+import { EarthSiteContext } from './earthSiteContext';
 import { MeetingPair } from './labelLayout';
 import { pairs } from '../../astronomy/jovianMeetings';
 import { ganymedeBalance } from './ganymedeBalance';
@@ -120,6 +121,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
   const pathMaterial = useRef<LineBasicMaterial>(null);
   const { timeRef, rate, engineReady, moonFrame } = useAstronomy();
   const isEarthMoon = moon.id === 'moon';
+  const locating = useContext(EarthSiteContext)?.locate;
   const pathGeometry = useRef<BufferGeometry>(null);
   const lunarPathSample = useRef<LunarPathSample | null>(null);
   const lunarPositionTime = useRef<number | null>(null);
@@ -267,7 +269,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
       {chart && !selected && (!isEarthMoon || engineReady) && (
         <MoonTrack id={moon.id} points={isEarthMoon ? lunarPathPositions : pathPoints} />
       )}
-      {isEarthMoon ? <lineLoop visible={!selected && engineReady}>
+      {isEarthMoon ? <lineLoop visible={!selected && engineReady && !locating}>
         <bufferGeometry ref={pathGeometry}>
           <bufferAttribute attach="attributes-position" args={[lunarPathPositions, 3]} />
         </bufferGeometry>

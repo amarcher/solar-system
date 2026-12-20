@@ -10,7 +10,8 @@ import { ringSystem } from '../../astronomy/moonSpacing';
 import { iceVolume } from '../../features/pilot/headsetIce';
 import {localLight} from '../../features/pilot/localLight';
 import type { Visit } from '../../features/visit/model';
-import { useRef, useMemo, useEffect } from 'react';
+import { useRef, useMemo, useEffect, useContext } from 'react';
+import { EarthSiteContext } from './earthSiteContext';
 import { useFrame } from '@react-three/fiber';
 import { MathUtils, Vector3, type Group } from 'three';
 import type { Moon, Planet } from '../../types/celestialBody';
@@ -61,7 +62,7 @@ interface PlanetOrbitProps {
   alignmentClock?:ResonanceClock;
   circularOrbits?:boolean;
   /** Tabletop visibility aid in scene units. Never scale the moon system. */
-  room?: {radiusBoost:number;arrival:number};
+  room?: {radiusBoost:number;arrival:number;background:import('../../sceneLayout/background').Background};
   selectedMoonId?: string;
   pointedIds?: string[];
   insideIo?: boolean;
@@ -76,6 +77,8 @@ interface PlanetOrbitProps {
 }
 
 export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomLift, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+  const space = useFocusedSpace();
+  const locating = useContext(EarthSiteContext)?.locate;
   const globe = useRef<Group>(null);
   // The camera rig updates this radius at priority -1, before both the
   // shadow uniforms and the globe transform. Leave all satellite orbits alone.
@@ -90,7 +93,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tida
       return;
     }
     if (!room) {
-      let scale = overview ? exploreGlobeScale(camera.position.length()) : 1;
+      let scale = overview ? exploreGlobeScale(camera.position.length()) : space.background.scale(planet.id);
       if (visit?.pilot && !rotationRef && groupRef.current) {
         // The parent and all moon orbits retain their scale. Preserve
         // surface optics so a telescope can still enlarge a distant planet.
@@ -107,13 +110,12 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tida
       return;
     }
     if (!track.current) return;
-    globe.current.scale.setScalar(1 + room.radiusBoost / planet.visualRadius);
+    globe.current.scale.setScalar((1 + room.radiusBoost / planet.visualRadius) * room.background.scale(planet.id));
     const start = planet.orbitRadius * .028;
     track.current.opacity = Math.min(.25, .5 * room.radiusBoost) * MathUtils.smoothstep(room.arrival, start, start + .7);
     track.current.visible = track.current.opacity > .005;
   });
   const groupRef = useRef<Group>(null);
-  const space = useFocusedSpace();
   const resonance = planet.id==='jupiter' && showMoons && (showResonance || (visit?.pilot?.resonance && visit.view==='orbit'));
   // On descent keep the three orbital phases, without the diagram,
   // stretched globes or filtering out the other moons in the local sky.
@@ -237,7 +239,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tida
             showLabel={showMoonLabels && (!visit || major.includes(moon))}
             // The transit has its own reduced-motion hold until explicit Play.
             paused={pass && visit ? visit.paused : paused}
-            hidePath={(!!roomSite && !roomLift) || visit && (visit.pilot?.cinema || (visit.pilot && !resonance && visit.pilot.place.feature !== 'io-transit' && visit.pilot.place.feature !== 'europa-eclipse' && visit.moonId===moon.id) || visit.view !== 'orbit' || (!ringSystem(planet.id) && !major.includes(moon)))}
+            hidePath={(moon.id==='moon' && !!locating) || (!!roomSite && !roomLift) || visit && (visit.pilot?.cinema || (visit.pilot && !resonance && visit.pilot.place.feature !== 'io-transit' && visit.pilot.place.feature !== 'europa-eclipse' && visit.moonId===moon.id) || visit.view !== 'orbit' || (!ringSystem(planet.id) && !major.includes(moon)))}
             selected={moon.id === selectedMoonId && !(resonance && visit?.pilot && !visit.moonId)}
             interactive={moonsInteractive}
           />

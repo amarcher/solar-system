@@ -20,14 +20,14 @@ export function HeliocentricOrbit({ id, points }: { id: string; points: Float32A
   useFrame(({size,camera}) => {
     if (line.current) { line.current.position.copy(space.offset); line.current.scale.setScalar(space.scale); }
     if (material.current) {
-      material.current.uniforms.guideOpacity.value = camera.userData.skyGuides ?? 1;
+      material.current.uniforms.guideOpacity.value = (camera.userData.skyGuides ?? 1) * space.background.reveal;
       material.current.uniforms.focusPosition.value.copy(space.focusPosition);
       material.current.uniforms.clearance.value = space.clearance;
       material.current.uniforms.viewport.value.set(size.width, size.height);
       const remaining = chart?.remaining(id) ?? 0;
       material.current.uniforms.emphasis.value = Math.min(1, Math.max(0, remaining / 240));
     }
-  }, -3);
+  }, -0.3);
   return <group ref={line}>
     <OrbitStroke name={'orbit-' + id} shape={shape} material={material} />
   </group>;

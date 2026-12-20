@@ -1,4 +1,5 @@
 import { melasSpin } from '../../features/pilot/melas';
+import { useFocusedSpace } from '../../sceneLayout/useFocusedSpace';
 import { EarthSitePin } from './EarthSitePin';
 import { EarthSiteContext } from './earthSiteContext';
 import { earthSite } from '../../astronomy/earthSite';
@@ -72,6 +73,7 @@ export function PlanetMesh({ cloudFlight, cloudSound, cruising, melas, stormGuid
     sizing?.indicate(planet.id, e.pointerType === 'touch' ? 700 : 900);
   } : undefined;
   const leave = () => sizing?.leave(planet.id);
+  const space = useFocusedSpace();
   const sitePicker = useContext(EarthSiteContext);
   const picker = planet.id === 'earth' && showMoons ? sitePicker : undefined;
   const pressed = useRef<ReturnType<typeof earthSite> | null>(null);
@@ -136,10 +138,6 @@ export function PlanetMesh({ cloudFlight, cloudSound, cruising, melas, stormGuid
         mark.current.quaternion.copy(camera.quaternion);
         mark.current.scale.setScalar(planet.visualRadius * (1 + 5 / globe.pixels));
       }
-    }
-    if (padding.current) {
-      const radius = globe ? planet.visualRadius * Math.max(1 + 5 / globe.pixels, 22 / globe.pixels) : hitRadius;
-      padding.current.scale.setScalar(radius);
     }
     if (isRealEarth && timeRef && AstronomyService.isReady()) {
       const time = new Date(timeRef.current);
@@ -214,6 +212,16 @@ export function PlanetMesh({ cloudFlight, cloudSound, cruising, melas, stormGuid
       meshRef.current.rotation.y = skyFrame.angle('jupiter-spin', meshRef.current.rotation.y);
     if (rotationRef) meshRef.current?.getWorldQuaternion(rotationRef.current);
   }, -1.5);
+
+  useFrame(({size}) => {
+    if (!padding.current) return;
+    const globe = sizing?.get(planet.id);
+    const target = space.background.padding(planet.id, Math.min(size.width, size.height));
+    padding.current.userData.overview = !!sizing || target > 0;
+    const radius = globe ? planet.visualRadius * Math.max(1 + 5 / globe.pixels, 22 / globe.pixels)
+      : target ? Math.max(planet.visualRadius, target) : hitRadius;
+    padding.current.scale.setScalar(radius);
+  }, -0.2);
 
   const isGasGiant = planet.category === 'gas-giant' || planet.category === 'ice-giant';
   const segments = teachingPhases || closeEarth || jupiter ? 128 : isGasGiant ? 48 : 32;

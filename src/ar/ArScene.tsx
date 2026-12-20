@@ -135,6 +135,7 @@ import { QUALITY_SETTINGS } from '../performance/qualityPolicy';
 import { PlanetOrbit } from '../components/scene/PlanetOrbit';
 import { SunMesh } from '../components/scene/Sun';
 import { celestialVertex } from '../components/scene/celestialShaders';
+import { Background } from '../sceneLayout/background';
 import { LaunchHorizon } from './LaunchHorizon';
 import { climb, descend, skyTravelTime, skyAscent, ascentCommand, ascentDescription, stopProgress, type SkyAscent } from './skyAscent';
 import { FlightSky } from '../components/scene/CelestialLayers';
@@ -253,14 +254,13 @@ const positionOf = (body: Body): Vector3 => {
 const bodyPosition = (id: string) => { const body = BODY_BY_ID.get(id); return body ? positionOf(body) : SUN_POSITION; };
 const ignoreRaycast = () => null;
 const roomUp = new Vector3(0,1,0);
-const keepInPlace = () => {};
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Scene units per metre right now. Written once a frame by the scene, read by every panel. */
-const live = { arrival: 2, radiusBoost: ROOM_RADIUS_BOOST, scale: UNITS_PER_METER, up: new Vector3(0, 1, 0) };
+const live = { background: new Background(), arrival: 2, radiusBoost: ROOM_RADIUS_BOOST, scale: UNITS_PER_METER, up: new Vector3(0, 1, 0) };
 const visibleRadius = (body: Body) =>
-  body.radius + (body.parentId || body.id === 'sun' ? 0 : live.radiusBoost);
+  (body.radius + (body.parentId || body.id === 'sun' ? 0 : live.radiusBoost)) * live.background.scale(body.id);
 
 
 /** Where a hand or controller is pointing right now, in scene units. */
@@ -558,7 +558,7 @@ function TapTarget({ body, precise, ioMap, onTap, onHover, pointers }: { pointer
     // The Earth pin is a location on the visible sphere, without a pick halo.
     if(precise&&body.id==='earth'){ref.current.scale.setScalar(radius);return}
     const halo = Math.min(radius * .25, .01 * live.scale);
-    ref.current.scale.setScalar(Math.max(radius + halo, TAP_RADIUS_METERS * live.scale));
+    ref.current.scale.setScalar(Math.max(radius + halo, TAP_RADIUS_METERS * live.scale, live.background.rayRadius(body.id)));
   });
   return (
     <mesh
@@ -689,7 +689,8 @@ function MoonMarker({spot}: {spot:MoonSpot}) {
 
 function SunGlow() {
   const texture = useMemo(() => createGlowTexture(), []);
-  return <Panel texture={texture} size={SUN_RADIUS * 5} additive place={keepInPlace} />;
+  return <Panel texture={texture} size={SUN_RADIUS * 5} additive
+    place={panel=>panel.scale.multiplyScalar(live.background.scale('sun'))} />;
 }
 
 const forward = new Vector3();
@@ -2116,6 +2117,18 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (flight.dragging || flight.targetId!=='sun' || reducedMotion) live.arrival=2;
     else live.arrival=Math.min(2, live.arrival+Math.min(.08,delta));
     live.radiusBoost = visiting || ascent ? 0 : ROOM_RADIUS_BOOST * (1 - flight.darkness / SKY_DARKNESS) * smooth(Math.min(1,live.arrival/.85));
+    // One cyclopean size for both eyes, including the touch and ray targets.
+    // Pinching back toward tabletop scale restores the wider system.
+    const local = focused && !active && !visiting && !surface && !ascent && !lineup && !pass && !eclipse && !sizePair;
+    const pull = local ? smooth(Math.max(0,Math.min(1, (view.scale / focusScale(focused.radius) - 1.1) / 1.9))) : 1;
+    const reveal = 1 - (1 - pull) * (flight.darkness / SKY_DARKNESS);
+    live.background.begin(reveal,scenePosition(view,head,viewerNow),null,1.4);
+    if (reveal < 1) {
+      for (const body of BODIES) {
+        if (body.id !== family)
+          live.background.place(body.id,positionOf(body),body.radius + (body.id === 'sun' ? 0 : live.radiusBoost));
+      }
+    }
     if (!focusId && flight.elapsed >= FLIGHT_SECONDS && moonsOf) setMoonsOf(null);
     // Full space only holds on the viewer's spot: step off it and the room comes back.
     const fade = reducedMotion ? 1 : delta / SPACE_FADE_SECONDS;
@@ -4548,7 +4561,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         <group pointerEvents="none">
         {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight}
           report={status=>setPass(prev=>prev?.id===pass.id?{...prev,status}:prev)} />}
-        <group visible={!pass && !eclipse && !visiting && (!ascent || focusId==='sun')}><SunMesh showLabel={false} paused={reducedMotion} /></group>
+        <group visible={!pass && !eclipse && !visiting && (!ascent || focusId==='sun')}><SunMesh room={live.background} showLabel={false} paused={reducedMotion} /></group>
         <EntryIce.Provider value={entryIce}>
         <RingPointer.Provider value={ringPointer}>
         <EarthSiteContext.Provider value={chartOpen&&focusId==='earth'&&earthPin?.session===session ? {site:siteFromNormal(earthPin.normal),select:()=>{}}:undefined}>
