@@ -1,11 +1,17 @@
 import { sources } from '../features/ocean/dive';
 import { ringChapters, type RingStop } from './rings';
 import { shadowChapters, shadowChapter } from './shadow';
+import { impossibleChapters, type ImpossibleStop } from './impossible';
 import { footprintChapters, type FootprintStop } from './footprint';
 import { homeChapters, type HomeStop } from './home';
 import { stops } from './outerWorlds';
 
 export const demonstrations = {
+  rewindDawn: {icon:'sunrise',label:'Catch the first glimmer',prompt:'Show the first sunrise'},
+  beach: {icon:'land',label:'Find Earth pressure',prompt:'Stop at one atmosphere'},
+  conductor: {icon:'interior',label:'Reveal metallic hydrogen',prompt:'Show metallic hydrogen'},
+  solstice: {icon:'circleOrbit',label:'Freeze northern summer',prompt:'Show northern summer'},
+  tritonPass: {icon:'lens',label:'Meet Triton',prompt:'Show the sunlit approach to Triton'},
   tracks: {icon:'lens',label:'Find the wheel tracks',prompt:'Show the tracks'},
   layers: {icon:'lens',label:'Explore the layers',prompt:'Show the layers'},
   stones: {icon:'lineup',label:'Compare their sizes',prompt:'Compare pebbles'},
@@ -127,6 +133,7 @@ const oceans = [
   },
 ] as const;
 export type Stop =
+  | ImpossibleStop
   | FootprintStop
   | HomeStop
   | (typeof oceans)[number]['scene']
@@ -144,6 +151,7 @@ export type Chapter = {
   discovery?: string;
 };
 export const routes = {
+  'impossible-worlds': {title:'The Impossible Worlds',chapters:impossibleChapters},
   'human-footprint': {title:'The Human Footprint',chapters:footprintChapters},
   'long-way-home': { title: 'The Long Way Home', chapters: homeChapters },
   'standing-in-shadow': {title:'Standing in the Shadow',chapters:shadowChapters},
@@ -155,6 +163,14 @@ export const routes = {
 export type RouteId = keyof typeof routes;
 export function linkedJourney(query: URLSearchParams, scene?: string | null) {
   const id = query.get('journey');
+  if (id === 'impossible-worlds') {
+    if (query.has('scene') || query.has('stop') || query.has('moment') || query.has('viewpoint') || query.getAll('journey').length!==1) return;
+    const flags=impossibleChapters.filter(c=>query.has(c.scene));
+    if(flags.length>1 || flags.some(c=>query.getAll(c.scene).length!==1 || query.get(c.scene)!=='1'))return;
+    const index=impossibleChapters.findIndex(c=>c.scene===(flags[0]?.scene ?? scene));
+    if(index>=0)return {id,index} as const;
+    return;
+  }
   if (id === 'human-footprint') {
     if (query.has('scene') || query.has('atlas') || query.has('story') || query.has('viewpoint') || query.has('stop') || query.getAll('observation').length>1 || query.getAll('journey').length!==1) return;
     const index = footprintChapters.findIndex(s => s.scene === (query.get('observation') ?? scene));

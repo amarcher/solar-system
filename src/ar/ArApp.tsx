@@ -132,7 +132,7 @@ export default function ArApp() {
   const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
   const [chapter] = useState(() => {
     const params=new URLSearchParams(location.search);
-    if(!linkedPath && ['human-footprint','long-way-home'].includes(params.get('journey')??''))return linkedJourney(params);
+    if(!linkedPath && ['impossible-worlds','human-footprint','long-way-home'].includes(params.get('journey')??''))return linkedJourney(params);
     return readChapter(linkedPath ?? (params.get('journey')==='standing-in-shadow' ? '/'+location.search : null));
   });
   // Even building a default Kraken pose samples the floor. Resolve the raw

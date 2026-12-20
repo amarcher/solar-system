@@ -16,6 +16,8 @@ import { demonstrateFootprint, isFootprintStop } from './journey/footprint';
 import { homeWorld, isHomeStop } from './journey/home';
 import { readChapter } from './journey/chapterLink';
 import { skyCameraAngles } from './astronomy/skyFinder';
+import { starts } from './journey/outerWorlds';
+import { demonstrateImpossible, impossibleScene, isImpossibleStop } from './journey/impossible';
 import { linkedJourney } from './journey/routes';
 import {useJourneyNarration} from './journey/useJourneyNarration';
 import {JourneyBar} from './journey/JourneyBar';
@@ -801,7 +803,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   };
   const closeIce = () => setIce(undefined);
   const journeyParams=new URLSearchParams(location.search);
-  const journeyLink=['human-footprint','long-way-home'].includes(journeyParams.get('journey')??'')
+  const journeyLink=['impossible-worlds','human-footprint','long-way-home'].includes(journeyParams.get('journey')??'')
     ? readChapter(location.pathname+location.search)
     : linkedJourney(journeyParams,expedition);
   const ringLink=useRef(location.pathname==='/planets/saturn' && journeyLink?.id==='life-of-rings'?ringChapters[journeyLink.index]?.scene:undefined);
@@ -1082,6 +1084,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     linked:journeyLink,
     planetReady: scene=>scene==='home-'+framedPlanet.current,
     demonstrate: (demo,prompt) => {
+      const study=demonstrateImpossible(interior,demo,reducedMotion);
+      if(study)return study;
       if(observation)return demonstrateFootprint(demo,{
         rover:rover && (action=>rover.move(action)),
         stones:atHuygens ? ()=>dragonfly.choose('sizes') : undefined,
@@ -1102,7 +1106,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if (demo==='loki') return flight?.pilot.locateHeat?.(prompt);
       return flight?.pilot.sceneReading?.(prompt);
     },
-    here:observation ?? (interior instanceof Plumes?'plumes':interior instanceof Dive?interior.body+'-ocean':ringVisit ? ringScene(ringVisit) :
+    here:impossibleScene(interior) ?? observation ?? (interior instanceof Plumes?'plumes':interior instanceof Dive?interior.body+'-ocean':ringVisit ? ringScene(ringVisit) :
       flight?.pilot.showEclipse ? 'shadow-'+(flight.pilot.shadowView?.perspective ?? 'tycho') : flight?.pilot.activeScene ??
       (skyHome() ? 'home-sky' : worldDock && !flight ? 'home-'+world.id : undefined)),
     visit: (target,restart) => {
@@ -1110,6 +1114,20 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       sceneChoices.current?.close();
       setToolbarOpen(false);
       setFactsFor(null);
+      if(isImpossibleStop(target)){
+        if(target==='dawn')openDawn();
+        else if(target==='descent')openDescent();
+        else if(target==='seasons')openSeasons();
+        else if(target==='encounter')openEncounter();
+        else {
+          setFlight(null);
+          setExpedition(null);
+          closeIce();
+          goToPlanet('jupiter');
+          openInterior();
+        }
+        return;
+      }
       if(isFootprintStop(target)){
         closeInterior();
         closeIce();
@@ -1215,7 +1233,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   useEffect(()=>{
     if(journey.active && !journey.ready && !journey.paused && journey.id!=='human-footprint')return;
     const url=new URL(location.href);
-    if(journey.id==='human-footprint' && journey.active && exhibit===journey.stop.scene){
+    if(journey.id==='impossible-worlds' && journey.active && interior && isImpossibleStop(journey.stop.scene)){
+      url.searchParams.set('journey',journey.id);
+      url.searchParams.delete('moment');
+    }else if(journey.id==='human-footprint' && journey.active && exhibit===journey.stop.scene){
       url.searchParams.set('observation',exhibit);
       url.searchParams.set('journey',journey.id);
     }else if(journey.active && journey.id==='long-way-home' && isHomeStop(journey.stop.scene)){
@@ -1618,7 +1639,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else goToPlanet(id);
   }
   const scenes = canExplore ? (
-    <ScenePicker pale={()=>openBlueDot()} resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='human-footprint'?'footprint':id==='long-way-home'?'home':id==='standing-in-shadow'?'shadow':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
+    <ScenePicker pale={()=>openBlueDot()} resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':starts[id]) : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
       start={startFlight}
       earthNight={() => {
         setToolbarOpen(false);

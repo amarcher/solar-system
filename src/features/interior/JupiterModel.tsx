@@ -136,7 +136,7 @@ export function JupiterModel({
     skin = useRef<Mesh<SphereGeometry>>(null);
   const previous = useRef(-1);
   const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  const opal = useTexturePath(save ? '' : jupiterCloudMap.variants[0].path);
+  const opal = useTexturePath(save || !navigator.onLine ? '' : jupiterCloudMap.variants[0].path);
   const fallback = usePlanetTexture('jupiter');
   const map = opal ?? fallback;
   useEffect(() => {

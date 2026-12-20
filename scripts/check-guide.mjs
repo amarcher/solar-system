@@ -163,10 +163,10 @@ try {
     } finally {console.log(await p.evaluate(()=>updates.slice(-3).map(u=>u.slice(0,150))))}
     await browser.close();process.exit(0);
   }
-  if (process.env.HOME_JOURNEY || process.env.FOOTPRINT_JOURNEY) {
+  if (process.env.HOME_JOURNEY || process.env.FOOTPRINT_JOURNEY || process.env.IMPOSSIBLE_JOURNEY) {
     const robots=!!process.env.FOOTPRINT_JOURNEY;
-    const title=robots?'The Human Footprint':'The Long Way Home';
-    const count=robots?5:6;
+    const title=process.env.IMPOSSIBLE_JOURNEY?'The Impossible Worlds':robots?'The Human Footprint':'The Long Way Home';
+    const count=process.env.IMPOSSIBLE_JOURNEY||robots?5:6;
     await p.goto('/',{waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
     await p.waitForFunction(()=>window.session);
@@ -176,9 +176,9 @@ try {
       await say('Stella, start '+title);
       for(let n=1;n<=count;n++){
         await wait(title+' '+n+' of '+count);
-        if(robots && n===1){
+        if(count===5 && n===1){
           await say('Show me this step');
-          await wait('Perseverance left those paired tracks');
+          await wait(robots?'Perseverance left those paired tracks':'Follow the Sun from its first peek');
         }
         if(n===3){
           await say('Pause journey');
@@ -190,7 +190,7 @@ try {
       }
       await say('End journey');
       await p.locator('.journey').waitFor({state:'detached'});
-      if(!robots)await p.getByRole('button',{name:'Find in sky'}).waitFor();
+      if(count===6)await p.getByRole('button',{name:'Find in sky'}).waitFor();
       assert.deepEqual(errors,[]);
     }finally{console.log(await p.evaluate(()=>updates.slice(-3).map(u=>u.slice(-230))))}
     await browser.close();process.exit(0);

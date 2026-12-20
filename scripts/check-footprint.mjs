@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { journeyVoice } from './journey-voice.mjs';
 
+const impossible = !!process.env.IMPOSSIBLE_JOURNEY;
+const route = impossible ? 'impossible-worlds' : 'human-footprint';
+const title = impossible ? 'The Impossible Worlds' : 'The Human Footprint';
 const baseURL = process.env.BASE_URL || 'http://localhost:4326';
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -28,18 +31,24 @@ try {
     await p.addInitScript(journeyVoice, native ? 'native' : 'local');
     const shot = async (label) => {
       if (process.env.SHOTS)
-        await p.screenshot({ path: '/tmp/footprint-' + touch + '-' + label + '.jpg', quality: 94 });
+        await p.screenshot({ path: '/tmp/' + route + '-' + touch + '-' + label + '.jpg', quality: 94 });
     };
     const click = (loc) => (touch ? loc.tap() : loc.click());
     const press = (name) => click(p.getByRole('button', { name, exact: true }));
-    const bar = p.locator('.journey[data-route="human-footprint"]');
+    const bar = p.locator('.journey[data-route="' + route + '"]');
     try {
-      const stops = ['perseverance', 'curiosity', 'huygens', 'bennu', 'voyager'];
-      const link = (id) => '/?observation=' + id + '&journey=human-footprint';
+      const planets = ['mercury', 'venus', 'jupiter', 'uranus', 'neptune'];
+      const stops = impossible
+        ? ['dawn', 'descent', 'inside', 'seasons', 'encounter']
+        : ['perseverance', 'curiosity', 'huygens', 'bennu', 'voyager'];
+      const link = (id) =>
+        (impossible ? '/planets/' + planets[stops.indexOf(id)] + '?' + id + '=1' : '/?observation=' + id) +
+        '&journey=' +
+        route;
       await p.goto(touch ? link(stops[0]) : '/', { waitUntil: 'networkidle' });
       if (!touch) {
         await press('Explore scenes');
-        await click(p.getByRole('link', { name: 'The Human Footprint journey' }));
+        await click(p.getByRole('link', { name: title + ' journey' }));
       }
       const dots = bar.locator('.journey__dots');
       const start = Date.now();
@@ -47,8 +56,9 @@ try {
         await dots.waitFor();
         await p.waitForURL(
           (url) =>
-            url.searchParams.get('observation') === id &&
-            url.searchParams.get('journey') === 'human-footprint',
+            (impossible
+              ? url.pathname === '/planets/' + planets[i] && url.searchParams.get(id) === '1'
+              : url.searchParams.get('observation') === id) && url.searchParams.get('journey') === route,
         );
         if (!i) {
           await click(dots);
@@ -58,16 +68,32 @@ try {
         for (const n of [2 * i, 2 * i + 1]) {
           if (n % 2)
             await press(
-              [
-                'Find the wheel tracks',
-                'Explore the layers',
-                'Compare their sizes',
-                'Locate Nightingale',
-                'Send a simulated signal',
-              ][i],
+              (impossible
+                ? [
+                    'Catch the first glimmer',
+                    'Find Earth pressure',
+                    'Reveal metallic hydrogen',
+                    'Freeze northern summer',
+                    'Meet Triton',
+                  ]
+                : [
+                    'Find the wheel tracks',
+                    'Explore the layers',
+                    'Compare their sizes',
+                    'Locate Nightingale',
+                    'Send a simulated signal',
+                  ])[i],
             );
           await p.waitForFunction((n) => readings.length === n + 1, n);
           console.log(touch, id, p.url(), await p.evaluate(() => readings.at(-1).text.slice(0, 40)));
+          if (impossible && n % 2) {
+            const clock = () =>
+              p.locator('dialog.ice-view input[type=range]').evaluate((el) => el.valueAsNumber);
+            if (id === 'dawn') assert.ok((await clock()) < 0);
+            if (id === 'descent') assert.match(await p.locator('.venus-reading').innerText(), /1\.01 bar/);
+            if (id === 'seasons') assert.ok(Math.abs((await clock()) - 0.5) < 0.08);
+            if (id === 'encounter') assert.ok(Math.abs((await clock()) - 33) < 2);
+          }
           if (native) {
             await p.waitForFunction((n) => readings[n]?.ended, n, { timeout: 95000 });
             await p.mouse.move(30, 20);
@@ -88,7 +114,11 @@ try {
         assert.equal(await p.evaluate(() => readings.length), 0);
       }
       await press('Previous stop');
-      await p.waitForURL((url) => url.searchParams.get('observation') === 'bennu');
+      await p.waitForURL((url) =>
+        impossible
+          ? url.searchParams.get('seasons') === '1'
+          : url.searchParams.get('observation') === 'bennu',
+      );
       await click(dots);
       await press('Pause journey');
       await press('Resume journey');

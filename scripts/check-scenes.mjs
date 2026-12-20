@@ -53,7 +53,7 @@ try {
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/scenes-' + touch + '.jpg' });
     const gallery = page.locator('.scene-picker');
     assert.equal(await gallery.locator('.scene-picker__shot').count(), 20);
-    assert.equal(await gallery.locator('.scene-picker__journey').count(), 8);
+    assert.equal(await gallery.locator('.scene-picker__journey').count(), 9);
     assert.ok(
       !requests.some((path) => path.endsWith('galactic_center_2k.jpg') || path.endsWith('heic0601a.jpg')),
     );
@@ -62,7 +62,8 @@ try {
     const hrefs = await gallery
       .getByRole('link')
       .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href')));
-    assert.equal(new Set(hrefs).size, 28);
+    assert.equal(new Set(hrefs).size, 29);
+    assert.ok(hrefs.includes('/planets/mercury?dawn=1&journey=impossible-worlds'));
     assert.ok(hrefs.includes('/?observation=perseverance&journey=human-footprint'));
     assert.ok(hrefs.includes('/planets/neptune?stop=home-neptune&journey=long-way-home'));
     assert.ok(hrefs.includes('/planets/earth?pale=1'));

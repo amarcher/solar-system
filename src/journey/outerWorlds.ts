@@ -40,23 +40,23 @@ export const stops = [
   },
 ] as const;
 
-export type Action =
-  | 'start'
-  | 'next'
-  | 'previous'
-  | 'pause'
-  | 'resume'
-  | 'finish'
-  | 'repeat'
-  | 'footprint'
-  | 'home'
-  | 'shadow'
-  | 'dance'
-  | 'oceans'
-  | 'rings'
-  | 'demonstrate';
+export const starts = {
+  'impossible-worlds':'impossible',
+  'human-footprint':'footprint',
+  'long-way-home':'home',
+  'standing-in-shadow':'shadow',
+  'dance-of-moons':'dance',
+  'ocean-worlds':'oceans',
+  'life-of-rings':'rings',
+  'outer-worlds':'start',
+} as const;
+export type Action = (typeof starts)[keyof typeof starts]
+  | 'next' | 'previous' | 'pause' | 'resume' | 'finish' | 'repeat' | 'demonstrate';
+export function startingRoute(action:Action) {
+  return (Object.keys(starts) as (keyof typeof starts)[]).find(id=>starts[id]===action);
+}
 export const invitation =
-  'Offer “start The Human Footprint” to follow robots from Mars to interstellar space. Offer “start The Long Way Home” to travel from Neptune to the visitor’s sky. Offer “start Standing in the Shadow” for one eclipse from Earth, space and Tycho. Offer “start The Ocean Worlds” to explore Enceladus, Titan and Europa. Offer “start the Outer Worlds journey” for a visitor-paced trip from Titan through Saturn’s rings to Jupiter and Europa. For a hands-on investigation of tides offer “start the Dance of the Moons”. For Saturn’s rings offer “start the Life and Death of Rings”.';
+  'Offer “start The Impossible Worlds” for a double sunrise and surprising planets. Offer “start The Human Footprint” to follow robots from Mars to interstellar space. Offer “start The Long Way Home” to travel from Neptune to the visitor’s sky. Offer “start Standing in the Shadow” for one eclipse from Earth, space and Tycho. Offer “start The Ocean Worlds” to explore Enceladus, Titan and Europa. Offer “start the Outer Worlds journey” for a visitor-paced trip from Titan through Saturn’s rings to Jupiter and Europa. For a hands-on investigation of tides offer “start the Dance of the Moons”. For Saturn’s rings offer “start the Life and Death of Rings”.';
 export function journeyRequest(text: string, active: boolean): Action | undefined {
   const q = text
     .toLowerCase()
@@ -64,6 +64,8 @@ export function journeyRequest(text: string, active: boolean): Action | undefine
     .replace(/[.!?]+$/, '')
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:(?:can|could|would) (?:we|you) )?(?:please )?/, '');
+  if (/^(?:start|begin|restart|show me|take me (?:on|through)) (?:the )?impossible worlds(?: journey| tour)?$/.test(q))
+    return 'impossible';
   if (/^(?:start|begin|restart|show me|take me (?:on|through)) (?:the )?human footprint(?: journey| tour)?$/.test(q))
     return 'footprint';
   if (
@@ -106,7 +108,7 @@ export function journeyRequest(text: string, active: boolean): Action | undefine
   if (/^(?:repeat (?:this|the) (?:stop|chapter)|tell me about this stop)$/.test(q)) return 'repeat';
 }
 export function destination(index: number, action: Action, count: number = stops.length) {
-  if (action === 'footprint' || action === 'home' || action === 'shadow' || action === 'oceans' || action === 'start' || action === 'dance' || action === 'rings') return 0;
+  if (startingRoute(action)) return 0;
   if (action === 'finish' || index < 0) return -1;
   if (action === 'previous') return Math.max(0, index - 1);
   if (action === 'next') return index + 1 === count ? -1 : index + 1;

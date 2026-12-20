@@ -43,6 +43,7 @@ import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWor
 import { ShoreWindow } from '../features/pilot/aperture';
 import { routes, type RouteId, type Stop } from '../journey/routes';
 import {useJourney} from '../journey/useJourney';
+import { demonstrateImpossible, impossibleScene, isImpossibleStop } from '../journey/impossible';
 import { demonstrateFootprint, isFootprintStop } from '../journey/footprint';
 import { homeWorld, isHomeStop } from '../journey/home';
 import {useJourneyNarration} from '../journey/useJourneyNarration';
@@ -3142,6 +3143,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     demonstrate:(demo,prompt)=>{
       setChapter(undefined);
       controls.show();
+      const study=demonstrateImpossible(globe?.section,demo,reducedMotion);
+      if(study)return study;
       if(exhibitStop)return demonstrateFootprint(demo,{
         rover:photo?.rover && (action=>photo.rover?.go(action,reducedMotion)),
         stones:atHuygens ? ()=>changePhoto({...photo,pebbles:true,credits:false}) : undefined,
@@ -3166,7 +3169,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
       return controlsRef.current?.sceneReading?.(prompt);
     },
-    here:exhibitStop ?? (lookout?.ready?'home-sky':shadowReplay?shadowReplay.stop:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
+    here:impossibleScene(globe?.section) ?? exhibitStop ?? (lookout?.ready?'home-sky':shadowReplay?shadowReplay.stop:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
       surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance'
         : tidalView && focusId==='io' ? (ioFlex?'io-flex':'io-heat')
         : tidalView && focusId==='europa' ? 'europa-flex' : chartOpen && !ascent && !browsing && focusId ? 'home-'+focusId : undefined)),
@@ -3176,7 +3179,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setPicker(undefined);
       controls.show();
       if(tideSource)setTides(false);
-      if(isFootprintStop(target)){
+      if(isImpossibleStop(target)){
+        if(target==='dawn')openDawn();
+        else if(target==='descent')openDescent();
+        else if(target==='inside')openSection();
+        else if(target==='seasons')openYear();
+        else openEncounter();
+      }
+      else if(isFootprintStop(target)){
         if(target==='bennu')openBennu();
         else if(target==='voyager')openSignal();
         else showPhoto(target);
@@ -3258,8 +3268,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const plumeNotes=plumes?.notes?plumes.note:undefined;
   const sunsetNote=sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
   const shadowNote=readingJourney ? undefined : shadowReplay?.note;
-  const card=useMemo(()=>shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
-    (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):undefined,
+  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
+    (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):undefined,
     [tychoEntry,shadowNote,sunsetNote,dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
   const canJournal = !!session && !active && !departure && !browsing && !sizePair && !ascent &&
     !journey.active && !pass && !rhythm && !visiting?.eclipse && !eclipse && (!spaceOn || virtual);
@@ -3764,6 +3774,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('journey','The Ocean Worlds journey',()=>journey.act('oceans'));
   if(!browsing && !departure && virtual && !active && !surface && (focusId==='europa'||focusId==='enceladus'))
     add('land','Dive under the ice',()=>openOcean(focusId));
+  if(chartOpen && focusId==='mercury' && !journey.active && journey.available)
+    add('journey','The Impossible Worlds journey',()=>journey.act('impossible'));
   if(chartOpen && focusId==='mars' && !journey.active && journey.available)
     add('journey','The Human Footprint journey',()=>journey.act('footprint'));
   if(chartOpen && focusId==='neptune' && !journey.active && journey.available)
