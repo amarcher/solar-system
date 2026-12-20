@@ -62,7 +62,7 @@ interface PlanetOrbitProps {
   /** Tabletop visibility aid in scene units. Never scale the moon system. */
   room?: {radiusBoost:number;arrival:number};
   selectedMoonId?: string;
-  pointedId?: string | null;
+  pointedIds?: string[];
   insideIo?: boolean;
   ioFlex?: boolean;
   ioMap?: React.RefObject<import('three').Points | null>;
@@ -74,7 +74,7 @@ interface PlanetOrbitProps {
   hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const globe = useRef<Group>(null);
   // The camera rig updates this radius at priority -1, before both the
   // shadow uniforms and the globe transform. Leave all satellite orbits alone.
@@ -182,7 +182,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidal
   const spacing = visit && !ringSystem(planet.id) && major.length ? Math.min(1, 3.6*planet.visualRadius/Math.max(...major.map(m => m.orbitRadius), 0)) : 1;
   return (
     <group visible={visible}>
-      {room && !showMoons && pointedId === planet.id && <HeadsetTrack id={planet.id} points={points} />}
+      {room && !showMoons && pointedIds?.includes(planet.id) && <HeadsetTrack id={planet.id} points={points} />}
       {room ? <lineLoop visible={!roomSite}>
         <bufferGeometry><bufferAttribute attach="attributes-position" args={[points, 3]} /></bufferGeometry>
         <lineBasicMaterial ref={track} color="#cfe3ff" transparent depthWrite={false} toneMapped={false} />
@@ -202,7 +202,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedId, tideSource, tidal
           <MoonOrbit
             key={moon.id}
             moon={moon}
-            pointed={pointedId === moon.id}
+            pointed={pointedIds?.includes(moon.id)}
             disk={disk}
             skyFrame={skyFrame}
             headsetSpectrum={moon.id === 'titan' ? headsetSpectrum : undefined}

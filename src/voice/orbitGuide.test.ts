@@ -102,3 +102,57 @@ it('expires disconnected rays and distinguishes a voice highlight from physical 
     now.mockRestore();
   }
 });
+
+it('bridges a late transcript after a steady point, but never holds a sweep or a disconnected ray', () => {
+  const time = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    const p = new OrbitPointers();
+    p.aim(1, 'mars');
+    time.mockReturnValue(100);
+    p.leave(1, 'mars');
+    expect(p.read()).toBeUndefined();
+    p.aim(1, 'earth');
+    time.mockReturnValue(500);
+    p.leave(1, 'earth');
+    time.mockReturnValue(1450);
+    expect(p.read()).toBe('earth');
+    time.mockReturnValue(2000);
+    expect(p.read()).toBeUndefined();
+    p.aim(1, 'io');
+    time.mockReturnValue(2700);
+    p.leave(1, 'io');
+    expect(p.read()).toBeUndefined();
+    p.aim(1, 'io');
+    p.aim(2, 'europa');
+    time.mockReturnValue(3100);
+    p.leave(2, 'europa');
+    p.leave(1, 'io');
+    expect(p.read()).toBeUndefined();
+  } finally {
+    time.mockRestore();
+  }
+});
+
+it('compares two simultaneous targets, or one named and one pointed moon, without picking a travel target', () => {
+  const p = new OrbitPointers();
+  const trace = vi.fn(()=> 'gold');
+  const guide = createOrbitGuide('jupiter', trace, () => p.read());
+  const session = {};
+  const say = (text:string) => guide(text, session);
+  p.aim(1,'europa');
+  p.aim(2,'ganymede');
+  expect(say('Which of these two is bigger?')).toContain('Ganymede is about 1.69 times as wide as Europa');
+  expect(trace).toHaveBeenCalledWith('europa','ganymede');
+  expect(say('Take me there')).toContain('Ask which world');
+  expect(say('Take me to the smaller one')).toMatchObject({visit:{id:'europa'}});
+  expect(say('Visit the larger one')).toBeUndefined();
+  p.leave(2,'ganymede');
+  say('Which one is Io?');
+  expect(guide('Which is larger?', {})).toContain('No pair');
+  say('Which one is Io?');
+  expect(say('Which is smaller?')).toContain('Io is about 1.17 times as wide as Europa');
+  expect(say('Fly to the bigger one')).toMatchObject({visit:{id:'io'}});
+  expect(say('Which one is brighter?')).toBeUndefined();
+  p.aim(2,'titan');
+  expect(say('Which one is bigger?')).toContain('No pair');
+});

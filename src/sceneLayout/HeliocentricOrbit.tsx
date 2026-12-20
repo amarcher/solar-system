@@ -24,7 +24,7 @@ export function HeliocentricOrbit({ id, points }: { id: string; points: Float32A
       material.current.uniforms.focusPosition.value.copy(space.focusPosition);
       material.current.uniforms.clearance.value = space.clearance;
       material.current.uniforms.viewport.value.set(size.width, size.height);
-      const remaining = chart?.aim?.id === id ? chart.aim.until - performance.now() : 0;
+      const remaining = chart?.remaining(id) ?? 0;
       material.current.uniforms.emphasis.value = Math.min(1, Math.max(0, remaining / 240));
     }
   }, -3);

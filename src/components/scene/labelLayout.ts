@@ -25,16 +25,19 @@ export const LabelLayout = createContext(defaults);
 export class GlobeChart extends Map<string, ChartDisc> {
   readonly pointer = new OrbitPointers();
   private hover?: { id: string; until: number };
-  private cue?: { id: string; until: number };
-  get aim() {
-    return this.cue && performance.now() < this.cue.until ? this.cue : this.hover;
+  private cue?: { id: string; second?: string; until: number };
+  remaining(id: string) {
+    const now = performance.now();
+    if (this.cue && now < this.cue.until)
+      return this.cue.id === id || this.cue.second === id ? this.cue.until - now : 0;
+    return this.hover?.id === id ? this.hover.until - now : 0;
   }
   indicate(id: string, ms: number) {
     this.pointer.aim(0, id, 5000);
     this.hover = { id, until: performance.now() + ms };
   }
-  highlight(id: string, ms: number) {
-    this.cue = { id, until: performance.now() + ms };
+  highlight(id: string, ms: number, second?: string) {
+    this.cue = { id, second, until: performance.now() + ms };
   }
   leave(id: string) {
     this.pointer.leave(0, id);

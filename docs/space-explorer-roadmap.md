@@ -6,7 +6,9 @@ The first showcase should let someone stand beside Dragonfly, skim Kraken Mare, 
 
 ## Point and ask
 
-With Stella connected, hover over a planet or its label in the overview, or point a hand or controller at one world. Ask “What’s that?” Keep pointing until Stella receives the question. The gold orbit stays briefly after the pointer moves away. Try “How long is its year?” and “Take me there.” In a planet’s moon chart, repeat with a moon. In Jupiter’s chart, identify Ganymede, ask “Tell me about it” and then “Show me that rhythm.” The question alone never changes the camera.
+With Stella connected, hover over a planet or its label in the overview, or point a hand or controller at one world. Ask “What’s that?” A steady point of at least 300 ms leaves a 1.5 second window for a late transcript. These timings need wearer feedback. The gold orbit stays briefly after the pointer moves away. Try “How long is its year?” and “Take me there.” In a planet’s moon chart, repeat with a moon. In Jupiter’s chart, identify Ganymede, ask “Tell me about it” and then “Show me that rhythm.” The question alone never changes the camera.
+
+Point to two planets with separate controllers and ask “Which one is bigger?” Or identify Jupiter first, then point to Saturn and ask the same question. Both orbits light up. Stella compares catalog diameters, since the scene enlarges small worlds. Say “Take me to the smaller one” to focus Saturn. “Take me there” should prompt for a choice. The same comparison works between moons on one chart. A single identification question with two different targets still asks for clarification.
 
 Run `ORBIT_GUIDE=1 node scripts/check-guide.mjs http://localhost:4324` and `XR_GUIDE=http://localhost:4324 ORBIT_GUIDE=1 node scripts/check-headset.mjs http://localhost:4324` against the scripted guide. Repeat XR with `ROOM_GUIDE=1`. These use rendered targets and a scripted transcript. Test real speech latency and two-handed aiming while wearing the Quest. Touch taps still focus directly.
 

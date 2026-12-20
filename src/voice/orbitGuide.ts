@@ -1,7 +1,7 @@
 import { moons } from '../data/moons';
 import { planets } from '../data/planets';
 
-export const orbitHint = 'Visitors can point to one planet or moon and ask “What’s that?” Wait for a confirmed target, never guess. Visitors can ask “which one is …?” or “trace the orbit of …” for a temporary gold path here. Wait for the app’s cue. Keep the view and avoid navigation tools for these questions.';
+export const orbitHint = 'Visitors can point to one planet or moon and ask “What’s that?” After identifying one, point to another and ask “Which one is bigger?” Wait for confirmed targets, never guess. Visitors can ask “which one is …?” or “trace the orbit of …” for a temporary gold path here. Wait for the app’s cue. Keep the view and avoid navigation tools for these questions.';
 export const orbitDuration = 6500;
 type World = (typeof planets)[number] | (typeof moons)[number];
 type SceneInquiry = (id: string, open: boolean) => string | undefined;
@@ -43,38 +43,75 @@ const discoveries = new Map([
   ['titan', 'On Titan, liquid methane can fall as rain and feed rivers and seas.'],
 ]);
 
-// XR rays can hover simultaneously. Only an unambiguous current hit is
-// usable. Expire stale input if a controller disconnects without pointerout.
+// A transcript may arrive after the visitor lowers their hand. Only
+// remember a deliberate, unambiguous point, never a passing intersection.
 export class OrbitPointers {
-  private readonly rays = new Map<number, { id: string; until: number }>();
+  private readonly rays = new Map<number, { id: string; since: number; until: number }>();
+  private released?: { id: string; until: number };
+
   aim(pointer: number, id: string, lifetime = 600) {
+    this.released = undefined;
     const current = this.rays.get(pointer);
-    const until = performance.now() + lifetime;
-    if (current?.id === id) current.until = until;
-    else this.rays.set(pointer, { id, until });
+    const now = performance.now();
+    if (current?.id === id && now < current.until) {
+      current.until = now + lifetime;
+      return;
+    }
+    this.rays.set(pointer, { id, since: now, until: now + lifetime });
   }
   leave(pointer: number, id: string) {
-    if (this.rays.get(pointer)?.id === id) this.rays.delete(pointer);
+    const ray = this.rays.get(pointer);
+    if (ray?.id !== id) return;
+    const now = performance.now();
+    this.rays.delete(pointer);
+    for (const other of this.rays.values()) {
+      if (other.id !== id && now < other.until) {
+        // If both hands drop together, event order cannot choose a winner.
+        other.since = now;
+        return;
+      }
+    }
+    if (now < ray.until && now - ray.since >= 300)
+      this.released = { id, until: now + 1500 };
   }
   read() {
     const now = performance.now();
-    let target: string | undefined;
+    const hits = new Set<string>();
     for (const [pointer, ray] of this.rays) {
       if (now >= ray.until) this.rays.delete(pointer);
-      else if (target && target !== ray.id) return null;
-      else target = ray.id;
+      else hits.add(ray.id);
     }
-    return target;
+    if (hits.size > 1) return [...hits];
+    if (hits.size) return hits.values().next().value;
+    if (this.released && now < this.released.until) return this.released.id;
   }
+}
+
+function chartWorld(id: string | undefined, parent: string | undefined) {
+  return parent ? moons.find(m => m.id === id && m.parentPlanetId === parent)
+    : planets.find(p => p.id === id);
+}
+
+function compareDiameters(a: World, b: World) {
+  const [large, small] = a.diameter >= b.diameter ? [a, b] : [b, a];
+  const ratio = large.diameter / small.diameter;
+  const relative = ratio < 1.01 ? 'Their catalog diameters are nearly equal.'
+    : large.name + ' is about ' + +ratio.toPrecision(3) + ' times as wide as ' + small.name + '.';
+  return 'Compare diameters in place. ' + large.name + ' is about ' + large.diameter +
+    ' km across. ' + small.name + ' is about ' + small.diameter + ' km across. ' +
+    relative + ' The model enlarges small worlds for visibility. Do not infer size from the view or move the camera.';
 }
 
 // Keep the referent in this chart and conversation only. Never retain the
 // transcript. An unrelated utterance clears it even if the cue is still lit.
-export function createOrbitGuide(parent: string | undefined, trace: (id: string) => string, pointing?: () => string | null | undefined): PointOrbit {
+export function createOrbitGuide(parent: string | undefined, trace: (id: string, second?: string) => string, pointing?: () => string | string[] | undefined): PointOrbit {
   let last: { body: World; session: object; until: number } | undefined;
+  let comparison: { a: World; b: World; session: object; until: number } | undefined;
   return (message, session, inquire) => {
     const now = performance.now();
     const previous = last?.session === session && now < last.until ? last.body : undefined;
+    const pair = comparison?.session === session && now < comparison.until ? comparison : undefined;
+    comparison = undefined;
     last = undefined;
     const indicate = (id: string) => {
       const body = moons.find(m => m.id === id) ?? planets.find(p => p.id === id);
@@ -84,11 +121,36 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string)
     const named = orbitRequest(message, parent, indicate);
     if (named) return named;
     const command = normalize(message);
+    const travel = /^(?:take (?:me|us) there|go there|fly (?:me |us )?there|visit (?:it|that one)|focus on (?:it|that one)|zoom in on (?:it|that one))$/.test(command);
+    if (pair) {
+      const choice = /^(?:take (?:me|us) to|fly to|go to|visit|focus on|zoom in on) the (bigger|larger|smaller) one$/.exec(command);
+      if (choice && pair.a.diameter !== pair.b.diameter) {
+        const pickFirst = (pair.a.diameter < pair.b.diameter) === (choice[1] === 'smaller');
+        return {visit: pickFirst ? pair.a : pair.b};
+      }
+      if (travel || choice) {
+        comparison = pair;
+        return 'Ask which world to focus, ' + pair.a.name + ' or ' + pair.b.name + '. Do not navigate yet.';
+      }
+    }
+    if (pointing && /^which (?:one |of (?:these|those|the) two )?is (?:bigger|larger|smaller|wider)$/.test(command)) {
+      const hit = pointing();
+      const ids = Array.isArray(hit) ? hit : [previous?.id, hit];
+      const a = chartWorld(ids[0], parent);
+      const b = chartWorld(ids[1], parent);
+      if (ids.length !== 2 || !a || !b || a.id === b.id) {
+        if (previous) last = { body: previous, session, until: now + 45000 };
+        return 'No pair confirmed. ' + (previous ? 'Ask them to point to a different world to compare with ' + previous.name
+          : 'Ask them to identify one world, then point to another') + '. Stay here.';
+      }
+      comparison = { a, b, session, until: now + 45000 };
+      trace(a.id, b.id);
+      return compareDiameters(a, b);
+    }
     if (pointing && /^(?:what(?:'s| is) (?:this|that)(?: one| planet| moon)?|what (?:moon|planet|world) is (?:this|that)|what am i pointing (?:at|to)|identify (?:this|that)(?: one)?)$/.test(command)) {
       const id = pointing();
-      if (id === null) return 'Two different targets. Ask them to lower one hand and point with the other. Do not guess or move.';
-      const body = parent ? moons.find(m => m.id === id && m.parentPlanetId === parent)
-        : planets.find(p => p.id === id);
+      if (Array.isArray(id)) return 'Two different targets. Ask them to lower one hand and point with the other. Do not guess or move.';
+      const body = chartWorld(id, parent);
       if (!body) return 'No single orbiting world confirmed. Ask them to keep pointing at one ' +
         (parent ? 'moon' : 'planet') + ' while asking, or say its name. Do not guess or move.';
       return 'They pointed to ' + body.name + '. ' + orbitRequest('point out ' + body.id, parent, indicate) +
@@ -103,8 +165,7 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string)
         return reply;
       }
     }
-    if (/^(?:take (?:me|us) there|go there|fly (?:me |us )?there|visit (?:it|that one)|focus on (?:it|that one)|zoom in on (?:it|that one))$/.test(command))
-      return { visit: previous };
+    if (travel) return { visit: previous };
     const rhythm = ['io','europa','ganymede'].includes(previous.id);
     if (rhythm && /^(?:show(?: me| us)?|see|watch) (?:the|that|their) (?:rhythm|pattern|resonance)$/.test(command))
       return { rhythm: true };
