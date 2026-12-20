@@ -170,6 +170,10 @@ try {
         await shot('arrival');
         await page.mouse.move(75,90);
         await press(button('Go back'));
+        if (!touch) {
+          await page.waitForFunction(()=>tripFrames.at(-1)?.phase<.79);
+          await press(button('Go back'));
+        }
         await launch.waitFor();
         await button(/40.7N/).waitFor();
         assert.deepEqual(errors,[]);
@@ -205,6 +209,7 @@ try {
           assert.ok(Math.abs(ratio - 1) < 0.01, 'reduced motion launched a flight');
           assert.equal(air.length, 0);
         } else {
+          if (back) assert.ok(air.length >= 24, 'return skipped atmospheric approach');
           const mid = air.filter((f) => f.phase > 0.38 && f.phase < 0.62);
           const peak = Math.max(...air.map((f) => f.sky));
           console.log({ daytime, peak, mid: mid.length, ground: mid[0]?.ground });
@@ -232,7 +237,13 @@ try {
       };
       checkTrack(await samples());
       if (touch) await page.goBack();
-      else await press(button('Go back'));
+      else {
+        await press(button('Go back'));
+        if (process.env.SHOTS) {
+          await page.waitForFunction(()=>tripFrames.at(-1)?.phase < .62);
+          await shot('descending');
+        }
+      }
       await launch.waitFor();
       if (!touch) checkTrack(await samples(), true);
       await button(/40.7N/).waitFor();

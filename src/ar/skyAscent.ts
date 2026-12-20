@@ -38,6 +38,7 @@ export function skyAscent(model: Observatory, id: string, gaze: Vector3, stop = 
     stars,
     magnification,
     progress: 0,
+    descending: false,
     stop,
     held: false,
     marker: false,
@@ -47,6 +48,20 @@ export function skyAscent(model: Observatory, id: string, gaze: Vector3, stop = 
 }
 export type SkyAscent = ReturnType<typeof skyAscent>;
 
+// Retrace the same sightline from wherever the visitor chose to turn
+// around. The site, launch frame and projection belong to this session.
+export function descend(route: SkyAscent): SkyAscent {
+  return { ...route, descending: true, held: false, stop: false };
+}
+
+export function skyTravelTime(route: SkyAscent, elapsed: number, delta: number, duration: number) {
+  if (route.held) return elapsed;
+  const step = MathUtils.clamp(delta, 0, 0.06);
+  // Give the visitor time to look down as Earth fills the lower hemisphere.
+  if (route.descending) return Math.max(0, elapsed - step * 0.55);
+  return Math.min(elapsed + step, duration * (route.stop ? stopProgress : 1));
+}
+
 export function climb(route: SkyAscent, to: View, head: Vector3, t: number, out: View) {
   route.progress = t;
   const f = MathUtils.smoothstep(t, 0, 1);
@@ -54,8 +69,11 @@ export function climb(route: SkyAscent, to: View, head: Vector3, t: number, out:
   // Start with nearly parallel sightlines. Putting a tiny bright speck
   // at the final arm's-length distance would suddenly change vergence.
   const range = FOCUS_PLACEMENT.distance * Math.pow(route.magnification, 1 - f);
+  // After a visitor moves the model, begin at its actual distance. Blend
+  // the adjustment away before the point rejoins the local star field.
+  const correction = route.descending ? to.anchor.distanceTo(head) / FOCUS_PLACEMENT.distance : 1;
   out.anchor.copy(head).addScaledVector(route.direction, FOCUS_PLACEMENT.distance).lerp(to.anchor, f);
-  out.anchor.sub(head).setLength(range).add(head);
+  out.anchor.sub(head).setLength(range * Math.pow(correction, f)).add(head);
   route.point.copy(out.anchor);
   return out;
 }
@@ -82,8 +100,10 @@ export function ascentCommand(message: string) {
   )
     return 'mark';
   if (/^(?:hide|remove) (?:the |my )?(?:marker|launch (?:point|site))$/.test(q)) return 'hide';
-  if (/^(?:pause|stop|hold|hover)(?: here| the ascent| the flight)?$/.test(q)) return 'pause';
-  if (/^(?:resume|continue|keep going|play)(?: the ascent| the flight)?$/.test(q)) return 'resume';
+  if (/^(?:descend|land|(?:fly|take me) (?:down|back) to (?:my |the )?(?:launch site|sky|earth))$/.test(q))
+    return 'descend';
+  if (/^(?:pause|stop|hold|hover)(?: here| the ascent| the descent| the flight)?$/.test(q)) return 'pause';
+  if (/^(?:resume|continue|keep going|play)(?: the ascent| the descent| the flight)?$/.test(q)) return 'resume';
   if (
     /^(?:where are we|what am i (?:seeing|looking at)|what are (?:those|the) lights|is this (?:live|real))$/.test(
       q,
@@ -95,7 +115,11 @@ export function ascentCommand(message: string) {
 export function ascentDescription(route: SkyAscent, name: string) {
   return (
     '[Sky departure] ' +
-    (route.held
+    (route.descending
+      ? route.held
+        ? 'Holding on the way down. Say “resume” to descend to the observing site.'
+        : 'Descending to the observing site. Look down at Earth or say “pause” to hover.'
+      : route.held
       ? 'Holding above Earth. Look down. Say “resume” to continue to ' + name + '.'
       : 'Rising toward ' +
         name +
@@ -105,6 +129,7 @@ export function ascentDescription(route: SkyAscent, name: string) {
       : route.held
         ? ' Say “mark my launch site” to find the starting point.'
         : '') +
-    ' Return to my sky goes back. This is an illustrated flight into Explore. Sun direction and the stars use the launch site and time. The clouds are illustrative. Where available, the city lights use NASA’s 2016 Black Marble composite with enhanced color and brightness. Not live weather or current lights.'
+    (route.descending ? ' Return to my sky skips the remaining descent.' : ' Return to my sky flies back.') +
+    ' This is an illustrated flight. Sun direction and the stars use the launch site and time. The clouds are illustrative. Where available, the city lights use NASA’s 2016 Black Marble composite with enhanced color and brightness. Not live weather or current lights.'
   );
 }

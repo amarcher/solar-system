@@ -135,7 +135,7 @@ import { PlanetOrbit } from '../components/scene/PlanetOrbit';
 import { SunMesh } from '../components/scene/Sun';
 import { celestialVertex } from '../components/scene/celestialShaders';
 import { LaunchHorizon } from './LaunchHorizon';
-import { climb, skyAscent, ascentCommand, ascentDescription, stopProgress, type SkyAscent } from './skyAscent';
+import { climb, descend, skyTravelTime, skyAscent, ascentCommand, ascentDescription, stopProgress, type SkyAscent } from './skyAscent';
 import { FlightSky } from '../components/scene/CelestialLayers';
 import {
   ARRIVAL_PLACEMENT, arrivalTurn, anchorInFront, arcAround, copyView, hazardsFor, type Hazard, createGrab, createView, dragView, flightView, focusScale, keepClear, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
@@ -865,7 +865,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const lookout=globe?.section instanceof Observatory?globe.section:undefined;
   const [earthPin,markEarth]=useState<{session:typeof session;normal:Vector3}>();
   const flightRef = useRef(createFlight());
-  const [launchView,saveSky]=useState<{session:typeof session;model:Observatory;id:string;route?:SkyAscent}>();
+  const [launchView,saveSky]=useState<{session:typeof session;model:Observatory;id:string;route?:SkyAscent;returnPath?:SkyAscent}>();
   const observed=launchView?.session===session&&launchView?.id===focusId?launchView.model:undefined;
   const ascent=observed && virtual && !active ? launchView?.route : undefined;
   useLayoutEffect(()=>{
@@ -1293,6 +1293,25 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     saveSky({session,model:lookout,id,route});
     if(route)return ascentDescription(route,body.name);
     return 'Flying to '+body.name+'. Say “return to my sky” to follow the clock or “restore my launch moment” to rewind.';
+  };
+  const returnSky=(exact=false)=>{
+    if(!observed || !launchView)return;
+    const path=ascent ?? launchView.returnPath;
+    const flight=flightRef.current;
+    if(!path || exact || !virtual || reducedMotion || path.descending || flight.awaitedId ||
+      flight.targetId!==launchView.id || visiting || surface || active || (!ascent && flight.elapsed<FLIGHT_SECONDS))
+      return openSky(observed,false,false,exact);
+    if(!ascent){
+      // A moved model behind the original sightline would pass through the
+      // viewer on a straight interpolation. Use the instant return there.
+      const head=trackedHead();
+      if(flight.to.anchor.clone().sub(head).dot(path.direction)<=0)return openSky(observed);
+      flight.head.copy(head);
+    }
+    const route=descend(path);
+    saveSky({...launchView,route});
+    controls.show(6);
+    return ascentDescription(route,skyTitle(launchView.id));
   };
   const holdAscent=(held:boolean)=>{
     if(!ascent || !launchView)return;
@@ -1917,9 +1936,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // step must never extrapolate the logarithmic flight backwards.
     const travelStep=Math.max(0,delta);
     if (ascent && !reducedMotion && !flight.awaitedId) {
-      const limit=ascent.stop?FLIGHT_SECONDS*stopProgress:FLIGHT_SECONDS;
-      if(!ascent.held)flight.elapsed=Math.min(flight.elapsed+Math.min(.06,travelStep),limit);
-      if(ascent.stop && flight.elapsed===limit)holdAscent(true);
+      if(session?.visibilityState==='visible')
+        flight.elapsed=skyTravelTime(ascent,flight.elapsed,travelStep,FLIGHT_SECONDS);
+      if(ascent.stop && flight.elapsed===FLIGHT_SECONDS*stopProgress)holdAscent(true);
     } else flight.elapsed = reducedMotion ? FLIGHT_SECONDS : Math.min(flight.elapsed + travelStep, FLIGHT_SECONDS);
     const progress = easeInOut(flight.elapsed / FLIGHT_SECONDS);
     // The destination keeps orbiting during and after the flight, and the view follows it. The start of
@@ -1971,8 +1990,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const view = direct
       ? climb(ascent,flight.to,flight.head,flight.elapsed/FLIGHT_SECONDS,flight.now)
       : flightView(flight.from, flight.to, progress, flight.arc, flight.head, flight.now);
-    if(direct && flight.elapsed>=FLIGHT_SECONDS)
-      saveSky(prev=>prev?.route===ascent?{...prev,route:undefined}:prev);
+    if(direct && ascent.descending && flight.elapsed===0){
+      openSky(observed);
+      return;
+    }
+    if(direct && !ascent.descending && flight.elapsed>=FLIGHT_SECONDS)
+      saveSky(prev=>prev?.route===ascent?{...prev,returnPath:ascent,route:undefined}:prev);
     // The route was planned with everything where it was at take-off; this keeps it clear of what has moved since.
     if (!direct && flight.elapsed < FLIGHT_SECONDS) {
       // It lets go over the last of the flight, so the arrival is exactly where the viewer was promised.
@@ -2166,7 +2189,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (waiting) { setExhibit(waiting.previous); controls.show(); return true; }
     if(book.visible){book.close();return true;}
     if (diameters.close()) return true;
-    if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!openSky(observed);
+    if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!returnSky();
     if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
     if(shadowReplay && (shadowReplay.crater||shadowReplay.loading||shadowReplay.view.perspective==='earth')){
       shadowReplay.show('space');controls.show();return true;
@@ -3294,7 +3317,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('info',year.notes?'Hide season notes':'About planetary seasons',()=>{year.notes=!year.notes;year.changed()});
     }
   } else if(ascent && observed){
-    add('back','Return to my sky',()=>openSky(observed));
+    add('back','Return to my sky',()=>returnSky());
     motion(ascent.held,()=>holdAscent(!ascent.held));
     if(ascent.held && launchView)add('pinpoint',ascent.marker?'Hide launch site':'Mark launch site',()=>
       saveSky({...launchView,route:{...ascent,marker:!ascent.marker}}),ascent.marker);
@@ -3569,7 +3592,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
     if(session && focusId==='titan')add('radar','Cassini radar',()=>showPhoto('polar'));
     if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
-    if(session&&observed&&!active)add('window','Return to my sky',()=>openSky(observed));
+    if(session&&observed&&!active)add('window','Return to my sky',()=>returnSky());
     if(chartOpen&&sunsetSite)add('sunrise','A year of sunsets here',()=>openSunsets(sunsetSite));
     if(chartOpen&&focusId==='earth')add('window',earthPin?.session===session?'Sky from this spot':'Tonight’s sky · Greenwich',()=>openSky());
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
@@ -3977,10 +4000,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(slice==='open' && openIoCutaway()) return ioInteriorBrief;
         if(slice==='close' && insideIo){setCutIo(false);return 'Io’s cutaway is closed.';}
         if(slice==='explain' && insideIo)return ioInteriorBrief + (visibleOrbits==='circular' ? '' : ' ' + forcingBrief(tugsOff));
-        if(!active&&!browsing&&observed&&skyReturn(question))return openSky(observed,false,false,/launch moment/i.test(question));
+        if(!active&&!browsing&&observed&&skyReturn(question))return returnSky(/launch moment/i.test(question));
         if(!active&&!surface&&!visiting&&!browsing&&!virtual&&ceilingRequest(question))return openSky(undefined,false,true);
         if(!active&&!surface&&!visiting&&!browsing&&nightRequest(question))return openSky(undefined,/greenwich/i.test(question));
         const ascentAction=ascentCommand(question);
+        if(observed && ascentAction==='descend' && !active && !browsing && !visiting && !surface)return returnSky();
         if(lookout && ascentAction==='rise'){
           if(!virtual)return 'Choose Go to space before rising above Earth.';
           if(reducedMotion)return 'The ascent is disabled for reduced motion. Select a visible destination to go there directly.';
