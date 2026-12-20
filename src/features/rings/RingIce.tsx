@@ -31,7 +31,7 @@ function lighting(view:RingVisit){
 }
 const vertex = `
   attribute vec4 field;
-  varying vec3 pos, face, rounded;
+  varying vec3 pos, face, rounded, toEye;
   varying float salt;
   uniform float elapsed, resolveIce;
   void main(){
@@ -50,14 +50,16 @@ const vertex = `
     // Wrap outside the local field. 20 seconds of shear per second.
     center.x=mod(center.x+span+${shear * 20}*center.z*elapsed,2.*span)-span;
     face=center+p*field.w*resolveIce*(1.-smoothstep(.86,1.,abs(center.x)/span));
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(face,1.);
+    vec4 point=modelViewMatrix*vec4(face,1.);
+    toEye=-point.xyz*mat3(modelViewMatrix);
+    gl_Position=projectionMatrix*point;
   }`;
 // Rotate about the impact axis. Both tips stay at x = ±radius, so
 // the irregular surfaces just meet at the analytic contact instant.
 const contactVertex = `
   uniform vec4 body;
   uniform float elapsed, seed;
-  varying vec3 pos, face, rounded;
+  varying vec3 pos, face, rounded, toEye;
   varying float salt;
   void main(){
     salt=seed;
@@ -70,14 +72,16 @@ const contactVertex = `
     p.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.yz;
     rounded=normalize(p);
     face=body.xyz+p*body.w*(1.-smoothstep(75.,90.,elapsed));
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(face,1.);
+    vec4 point=modelViewMatrix*vec4(face,1.);
+    toEye=-point.xyz*mat3(modelViewMatrix);
+    gl_Position=projectionMatrix*point;
   }`;
 const fragment = `
   #ifdef CONTACT
     uniform vec4 neighbor;
     uniform float elapsed, seed;
   #endif
-  varying vec3 pos, face, rounded;
+  varying vec3 pos, face, rounded, toEye;
   varying float salt;
   ${light}
   float hash(vec3 p){
@@ -124,7 +128,9 @@ const fragment = `
       float offAxis=length(delta-along*sun)/neighbor.w;
       diffuse*=mix(1.,smoothstep(.65,1.08,offAxis),smoothstep(0.,.2,along));
     #endif
-    float glaze=pow(max(0.,dot(n,normalize(sun+vec3(0,0,1)))),16.);
+    // Work in the same local frame as the particles, including descent.
+    vec3 eye=normalize(toEye);
+    float glaze=pow(max(0.,dot(n,normalize(sun+eye))),24.);
     vec3 color=mix(vec3(.23,.22,.21),vec3(.85,.96,1.12),smoothstep(.14,.79,frost));
     vec3 ambient=vec3(.052,.076,.119)*(.54+.46*n.y)+vec3(.085,.058,.036)*max(0.,-n.z);
     #ifdef CONTACT
@@ -135,13 +141,18 @@ const fragment = `
     float bounce=pow(max(0.,dot(n,normalize(vec3(.36,.75,-.72)))),2.);
     ambient=mix(vec3(.013,.023,.047)+vec3(.13,.19,.26)*bounce,ambient,sunlight);
     vec3 tint=color*(ambient+vec3(1.72,1.53,1.29)*diffuse+.58*glaze*diffuse)*(.38+salt*.77);
-    float glint=pow(1.-max(0.,dot(n,normalize(-face))),3.)*max(0.,ref+.2);
+    float glint=pow(1.-clamp(dot(n,eye),0.,1.),3.)*max(0.,ref+.2);
     tint+=vec3(.30,.46,.57)*glint*exposed*sunlight;
     // A soft forward lobe lights the fractured edges before occultation.
-    float backlight=pow(max(0.,dot(sun,normalize(face))),8.);
-    float fringe=pow(1.-clamp(dot(n,normalize(-face)),0.,1.),2.4);
+    float backlight=pow(max(0.,dot(sun,-eye)),8.);
+    float fringe=pow(1.-clamp(dot(n,eye),0.,1.),2.4);
     tint+=vec3(1.,.77,.46)*fringe*backlight*exposed*sunlight*(.18+.55*frost);
     tint+=(1.-sunlight)*fringe*(.21+.65*frost)*(.2+.8*bounce)*vec3(.29,.35,.44);
+    // Shorter paths through thin, rough ice let light into the dark edge.
+    float scatter=pow(1.-clamp(dot(normalize(rounded),eye),0.,1.),1.7);
+    float thin=smoothstep(.2,.84,frost)*(.5+.5*salt);
+    tint+=vec3(.16,.32,.41)*scatter*thin*sunlight*exposed
+      *smoothstep(-.65,.48,dot(normalize(rounded),sun))*(1.-max(ref,0.));
     float horizon=smoothstep(20.,140.,length(face));
     gl_FragColor=vec4(mix(tint,mix(vec3(.027,.043,.087),vec3(.26,.214,.17),sunlight),.51*horizon),1.);
     #include <tonemapping_fragment>
@@ -244,12 +255,9 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
   const horizon = useMemo(
     () => ({
       ...lighting(view),
+      altitude: { get value() { return view.height; } },
+      elapsed: { get value() { return view.seconds; } },
       resolved: { get value() { return approachFrame(view.approach).local; } },
-      altitude: {
-        get value() {
-          return view.height;
-        },
-      },
     }),
     [view],
   );
@@ -280,12 +288,18 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
         <shaderMaterial
           uniforms={uniforms}
           vertexShader={`
-        varying vec3 n;
+        varying vec3 n, eye;
         varying vec2 st;
-        void main(){n=normal;st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+        void main(){
+          n=normal;
+          st=uv;
+          vec4 point=modelViewMatrix*vec4(position,1.);
+          eye=(-point.xyz*mat3(modelViewMatrix))/vec3(1.,${polarRadius},1.);
+          gl_Position=projectionMatrix*point;
+        }
       `}
           fragmentShader={`
-        varying vec3 n;
+        varying vec3 n, eye;
         varying vec2 st;
         uniform sampler2D bands, ringMap;
         uniform bool loaded;
@@ -298,13 +312,18 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
           float lookup=(radial*${ringFrames.saturn.radius}.0-${ringFrames.saturn.inner}.0)/${ringFrames.saturn.outer - ringFrames.saturn.inner};
           float shade=texture2D(ringMap,vec2(lookup,.5),.3).a;
           float transmission=1.-.88*shade*step(0.,lookup)*step(lookup,1.)*step(p.y,0.);
-          float rim=pow(1.-clamp((normalize(n).z-${Math.sin(angularRadius)})/${1-Math.sin(angularRadius)},0.,1.),4.);
+          float rim=pow(1.-clamp(dot(N,normalize(eye)),0.,1.),3.);
           vec3 cloud=texture2D(bands,st).rgb;
+          // Recover fine belts in the blurred diffuse map as Saturn
+          // fills the view. Keep contrast tied to the mapped latitudes.
+          vec2 offset=vec2(0.,.012);
+          vec3 broad=.5*(texture2D(bands,st+offset).rgb+texture2D(bands,st-offset).rgb);
+          cloud=max(vec3(0.),cloud+.88*(cloud-broad)*smoothstep(.1,.48,cloud.g));
           vec3 base=loaded?pow(cloud,vec3(1.23))*vec3(.94,.81,.68):vec3(.63,.475,.28);
           vec3 rgb=base*(.019+1.38*transmission*smoothstep(-.13,.9,day));
           rgb+=vec3(.49,.43,.33)*rim*smoothstep(-.1,.54,day);
           float night=smoothstep(.39,.93,-sun.z);
-          float arc=pow(max(0.,dot(normalize(p-vec3(0.,0.,${1/Math.sin(angularRadius)})),sun)),22.);
+          float arc=pow(max(0.,dot(-normalize(eye),sun)),22.);
           // Ring shine is strongest toward low latitudes. Keep the
           // reconstructed night bands indirect even in deep shadow.
           float belt=exp(-3.7*abs(p.y))*(.58+.42*max(N.z,0.));
@@ -346,7 +365,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
       {/* The unresolved A ring beyond the local field. Project the top of
         the distant layer towards eye level as the visitor rises. */}
       <mesh renderOrder={-20}>
-        <cylinderGeometry args={[146, 146, 58, 128, 1, true, Math.PI / 2, Math.PI]} />
+        <cylinderGeometry args={[146, 146, 292, 128, 1, true, Math.PI / 2, Math.PI]} />
         <shaderMaterial
           side={BackSide}
           transparent
@@ -357,7 +376,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
           void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
         `}
           fragmentShader={`
-          uniform float altitude, resolved, sunlight;
+          uniform float altitude, resolved, sunlight, elapsed;
           varying vec3 p;
           float grain(vec2 point) {
             vec3 v=fract(point.xyx*vec3(.1031,.103,.0973));
@@ -372,15 +391,35 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
           }
           void main(){
             float y=p.y+altitude;
-            float edge=smoothstep(-4.,1.,y)*(1.-smoothstep(max(2.,altitude)-.5,max(4.,altitude)+.2,y));
-            float rim=smoothstep(0.,3.,y);
+            // A grazing ray crosses more unresolved layers than a steep one.
+            // Feather the boundary toward the vanishing plane instead of
+            // ending the distant field in a straight, opaque stripe.
+            float top=max(3.,altitude);
+            float edge=smoothstep(-5.-8.*altitude,-2.,y)*(1.-smoothstep(top-2.,top+.35,y));
+            float rim=smoothstep(-2.,4.,y);
             float density=edge*smoothstep(0.,9.,-p.z);
+            // Beyond the resolved pieces, sample the lower layer at the
+            // ray's intersection with the ice. Fade at the gap and at
+            // subpixel sizes. This stays inside the same stereo draw.
+            vec2 floorIce=p.xz*((altitude+2.)/max(1.,-p.y));
+            floorIce.x-=${shear * 20}*floorIce.y*elapsed;
+            float footprint=length(fwidth(floorIce));
+            float resolvedGrain=1.-smoothstep(.18,1.,footprint);
             if(density<.001)discard;
             vec2 uv=vec2(atan(p.x,-p.z)*146.,p.y)*vec2(1.3,4.);
             float flecks=rough(uv)*.7+rough(uv*.41)*.3;
+            float lower=(1.-smoothstep(-19.,-2.,y))*smoothstep(0.,5.,altitude);
+            if(lower>0.){
+              float clumps=mix(.5,rough(floorIce*.61),1.-smoothstep(.5,2.,footprint));
+              float grit=mix(.5,rough(floorIce*2.2),resolvedGrain);
+              flecks=mix(flecks,clumps*.4+grit*.6,lower);
+              density*=mix(1.,smoothstep(.31,.64,flecks)*smoothstep(14.,38.,-floorIce.y),lower);
+            }
             float sweep=rough(vec2(p.x*.029,p.y*1.6));
-            vec3 c=mix(vec3(.086,.071,.059),vec3(.32,.31,.3),rim)
-              *mix(.22+flecks*flecks*2.25+.3*sweep,.88,smoothstep(2.,max(5.,altitude),y));
+            float unresolved=smoothstep(2.,max(5.,altitude),y);
+            vec3 c=mix(vec3(.024,.028,.038),vec3(.38,.32,.24),rim)
+              *mix(.12+flecks*flecks*2.6+.34*sweep,.93,unresolved);
+            density*=mix(.63+.37*smoothstep(.15,.53,flecks),1.,unresolved);
             c*=mix(vec3(.09,.16,.31),vec3(1.),sunlight);
             gl_FragColor=vec4(c,.98*density*resolved);
             #include <tonemapping_fragment>
