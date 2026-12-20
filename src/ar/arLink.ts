@@ -21,6 +21,7 @@ export function linkedStudy(path: string | null) {
   if (!path) return;
   const [route, query] = path.split('#')[0].split('?');
   const params = new URLSearchParams(query);
+  if (['/', '/ar', '/ar/'].includes(route) && params.getAll('scene').length === 1 && params.get('scene') === 'eclipse') return 'lunar';
   if (route === '/planets/saturn' && params.get('rings') === '1' && !params.has('journey')) return 'rings';
   if (route === '/planets/earth' && params.get('sky') === 'tonight') return 'earth';
   if (route === '/planets/earth' && params.get('pale') === '1') return 'pale';

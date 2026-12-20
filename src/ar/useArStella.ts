@@ -68,7 +68,7 @@ export interface ArControls {
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
   showPhoto: (id: string, fromReport?: boolean) => boolean;
-  section?:Sunsets|import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
+  section?:import('./lunarShadow').LunarShadow|Sunsets|import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
   rock?:Bennu;
   openBennu:(site?:boolean)=>boolean;
   signal?:Signal;
@@ -151,7 +151,7 @@ export interface ArControls {
   align:(request:AlignmentRequest|'pause'|'play')=>string;
   compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
-  openStudy: (body:'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
+  openStudy: (body:'lunar'|'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
   back: (toReport?:boolean) => boolean;
@@ -257,7 +257,7 @@ function describeView(id: string | null, view: ArControls | null) {
     ' Select nearby sand to mark a spot, then select the marker to step there.' +
     (view.selectable ? ' Select the parked vehicle or say “inspect Dragonfly” to step closer.' : '');
   if(view?.selectable)return scene+' Select the parked vehicle or say “inspect Dragonfly” to step closer.';
-  return [scene,id==='saturn'&&hexagonHint,id==='earth'&&'Offer “show me A Pale Blue Dot” for a trip from Voyager 1’s photograph to Earth.',id==='neptune'&&'Offer “show me Voyager 2 at Neptune” for the 1989 flyby, then “whole path” or “look at Triton”.',id==='uranus'&&'Offer “show me a year on Uranus” for seasonal light, then “compare Earth” or “compare Saturn”.',id==='earth'&&"Tap the focused Earth to mark a location, then ask for tonight’s sky. Default Greenwich. In the sky use ‘fly to Jupiter’ for a visible planet and ‘return to my sky’ to come back.",id==='venus'&&descentHint,id==='mercury'&&dawnHint,(id==="saturn" ||id==="enceladus")&&plumeHint,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “fly through Saturn’s rings” to open a window. Select Enter to start the approach. Offer “show me Pan” for an experiment with ring wakes in the room or “show me a moon breaking apart” to compare tides.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
+  return [scene,id==='saturn'&&hexagonHint,id==='earth'&&'Offer “show me a lunar eclipse” for Earth’s shadow or “show me A Pale Blue Dot” for a trip from Voyager 1’s photograph to Earth.',id==='neptune'&&'Offer “show me Voyager 2 at Neptune” for the 1989 flyby, then “whole path” or “look at Triton”.',id==='uranus'&&'Offer “show me a year on Uranus” for seasonal light, then “compare Earth” or “compare Saturn”.',id==='earth'&&"Tap the focused Earth to mark a location, then ask for tonight’s sky. Default Greenwich. In the sky use ‘fly to Jupiter’ for a visible planet and ‘return to my sky’ to come back.",id==='venus'&&descentHint,id==='mercury'&&dawnHint,(id==="saturn" ||id==="enceladus")&&plumeHint,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “fly through Saturn’s rings” to open a window. Select Enter to start the approach. Offer “show me Pan” for an experiment with ring wakes in the room or “show me a moon breaking apart” to compare tides.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
 }
 
 export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error' | 'blocked';
@@ -333,6 +333,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       const explore = (scene?: string): string => {
         if (activeCall.current !== token) return 'Session ended.';
         const view = controls.current;
+        if(scene==='eclipse')return view?.openStudy('lunar')?'Opening the lunar eclipse model. Wait for confirmation.':'Enter AR or VR first.';
         if(scene==='europa-eclipse') return view?.openEclipse()
           ? 'Opening the staged eclipse over Europa’s ice. Wait for the playback state.' : 'Enter AR or VR first.';
         if(view?.skyJourney && (scene==='pause'||scene==='play'))

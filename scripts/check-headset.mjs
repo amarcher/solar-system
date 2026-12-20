@@ -116,7 +116,7 @@ try {
     p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 45000 : 12000);
     const guideErrors = [];
     p.on('pageerror', (e) => guideErrors.push(e.message));
-    if(process.env.OUTER_LINK || process.env.OBSERVATORY || process.env.IO_SECTION || process.env.RAIN_LINK || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
+    if(process.env.XR_LUNAR || process.env.OUTER_LINK || process.env.OBSERVATORY || process.env.IO_SECTION || process.env.RAIN_LINK || process.env.XR_RAIN || process.env.XR_PAN || process.env.XR_WINDOW || process.env.XR_CLOUD || process.env.OPAL) p.on('console',m=>{
       if(/Shader Error|GL_INVALID/.test(m.text()))guideErrors.push(m.text().slice(-450));
     });
     const room=!!process.env.ROOM_GUIDE;
@@ -228,7 +228,7 @@ try {
     await p.waitForTimeout(1250);
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -498,6 +498,36 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if(process.env.XR_LUNAR){
+      await p.waitForFunction(()=>window.guide);
+      const mesh=name=>p.waitForFunction(name=>!!scene.getObjectByName(name),name);
+      const offset=()=>p.evaluate(()=>scene.getObjectByName('Shadow Moon').material.uniforms.offset.value.toArray());
+      await say('Show me a lunar eclipse');
+      await mesh('Shadow Earth');
+      await say('Show me totality');
+      await context('06:58');
+      const held=await offset();
+      await say('Show me the Moon from Earth');
+      await p.waitForFunction(()=>!scene.getObjectByName('Shadow Earth'));
+      assert.deepEqual(await offset(),held);
+      await say('Show me the eclipse from Tycho');
+      if(room){
+        await context('Choose VR');
+        assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Tycho floor')),false);
+      } else {
+        await mesh('Tycho floor');
+        await p.waitForFunction(()=>scene.getObjectByName('Tycho eclipse').material.uniforms.sunlight.value===0);
+      }
+      await say('Show me the eclipse from space');
+      await mesh('Shadow Earth');
+      assert.deepEqual(await offset(),held);
+      await say('Resume');
+      await p.waitForFunction(x=>scene.getObjectByName('Shadow Moon').material.uniforms.offset.value.x!==x,held[0]);
+      assert.deepEqual(guideErrors,[]);
+      console.log(room?'AR':'VR','lunar eclipse',held);
+      await browser.close();
+      process.exit(0);
+    }
     if(process.env.WELCOME){
       await p.waitForFunction(()=>window.guide);
       assert.match(await p.evaluate(()=>guide.overrides.agent.firstMessage),/familiar.*beautiful.*terrifying/);

@@ -1,3 +1,4 @@
+import { moonLight } from './moonLight';
 import { createPortal, useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Matrix3, OrthographicCamera, Scene, Vector2, Vector3, type ShaderMaterial } from 'three';
@@ -7,6 +8,7 @@ import { earthNightMap } from '../../data/textureManifest';
 import { shadowBasis, shadowGeometry, type ShadowView, type Geometry } from './shadowView';
 
 const fragment = `
+${moonLight}
 uniform sampler2D world, clouds, night, luna;
 uniform bool earthView;
 uniform vec2 viewport, center, planet, satellite, radii, pathAxis;
@@ -77,18 +79,7 @@ void main(){
  }
  if(r<1.+px){
    vec3 n=normalize(vec3(q,sqrt(max(0.,1.-r*r))));
-   float dist=length(offset+n-sun*dot(n,sun));
-   float direct=smoothstep(radii.x,radii.y,dist);
-   float rim=smoothstep(radii.x-1.7,radii.x+.18,dist);
-   vec3 copper=mix(vec3(.21,.027,.008),vec3(.66,.17,.035),rim*rim);
-   vec3 albedo=texture2D(luna,sphere(moonFrame*n)).rgb;
-   // Exposure follows the brightest part of the disk. Refraction is
-   // faint beside direct light, then becomes visible near totality.
-   float bright=smoothstep(radii.x,radii.y,length(offset)+1.);
-   float exposure=1./(.035+.965*bright);
-   vec3 light=exposure*(vec3(direct)+.035*copper*(1.-direct));
-   vec3 surface=albedo*(.17+1.44*pow(max(0.,dot(n,sun)),.52))*light;
-   surface/=1.+.68*surface;
+   vec3 surface=moonLight(n,sun,offset,radii,texture2D(luna,sphere(moonFrame*n)).rgb);
    color=mix(color,surface,1.-smoothstep(1.-px,1.+px,r));
  }
  gl_FragColor=vec4(color,1.);
