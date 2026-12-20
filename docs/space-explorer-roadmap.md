@@ -375,6 +375,10 @@ Check `node scripts/check-io-section.mjs` on the production preview and `IO_SECT
 
 ## Outer Worlds
 
+While the Saturn chapter is visible, the web and headset scenes prepare Jupiter, the three resonant moons, the sky and the optional Hubble cloud map. The renderer leaves three frames between uploads and yields on slow frames. Visitors can advance immediately. Leaving early can still incur first-use costs. Offline, data saver and reported 2G connections skip this preparation. The browser resolves the pilot code in advance so the regular orbit camera need not appear during the handoff.
+
+Run `node scripts/check-jupiter-arrival.mjs http://localhost:4326` on an idle production preview. It records browser frame intervals, checks spacing and reuse, then compares the uploaded Hubble texture to the original with GPU readback. Use BASELINE=1 only for comparison against a deployment predating preparation. For stereo, add JUPITER_ARRIVAL=1 to the scripted XR_JOURNEY run and repeat with ROOM_GUIDE=1 XR_SPACE=1. These checks do not measure physical headset frame timing.
+
 [Start at Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds) or open Explore scenes and select Outer Worlds. Copying the gallery link always shares the start. In the headset, choose the route icon from the room overview or in space. In the room, select the star in the Titan preview to enter. Back closes the preview. In either app say “start the Outer Worlds journey” to Stella. Each stop waits for a choice.
 
 - The five stops connect the sea, free-orbiting ice, Jupiter’s orbital rhythm, tidal heating and the ice on Europa. Sources are linked in the web notes. The banner is an in-app capture of the illustrative ring scene.

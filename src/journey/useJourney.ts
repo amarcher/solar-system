@@ -72,6 +72,15 @@ export function useJourney({
   }, [place, present, session]);
   const ready = present && paint === place && !place.paused;
   const last = index === stops.length - 1;
+  // Keep the maps leased across the handoff, until the destination has
+  // painted. A detour, paused journey or session change cancels preparation.
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  const prepareJupiter =
+    id === 'outer-worlds' && active && !place.paused &&
+    ((stop.scene === 'ice' && ready) || (stop.scene === 'resonance' && present && !ready)) &&
+    navigator.onLine && !connection?.saveData && !connection?.effectiveType?.endsWith('2g');
   const lap = useLapGuide(ready ? stop.demo : undefined, moonClock, circular);
   const wake = atPan ? wakeCue(panView.gravity,panView.plate) : undefined;
   const cue = wake ?? lap;
@@ -203,6 +212,7 @@ export function useJourney({
     command,
     needsSpace,
     available,
+    prepareJupiter,
     paused: place.paused,
   };
 }

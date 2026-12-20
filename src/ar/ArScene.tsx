@@ -143,6 +143,7 @@ import { celestialVertex } from '../components/scene/celestialShaders';
 import { Background } from '../sceneLayout/background';
 import { LaunchHorizon } from './LaunchHorizon';
 import { climb, descend, skyTravelTime, skyAscent, ascentCommand, ascentDescription, stopProgress, type SkyAscent } from './skyAscent';
+import { PrepareJupiter } from '../components/scene/PrepareJupiter';
 import { FlightSky } from '../components/scene/CelestialLayers';
 import {
   ARRIVAL_PLACEMENT, arrivalTurn, anchorInFront, arcAround, copyView, hazardsFor, type Hazard, createGrab, createView, dragView, flightView, focusScale, keepClear, measureGrab, originForView, rollAbout, roomReveal, scenePosition, sharedRoll,
@@ -4420,6 +4421,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   return (
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
+      {session && journey.prepareJupiter && <PrepareJupiter/>}
       {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
         {canMap && !hideTideMap && <TideMap

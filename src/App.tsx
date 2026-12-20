@@ -59,7 +59,7 @@ import { JournalProvider } from './features/journal/access';
 import { ScenePicker } from './features/pilot/ScenePicker';
 import type { PullPair } from './features/pilot/pullGuide';
 import { sourceRequest } from './features/pilot/tideSource';
-import {flexScenes,describeFlight,isExpedition,orbitAt,type Expedition,type FlightSettings} from './features/pilot/expedition';
+import {flexScenes,describeFlight,isExpedition,orbitAt,type Expedition,type Host,type FlightSettings} from './features/pilot/expedition';
 import { VisitControls } from './features/visit/VisitControls';
 import { planetVisit, readVisit, writeVisit, type Visit } from './features/visit/model';
 import { lazy, Suspense, useEffectEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -1799,6 +1799,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       </>}
       <WorldPeek scope={holdScope} open={inspectWorld}>
       <SolarSystemScene
+        prepareJupiter={journey.prepareJupiter}
         deferOrbitMaps={expedition === 'kraken' || expedition === 'titan' ||
           expedition === 'tide-lineup' || expedition === 'eclipse'}
         meeting={meetings.pair}
@@ -1865,6 +1866,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       />
 
       </WorldPeek>
+      {journey.prepareJupiter && !host && <Suspense fallback={null}><PilotScene host={null}/></Suspense>}
       {host?<Suspense fallback={null}><PilotScene key={host.start+journeyEntry} host={host}/></Suspense>:<>
       {quasiOpen && nav.level === 'system' && <Suspense fallback={<div className="app__scene-loading" role="status">Finding Earth’s companion…</div>}>
         <QuasiMoonPanel {...quasiPlayback} onView={setQuasiView} onClose={closeQuasi} onPlay={() => setQuasiPlaying(value => !value)} />
@@ -2227,7 +2229,15 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   );
 }
 
-const PilotScene = memo(lazy(()=>import('./features/pilot/PilotScene')));
+// Resolve the pilot bundle behind the rings without mounting a flight,
+// changing the URL, or exposing the intermediate system camera.
+const loadPilot = () => import('./features/pilot/PilotScene');
+const PilotScene = memo(lazy(async () => {
+  // If speculative loading fails, leave Saturn usable. Only try the
+  // ordinary lazy entry again once the visitor actually requests it.
+  const Flight = await loadPilot().then(module => module.default, () => lazy(loadPilot));
+  return { default: ({ host }: { host: Host | null }) => host ? <Flight host={host} /> : null };
+}));
 function readExpedition(): Expedition | 'orbit' | null {
   const scene = new URLSearchParams(location.search).get('scene');
   if(scene==='orbit' && orbitAt(location.pathname))return 'orbit';
