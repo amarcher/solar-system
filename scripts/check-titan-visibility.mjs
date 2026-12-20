@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+
+// Reconstruct the original full cell lists and compare both stereo buffers
+// on consecutive frames at a fixed pose. Nothing in the app toggles culling.
+export async function checkTitanVisibility(page, site) {
+  const result = await page.evaluate(async () => {
+    const ground = scene.getObjectByName('Titan surface');
+    const fields = [];
+    ground.traverseVisible(({ geometry: g }) => {
+      if (!g?.attributes.cell || g.attributes.cell.itemSize !== 2) return;
+      const cell = g.attributes.cell;
+      const all = [];
+      const radius = Math.max(...cell.array.map(Math.abs));
+      for (let x = -radius; x <= radius; x++)
+        for (let z = -radius; z <= radius; z++) if (Math.hypot(x, z) < radius + 1) all.push(x, z);
+      if (all.length !== cell.array.length) throw Error('Unknown stone grid');
+      fields.push({ g, cell, all, saved: cell.array.slice(), count: g.instanceCount });
+    });
+    const triangles = (all) =>
+      fields.reduce((n, f) => n + ((all ? f.all.length / 2 : f.count) * f.g.index.count) / 3, 0);
+    // Exclude the independent hover animations on the controller panels.
+    const keep = new Set();
+    ground.traverse((o) => keep.add(o));
+    const hidden = [];
+    const uniforms = ground.children[1].material.uniforms;
+    const fixed = ['seconds', 'lowMist', 'waveExposure', 'mist', 'alpha'].map((key) => [
+      uniforms[key],
+      uniforms[key].value,
+    ]);
+    const original = scene.onBeforeRender,
+      after = scene.onAfterRender;
+
+    const grab = (full) =>
+      new Promise((resolve) => {
+        scene.onBeforeRender = function (renderer, s, c, ...rest) {
+          original.call(this, renderer, s, c, ...rest);
+          if (c !== eye) return;
+          scene.traverseVisible((o) => {
+            if (!keep.has(o) && (o.isMesh || o.isLine || o.isPoints || o.isSprite)) hidden.push(o);
+          });
+          for (const o of hidden) o.visible = false;
+          for (const [uniform, value] of fixed) uniform.value = value;
+          if (full)
+            for (const f of fields) {
+              f.cell.array.set(f.all);
+              f.g.instanceCount = full === 'empty' ? 0 : f.all.length / 2;
+              f.cell.needsUpdate = true;
+            }
+        };
+        scene.onAfterRender = function (renderer, s, c, ...rest) {
+          after.call(this, renderer, s, c, ...rest);
+          if (c !== eye) return;
+          const gl = renderer.getContext();
+          const pixels = eye.cameras.map((cam) => {
+            const { x, y, z: w, w: h } = cam.viewport;
+            const out = new Uint8Array(w * h * 4);
+            gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+            return out;
+          });
+          if (full)
+            for (const f of fields) {
+              f.cell.array.set(f.saved);
+              f.g.instanceCount = f.count;
+              f.cell.needsUpdate = true;
+            }
+          for (const o of hidden) o.visible = true;
+          hidden.length = 0;
+          scene.onBeforeRender = original;
+          scene.onAfterRender = after;
+          resolve(pixels);
+        };
+      });
+    const actual = await grab(false),
+      reference = await grab(true),
+      empty = await grab('empty');
+    const eyes = actual.map((data, k) => {
+      let changes = 0,
+        lit = 0,
+        peak = 0,
+        control = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        for (let j = i; j < i + 3; j++) peak = Math.max(peak, Math.abs(data[j] - reference[k][j]));
+        if (data[i] > 24) lit++;
+        if (Math.abs(data[i] - empty[k][i]) > 2) control++;
+        if (
+          data[i] !== reference[k][i] ||
+          data[i + 1] !== reference[k][i + 1] ||
+          data[i + 2] !== reference[k][i + 2]
+        )
+          changes++;
+      }
+      return { lit, changes, peak, control };
+    });
+    return { eyes, submitted: triangles(false), full: triangles(true) };
+  });
+  console.log('Titan visibility', site, JSON.stringify(result));
+  assert.equal(result.eyes.length, 2);
+  assert.ok(result.submitted > 0 && result.submitted < 0.7 * result.full);
+  for (const { changes, lit, control } of result.eyes) {
+    assert.ok(lit > 5000);
+    assert.ok(control > 100, 'Removing all stones must visibly affect each eye');
+    assert.equal(changes, 0);
+  }
+}

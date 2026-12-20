@@ -1,3 +1,4 @@
+import { checkTitanVisibility } from './check-titan-visibility.mjs';
 import { holdCoast } from './hold-coast.mjs';
 import { checkNamedHeadlines } from './check-named-headlines.mjs';
 import { journeyVoice } from './journey-voice.mjs';
@@ -8012,12 +8013,14 @@ try {
       console.log('VR Titan',start);
       await page.waitForFunction(()=>!panels()['Back to model'] && panels().Leave);
       await shot('dunes');
+      if(process.env.STONE_VISIBILITY)await checkTitanVisibility(page,'dunes');
       assert.ok(start.ipd>.045 && start.ipd<.085 && !start.mare);
       await page.evaluate(()=>{device.position.x+=.21;device.quaternion.set(-Math.sin(.17),0,0,Math.cos(.17))});
       await panel('Kraken Mare');
       await page.waitForTimeout(650);
       const moved=await readSite();
       await shot('lean');
+      if(process.env.STONE_VISIBILITY)await checkTitanVisibility(page,'lean');
       assert.ok(Math.abs(moved.pos[0]-start.pos[0]-.21)<.005);
       assert.deepEqual(moved.grid,start.grid);
       await page.evaluate(()=>{device.position.x-=.21});
@@ -8046,6 +8049,7 @@ try {
       assert.ok(trianglesPerEye > 0 && trianglesPerEye < 240000, 'Kraken stereo terrain budget');
       await page.waitForFunction(()=>!panels()['Back to model'] && panels().Leave);
       await shot('shore');
+      if(process.env.STONE_VISIBILITY)await checkTitanVisibility(page,'shore');
       assert.ok(Math.abs(sea.pos[0]+26)<.002 && Math.abs(sea.pos[2]-246)<.002);
       await page.evaluate(()=>device.quaternion.set(-Math.sin(.17),0,0,Math.cos(.17)));
       await panel('Back to model');
