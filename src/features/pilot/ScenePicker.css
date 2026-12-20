@@ -21,7 +21,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: auto;
-  grid-auto-rows: clamp(44px, min(30vw, calc((92dvh - 180px) / 12)), 183px);
+  grid-auto-rows: clamp(44px, min(30vw, calc((92dvh - 188px) / 13)), 183px);
   gap: 9px;
   padding: 10px 14px 14px;
 }
@@ -117,7 +117,7 @@
     /* Small screens scroll when all rows cannot fit at touch size. */
     gap: 4px;
     padding: 4px 8px 6px;
-    grid-auto-rows: clamp(44px, calc((96dvh - 106px) / 12), 75px);
+    grid-auto-rows: clamp(44px, calc((96dvh - 110px) / 13), 75px);
   }
   .scene-picker__shot span {
     font-size: 12px;
@@ -137,7 +137,7 @@
 }
 /* Five scenes per row on wide screens, two in portrait. */
 @media (min-width: 760px), (max-height: 520px) and (min-width: 620px) {
-  .scene-picker__body .scene-picker__journey { grid-column:span 5; }
+  .scene-picker__body .scene-picker__journey { grid-column:span 4; }
 
   .scene-picker__body .scene-picker__shot {
     grid-column: span 4;
@@ -210,6 +210,9 @@
 .scene-picker__journey small {display:block;color:#ffcb7e;font-size:12px}
 .scene-picker__journey:hover {box-shadow:inset 0 0 0 1px #ffcb7e}
 
+.scene-picker a[data-route="standing-in-shadow"] {
+  background:linear-gradient(90deg,#060c18ee,#060c1866 60%,transparent),url('/scenes/copper-moon.webp') right 33% / 76% auto no-repeat,#060c18;
+}
 .scene-picker a[data-route="dance-of-moons"] {
   background: linear-gradient(90deg,#060c18e6, #060c1899 55%,#060c181a),url('/scenes/io-flex.webp') right 45% / 76% auto no-repeat,#060c18;
 }
@@ -225,4 +228,8 @@
 @media(max-width:759px) and (min-height:521px), (max-width:619px){
 
   .scene-picker__journey span {max-width:100%}
+  .scene-picker a[data-route="standing-in-shadow"] {
+    grid-column:1/-1;
+    background-size:100% 100%, 44% auto;
+  }
 }

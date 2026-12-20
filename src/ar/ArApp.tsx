@@ -130,7 +130,7 @@ export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
   const vrSupported = useXRSessionModeSupported('immersive-vr');
   const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
-  const [chapter] = useState(() => readChapter(linkedPath));
+  const [chapter] = useState(() => readChapter(linkedPath ?? (new URLSearchParams(location.search).get('journey')==='standing-in-shadow' ? '/'+location.search : null)));
   // Even building a default Kraken pose samples the floor. Resolve the raw
   // destination first so the XR grant and the first frame needn't wait for it.
   const [coastLink] = useState(() => !chapter &&
@@ -320,7 +320,7 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">{coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route.href}>
             {route.label}
           </a>}

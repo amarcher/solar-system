@@ -3,6 +3,7 @@ import { linkedJourney, routes, type RouteId, type Stop } from './routes';
 export type ChapterLink = { id: RouteId; index: number };
 
 function destination(id: RouteId, scene: Stop) {
+  if (id === 'standing-in-shadow') return '/?scene=eclipse&stop='+scene;
   if (id === 'life-of-rings') return '/planets/saturn?stop=' + scene;
   if (scene === 'ice') return '/planets/saturn?rings=1&stop=ice';
   if (scene === 'plumes') return '/planets/saturn/moons/enceladus?plumes=1';
@@ -32,6 +33,7 @@ export function readChapter(path: string | null): ChapterLink | undefined {
   const [body, query] = destination(link.id, scene).split('?');
   const target = new URLSearchParams(query);
   if (route !== body && !(route === '/' && target.has('scene'))) return;
+  if (link.id === 'standing-in-shadow' && !q.has('stop')) target.delete('stop');
   if (link.id === 'life-of-rings' && !q.has('stop')) target.delete('stop');
   if (scene === 'plumes' && q.has('stop')) target.set('stop', scene);
   for (const key of keys.slice(1)) {

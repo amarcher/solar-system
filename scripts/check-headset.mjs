@@ -247,7 +247,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -557,6 +557,31 @@ try {
       }
       assert.deepEqual(guideErrors,[]);
       console.log('Early Kraken',room?'room':'VR',action,'passed');
+      await browser.close();
+      process.exit(0);
+    }
+    if(process.env.SHADOW_JOURNEY){
+      await p.waitForFunction(()=>window.guide);
+      try{
+        await say('Start Standing in the Shadow');
+        await context('Standing in the Shadow 1 of 3');
+        await say('Next stop');
+        await context('Standing in the Shadow 2 of 3');
+        await say('Show me this step');
+        await context('Only then is the whole Moon');
+        await say('Next stop');
+        if(room){
+          await context('Enter Tycho');
+          assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Tycho floor')),false);
+          await select('Enter Tycho');
+        }
+        await context('Standing in the Shadow 3 of 3');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Tycho floor'));
+        await say('Show me this step');
+        await context('Two people on the Moon');
+        assert.deepEqual(guideErrors,[]);
+        console.log('Eclipse journey and visitor consent passed',room);
+      } finally {console.log(await p.evaluate(()=>messages.slice(-2).map(s=>s.slice(-300))))}
       await browser.close();
       process.exit(0);
     }

@@ -80,6 +80,8 @@ export type Pilot = {
   markDune?: (site: import('./dragonflyReturn').DuneSite, x: number, y: number) => void;
   skyFrame?: import('./skyFrame').SkyFrame;
   resumeSky?: boolean;
+  showEclipse?: (side:'earth'|'space'|'tycho', restart?:boolean) => void;
+  runEclipse?: (demo:string) => string | undefined;
   shadowView?: import('./shadowView').ShadowView;
   preparingCoast?: boolean;
   activeScene?: import('./expedition').Expedition;

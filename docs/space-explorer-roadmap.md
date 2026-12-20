@@ -2,13 +2,21 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
-### Standing in the Shadow · three perspectives on the web
+### Standing in the Shadow · guided journey
+
+Choose the copper Moon in Explore scenes or say “Start Standing in the Shadow”. [Earth](https://spaceexplorer.tech/?scene=eclipse&journey=standing-in-shadow), [space](https://spaceexplorer.tech/?scene=eclipse&journey=standing-in-shadow&stop=shadow-space) and [Tycho](https://spaceexplorer.tech/?scene=eclipse&journey=standing-in-shadow&stop=shadow-tycho) open paused at 06:58 UTC. Choose Next or Previous to compare perspectives at the current time. Resume journey returns from a detour. Use the chapter dots for notes, a clean chapter link, and optional narration when a local English voice is available. Stella takes over when a live conversation begins.
+
+Select the experiment or say “Show me this step”. Each demonstration starts on request, advances one simulated minute per second, then stops. Earth shows 05:08–06:58, space shows 05:38–06:58, and Tycho shows 07:29–09:25. The three playbacks take 5 minutes 6 seconds in total at normal rendering speed. Compare the end of totality across the Moon with the later return of direct sunlight to the crater. Pausing the guide leaves the clock alone. Use the playback controls to pause time. In a room, choose Enter Tycho to visit the crater. Receiving a chapter link or asking Stella to advance leaves the room visible until the visitor takes that step.
+
+Verify with scripts/check-shadow-journey.mjs on a production preview. FULL=1 runs the timed sequence. SHADOW_JOURNEY=1 exercises scripted Stella in check-guide.mjs and check-headset.mjs, using XR_GUIDE=http://localhost:4324 for the latter and ROOM_GUIDE=1 XR_SPACE=1 for room entry. Headset checks use emulated tracking. Verify real headset comfort and voice with a wearer.
+
+### Three perspectives on the web
 
 Start [in space](https://spaceexplorer.tech/?scene=eclipse&shadow=space), [looking at the Moon from Earth](https://spaceexplorer.tech/?scene=eclipse&shadow=earth) or [at Tycho](https://spaceexplorer.tech/?scene=eclipse). On the lunar replay controls the cone icon opens the side view. Drag across the axis to rotate. Select Earth for a north-up geocentric view. Select the Moon to return to your Tycho lens. Pause or drag the time slider to compare one instant. Copy a paused view with the link icon. Try “Show me this eclipse from space”, “Show me the Moon from Earth” and “Back to Tycho”.
 
 The same views work for a locally visible total eclipse found in Sky via Watch from Tycho. “Back to Earth” returns to the original site there. Those personal replays have no sharing control. A site on the Moon can see the Sun covered before the whole Moon enters totality. The clock uses simultaneous geometric positions, without light-time correction. The diagram shortens the distance along the shadow axis. Earth, Moon and the umbral and penumbral cross sections at the Moon retain relative sizes. The white line indicates the local direction of travel. Colors, stars and shadow guides are illustrative. Earth lights use NASA Black Marble and the lunar map uses LRO imagery.
 
-The March 14, 2025 replay spans 03:50–10:10 UTC. The contact test compares the same Earth shadow as Sky to [NASA’s published times](https://science.nasa.gov/solar-system/moon/what-you-need-to-know-about-the-march-2025-total-lunar-eclipse/). Run check-shadow-view.mjs, check-eclipse.mjs, TYCHO=1 check-sky-eclipse.mjs and SKY_ECLIPSE=1 check-guide.mjs. The dedicated guided route is pending.
+The March 14, 2025 replay spans 03:50–10:10 UTC. The contact test compares the same Earth shadow as Sky to [NASA’s published times](https://science.nasa.gov/solar-system/moon/what-you-need-to-know-about-the-march-2025-total-lunar-eclipse/). Run check-shadow-view.mjs, check-eclipse.mjs, TYCHO=1 check-sky-eclipse.mjs and SKY_ECLIPSE=1 check-guide.mjs. The copper Moon in the gallery is a capture of this simulation.
 
 ### Standing in the Shadow · Quest
 

@@ -7,12 +7,14 @@ import { CopyView } from './CopyView';
 import { LensPicker } from './LensPicker';
 import { useEffect, useState } from 'react';
 import { useAstronomy } from '../../astronomy/useAstronomy';
-import { eclipsePhase, type EclipseLens, eclipseStart, eclipseEnd, eclipseRate } from './eclipse';
+import { eclipsePhase, type EclipseLens, eclipseStart, eclipseEnd } from './eclipse';
 
 export function EclipseControls({
   side,
   perspective,
   window: bounds,
+  resume,
+  scrub,
   link,
   back,
   hangUp,
@@ -24,6 +26,8 @@ export function EclipseControls({
 }: {
   side?: ShadowPerspective;
   perspective: (side: ShadowPerspective | 'tycho') => void;
+  resume: () => void;
+  scrub: () => void;
   window?: import('./expedition').EclipseWindow;
   link: () => string | undefined;
   back?: () => void;
@@ -146,6 +150,7 @@ export function EclipseControls({
         aria-label="Eclipse time"
         aria-valuetext={phase + ', ' + day + ', ' + utc}
         onChange={(e) => {
+          scrub();
           setRate(0);
           setDate(new Date(Math.min(end, start + Number(e.target.value) * 60000)));
         }}
@@ -157,7 +162,7 @@ export function EclipseControls({
           rate ? 'M8 5v14M16 5v14' : time >= end ? 'M4 10a8 8 0 1 1 2 8M4 4v6h6' : 'M6 4l13 8-13 8Z',
           () => {
             if (time >= end) setDate(new Date(start));
-            setRate(rate ? 0 : eclipseRate);
+            if(rate)setRate(0);else resume();
           },
         )}
         <button

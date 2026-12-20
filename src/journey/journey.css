@@ -112,3 +112,18 @@
     max-height: calc(100dvh - 222px - env(safe-area-inset-top));
   }
 }
+
+/* The eclipse has its own clock at the bottom. Keep the full lunar disk clear. */
+.journey[data-route="standing-in-shadow"] {
+  top: max(12px, env(safe-area-inset-top));
+}
+@media (min-width: 760px) {
+  .journey[data-route="standing-in-shadow"] {
+    left: max(16px, env(safe-area-inset-left));
+    transform: none;
+  }
+  .journey[data-route="standing-in-shadow"] .journey__caption {
+    left: 0;
+    transform: none;
+  }
+}

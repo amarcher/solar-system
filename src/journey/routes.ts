@@ -1,8 +1,12 @@
 import { sources } from '../features/ocean/dive';
 import { ringChapters, type RingStop } from './rings';
+import { shadowChapters, shadowChapter } from './shadow';
 import { stops } from './outerWorlds';
 
 export const demonstrations = {
+  darken: {icon:'occultation',label:'Watch the Moon turn copper',prompt:'Watch the Moon turn copper'},
+  crossing: {icon:'circleOrbit',label:'Trace the Moon into shadow',prompt:'Trace the Moon into shadow'},
+  daylight: {icon:'sunrise',label:'Watch sunlight return',prompt:'Watch sunlight return'},
   stripes: { icon: 'lens', label: 'Find the fractures', prompt: 'Show the tiger stripes' },
   vents: { icon: 'land', label: 'Visit the possible vents', prompt: 'Descend to the seafloor' },
   dark: { icon: 'light', label: 'See without the probe lamp', prompt: 'Turn off the lamp' },
@@ -116,6 +120,7 @@ const oceans = [
 ] as const;
 export type Stop =
   | (typeof oceans)[number]['scene']
+  | (typeof shadowChapters)[number]['scene']
   | RingStop
   | (typeof stops)[number]['scene']
   | (typeof dance)[number]['scene'];
@@ -128,6 +133,7 @@ export type Chapter = {
   discovery?: string;
 };
 export const routes = {
+  'standing-in-shadow': {title:'Standing in the Shadow',chapters:shadowChapters},
   'ocean-worlds': { title: 'The Ocean Worlds', chapters: oceans },
   'life-of-rings': { title: 'The Life and Death of Rings', chapters: ringChapters },
   'outer-worlds': { title: 'Outer Worlds', chapters: stops },
@@ -136,6 +142,12 @@ export const routes = {
 export type RouteId = keyof typeof routes;
 export function linkedJourney(query: URLSearchParams, scene?: string | null) {
   const id = query.get('journey');
+  if (id === 'standing-in-shadow') {
+    const target = scene === 'eclipse' ? shadowChapter(query) : !query.has('scene') ? scene : undefined;
+    const index = shadowChapters.findIndex(chapter=>chapter.scene===target);
+    if(index>=0)return {id,index} as const;
+    return;
+  }
   if (id === 'outer-worlds' && query.get('rings') === '1' && query.get('stop') === 'ice' && !scene) scene = 'ice';
   if (id === 'life-of-rings') scene = query.get('stop') ?? scene ?? ringChapters[0].scene;
   if (id === 'ocean-worlds' && !scene)

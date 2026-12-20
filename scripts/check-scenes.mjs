@@ -53,7 +53,7 @@ try {
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/scenes-' + touch + '.jpg' });
     const gallery = page.locator('.scene-picker');
     assert.equal(await gallery.locator('.scene-picker__shot').count(), 20);
-    assert.equal(await gallery.locator('.scene-picker__journey').count(), 4);
+    assert.equal(await gallery.locator('.scene-picker__journey').count(), 5);
     assert.ok(
       !requests.some((path) => path.endsWith('galactic_center_2k.jpg') || path.endsWith('heic0601a.jpg')),
     );
@@ -62,7 +62,8 @@ try {
     const hrefs = await gallery
       .getByRole('link')
       .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href')));
-    assert.equal(new Set(hrefs).size, 24);
+    assert.equal(new Set(hrefs).size, 25);
+    assert.ok(hrefs.includes('/?scene=eclipse&journey=standing-in-shadow'));
     assert.ok(hrefs.includes('/planets/earth?shot=night'));
     assert.deepEqual(await gallery.locator('.scene-picker__shot').evaluateAll(nodes=>nodes.slice(0,3).map(n=>n.dataset.sceneId)),['earth-night','kraken','io-plains']);
     assert.ok(hrefs.includes('/planets/saturn?rings=1'));

@@ -163,6 +163,32 @@ try {
     } finally {console.log(await p.evaluate(()=>updates.slice(-3).map(u=>u.slice(0,150))))}
     await browser.close();process.exit(0);
   }
+  if (process.env.SHADOW_JOURNEY) {
+    await p.goto('/',{waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Start Standing in the Shadow');
+      await wait('Standing in the Shadow 1 of 3');
+      await say('Next stop');
+      await wait('Standing in the Shadow 2 of 3');
+      await say('Show me this step');
+      await wait('Only then is the whole Moon');
+      await say('Pause journey');
+      await wait('Journey paused');
+      await say('Resume journey');
+      await wait('Standing in the Shadow 2 of 3');
+      await say('Next stop');
+      await wait('Standing in the Shadow 3 of 3');
+      await say('End journey');
+      await p.locator('.journey').waitFor({state:'detached'});
+      console.log('Stella guided all three eclipse perspectives');
+    } finally {console.log(await p.evaluate(()=>updates.slice(-2).map(s=>s.slice(-310))))}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.RING_SHADOW) {
     await p.goto('/planets/saturn?rings=1', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Skip approach'}).click();
