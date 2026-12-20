@@ -13,7 +13,7 @@ const invitations = {
   'europa-flex': 'Want to watch Europa stretch twice during one orbit of Ganymede?',
   'ganymede-flex': 'Want to see how slowly Ganymede flexes compared with Io?',
   'io-heat': 'Want to see the volcanic hot spots Juno measured on Io?',
-  'io-plains': 'Want to fly over an imagined volcanic landscape on Io?',
+  'io-plains': 'Want to see a volcanic plume rise over Io’s lava fields?',
   'ganymede-grooves': 'Want to fly over the illustrated grooves in Ganymede’s ice?',
   'callisto-basin': 'Want to skim the rim of an imagined impact basin on Callisto?',
   eclipse: 'Want to watch Earth cover the Sun from inside Tycho crater on the Moon?',

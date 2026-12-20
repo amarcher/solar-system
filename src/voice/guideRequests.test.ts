@@ -6,6 +6,8 @@ it.each([
   ['Show me Jupiter from Europa', 'europa'],
   ['Can we land on Europa?', 'europa'],
   ['Take us to Europa’s ice', 'europa'],
+  ['Show me Io’s volcanic plume', 'io-plains'],
+  ['Show me the plume on Io', 'io-plains'],
   ['Fly over Io', 'io-plains'],
   ['Show me Io’s lava flows', 'io-plains'],
   ['Stella, can we fly across Ganymede?', 'ganymede-grooves'],

@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Io from the volcanic plains
+
+Open `/?scene=io-plains` or ask “Show me the plume on Io” on the web or in full VR. Look left of Jupiter at launch. Hover, ask “How high is that plume?” or “What powers that eruption?”, then “Show me Io flex”. Return to your spot or ask for Io’s measured hot spots.
+
+The vent is fixed to the illustrated terrain and unrelated to the historical Juno markers. [Galileo at Prometheus](https://science.nasa.gov/image-article/apod-2002-june-22-io-the-prometheus-plume/) inspired the roughly 72 km height. The grains follow simple parabolas under constant local gravity at 60× speed. Color, density and the vent itself are imagined. Gas dynamics and the fallout deposit are omitted.
+
+`scripts/check-io-plains.mjs` samples the rendered canopy in hover and on pause alongside the moving terrain checks. Run the scripted guide with `IO_CAUSE=1` and the headset harness with `CYCLE_SITE=europa MOON_LIFT=direct LIFT_WORLD=Io` for the question, ascent and return.
+
 ### Lunar globe detail
 
 Compare the Moon with Io, rotate the pair and focus on the Moon. Craters should catch the light across the terminator in the comparison and close globe views. [LRO imagery and derived slopes](assets/public-domain-maps.md#lunar-globe) replace the streaked polar texture. The poles remain softer than the equator. Blocking the optional slopes request should leave an intact color globe. The separate Tycho landing retains its own terrain.

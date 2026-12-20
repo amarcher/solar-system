@@ -1,5 +1,6 @@
 export function credit(path: string) {
-  const scene = new URL(path, 'https://spaceexplorer.tech').searchParams.get('scene');
+  const url = new URL(path, 'https://spaceexplorer.tech');
+  const scene = url.searchParams.get('scene');
   const jpl = 'JPL satellite elements https://ssd.jpl.nasa.gov/sats/elem/';
   const source =
     scene === 'kraken'
@@ -12,7 +13,10 @@ export function credit(path: string) {
             ? jpl +
               ' · Heat markers where shown adapted from Davies et al., Table S1 https://doi.org/10.1038/s41550-023-02123-5 (enhanced size and color, https://creativecommons.org/licenses/by/4.0/).'
             : jpl;
-  return 'Space Explorer · Artist’s representation. Scale and lighting may be enhanced. ' + source;
+  const plume = scene === 'io-plains' || (scene === 'orbit' && url.pathname.endsWith('/moons/io'))
+    ? ' · Imagined Io plume where shown, 60× speed. Height inspired by Galileo https://science.nasa.gov/image-article/apod-2002-june-22-io-the-prometheus-plume/'
+    : '';
+  return 'Space Explorer · Artist’s representation. Scale and lighting may be enhanced. ' + source + plume;
 }
 
 // Uncompressed PNG iTXt. The CRC covers the chunk type and payload only.
