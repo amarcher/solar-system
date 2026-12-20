@@ -27,6 +27,7 @@ import {
   Atlas,
   fields,
 } from '../features/atlas/targets';
+import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from './junoStory';
 import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from './storyArchive';
 import { headlineBrief, headlinePage, headlineTurn } from './headlines';
 import { recentNews, newsBrief, type NewsItem } from './news';
@@ -98,7 +99,7 @@ function atlasFromUrl() {
   return view;
 }
 
-export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showLanding?: () => void) {
+export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showLanding?: () => void, showIo?: () => void) {
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
     if (reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
@@ -208,9 +209,10 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     pending.current = request;
     return request;
   }, []);
-  function browseStories(dragonfly = false) {
-    const items = storyArchive(dragonfly ? 'Dragonfly' : reader?.topic);
-    if (dragonfly && items[0]?.archived !== 'dragonfly') return 'No archived Dragonfly report available for this date.';
+  function browseStories(request?: 'Dragonfly' | 'Juno') {
+    const items = storyArchive(request ?? reader?.topic);
+    if (request === 'Juno' && items[0]?.archived !== 'juno-io') return 'No archived Juno report available for this date.';
+    if (request === 'Dragonfly' && items[0]?.archived !== 'dragonfly') return 'No archived Dragonfly report available for this date.';
     if (!items.length) return 'No archived stories available for this date.';
     pending.current = null;
     bookmark.current = null;
@@ -262,6 +264,16 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     } else return;
     history.replaceState(history.state, '', url);
   }, [story]);
+  const isJuno = story === 'juno-io' && !!showIo;
+  function openIo() {
+    if (!isJuno || !showIo) return;
+    const url = new URL(location.href);
+    url.searchParams.set('story','juno-io');
+    history.replaceState(history.state,'',url);
+    close();
+    showIo();
+    return junoOpening;
+  }
   const isDragonfly = visible?.archived === 'dragonfly' && !!showLanding;
   function openLandingMap() {
     if (!showLanding || !isDragonfly) return;
@@ -409,6 +421,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (visible ? '' : archiveHint(reader.topic)) +
                       (worlds.length ? ' Related models available on request: ' + worlds.map(w=>w.name).join(', ') + '. Wait for a choice.' : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
+                      (isJuno ? ' ' + junoOffer : '') +
                       (debut ? ' '+romanChoices : '') +
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
                       (isTerra ? ' ' + terraDates + ' Offer “compare the images” to explore the Gulf Coast with Terra.' : '') +
@@ -494,7 +507,13 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     if (!atlas && visible && reader?.feed && /^(?:back to|list) (?:the )?headlines[.!?]?$/i.test(message.trim()))
       return showHeadlines(headlinePage(reader.index,reader.items!.length));
     if (isTerra && !atlas && terraDateQuestion(message)) return 'Answer in place. ' + terraDates;
-    if (dragonflyStoryRequest(message)) return browseStories(true);
+    if (dragonflyStoryRequest(message)) return browseStories('Dragonfly');
+    if (junoStoryRequest(message)) return browseStories('Juno');
+    if (!atlas && story==='juno-io') {
+      const evidence = junoEvidence(message);
+      if (evidence) return evidence;
+      if (junoCutaway(message)) return openIo() ?? 'The cutaway is unavailable in this view. Stay with the story.';
+    }
     if (wantsStoryArchive(message)) return browseStories();
     if (!atlas && isDragonfly && landingMapRequest(message)) return openLandingMap();
     const clip = !atlas && coronagraphRequest(message,beta || debut,!!reader?.clip);
@@ -736,7 +755,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     reader,
     allStories,
     showHeadlines, chooseHeadline,
-    browseStories, isDragonfly, openLandingMap,
+    browseStories, isDragonfly, openLandingMap, isJuno, openIo,
     debut, selectRoman, beta, openClip, clipControl, clipStatus,
     terraUnavailable,
     comparisonUnavailable,

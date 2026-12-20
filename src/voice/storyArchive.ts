@@ -1,4 +1,5 @@
 import { source as landingSource, mapCommand } from '../features/dragonfly/mission';
+import { junoReport } from './junoStory';
 import { romanFirst } from './romanViews';
 import { fornaxReport } from '../data/fornax';
 import { betaReport } from './coronagraph';
@@ -45,6 +46,7 @@ const stories: Record<string, NewsItem> = {
     link: landingSource,
     excerpt: 'Ahmakiq Undae spans about 810 km south of Selk Crater. Dragonfly will investigate material left by the impact. NASA’s map shows the region in purple. The dunes you can explore here are an artist’s impression.',
   },
+  'juno-io': junoReport,
 };
 
 // Start with a relevant story if the failed search had a subject. Never
@@ -62,6 +64,8 @@ export function storyArchive(topic?: string, now = Date.now()) {
 }
 
 export function archiveHint(topic?: string, now = Date.now()) {
+  if (/^(Io|Juno)$/i.test(topic ?? '') && now >= Date.parse(junoReport.published))
+    return ' A separate NASA archive report from December 12, 2024 explains how Juno probed Io’s interior. Offer “open the Juno story”. Wait for the visitor to ask.';
   if (!/^(Titan|Dragonfly)$/i.test(topic ?? '') || now < Date.parse(stories.dragonfly.published)) return '';
   return ' A separate NASA archive story from September 2, 2026 covers Dragonfly’s planned Titan landing region. Offer “open the Dragonfly story”. Wait for the visitor to ask.';
 }

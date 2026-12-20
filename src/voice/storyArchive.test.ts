@@ -7,12 +7,13 @@ const now = Date.parse('2026-12-17T18:00Z');
 
 it('keeps the release date separate from observation time and the fresh feed', () => {
   const stories = storyArchive('Mars', now);
-  expect(new Set(stories.map(item => item.link)).size).toBe(12);
+  expect(new Set(stories.map(item => item.link)).size).toBe(13);
   expect(stories[0].published).toBe('2026-12-08');
   expect(stories[0].excerpt).toContain('2025');
   expect(newsBrief(stories)).toContain('Never present it as current news');
-  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name']);
-  expect(storyArchive(undefined, Date.parse('2025-01-01'))).toEqual([]);
+  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name', 'How Juno looked inside Io without landing']);
+  expect(storyArchive(undefined, Date.parse('2025-01-01')).map(s=>s.archived)).toEqual(['juno-io']);
+  expect(storyArchive(undefined, Date.parse('2024-12-11'))).toEqual([]);
 });
 
 it('only opens the archive on explicit requests', () => {
@@ -75,4 +76,24 @@ it('offers the dated Dragonfly report separately and returns from its map', asyn
   } finally {
     vi.restoreAllMocks();
   }
+});
+
+it('keeps Juno evidence, an unavailable cutaway and a return separate from live news', async () => {
+  const visit=vi.fn(()=>false);
+  const load=vi.fn(async()=>[storyArchive('Mars',now)[0]]);
+  const guide=headsetNews(visit,load);
+  expect(await guide.open('Io')).toContain('December 12, 2024');
+  expect(guide.begin('Do not open the Juno story',false)).toBeUndefined();
+  const story=await guide.begin('Open the Juno story',false);
+  expect(story).toContain('NASA archive');
+  expect(story).toContain('2024-12-12');
+  expect(await guide.begin('How did Juno measure that?',false)).toContain('Juno and Galileo');
+  expect(await guide.begin('Could there still be a deeper ocean?',false)).toContain('uncertain');
+  expect(visit).not.toHaveBeenCalled();
+  expect(await guide.begin('Show me inside Io',false)).toContain('unavailable');
+  visit.mockReturnValue(true);
+  expect(await guide.begin('Show me the cutaway',false)).toContain('illustrated Io cutaway');
+  expect(visit).toHaveBeenCalledWith('inside-io');
+  expect(await guide.begin('Back to the story',false)).toBe(story);
+  expect(load).toHaveBeenCalledTimes(1);
 });

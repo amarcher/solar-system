@@ -130,6 +130,7 @@ export interface ArControls {
   gravity?:string;
   compareTides:()=>boolean;
   insideIo?:boolean;
+  openIoCutaway?:()=>boolean;
   forcing?:string;
   ioFlex?:boolean;
   resonance:(target?:'io-flex'|'io'|'europa'|'ganymede'|'jupiter', pair?: PullPair)=>boolean;
@@ -297,7 +298,9 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       if (activeCall.current !== token) return;
       const turn = createTurnGuard();
       const suggestions = sceneSuggestions();
-      const news = headsetNews(id => id === 'bennu' || id === 'nightingale'
+      const news = headsetNews(id => id === 'inside-io'
+        ? controls.current?.openIoCutaway?.() ?? false
+        : id === 'bennu' || id === 'nightingale'
         ? controls.current?.openBennu(id === 'nightingale') ?? false
         : id === 'voyager'
         ? controls.current?.openSignal() ?? false

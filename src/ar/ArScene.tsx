@@ -2709,6 +2709,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!rhythm) setOrbits('eccentric');
     return true;
   };
+  function openIoCutaway() {
+    if (active || visiting || surface || !resonance('io-flex')) return false;
+    setCutIo(true);
+    return true;
+  }
   const sea = surface?.anchor.mare && photographic;
   // Describe the same actions that will appear after focus changes. Only
   // the rendered row invokes them, with the new tracked pose and focus.
@@ -3507,7 +3512,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (action === 'show') controls.expand();
         else controls.hide();
       },
-      observation, ioFlex,insideIo, forcing: insideIo && visibleOrbits==='eccentric' ? forcingBrief(tugsOff) : undefined,
+      observation, ioFlex,insideIo, openIoCutaway, forcing: insideIo && visibleOrbits==='eccentric' ? forcingBrief(tugsOff) : undefined,
       markSite: site => {
         setIoFlex(false);
         setCutIo(false);
@@ -3567,10 +3572,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           return forcingBrief(forcing === 'off') + (clock.held ? ' Resume to see the change.' : '');
         }
         const slice=ioInteriorRequest(question);
-        if(slice==='open' && !active && !visiting && !surface && resonance('io-flex')){
-          setCutIo(true);
-          return ioInteriorBrief;
-        }
+        if(slice==='open' && openIoCutaway()) return ioInteriorBrief;
         if(slice==='close' && insideIo){setCutIo(false);return 'Io’s cutaway is closed.';}
         if(slice==='explain' && insideIo)return ioInteriorBrief + (visibleOrbits==='circular' ? '' : ' ' + forcingBrief(tugsOff));
         if(!active&&!browsing&&observed&&skyReturn(question))return openSky(observed,false,false,/launch moment/i.test(question));

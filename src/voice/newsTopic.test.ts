@@ -8,6 +8,7 @@ it.each([
   ['Show me any news about the Moon please.', 'Moon'],
   ['Is there any news about black holes?', 'black holes'],
   ['Any Io news?', 'Io'],
+  ['Any news about Juno?', 'Juno'],
   ['The latest Webb headlines', 'Webb'],
   ['What is the latest on the Milky Way?', 'Milky Way'],
 ])('recognizes a request for dated reports in %s', (message, topic) => {
