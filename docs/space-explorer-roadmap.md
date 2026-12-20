@@ -4,6 +4,12 @@
 
 The first showcase should let someone stand beside Dragonfly, skim Kraken Mare, travel among Saturn’s ice particles and discover why Jupiter’s moons flex, all in one visit. Begin with an invitation. Wait for a deliberate action before hiding the room or starting motion. Every stop needs a way back.
 
+## Point and ask
+
+With Stella connected, hover over a planet or its label in the overview, or point a hand or controller at one world. Ask “What’s that?” Keep pointing until Stella receives the question. The gold orbit stays briefly after the pointer moves away. Try “How long is its year?” and “Take me there.” In a planet’s moon chart, repeat with a moon. In Jupiter’s chart, identify Ganymede, ask “Tell me about it” and then “Show me that rhythm.” The question alone never changes the camera.
+
+Run `ORBIT_GUIDE=1 node scripts/check-guide.mjs http://localhost:4324` and `XR_GUIDE=http://localhost:4324 ORBIT_GUIDE=1 node scripts/check-headset.mjs http://localhost:4324` against the scripted guide. Repeat XR with `ROOM_GUIDE=1`. These use rendered targets and a scripted transcript. Test real speech latency and two-handed aiming while wearing the Quest. Touch taps still focus directly.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.

@@ -3066,6 +3066,15 @@ try {
       process.exit(0);
     }
     if (process.env.ORBIT_GUIDE) {
+      // Keep the spare controller away from the scene. It otherwise rests
+      // on Jupiter while the right ray is aimed at a different moon.
+      await p.evaluate(()=>{
+        device.controllers.left.quaternion.set(0,1,0,0);
+        aimAt('jupiter');
+      });
+      await p.waitForTimeout(350);
+      await say('What am I pointing at?');
+      await context('They pointed to Jupiter.');
       await say('Highlight Jupiter’s orbit');
       await context('Tracing its orbit in gold');
       await p.waitForFunction(()=>scene.getObjectByName('pointed-orbit-jupiter'));
@@ -3075,7 +3084,13 @@ try {
       await say('Take me there');
       await p.waitForFunction(()=>scene.getObjectByName('target-ganymede'));
       await p.waitForTimeout(3000);
-      await say('Which one is Ganymede?');
+      await p.waitForFunction(()=>{
+        aimAt('ganymede');
+        return !!scene.getObjectByName('pointed-orbit-ganymede');
+      });
+      await say('What’s that?');
+      await p.evaluate(()=>device.controllers.right.quaternion.set(0,1,0,0));
+      await context('They pointed to Ganymede.');
       await context('Ganymede orbits Jupiter');
       await p.waitForFunction(()=>scene.getObjectByName('pointed-orbit-ganymede'));
       assert.match(await p.evaluate(()=>guide.clientTools.navigate_to_moon({name:'Ganymede'})), /Answer in place/);

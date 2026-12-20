@@ -69,7 +69,7 @@ import { coastView } from './cassini';
 import { earthSlide, stormScale } from '../features/pilot/stormScale';
 import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
 import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
-import { orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
+import { OrbitPointers, orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
 import { terrainMark, stepOnMoon, markedView, moonSite, moonSpot, saveMoonView, type MoonSpot } from './moonSite';
 import { diskLabel, useJupiterDisk } from '../features/pilot/jupiterDisk';
 import { GalileanSky, markedSkyQuestion, galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
@@ -515,7 +515,7 @@ function AimDot() {
  * An invisible ball around a body that takes the taps for it. The planets are
  * a centimetre or two across in the room view, far too small to point at.
  */
-function TapTarget({ body, precise, ioMap, onTap, onHover }: { body: Body; precise: boolean; ioMap?: RefObject<Points | null>; onTap: (point:Vector3,normal?:Vector3) => void; onHover: (over: boolean) => void }) {
+function TapTarget({ body, precise, ioMap, onTap, onHover, pointers }: { pointers: OrbitPointers; body: Body; precise: boolean; ioMap?: RefObject<Points | null>; onTap: (point:Vector3,normal?:Vector3) => void; onHover: (over: boolean) => void }) {
   const ref = useRef<Mesh>(null);
   const aiming = useMemo(() => pointAt({}), []);
   useFrame(() => {
@@ -558,8 +558,8 @@ function TapTarget({ body, precise, ioMap, onTap, onHover }: { body: Body; preci
       // A moon can pass behind its parent. Match the press handler's
       // first hit so neither the label nor the aiming dot leaks through.
       onPointerOver={(e) => { e.stopPropagation(); onHover(true); }}
-      onPointerMove={(e) => { e.stopPropagation(); aiming.onPointerMove(e); }}
-      onPointerOut={() => { aiming.onPointerOut(); onHover(false); }}
+      onPointerMove={(e) => { e.stopPropagation(); pointers.aim(e.pointerId, body.id); aiming.onPointerMove(e); }}
+      onPointerOut={e => { pointers.leave(e.pointerId, body.id); aiming.onPointerOut(); onHover(false); }}
     >
       <sphereGeometry args={ioMap || precise ? [1,64,48] : [1,16,12]} />
       <meshBasicMaterial colorWrite={false} depthWrite={false} />
@@ -3310,11 +3310,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       press: () => controls.expanded ? controls.collapse() : controls.expand(),
     });
   }
-  const pointOrbit = useMemo(() => chartOpen && !browsing
+  const {pointers, pointOrbit} = useMemo(() => {
+    const pointers = new OrbitPointers();
+    const pointOrbit = chartOpen && !browsing
     ? createOrbitGuide(focusId ?? undefined, id => {
         setCue({id});
         return 'Tracing its orbit in gold for a few seconds. The viewer may need to look around. Do not assume the body is visible.';
-      }) : undefined, [chartOpen, browsing, focusId]);
+      }, () => aimedControl ? undefined : pointers.read()) : undefined;
+    return {pointers, pointOrbit};
+  }, [chartOpen, browsing, focusId]);
   // The voice guide flies the viewer with the same moves as a tap.
   useEffect(() => {
     tapRef.current = tap;
@@ -4018,7 +4022,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <RecordTarget inner="europa" />
         </>}
         {tappable.map((body) => (
-          <TapTarget key={body.id} body={body} precise={pickMoon===body.id||(body.id==='earth'&&!!chartOpen&&focusId==='earth')} ioMap={inspecting && body.id==='io' ? ioMap : undefined}
+          <TapTarget pointers={pointers} key={body.id} body={body} precise={pickMoon===body.id||(body.id==='earth'&&!!chartOpen&&focusId==='earth')} ioMap={inspecting && body.id==='io' ? ioMap : undefined}
             onTap={(point,normal)=>{
               const target=targetAt(body.id,point,normal);
               if (flightRef.current.grips.size > 0) holdTap(target);

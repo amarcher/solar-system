@@ -1,3 +1,4 @@
+import { OrbitPointers } from '../../voice/orbitGuide';
 import { createContext, type CSSProperties } from 'react';
 
 export type Side = Exclude<keyof typeof directions, 'below'> | 'hidden';
@@ -22,12 +23,22 @@ export const LabelLayout = createContext(defaults);
 
 // Mutable frame data, independent of label visibility and React updates.
 export class GlobeChart extends Map<string, ChartDisc> {
-  aim?: { id: string; until: number };
+  readonly pointer = new OrbitPointers();
+  private hover?: { id: string; until: number };
+  private cue?: { id: string; until: number };
+  get aim() {
+    return this.cue && performance.now() < this.cue.until ? this.cue : this.hover;
+  }
   indicate(id: string, ms: number) {
-    this.aim = { id, until: performance.now() + ms };
+    this.pointer.aim(0, id, 5000);
+    this.hover = { id, until: performance.now() + ms };
+  }
+  highlight(id: string, ms: number) {
+    this.cue = { id, until: performance.now() + ms };
   }
   leave(id: string) {
-    if (this.aim?.id === id) this.aim = undefined;
+    this.pointer.leave(0, id);
+    if (this.hover?.id === id) this.hover = undefined;
   }
 }
 export const GlobeSizing = createContext<GlobeChart | null>(null);
