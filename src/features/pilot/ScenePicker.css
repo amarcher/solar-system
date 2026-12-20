@@ -21,7 +21,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: auto;
-  grid-auto-rows: clamp(56px, min(30vw, calc((92dvh - 154px) / 9)), 183px);
+  grid-auto-rows: clamp(44px, min(30vw, calc((92dvh - 180px) / 12)), 183px);
   gap: 9px;
   padding: 10px 14px 14px;
 }
@@ -92,12 +92,13 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-@media (max-width: 350px), (max-height: 600px) {
+@media (max-width: 759px), (max-height: 600px) {
   .scene-picker__shot span {
     font-size: 12px;
-    padding: 6px;
+    padding: 4px 6px;
   }
   .scene-picker__shot small {
+    margin-bottom: 1px;
     letter-spacing: 0.07em;
     font-size: 9px;
   }
@@ -107,10 +108,10 @@
     max-height: 96dvh;
   }
   .scene-picker__body {
-    /* Leave 44px for the header and fit all nine rows on a 568px phone. */
+    /* Small screens scroll when all rows cannot fit at touch size. */
     gap: 4px;
     padding: 4px 8px 6px;
-    grid-auto-rows: clamp(50px, calc((96dvh - 92px) / 9), 75px);
+    grid-auto-rows: clamp(44px, calc((96dvh - 106px) / 12), 75px);
   }
   .scene-picker__shot span {
     font-size: 12px;
@@ -128,17 +129,17 @@
     outline: 1px solid #ffe4bfaa;
   }
 }
-.scene-picker__shot:first-of-type {
+.scene-picker__shot[data-scene-id="kraken"] {
   grid-column: span 2;
 }
-/* Group the two Io events with the Moon phases and Tycho eclipse. The other rows retain four large previews. */
+/* Four large featured scenes followed by three rows of five. */
 @media (min-width: 760px), (max-height: 520px) and (min-width: 620px) {
   .scene-picker__body .scene-picker__journey { grid-column:span 5; }
 
   .scene-picker__body .scene-picker__shot {
     grid-column: span 5;
   }
-  .scene-picker__shot:nth-of-type(n+9):nth-of-type(-n+13) {
+  .scene-picker__body .scene-picker__shot:nth-child(n+5 of .scene-picker__shot) {
     grid-column: span 4;
   }
 }
@@ -149,7 +150,7 @@
   .scene-picker__body {
     grid-template-columns: repeat(20, minmax(0, 1fr));
     grid-template-rows: auto;
-    grid-auto-rows: min(17vw, calc((92dvh - 112px) / 5), 186px);
+    grid-auto-rows: min(17vw, calc((92dvh - 118px) / 5), 186px);
   }
 }
 @media (max-height: 520px) and (min-width: 620px) {

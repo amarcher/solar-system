@@ -226,7 +226,7 @@ try {
     await p.waitForTimeout(1250);
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -392,6 +392,52 @@ try {
       assert.deepEqual(guideErrors, []);
       await browser.close();
       process.exit(0);
+    }
+    if(process.env.XR_START){
+      const index=Number(process.env.XR_START)-1;
+      const labels=room?['Window to Kraken Mare','Window to Saturn’s rings','Inside Io','Inspect Dragonfly']
+        :['Kraken Mare','Visit the ring ice','Inside Io','Land beside Dragonfly'];
+      try{
+        await p.waitForFunction(()=>panels()['Nearby scenes']?.visible);
+        assert.ok(await p.evaluate(()=>!panels()['Close scenes'] && !scene.getObjectByName('Io mantle')));
+        if(index===1){
+          await select('Talk to Stella');
+          await p.waitForFunction(()=>window.guide);
+          const say=message=>p.evaluate(message=>guide.onMessage({source:'user',message}),message);
+          await say('Show me the scenes');
+          await p.waitForFunction(labels=>messages.some(m=>m.includes(labels.join(', '))),labels);
+          await say('Preview Saturn’s rings');
+          await p.waitForFunction(()=>messages.some(m=>m.includes('silent preview')));
+          await p.waitForTimeout(950);
+          assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Approach to Encke')),false);
+          await say('Open that one');
+        }else{
+          await select('Nearby scenes');
+          await p.waitForFunction(labels=>labels.every(k=>panels()[k]?.material.map.image.width===240),labels);
+          await p.waitForTimeout(500);
+          const bounds=await p.evaluate(labels=>eye.cameras.map(cam=>labels.map(label=>
+            panels()[label].getWorldPosition(scene.position.clone()).project(cam).toArray())),labels);
+          for(const eye of bounds)assert.ok(eye.every(([x,y],i)=>Math.abs(x)<.85 && y>.08 && y<.8 && (!i||x>eye[i-1][0])),JSON.stringify(eye));
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/start-'+(room?'ar':'vr')+'.png'});
+          await select(labels[index]);
+        }
+        await p.waitForFunction(()=>!panels()['Close scenes']);
+        if(index===2)await p.waitForFunction(()=>scene.getObjectByName('Io mantle')&&scene.getObjectByName('Tide map')?.visible);
+        else if(index===3)await p.waitForFunction(room=>scene.getObjectByName(room?'Room rotorcraft':'Dragonfly LV')?.visible,room);
+        else if(index===1)await p.waitForFunction(()=>!!scene.getObjectByName('Approach to Encke'));
+        else await p.waitForFunction(()=>scene.getObjectByName('Titan surface')?.visible);
+        if(room){
+          assert.ok(!await p.evaluate(()=>panels()['Back to my room']));
+          if(index<2){
+            assert.ok(await p.evaluate(()=>!!panels()['Close window']));
+            await select('Close window');
+            await p.waitForFunction(()=>!!panels()['Nearby scenes']&&!panels()['Close window']);
+          }
+        }
+        assert.deepEqual(guideErrors,[]);
+        console.log('Opened',labels[index],room?'AR':'VR');
+      }finally{console.log(await p.evaluate(()=>[Object.keys(panels()),window.messages?.slice(-2).map(s=>s.slice(0,155))]))}
+      await browser.close();process.exit(0);
     }
     if(process.env.OUTER_SILENT){
       // Exercise the ordinary controller path without opening Stella.
@@ -5201,7 +5247,8 @@ try {
       const saved=await page.evaluate(async()=>{
         const names=(await caches.keys()).filter(k=>k.startsWith('space-explorer-room-'));
         const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
-        return [names.length,paths.length,paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&
+        const posters=['kraken','ring-ice','inside-io','titan'].every(id=>paths.some(u=>u.pathname==='/scenes/'+id+'.webp'));
+        return [names.length,paths.length,posters && !paths.some(u=>u.pathname.endsWith('.mp4')) && paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&
           !/^\/(?:api|ar$|assets\/(?:main-|emulate-))/.test(u.pathname))];
       });
       assert.deepEqual([saved[0],saved[2]],[1,true]);

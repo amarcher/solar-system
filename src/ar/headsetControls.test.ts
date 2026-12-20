@@ -124,3 +124,10 @@ it('keeps both Dragonfly steps next to Back with room and microphone controls', 
   const {primary} = headsetRows(buttons, true);
   expect(primary.map(b => b.icon)).toEqual(['back','previousPhoto','nextPhoto','room','stop','exit']);
 });
+
+it('offers the scene gallery on arrival without expanding the control row',()=>{
+  const buttons=['window','photo','play','passages','lap','journey','stella','voice','exit'].map(icon=>({icon,fixed:icon==='exit'}));
+  const {primary,secondary}=headsetRows(buttons,false,true);
+  expect(primary.map(b=>b.icon)).toEqual(['play','passages','journey','voice','exit']);
+  expect(secondary).toHaveLength(4);
+});

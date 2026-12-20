@@ -76,13 +76,25 @@ export function previewIndex(message: string, count: number) {
   if (i >= 0 && i < count) return i;
 }
 
-const ordinals = 'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth'.split(' ');
-const numbers = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen'.split(' ');
+const ordinals = 'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth'.split(' ');
+const numbers = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
 
-export function galleryRequest(message: string, count: number, focused = -1) {
+export function galleryRequest(message: string, count: number, focused = -1, ids?: readonly (string|undefined)[]) {
   const command = message.toLowerCase().replace(/[,.!?]/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(?:hey )?stella /, '').replace(/^(?:can|could|would) (?:you|we) /, '')
     .replace(/^please /, '').replace(/ please$/, '');
+  // A named preview only addresses a tile the visitor can actually see.
+  // In the room, keep the live portal closed until an explicit selection.
+  const named = /^(preview|open|visit) (?:the )?(.+)$/.exec(command.replace(/’/g,"'"));
+  if (named && ids) {
+    const name=named[2];
+    const id=/^(?:saturn's rings|rings|ring ice)$/.test(name) ? 'ring-ice'
+      : /^(?:kraken mare|titan's sea)$/.test(name) ? 'kraken'
+      : /^(?:io's interior|io cutaway|inside io)$/.test(name) ? 'inside-io'
+      : name==='dragonfly' ? 'titan' : undefined;
+    const index=id ? ids.indexOf(id) : -1;
+    if (index>=0 && index<count) return {index,preview:named[1]==='preview'};
+  }
   const question = command.match(/^(?:what(?: is|['’]s)|tell (?:me|us) about) (.+)$/);
   if (question) {
     const index = /^(?:this|that)(?: one| scene| preview)?$/.test(question[1]) && focused >= 0 && focused < count

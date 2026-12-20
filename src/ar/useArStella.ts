@@ -364,7 +364,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         }
         if (scene === 'nearby') {
           const items = controls.current?.nearby();
-          return items ? 'Showing headset choices below the model. Available now: ' + items : 'Focus a world first.';
+          return items ? 'Showing headset choices. Available now: ' + items : 'Focus a world first.';
         }
         if (scene === 'earth-night' || scene === 'earth-day') {
           const side = scene === 'earth-night' ? 'night' : 'day';
@@ -465,7 +465,9 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       const live = await Conversation.startSession({
         agentId: AGENT_ID,
         connectionType: 'websocket',
-        overrides: { agent: { firstMessage: controls.current?.virtual ? 'Hi, I’m Stella. Name a world or say “surprise me”.' : FIRST_MESSAGE } },
+        overrides: { agent: { firstMessage: controls.current?.focusId()===null && !controls.current.surface && !controls.current.photo
+          ? 'Hi, I’m Stella. Where shall we go? Name a world, or say “show me the scenes”.'
+          : controls.current?.virtual ? 'Hi, I’m Stella. Name a world or say “surprise me”.' : FIRST_MESSAGE } },
         clientTools: {
           ...unsupported,
           get_astronomy_news:newsTool(news.open),
@@ -493,6 +495,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           if (weather && here) {
             turn.begin('stay');
             conversation.current?.sendContextualUpdate(here.cloudCommand(weather));
+            return;
+          }
+          const selection = controls.current?.choosePreview?.(message);
+          if (selection) {
+            turn.begin('nearby');
+            conversation.current?.sendContextualUpdate(selection);
             return;
           }
           const windowRequest=windowCommand(message,here?.windowWorld);
@@ -546,12 +554,6 @@ export function useArStella(controls: RefObject<ArControls | null>) {
               ? here?.showPhoto(id) ? 'Opening the suggested image. Wait for confirmation.' : UNSUPPORTED_REPLY
               : explore(id);
             conversation.current?.sendContextualUpdate(answer);
-            return;
-          }
-          const selection = controls.current?.choosePreview?.(message);
-          if (selection) {
-            turn.begin('nearby');
-            conversation.current?.sendContextualUpdate(selection);
             return;
           }
           const view = controls.current;

@@ -36,7 +36,7 @@ export function useHeadsetPreview(
   function start(item: Choice, voice = true) {
     if (!scope || session?.visibilityState !== 'visible') return false;
     const id = clipId(item);
-    const play = canPreviewScene(id);
+    const play = navigator.onLine !== false && canPreviewScene(id);
     // Even when motion is disabled, “open that one” should refer to
     // the picture Stella just selected rather than a parked controller.
     if (!voice && !play) return false;

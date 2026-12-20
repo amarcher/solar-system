@@ -1,7 +1,8 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 
-const baseURL = 'http://localhost:4318';
+const baseURL = new URL(process.argv[2] ?? 'http://localhost:4318').origin;
+assert.ok(['localhost','127.0.0.1'].includes(new URL(baseURL).hostname));
 const browser = await chromium.launch({
   channel: 'chrome',
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
@@ -26,7 +27,7 @@ try {
     });
     const button = (name) => p.getByRole('button', { name, exact: true });
     const gallery = p.locator('.scene-picker');
-    const tile = (id) => gallery.locator('a[href="/?scene=' + id + '"]');
+    const tile = (id) => gallery.locator('a[data-scene-id="' + id + '"]');
     await p.goto('/');
     await button('Explore scenes').click();
     await gallery.waitFor();
@@ -105,18 +106,18 @@ try {
       await p.keyboard.press('Tab');
       await tile('titan').focus();
       await p.keyboard.press('ArrowDown');
-      assert.equal(await p.evaluate(()=>document.activeElement.dataset.sceneId),'phases');
+      assert.equal(await p.evaluate(()=>document.activeElement.dataset.sceneId),'resonance');
       await p.keyboard.press('ArrowUp');
       await p.keyboard.press('ArrowRight');
       await p.keyboard.press('ArrowRight');
-      await playing('resonance');
+      await playing('ring-ice');
       await p.emulateMedia({ reducedMotion: 'reduce' });
       await p.locator('video.scene-preview').waitFor({ state: 'detached' });
       await tile('io-transit').hover();
       await p.waitForTimeout(650);
       assert.equal(requests.size, 2);
       await p.emulateMedia({ reducedMotion: 'no-preference' });
-      for (const id of ['io-heat', 'io-transit', 'europa', 'titan', 'io-plains', 'ganymede-grooves', 'callisto-basin']) {
+      for (const id of ['inside-io', 'resonance', 'io-heat', 'io-transit', 'europa', 'titan', 'io-plains', 'ganymede-grooves', 'callisto-basin']) {
         await tile(id).hover();
         await playing(id);
       }

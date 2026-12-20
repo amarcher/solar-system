@@ -104,7 +104,7 @@ export function useScenePreview(dialog?: RefObject<HTMLDialogElement | null>, ch
     const items = gallery.querySelectorAll<HTMLElement>('[data-scene-title]');
     const focused = Array.from(items).findIndex(tile => tile === document.activeElement);
     const over = Array.from(items).findIndex(tile => tile === hovered.current && tile.matches(':hover'));
-    const request = galleryRequest(message, items.length, over >= 0 ? over : focused);
+    const request = galleryRequest(message, items.length, over >= 0 ? over : focused, Array.from(items,t=>t.dataset.sceneId));
     if (!request) return;
     const tile = items[request.index];
     const name = tile.dataset.sceneTitle;
@@ -132,8 +132,10 @@ export function useScenePreview(dialog?: RefObject<HTMLDialogElement | null>, ch
       } : undefined,
       onPointerUp: hold ? stop : undefined,
       onPointerCancel: hold ? stop : undefined,
-      onPointerEnter: (e: PointerEvent) => {
-        if (e.pointerType === 'mouse' && !e.buttons) {
+      // Opening a gallery beneath a parked cursor also fires pointerenter.
+      // Start the timer on actual mouse movement and only once per tile.
+      onPointerMove: (e: PointerEvent) => {
+        if (e.pointerType === 'mouse' && !e.buttons && hovered.current !== e.currentTarget) {
           hovered.current = e.currentTarget as HTMLElement;
           preview(id);
         }

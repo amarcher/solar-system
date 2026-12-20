@@ -15,6 +15,7 @@ export function nearbyRequest(message: string) {
   const text = message.toLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(?:hey )?stella /, '').replace(/^(?:can|could|will|would) (?:you|we|i) /, '')
     .replace(/^please /, '').replace(/ please$/, '');
+  if (/^show (?:me|us) where (?:i|we) can (?:go|visit|explore)$/.test(text)) return true;
   return /^(?:show(?: me| us)?|open|see|browse) (?:the )?(?:scenes|available scenes|scene gallery|nearby scenes|local scenes|scenes here|scenes for this (?:planet|moon|world)|scene choices)$/.test(text);
 }
 

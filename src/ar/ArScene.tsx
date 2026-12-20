@@ -2720,7 +2720,35 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   function choicesFor(target: string | null) {
     const choices: (BarAction & { path?: string; cue?: string })[] = [];
     if (!session || active || visiting || pass || eclipse || byVehicle) return choices;
-    if (sea) {
+    if (!target && !surface && !saved && !ascent && (virtual || canPreview)) {
+      // In passthrough a selection opens a window or tabletop exhibit.
+      // Entering full immersion is always a separate visitor action.
+      choices.push({
+        path:'kraken.webp', icon:'waves', label:virtual ? 'Kraken Mare' : 'Window to Kraken Mare',
+        cue:'Look for the Sun’s reflection on an illustrated methane and ethane sea on Titan.' + (virtual ? ' Start stationary at the shore.' : ' Look through a window from your room.'),
+        press:()=>{
+          if (!virtual) previewWorld('kraken');
+          else if (flyTo(BODY_BY_ID.get('titan')!)) land('kraken');
+        },
+      },{
+        path:'ring-ice.webp', icon:'orbit', label:virtual ? 'Visit the ring ice' : 'Window to Saturn’s rings',
+        cue:virtual ? galleryCue('ring-ice') : 'Look through a window at the illustrated rings. The approach waits for you to enter.',
+        press:()=>{
+          if (!virtual) previewWorld('rings');
+          else if (flyTo(BODY_BY_ID.get('saturn')!)) openIce();
+        },
+      },{
+        path:'inside-io.webp', icon:'interior', label:'Inside Io', press:openIoCutaway,
+      },{
+        path:'titan.webp', icon:virtual?'land':'rotor', label:virtual?nearbyTitles.titan:'Inspect Dragonfly',
+        cue:virtual ? galleryCue('titan') : 'Inspect a scale model of the rotorcraft here in the room.',
+        press:()=>{
+          if (!flyTo(BODY_BY_ID.get('titan')!)) return;
+          if (virtual) land('titan');
+          else openMiniature(roomDragonfly(trackedHead(),heading()));
+        },
+      });
+    } else if (sea) {
       for (const stop of passageStops) choices.push({
         path: 'kraken-' + stop + '.webp', icon: 'shore', label: passageName(stop), cue:'An illustrated stop along Kraken Mare. The shore and waves are imagined.',
         press: () => land('kraken', false, stop),
@@ -3369,7 +3397,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
   if (session) add('exit', 'Leave', onLeave, false, true);
 
-  const {primary,secondary} = headsetRows(buttons, byVehicle);
+  const {primary,secondary} = headsetRows(buttons, byVehicle, !focusId && !active && !surface);
   if (secondary.length) {
     const slot = primary.findIndex(b => b.icon === 'voice' || b.icon === 'muted' || b.icon === 'stop' || b.icon === 'exit');
     primary.splice(slot < 0 ? primary.length : slot, 0, {
@@ -3493,7 +3521,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           return 'Closed choices. Stay here.';
         }
         const focus = clips.playing?.voice ? choices.findIndex(c=>c.label === clips.playing?.label) : pointedChoice();
-        const request = galleryRequest(message, choices.length, focus);
+        const request = galleryRequest(message, choices.length, focus, choices.map(c=>c.path?.replace(/\.webp$/, '')));
         if (!request) return;
         const item = choices[request.index];
         if (request.describe || request.preview) {
@@ -3989,9 +4017,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             place: panel => {
               const flight = flightRef.current;
               placeControl(panel);
-              const offset = (index - (choices.length - 1) / 2) * .17;
+              // On arrival Saturn crosses the lower row at arm’s reach.
+              // Keep the requested gallery clear of the tabletop and its hit targets.
+              const home = !focusId && !surface;
+              const offset = (index - (choices.length - 1) / 2) * (home ? .245 : .17);
               panel.position.copy(flight.bar).addScaledVector(flight.barRight, offset);
-              panel.position.y += .19;
+              panel.position.y += home ? .82 : .19;
+              if (home) {
+                panel.scale.x *= 1.4;
+                panel.scale.y *= 1.4;
+              }
             },
           };
           return choice.path

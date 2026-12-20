@@ -29,6 +29,7 @@ const starts = {
   'tide-lineup': 2,
   'io-flex': 3.8,
   'inside-io': 1.6,
+  'ring-ice': 1.55,
   'europa-flex': 2.3,
   'ganymede-flex': 2.3,
   'io-heat': 4,
@@ -89,6 +90,9 @@ try {
           await page.getByRole('radio', { name: '1 hr/s', exact: true }).click();
           await page.keyboard.press('Escape');
         }
+      } else if (scene === 'ring-ice') {
+        await page.goto(base + '/planets/saturn?rings=1');
+        await page.locator('dialog.ice-view').waitFor();
       } else if (scene === 'bennu' || scene === 'voyager') {
         await page.goto(base + '/?observation=' + scene);
         await page.locator('dialog.bennu').waitFor();
@@ -125,7 +129,7 @@ try {
           const frames = [];
           const earth = scene.startsWith('earth-');
           if (earth) window.copyEarth = source => ctx.drawImage(source, 0, 0, 960, 600);
-          for (let i = -Math.round(start * fps); i < fps * (scene === 'europa-eclipse' ? 9 : 4); i++) {
+          for (let i = -Math.round(start * fps); i < fps * (scene === 'europa-eclipse' ? 9 : scene === 'ring-ice' ? 6 : 4); i++) {
             if (scene === 'bennu' && i === fps)
               document
                 .querySelector('dialog.bennu')
