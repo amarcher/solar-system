@@ -1,3 +1,5 @@
+import { distanceRequest, firstSeparation, separation, type Fragment } from './fragmentDistance';
+
 export const minutes = 180;
 export const orbitRadii = [83000, 215000] as const;
 // Keep the orbital radius ratio but leave room for magnified debris
@@ -23,6 +25,8 @@ export function showBreakup(q: string) {
 export class Breakup {
   chapter: 'ring-close' | 'ring-wide' = 'ring-close';
   time = 0;
+  private fragment?: Fragment;
+  private stop?: { time: number; metres: number };
   trails = false;
   pick?: (x: number, y: number) => false | 'close' | 'wide';
   private single?: { yaw: number; tilt: number; zoom: number };
@@ -34,6 +38,7 @@ export class Breakup {
   }
   showBoth(on = !this.paired) {
     if (on === this.paired) return;
+    this.stop = undefined;
     if (on) {
       const { yaw, tilt, zoom } = this;
       this.single = { yaw, tilt, zoom };
@@ -57,6 +62,7 @@ export class Breakup {
     return this.trails ? 'Hide fragment trails' : 'Follow two pieces';
   }
   trace(enabled = !this.trails) {
+    if (!enabled) this.stop = undefined;
     this.trails = enabled;
     this.change();
   }
@@ -78,24 +84,29 @@ export class Breakup {
   get playLabel() {
     return this.time === minutes ? 'Replay breakup' : this.paused ? 'Resume breakup' : 'Pause breakup';
   }
-  setStatus(status: Breakup['status']) {
+  setStatus(status: Breakup['status'], fragment?: Fragment) {
+    this.fragment = fragment;
     this.status = status;
     this.change();
   }
   advance(dt: number) {
     if (this.paused || this.status !== 'ready') return;
-    this.time = Math.min(minutes, this.time + dt * 9);
-    if (this.time === minutes) {
+    const end = this.stop?.time ?? minutes;
+    this.time = Math.min(end, this.time + dt * 9);
+    if (this.time === end) {
+      this.stop = undefined;
       this.paused = true;
       queueMicrotask(this.change);
     }
   }
   seek(t: number) {
+    this.stop = undefined;
     this.time = Math.max(0, Math.min(minutes, t));
     this.paused = true;
     this.change();
   }
   replay() {
+    this.stop = undefined;
     if (this.status === 'failed') {
       this.attempt++;
       this.status = 'loading';
@@ -108,13 +119,36 @@ export class Breakup {
   }
   play(on = this.paused) {
     if (on && this.time === minutes) return this.replay();
+    if (!on) this.stop = undefined;
     this.paused = !on;
     this.change();
   }
   compare(wide = !this.wide) {
+    this.stop = undefined;
     this.restoreView();
     this.wide = wide;
     this.change();
+  }
+  private reading() {
+    const fragment = this.fragment;
+    if (!fragment) return '';
+    const read = (wide: boolean) =>
+      (wide ? 'wide orbit ' : 'close orbit ') + Math.round(separation(fragment, this.time, wide)) + ' m';
+    const values = this.paired ? read(false) + ', ' + read(true) : read(this.wide);
+    return (
+      'At ' +
+      this.time.toFixed(1) +
+      ' simulated minutes, ' +
+      values +
+      '. These are 3D distances between the centers of the same two simulated blocks, rounded to metres. ' +
+      (this.stop
+        ? 'Playback will pause at ' +
+          this.stop.metres +
+          ' m on the ' +
+          (this.wide && !this.paired ? 'wide' : 'close') +
+          ' orbit. '
+        : '')
+    );
   }
   brief() {
     if (this.status === 'loading') return 'Loading the ice moon experiment. Wait for the scene.';
@@ -128,16 +162,54 @@ export class Breakup {
         : (this.wide ? 'Wide orbit, 215,000' : 'Close orbit, 83,000') +
           ' km from Saturn’s center. Offer “show both orbits” for a synchronized comparison. ') +
       (this.paused
-        ? 'Paused at ' + Math.round(this.time) + ' simulated minutes. '
+        ? 'Paused at ' + Number(this.time.toFixed(1)) + ' simulated minutes. '
         : 'Three simulated hours in twenty seconds. ') +
+      (this.trails ? this.reading() : '') +
       breakupBrief +
       (this.trails
-        ? ' Gold traces the block that started nearer Saturn, blue the one farther out. These short tracks follow the pieces relative to the orbiting center.'
+        ? ' Gold traces the block that started nearer Saturn, blue the one farther out. The tracks follow the pieces relative to the orbiting center.' +
+          (this.wide && !this.paired ? ' Compare the close orbit to see a larger separation.' :
+            ' Offer “show me when they’re a kilometer apart”. In the comparison, distance commands use the close orbit.')
         : ' Offer “follow two pieces” to show how the inner and outer blocks separate.') +
       ' The model compares two runs with the same 603 ice blocks. No bonds, other moons or background rings. Offer “move farther from Saturn”, “move closer to Saturn”, “pause”, “show me the end” or “replay”. Switching orbits keeps elapsed time.'
     );
   }
   command(q: string) {
+    const request = distanceRequest(q);
+    if (request) {
+      if (!this.fragment || this.status !== 'ready') return this.brief();
+      const wide = !this.paired && this.wide;
+      const orbit = wide ? 'wide' : 'close';
+      const { metres, wait } = request;
+      const from = wait && !this.paused ? this.time : 0;
+      const time = firstSeparation(this.fragment, wide, metres, from, minutes);
+      if (time === undefined)
+        return (
+          'The marked blocks on the ' +
+          orbit +
+          ' orbit do not reach that distance ' +
+          (from ? 'in the remaining time. ' : 'in this three-hour simulation. ') +
+          this.reading()
+        );
+      this.trails = true;
+      if (wait && !this.paused && time > this.time) {
+        this.stop = { time, metres };
+        this.change();
+      } else this.seek(time);
+      return this.brief();
+    }
+    if (
+      /^(?:how far apart(?: are (?:they|(?:the |these |those )?(?:two )?(?:blocks|pieces|fragments)))?|how far (?:have|did) (?:they|the pieces) spread|what(?:[’']s| is) the (?:gap|distance|separation)(?: between (?:them|the (?:two )?(?:blocks|pieces|fragments)))?)(?: right now| now)?$/.test(
+        q,
+      )
+    ) {
+      if (this.status !== 'ready') return this.brief();
+      return (
+        this.reading() +
+        'This tracks two blocks. The full stream may extend farther.' +
+        (this.trails ? '' : ' Offer “follow two pieces” to mark them.')
+      );
+    }
     if (
       /^(?:show(?: me| us)?|compare|see|watch) (?:the )?(?:both|two)(?: (?:orbits|runs|moons|experiments))?(?: at once| together| side by side)?$/.test(
         q,
@@ -147,12 +219,15 @@ export class Breakup {
     else if (/^(?:return to |show (?:me )?|go back to )(?:just )?(?:one|a single) orbit$/.test(q))
       this.showBoth(false);
     else if (
+      /^(?:measure (?:them|the (?:gap|distance|separation)(?: between (?:them|the pieces))?)|show (?:me )?(?:the )?(?:distance|separation|measurements))$/.test(
+        q,
+      ) ||
       /^(?:follow (?:the )?(?:two|2) (?:pieces|fragments|blocks)|(?:show|turn on) (?:me )?(?:the )?(?:fragment )?trails)$/.test(
         q,
       )
     )
       this.trace(true);
-    else if (/^(?:hide|turn off) (?:the )?(?:fragment )?trails$/.test(q)) this.trace(false);
+    else if (/^(?:hide|turn off) (?:the )?(?:(?:fragment )?trails|measurements|distance)$/.test(q)) this.trace(false);
     else if (
       /^(?:move |go |take (?:it|the moon) |move (?:it|the moon) )?(?:farther|further)(?: (?:away )?from saturn| away)?$|^(?:show me |try )?(?:the )?(?:wide|outer|far) orbit$/.test(
         q,

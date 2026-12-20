@@ -13,6 +13,8 @@ import {
   type Texture,
 } from 'three';
 import { ringFrames } from '../../data/ringBands';
+import { Distance } from './DistanceBadge';
+import { markers } from './fragmentDistance';
 import { decodeMoon, orbitChart, orbitRadii, type Breakup } from './breakup';
 
 // One local rigid frame for every chunk. The illumination samples in
@@ -114,8 +116,8 @@ function Trails({
   const m = useMemo(() => new Matrix4(), []);
   useFrame(() => {
     for (const [i, mesh] of [
-      [591, inner.current!],
-      [394, outer.current!],
+      [markers[0], inner.current!],
+      [markers[1], outer.current!],
     ] as const) {
       const scale = 1 / mesh.parent!.scale.x;
       for (let j = 0; j < 97; j++) {
@@ -245,6 +247,7 @@ function Swarm({
     const wide = paired ? i === 1 : study.wide;
     return (
       <group key={i} position-z={paired ? planetZ + orbitRadii[i] * chartScale : 0}>
+        {study.trails && <Distance study={study} paths={paths} wide={wide} tabletop={tabletop} />}
         <group
           ref={(group) => {
             groups.current[i] = group;
@@ -306,7 +309,7 @@ export function IceMoon({
         const data = decodeMoon(new Int16Array(await r.arrayBuffer()));
         if (!controller.signal.aborted) {
           setPaths(data);
-          study.setStatus('ready');
+          study.setStatus('ready', data.fragment);
         }
       })
       .catch(() => {

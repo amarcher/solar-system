@@ -532,6 +532,10 @@ Run `node scripts/check-titan-sound.mjs` for Titan and repeat with SOUND_WORLD s
 
 ### Could a moon become a ring?
 
+Choose **Follow two pieces** to see the distance between the gold and blue blocks on each orbit. Ask Stella “How far apart are they?” for a reading without changing the scene. “Show me when they’re a kilometer apart” seeks to the first crossing. During playback, “Pause when they’re two kilometers apart” waits for the next crossing. In comparison mode the closer orbit sets the stop time for both. Scrubbing, replaying, pausing, switching orbits or hiding the trails cancels a pending stop.
+
+The readout uses the straight-line distance between the centers of simulated blocks 591 and 394. Each position is interpolated between the stored one-minute samples. At three hours the pair is 7,281 m apart on the inner run and 624 m on the outer run. The length of the stream projected along the orbit is a separate measurement. Run `ICE_MEASURE=1 node scripts/check-guide.mjs` with the scripted voice client and the stereo checks below to verify the spoken requests and the rendered readouts.
+
 [Compare both orbits](https://spaceexplorer.tech/planets/saturn?breakup=both) or choose the double arc in the ice moon experiment. Ask Stella “Show both orbits”. Both runs use the same clock and magnification. Select a pile or a piece of the stream to inspect that orbit. Back restores the previous camera. The comparison keeps both local frames aligned, with the same orbital phase for illustration. The circular paths preserve the ratio of orbital radii. Saturn is reduced and the ice enlarged relative to those paths to keep the inner stream clear of the globe.
 
 For a pile of a given size the [linear tidal force varies with inverse distance cubed](https://physics.uwyo.edu/~chip/Classes/ASTR4610/Lec_Gravity.pdf#page=17). At the start the ratio is (215 / 83)³, about 17.4. The experiment compares two distances and does not determine an exact Roche limit or the origin of Saturn’s rings. The stereo regression points at the leading end of the stream and the intact pile in room and space modes. A wearer still needs to assess comfort and controller reach.

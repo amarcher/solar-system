@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { decodeMoon, orbitChart, orbitRadii, showBreakup, minutes } from './breakup';
+import { distanceRequest, firstSeparation, markers, separation } from './fragmentDistance';
 import { RingVisit } from './edge';
 
 describe('Saturn ice moon', () => {
@@ -27,6 +28,63 @@ describe('Saturn ice moon', () => {
     }
     expect(() => decodeMoon(data.slice(0, -1))).toThrow();
   });
+  it('reads the marked block centers from the displayed frame and seeks to a crossing', () => {
+    const view = new RingVisit(true);
+    view.openStudy();
+    const study = view.study!;
+    const ask = (s: string) => view.command(s, vi.fn());
+    expect(ask('Show me when they are a kilometer apart')).toContain('Loading');
+    study.setStatus('ready', run.fragment);
+    study.showBoth(true);
+    expect(ask('How far apart are they?')).toContain('close orbit 634 m, wide orbit 634 m');
+    expect(study.trails).toBe(false);
+    expect(ask('Could you show me when they’re a kilometre apart?')).toContain('close orbit 1000 m');
+    expect(study.time).toBeGreaterThan(52);
+    expect(study.time).toBeLessThan(53);
+    expect(study).toMatchObject({ paused:true, trails:true, paired:true });
+    for (const wide of [false,true]) {
+      const { positions } = read(wide,study.time);
+      const [a,b] = markers.map(i=>i*3);
+      const distance = Math.hypot(...[0,1,2].map(k=>positions[a+k]-positions[b+k]));
+      expect(distance).toBeCloseTo(separation(run.fragment,study.time,wide),3);
+    }
+    study.play(true);
+    expect(ask('Stop when the two pieces are 2,000 meters apart')).toContain('Playback will pause');
+    study.advance(20);
+    expect(study.paused).toBe(true);
+    expect(separation(run.fragment, study.time, false)).toBeCloseTo(2000,6);
+    const held = study.time;
+    study.compare(true);
+    expect(ask('Show me when they are 1 km apart')).toContain('do not reach');
+    expect(study.time).toBe(held);
+    expect(distanceRequest('is the moon one kilometer wide')).toBeUndefined();
+    expect(distanceRequest('show me when they reach 1.5 km')).toEqual({metres:1500,wait:false});
+  });
+
+  it('cancels an automatic stop if the visitor changes the experiment', () => {
+    const view = new RingVisit(false);
+    view.openStudy();
+    const study = view.study!;
+    study.setStatus('ready', run.fragment);
+    for (const action of [() => study.seek(45), () => study.replay(), () => study.trace(false),
+      () => study.compare(true), () => study.showBoth(true)]) {
+      study.compare(false);
+      study.replay();
+      study.command('pause at 1 km');
+      action();
+      study.play(true);
+      study.advance(10);
+      expect(study.time).toBeGreaterThan(53);
+    }
+  });
+
+  it('finds the first in-frame crossing even when both samples exceed the requested distance', () => {
+    const fragment = (i:number,t:number) => ({x:i===markers[0]?4*t-2:0,y:0,z:0});
+    expect(firstSeparation(fragment,false,1,0,1)).toBe(.25);
+    expect(firstSeparation(fragment,false,1,.5,1)).toBe(.75);
+    expect(firstSeparation(fragment,false,1,.8,1)).toBeUndefined();
+  });
+
   it('leaves daylight between the enlarged ice and Saturn in the overhead view', () => {
     const { distanceScale, maxIceScale, saturnRadius } = orbitChart;
     for (const wide of [false, true]) {
