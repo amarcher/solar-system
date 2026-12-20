@@ -48,9 +48,13 @@ export function SystemLabels({
     if (linked) diameters.show(linked);
     else diameters.close();
     return diameters.subscribe(() => {
-      if (!linked || diameters.snapshot()) return;
+      if (!linked) return;
       const url = new URL(location.href);
-      url.searchParams.delete('diameters');
+      const active = diameters.snapshot();
+      if (active) url.searchParams.set('diameters', active.a.id+','+active.b.id);
+      else url.searchParams.delete('diameters');
+      if (active?.spaced) url.searchParams.set('spacing','orbit');
+      else url.searchParams.delete('spacing');
       history.replaceState(history.state, '', url);
     });
   }, [diameters, overview, parent, explore]);
@@ -172,7 +176,7 @@ export function SystemLabels({
   return (
     <GlobeSizing.Provider value={overview ? sizing : null}>
       <MoonSizing.Provider value={parent ? sizing : null}>
-        {pair && <DiameterView pair={pair} close={diameters.close}/>}
+        {pair && <DiameterView pair={pair} close={diameters.close} toggle={diameters.toggleDistance}/>}
         <LabelLayout.Provider value={enabled ? layout : defaults}>{children}</LabelLayout.Provider>
       </MoonSizing.Provider>
     </GlobeSizing.Provider>

@@ -44,8 +44,41 @@ try {
     const change=first.reduce((sum,v,i)=>sum+Math.abs(v-second[i]),0)/first.length;
     console.log(ids,'mean green channel change',change);
     assert.ok(change>1,'Expected a rotating textured world');
-    if(touch) await page.touchscreen.tap(width/2,height/2);
-    else await page.keyboard.press('Escape');
+    const expand = page.getByRole('button',{name:'Show orbital distance'});
+    if(touch) {
+      await expand.tap();
+      await page.waitForURL('**/*spacing=orbit');
+      await page.waitForTimeout(3300);
+      // The Moon is below Earth on portrait screens. The illuminated
+      // reference line remains visible between them when motion is reduced.
+      const beam = {x:width/2-4,y:height/2-60,width:8,height:120};
+      const countGold = async () => page.evaluate(async data=>{
+        const image = new Image();
+        image.src='data:image/png;base64,'+data;
+        await image.decode();
+        const canvas=document.createElement('canvas');
+        canvas.width=image.width;
+        canvas.height=image.height;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(image,0,0);
+        const pixels=ctx.getImageData(0,0,image.width,image.height).data;
+        return pixels.filter((v,i)=>i%4===0 && v>55 && v>pixels[i+2]*1.25).length;
+      },(await page.screenshot({clip:beam})).toString('base64'));
+      assert.ok(await countGold()>90);
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await page.reload();
+      const collapse=page.getByRole('button',{name:'Bring worlds together'});
+      await collapse.waitFor();
+      await page.waitForTimeout(600);
+      assert.ok(await countGold()>90);
+      await collapse.tap();
+      await expand.waitFor();
+      assert.ok(!new URL(page.url()).searchParams.has('spacing'));
+      await page.touchscreen.tap(width/2,height/2);
+    } else {
+      assert.equal(await expand.count(),0);
+      await page.keyboard.press('Escape');
+    }
     await exit.waitFor({state:'detached'});
     assert.equal(new URL(page.url()).search,'');
     assert.deepEqual(errors,[]);

@@ -20,6 +20,12 @@ Open [Earth and Jupiter](https://spaceexplorer.tech/?diameters=earth,jupiter), [
 
 Run the scripted checks above and `node scripts/check-diameters.mjs http://localhost:4326` against a production preview for animated cold texture loading on desktop and touch. Check wearable comfort and return controls on Quest.
 
+### Light travel time
+
+[Earth to the Moon](https://spaceexplorer.tech/?diameters=earth,moon&spacing=orbit) and [Jupiter to Europa](https://spaceexplorer.tech/?diameters=jupiter,europa&spacing=orbit) start with the close comparison and pull back. Ask “Show me how far apart Earth and the Moon really are” or use the arrows for a planet with its moon. “Bring them together” reverses the pullback. Reduced motion skips the transition and pulse. The reference distances come from the catalog, independent of the Orrery clock. The other moons of Pluto besides Charon are excluded because barycentric distances would mislead.
+
+Run the diameter and stereo checks above. A 30 fps browser recording gave four one-way Earth–Moon crossings between 1.28 and 1.31 s. The room test checks that the anchor stays fixed. Check whether the faint divisions and tiny moon markers read clearly with the headset worn.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.

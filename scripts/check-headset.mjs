@@ -3111,6 +3111,25 @@ try {
       await p.evaluate(()=>device.position.x-=.08);
       await say('Take me there');
       await context('Ask which world');
+      await say('Show Earth and the Moon side by side');
+      await p.waitForFunction(()=>!!panels()['Show orbital distance']);
+      await say('Show me how far apart they really are');
+      await p.waitForFunction(()=>messages.some(m=>m.includes('384,400 km center to center')));
+      await p.waitForFunction(()=>scene.getObjectByName('Light travel time')?.material.uniforms.direction.value===1);
+      const sizeAndDistance=await p.evaluate(()=>{
+        const a=scene.getObjectByName('Diameter earth'),b=scene.getObjectByName('Diameter moon');
+        return [a.position.distanceTo(b.position)/(2*a.scale.x),a.scale.x/b.scale.x,...a.parent.position.toArray()];
+      });
+      assert.ok(Math.abs(sizeAndDistance[0]-384400/12756)<.001);
+      assert.ok(Math.abs(sizeAndDistance[1]-12756/3474)<.001);
+      assert.deepEqual(sizeAndDistance.slice(2),sizeView.slice(1,4));
+      if(process.env.SHOTS){
+        await p.waitForTimeout(430);
+        await p.screenshot({path:room?'/tmp/beam-room.png':'/tmp/beam-vr.png'});
+      }
+      await p.waitForFunction(()=>scene.getObjectByName('Light travel time')?.material.uniforms.direction.value===-1);
+      await say('Bring them together');
+      await p.waitForFunction(()=>!scene.getObjectByName('Light travel time')?.visible);
       await say('Back to orbits');
       await p.waitForFunction(()=>messages.some(m=>m.includes('Closed the size comparison')));
       await p.waitForFunction(()=>!scene.getObjectByName('Relative diameters')&&scene.getObjectByName('target-jupiter'));
