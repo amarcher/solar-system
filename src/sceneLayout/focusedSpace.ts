@@ -71,6 +71,7 @@ export function requiredExpansion(focusId: string, extent: number, planets: read
 export interface FocusSpace {
   background: Background;
   scale: number; offset: Vector3; previousScale: number; previousOffset: Vector3;
+  departure?: string;
   focusId: string | null; focusRaw: Vector3; focusPosition: Vector3; clearance: number;
   raw: Map<string, Vector3>; paths: Map<string, OrbitReference>;
 }
