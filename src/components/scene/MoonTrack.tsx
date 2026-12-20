@@ -15,7 +15,7 @@ export function MoonTrack({ id, points }: { id: string; points: Float32Array }) 
   useFrame(({ size, gl }) => {
     const track = mesh.current;
     if (!track || !material.current) return;
-    const remaining = chart?.aim?.id === id ? chart.aim.until - performance.now() : 0;
+    const remaining = chart?.remaining(id) ?? 0;
     track.visible = remaining > 0 && !gl.domElement.closest('.app--cinema');
     if (!track.visible) return;
     updateRibbon(points, shape);
@@ -37,8 +37,7 @@ export function MoonMarker({ id, radius }: { id: string; radius: number }) {
     const ring = mark.current;
     if (!ring?.parent) return;
     const disc = chart?.get(id);
-    ring.visible = !!disc && !disc.blocked && chart?.aim?.id === id &&
-      chart.aim.until > performance.now() && !gl.domElement.closest('.app--cinema');
+    ring.visible = !!disc && !disc.blocked && (chart?.remaining(id) ?? 0) > 0 && !gl.domElement.closest('.app--cinema');
     if (!ring.visible || !disc) return;
     ring.parent.getWorldQuaternion(ring.quaternion).invert().multiply(camera.getWorldQuaternion(facing));
     ring.scale.setScalar(radius * (1 + 5 / disc.pixels));

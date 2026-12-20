@@ -131,7 +131,7 @@ export function PlanetMesh({ cloudFlight, cloudSound, cruising, melas, stormGuid
       display.current.scale.setScalar(globe?.scale ?? (retreat ? 1 + (scale - 1) * Math.exp(-10 * delta) : 1));
     }
     if (mark.current && globe) {
-      mark.current.visible = sizing?.aim?.id === planet.id && performance.now() < sizing.aim.until;
+      mark.current.visible = (sizing?.remaining(planet.id) ?? 0) > 0;
       if (mark.current.visible) {
         mark.current.quaternion.copy(camera.quaternion);
         mark.current.scale.setScalar(planet.visualRadius * (1 + 5 / globe.pixels));

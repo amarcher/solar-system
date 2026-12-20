@@ -1259,6 +1259,18 @@ try {
     await p.goto('/');
     await p.getByRole('button', {name:'Talk to Stella', exact:true}).first().click();
     await p.waitForFunction(() => window.session);
+    const aimPlanet = async name => {
+      // Aim at the rendered globe after the labels have faded.
+      const [x,y] = await p.evaluate(name=>{
+        const scene = scenes.find(s=>s.getObjectByName('planet-axis-'+name));
+        const globe = scene.getObjectByName('planet-axis-'+name);
+        const {camera,gl} = scene.__r3f.root.getState();
+        const v = globe.getWorldPosition(globe.position.clone()).project(camera);
+        const box = gl.domElement.getBoundingClientRect();
+        return [box.left+(1+v.x)*box.width/2,box.top+(1-v.y)*box.height/2];
+      },name);
+      await p.mouse.move(x,y);
+    };
     for (const [path, question, name, track] of [
       ['/', 'Trace the orbit of Jupiter', 'Jupiter', 'orbit-jupiter'],
       ['/planets/jupiter', 'Which one is Europa?', 'Europa', 'moon-track-europa'],
@@ -1266,7 +1278,13 @@ try {
       assert.equal(new URL(p.url()).pathname, path);
       await p.waitForTimeout(3900);
       const before = p.url();
-      await p.getByRole('button',{name:'Explore '+name,exact:true}).hover({force:true});
+      if (name==='Jupiter') await aimPlanet('jupiter');
+      else await p.getByRole('button',{name:'Explore '+name,exact:true}).hover({force:true});
+      if(name==='Jupiter'){
+        await p.waitForTimeout(420);
+        await p.mouse.move(5,5);
+        await p.waitForTimeout(750);
+      }
       const identification = await p.evaluate(()=>{
         session.onMessage({source:'user',message:'What’s that?'});
         return updates.at(-1);
@@ -1274,6 +1292,18 @@ try {
       assert.ok(identification.includes('They pointed to '+name+'.'), identification);
       await p.mouse.move(5,5);
       await p.waitForFunction(id=>scenes.some(s=>s.getObjectByName(id)?.material.uniforms.emphasis.value>.9),track);
+      if(name==='Jupiter'){
+        await aimPlanet('saturn');
+        const size = await p.evaluate(()=>{
+          session.onMessage({source:'user',message:'Which one is bigger?'});
+          return updates.at(-1);
+        });
+        assert.match(size,/Jupiter is about 1.19 times as wide as Saturn/);
+        await p.mouse.move(5,5);
+        await p.waitForFunction(()=>['orbit-jupiter','orbit-saturn'].every(id=>
+          scenes.some(s=>s.getObjectByName(id)?.material.uniforms.emphasis.value>.9)));
+        if(process.env.SHOTS) await p.screenshot({path:'/tmp/stella-pair.png'});
+      }
       const reply = await p.evaluate(async ([message,name])=>{
         session.onMessage({source:'user',message});
         const tool = name==='Europa' ? 'navigate_to_moon' : 'navigate_to_planet';
@@ -1302,7 +1332,11 @@ try {
       }, message);
       if (name==='Jupiter') {
         assert.match(await follow('Tell me about it'), /11.9 Earth years/);
-        await follow('Take me there');
+        await aimPlanet('saturn');
+        assert.match(await follow('Which is smaller?'), /Saturn is about 120536/);
+        assert.match(await follow('Take me there'), /Ask which world/);
+        assert.equal(p.url(),before);
+        await follow('Take me to the larger one');
         await p.waitForURL('**/planets/jupiter');
       } else {
         assert.match(await follow('How long does it take to go around?'), /3.55 Earth days/);

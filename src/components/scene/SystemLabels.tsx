@@ -45,10 +45,10 @@ export function SystemLabels({
   const samples = useRef(new Map<string, { x:number; y:number; time:number; steady:boolean }>());
   useImperativeHandle(orbitGuide, () => {
     if (!overview && !parent) return () => undefined;
-    const guide = createOrbitGuide(parent?.id, id => {
+    const guide = createOrbitGuide(parent?.id, (id, second) => {
       const body = sizing.get(id);
       if (!body) return 'The body is outside this view. No highlight confirmed.';
-      sizing.highlight(id, orbitDuration);
+      sizing.highlight(id, orbitDuration, second);
       const primary = parent && sizing.get(parent.id);
       const x = body.x ?? .5, y = body.y ?? .5;
       const dx = x - (primary?.x ?? .5), dy = y - (primary?.y ?? .5);
@@ -64,6 +64,7 @@ export function SystemLabels({
         (explore ? ' Explore motion is illustrative.' : ' The Orrery uses the simulation date.');
     }, () => {
       const id = sizing.pointer.read();
+      if (Array.isArray(id)) return;
       const disc = id && sizing.get(id);
       return disc && !disc.blocked ? id : undefined;
     });

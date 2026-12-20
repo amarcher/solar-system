@@ -1953,14 +1953,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   const focused = focusId ? BODY_BY_ID.get(focusId) : undefined;
   // While visiting a planet or one of its moons, that planet's moons can be chosen too.
-  const [cue, setCue] = useState<{id: string}>();
+  const [cue, setCue] = useState<string[]>();
   const chartOpen = session && !active && !pass && !rhythm && !visiting && !surface && !focused?.parentId;
   useEffect(() => {
     if (!cue) return;
     const timer = window.setTimeout(() => setCue(undefined), orbitDuration);
     return () => window.clearTimeout(timer);
   }, [cue]);
-  const pointedId = chartOpen ? cue?.id ?? hoveredId : null;
+  const pointed = chartOpen ? cue ?? (hoveredId ? [hoveredId] : []) : [];
   const family = focused ? focused.parentId ?? focused.id : null;
   const tappable = ascent || eclipse || lineup || visiting || surface || active ? [] : family ? [...(pass && focused ? [focused] : BODIES), ...MOON_BODIES
     .filter(moon => moon.parentId === family && (!rhythm || resonant(moon.id)) && (!pass || moon.id==='io' || moon.id==='europa'))
@@ -3313,8 +3313,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const {pointers, pointOrbit} = useMemo(() => {
     const pointers = new OrbitPointers();
     const pointOrbit = chartOpen && !browsing
-    ? createOrbitGuide(focusId ?? undefined, id => {
-        setCue({id});
+    ? createOrbitGuide(focusId ?? undefined, (id, second) => {
+        setCue(second ? [id, second] : [id]);
         return 'Tracing its orbit in gold for a few seconds. The viewer may need to look around. Do not assume the body is visible.';
       }, () => aimedControl ? undefined : pointers.read()) : undefined;
     return {pointers, pointOrbit};
@@ -3984,7 +3984,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             roomFrame={returnFrame ?? (planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame : undefined)}
             roomSun={planet.id==='jupiter' && (visiting || eclipse) ? moonSun : undefined}
             room={live}
-            pointedId={!focused || focused.id === planet.id ? pointedId : null}
+            pointedIds={!focused || focused.id === planet.id ? pointed : undefined}
             stormGuide={planet.id==='jupiter' && !active && !lineup ? stormGuide : undefined}
             roomPass={planet.id==='jupiter'?pass:undefined}
             visible={ascent ? planet.id===family : (!pass && !eclipse && !visiting) || planet.id==='jupiter'}
@@ -4030,14 +4030,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             }} onHover={(over) => setHoveredId((current) => (over ? body.id : current === body.id ? null : current))} />
         ))}
         {/* The name grows when pointed at, so it is clear what a tap will choose. */}
-        {tappable.filter(body=>!session || body.id===focusId || body.id===pointedId || body.id===hoveredId).map(body => (
+        {tappable.filter(body=>!session || body.id===focusId || pointed.includes(body.id) || body.id===hoveredId).map(body => (
           <BodyLabel
             key={body.id}
             body={body}
             arrows={tidalView && tides && body.id === focusId}
             source={body.id === tideSource?.target ? tideSource.source : undefined}
             returnToJupiter={inspecting && body.id === 'io' ? back : undefined}
-            large={body.id === focusId || body.id === pointedId || body.id === hoveredId}
+            large={body.id === focusId || pointed.includes(body.id) || body.id === hoveredId}
           />
         ))}
         {roomPin && <MoonMarker spot={roomPin.spot}/>}
