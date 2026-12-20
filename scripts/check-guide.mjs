@@ -52,6 +52,31 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if(process.env.WELCOME){
+    for(const [request,cue] of [['Familiar','Turning toward Earth’s night side'],['The second one','Kraken Mare, Titan'],['Somewhere a little terrifying','Flying over Io']]){
+      await p.goto('/',{waitUntil:'networkidle'});
+      await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+      await p.waitForFunction(()=>window.session);
+      assert.match(await p.evaluate(()=>session.overrides.agent.firstMessage),/familiar.*beautiful.*terrifying/);
+      const ask=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+      if(request==='The second one'){
+        await ask('What are my options?');
+        await p.waitForFunction(()=>updates.some(t=>t.includes('Ask which one')));
+        assert.equal(new URL(p.url()).pathname,'/');
+      }
+      await ask(request);
+      await p.waitForFunction(cue=>updates.some(t=>t.includes(cue)),cue);
+      assert.match(await p.evaluate(()=>session.clientTools.navigate_to_planet({name:'Mars'})),/already handled/);
+      await p.waitForTimeout(2700);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/arrival-'+request.split(' ')[0]+'.jpg',quality:95});
+      const expected=request==='Familiar'?'/planets/earth?shot=night':request==='The second one'?'/?scene=kraken':'/?scene=io-plains';
+      assert.equal(new URL(p.url()).pathname + new URL(p.url()).search, expected);
+      console.log(request,p.url());
+      assert.deepEqual(errors,[]);
+    }
+    await browser.close();
+    process.exit(0);
+  }
   if(process.env.JUNO_STORY){
     await p.route('**/api/astronomy-news',r=>r.fulfill({status:503,json:[]}));
     await p.goto('/',{waitUntil:'networkidle'});

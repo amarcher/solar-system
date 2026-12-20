@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Stella’s opening invitation
+
+Start a conversation from the solar system overview. Stella offers three choices aloud. “Familiar” turns Earth to the night side. “Beautiful” opens the illustrated Kraken Mare coast, through a window in mixed reality. “A little terrifying” visits the volcanic plains of Io or opens Juno’s historical infrared measurements on the floating Io globe in mixed reality. No answer is required. The visitor chooses when to enter full immersion.
+
+“What are my options?” names the destinations. Short and ordinal answers apply to the opening exchange for up to a minute. Explicit requests like “Show me something beautiful” also work later from the overview. Existing planet and scene requests remain available.
+
+Run `WELCOME=1 node scripts/check-guide.mjs` and `XR_GUIDE=http://localhost:4324 WELCOME=Beautiful node scripts/check-headset.mjs` on the scripted development server. Repeat with `Familiar`, `Terrifying` and `ROOM_GUIDE=1` for room mode. These exercise scene selection with simulated transcripts and microphone transport.
+
 ### Touch time on Jupiter’s moon trails
 
 Open [the resonance overview](https://spaceexplorer.tech/?scene=resonance&alignment=opposite-sides) or [the headset comparison](https://spaceexplorer.tech/ar?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,0,0). Point at a bright arc and look for three white highlights. Each is the position of a different moon at the same earlier instant. Tap or squeeze to go there. Paused stays paused and playback keeps moving. In a counted lap, points before the start are unavailable. Dragging the moon itself still scrubs the clock.

@@ -10,6 +10,7 @@ import {ioInteriorBrief,ioInteriorHint} from '../features/pilot/ioInterior';
 import {edgeHint,type RingVisit} from '../features/rings/edge';
 import { portraitHint } from '../features/pilot/portraitGuide';
 import { asksPerseverance } from '../features/curiosity/singing';
+import {welcome,welcomeConversation} from '../voice/welcome';
 import { sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
 import { marsCommand } from '../features/curiosity/mars';
 import { bennuCommand, type Bennu } from '../features/bennu/model';
@@ -155,6 +156,12 @@ export interface ArControls {
   back: (toReport?:boolean) => boolean;
   refreshFlyby?:()=>void;
   focusId: () => string | null;
+}
+
+function atOverview(view: ArControls | null) {
+  return view?.focusId()===null && !view.surface && !view.photo && !view.section &&
+    !view.signal && !view.rock && !view.diameterPair && !view.windowWorld && !view.diveEntry &&
+    !view.skyJourney && !view.moonSite && !view.craftStatus && !view.journey?.active;
 }
 
 function headsetLocation(view:ArControls) {
@@ -473,11 +480,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         return id ? `Flying to ${bodyName(id)} now.` : 'Flying back to the room view.';
       };
       const unsupported = Object.fromEntries(UNSUPPORTED_TOOLS.map((tool) => [tool, () => UNSUPPORTED_REPLY]));
+      const invited=atOverview(controls.current);
+      const greet=welcomeConversation(invited);
       const live = await Conversation.startSession({
         agentId: AGENT_ID,
         connectionType: 'websocket',
-        overrides: { agent: { firstMessage: controls.current?.focusId()===null && !controls.current.surface && !controls.current.photo
-          ? 'Hi, I’m Stella. Where shall we go? Name a world, or say “show me the scenes”.'
+        overrides: { agent: { firstMessage: invited ? welcome
           : controls.current?.virtual ? 'Hi, I’m Stella. Name a world or say “surprise me”.' : FIRST_MESSAGE } },
         clientTools: {
           ...unsupported,
@@ -504,8 +512,23 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           const here = controls.current;
           const journal=here?.journal?.(message);
           if(journal){
+            greet(message);
             turn.begin('stay');
             conversation.current?.sendContextualUpdate(journal);
+            return;
+          }
+          const opening=greet(message,here && atOverview(here) ? here.virtual?'vr':'ar' : undefined);
+          if(opening){
+            turn.begin('discover');
+            suggestions.clear();
+            let answer:string;
+            if(opening.kind==='window'){
+              answer=here?.previewWorld?.('kraken') ? opening.cue : 'Stay here. The room window is not ready yet.';
+            }else if(opening.kind==='open'){
+              const result=explore(opening.scene);
+              answer=result===UNSUPPORTED_REPLY ? result : result+' Wait for confirmation before offering this cue. '+opening.cue;
+            }else answer=opening.message;
+            conversation.current?.sendContextualUpdate(answer);
             return;
           }
           const liftReply=here?.liftCommand?.(message);
