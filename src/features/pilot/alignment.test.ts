@@ -411,3 +411,25 @@ it('does not announce an alignment for an arbitrary lap start or finish', () => 
   clock.revisit('europa');
   expect(selected).toEqual(['europa-ganymede', 'io-europa']);
 });
+
+it('revisits a trail point across zero without changing playback or losing the count', () => {
+  const clock = new ResonanceClock();
+  clock.selectSweep(-2);
+  expect(clock.current).toBe(30);
+  clock.advance(0.1);
+  expect(clock.current).toBeCloseTo(30.1);
+  clock.seek('io-europa',true);
+  clock.selectSweep(6);
+  clock.advance(0.1);
+  expect(clock.current).toBe(6);
+  expect(clock.held).toBe(true);
+  expect(clock.heldPair).toBeUndefined();
+  clock.restoreLap(0,32);
+  clock.selectSweep(30);
+  expect(clock.lapElapsed).toBe(30);
+  expect(clock.held).toBe(true);
+  clock.release();
+  clock.selectSweep(28);
+  clock.advance(0.1);
+  expect(clock.lapElapsed).toBeCloseTo(28.1);
+});

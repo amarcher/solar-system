@@ -5,6 +5,7 @@ import type { MoonOrbitShape } from '../../astronomy/moonOrbitShape';
 // One staged Laplace cycle. The offset keeps all three from lining up
 // on the same side. Angles are mean longitudes in Jupiter's equator.
 export const cycleSeconds = 32;
+export const sweepDuration = cycleSeconds / 8;
 export function conjunctionStrength(angle: number) {
   return 1 - MathUtils.smoothstep(angle, 0.03, 0.48);
 }
@@ -13,6 +14,7 @@ export const sweepBrief =
   'During a counted lap in the overview, each gold diamond between tracks records one neighboring conjunction. Select a gold mark to pause at that pair’s latest meeting. Ask “Show me the first Io and Europa alignment” or “How many alignments so far?” ' +
   'At a held conjunction ask “Why does this alignment matter?” to compare mutual pull with Jupiter’s tide. “Show their pull” highlights the aligned pair. ' +
   'The bright arcs trace equal intervals of model time behind each moon. Compare fractions of a lap, not lengths. ' +
+  'Point at a bright arc to preview where all three moons were together. Select the arc to return them there. This preserves play or pause. Offer “go back half a trail”. ' +
   'On circular tracks Io sweeps half a lap, Europa a quarter and Ganymede an eighth. On ovals each moon speeds up near Jupiter. The arcs are guides, not material trails. ';
 export const beats = {
   io: { turns: 4, peri: 0, offset: 0, color: '#ffb457', bulge: 0.19 },

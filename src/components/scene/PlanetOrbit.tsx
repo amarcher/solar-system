@@ -138,7 +138,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tida
   const angleRef = useRef(startingAngle(planet.id));
 
   useFrame((_, delta) => {
-    guides?.fade(roomLift?.ink ?? visit?.pilot?.rise?.ink ?? 1);
+    guides?.fade(roomLift?.ink ?? visit?.pilot?.rise?.ink ?? 1, clock?.sweepPreview);
     // Under reduced motion the pilot holds the illustration until explicit
     // Resume. Only the three resonant moons should start moving then.
     if ((resonance || surfaceClock) && !(visit?.pilot ? visit.paused : paused)) {

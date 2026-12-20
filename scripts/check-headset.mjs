@@ -2215,6 +2215,35 @@ try {
     }
     if (lesson) {
       await p.waitForFunction(()=>window.guide);
+      if(lesson==='sweep'){
+        await p.waitForFunction(()=>scene.getObjectByName('Moon trail'));
+        await p.waitForTimeout(2400);
+        const read=()=>p.evaluate(()=>['io','europa','ganymede'].map(id=>{
+          const arc=scene.getObjectByName(id+' equal-time arc');
+          const path=arc.geometry.attributes.position;
+          const middle=arc.position.clone().fromBufferAttribute(path,(path.count/2-1)/2);
+          return {moon:arc.parent.children.find(c=>c.isGroup).position.toArray(),past:middle.toArray()};
+        }));
+        const before=await read();
+        await p.evaluate(point=>aimAt('io equal-time arc',0,false,.22,point),before[0].past);
+        await p.waitForFunction(()=>['io','europa','ganymede'].every(id=>
+          Math.abs(scene.getObjectByName(id+' equal-time arc').material.uniforms.preview.value-.5)<.01));
+        await select('io equal-time arc',before[0].past);
+        await p.waitForTimeout(350);
+        const after=await read();
+        for(const [i,m] of after.entries())
+          assert.ok(Math.hypot(...m.moon.map((x,j)=>x-before[i].past[j]))<.01);
+        await say('Go back half a trail');
+        await p.waitForTimeout(400);
+        const spoken=await read();
+        for(const [i,m] of spoken.entries())
+          assert.ok(Math.hypot(...m.moon.map((x,j)=>x-after[i].past[j]))<.01);
+        assert.ok(await p.evaluate(()=>messages.some(m=>m.includes('Moved all three moons back by one sixteenth'))));
+        assert.deepEqual(guideErrors,[]);
+        console.log(room?'AR':'VR','Revisited Io’s trail on all three moons with controller and Stella');
+        await browser.close();
+        process.exit(0);
+      }
       if (process.env.SUGGEST && lesson==='titan') {
         await say('What should we see next?');
         await context(room?'miniature Dragonfly':'real Cassini radar image');

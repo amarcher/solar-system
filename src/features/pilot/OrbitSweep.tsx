@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { DoubleSide, Vector3, type BufferGeometry, type PlaneGeometry } from 'three';
 import { orbitRibbon, updateRibbon } from '../../sceneLayout/orbitRibbon';
 import { moonOrbitPoint, type MoonOrbitShape } from '../../astronomy/moonOrbitShape';
-import { laplace, cycleSeconds, type ResonantMoon } from './resonance';
+import { laplace, sweepDuration, type ResonantMoon } from './resonance';
 import { useGuideInk, guideFragment, guideVertex, type Guides } from './resonanceGuides';
 
 type Orbit = RefObject<{ value: MoonOrbitShape }>;
@@ -70,7 +70,7 @@ export function OrbitSweep({
     prev.radius = radius;
     const position = strip.current.attributes.position;
     for (let i = 0; i <= steps; i++) {
-      const t = time - ((1 - i / steps) * cycleSeconds) / 8;
+      const t = time - (1 - i / steps) * sweepDuration;
       moonOrbitPoint(shape, radius, laplace(id, t) - shape.periapsis, point);
       position.setXYZ(i, point.x, 0, point.z);
       position.setXYZ(i + steps + 1, point.x, 0, point.z);

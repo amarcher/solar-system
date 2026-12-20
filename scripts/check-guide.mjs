@@ -1662,6 +1662,18 @@ try {
   }
   if (process.env.ORBIT_COUNT) {
     await wait('Ganymede (violet)');
+    if(process.env.SWEEP){
+      await say('What are those bright trails?');
+      await wait('Each bright trail spans the same time');
+      await say('Go back half a trail');
+      await wait('Moved all three moons back by one sixteenth');
+      await say('How many alignments so far?');
+      await wait('Io and Europa 1, Europa and Ganymede 0.');
+      assert.deepEqual(errors,[]);
+      console.log('Stella rewound the three trails and updated the conjunction count.');
+      await browser.close();
+      process.exit(0);
+    }
     await say('How many laps so far?');
     await wait('Io 2, Europa 1, Ganymede 0.');
     await say('How many alignments so far?');
