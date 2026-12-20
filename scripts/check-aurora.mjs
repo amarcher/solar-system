@@ -103,6 +103,14 @@ try {
     assert.ok(result.left.every((n) => n < 5));
     await p.emulateMedia({ reducedMotion: 'no-preference' });
     await p.waitForFunction(() => ribbon.material.uniforms.seconds.value > 0.3, null, { timeout: 5000 });
+    let release;
+    const wait = new Promise((resolve) => {
+      release = resolve;
+    });
+    await p.route('**/scenes/ganymede-stis.jpg', async (route) => {
+      await wait;
+      await route.continue();
+    });
     await p.goto('/planets/jupiter/moons/ganymede?scene=orbit&compare=aurora');
     await p.waitForFunction(
       () => window.ribbon?.count === 6 && ribbon.material.uniforms.magnification.value > 2.95,
@@ -115,6 +123,12 @@ try {
     await press('More');
     await press('Hubble’s image of Ganymede’s auroras');
     const plate = p.locator('img[src$="ganymede-stis.jpg"]');
+    const pending = p.locator('dialog.jupiter-photo[aria-busy="true"]');
+    await pending.waitFor();
+    assert.equal(await pending.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+    if (process.env.FRAMES) await p.screenshot({ path: process.env.FRAMES + '-pending-' + mobile + '.jpg' });
+    release();
+    await pending.waitFor({ state: 'hidden' });
     await plate.waitFor();
     await plate.evaluate((img) => img.decode());
     assert.equal(await plate.evaluate((img) => img.naturalWidth), 1400);

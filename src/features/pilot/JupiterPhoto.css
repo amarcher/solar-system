@@ -15,6 +15,17 @@
     500 15px 'Space Grotesk',
     sans-serif;
 }
+.jupiter-photo[aria-busy='true'],
+.jupiter-photo[aria-busy='true']::backdrop {
+  background: transparent;
+}
+.jupiter-photo[aria-busy='true'] .jupiter-photo__stage {
+  cursor: progress;
+}
+/* Keep Back available. Never label the underlying illustration as a photo. */
+.jupiter-photo[aria-busy='true'] :is(img, a, strong, button:not(:first-child)) {
+  visibility: hidden;
+}
 .jupiter-photo__stage {
   position: absolute;
   inset: 0;

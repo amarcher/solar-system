@@ -23,6 +23,7 @@ export function JupiterPhoto({
   voice,
   talking,
   plate,
+  loading,
   position,
   setPosition, winds, setWind, grid, reduced,
 }: {
@@ -32,6 +33,7 @@ export function JupiterPhoto({
   report: (status: 'ready' | 'failed') => void;
   voice?: () => void;
   talking: boolean;
+  loading: boolean;
   plate?: IoPhoto | typeof auroraPhoto;
   position: number;
   winds: Winds;
@@ -107,6 +109,7 @@ export function JupiterPhoto({
   return (
     <dialog
       className="jupiter-photo"
+      aria-busy={!comparing && loading}
       ref={dialog}
       aria-label={plate?.label ?? 'Jupiter · Hubble'}
       onCancel={(e) => {
@@ -158,7 +161,18 @@ export function JupiterPhoto({
             draggable={false}
             alt={plate?.description ?? 'Hubble’s global map of Jupiter, June 2019'}
             src={plate?.src ?? jupiterCloudMap.variants[0].path}
-            onLoad={() => report('ready')}
+            onLoad={async (event) => {
+              // Keep the underlying scene visible through decoding, including
+              // on a cold visit. A late load must not update a reopened plate.
+              const img = event.currentTarget;
+              const src = img.src;
+              try {
+                await img.decode();
+              } catch {
+                if (!img.naturalWidth) return;
+              }
+              if (img.isConnected && img.src === src) report('ready');
+            }}
             onError={() => {
               setFailed(true);
               report('failed');
