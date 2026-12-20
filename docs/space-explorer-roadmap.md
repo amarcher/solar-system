@@ -538,9 +538,17 @@ Run `BASE_URL=http://localhost:4326 node scripts/check-journal.mjs` for desktop,
 
 On the web, select the camera on a saved simulation in the expedition journal. This opens the held viewpoint in a new page load, ending any active voice session. Pick 16:9, 1:1, 4:5 or 9:16. Check the composition and let fine terrain finish loading. Download a PNG or use the cross or Escape to fly from the saved pose. To change the angle, move in flight and save another view.
 
-The existing scene renders at the requested dimensions. The export includes the rendered world and any in-scene guides. HTML controls, labels and dialogs stay out. The info button shows the illustration credit and links back to the interactive view. PNG metadata includes these details, which social platforms may strip. Retain the credits separately when publishing. Archive photos and XR passthrough are outside this tool. Video sequencing and frame-accurate recording remain open.
+The existing scene renders at the requested dimensions. The export includes the rendered world and any in-scene guides. HTML controls, labels and dialogs stay out. The info button shows the illustration credit and links back to the interactive view. PNG metadata includes these details, which social platforms may strip. Retain the credits separately when publishing. Archive photos and XR passthrough are outside this tool. Multi-shot sequencing and synchronized narration remain open.
 
 Run `BASE_URL=http://localhost:4326 node scripts/check-photo.mjs` for a desktop Kraken Mare and emulated touch Europa round trip. Set `SHOTS` to a local directory to keep the PNGs and browser previews. Check a physical phone for memory pressure and download handling before promising mobile support.
+
+### Motion from the same saved shot
+
+Choose the frame in the web camera, then the video icon. Choose 6, 15 or 30 seconds. Leave the observer in place for changing light, waves or orbital motion. The paper plane starts forward travel on supported surfaces. Select the triangle to render, review the silent clip and download the MP4. Cancel or reset reloads the original saved pose. After a render, closing the camera reloads that pose in flight. Controls and microphone audio stay out of the file. A comment records the viewpoint link, illustration credit and movement setting.
+
+A browser with WebCodecs and H.264 encoding is required. The encoder loads on request. Rendering uses the existing canvas at 30 fixed simulation steps per second of output. Keep the tab visible. The elapsed wait varies with device speed. The lunar replay advances at up to 600×, easing the rate down for a clip that would exceed its end. A counted orbital lap can still stop at its scheduled end. Allow textures to settle before starting. Local video export has no voice or headset recording path.
+
+Run `BASE_URL=http://localhost:4326 node scripts/check-clip.mjs` with Chrome, ffmpeg and ffprobe. Set `SCENE=kraken CLIP_SECONDS=30` to check the full-length flight. Use `SHOTS` for a directory to retain MP4s. Check frame timestamps, visual continuity, pose and wave clock, MP4 credits, playback and exit. Desktop Chrome and touch emulation cover the current checks. Verify native phone file handling separately.
 
 ### Expedition journal in the headset
 

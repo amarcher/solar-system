@@ -25,6 +25,7 @@
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "astronomy-engine": "^2.1.19",
+    "mediabunny": "1.66.8",
     "meshoptimizer": "1.0.1",
     "posthog-js": "^1.364.6",
     "postprocessing": "^6.38.3",

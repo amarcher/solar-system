@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { destination } from './entries';
 import { credit, creditedPNG } from './photoCredit';
+import { Clip, type Scene } from './Clip';
 import './Photo.css';
 
 const formats = [
@@ -11,9 +12,9 @@ const formats = [
   { label: '4:5', width: 1080, height: 1350 },
   { label: '9:16', width: 1080, height: 1920 },
 ];
-type Props = {
+type Props = Scene & {
   path: string;
-  ready: boolean;
+
   resize: (size: { width: number; height: number }) => void;
   close: () => void;
 };
@@ -42,7 +43,10 @@ export default function Photo(props: Props) {
   return <Composer {...props} title={item.title} />;
 }
 
-function Composer({ path, ready, resize, close, title }: Props & { title: string }) {
+function Composer({ path, resize, close, title, ...scene }: Props & { title: string }) {
+  const ready = !!scene.visit?.pilot && !scene.manual;
+  const [video, film] = useState(false);
+  const [clip, review] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const [format, choose] = useState(formats[0]);
@@ -71,6 +75,7 @@ function Composer({ path, ready, resize, close, title }: Props & { title: string
     resize({ width, height });
   }, [width, height, resize]);
   useEffect(() => {
+    if (scene.manual) return;
     const canvas = preview.current;
     const ctx = canvas?.getContext('2d', { alpha: false });
     if (!canvas || !ctx) return;
@@ -101,7 +106,7 @@ function Composer({ path, ready, resize, close, title }: Props & { title: string
       clearTimeout(timeout);
       detach();
     };
-  }, [ready, width, height]);
+  }, [ready, width, height, scene.manual]);
 
   function download() {
     if (!preview.current) return;
@@ -126,7 +131,7 @@ function Composer({ path, ready, resize, close, title }: Props & { title: string
     <dialog
       ref={dialog}
       className="scene-photo ph-no-capture"
-      aria-label="Compose photo"
+      aria-label={video ? 'Compose video' : 'Compose photo'}
       onClose={close}
     >
       <header>
@@ -134,6 +139,16 @@ function Composer({ path, ready, resize, close, title }: Props & { title: string
           {icon(icons.close)}
         </button>
         <strong>{title}</strong>
+        {!video && 'VideoEncoder' in window && (
+          <button
+            aria-label="Compose video"
+            title="Compose video"
+            disabled={!visible || error || saving}
+            onClick={() => film(true)}
+          >
+            {icon('M2 5h13v14H2zM15 10l7-4v12l-7-4')}
+          </button>
+        )}
         <button
           aria-label="Photo credits"
           aria-expanded={info}
@@ -149,8 +164,9 @@ function Composer({ path, ready, resize, close, title }: Props & { title: string
           width={width}
           height={height}
           aria-label={title}
-          style={{ visibility: visible ? 'visible' : 'hidden' }}
+          style={{ visibility: visible ? 'visible' : 'hidden', display: clip ? 'none' : undefined }}
         />
+        {clip && <video aria-label="Clip preview" src={clip} controls playsInline muted />}
         {(!visible || error) && (
           <span role="status">
             {error ? 'Image unavailable. Try another format or return to flight.' : 'Rendering…'}
@@ -159,36 +175,54 @@ function Composer({ path, ready, resize, close, title }: Props & { title: string
         {info && (
           <aside>
             {credit(path)} <a href={path}>Open viewpoint</a>
+            {video && (
+              <a href="https://www.npmjs.com/package/mediabunny/v/1.66.8" target="_blank" rel="noreferrer">
+                Mediabunny source · MPL 2.0
+              </a>
+            )}
           </aside>
         )}
       </section>
       <footer>
-        <small>
-          {width} × {height} · PNG
-        </small>
-        {formats.map((f) => (
-          <button
-            key={f.label}
-            aria-pressed={f === format}
-            onClick={() => {
-              if (f !== format) {
-                show(false);
-                fail(false);
-                choose(f);
-              }
-            }}
-          >
-            {f.label}
-          </button>
-        ))}
-        <button
-          aria-label="Download PNG"
-          title="Download PNG"
-          disabled={!visible || error || saving}
-          onClick={download}
-        >
-          {icon('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5')}
-        </button>
+        {video ? (
+          <Clip
+            {...scene}
+            canvas={preview}
+            path={path}
+            title={title}
+            back={() => film(false)}
+            review={review}
+          />
+        ) : (
+          <>
+            <small>
+              {width} × {height} · PNG
+            </small>
+            {formats.map((f) => (
+              <button
+                key={f.label}
+                aria-pressed={f === format}
+                onClick={() => {
+                  if (f !== format) {
+                    show(false);
+                    fail(false);
+                    choose(f);
+                  }
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+            <button
+              aria-label="Download PNG"
+              title="Download PNG"
+              disabled={!visible || error || saving}
+              onClick={download}
+            >
+              {icon('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5')}
+            </button>
+          </>
+        )}
       </footer>
     </dialog>
   );

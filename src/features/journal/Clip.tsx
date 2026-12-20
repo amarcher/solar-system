@@ -1,0 +1,214 @@
+import type { RootState } from '@react-three/fiber';
+import { useLayoutEffect, useEffect, useRef, useState, type RefObject } from 'react';
+import { useAstronomy } from '../../astronomy/useAstronomy';
+import type { Visit } from '../visit/model';
+import { icons } from '../pilot/icons';
+import { eclipseRate, eclipseEnd } from '../pilot/eclipse';
+
+export type Scene = {
+  visit?: Visit;
+  renderer: RefObject<RootState['get'] | null>;
+  manual: boolean;
+  setManual: (manual: boolean) => void;
+};
+
+type Props = Scene & {
+  canvas: RefObject<HTMLCanvasElement | null>;
+  path: string;
+  title: string;
+  back: () => void;
+  review: (url: string) => void;
+};
+
+function mark(d: string) {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+export function Clip({ visit, renderer, manual, setManual, canvas, path, title, back, review }: Props) {
+  const [seconds, duration] = useState(6);
+  const [flight, fly] = useState(false);
+  const [progress, update] = useState<number>();
+  const [failed, fail] = useState(false);
+  const [url, setUrl] = useState('');
+  const controller = useRef<AbortController | null>(null);
+  const current = useRef(visit);
+  useLayoutEffect(() => {
+    current.current = visit;
+  }, [visit]);
+  const { timeRef } = useAstronomy();
+  const pilot = visit?.pilot;
+  const [start] = useState(() => timeRef.current);
+  // Fit the remaining eclipse in the take rather than holding its last frame.
+  const rate = pilot?.aim.eclipse
+    ? Math.min(eclipseRate, (eclipseEnd - start) / (seconds * 1000))
+    : undefined;
+  const canFly =
+    pilot?.place.level === 'surface' && !!pilot.aim.cruise && !pilot.aim.dragonfly && !pilot.aim.dated;
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  function reset() {
+    controller.current?.abort();
+    // Reconstruct every moving body, observer and clock from the original snapshot.
+    location.replace(path + '&compose=photo');
+  }
+  async function render() {
+    const preview = canvas.current;
+    const ctx = preview?.getContext('2d');
+    if (!preview || !ctx || !pilot || controller.current) return;
+    const { signal } = (controller.current = new AbortController());
+    update(0);
+    try {
+      const { encode } = await import('./encode');
+      const next = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      let epoch = 0;
+
+      const file = await encode(
+        preview,
+        title,
+        path,
+        seconds,
+        flight
+          ? 'Forward flight'
+          : rate !== undefined
+            ? 'Eclipse · ' + Number(rate.toFixed(2)) + '×'
+            : 'Hold position',
+        async (time) => {
+          if (time === 0) {
+            setManual(true);
+            const deadline = performance.now() + 8000;
+            const wait = async () => {
+              await next();
+              signal.throwIfAborted();
+              if (performance.now() > deadline) throw new Error('Scene not ready');
+            };
+            while (renderer.current?.().frameloop !== 'never') await wait();
+            // A queued invalidation can still run with a RAF timestamp after
+            // switching to manual mode. Drain it with the saved pose held.
+            while (renderer.current?.().internal.frames) await wait();
+            epoch = renderer.current!().clock.elapsedTime;
+            if (rate === undefined) {
+              current.current?.pilot?.send('play');
+              if (flight) current.current?.pilot?.send('fly');
+              while (current.current?.paused || (flight && !current.current?.pilot?.aim.cruise?.moving))
+                await wait();
+            }
+          }
+          await next();
+          signal.throwIfAborted();
+          const root = renderer.current?.();
+          if (root?.frameloop !== 'never' || !current.current?.pilot || root.gl.getContext().isContextLost())
+            throw new Error('Scene changed');
+          if (rate !== undefined) timeRef.current = start + time * 1000 * rate;
+          // In manual mode Fiber expects elapsed seconds, not RAF milliseconds.
+          // Copy before yielding since the GL drawing buffer is transient.
+          root.advance(epoch + time, false);
+          ctx.drawImage(root.gl.domElement, 0, 0);
+          update(Math.floor((100 * time) / seconds));
+        },
+        signal,
+      );
+      if (signal.aborted) return;
+      const href = URL.createObjectURL(file);
+      setUrl(href);
+      review(href);
+    } catch {
+      if (!signal.aborted) fail(true);
+    }
+  }
+  const again = (
+    <button title="Reset to saved view" aria-label="Reset to saved view" onClick={reset}>
+      {mark(icons.replay)}
+    </button>
+  );
+  if (failed)
+    return (
+      <>
+        <small role="alert">Couldn’t render MP4. Try a different browser.</small>
+        {manual ? again : <button onClick={back}>Back</button>}
+      </>
+    );
+  if (url)
+    return (
+      <>
+        {again}
+        <small>{seconds}s · MP4 · 30 fps</small>
+        <a
+          className="scene-photo__save"
+          aria-label="Download MP4"
+          title="Download MP4"
+          href={url}
+          download={'Space-Explorer-' + title.replace(/[^a-z0-9]+/gi, '-') + '-' + seconds + 's.mp4'}
+        >
+          {mark('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5')}
+        </a>
+      </>
+    );
+  if (progress !== undefined)
+    return (
+      <>
+        <progress aria-label="Rendering video" value={progress} max={100} />
+        <button aria-label="Cancel render" title="Cancel render" onClick={reset}>
+          {mark(icons.stop)}
+        </button>
+      </>
+    );
+  return (
+    <>
+      <small>
+        {rate !== undefined
+          ? rate <= 0
+            ? 'End of eclipse'
+            : Number(rate.toFixed(2)) + '×'
+          : flight
+            ? 'Forward flight'
+            : 'Hold position'}{' '}
+        · MP4 · 30 fps
+      </small>
+      <button title="Still camera" aria-label="Still camera" onClick={back}>
+        {mark(icons.photo)}
+      </button>
+      {[6, 15, 30].map((n) => (
+        <button key={n} aria-pressed={n === seconds} onClick={() => duration(n)}>
+          {n}s
+        </button>
+      ))}
+      {canFly && (
+        <button
+          aria-label="Forward flight"
+          title="Forward flight"
+          aria-pressed={flight}
+          onClick={() => fly(!flight)}
+        >
+          {mark(icons.fly)}
+        </button>
+      )}
+      <button
+        aria-label="Render MP4"
+        title="Render MP4"
+        disabled={rate !== undefined && rate <= 0}
+        onClick={render}
+      >
+        {mark(icons.play)}
+      </button>
+    </>
+  );
+}

@@ -58,12 +58,14 @@ const ringAxis = new Vector3(0, 0, 1);
 const mix = MathUtils.lerp;
 
 export function VisitRig({
+  composing,
   crossing,
   planet,
   navigate,
   visit,
   rotationRef,
 }: {
+  composing?: boolean;
   crossing?: import('../rings/edge').RingVisit;
   planet: Planet;
   navigate: (target: Destination) => void;
@@ -122,7 +124,8 @@ export function VisitRig({
     lastTurn?: Quaternion;
   }>(null);
   const reduceMotion = useReducedMotion();
-  const reduced = reduceMotion || visit.pilot?.instant;
+  // A saved shot opens at its endpoint, even on the first exported frame.
+  const reduced = composing || reduceMotion || visit.pilot?.instant;
   const crater = useRef<Mesh>(null);
   const shadowPath = useRef<ShadowMesh>(null);
   const siteOffset = visit.pilot?.place.observerOffset;
@@ -977,7 +980,7 @@ export function VisitRig({
     titan.current.cruise = cruise;
     titan.current.descending = !!pose?.descent;
     if (!returning) titan.current.mare = pose?.mare;
-    titan.current.paused = visit.paused || reduceMotion;
+    titan.current.paused = visit.paused || (reduceMotion && !composing);
     intendedFov.current = camera.fov;
     const goal = landing ? MathUtils.smoothstep(t, 0.5, 1) : 0;
     strength.current = reduced ? goal : MathUtils.damp(strength.current, goal, 10, dt);

@@ -190,6 +190,8 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
   const pilot = visit?.settings.pilot;
   const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
     ? location.pathname + location.search.slice(0, -'&compose=photo'.length) : undefined);
+  const renderer = useRef<import('@react-three/fiber').RootState['get'] | null>(null);
+  const [manual, setManual] = useState(false);
   const [output, resize] = useState<{ width: number; height: number }>();
   const site = pilot?.place;
   const lineup = site?.feature === 'tide-lineup' ? pilot?.alignmentClock : undefined;
@@ -250,13 +252,17 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
       }}
     >
       <Canvas
+        frameloop={manual ? 'never' : 'always'}
         events={sceneEvents}
         dpr={output ? 1 : [1, settings.dpr]}
         camera={{ position: [0, 35, 50], fov: 50, near: 0.001, far: 600 }}
         gl={{ antialias: true, alpha: false, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.75 }}
         // Hide only the canvas itself from assistive tech — NOT the container,
         // which also hosts the <Html> label buttons that must stay reachable.
-        onCreated={({ gl }) => gl.domElement.setAttribute('aria-hidden', 'true')}
+        onCreated={({ gl, get }) => {
+          renderer.current = get;
+          gl.domElement.setAttribute('aria-hidden', 'true');
+        }}
       >
         <FocusedSpaceProvider nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
@@ -371,7 +377,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
 
-        {visit ? <VisitRig crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
+        {visit ? <VisitRig composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
           <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
         ) : mode === 'sky' ? (
           <TerrestrialRig
@@ -409,7 +415,8 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
         </FocusedSpaceProvider>
       </Canvas>
       {photoPath && <Suspense fallback={null}>
-        <Photo path={photoPath} ready={!!pilot} resize={resize} close={() => {
+        <Photo path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {
+          if (manual) return location.replace(photoPath);
           resize(undefined);
           setPhotoPath(undefined);
           const url = new URL(location.href);
