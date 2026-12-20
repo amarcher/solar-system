@@ -22,7 +22,13 @@ export function studyLink(model: Study, origin: string) {
     model instanceof BlueDot
       ? ['portrait', model.ruler ? 'gap' : 'home', model.elapsed]
       : year
-        ? [model.world, (model.upright ? 'upright-' : '') + (model.close ? 'follow' : 'wide'), model.fraction]
+        ? [
+            model.world,
+            (model.ringed ? 'ringed-' : '') +
+              (model.upright ? 'upright-' : '') +
+              (model.close ? 'follow' : 'wide'),
+            model.fraction,
+          ]
         : ['voyager', model.auto ? 'auto' : model.view, model.elapsed];
   const yaw = Math.atan2(Math.sin(model.target), Math.cos(model.target));
   url.searchParams.set(
@@ -65,10 +71,13 @@ export function restoreStudy(model: Study, query: string) {
     )
       return false;
   } else if (model instanceof Seasons) {
-    if (!valid(worlds, body) || !valid(framing, view) || time > 1 || zoom < 0.55 || zoom > 2.1) return false;
+    const ringed = body === 'earth' && view.startsWith('ringed-');
+    const pose = ringed ? view.slice(7) : view;
+    if (!valid(worlds, body) || !valid(framing, pose) || time > 1 || zoom < 0.55 || zoom > 2.1) return false;
     model.world = body;
     model.close = view.endsWith('follow');
-    model.upright = view.startsWith('upright-');
+    model.ringed = ringed;
+    model.upright = pose.startsWith('upright-');
   } else {
     if (body !== 'voyager' || !valid(views, view) || time > duration || zoom < 0.6 || zoom > 2.4)
       return false;

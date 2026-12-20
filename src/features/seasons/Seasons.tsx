@@ -37,8 +37,9 @@ const surface = `
  varying vec3 p,n,v;
  varying vec2 tex;
  uniform vec3 sunDir,tint;
- uniform sampler2D globe,bands,lights;
- uniform bool city,iceGiant;
+ uniform sampler2D globe,bands,lights,clouds;
+ uniform bool earth,weather;
+ uniform bool city,iceGiant,ringed;
  uniform float innerR,outerR,spin;
  uniform bool mapped;
  void main(){
@@ -58,11 +59,29 @@ const surface = `
    float incidence=sqrt(max(0.,light)) * (.81+.19*light);
    float k=-p.y/(abs(sunDir.y)<.00001?.00001:sunDir.y);
    float band=(length(p+k*sunDir)-innerR)/max(.01,outerR-innerR);
-   if(innerR>0.&&k>0.&&band>0.&&band<1.)incidence*=1.-.84*texture2D(bands,vec2(band,.5)).a;
+   // Explicit gradients keep a narrow moving shadow filtered at grazing angles.
+   vec2 bandUV=vec2(band,.5);
+   vec2 dxBand=dFdx(bandUV),dyBand=dFdy(bandUV);
+   if(innerR>0.&&k>0.&&band>0.&&band<1.){
+     float density=textureGrad(bands,bandUV,dxBand,dyBand).a;
+     float opacity=ringed ? 1.-pow(max(0.,1.-density),1./max(.21,abs(sunDir.y))) : density;
+     incidence*=1.-.84*opacity*smoothstep(.0,.007,abs(sunDir.y));
+   }
    vec3 rgb=base*(vec3(.027,.046,.078)+1.32*incidence)+tint*limb*(.075+.64*incidence);
+   float cover=0.;
+   if(earth){
+     // Composite the cloud coverage in the same lighting as the ground so
+     // the moving bands also cross the bright tops of the cloud decks.
+     if(weather)cover=smoothstep(.06,.94,sqrt(textureGrad(clouds,uvSpin,dx,dy).r));
+     float water=smoothstep(.012,.09,base.b-max(base.r,base.g));
+     float glint=pow(max(0.,dot(reflect(-sunDir,N),normalize(v))),82.);
+     rgb+=vec3(.58,.61,.66)*glint*water*incidence;
+     rgb=mix(rgb,vec3(.011,.017,.035)+vec3(.77,.83,.92)*incidence,.82*cover);
+     rgb+=vec3(.08,.24,.52)*limb*(.14+smoothstep(-.18,.21,light));
+   }
    if(city){
      float intensity=textureGrad(lights,uvSpin,dx,dy).r;
-     rgb+=vec3(1.,.54,.19)*1.7*sqrt(intensity)*(1.-smoothstep(-.23,.01,light));
+     rgb+=vec3(1.,.54,.19)*1.7*sqrt(intensity)*(1.-.58*cover)*(1.-smoothstep(-.23,.01,light));
    }
    gl_FragColor=vec4(rgb,1.);
    #include <colorspace_fragment>
@@ -72,6 +91,7 @@ const ice = `
  uniform vec3 sunDir;
  uniform sampler2D bands;
  uniform float innerR,outerR,gain;
+ uniform bool ringed;
  void main(){
    float radius=length(p);
    vec4 ice=texture2D(bands,vec2((radius-innerR)/(outerR-innerR),.5));
@@ -80,6 +100,11 @@ const ice = `
    float edge=max(.015,fwidth(dist)*.65);
    float shade=smoothstep(1.-edge,1.+edge,dist);
    vec3 rgb=ice.rgb*(.26+shade*(.4+sqrt(abs(sunDir.y))));
+   if(ringed){
+     vec3 pearl=mix(ice.rgb,vec3(dot(ice.rgb,vec3(.3,.59,.11))),.6);
+     rgb=pearl*(.14+shade*(.53+1.26*sqrt(abs(sunDir.y))));
+     rgb+=vec3(.018,.052,.1)/max(1.,radius*radius);
+   }
    if(gain>2.)rgb=mix(rgb,vec3(.60,.81,.98),.26*shade);
    gl_FragColor=vec4(rgb,min(1.,ice.a*gain));
    #include <colorspace_fragment>
@@ -87,9 +112,13 @@ const ice = `
 // Only the comparison changes the display pole. The ephemeris stays
 // intact, including the slight departures from a fixed orbital plane.
 function Globe({ model, press }: Props) {
+  // Borrow Saturn's band radii in units of the host planet's radius.
+  // Never add a ring system to Earth in the shared planetary catalogue.
+  const pattern = model.ringed ? 'saturn' : model.world;
   const map = usePlanetTexture(model.world),
-    bands = useRingTexture(model.world);
-  const frame = ringFrame(model.world);
+    bands = useRingTexture(pattern);
+  const frame = ringFrame(pattern);
+  const clouds = useTexturePath(model.world === 'earth' ? '/textures/2k/earth_clouds.jpg' : '');
   const lights = useTexturePath(model.world === 'earth' ? earthNightMap.variants[0].path : '');
   const globe = useRef<Group>(null),
     surfaceRef = useRef<ShaderMaterial>(null),
@@ -98,18 +127,22 @@ function Globe({ model, press }: Props) {
     () => ({
       globe: { value: map },
       mapped: { value: !!map },
+      earth: { value: model.world === 'earth' },
+      weather: { value: !!clouds },
+      clouds: { value: clouds },
       city: { value: !!lights },
       lights: { value: lights },
+      ringed: { value: model.ringed },
       iceGiant: { value: model.world === 'uranus' },
       sunDir: { value: new Vector3() },
       bands: { value: bands ?? null },
       innerR: { value: frame ? frame.inner / frame.radius : 0 },
       outerR: { value: frame ? frame.outer / frame.radius : 0 },
-      gain: { value: model.world === 'uranus' ? 32 : 1.2 },
+      gain: { value: model.world === 'uranus' ? 32 : model.ringed ? 1.55 : 1.2 },
       spin: { value: 0 },
       tint: { value: new Color(model.world === 'saturn' ? '#ffca87' : '#72cef9') },
     }),
-    [map, bands, frame, model.world, lights],
+    [map, bands, frame, model.world, model.ringed, lights, clouds],
   );
   const inv = useMemo(() => new Quaternion(), []);
   const reference = useRef<Group>(null);
@@ -165,7 +198,7 @@ function Globe({ model, press }: Props) {
         <mesh name="Seasonal planet">
           <sphereGeometry args={[1, 96, 64]} />
           <shaderMaterial
-            key={model.world + (map?.uuid ?? '') + (lights?.uuid ?? '')}
+            key={[model.world, map?.uuid, lights?.uuid, clouds?.uuid, bands?.uuid].join('/')}
             ref={surfaceRef}
             vertexShader={bodyVertex}
             fragmentShader={surface}

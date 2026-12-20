@@ -53,7 +53,10 @@ try {
     }, mobile);
     const press = (name) => page.getByRole('button', { name, exact: true })[mobile ? 'tap' : 'click']();
     const shot = async (label) => {
-      await page.waitForFunction((id) => window.state?.img.includes(id), mobile ? 'saturn' : 'triton');
+      await page.waitForFunction(
+        (id) => window.state?.img.includes(id),
+        mobile ? (process.env.EARTH_RINGS ? 'earth' : 'saturn') : 'triton',
+      );
       await page.waitForTimeout(650);
       if (process.env.SHOTS)
         await page.screenshot({ path: '/tmp/share-' + name + '-' + label + '.jpg', quality: 95 });
@@ -65,9 +68,13 @@ try {
     await page.getByRole('button', { name: 'Copy view link' }).waitFor();
     if (mobile) {
       await press('Compare Saturn');
+      if (process.env.EARTH_RINGS) {
+        await press('Compare Earth');
+        await press('Give Earth rings');
+      }
       await press('Next season');
       await press('Follow planet');
-      if(process.env.UPRIGHT)await press('Straighten the axis');
+      if (process.env.UPRIGHT) await press('Straighten the axis');
     } else {
       await press('Whole path');
       await press('Closest to Neptune');
@@ -87,9 +94,13 @@ try {
     await page.goto(link, { waitUntil: 'networkidle' });
     const after = await shot('after');
     assert.equal(before.img, after.img);
-    if(mobile && process.env.UPRIGHT) {
+    if (mobile && process.env.EARTH_RINGS) {
+      assert.ok(link.includes('ringed-'));
+      await page.getByRole('button', { name: 'Remove imaginary rings' }).waitFor();
+    }
+    if (mobile && process.env.UPRIGHT) {
       assert.ok(link.includes('upright-follow'));
-      await page.getByRole('button',{name:'Restore natural tilt'}).waitFor();
+      await page.getByRole('button', { name: 'Restore natural tilt' }).waitFor();
     }
     const delta = Math.max(...before.transform.map((x, i) => Math.abs(x - after.transform[i])));
     assert.ok(delta < 0.000001, String(delta));

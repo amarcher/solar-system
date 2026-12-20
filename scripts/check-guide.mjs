@@ -336,7 +336,20 @@ try {
       await say('Go back');
       await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
       assert.equal(new URL(p.url()).pathname,'/planets/earth');
-      console.log('Stella planetary seasons and back');
+      await say('Show me Earth with rings');
+      await wait('Imaginary Earth');
+      await say('Northern summer');
+      await wait('23.4° N');
+      await say('Where is the ring shadow?');
+      await wait('south at local noon');
+      await say('Are those rings real?');
+      await wait('Earth has no rings');
+      await say('Remove the rings');
+      await p.getByRole('button',{name:'Give Earth rings'}).waitFor();
+      await say('Go back');
+      await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
+      assert.deepEqual(errors,[]);
+      console.log('Stella planetary seasons, imaginary rings and back');
     }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,180))));throw e}
     await browser.close();
     process.exit(0);

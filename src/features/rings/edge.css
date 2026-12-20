@@ -74,7 +74,7 @@
   border-radius: 50%;
   color: inherit;
 }
-.ice-view :is(header, footer) button:is(:focus-visible, :hover) {
+.ice-view :is(header, footer) button:is(:focus-visible, :hover, [aria-pressed=true]) {
   color: #ffcb7e;
   border-color: currentColor;
 }

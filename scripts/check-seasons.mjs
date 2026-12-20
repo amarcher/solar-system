@@ -27,6 +27,31 @@ try {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
+        s.onAfterRender = (renderer, scene, camera) => {
+          if (!window.probe) return;
+          const planet = scene.getObjectByName('Seasonal planet');
+          if (!planet) return;
+          const sun = planet.material.uniforms.sunDir.value;
+          // Independently intersect the noon ray from the B ring midpoint.
+          const r = (91975 + 117500) / (2 * 60268);
+          const start = sun.clone().setY(0).normalize().multiplyScalar(r);
+          const along = start.dot(sun);
+          const point = start.addScaledVector(sun, -along + Math.sqrt(1 - r * r + along * along));
+          const ndc = planet.localToWorld(point).project(camera);
+          const gl = renderer.getContext(),
+            bytes = new Uint8Array(4 * 5 * 5);
+          gl.readPixels(
+            Math.floor(((1 + ndc.x) * gl.drawingBufferWidth) / 2) - 2,
+            Math.floor(((1 + ndc.y) * gl.drawingBufferHeight) / 2) - 2,
+            5,
+            5,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            bytes,
+          );
+          window.noon = bytes.reduce((sum, v, i) => sum + (i % 4 === 3 ? 0 : v), 0) / 75;
+          window.probe = false;
+        };
         s.onBeforeRender = (gl, scene, c) => {
           const planet = scene.getObjectByName('Seasonal planet');
           if (!planet || !planet.material.uniforms.mapped.value) return;
@@ -200,6 +225,43 @@ try {
         await button('Explore scenes at ' + world).waitFor();
         assert.equal(new URL(p.url()).pathname, route);
         assert.equal(new URL(p.url()).search, '');
+      }
+      assert.deepEqual(errors, []);
+      const brightness = async () => {
+        await p.evaluate(() => {
+          window.probe = true;
+        });
+        await p.waitForFunction(() => !window.probe);
+        return p.evaluate(() => window.noon);
+      };
+      for (const [name, pose] of [
+        ['winter', '0,0.94,0.65'],
+        ['summer', '0.5,-1,-0.6'],
+      ]) {
+        await p.goto('/planets/earth?seasons=1&moment=1,earth,ringed-follow,' + pose + ',0.86', {
+          waitUntil: 'networkidle',
+        });
+        await button('Remove imaginary rings').waitFor();
+        await shot('rings-' + name);
+        const start = await last();
+        assert.ok(start.rings && start.ringAlignment > 0.99999);
+        const dark = await brightness();
+        await press('Remove imaginary rings');
+        await p.waitForFunction(() => !samples.at(-1).rings);
+        const clear = await brightness();
+        await press('Give Earth rings');
+        await p.waitForFunction(() => samples.at(-1).rings);
+        const again = await brightness();
+        console.log(name, 'noon shadow, clear, restored', dark, clear, again);
+        assert.ok(dark < clear * 0.9 && Math.abs(again - dark) < 2);
+        assert.equal((await last()).spin, start.spin);
+        await press('Compare Uranus');
+        await p.waitForFunction(() => samples.at(-1).map.includes('uranus'));
+        await press('Compare Saturn');
+        await press('Compare Earth');
+        await button('Give Earth rings').waitFor();
+        await p.waitForFunction(() => samples.at(-1).map.includes('earth'));
+        assert.ok(!(await last()).rings);
       }
       assert.deepEqual(errors, []);
       console.log('Seasons passed', touch);

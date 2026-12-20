@@ -899,7 +899,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(model);
     return 'Opening Voyager 2 at Neptune. Wait for the planet to appear.';
   };
-  const openSeasons=(query?:string, origin: Seasons['origin']='uranus', upright=false)=>{
+  const openSeasons=(query?:string, origin: Seasons['origin']='uranus', upright=false, ringed=false)=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
     setFlight(null);setExpedition(null);closeIce();
@@ -907,7 +907,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       history.pushState({fromExplorer:true},'','/planets/'+origin);
       goToPlanet(origin);
     }
-    const model=new Seasons(reducedMotion,origin,upright);
+    const model=new Seasons(reducedMotion,origin,upright,ringed);
     if(query)restoreStudy(model,query);
     setSection(model);
     return 'Opening a year on '+model.name+'. Wait for the planet to appear.';
@@ -952,7 +952,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof BlueDot)&&dotRequest(message))return openBlueDot();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Passage)&&passageRequest(message,atNeptune))return openEncounter();
     const year=seasonEntry(message,atUranus);
-    if(year&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Seasons))return openSeasons(undefined,year.world,year.upright);
+    if(year&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Seasons))return openSeasons(undefined,year.world,year.upright,year.ringed);
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Descent)&&requestDescent(message,atVenus))return openDescent();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dawn)&&requestDawn(message,world?.id==='mercury'))return openDawn();
     const sea=diveRequest(message,expedition??world?.id);

@@ -1532,7 +1532,20 @@ try {
           await context('Earth comparison follows');
           await press('Back to Earth');
           await p.waitForFunction(()=>!scene.getObjectByName('Seasons exhibit'));
-          console.log('Planetary seasons passed',room);
+          await say('Give Earth rings');
+          await context('Imaginary Earth');
+          await p.waitForFunction(()=>scene.getObjectByName('Seasonal rings')?.material.uniforms.ringed.value);
+          await say('Northern winter');
+          await context('23.4° S');
+          await say('Where is the ring shadow?');
+          await context('north at local noon');
+          await shot('ringed');
+          await press('Remove imaginary rings');
+          await p.waitForFunction(()=>!scene.getObjectByName('Seasonal rings') &&
+            scene.getObjectByName('Seasonal planet')?.material.uniforms.innerR.value===0);
+          await press('Back to Earth');
+          assert.deepEqual(guideErrors,[]);
+          console.log('Planetary seasons and imaginary rings passed',room);
         }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
         await browser.close();process.exit(0);
       }
