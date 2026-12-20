@@ -791,6 +791,19 @@ try {
         if(process.env.SHOTS)await p.screenshot({path:'/tmp/xr-jove-'+(room?'room':'vr')+id+'.jpg',quality:95});
       };
       await capture('entry');
+      if (process.env.XR_LIGHTNING) {
+        await say('Show me lightning');
+        await context('Slow lightning glow enabled');
+        await p.waitForFunction(()=>scene.getObjectByName('Jupiter cloud flight').material.uniforms.storm.value.w>.95);
+        await capture('lightning');
+        await say('Is the lightning real?');
+        await context('near Jupiter’s north pole');
+        await say('Hide lightning');
+        await context('Lightning off.');
+        await p.waitForFunction(()=>scene.getObjectByName('Jupiter cloud flight').material.uniforms.storm.value.w===0);
+        await say('Show controls');
+        await p.waitForTimeout(350);
+      }
       if (process.env.XR_SOUND) {
         await p.evaluate(() => {
           const make = AudioContext.prototype.createPanner;

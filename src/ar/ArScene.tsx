@@ -106,6 +106,7 @@ import { requestedSite, portraitReading, ioSurfaceAnswer, ioNormal, measurement,
 import type { Points } from 'three';
 import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading';
 import { lander, nearLander, duneHeight } from '../features/pilot/titan';
+import { useLightning } from '../features/pilot/lightning';
 import { useCloudSound } from '../features/pilot/cloudSound';
 import { useTitanSound } from '../features/pilot/titanSound';
 import { TitanGround, PrepareTitan } from '../features/pilot/TitanLandscape';
@@ -989,6 +990,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
   const watchingEuropa = portal?.world==='europa';
   const jupiterDisk = useJupiterDisk(!portal && !visiting?.eclipse ? visiting?.anchor.id : undefined, visiting?.meanSky ?? (!!moonLink?.meanSky && visiting?.anchor.id===moonLink.id));
+  const lightning=useLightning(!!clouds,reducedMotion);
   const windSound = useCloudSound(clouds ? 'jupiter' : undefined, stella === 'on' || stella === 'connecting', !!clouds?.paused);
   const [soundRight] = useState(() => new Vector3());
   const [soundEye] = useState(() => new Vector3());
@@ -3366,6 +3368,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add(clouds.moving?'hover':'fly',clouds.moving?'Hover':'Start flying',()=>cloudCommand(clouds.moving?'hover':'fly'));
     const high = clouds.target > .024;
     add(high?'land':'climb',high?'Descend into clouds':'Rise above clouds',()=>cloudCommand(high?'low':'high'));
+    add('lightning',lightning.label,lightning.toggle,!!lightning.storm);
     add(windSound.icon,windSound.label,windSound.cycle,windSound.enabled);
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
@@ -4196,7 +4199,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(globe)return globe.section.command(question,back);
         if(!active && !surface && !visiting && !browsing && (!focusId||focusId==='saturn'||focusId==='enceladus') && plumeRequest(question,focusId==='enceladus'))return openPlumes(question);
         if(chartOpen && !browsing && (focusId==='jupiter'?enterSection(question):!focusId && namedSection(question)))return openSection(question);
-        if (clouds) return windSound.answer(question);
+        if (clouds) return lightning.answer(question) ?? windSound.answer(question);
         if (ice && !portal) return ice.ice.command(question,back);
         if(canPreview && flyThroughRings(question) && previewWorld('rings'))return windowBrief('rings');
         if(chartOpen && focusId==='saturn' && showRain(question)){
@@ -4436,7 +4439,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {sizePair && <DiameterView room pair={sizePair} display={diameters}
           select={body=>holdTap({id:'diameter',diameter:body.id})}/>}
         {ascent && <LaunchHorizon route={ascent}/>}
-        {clouds && <JupiterFlight flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
+        {clouds && <JupiterFlight lightning={lightning.storm} flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}
         <group ref={skyGroup} visible={false}>
           {/* Like the galaxy, place the backdrop at infinity per eye. A

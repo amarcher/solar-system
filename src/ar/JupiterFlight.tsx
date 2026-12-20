@@ -26,6 +26,7 @@ function cloudPass(flight: CloudFlight) {
     skyFrame: { value: flight.frame },
     field: { value: jovianField() },
     seconds: { value: 0 },
+    storm: { value: new Vector4(0,0,0,0) },
     opacity: { value: 1 },
     localEye: { value: new Matrix4() },
     inverseLens: { value: new Matrix4() },
@@ -79,9 +80,11 @@ function cloudPass(flight: CloudFlight) {
 
 export function JupiterFlight({
   flight,
+  lightning,
   sound,
 }: {
   flight: CloudFlight;
+  lightning?: import('../features/pilot/lightning').JovianLightning;
   sound?: import('../features/pilot/cloudSound').CloudSound;
 }) {
   const pass = useMemo(() => cloudPass(flight), [flight]);
@@ -90,11 +93,13 @@ export function JupiterFlight({
   useFrame(({ gl, camera }, dt) => {
     flight.advance(gl.xr.getSession()?.visibilityState === 'visible' ? dt : 0);
     Object.assign(pass.uniforms.seconds, { value: flight.seconds });
-    if (sound) {
+    if (!lightning) pass.uniforms.storm.value.setW(0);
+    if (sound || lightning) {
       head.rotation
         .setFromMatrix4(head.pose.makeRotationFromQuaternion(camera.quaternion))
         .premultiply(flight.frame);
-      sound.render(
+      lightning?.sample(pass.uniforms.storm.value,flight.eye,head.rotation,flight.seconds,flight.paused);
+      sound?.render(
         gl.xr.getSession()?.visibilityState !== 'visible',
         'jupiter',
         flight.eye,

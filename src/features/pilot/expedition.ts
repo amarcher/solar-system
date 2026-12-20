@@ -174,6 +174,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
   if (place.level === 'sky' && cloudWorld(place.planet)) {
     scene += ' — ' + (aim.cruise?.moving ? 'Flying' : 'Hovering') +
       ' in an illustrated atmosphere. No solid landing surface. ' + weather[place.planet].brief +
+      (place.planet==='jupiter' ? (pilot.lightning ? ' Lightning illustration on. Offer “hide lightning”.' : ' Offer “show lightning” for an optional illustrated glow in the clouds.') : '') +
       ' Offer “start flying” or “hover”. Drag to steer, wheel or pinch to change height in flight. Winds, lighting and cloud formations are illustrative, not live weather. The visitor can enable imagined wind with the speaker under More, or ask to mute it.';
   } else if (place.planet === 'jupiter') scene += ' Detailed views use Hubble’s June 2019 clouds with illustrated poles when available. Fine wisps at high magnification are artistic detail. Offer “where is the Great Red Spot?” for a temporary marker in the orbit and moon views, or “show me the original Hubble map” for the source image. The historical map stays fixed. Added wisps near the storm can move with June 2019 Hubble wind data. Offer “show the winds around the Great Red Spot”. Moon shadows are simulated separately.';
   if (place.feature === 'europa-eclipse' && place.level === 'orbit')

@@ -3,6 +3,7 @@ import { useJournal } from '../journal/useJournal';
 import {sandStudy,sandNote} from '../dragonfly/washField';
 import {scoutFlight,scoutNote} from '../dragonfly/scout';
 import {useRotorDrive,rotorNote} from '../dragonfly/useRotorDrive';
+import { useLightning, lightningSource } from './lightning';
 import { useCloudSound } from './cloudSound';
 import { useTitanSound } from './titanSound';
 import { lunarArt } from './lunarGuide';
@@ -714,6 +715,7 @@ function Flight({ host, saved }: FlightProps) {
   const [terrainStatus, setTerrainStatus] = useState('');
   const [chart,setChart] = useState<Relief>();
   const titan = world === 'titan' && place.level === 'surface';
+  const lightning=useLightning(cloudFlight && world==='jupiter',reducedMotion);
   const windSound=useCloudSound(cloudFlight && !host.mapOpen && !photo && !chart ? world : undefined, !!host.talking, paused);
   const setRain=(enabled:boolean)=>setShower(weatherChange(shower,enabled,seaClock.value,paused||reducedMotion));
   const titanSound = useTitanSound(titan && !host.mapOpen && !photo && !chart, !!host.talking, paused);
@@ -1648,7 +1650,7 @@ function Flight({ host, saved }: FlightProps) {
       if(action==='explain' && insideIo)return ioInteriorBrief + (circular ? '' : ' ' + forcingBrief(tugsOff));
     }
     if (titan || cloudFlight) {
-      const answer = (titan?titanSound:windSound).answer(question);
+      const answer = lightning.answer(question) ?? (titan?titanSound:windSound).answer(question);
       if (answer) return answer;
     }
     if (world==='mars' && /^(?:show|open)(?: me)? (?:the )?(?:canyon|melas|route|elevation) map[.!]?$/i.test(question.trim())){
@@ -2318,6 +2320,7 @@ function Flight({ host, saved }: FlightProps) {
     markHorizon: choosingSite ? markHorizon : undefined,
     jupiterDisk,
     galileanSky: watchSky || aboveEclipse ? galileanSky : undefined,
+    lightning:lightning.storm,
     cloudSound: windSound.enabled ? windSound : undefined,
     drive: inspectingCraft?drive:undefined,
     titanSound: titanSound.enabled ? titanSound : undefined,
@@ -2624,6 +2627,7 @@ function Flight({ host, saved }: FlightProps) {
                 {(tideSource || (flexing && !circular)) && nextAlignment}
                 {outlined && !insideIo && button('stretch', 'Hide reference outline', () => { setReference(false); close(); })}
                 {(tideSource || pullPair || (flexing && !circular) || (comparing && clock.held && !clock.ioExtreme && !clock.opposite)) && comparisonButton}
+                {cloudFlight && world==='jupiter' && button('lightning',lightning.label,()=>{lightning.toggle();close();},!!lightning.storm)}
                 {cloudFlight && button(windSound.icon, windSound.label, windSound.cycle, windSound.enabled)}
                 {titan && entry.aim.mare && button('rain',shower.enabled?'Stop the rain':'Make it rain',()=>setRain(!shower.enabled),shower.enabled)}
                 {titan && button(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled)}
@@ -2877,6 +2881,7 @@ function Flight({ host, saved }: FlightProps) {
                     <a href={`https://science.nasa.gov/${world}/facts/`} target="_blank" rel="noreferrer">
                       NASA · {current.name}
                     </a>
+                    {world==='jupiter' && <> · <a href={lightningSource} target="_blank" rel="noreferrer">Juno lightning</a> · Glow location, color and timing are imagined.</>}
                   </small>
                 )}
                 {!lineup && place.planet === 'jupiter' && !cloudFlight && <small className="pilot-note"><JupiterCredit /></small>}

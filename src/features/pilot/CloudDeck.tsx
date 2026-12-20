@@ -1,7 +1,7 @@
 import { jovianClouds, jovianField } from './jovianClouds';
 import { useMemo, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BackSide, Data3DTexture, LinearFilter, Matrix3, Matrix4, Mesh, RedFormat, RepeatWrapping, Vector3 } from 'three';
+import { BackSide, Data3DTexture, LinearFilter, Matrix3, Matrix4, Mesh, Vector4, RedFormat, RepeatWrapping, Vector3 } from 'three';
 import { weather, type CloudWorld } from './cloudWorld';
 import type { LocalLight } from './localLight';
 
@@ -219,13 +219,14 @@ function cloudField() {
 }
 
 export function CloudDeck({
-  sound, moving,
+  sound, moving, lightning,
   world,
   radius,
   lighting,
   paused,
 }: {
   sound?: import('./cloudSound').CloudSound;
+  lightning?: import('./lightning').JovianLightning;
   moving?: boolean;
   world: CloudWorld;
   radius: number;
@@ -251,6 +252,7 @@ export function CloudDeck({
       eye: { value: new Vector3() },
       sun: { value: new Vector3() },
       seconds: { value: 0 },
+      storm: { value: new Vector4(0,0,0,0) },
       opacity: { value: 0 },
     };
   }, [world]);
@@ -267,10 +269,12 @@ export function CloudDeck({
     const material = m.material as import('three').ShaderMaterial;
     material.uniforms.opacity.value = Math.max(0, Math.min(1, (1.09 - eye.length()) / 0.057));
     if (!paused) material.uniforms.seconds.value += dt;
-    if (sound) {
+    if (!lightning) material.uniforms.storm.value.setW(0);
+    if (sound || lightning) {
       listener.relative.copy(m.matrixWorld).invert().multiply(camera.matrixWorld);
       listener.rotation.setFromMatrix4(listener.relative.extractRotation(listener.relative));
-      sound.render(false,world,eye,material.uniforms.seconds.value,uniforms.field.value.image.data as Uint8Array,listener.rotation,!!moving);
+      lightning?.sample(material.uniforms.storm.value,eye,listener.rotation,material.uniforms.seconds.value,paused);
+      sound?.render(false,world,eye,material.uniforms.seconds.value,uniforms.field.value.image.data as Uint8Array,listener.rotation,!!moving);
     }
   });
   return (

@@ -86,6 +86,7 @@ export type Pilot = {
   preparingCoast?: boolean;
   activeScene?: import('./expedition').Expedition;
   discovery?: import('./expedition').Expedition;
+  lightning?: import('./lightning').JovianLightning;
   cloudSound?: import('./cloudSound').CloudSound;
   drive?:import('../dragonfly/useRotorDrive').RotorDrive;
   titanSound?: ReturnType<typeof import('./titanSound').useTitanSound>;

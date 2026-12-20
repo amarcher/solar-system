@@ -905,6 +905,14 @@ try {
         await visible('weather-jupiter');
         await p.waitForTimeout(2000);
         await p.screenshot({path:'/tmp/named-jupiter.jpg'});
+        if (process.env.LIGHTNING) {
+          await say('Show me lightning');
+          await p.waitForFunction(()=>updates.some(v=>v.includes('Slow lightning glow enabled')));
+          await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('weather-jupiter')?.material.uniforms.storm.value.w>.7));
+          await say('Hide lightning');
+          await p.waitForFunction(()=>updates.some(v=>v.includes('Lightning off.')));
+          await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('weather-jupiter')?.material.uniforms.storm.value.w===0));
+        }
         await say('Go back');
         await p.evaluate(()=>session.clientTools.go_back({}));
         await wait('Hovering above Mars');
