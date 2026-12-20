@@ -227,6 +227,14 @@ Open [the encounter](https://spaceexplorer.tech/planets/neptune?encounter=1) or 
 - Run `BASE_URL=http://localhost:4326 node scripts/check-neptune.mjs` for desktop and touch. Inspect the shader values after actual draws, including the outbound crescent. Use `NEPTUNE_PASS=1` in the scripted Stella and XR journey checks for room, space and return.
 - The real headset still needs wearer feedback about angular size, target acquisition and comfort during the change of subjects.
 
+## An imaginary ring system for Earth
+
+[Follow a ringed Earth](https://spaceexplorer.tech/planets/earth?seasons=1&moment=1,earth,ringed-follow,0,0.94,0.65,0.86) or say “Show me Earth with rings”. In A year on Earth, use the ring icon to add or remove the bands without changing time. Ask “Where is the ring shadow?” or open the notes while paused. Advance to an equinox or straighten the axis and watch the shadow narrow. Compare another planet to leave the experiment.
+
+[Earth has no rings](https://science.nasa.gov/earth/facts/). In this illustration, divide each radius in the [Saturn band table](https://pds-rings.seti.org/saturn/saturn_rings_table.html) by Saturn’s equatorial radius, then use those ratios around Earth. The [Cassini Division](https://science.nasa.gov/saturn/facts/) admits a thin stripe of extra light. The planet also shades the rings. Stella traces a parallel solar ray from the middle of the B ring on the sunward meridian to the nearer intersection with a spherical Earth. This is one latitude at local noon. Shadow density, cloud cover and glint are artistic. This model does not predict climate or ring stability.
+
+Check-seasons samples the rendered surface at that intersection with rings on, off and restored, for both solstices. Run the seasons voice and XR checks and use EARTH_RINGS=1 UPRIGHT=1 with check-study-links.mjs to verify the combined hypothesis across page loads.
+
 ## How tilt changes the light
 
 Open a year on [Earth](https://spaceexplorer.tech/planets/earth?seasons=1), [Saturn](https://spaceexplorer.tech/planets/saturn?seasons=1) or [Uranus](https://spaceexplorer.tech/planets/uranus?seasons=1) from that planet’s scenes. Ask Stella to “show me Earth without its tilt” or “show me a year on Saturn”. Tap the amber pole or choose the axis icon to straighten or restore the planet. The blue dashed line keeps the natural pole in sight. The controls fade when idle.

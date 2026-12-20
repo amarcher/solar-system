@@ -1,3 +1,4 @@
+import { earthRingCommand, ringedEarthRequest, ringCredit, shadowReading } from './earthRings';
 import { MathUtils } from 'three';
 import { preload } from '../../astronomy/AstronomyService';
 import { geometry, orbitPath, seasonBoundaries, type SeasonalWorld } from './orbit';
@@ -44,6 +45,7 @@ function namedExperiment(q: string) {
 
 export function seasonEntry(message: string, local = false) {
   const q = clean(message);
+  if (ringedEarthRequest(q)) return { world: 'earth' as const, upright: false, ringed: true };
   const experiment = namedExperiment(q.replace(/^show(?: me| us)? /, ''));
   if (experiment) return { world: experiment, upright: true };
   const target = q.match(
@@ -68,6 +70,26 @@ export class Seasons {
   failed = false;
   notes = false;
   upright = false;
+  ringed = false;
+  get ringLabel() {
+    return this.ringed ? 'Remove imaginary rings' : 'Give Earth rings';
+  }
+  setRings(value: boolean) {
+    if (this.world !== 'earth' || this.ringed === value) return;
+    this.ringed = value;
+    this.changed();
+  }
+  get ringNote() {
+    return this.ringed
+      ? ringCredit +
+          ' ' +
+          (this.paused && this.data
+            ? shadowReading(this.upright ? 0 : this.frame.latitude)
+            : this.upright
+              ? 'Sunlight runs along the ring plane.'
+              : 'Watch the shadow move between hemispheres.')
+      : '';
+  }
   get tiltLabel() {
     return this.upright ? 'Restore natural tilt' : 'Straighten the axis';
   }
@@ -113,8 +135,15 @@ export class Seasons {
   get originName() {
     return this.origin[0].toUpperCase() + this.origin.slice(1);
   }
-  constructor(reduced: boolean, origin: SeasonalWorld = 'uranus', upright = false) {
+  constructor(reduced: boolean, origin: SeasonalWorld = 'uranus', upright = false, ringed = false) {
     this.origin = origin;
+    this.ringed = origin === 'earth' && ringed;
+    if (this.ringed) {
+      this.close = true;
+      this.target = 0.94;
+      this.pitch = 0.65;
+      this.zoom = 0.86;
+    }
     this.world = origin;
     this.upright = upright;
     this.reduced = reduced;
@@ -134,6 +163,7 @@ export class Seasons {
       this.failed,
       this.notes,
       this.upright,
+      this.ringed,
       this.paused,
       this.close,
       this.paused ? this.fraction : this.quarter,
@@ -188,6 +218,7 @@ export class Seasons {
   compare(world: SeasonalWorld) {
     if (!this.data || world === this.world) return;
     this.upright = false;
+    this.ringed = false;
     this.install(world);
   }
   private install(world: SeasonalWorld) {
@@ -239,6 +270,13 @@ export class Seasons {
   }
   brief(live = false) {
     if (!this.data) return this.reading;
+    const ringHint = this.ringed
+      ? ' ' +
+        this.ringNote +
+        ' Earth has no real rings. Offer “where is the ring shadow?” or “remove the rings”.'
+      : this.world === 'earth'
+        ? ' Offer “give Earth rings” for an imaginary comparison.'
+        : '';
     if (this.upright) {
       return (
         '[Planetary seasons] ' +
@@ -247,7 +285,8 @@ export class Seasons {
         this.comparison +
         ' There is no seasonal shift of sunlight between hemispheres. Distance from the Sun can still change. ' +
         (this.paused ? 'Paused. ' : 'Playing. ') +
-        'Offer “restore natural tilt”. Selecting another world restores its natural tilt.'
+        'Offer “restore natural tilt”. Selecting another world restores its natural tilt.' +
+        ringHint
       );
     }
     return (
@@ -269,7 +308,8 @@ export class Seasons {
       (this.world === 'uranus'
         ? 'Uranus turns backwards. The spin axis points opposite the marked geographic north pole. During each polar summer the Sun stays up for decades at that pole. '
         : '') +
-      ' At equinox the Sun is directly above the equator. At a solstice the Sun reaches its greatest angular distance from the equator. Offer “straighten the axis”, “northern summer”, “equinox”, “compare Earth”, “compare Saturn”, “closer”, “whole orbit” or “resume”.'
+      ' At equinox the Sun is directly above the equator. At a solstice the Sun reaches its greatest angular distance from the equator. Offer “straighten the axis”, “northern summer”, “equinox”, “compare Earth”, “compare Saturn”, “closer”, “whole orbit” or “resume”.' +
+      ringHint
     );
   }
   command(message: string, back: () => unknown) {
@@ -279,6 +319,23 @@ export class Seasons {
       return 'Returning to ' + this.originName + '.';
     }
     if (!this.data) return this.reading;
+    const rings = earthRingCommand(clean(message));
+    if (rings === 'earth') this.compare('earth');
+    if (rings && this.world === 'earth') {
+      if (rings === 'shadow')
+        return this.ringed
+          ? shadowReading(this.upright ? 0 : this.frame.latitude)
+          : 'No imaginary rings are shown. Offer “give Earth rings”.';
+      if (rings === 'explain')
+        return (
+          'Earth has no rings. ' +
+          (this.ringed
+            ? 'This imagined pattern borrows the Cassini Division, the gap between Saturn’s A and B rings.'
+            : 'Offer “give Earth rings” to try the illustration.')
+        );
+      this.setRings(rings !== 'off');
+      return (this.ringed ? 'Imaginary rings on. ' : 'Imaginary rings off. ') + this.brief(true);
+    }
     const straighten =
       /^(?:(?:straighten|stand up) (?:the |its )?(?:spin )?axis|(?:remove|turn off|take away) (?:the |its )?(?:axial )?tilt|(?:zero|no) tilt|(?:it |the planet )?without (?:its |the )?tilt)$/.test(
         q,

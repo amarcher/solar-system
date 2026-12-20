@@ -1,3 +1,4 @@
+import { ringSource } from '../seasons/earthRings';
 import { JournalButton } from '../journal/access';
 import {
   Passage,
@@ -173,7 +174,8 @@ export function StudyDialog({
     };
   }, [model]);
   const button = (icon: keyof typeof icons, title: string, press: () => void) => (
-    <button type="button" onClick={press} title={title} aria-label={title}>
+    <button type="button" onClick={press} title={title} aria-label={title}
+      aria-pressed={icon === 'earthRings' && model instanceof Seasons ? model.ringed : undefined}>
       <svg
         aria-hidden
         width="23"
@@ -346,6 +348,7 @@ export function StudyDialog({
                           : 'Back to Jupiter',
             back,
           )}
+          {year?.world==='earth' && year.data && button('earthRings',year.ringLabel,()=>year.setRings(!year.ringed))}
           {(model instanceof BlueDot || model instanceof Passage || model instanceof Seasons) &&
             model.data && <CopyView link={() => studyLink(model, location.origin)} />}
           {listen &&
@@ -434,8 +437,12 @@ export function StudyDialog({
           ) : model instanceof Seasons ? (
             <>
               <StudyReading model={model} />
+              {model.ringed && <p>{model.ringNote} <a href={ringSource} target="_blank" rel="noreferrer">NASA · Saturn ↗</a></p>}
               <p>{model.upright ? model.comparison : seasonCredit}</p>
-              {model.world === 'earth' && <p>{earthNightMap.coverage}</p>}
+              {model.world === 'earth' && <p>{earthNightMap.coverage} Illustrated cloud cover from{' '}
+                <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a>{' '}
+                (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>).
+              </p>}
               <p>
                 Natural spin tilt {model.data?.orbit.tilt.toFixed(1)}° · The four points mark the equinoxes and
                 solstices.
