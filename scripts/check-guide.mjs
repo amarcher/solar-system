@@ -3068,6 +3068,10 @@ try {
     if (process.env.LINEUP) {
       await say('Compare the moons’ tides');
       await wait('[Tidal comparison]');
+      await say('Which note is Io?');
+      await wait('Io is the high note');
+      await say('Let me hear the moons');
+      await wait('Only the visitor can enable');
       await p.waitForFunction(()=>window.scenes.some(s=>s.getObjectByName('Tide portrait europa')));
       await say('Which moons are stretching right now?');
       const reply=await p.evaluate(()=>updates.at(-1));

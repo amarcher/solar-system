@@ -59,6 +59,7 @@ interface PlanetOrbitProps {
   roomFrame?: import('../../features/pilot/skyFrame').SkyFrame;
   roomSun?: Vector3;
   roomPass?: { id: number; bearing: Vector3; sunlight: Vector3 };
+  tideSound?: ReturnType<typeof import('../../features/pilot/tideSound').useTideSound>;
   alignmentClock?:ResonanceClock;
   circularOrbits?:boolean;
   /** Tabletop visibility aid in scene units. Never scale the moon system. */
@@ -77,7 +78,7 @@ interface PlanetOrbitProps {
   hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ roomAurora, insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomLift, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomLift, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const space = useFocusedSpace();
   const locating = useContext(EarthSiteContext)?.locate;
   const globe = useRef<Group>(null);
@@ -140,7 +141,12 @@ export function PlanetOrbit({ roomAurora, insideIo, stormGuide, pointedIds, tide
   const skyFrame = roomFrame ?? visit?.pilot?.skyFrame;
   const angleRef = useRef(startingAngle(planet.id));
 
-  useFrame((_, delta) => {
+  const music = tideSound ?? visit?.pilot?.tideSound;
+  useFrame(({gl}, delta) => {
+    if (music && resonance && clock) {
+      const hidden = gl.xr.isPresenting && gl.xr.getSession()?.visibilityState !== 'visible';
+      music.render(hidden || (visit?.pilot ? visit.paused : paused) || clock.held || clock.scrubbing, clock.figures);
+    }
     guides?.fade(roomLift?.ink ?? visit?.pilot?.rise?.ink ?? 1, clock?.sweepPreview);
     // Under reduced motion the pilot holds the illustration until explicit
     // Resume. Only the three resonant moons should start moving then.

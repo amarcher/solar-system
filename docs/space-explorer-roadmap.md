@@ -50,6 +50,12 @@ The aurora screenshot test also exercises touch and desktop controls, checks for
 
 Run `BASE_URL=http://localhost:4326 node scripts/check-aurora.mjs` for reduced-motion desktop and touch screenshot comparisons and motion resumption. On the scripted development server run `XR_AURORA=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1` for voice context and the transition to resonance. Both simulated modes passed. Physical Quest comfort and live speech remain to verify.
 
+### Hear the rhythm of Jupiter’s moons
+
+In [Compare tides](https://spaceexplorer.tech/?scene=tide-lineup), open More and select the speaker for soft, louder or off. Close the controls and watch one Ganymede lap. Listen for four swells in the high note (Io), two in the middle (Europa) and one in the low note (Ganymede). Choose circular orbits to hear a steady chord while the dots keep moving. These are composed tones. Each follows its own exaggerated stretch scale, so compare timing only. Ask Stella “What do the notes mean?” or “Stop the music.”
+
+Run `BASE_URL=http://localhost:4326 node scripts/check-tide-sound.mjs` against a production build to compare browser audio to portrait scales and exercise touch with reduced motion. For simulated stereo use `LINEUP=1 TIDE_SOUND=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with the scripted guide server. Add `ROOM_GUIDE=1` for the room.
+
 ### Turn Jupiter’s moons by hand
 
 Open [Inside Io](https://spaceexplorer.tech/?scene=io-flex&section=io) or [the headset cutaway](https://spaceexplorer.tech/ar?scene=io-flex&section=io). On the small orbit map drag the violet moon through one turn. Count four passes by amber Io and two by cyan Europa. Try just a quarter turn on circular paths. The three tracks brighten by one, half and one quarter of an orbit. A fully lit path means one orbit or more. Reverse the gesture to undo the sweep. Releasing clears the arcs and preserves play or pause. A counted lap stays within its endpoints.
