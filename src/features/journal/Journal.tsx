@@ -124,6 +124,14 @@ export default function Journal({ draft, close }: { draft?: Promise<Entry | null
                   ) : (
                     <>
                       <time>{date}</time>
+                      {!item.story && (
+                        <a href={entry.path + '&compose=photo'} title="Compose photo" aria-label={'Compose photo of ' + item.title}>
+                          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            strokeWidth="1.65" strokeLinejoin="round" aria-hidden="true">
+                            <path d={icons.photo} />
+                          </svg>
+                        </a>
+                      )}
                       {headset && item.room && (
                         <a href={item.room} aria-label={'Open ' + item.title + ' in headset'}>
                           <svg
