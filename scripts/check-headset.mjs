@@ -4215,6 +4215,70 @@ try {
       await browser.close();
       process.exit(0);
     }
+    if (process.env.MOON_LIFT) {
+      await p.waitForFunction(()=>!!window.guide);
+      try {
+        const name=process.env.LIFT_WORLD || 'Europa';
+        if(process.env.MOON_LIFT!=='direct'){
+          await say('Show me Io and Europa lining up');
+          await context('Held at Io and Europa conjunction.');
+        }
+        await say('Land on '+name);
+        await context('[VR · '+name+'] Hovering');
+        await p.waitForTimeout(600);
+        const sample=()=>p.evaluate(id=>{
+          const group=scene.getObjectByName('surface-tiles-'+id);
+          const head=eye.cameras[0].position.clone().lerp(eye.cameras[1].position,.5);
+          const site=group?.worldToLocal(eye.parent.localToWorld(head))?.toArray();
+          const phase=scene.getObjectByName('resonance-plane-europa')?.children.find(o=>o.isGroup).position.toArray();
+          return {phase,site,scale:eye.parent.scale.x,ink:scene.getObjectByName('europa guide path')?.material.uniforms.reveal.value,ipd:eye.cameras[0].position.distanceTo(eye.cameras[1].position)};
+        },name.toLowerCase());
+        const start=await sample();
+        const shot=async id=>{
+          if(process.env.MOON_SHOTS) await p.screenshot({path:process.env.MOON_SHOTS+'/'+id+'.jpg',quality:94});
+        };
+        await shot('surface');
+        if(process.env.MOON_LIFT==='moving'){
+          await say('Resume the moons');
+          await say('Show controls');
+          await select('Rise from '+name);
+        }else await say('Rise from '+name);
+        await context('[VR · '+name+' ascent]');
+        await p.waitForFunction(s=>eye.parent.scale.x>s*2,start.scale);
+        await say('Pause ascent');
+        await context('ascent] paused');
+        const hold=await sample();
+        await p.waitForTimeout(500);
+        const later=await sample();
+        assert.equal(later.scale,hold.scale);
+        assert.ok(hold.site.every((v,i)=>Math.abs(v-later.site[i])<.00001));
+        const travel=Math.hypot(...later.phase.map((v,i)=>v-hold.phase[i]));
+        assert.ok(process.env.MOON_LIFT==='held'?travel<1e-6:travel>.001, 'check independent orbital motion '+travel);
+        await say('Resume ascent');
+        await p.waitForFunction(()=>eye.parent.scale.x>.1);
+        const mid=await sample();
+        await shot('mid');
+        await p.waitForFunction(()=>eye.parent.scale.x>.75);
+        await shot('leaving');
+        await p.waitForFunction(name=>messages.at(-1).includes('From '+name+'.'),name,{timeout:25000});
+        const end=await sample();
+        assert.ok(Math.abs(end.scale-.9/.35)<1e-6);
+        assert.equal(end.ink,1);
+        await shot('end');
+        await say('Back to my spot');
+        await context('[VR · '+name+'] Hovering');
+        await p.waitForTimeout(300);
+        const returned=await sample();
+        assert.ok(returned.site.every((v,i)=>Math.abs(v-start.site[i])<.00001));
+        assert.ok([hold,mid,end,returned].every(v=>v.ipd>.05 && Math.abs(v.ipd-start.ipd)<1e-5));
+        console.log({start,hold,mid,end,returned});
+        assert.deepEqual(guideErrors,[]);
+      } catch(e) {
+        console.log(guideErrors,await p.evaluate(()=>[messages.slice(-4).map(s=>s.slice(0,185)),Object.keys(panels()),eye.parent.scale.x,xr.getSession().visibilityState]));
+        throw e;
+      }
+      await browser.close();process.exit(0);
+    }
     if (process.env.CYCLE_SITE) {
       await say('Show me Io and Europa lining up');
       await context('Held at Io and Europa conjunction.');

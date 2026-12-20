@@ -86,6 +86,10 @@ export interface ArControls {
   moonPin?: import('./moonSite').MoonSpot;
   diskBrief?:string;
   moonSite?: Companion;
+  liftCommand?: (question:string)=>string | undefined;
+  liftStatus?: 'paused'|'rising';
+  launchSite?: Companion;
+  canLift?: boolean;
   moonMoving?: boolean;
   sharedPaused?: boolean;
   pauseSharedSky: (paused: boolean) => void;
@@ -206,9 +210,11 @@ function describeView(id: string | null, view: ArControls | null) {
     ? ' Shared moon view. Orbits paused. Offer “resume”.'
     : ' Shared moon view. Orbits moving. Offer “pause”.';
   if (shared && view && !view.virtual) return '[AR · ' + id + '] Gold marks the shared site on this moon.' + shared;
+  if(view?.liftStatus && view.moonSite)return '[VR · '+skyNames[view.moonSite]+' ascent] '+view.liftStatus+'. The terrain shrinks into the 4:2:1 teaching model. Orbits, moon sizes and flexing are exaggerated. Offer “pause ascent”, “resume ascent” or “back to my spot”. The orbital clock is separate.';
   if(view?.moonSite) return '[VR · '+skyNames[view.moonSite]+'] '+(view.moonMoving
     ? 'Flying on a fixed bearing. Look around freely. Say “hover” or squeeze the trigger on empty space to hold.'
     : 'Hovering above the surface. Look in a level direction and say “start flying” to follow it.') +
+    (view.canLift?' Say “rise from '+skyNames[view.moonSite]+'” to reveal the 4:2:1 model. ':'') +
     shared + (view.diskBrief?' '+view.diskBrief:'') + (view.eclipsePaused !== undefined ? ' Staged solar eclipse on Europa. Io can block the Sun over the ice. Enlarged moons and compressed distances. ' +
       (view.eclipsePaused ? 'Eclipse paused. Offer “resume”.' : 'Eclipse playing. Offer “pause” or “replay the Europa eclipse”.') : '') +
     (view.moonMarker ? ' Terrain marked. Offer “Can I see Jupiter from there?” for a preview without moving. Select the icon or say “fly there” to step to the marker. Say “cancel marker” to stay.'
@@ -231,6 +237,7 @@ function describeView(id: string | null, view: ArControls | null) {
 
   if (view?.duneReturn && view.titanMotion !== 'ground') return scene + ' Say “back to my spot” for the previous dune viewpoint.';
   if(view?.previousPassage) return scene + ' The previous viewpoint arrow or “back to my spot” returns to the spot you left without starting flight.';
+  if(view?.launchSite)return [scene,view.alignment,view.paceStatus,view.geometry,'From '+skyNames[view.launchSite]+'. Offer “back to my spot” to return to that launch site in hover.'].filter(Boolean).join(' ');
   if(view?.moonPin && view.observation) return [scene,view.gravity,view.paceStatus,view.geometry,
     'The selected Juno coordinates are available for a VR hover. Offer “Can I see Jupiter from there?” or “land here”. The landscape and lava are an artist’s impression.'].filter(Boolean).join(' ');
   if(view?.moonPin) return scene + ' Offer “Can I see Jupiter from there?” to check the marked sky without travelling.' + (view.moonPin.view
@@ -496,6 +503,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           if(journal){
             turn.begin('stay');
             conversation.current?.sendContextualUpdate(journal);
+            return;
+          }
+          const liftReply=here?.liftCommand?.(message);
+          if(liftReply){
+            turn.begin('stay');
+            conversation.current?.sendContextualUpdate(liftReply);
             return;
           }
           const weather = cloudAction(message, !!here?.clouds, here?.focusId());
