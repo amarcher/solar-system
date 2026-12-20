@@ -21,6 +21,7 @@ export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActiv
   }, [mode]);
   useFrame(({ camera }, delta) => {
     const space = frame.current;
+    space.departure = undefined;
     space.background.pullBack(0);
     const id = focusedParent(nav, mode, missionActive);
     const planet = planets.find(p => p.id === id);
@@ -54,7 +55,7 @@ export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActiv
     if (!family || bg.reveal === 1) return;
     bg.place('sun', space.offset, 2);
     for (const planet of planets) {
-      if (planet.id === family) continue;
+      if (planet.id === family || planet.id === space.departure) continue;
       const center = getPlanetPosition(planet.id);
       if (center) bg.place(planet.id, center, planet.visualRadius);
     }

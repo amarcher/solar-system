@@ -8,7 +8,9 @@ import { useFocusedSpace } from '../../sceneLayout/useFocusedSpace';
 import {referencePole} from '../../astronomy/moonOrbitShape';
 import {orreryMoonOrbitRadius, ringSystem} from '../../astronomy/moonSpacing';
 import { focusLayoutShift, planetChartDistance, planetChartDirection } from '../../sceneLayout/focusedSpace';
-import { useRef, useEffect } from 'react';
+import { isHomeStop } from '../../journey/home';
+import { HomeFlight } from '../../sceneLayout/homeFlight';
+import { useRef, useEffect, useLayoutEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { clearOrbitOccluder } from '../../utils/orbitClearance';
@@ -87,6 +89,21 @@ function frameTitan(controls: CameraControlsImpl, moon: Vector3, distance: numbe
   flyTo(controls, eye.toArray(), moon.toArray(), animate);
 }
 
+// Share the final pose with direct links and reduced-motion navigation.
+function planetOffset(planet: Planet, light: Vector3, aspect: number, fov: number,
+  orrery: boolean, distance: number, earthView?: 'night' | 'day') {
+  if (planet.id === 'earth' && earthView) {
+    // Leave a crescent and fit the globe to the shorter edge.
+    const span = .68 * Math.min(1, aspect);
+    const range = planet.visualRadius / Math.sin(Math.atan(span * Math.tan(fov * Math.PI / 360)));
+    return light.normalize().applyAxisAngle(new Vector3(0, 1, 0), earthView === 'night' ? 2.24 : .55)
+      .multiplyScalar(range);
+  }
+  const axis = orrery ? referencePole(planet.id) :
+    new Vector3(0, 1, 0).applyAxisAngle(new Vector3(0, 0, 1), planet.axialTilt * Math.PI / 180);
+  return planetChartDirection(axis, light, aspect < 1).multiplyScalar(distance);
+}
+
 export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
   const space = useFocusedSpace();
   const layoutScratch = useRef({ shift: new Vector3(), target: new Vector3(), end: new Vector3() });
@@ -141,6 +158,17 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
   const trackingRubinId = useRef<string | null>(null);
   const rubinScratch = useRef({ view: new Vector3(), origin: new Vector3() }).current;
   const wasTrackingRubin = useRef(false);
+  const transfer = useRef<HomeFlight | null>(null);
+  useLayoutEffect(() => {
+    // Read the last settled pose before the navigation effect resets tracking.
+    const from = framedPlanet?.current;
+    const center = from && getPlanetPosition(from);
+    transfer.current = center && from && nav.level === 'planet' && from !== nav.planetId &&
+      framedView.current?.navKey === 'planet:' + from && framedView.current.mode === mode &&
+      isHomeStop('home-' + from) && isHomeStop('home-' + nav.planetId) &&
+      !reducedMotion && !skyTrip && !orreryMissionId
+      ? new HomeFlight(from, camera.position.clone().sub(center)) : null;
+  }, [nav, camera, framedPlanet, mode, reducedMotion, skyTrip, orreryMissionId]);
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
@@ -271,6 +299,38 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
       }
     }
     if (shotDrift.current) void controls.rotate(delta * shotDrift.current, 0, true);
+    const flight = transfer.current;
+    if (flight && focus && trackingPlanetId.current === focus.id && !locate && !meeting && !manualView.current) {
+      const origin = getPlanetPosition(flight.from), destination = getPlanetPosition(focus.id);
+      if (origin && destination && camera instanceof PerspectiveCamera && nav.level === 'planet') {
+        const sun = getPlanetPosition('sun');
+        const angle = Math.atan2((sun?.x ?? 0) - destination.x, (sun?.z ?? 0) - destination.z);
+        if (!flight.progress || flight.aspect !== camera.aspect) {
+          const light = new Vector3().subVectors(sun ?? new Vector3(), destination);
+          if (nav.earthView && focus.id === 'earth') {
+            appliedEarthView.current = nav;
+            solarTrack.current = { angle, elapsed: 0 };
+          }
+          flight.aspect = camera.aspect;
+          flight.aim(planetOffset(focus, light, camera.aspect, camera.fov, mode === 'orrery', base, nav.earthView));
+        }
+        const turn = angle - (solarTrack.current?.angle ?? angle);
+        const projection = camera.projectionMatrix.elements;
+        const halfFov = Math.atan(1 / Math.max(projection[0], projection[5]));
+        flight.advance(delta, origin, destination, halfFov, Math.atan2(Math.sin(turn), Math.cos(turn)));
+        if (flight.progress < .5) space.departure = flight.from;
+        space.background.pullBack(flight.reveal);
+        const { eye, target } = flight;
+        void controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false);
+        if (flight.progress === 1) {
+          transfer.current = null;
+          settled.current = flyInDone.current = true;
+          controls.smoothTime = .25;
+          if (solarTrack.current) solarTrack.current = { angle, elapsed: 2.6 };
+        }
+        return;
+      }
+    }
     const focusedRaw = (nav.level === 'planet' || nav.level === 'moon') ? space.raw.get(nav.planetId) : undefined;
     if (focusedRaw && !orreryMissionId) {
       const s = layoutScratch.current;
@@ -424,13 +484,8 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
           appliedEarthView.current = nav;
           solarTrack.current = { angle: Math.atan2(light.x, light.z), elapsed: 0 };
           initialShot.current = false;
-          // Leave a crescent to orient the viewer and keep the Sun out of frame.
-          // Fit the globe to the shorter edge, including on a portrait phone.
-          const fov = camera instanceof PerspectiveCamera ? camera.fov : 50;
-          const span = .68 * Math.min(1, size.width / size.height);
-          const distance = planet.visualRadius / Math.sin(Math.atan(span * Math.tan(fov * Math.PI / 360)));
-          const eye = light.normalize().applyAxisAngle(new Vector3(0, 1, 0), nav.earthView === 'night' ? 2.24 : .55)
-            .multiplyScalar(distance).add(pos);
+          const eye = planetOffset(planet, light, size.width / size.height,
+            camera instanceof PerspectiveCamera ? camera.fov : 50, mode === 'orrery', base, nav.earthView).add(pos);
           controls.smoothTime = flyInDone.current ? .56 : flightSmoothTime;
           void controls.zoomTo(1, !reducedMotion);
           flyTo(controls, eye.toArray(), pos.toArray(), !reducedMotion);
@@ -443,11 +498,9 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
           const dist = base * (shot ? orbitContextZoom : 1);
           controls.smoothTime = flightSmoothTime;
           if(!shot && !manualView.current && (ringSystem(planet.id)||planet.id==='jupiter')){
-            const axis = mode==='orrery' ? referencePole(planet.id) :
-              new Vector3(0,1,0).applyAxisAngle(new Vector3(0,0,1),planet.axialTilt*Math.PI/180);
-            const sun=getPlanetPosition('sun')??new Vector3();
-            const eye=planetChartDirection(axis,new Vector3().subVectors(sun,pos),size.width<size.height)
-              .multiplyScalar(dist).add(pos);
+            const light = new Vector3().subVectors(getPlanetPosition('sun') ?? new Vector3(), pos);
+            const eye = planetOffset(planet, light, size.width / size.height,
+              camera instanceof PerspectiveCamera ? camera.fov : 50, mode === 'orrery', dist).add(pos);
             flyTo(controls,eye.toArray(),pos.toArray(),!reducedMotion);
           }else{
             controls.moveTo(pos.x, pos.y, pos.z, !shot && !reducedMotion);
@@ -571,7 +624,15 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
     <>
     <CameraControls
       ref={controlsRef}
-      onControl={() => { if (approach.cancel()) flyInDone.current = true; manualView.current = true; solarTrack.current = null; }}
+      onControl={() => {
+        if (transfer.current) {
+          transfer.current = null;
+          appliedEarthView.current = nav;
+        }
+        if (approach.cancel()) flyInDone.current = true;
+        manualView.current = true;
+        solarTrack.current = null;
+      }}
       minDistance={minDist}
       maxDistance={maxDist}
       maxPolarAngle={locate ? Math.PI : Math.PI * 0.85}

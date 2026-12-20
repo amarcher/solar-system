@@ -800,6 +800,10 @@ Run scripts/check-journal.mjs and add XR_CHAPTER_JOURNAL=1 to the headset journe
 
 ### The Long Way Home
 
+On desktop and touch, flights between settled stops pull back to show the orbits, cross between the two moving worlds and close in again. Dragging interrupts the camera move. Reduced motion bypasses the arc. Immersive views keep their head-tracked camera.
+
+Run `node scripts/check-home-flights.mjs` against the 4326 preview. It samples both planet centers after rendering six routes in landscape and portrait. The previous camera lost both centers for 0.2–1.2 seconds. The new route kept at least one in frame on all twelve runs. This checks framing only. First-use texture uploads and shader setup still warrant profiling, especially near Saturn.
+
 At any of the five planet stops choose the Sun icon (inside Journey notes in a headset) or ask Stella “Send a flash from the Sun”. Follow one pulse for about 25 seconds. Ask “Where is the flash?” during playback. Select another planet on the strip to jump to that chapter. Select the current planet to replay, or to close the static comparison with reduced motion.
 
 The strip compares radii, not a planetary alignment. It uses the app’s representative orbital distances, [JPL’s light time per AU](https://ssd.jpl.nasa.gov/astro_par.html) and ten minutes per playback second. Planet icons are enlarged and arrival times rounded to minutes. The pulse is independent of the scene clock. Shared chapter links open without it.
