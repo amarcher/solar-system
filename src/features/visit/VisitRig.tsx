@@ -252,7 +252,10 @@ export function VisitRig({
         return { kind: 'moon', id: 'titan', name: 'Dragonfly', feature: 'dragonfly', craftPart: typeof hitPart === 'string' ? hitPart : undefined };
     };
     if (prototype) {
-      const unbind = bindInput(el, pick, () => pilotRef.current!, scene, camera, (x, y, body) => {
+      const unbind = bindInput(el, pick, () => pilotRef.current!, scene, camera, (x,y)=>{
+        const rect=el.getBoundingClientRect();
+        return titan.current.pathTime?.(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height);
+      }, (x, y, body) => {
         if (body) {
           const markMoon = pilotRef.current?.markMoonSite;
           if (!markMoon || !body.groundPoint) return false;

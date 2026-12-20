@@ -2298,6 +2298,14 @@ try {
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Dragonfly flight path')));
       await say('How high is Dragonfly?');
       await wait('meters above the dunes');
+      await say('Show me the highest point');
+      await wait('Paused at 14.0 seconds');
+      await say('How far is Dragonfly from takeoff?');
+      await wait('18.0 meters horizontally');
+      await say('Jump to 10 seconds');
+      await wait('Paused at 10.0 seconds');
+      await say('Show the landing');
+      await wait('Paused at 23.0 seconds');
       await say('How far has it flown?');
       await wait('meters along its curved path');
       await say('Hide the flight path');

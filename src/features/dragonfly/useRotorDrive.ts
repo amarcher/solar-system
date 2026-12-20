@@ -1,7 +1,8 @@
 import { guideNote, guideRequest, scoutReading } from './scoutGuide';
 import { sandNote, sandRequest } from './washField';
 import { useState } from 'react';
-import { scoutNote, scoutRequest, type ScoutFlight } from './scout';
+import { seekRequest, seekScout } from './scoutSeek';
+import { scoutDuration, scoutNote, scoutRequest, type ScoutFlight } from './scout';
 import { rotorMotion } from './rotors';
 
 export const rotorNote =
@@ -43,6 +44,21 @@ export function useRotorDrive(
     setFlight(launch());
     return 'Starting the scouting flight. ' + scoutNote;
   };
+  function seek(seconds: number) {
+    if (!flight || !setHeld) return;
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > scoutDuration)
+      return 'Choose a time from 0 to ' + scoutDuration + ' seconds. The flight is unchanged.';
+    const next = seekScout(flight.bearing, flight.fixed, seconds, motion);
+    setFlight(next);
+    setHeld(true);
+    return (
+      'Paused at ' +
+      seconds.toFixed(1) +
+      ' seconds in the simulated flight. Dragonfly is ' +
+      next.height.toFixed(1) +
+      ' meters above the dunes. Say “resume flight” to continue.'
+    );
+  }
   function showGuide(guide: boolean) {
     if (!flight) return 'Start a scouting flight beside Dragonfly on Titan first.';
     if (flight.guide !== guide) setFlight({ ...flight, guide });
@@ -90,6 +106,7 @@ export function useRotorDrive(
     sampling: available && sampling && !flight,
     flight,
     depart,
+    seek,
     guideLabel: flight?.guide ? 'Hide flight path' : 'Show flight path',
     toggleGuide: () => showGuide(!flight?.guide),
     watch,
@@ -104,6 +121,8 @@ export function useRotorDrive(
         .trim()
         .replace(/[.!?]+$/, '')
         .replace(/^(?:stella,? )?(?:(?:can|could|would) (?:you|we) )?(?:please )?/, '');
+      const seconds = flight && seekRequest(q);
+      if (seconds !== undefined) return seek(seconds);
       const guide = guideRequest(q);
       if (guide !== undefined) return showGuide(guide);
       const reading = scoutReading(q, flight, paused);

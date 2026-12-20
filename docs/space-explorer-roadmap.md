@@ -470,6 +470,10 @@ Use the scouting checks below to compare the rendered ground with and without th
 
 During the loop, choose the arc above a dotted vertical line or ask Stella to “show the flight path”. The solid gold line follows the completed flight. Pale dashes trace the remaining path. The marks below the middle of the skids are one metre apart, starting at the simulated sand. Hide the guide with the same icon or say “hide the flight path”. Landing clears the guide. It stays off until requested on another flight.
 
+Tap or click a visible point on the line, or aim and squeeze the trigger in VR, to pause Dragonfly there. Gold marks divide the loop into quarters. The middle mark is the highest point above the sand. Dragging still changes the viewing angle on screen. The headset viewpoint stays on the dunes. A foreground aircraft can hide part of the line.
+
+Ask Stella “show me liftoff”, “show me the highest point”, “jump to 10 seconds” or “show the landing” during flight. These open the guide and pause at that moment. The landing cue starts on final approach. Say “resume flight” to watch the rest. Seeking rebuilds blade motion and airborne dust while keeping sand traces from the visit.
+
 Try “pause flight”, “how high is Dragonfly?”, “how fast is it flying?”, “how far has it flown?” and “how far is it from takeoff?”. A paused speed describes the replay at that instant. Distance travelled follows the curved route in three dimensions. Distance from the pad is horizontal. All readings describe the illustration. They are unrelated to actual spacecraft telemetry or visitor tracking.
 
 Use SCOUT_PATH=1 with the SCOUT=1 desktop and touch checks below. Compare the guide position and time against the vehicle in each rendered frame. Run the two scripted Stella scouting checks for voice, stereo alignment, pause and dismissal.

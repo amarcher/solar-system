@@ -4696,6 +4696,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       {ground && !signal && <group {...pointAt(ground.anchor, byVehicle)} onPointerDown={e=>{
         if(!selectable)return;
         e.stopPropagation();
+        if(e.object.name==='Dragonfly flight path' && drive.flight?.guide && e.index!==undefined){
+          takeTap();
+          pressedButton(true);
+          drive.seek(e.index/1000);
+          return;
+        }
         holdTap({id:'dragonfly', part: byVehicle ? craftContact(e) : undefined});
       }}>
         <TitanGround drive={byVehicle?drive:undefined} passage={ice && departure ? {view:ice.ice,direction:departure.direction}:undefined}

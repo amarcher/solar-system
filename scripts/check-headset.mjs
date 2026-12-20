@@ -5828,6 +5828,25 @@ try {
         await p.waitForTimeout(600);
         assert.deepEqual(await read(),still);
         assert.deepEqual(await wash(),grains);
+        await p.evaluate(()=>{
+          const path=scene.getObjectByName('Dragonfly flight path');
+          const {position,station}=path.geometry.attributes;
+          const i=station.array.findIndex((v,i)=>i%3===1 && v===14);
+          aimAt(path.name,0,false,.22,Array.from(position.array.slice(i-1,i+2)));
+        });
+        await p.waitForTimeout(350);
+        await p.evaluate(()=>trigger(1));
+        await p.waitForTimeout(180);
+        await p.evaluate(()=>trigger(0));
+        await p.waitForTimeout(400);
+        const high=await read();
+        console.log('Selected flight time in VR',high.t);
+        assert.ok(Math.abs(high.t-14)<.1);
+        assert.deepEqual(high.eyes,before.eyes);
+        assert.equal((await wash())[0],false);
+        await say('Jump to 4 seconds');
+        await context('Paused at 4.0 seconds');
+        await p.waitForFunction(()=>scene.getObjectByName('Dragonfly LV').material.uniforms.scoutTime.value===4);
         await say('Resume flight');
         for(const t of [7,11,14,18,22,25,27])await observe(t);
         await p.waitForFunction(()=>!scene.getObjectByName('Rotor exposure'));

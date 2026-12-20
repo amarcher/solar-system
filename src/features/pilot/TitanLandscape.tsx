@@ -1205,6 +1205,7 @@ void main(){
 
 export type TitanView = {
   duneSite?: (x: number, y: number) => DuneSite | undefined;
+  pathTime?: (x:number,y:number)=>number|undefined;
   pick?: (x: number, y: number) => boolean | CraftPart;
   reportDragonfly?: (ready: boolean) => void;
   inspection?: Inspection;
@@ -1726,6 +1727,14 @@ export function TitanLandscape({
       ray.setFromCamera(pointer.set(x, y), eye);
       return duneHit(ray.ray);
     };
+    state.pathTime = (x,y) => {
+      const path = local.getObjectByName('Dragonfly flight path');
+      if (!path || !state.inspection || state.amount !== 1) return;
+      ray.setFromCamera(pointer.set(x,y),eye);
+      hits.length=0;
+      path.raycast(ray,hits);
+      if(hits[0]?.index!==undefined)return hits[0].index/1000;
+    };
     state.pick = (x, y) => {
       const body = local.getObjectByName('Dragonfly LV');
       if (!(body instanceof Mesh) || !body.visible || eye.position.distanceTo(body.position) > 25)
@@ -1742,6 +1751,7 @@ export function TitanLandscape({
     };
     return () => {
       delete state.duneSite;
+      delete state.pathTime;
       delete state.pick;
     };
   }, [view, local, eye]);
