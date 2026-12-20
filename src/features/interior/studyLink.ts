@@ -4,7 +4,7 @@ import { Seasons, worlds } from '../seasons/model';
 
 type Study = Passage | Seasons | BlueDot;
 const views = ['auto', 'neptune', 'triton', 'system'] as const;
-const framing = ['follow', 'wide'] as const;
+const framing = ['follow', 'wide', 'upright-follow', 'upright-wide'] as const;
 
 // Only encode scene coordinates. No referring URL parameters, observer
 // location, XR room transforms or voice session state travel with the link.
@@ -15,14 +15,14 @@ export function studyLink(model: Study, origin: string) {
     model instanceof BlueDot
       ? '/planets/earth?pale=1'
       : year
-        ? '/planets/uranus?seasons=1'
+        ? '/planets/' + model.origin + '?seasons=1'
         : '/planets/neptune?encounter=1';
   const url = new URL(path, origin);
   const pose =
     model instanceof BlueDot
       ? ['portrait', model.ruler ? 'gap' : 'home', model.elapsed]
       : year
-        ? [model.world, model.close ? 'follow' : 'wide', model.fraction]
+        ? [model.world, (model.upright ? 'upright-' : '') + (model.close ? 'follow' : 'wide'), model.fraction]
         : ['voyager', model.auto ? 'auto' : model.view, model.elapsed];
   const yaw = Math.atan2(Math.sin(model.target), Math.cos(model.target));
   url.searchParams.set(
@@ -67,7 +67,8 @@ export function restoreStudy(model: Study, query: string) {
   } else if (model instanceof Seasons) {
     if (!valid(worlds, body) || !valid(framing, view) || time > 1 || zoom < 0.55 || zoom > 2.1) return false;
     model.world = body;
-    model.close = view === 'follow';
+    model.close = view.endsWith('follow');
+    model.upright = view.startsWith('upright-');
   } else {
     if (body !== 'voyager' || !valid(views, view) || time > duration || zoom < 0.6 || zoom > 2.4)
       return false;

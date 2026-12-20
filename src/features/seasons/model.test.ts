@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Seasons, seasonRequest } from './model';
+import { Seasons, seasonRequest, seasonEntry } from './model';
 it('compares the same point in each uneven season and preserves playback', async () => {
   const year = new Seasons(false);
   await year.start();
@@ -40,8 +40,43 @@ it('lands on each marked crossing, pauses and wraps in either direction', async 
   expect(year.frame.latitude).toBeCloseTo(82.23, 1);
 });
 it('uses local seasons commands at Uranus and avoids unrelated questions', () => {
+  expect(seasonEntry('Stella, show me Earth without its tilt')).toEqual({ world: 'earth', upright: true });
+  expect(seasonEntry('Show me a year on Saturn')).toEqual({ world: 'saturn', upright: false });
+  expect(seasonEntry('Do not remove Earth’s tilt')).toBeUndefined();
+  expect(seasonEntry('How long is a year on Earth?')).toBeUndefined();
   expect(seasonRequest('Show me the seasons')).toBe(false);
   expect(seasonRequest('Show me the seasons', true)).toBe(true);
   expect(seasonRequest('Stella, can you show me a year on Uranus?')).toBe(true);
   expect(seasonRequest('How long is a year on Uranus?')).toBe(false);
+});
+
+it('keeps a hypothetical axis independent of the ephemeris, playback and other visitors', async () => {
+  const year = new Seasons(false, 'earth');
+  const real = new Seasons(true, 'earth');
+  await Promise.all([year.start(), real.start()]);
+  year.stop(2);
+  real.stop(2);
+  const time = year.time;
+  const pole = year.frame.pole.clone();
+  const original = year.reading;
+  year.select(6);
+  expect(year.reading).toContain('Sun over equator');
+  expect(year.brief()).toContain('Hypothetical');
+  expect(year.time).toBe(time);
+  expect(year.paused).toBe(true);
+  expect(year.frame.pole).toEqual(pole);
+  expect(real.reading).toBe(original);
+  year.command('Resume', () => {});
+  year.advance(0.05);
+  expect(year.time).toBeGreaterThan(time);
+  const now = year.time;
+  year.command('Put the tilt back', () => {});
+  expect(year.reading).toContain('23.4° N');
+  expect(year.time).toEqual(now);
+  expect(year.paused).toBe(false);
+  year.command('Show me Uranus without tilt', () => {});
+  expect(year.brief()).toContain('still spins backwards');
+  year.compare('saturn');
+  expect(year.upright).toBe(false);
+  expect(year.origin).toBe('earth');
 });

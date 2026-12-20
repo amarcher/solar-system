@@ -1,3 +1,4 @@
+import { seasonLaunch } from '../features/seasons/model';
 import { findBodyId, findMoonId } from './arVoice';
 
 /**
@@ -26,7 +27,10 @@ export function linkedStudy(path: string | null) {
   if (route === '/planets/earth' && params.get('sky') === 'tonight') return 'earth';
   if (route === '/planets/earth' && params.get('pale') === '1') return 'pale';
   if (route === '/planets/neptune' && params.get('encounter') === '1') return 'neptune';
-  if (route === '/planets/uranus' && params.get('seasons') === '1') return 'uranus';
+  const year = seasonLaunch(route,query);
+  if (year === 'earth') return 'earth-year';
+  if (year === 'saturn') return 'saturn-year';
+  if (year === 'uranus') return 'uranus';
   if (route === '/planets/venus' && params.get('descent') === '1') return 'venus';
   if (route === '/planets/mercury' && params.get('dawn') === '1') return 'mercury';
   if (route === '/planets/jupiter' && params.get('inside') === '1') return 'jupiter';

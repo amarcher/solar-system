@@ -111,6 +111,12 @@
   accent-color:#ffcb7e;
   cursor:ew-resize;
 }
+.ice-study[data-year] input {
+  width:clamp(48px,calc(100vw - 300px),340px);
+}
+@media (max-width: 355px) {
+  .ice-view footer[data-year] {gap:4px}
+}
 .ice-view[data-idle]:not(:has(aside, :focus-visible)) input {pointer-events:none}
 
 .venus-reading {

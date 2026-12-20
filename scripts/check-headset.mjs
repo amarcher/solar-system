@@ -1484,6 +1484,13 @@ try {
           await context('82.2° N');
           await shot('north');
           assert.ok(await sun()>.99);
+          await say('Straighten the axis');
+          await context('Hypothetical upright axis');
+          await p.waitForFunction(()=>Math.abs(scene.getObjectByName('Seasonal planet').material.uniforms.sunDir.value.y)<1e-7);
+          await shot('upright');
+          await press('Restore natural tilt');
+          await context('82.2° N');
+          await p.waitForFunction(()=>scene.getObjectByName('Seasonal planet').material.uniforms.sunDir.value.y>.99);
           if(room){
             await press('Go to space');
             await context('Go to space active');
@@ -1519,6 +1526,12 @@ try {
           await p.waitForFunction(()=>!scene.getObjectByName('Seasons exhibit'));
           assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
           assert.deepEqual(guideErrors,[]);
+          await say('Show me Earth without its tilt');
+          await context('Hypothetical upright axis');
+          await press('Restore natural tilt');
+          await context('Earth comparison follows');
+          await press('Back to Earth');
+          await p.waitForFunction(()=>!scene.getObjectByName('Seasons exhibit'));
           console.log('Planetary seasons passed',room);
         }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
         await browser.close();process.exit(0);

@@ -40,6 +40,17 @@ try {
           const point = pos.clone().project(c);
           samples.push({
             height: sunDir.value.y,
+            ray: ray.toArray(),
+            spin: planet.material.uniforms.spin.value,
+            natural: !!scene.getObjectByName('Natural pole reference'),
+            ringAlignment: rings
+              ? Math.abs(
+                  v()
+                    .set(0, 0, 1)
+                    .applyQuaternion(rings.getWorldQuaternion(rings.quaternion.clone()))
+                    .dot(v().set(0, 1, 0).applyQuaternion(axis)),
+                )
+              : 1,
             alignment: ray.dot(sunDir.value.clone().applyQuaternion(axis)),
             pole: v().set(0, 1, 0).applyQuaternion(axis).toArray(),
             x: point.x,
@@ -104,16 +115,65 @@ try {
       await p.waitForTimeout(touch ? 100 : 1100);
       await shot('follow');
       assert.ok(Math.abs((await last()).x) < 0.02);
+      const bounds = await p.locator('footer[data-year]').boundingBox();
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= p.viewportSize().width);
+      const compareTilt = async (world, direct) => {
+        const initial = await last();
+        if (direct) await click(6);
+        else await press('Straighten the axis');
+        await p.waitForFunction(() => samples.at(-1).natural && Math.abs(samples.at(-1).height) < 1e-7);
+        const upright = await last();
+        const sameRay = (ray) => ray.every((v, i) => Math.abs(v - initial.ray[i]) < 1e-10);
+        assert.ok(sameRay(upright.ray));
+        assert.equal(upright.spin, initial.spin);
+        assert.ok(upright.ringAlignment > 0.99999 && upright.alignment > 0.99999);
+        await shot(world + '-upright');
+        await press('Restore natural tilt');
+        await p.waitForFunction(
+          (y) => !samples.at(-1).natural && Math.abs(samples.at(-1).height - y) < 1e-7,
+          initial.height,
+        );
+        assert.ok(sameRay((await last()).ray));
+        console.log('Solar latitude sine', world, initial.height, upright.height, (await last()).height);
+      };
+      await compareTilt('uranus', false);
       await press('Compare Saturn');
       await p.waitForFunction(() => samples.at(-1).map.includes('saturn'));
       await shot('saturn');
       assert.ok(Math.abs((await last()).height - 0.45) < 0.005);
+      await compareTilt('saturn', false);
       await press('Compare Earth');
       await p.waitForFunction(() => samples.at(-1).map.includes('earth'));
       await shot('earth');
       assert.ok(!(await last()).rings);
       assert.ok(Math.abs((await last()).height - 0.398) < 0.005);
+      await compareTilt('earth', true);
+      await press('Straighten the axis');
+      await p.waitForFunction(() => Math.abs(samples.at(-1).height) < 1e-7);
+      if (!touch && process.env.FULL_YEAR) {
+        await press('Resume motion');
+        const i = await p.evaluate(() => samples.length);
+        await p.waitForTimeout(38000);
+        const year = await p.evaluate((i) => samples.slice(i), i);
+        const max = Math.max(...year.map((f) => Math.abs(f.height)));
+        assert.ok(max < 1e-7 && year.every((f) => f.alignment > 0.99999));
+        let turns = 0;
+        for (let n = 1; n < year.length; n++) turns += (year[n - 1].spin - year[n].spin + 3) % 3;
+        assert.ok(turns > 3, 'Did not complete the upright orbit');
+        console.log('Upright Earth over a year', year.length, max);
+        await p.mouse.move(600, 220);
+        await p.locator('footer[data-year] input').press('Home');
+        await press('Next reference date');
+        await press('Next reference date');
+      }
+      await press('Next reference date');
+      await press('Next reference date');
+      await p.waitForTimeout(250);
+      assert.ok(Math.abs((await last()).height) < 1e-7);
+      await press('Next reference date');
+      await press('Next reference date');
       await press('Compare Uranus');
+      await button('Straighten the axis').waitFor();
       await press('Whole orbit');
       await press('Next season');
       await p.waitForTimeout(1200);
@@ -125,6 +185,22 @@ try {
       await press('Back to Uranus');
       await button('Explore scenes at Uranus').waitFor();
       assert.equal(new URL(p.url()).search, '');
+      assert.deepEqual(errors, []);
+      for (const world of ['Earth', 'Saturn']) {
+        const route = '/planets/' + world.toLowerCase();
+        await p.goto(route + (touch ? '?seasons=1' : ''));
+        if (!touch) {
+          await press('Explore scenes at ' + world);
+          await press('A year on ' + world);
+        }
+        await p.waitForFunction((id) => samples.at(-1)?.map.includes(id), world.toLowerCase());
+        await press('Straighten the axis');
+        await p.waitForFunction(() => samples.at(-1).natural && Math.abs(samples.at(-1).height) < 1e-7);
+        await press('Back to ' + world);
+        await button('Explore scenes at ' + world).waitFor();
+        assert.equal(new URL(p.url()).pathname, route);
+        assert.equal(new URL(p.url()).search, '');
+      }
       assert.deepEqual(errors, []);
       console.log('Seasons passed', touch);
     } catch (e) {

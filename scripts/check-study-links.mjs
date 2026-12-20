@@ -67,6 +67,7 @@ try {
       await press('Compare Saturn');
       await press('Next season');
       await press('Follow planet');
+      if(process.env.UPRIGHT)await press('Straighten the axis');
     } else {
       await press('Whole path');
       await press('Closest to Neptune');
@@ -86,6 +87,10 @@ try {
     await page.goto(link, { waitUntil: 'networkidle' });
     const after = await shot('after');
     assert.equal(before.img, after.img);
+    if(mobile && process.env.UPRIGHT) {
+      assert.ok(link.includes('upright-follow'));
+      await page.getByRole('button',{name:'Restore natural tilt'}).waitFor();
+    }
     const delta = Math.max(...before.transform.map((x, i) => Math.abs(x - after.transform[i])));
     assert.ok(delta < 0.000001, String(delta));
     await press('Resume motion');

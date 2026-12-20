@@ -227,6 +227,16 @@ Open [the encounter](https://spaceexplorer.tech/planets/neptune?encounter=1) or 
 - Run `BASE_URL=http://localhost:4326 node scripts/check-neptune.mjs` for desktop and touch. Inspect the shader values after actual draws, including the outbound crescent. Use `NEPTUNE_PASS=1` in the scripted Stella and XR journey checks for room, space and return.
 - The real headset still needs wearer feedback about angular size, target acquisition and comfort during the change of subjects.
 
+## How tilt changes the light
+
+Open a year on [Earth](https://spaceexplorer.tech/planets/earth?seasons=1), [Saturn](https://spaceexplorer.tech/planets/saturn?seasons=1) or [Uranus](https://spaceexplorer.tech/planets/uranus?seasons=1) from that planet’s scenes. Ask Stella to “show me Earth without its tilt” or “show me a year on Saturn”. Tap the amber pole or choose the axis icon to straighten or restore the planet. The blue dashed line keeps the natural pole in sight. The controls fade when idle.
+
+This hypothetical comparison changes only the model’s orientation. The north pole follows the orbit normal projected perpendicular to the instantaneous Sun direction. [Uranus](https://science.nasa.gov/uranus/facts/) keeps its backwards rotation. The rings follow each equator. The geometric subsolar latitude stays at zero. The Sun distance can still vary. The four markers keep their real dates. The dated Orrery and Sky remain independent.
+
+Restore the tilt in place or compare a different planet to leave the experiment. The simulation keeps its current speed and phase. A copied view includes the hypothetical setting and opens paused. The solstice demonstration in The Impossible Worlds restores natural Uranus first.
+
+Run the full-year check below, plus UPRIGHT=1 with check-study-links.mjs for the paused comparison.
+
 ## A year on Uranus
 
 Open [the seasons view](https://spaceexplorer.tech/planets/uranus?seasons=1) from Uranus on web or Quest. Drag the model and tap a dot for a solstice or equinox. Tap the planet to follow it. Pull back with the lens control. The amber end of the axis marks geographic north. Ask Stella to “show me northern summer”, “compare Saturn”, “compare Earth” or “resume”. Comparisons preserve the fractional progress through a season. The demonstration plays independently of the Orrery clock.

@@ -24,7 +24,6 @@ import { earthNightMap } from '../../data/textureManifest';
 import {
   Seasons,
   credit as seasonCredit,
-  title as seasonsTitle,
   source as seasonsSource,
 } from '../seasons/model';
 import {
@@ -221,7 +220,7 @@ export function StudyDialog({
           : flight
             ? passTitle
             : year
-              ? seasonsTitle
+              ? 'A year on ' + year.name
               : descent
                 ? venusTitle
                 : dawn
@@ -335,7 +334,7 @@ export function StudyDialog({
               : flight
                 ? 'Back to Neptune'
                 : year
-                  ? 'Back to Uranus'
+                  ? 'Back to ' + year.originName
                   : descent
                     ? 'Back to Venus'
                     : dawn
@@ -435,10 +434,10 @@ export function StudyDialog({
           ) : model instanceof Seasons ? (
             <>
               <StudyReading model={model} />
-              <p>{seasonCredit}</p>
+              <p>{model.upright ? model.comparison : seasonCredit}</p>
               {model.world === 'earth' && <p>{earthNightMap.coverage}</p>}
               <p>
-                Spin tilt {model.data?.orbit.tilt.toFixed(1)}° · The four points mark the equinoxes and
+                Natural spin tilt {model.data?.orbit.tilt.toFixed(1)}° · The four points mark the equinoxes and
                 solstices.
               </p>
               <a href={seasonsSource} target="_blank" rel="noreferrer">
@@ -570,7 +569,7 @@ export function StudyDialog({
         </aside>
       )}
       {!cinema && (
-        <footer className={portrait || flight || year || dawn || descent ? 'ice-study' : undefined}>
+        <footer data-year={year ? true : undefined} className={portrait || flight || year || dawn || descent ? 'ice-study' : undefined}>
           {model instanceof BlueDot ? (
             <>
               {button('back', 'Previous stop', () => model.step(-1))}
@@ -599,9 +598,10 @@ export function StudyDialog({
             </>
           ) : model instanceof Seasons ? (
             <>
-              {button('light', 'Next season', () => model.step(1))}
+              {button('light', model.upright ? 'Next reference date' : 'Next season', () => model.step(1))}
               <StudyClock model={model} />
               {button('lens', model.close ? 'Whole orbit' : 'Follow planet', () => model.toggle())}
+              {button(model.upright ? 'tilted' : 'upright', model.tiltLabel, () => model.setUpright(!model.upright))}
               {button('lineup', 'Compare ' + model.nextName, () => model.compare(model.next))}
             </>
           ) : model instanceof Descent ? (

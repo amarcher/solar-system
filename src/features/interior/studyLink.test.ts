@@ -65,3 +65,22 @@ it('ignores unsafe, repeated and unsupported snapshots as a unit', () => {
     expect(m.paused).toBe(false);
   }
 });
+
+it('shares an explicitly hypothetical year and keeps the original launch planet', async () => {
+  const source = new Seasons(true, 'earth');
+  await source.start();
+  source.compare('saturn');
+  source.setUpright(true);
+  source.stop(2);
+  const url = new URL(studyLink(source, origin)!);
+  expect(url.pathname).toBe('/planets/earth');
+  const receiver = new Seasons(false, 'earth');
+  expect(restoreStudy(receiver, url.search)).toBe(true);
+  await receiver.start();
+  expect(receiver.world).toBe('saturn');
+  expect(receiver.upright).toBe(true);
+  expect(receiver.paused).toBe(true);
+  receiver.select(6);
+  expect(receiver.reading).toContain('26.7° N');
+  expect(restoreStudy(receiver, url.search.replace('upright-wide', 'upright-any'))).toBe(false);
+});
