@@ -15,7 +15,7 @@ import { marsCommand } from '../features/curiosity/mars';
 import { bennuCommand, type Bennu } from '../features/bennu/model';
 import { ringHint } from '../components/scene/ringShadow';
 import { mutualPullRequest, pullExplanation, type PullPair } from '../features/pilot/pullGuide';
-import { backToTitanMap } from '../features/dragonfly/mission';
+import { backToTitanMap, glintAnswer } from '../features/dragonfly/mission';
 import { partBrief, type CraftPart } from '../features/dragonfly/parts';
 import { isPassage, type Passage } from '../features/pilot/flightControls';
 import { flybyRequest } from '../features/clipper/model';
@@ -627,6 +627,14 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             conversation.current?.sendContextualUpdate(cue);
             return;
           }
+          if (view?.photo && 'instrument' in view.photo.image && view.photo.image.instrument === 'vims') {
+            const evidence = glintAnswer(message);
+            if (evidence) {
+              turn.begin('stay');
+              conversation.current?.sendContextualUpdate('Answer in place. ' + evidence);
+              return;
+            }
+          }
           const mapSite = view?.photo && photoVisitRequest(view.photo, message);
           if (mapSite) {
             turn.begin('atlas');
@@ -710,7 +718,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return;
           }
           const image = archiveRequest(message, controls.current?.photo);
-          if (image && !(image === 'landingMap' && news.viewingDragonfly()) && controls.current?.showPhoto(image)) {
+          if (image && !(image === 'vims' && news.viewingCassini()) && !(image === 'landingMap' && news.viewingDragonfly()) && controls.current?.showPhoto(image)) {
             turn.begin('atlas');
             return;
           }

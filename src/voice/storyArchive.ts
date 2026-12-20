@@ -1,4 +1,5 @@
-import { source as landingSource, mapCommand } from '../features/dragonfly/mission';
+export { glintAnswer } from '../features/dragonfly/mission';
+import { source as landingSource, mapCommand, vimsSource } from '../features/dragonfly/mission';
 import { junoReport } from './junoStory';
 import { romanFirst } from './romanViews';
 import { fornaxReport } from '../data/fornax';
@@ -47,6 +48,12 @@ const stories: Record<string, NewsItem> = {
     excerpt: 'Ahmakiq Undae spans about 810 km south of Selk Crater. Dragonfly will investigate material left by the impact. NASA’s map shows the region in purple. The dunes you can explore here are an artist’s impression.',
   },
   'juno-io': junoReport,
+  'cassini-glint': {
+    title: 'Cassini caught sunlight bouncing off a sea on Titan',
+    published: '2014-10-30',
+    link: vimsSource,
+    excerpt: 'On August 21, 2014, Cassini saw the Sun reflected in Kraken Mare. The glint was so bright it overwhelmed the infrared detector. For the first time, Cassini captured both the reflection and Titan’s northern seas together in one view.',
+  },
 };
 
 // Start with a relevant story if the failed search had a subject. Never
@@ -63,7 +70,21 @@ export function storyArchive(topic?: string, now = Date.now()) {
   return available;
 }
 
+export const cassiniOffer = 'Offer “show me the reflection” to see the actual Cassini infrared mosaic. The separate flight is illustrated. Wait for a request.';
+export const cassiniOpening = 'Opening the Cassini infrared mosaic. Wait for confirmation. Offer “find the glint” or “back to the story”.';
+
+export function cassiniStoryRequest(message: string) {
+  return /^(?:stella,? )?(?:(?:can|could) (?:we|you) )?(?:please )?(?:open|read|show|see)(?: me| us)? (?:the )?(?:archived )?(?:nasa )?(?:cassini(?: sunglint)?|kraken mare|sunglint) (?:story|article|report)(?: about (?:titan|kraken mare))?[.!?]?$/i.test(message.trim());
+}
+
+export function reflectionRequest(message: string) {
+  return mapCommand(message) === 'vims' ||
+    /^(?:stella,? )?(?:(?:can|could) (?:we|you) )?(?:please )?(?:open|see|show)(?: me| us)? (?:the |that )?(?:real |actual )?(?:reflection|sun ?glint|glint|image|photo|picture|mosaic)[.!?]?$/i.test(message.trim());
+}
+
 export function archiveHint(topic?: string, now = Date.now()) {
+  if (/^(Cassini|Kraken Mare)$/i.test(topic ?? '') && now >= Date.parse(stories['cassini-glint'].published))
+    return ' A separate NASA archive story from October 30, 2014 shows sunlight reflected by Kraken Mare. Offer “open the Cassini story”. Wait for a request.';
   if (/^(Io|Juno)$/i.test(topic ?? '') && now >= Date.parse(junoReport.published))
     return ' A separate NASA archive report from December 12, 2024 explains how Juno probed Io’s interior. Offer “open the Juno story”. Wait for the visitor to ask.';
   if (!/^(Titan|Dragonfly)$/i.test(topic ?? '') || now < Date.parse(stories.dragonfly.published)) return '';

@@ -28,7 +28,7 @@ import {
   fields,
 } from '../features/atlas/targets';
 import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from './junoStory';
-import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from './storyArchive';
+import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOpening, cassiniOffer, archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from './storyArchive';
 import { headlineBrief, headlinePage, headlineTurn } from './headlines';
 import { recentNews, newsBrief, type NewsItem } from './news';
 import { publicationAnswer, newsWorlds, newsFollowUp, returnToReport } from './newsWorlds';
@@ -99,7 +99,7 @@ function atlasFromUrl() {
   return view;
 }
 
-export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showLanding?: () => void, showIo?: () => void) {
+export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showTitanImage?: (view: 'titan' | 'vims') => void, showIo?: () => void) {
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
     if (reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
@@ -209,8 +209,9 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     pending.current = request;
     return request;
   }, []);
-  function browseStories(request?: 'Dragonfly' | 'Juno') {
+  function browseStories(request?: 'Dragonfly' | 'Juno' | 'Cassini') {
     const items = storyArchive(request ?? reader?.topic);
+    if (request === 'Cassini' && items[0]?.archived !== 'cassini-glint') return 'No archived Cassini story available for this date.';
     if (request === 'Juno' && items[0]?.archived !== 'juno-io') return 'No archived Juno report available for this date.';
     if (request === 'Dragonfly' && items[0]?.archived !== 'dragonfly') return 'No archived Dragonfly report available for this date.';
     if (!items.length) return 'No archived stories available for this date.';
@@ -274,19 +275,21 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     showIo();
     return junoOpening;
   }
-  const isDragonfly = visible?.archived === 'dragonfly' && !!showLanding;
-  function openLandingMap() {
-    if (!showLanding || !isDragonfly) return;
+  const isDragonfly = visible?.archived === 'dragonfly' && !!showTitanImage;
+  const isCassini = visible?.archived === 'cassini-glint' && !!showTitanImage;
+  function openTitanImage() {
+    if (!showTitanImage || (!isDragonfly && !isCassini)) return;
     // Preserve the report as its own entry even if Stella opens the map
     // before the effect that synchronizes the archive URL has run.
     const url = new URL(location.href);
-    url.searchParams.set('story','dragonfly');
+    url.searchParams.set('story',isCassini ? 'cassini-glint' : 'dragonfly');
     history.replaceState(history.state,'',url);
     url.searchParams.delete('story');
-    url.searchParams.set('observation','dragonfly');
-    history.pushState({...history.state, dragonflyStory:true},'',url);
+    url.searchParams.set('observation',isCassini ? 'sunglint' : 'dragonfly');
+    history.pushState({...history.state, dragonflyStory: isDragonfly, cassiniStory: isCassini},'',url);
     close();
-    showLanding();
+    showTitanImage(isCassini ? 'vims' : 'titan');
+    if (isCassini) return cassiniOpening;
     return 'Opening the NASA landing map. Wait for confirmation. Offer “back to the story”.';
   }
   const field = visible && reportField(visible.title, visible.excerpt, visible.link);
@@ -421,6 +424,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (visible ? '' : archiveHint(reader.topic)) +
                       (worlds.length ? ' Related models available on request: ' + worlds.map(w=>w.name).join(', ') + '. Wait for a choice.' : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
+                      (isCassini ? ' ' + cassiniOffer : '') +
                       (isJuno ? ' ' + junoOffer : '') +
                       (debut ? ' '+romanChoices : '') +
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
@@ -508,6 +512,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       return showHeadlines(headlinePage(reader.index,reader.items!.length));
     if (isTerra && !atlas && terraDateQuestion(message)) return 'Answer in place. ' + terraDates;
     if (dragonflyStoryRequest(message)) return browseStories('Dragonfly');
+    if (cassiniStoryRequest(message)) return browseStories('Cassini');
     if (junoStoryRequest(message)) return browseStories('Juno');
     if (!atlas && story==='juno-io') {
       const evidence = junoEvidence(message);
@@ -515,7 +520,11 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       if (junoCutaway(message)) return openIo() ?? 'The cutaway is unavailable in this view. Stay with the story.';
     }
     if (wantsStoryArchive(message)) return browseStories();
-    if (!atlas && isDragonfly && landingMapRequest(message)) return openLandingMap();
+    if (!atlas && isCassini) {
+      const evidence = glintAnswer(message);
+      if (evidence) return 'Answer in place. ' + evidence;
+    }
+    if (!atlas && ((isDragonfly && landingMapRequest(message)) || (isCassini && reflectionRequest(message)))) return openTitanImage();
     const clip = !atlas && coronagraphRequest(message,beta || debut,!!reader?.clip);
     if (clip === 'open' && !reader?.clip) return openClip();
     if (clip && reader?.clip && visible) {
@@ -755,7 +764,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     reader,
     allStories,
     showHeadlines, chooseHeadline,
-    browseStories, isDragonfly, openLandingMap, isJuno, openIo,
+    browseStories, isDragonfly, isCassini, openTitanImage, isJuno, openIo,
     debut, selectRoman, beta, openClip, clipControl, clipStatus,
     terraUnavailable,
     comparisonUnavailable,

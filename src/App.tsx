@@ -619,7 +619,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const fromJuno = next === 'inside-io' && url.searchParams.get('story') === 'juno-io';
     if (fromJuno) url.searchParams.delete('story');
     const fromLandingMap = next === 'titan' && history.state?.dragonflyStory && url.searchParams.get('observation') === 'dragonfly';
-    if (fromLandingMap) url.searchParams.delete('observation');
+    const fromGlint = next === 'kraken' && history.state?.cassiniStory && url.searchParams.get('observation') === 'sunglint';
+    if (fromLandingMap || fromGlint) url.searchParams.delete('observation');
     url.searchParams.set('scene',scene);
     if (next === 'inside-io') url.searchParams.set('section', 'io');
     else url.searchParams.delete('section');
@@ -633,7 +634,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('pull');
     if (stop) url.searchParams.set('alignment', stop);
     else url.searchParams.delete('alignment');
-    history.pushState({...history.state,fromExplorer:true,dragonflyStory:!!fromLandingMap,junoStory:fromJuno},'',url);
+    history.pushState({...history.state,fromExplorer:true,dragonflyStory:!!fromLandingMap,cassiniStory:!!fromGlint,junoStory:fromJuno},'',url);
     setFactsFor(null);setToolbarOpen(false);setFlight(null);setExpedition(scene);
   }, [canExplore]);
   const openIoSite = (message: string) => {
@@ -667,7 +668,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (destination.level === 'planet') handlePlanetClick(destination.planetId);
     else handleSceneMoonClick(destination.planetId, destination.moonId);
     return path;
-  } : undefined, canExplore ? () => dragonfly.choose('titan') : undefined,
+  } : undefined, canExplore ? view => dragonfly.choose(view) : undefined,
     canExplore ? () => {
       if (expedition==='io-flex') reenter(n=>n+1);
       openFlight('inside-io');
@@ -1141,9 +1142,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           const evidence=junoEvidence(message);
           if (evidence) return evidence;
         }
-        if (flight && !flight.pilot.returnToMap && history.state?.dragonflyStory && history.state?.fromExplorer && backToTitanMap(message)) {
+        if (flight && !flight.pilot.returnToMap && (history.state?.dragonflyStory || history.state?.cassiniStory) && history.state?.fromExplorer && backToTitanMap(message)) {
           history.back();
-          return 'Returning to the NASA landing map.';
+          return history.state?.cassiniStory ? 'Returning to the Cassini image.' : 'Returning to the NASA landing map.';
         }
         if (flight?.pilot.returnToMap && backToTitanMap(message)) {
           flight.pilot.returnToMap();

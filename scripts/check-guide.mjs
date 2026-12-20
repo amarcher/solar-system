@@ -504,6 +504,47 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.GLINT_STORY) {
+    await p.route('**/api/astronomy-news',r=>r.fulfill({status:503,json:[]}));
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say = message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const title=p.getByText('Cassini caught sunlight bouncing off a sea on Titan');
+    const fly=p.getByRole('button',{name:'Fly over Kraken Mare'});
+    try {
+      await say('Any news about Kraken Mare?');
+      await p.waitForFunction(()=>updates.some(t=>t.includes('October 30, 2014')));
+      await say('Open the Cassini story');
+      await title.waitFor();
+      await say('When was the image taken?');
+      await p.waitForFunction(()=>updates.some(t=>t.includes('Cassini made the observation')));
+      await say('Show me the reflection');
+      await p.getByRole('button',{name:'Zoom to the sunglint'}).waitFor();
+      await say('Zoom in');
+      await fly.waitFor();
+      await say('Can we see the waves?');
+      await p.waitForFunction(()=>updates.some(t=>t.includes('individual waves')));
+      await say('Fly over Kraken Mare');
+      await p.waitForURL('**/*scene=kraken*');
+      await p.waitForFunction(()=>window.scenes.some(s=>{
+        let sea=false;
+        s.traverseVisible(o=>{if(o.material?.uniforms?.mare?.value && o.material.uniforms.seconds?.value>0)sea=true});
+        return sea;
+      }));
+      await say('Back to the image');
+      await fly.waitFor();
+      await say('Back to the story');
+      await title.waitFor();
+      assert.equal(new URL(p.url()).searchParams.get('story'),'cassini-glint');
+      assert.deepEqual(errors,[]);
+      console.log('Cassini archive → glint → flight → glint → story passed');
+    } catch(e) {
+      console.log(p.url(),await p.evaluate(()=>updates.slice(-2).map(s=>s.slice(0,260))));
+      throw e;
+    }
+    await browser.close(); process.exit(0);
+  }
   if (process.env.DRAGON_STORY) {
     await p.route('**/api/astronomy-news',r=>r.fulfill({status:503,json:[]}));
     await p.goto('/');

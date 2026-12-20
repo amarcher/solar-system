@@ -15,6 +15,8 @@ const subjects = [
   'Voyager 2',
   'Dragonfly',
   'Juno',
+  'Cassini',
+  'Kraken Mare',
   'ESCAPADE',
   'Curiosity',
   'Perseverance',

@@ -186,6 +186,18 @@ export function mapCommand(
     return 'land';
 }
 
+// PIA18432. These answers apply only to the archive or VIMS image.
+// The illustrated flight has a different solar elevation and wave field.
+export function glintAnswer(message: string) {
+  const q = message.trim().toLowerCase().replace(/^stella,? /, '').replace(/[.!?]+$/, '');
+  if (/^(?:why (?:is|was) (?:it|that|this|the (?:glint|reflection|spot)) so bright|what (?:is|was) (?:that|the) (?:bright spot|glint|reflection)|what caused (?:that|the) (?:glint|reflection))$/.test(q))
+    return 'Kraken Mare acted like a mirror. Cassini was at just the right angle to catch sunlight reflected from the liquid. The Sun was 40 degrees above the local horizon, and the light overwhelmed the infrared detector.';
+  if (/^(?:can (?:we|you) see (?:the )?waves|did cassini see (?:the )?waves|does (?:this|that|the glint) (?:show|prove) (?:there (?:were|are) )?waves)(?: (?:in|on) (?:this|that|the) (?:image|photo))?$/.test(q))
+    return 'The glint shows reflected sunlight. This mosaic cannot resolve the individual waves you see in the flight. Their shapes and heights are artistic choices.';
+  if (/^(?:when was (?:this|that|the) (?:picture|photo|image|mosaic) taken|when did cassini (?:take (?:it|this|that)|see (?:this|that|it|the glint)))$/.test(q))
+    return 'Cassini made the observation on August 21, 2014. NASA published the image on October 30, 2014.';
+}
+
 export function backToTitanMap(message: string) {
   return /^(?:(?:hey )?stella,? )?(?:(?:go |take me )?back|return) to (?:the )?(?:map|photo|image)[.!]?$/i.test(message.trim());
 }
