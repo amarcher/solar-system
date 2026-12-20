@@ -8,7 +8,15 @@ Start [in space](https://spaceexplorer.tech/?scene=eclipse&shadow=space), [looki
 
 The same views work for a locally visible total eclipse found in Sky via Watch from Tycho. “Back to Earth” returns to the original site there. Those personal replays have no sharing control. A site on the Moon can see the Sun covered before the whole Moon enters totality. The clock uses simultaneous geometric positions, without light-time correction. The diagram shortens the distance along the shadow axis. Earth, Moon and the umbral and penumbral cross sections at the Moon retain relative sizes. The white line indicates the local direction of travel. Colors, stars and shadow guides are illustrative. Earth lights use NASA Black Marble and the lunar map uses LRO imagery.
 
-The March 14, 2025 replay spans 03:50–10:10 UTC. The contact test compares the same Earth shadow as Sky to [NASA’s published times](https://science.nasa.gov/solar-system/moon/what-you-need-to-know-about-the-march-2025-total-lunar-eclipse/). Run check-shadow-view.mjs, check-eclipse.mjs, TYCHO=1 check-sky-eclipse.mjs and SKY_ECLIPSE=1 check-guide.mjs. The dedicated guided route and stereo headset presentation are pending.
+The March 14, 2025 replay spans 03:50–10:10 UTC. The contact test compares the same Earth shadow as Sky to [NASA’s published times](https://science.nasa.gov/solar-system/moon/what-you-need-to-know-about-the-march-2025-total-lunar-eclipse/). Run check-shadow-view.mjs, check-eclipse.mjs, TYCHO=1 check-sky-eclipse.mjs and SKY_ECLIPSE=1 check-guide.mjs. The dedicated guided route is pending.
+
+### Standing in the Shadow · Quest
+
+Open [the spatial model](https://spaceexplorer.tech/ar?scene=eclipse&shadow=space) or ask Stella “Show me a lunar eclipse”. Select the Moon to see it from Earth. Select it again to return. Drag to rotate the path, spread both hands to enlarge the model. Ask for totality to pause at 06:58 UTC. Shared web model links keep their replay instant and angle. A Tycho link starts with the model so the visitor chooses whether to descend.
+
+In VR choose Look from Tycho and look up. Resume to watch the Sun emerge. The Sun, Earth and their separation are magnified together eightfold. This is a stationary overlook using 128 m Tycho elevation samples. Surface detail, the atmospheric rim and exposure are illustrative. Terrain lighting uses the actual solar direction and local solar coverage, without terrain cast shadows. Back returns to the model at the same time.
+
+Run XR_LUNAR=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs against a Vite dev server with VITE_ELEVENLABS_AGENT_ID=local-scripted-session. Repeat with ROOM_GUIDE=1 XR_SPACE=1. Stereo emulation covers Stella requests, viewpoint continuity and room boundaries. Physical Quest comfort, frame timing, casting and live speech still need a headset pass.
 
 ### Listen with the notes closed
 

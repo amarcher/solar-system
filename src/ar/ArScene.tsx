@@ -15,6 +15,8 @@ import {Observatory,siteFromNormal,ceilingRequest,nightRequest,fromSky,skyReturn
 import {EarthSky} from './EarthSky';
 import {Descent,title as venusTitle,requestDescent,greenhouse,readout} from '../features/venus/descent';
 import {Venus} from '../features/venus/Venus';
+import {LunarShadow,lunarRequest} from './lunarShadow';
+import {LunarShadowModel} from './LunarShadowModel';
 import {Dawn,title as sunriseTitle,requestDawn,explanation as sunriseExplanation} from '../features/mercury/dawn';
 import {Sunrise} from '../features/mercury/Sunrise';
 import {Dive,credit,diveRequest,type Sea} from '../features/ocean/dive';
@@ -823,7 +825,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     {world:'rings';room:RingRoom}
   );
   type ModelExhibit = {session:typeof session} & (
-    Preview | RingRoom | {section:JupiterSection|Plumes|Dive|Dawn|Descent|Observatory|Sunsets|Seasons|Encounter|BlueDot;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
+    Preview | RingRoom | {section:JupiterSection|Plumes|Dive|LunarShadow|Dawn|Descent|Observatory|Sunsets|Seasons|Encounter|BlueDot;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved;sharedShore?:TitanView};
   const [exhibit,setExhibit]=useState<Exhibit>();
@@ -867,6 +869,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   },[lookout,virtual]);
   const descent=globe?.section instanceof Descent?globe.section:undefined;
   useLayoutEffect(()=>descent?.setRoom(!virtual),[descent,virtual]);
+  const shadowReplay=globe?.section instanceof LunarShadow?globe.section:undefined;
+  useEffect(()=>{
+    if(!shadowReplay)return;
+    shadowReplay.virtual=virtual;
+    if(!virtual && (shadowReplay.crater||shadowReplay.loading))shadowReplay.show('space');
+    else shadowReplay.changed();
+  },[shadowReplay,virtual]);
   const dawn=globe?.section instanceof Dawn?globe.section:undefined;
   useLayoutEffect(()=>{
     if(dawn){
@@ -1342,6 +1351,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setExhibit({session,section:model,anchor:trackedHead().clone(),right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return 'Opening Venus descent. Wait for the probe view.';
+  };
+  const openLunar=(query?:string)=>{
+    if(!session||!flyTo(BODY_BY_ID.get('earth')!,true))return;
+    holdTravel();takeTap();setHoveredId(null);
+    const direction=heading();
+    const yaw=Math.atan2(-direction.x,-direction.z);
+    const model=new LunarShadow(reducedMotion,virtual,query);
+    setExhibit({session,section:model,anchor:trackedHead().clone(),right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
+    controls.show();
+    return 'Opening the March 2025 lunar eclipse. Wait for scene confirmation.';
   };
   const openDawn=()=>{
 
@@ -2056,11 +2075,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const skyOpacity = (globe || rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = ice?.ice.tabletop && !virtual ? 0 : skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = !sunsets && !lookout && !descent && !dawn && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = !sunsets && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
-      spot.current.visible = !lookout && !descent && !dawn && !dive && !clouds && !ice && !surface && !visiting && flight.space > 0.002;
+      spot.current.visible = !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !clouds && !ice && !surface && !visiting && flight.space > 0.002;
       spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
       spotMaterial.current.opacity = flight.space * 0.6;
     }
@@ -2069,7 +2088,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // ignores the origin's scale for the view, so the range is in scene units.
     const unit = session ? 1 : view.scale;
     const near = visiting ? .16 : CLIP_RANGE_METERS[0] * unit;
-    const far = (dawn||descent)&&virtual?210000:dive?140:plumes && virtual ? 72000 : visiting ? 250 / live.scale : CLIP_RANGE_METERS[1] * unit;
+    const far = (dawn||descent||shadowReplay?.crater)&&virtual?210000:dive?140:plumes && virtual ? 72000 : visiting ? 250 / live.scale : CLIP_RANGE_METERS[1] * unit;
     if ('near' in viewer && (viewer.near !== near || viewer.far !== far)) {
       viewer.near = near;
       viewer.far = far;
@@ -2113,6 +2132,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (diameters.close()) return true;
     if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!openSky(observed);
     if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
+    if(shadowReplay && (shadowReplay.crater||shadowReplay.loading||shadowReplay.view.perspective==='earth')){
+      shadowReplay.show('space');controls.show();return true;
+    }
     if (globe || ice || portal || clouds) {
       setExhibit(undefined);
       controls.show();
@@ -2238,6 +2260,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return;
     }
     if(lookout){if(id.startsWith('sky-'))launchSky(id.slice(4));return}
+    if(shadowReplay){
+      if(id==='shadow-moon')shadowReplay.show(shadowReplay.view.perspective==='space'?'earth':'space');
+      return;
+    }
     if(dive||dawn||descent)return;
     if(earthNormal&&chartOpen&&focusId==='earth'){markEarth({session,normal:earthNormal});controls.show(5);return}
     if(plumes){
@@ -2534,7 +2560,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         Object.assign(state,{x,y,span,yaw:model.target,pitch:model.pitch,zoom:model.zoom});
         flight.regrip=false;
       }
-      if((model instanceof Plumes||model instanceof BlueDot||model instanceof Encounter||model instanceof Seasons) && second && state.span>.025)model.magnify(state.zoom*span/state.span);
+      if((model instanceof LunarShadow||model instanceof Plumes||model instanceof BlueDot||model instanceof Encounter||model instanceof Seasons) && second && state.span>.025)model.magnify(state.zoom*span/state.span);
       else model.drag(state.yaw+(second ? span-state.span : x-state.x)*3.4,state.pitch+(state.y-y)*3.1);
       return;
     }
@@ -3094,9 +3120,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
   const sunsetNote=sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
-  const card=useMemo(()=>sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
+  const shadowNote=shadowReplay?.note;
+  const card=useMemo(()=>shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':''),journey.index,journey.stops.length):undefined,
-    [sunsetNote,dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
+    [shadowNote,sunsetNote,dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
   const canJournal = !!session && !active && !departure && !browsing && !sizePair && !ascent &&
     !journey.active && !pass && !rhythm && !visiting?.eclipse && !eclipse && (!spaceOn || virtual);
   const bookmark = surface ? () => titanReturn(location.origin, surface.anchor, surface.clock.value, byVehicle, component, raining)?.href
@@ -3248,6 +3275,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     else add('land','Land on Venus',()=>descent.stop(0));
     if(descent.instruments)add('atmosphere','Stop at Earth pressure',()=>descent.stop(50.4));
     add('info',descent.notes?'Hide Venus notes':'About Venus descent',()=>{descent.notes=!descent.notes;descent.changed()});
+  } else if(shadowReplay){
+    const outside=!shadowReplay.crater&&!shadowReplay.loading&&shadowReplay.view.perspective==='space';
+    add('back',outside?'Back to Earth':'Shadow model',back);
+    motion(shadowReplay.paused,()=>shadowReplay.command(shadowReplay.paused?'resume':'pause',back));
+    add('occultation','Show totality',()=>shadowReplay.command('show me totality',back));
+    if(outside)add('lens','Moon from Earth',()=>shadowReplay.show('earth'));
+    if(virtual&&!shadowReplay.crater)add('land','Look from Tycho',()=>void shadowReplay.land());
+    add('replay','Replay lunar eclipse',()=>shadowReplay.command('replay',back));
+    add('info',shadowReplay.notes?'Hide eclipse notes':'About the lunar eclipse',()=>{shadowReplay.notes=!shadowReplay.notes;shadowReplay.changed()});
   } else if(dawn){
     add('back','Back to Mercury',back);
     add('replay','Replay sunrise',()=>dawn.replay());
@@ -3492,6 +3528,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(chartOpen&&focusId==='earth')add('window',earthPin?.session===session?'Sky from this spot':'Tonight’s sky · Greenwich',()=>openSky());
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
     if(session && !active && (focusId==='enceladus'||focusId==='saturn'))add('plume',plumeTitle,()=>openPlumes());
+    if(chartOpen && focusId==='earth')add('occultation','Lunar eclipse',()=>openLunar());
     if(chartOpen && focusId==='earth')add('photo',dotTitle,()=>openBlueDot());
     if(chartOpen && focusId==='neptune')add('fly',encounterTitle,()=>openEncounter());
     if(chartOpen && focusId==='uranus')add('light',yearTitle,()=>openYear());
@@ -3714,6 +3751,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(id==='neptune')return !!openEncounter(query);
         if(id==='uranus')return !!openYear(query);
         if(id==='venus')return !!openDescent();
+        if(id==='lunar')return !!openLunar(query);
         if(id==='mercury')return !!openDawn();
         if(id!=='oceans')return !!(id==='jupiter'?openSection():openPlumes());
         if(!virtual && (spaceOn || portal))return false;
@@ -3870,6 +3908,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           clock.setForcing(forcing === 'on');
           return forcingBrief(forcing === 'off') + (clock.held ? ' Resume to see the change.' : '');
         }
+        if(!active&&!browsing&&!surface&&!visiting&&lunarRequest(question))return openLunar();
         if(!globe&&chartOpen&&sunsetSite&&siteSunsetRequest(question)&&openSunsets(sunsetSite))return 'Opening monthly sunset directions for the selected Earth site.';
         const slice=ioInteriorRequest(question);
         if(slice==='open' && openIoCutaway()) return ioInteriorBrief;
@@ -4245,6 +4284,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         </group>}
         {globe && descent && <group name="Venus probe" position={globe.anchor} rotation-y={globe.yaw}>
           <Venus model={descent} xr/>
+        </group>}
+        {globe && shadowReplay && <group name="Lunar eclipse" position={globe.anchor} rotation-y={globe.yaw}>
+          <LunarShadowModel model={shadowReplay} tap={()=>holdTap({id:'shadow-moon'})}/>
         </group>}
         {globe && dawn && <group name="Mercury lookout" position={globe.anchor} rotation-y={globe.yaw}>
           <Sunrise model={dawn} xr/>
