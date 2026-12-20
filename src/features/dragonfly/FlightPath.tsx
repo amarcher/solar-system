@@ -1,3 +1,4 @@
+import { pathPicker } from './scoutSeek';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, type ShaderMaterial, Vector3 } from 'three';
@@ -24,6 +25,8 @@ const vertex = `
     vec3 side = cross(eye.xyz,tangent);
     float width = clamp(-eye.z*.0034, .012, .1);
     if(station.y < 0.) width *= 2.7;
+    else if(station.y > 6. && station.y < 22.)
+      width *= 1.+2.8*exp(-95.*pow(abs(mod(station.y+3.5,7.)-3.5),2.));
     eye.xyz += side/max(length(side),.0001)*station.z*width;
     gl_Position = projectionMatrix*eye;
   }
@@ -46,6 +49,8 @@ const fragment = `
       alpha = max(.52*(1.-smoothstep(.19,.39,edge)),tick)*smoothstep(.05,.3,height);
       edge *= tick > 0. ? .74 : 2.;
       light = mix(amber,vec3(1.,1.,.94),tick);
+    }else if(mark.y > 6. && mark.y < 22. && abs(mod(mark.y+3.5,7.)-3.5)<.13){
+      light = vec3(1.,.88,.54);
     }else if(ahead){
       float d=abs(fract(mark.x/.58)-.5);
       alpha *= .76*(1.-smoothstep(.21,.33,d));
@@ -93,11 +98,16 @@ function strip(bearing: number) {
     indices: new Uint16Array(indices),
   };
 }
-const ignore = () => {};
+
 export function ScoutGuide({ flight }: { flight: ScoutFlight }) {
+  const pick = useMemo(() => pathPicker(), []);
   const geometry = useMemo(() => strip(flight.bearing), [flight.bearing]);
   const uniforms = useMemo(
-    () => ({ elapsed: { value: 0 }, skid: { value: new Vector3() }, height: { value: 0 } }),
+    () => ({
+      elapsed: { value: 0 },
+      skid: { value: new Vector3() },
+      height: { value: 0 },
+    }),
     [],
   );
   const material = useRef<ShaderMaterial>(null);
@@ -109,7 +119,7 @@ export function ScoutGuide({ flight }: { flight: ScoutFlight }) {
     live.height.value = flight.height;
   }, -0.5);
   return (
-    <mesh name="Dragonfly flight path" renderOrder={4} frustumCulled={false} raycast={ignore}>
+    <mesh name="Dragonfly flight path" renderOrder={4} frustumCulled={false} raycast={pick}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[geometry.positions, 3]} />
         <bufferAttribute attach="attributes-tangentDir" args={[geometry.tangents, 3]} />

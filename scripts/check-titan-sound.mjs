@@ -30,6 +30,7 @@ try {
             const guide=mesh.parent.getObjectByName('Dragonfly flight path');
             if(guide){
               const u=guide.material.uniforms;
+              window.pathEye=eye;
               window.pathSamples=(window.pathSamples||0)+1;
               if(u.elapsed.value!==mesh.material.uniforms.scoutTime.value || !u.skid.value.equals(mesh.position))
                 window.pathMismatch=true;
@@ -181,7 +182,9 @@ try {
         await p.waitForFunction(()=>vehicle.parent.getObjectByName('Dragonfly flight path'));
       }
       await shot('lift');
-      await at(4.3);
+      // In the stationary view Dragonfly crosses in front of the distant
+      // arc during ascent. Pick before that occlusion.
+      await at(process.env.STILL && process.env.SCOUT_PATH ? 2.8 : 4.3);
       await shot('above');
       const motion=async name=>{
         if(!process.env.SCOUT_PATH)return p.keyboard.press('Space');
@@ -195,6 +198,24 @@ try {
       const held=await still();
       await p.waitForTimeout(640);
       assert.deepEqual(await still(),held);
+      if(process.env.SCOUT_PATH){
+        const point=await p.evaluate(()=>{
+          const path=vehicle.parent.getObjectByName('Dragonfly flight path');
+          const {position,station}=path.geometry.attributes;
+          const i=station.array.findIndex((v,i)=>i%3===1 && v===10);
+          const a=vehicle.position.clone().fromBufferAttribute(position,(i-1)/3).applyMatrix4(path.matrixWorld).project(pathEye);
+          return [(1+a.x)*innerWidth/2,(1-a.y)*innerHeight/2];
+        });
+        if(touch)await p.touchscreen.tap(...point);
+        else await p.mouse.click(...point);
+        await p.waitForTimeout(350);
+        const picked=await still();
+        console.log('Selected flight time',point,picked);
+        assert.ok(Math.abs(picked[0]-10)<.15);
+        await shot('picked');
+        await p.waitForTimeout(300);
+        assert.deepEqual(await still(),picked);
+      }
       await motion('Resume');
       for(const t of [7,10,14,17,21,24,26,27]){
         await at(t);

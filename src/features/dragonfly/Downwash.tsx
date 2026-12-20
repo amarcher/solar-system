@@ -104,6 +104,10 @@ export function Downwash({
   const uniforms = useMemo(() => ({ seconds: { value: 0 }, strength: { value: 0 } }), []);
   useFrame((_, dt) => {
     const flight = drive.flight;
+    if (flight?.wash) {
+      Object.assign(state, flight.wash);
+      flight.wash = undefined;
+    }
     if (!drive.paused) advanceWash(state, dt, drive.motion.speed, flight?.height ?? 0);
     if (!drive.paused && state.strength > 0.1) {
       bed.washMap.value ??= bedTexture(tracks);

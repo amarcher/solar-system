@@ -18,6 +18,7 @@ export function bindInput(
   current: () => Pilot,
   scene: Scene,
   camera: Camera,
+  pathTime: (x:number,y:number)=>number|undefined,
   markGround: (x: number, y: number, target?: Destination) => boolean,
 ) {
   // Replay bodies share a projected disk. Taps anywhere reveal playback
@@ -196,7 +197,7 @@ export function bindInput(
       if (!p) {
         if (e.pointerType === 'mouse') {
           const hit = pick(e.clientX, e.clientY);
-          if (hit || (current().alignmentClock?.counting && pickRecord(scene, camera, el, e.clientX, e.clientY))) mark(e.clientX, e.clientY, hit);
+          if (hit || (current().drive?.flight?.guide && pathTime(e.clientX,e.clientY)!==undefined) || (current().alignmentClock?.counting && pickRecord(scene, camera, el, e.clientX, e.clientY))) mark(e.clientX, e.clientY, hit);
           else {
             marker.hidden = true;
             preview(e.clientX,e.clientY);
@@ -303,6 +304,14 @@ export function bindInput(
       if(past && past.clock===current().alignmentClock){
         past.clock.selectSweep(past.time);
         return;
+      }
+      const drive=current().drive;
+      if (!target && drive?.flight?.guide) {
+        const time=pathTime(e.clientX,e.clientY);
+        if (time!==undefined) {
+          drive.seek(time);
+          return;
+        }
       }
       if (record && current().alignmentClock?.revisit(record)) return;
       current().send(...resolveGesture('screen', 'select', target));
