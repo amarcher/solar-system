@@ -99,6 +99,10 @@ function offlineRoom(): Plugin {
         'models/orion.glb', 'models/dragonfly.glb', 'models/dragonfly-shadow.bin',
         'data/lola-slopes-v1.bin', 'data/bright_stars.json', 'textures/skybox/galaxy_milky_way_4k.jpg',
         'textures/skybox/galaxy_milky_way_2k.jpg', 'scenes/kraken-rock.webp',
+        // Keep the full panorama tile sets on demand. The curved displays
+        // can pan and zoom the overview images without the network.
+        'scenes/curiosity/preview.webp', 'scenes/perseverance/preview.webp',
+        'scenes/bennu-ola.bin', 'models/voyager.glb',
         'scenes/PIA07232.jpg', 'scenes/hexagon.jpg', 'scenes/earth-night.webp', 'scenes/io-plains.webp', 'scenes/io-heat.webp',
         'scenes/kraken.webp', 'scenes/ring-ice.webp', 'scenes/inside-io.webp', 'scenes/titan.webp']) files.add(path)
       for (const size of ['1k', '2k']) {

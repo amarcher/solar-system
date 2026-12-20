@@ -50,6 +50,12 @@ export function RoverArc({
   }, []);
   const active = useRef<RoverView['pose'] | null>(null);
   const idle = useRef(0);
+  useEffect(() => {
+    // If a visitor stays on a crop, retry its native tiles on reconnect.
+    const retry = () => { active.current = null; };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, []);
   useEffect(
     () => () => {
       active.current = null;
@@ -72,6 +78,10 @@ export function RoverArc({
     idle.current += Math.min(0.06, dt);
     if (idle.current < 0.14) return;
 
+    if (!navigator.onLine) {
+      view.report(pose, false);
+      return;
+    }
     // Fetch just the visible native tiles after the drag settles. Keep
     // the overview visible until the entire crop can be swapped at once.
     const scale = nativeWidth / width;

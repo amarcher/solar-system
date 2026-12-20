@@ -5801,7 +5801,10 @@ try {
         const names=(await caches.keys()).filter(k=>k.startsWith('space-explorer-room-'));
         const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
         const posters=['earth-night','io-heat','io-plains','kraken','ring-ice','inside-io','titan'].every(id=>paths.some(u=>u.pathname==='/scenes/'+id+'.webp'));
-        return [names.length,paths.length,posters && !paths.some(u=>u.pathname.endsWith('.mp4')) && paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&
+        const exhibits=['/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
+          '/models/voyager.glb','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
+        const fullTiles=paths.some(u=>/^\/scenes\/(perseverance|curiosity)\/\d+-/.test(u.pathname));
+        return [names.length,paths.length,exhibits && !fullTiles && posters && !paths.some(u=>u.pathname.endsWith('.mp4')) && paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&
           !/^\/(?:api|ar$|assets\/(?:main-|emulate-))/.test(u.pathname))];
       });
       assert.deepEqual([saved[0],saved[2]],[1,true]);
@@ -5915,6 +5918,33 @@ try {
       assert.deepEqual(errors,[]);
       assert.deepEqual(missing,[]);
       console.log('Offline linked Titan, stereo rendering and controller exit passed');
+      if (process.env.XR_OFFLINE_FOOTPRINT) {
+        const path='/?observation=perseverance&journey=human-footprint';
+        const visit=await page.goto('/ar?launch=app&link='+encodeURIComponent(path));
+        assert.ok(visit.fromServiceWorker());
+        await page.evaluate(()=>window.waitingForTracking=false);
+        const stops=['Perseverance panorama','Curiosity panorama','Telescope photograph','target-bennu','Voyager 1'];
+        for (const [index,name] of stops.entries()) {
+          await page.waitForFunction(name=>window.xr?.isPresenting && eye.cameras.length===2 &&
+            scene.getObjectByName(name) && panels()['Journey notes'],name);
+          await look(.28);
+          assert.ok(!await page.evaluate(()=>panels()['Talk to Stella']));
+          await hit('Journey notes');
+          await hit(['Find the wheel tracks','Explore the layers','Compare their sizes','Locate Nightingale','Send a simulated signal'][index]);
+          await look(0);
+          await page.waitForTimeout(1900);
+          await page.screenshot({path:'/tmp/offline-robot-'+index+'.jpg'});
+          if(index<4)await choose('Next stop');
+        }
+        await look(.28);
+        await hit('Journey notes');
+        await hit('End journey');
+        await hit('Leave');
+        await page.waitForFunction(()=>!xr.isPresenting);
+        assert.deepEqual(errors,[]);
+        assert.deepEqual(missing,[]);
+        console.log('All five offline robot exhibits, demonstrations and controller exit passed');
+      }
       await browser.close();
       process.exit(0);
     }
