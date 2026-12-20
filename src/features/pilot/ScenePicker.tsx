@@ -1,4 +1,5 @@
 import { SceneShortcuts } from '../../components/ui/SceneShortcuts';
+import { JournalButton } from '../journal/access';
 import { NewsIcon } from './NewsIcon';
 import { ScenePreview } from './ScenePreview';
 import { useScenePreview, type GalleryChoice } from './useScenePreview';
@@ -120,6 +121,7 @@ export function ScenePicker({
             >
               <NewsIcon />
             </button>
+            <JournalButton />
             {tour && (
               <button
                 type="button"

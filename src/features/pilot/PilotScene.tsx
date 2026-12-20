@@ -1,3 +1,4 @@
+import { useJournal } from '../journal/useJournal';
 import {sandStudy,sandNote} from '../dragonfly/washField';
 import {scoutFlight,scoutNote} from '../dragonfly/scout';
 import {useRotorDrive,rotorNote} from '../dragonfly/useRotorDrive';
@@ -48,6 +49,7 @@ import { forcingLabel, forcingBrief, forcingRequest, forcingReading, forcingNote
 import {ioInteriorRequest,ioInteriorBrief,ioInteriorNote,ioInteriorSource} from './ioInterior';
 import {portraitReading, type IoAnswer, ioObservation, ioSurfaceAnswer, ioNormal, brightest, brightnessRank, ioReadingAnswer, linkedSite,measurement,nextFainter,requestedSite,siteBrief,type IoSite} from './ioHeat';
 import { IoHeatCredit } from './IoHeatCredit';
+import { JournalButton } from '../journal/access';
 import { CopyView } from './CopyView';
 import { eclipseFrame, europaEclipse } from './europaEclipse';
 import { SkyFrame } from './skyFrame';
@@ -293,6 +295,7 @@ function seaView(passage: string | null, moving: boolean): Aim {
 
 function Flight({ host, saved }: FlightProps) {
   const headset = useHeadsetRoom();
+  const openJournal = useJournal();
   const direct = host.start === 'link';
   const stack = useRef<Array<{ entry: Entry; restore?: () => void }>>([]);
   const [titanMeter] = useState(() => new TitanMeter());
@@ -1499,6 +1502,11 @@ function Flight({ host, saved }: FlightProps) {
     explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id]);
   }
   function sceneReading(question: string) {
+    if (/^(?:stella,? )?(?:please )?(?:save|bookmark|keep) (?:this|my|the) (?:view|viewpoint|scene)(?: (?:in|to) (?:my |the )?journal)?[.!?]?$/i.test(question.trim())) {
+      if (!(titan || shareMoon || countable || (eclipse && !host.skyWindow))) return 'Saving a viewpoint is unavailable here.';
+      openJournal({link:journalLink});
+      return 'Opening a journal preview. Ask the visitor to choose Save on this device. Nothing has been saved yet.';
+    }
     const size = jupiterDisk?.command(question);
     if (size) return size;
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
@@ -2014,9 +2022,13 @@ function Flight({ host, saved }: FlightProps) {
     timeout = window.setTimeout(fade, 3200);
     return () => clearTimeout(timeout);
   }, [panel, entry, selected, eclipse, paused]);
-  function snapshotLink() {
+  function journalLink() {
+    // Hold this moment on return without interrupting the live flight.
+    return snapshotLink(true);
+  }
+  function snapshotLink(hold = false) {
     return viewLink(location.origin, place, {
-      aim: entry.aim, paused, skyFrame, meanSky:jupiterDisk?.natural, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
+      aim: entry.aim, paused:hold || paused, eclipseTime: eclipse ? timeRef.current : undefined, skyFrame, meanSky:jupiterDisk?.natural, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
       circular, heat, insideIo, ioForcing: clock.ioForcing, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
     });
   }
@@ -2532,7 +2544,7 @@ function Flight({ host, saved }: FlightProps) {
                     host.talking,
                   )}
                 {(titan || shareMoon || countable) && (
-                  <CopyView link={snapshotLink} />
+                  <><CopyView link={snapshotLink} /><JournalButton target={{link:journalLink}} /></>
                 )}
                 {headset && (countable || titan || shareMoon) && button('headset', 'Open this view in headset', openHeadset)}
                 {!direct

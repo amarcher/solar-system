@@ -1,6 +1,7 @@
 import { eclipseSite } from './lunarGuide';
 import { TychoCredit } from './TychoCredit';
 import { earthNightMap } from '../../data/textureManifest';
+import { JournalButton } from '../journal/access';
 import { CopyView } from './CopyView';
 import { LensPicker } from './LensPicker';
 import { useEffect, useState } from 'react';
@@ -79,7 +80,7 @@ export function EclipseControls({
       )}
       <div>
         <LensPicker active={lens} choose={choose} eclipse />
-        {!bounds && <CopyView link={link} />}
+        {!bounds && <><CopyView link={link} /><JournalButton target={{link}} /></>}
       </div>
       <input
         type="range"

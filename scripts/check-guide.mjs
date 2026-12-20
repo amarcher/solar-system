@@ -504,6 +504,28 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.JOURNAL) {
+    await p.goto('/?scene=kraken',{waitUntil:'networkidle'});
+    await p.waitForTimeout(2300);
+    await p.keyboard.press('m');
+    await p.getByRole('button',{name:'More',exact:true}).click();
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say = message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const book=p.getByRole('dialog',{name:'Expedition journal'});
+    await say('Save this view');
+    await book.getByRole('button',{name:'Save on this device'}).click();
+    await book.getByRole('link',{name:/Revisit Kraken Mare/}).waitFor();
+    await say('Close the journal');
+    await book.waitFor({state:'hidden'});
+    await say('Open my journal');
+    await book.getByRole('link',{name:/Revisit Kraken Mare/}).waitFor();
+    await say('Go back');
+    await book.waitFor({state:'hidden'});
+    assert.deepEqual(errors,[]);
+    console.log('Stella offered local save, reopened and dismissed the journal');
+    await browser.close();process.exit(0);
+  }
   if (process.env.GLINT_STORY) {
     await p.route('**/api/astronomy-news',r=>r.fulfill({status:503,json:[]}));
     await p.goto('/');

@@ -1,3 +1,4 @@
+import { JournalButton } from '../features/journal/access';
 import { romanViews } from './romanViews';
 import { reportImage } from '../features/atlas/targets';
 import { headlinePage, pageSize } from './headlines';
@@ -132,6 +133,7 @@ export function NewsReader({
                 })}
               </time>
             )}
+            {current?.archived && !reader.headlines && <JournalButton target={{story:current.archived}} />}
             {hangUp && (
               <button
                 type="button"
