@@ -2208,6 +2208,7 @@ try {
     if(process.env.SCOUT){
       await say('Test the sand');
       await wait('Starting the sand experiment');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Dragonfly LV')?.material.uniforms.washLevel.value>.3));
       await say('Less rotor wash');
       await wait('Slowing the rotors');
       await say('More rotor wash');
@@ -2216,6 +2217,12 @@ try {
       await wait('mission concept proposed');
       await say('Stop the rotors');
       await wait('Rotor demonstration off');
+      await say('What made those marks in the sand?');
+      await wait('Darker patches show');
+      await say('Show me the original sand');
+      await wait('Showing the original sand');
+      await say('Show the sand marks');
+      await wait('Showing the sand marks again');
       await say('Fly Dragonfly');
       await wait('Starting the scouting flight');
       await wait('[Dragonfly scouting flight]');

@@ -5691,6 +5691,13 @@ try {
         await p.waitForFunction(()=>scene.getObjectByName('Rotor wash').material.uniforms.strength.value>.9);
         await say('Stop the rotors');
         await p.waitForFunction(()=>!scene.getObjectByName('Rotor wash').visible);
+        await say('Show the original sand');
+        await p.waitForFunction(()=>scene.getObjectByName('Dragonfly LV').material.uniforms.originalBed.value);
+        await say('Show the sand marks');
+        await p.waitForFunction(()=>{
+          const u=scene.getObjectByName('Dragonfly LV').material.uniforms;
+          return !u.originalBed.value && u.washLevel.value>.3 && u.washMap.value?.isDataTexture;
+        });
         const before=await read();
         await say('Fly Dragonfly');
         await p.waitForFunction(()=>messages.some(s=>s.includes('Starting the scouting flight')));

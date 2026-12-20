@@ -125,6 +125,7 @@ export interface ArControls {
   component?: CraftPart;
   rotorsOn?:boolean;
   gentleWash?:boolean;
+  bedHint?:string;
   scouting?:'paused'|'flying';
   holdScout?:(held:boolean)=>void;
   selectable:boolean;
@@ -244,7 +245,7 @@ function describeView(id: string | null, view: ArControls | null) {
       ' orbits. Stretching is visible only on the floating model. Hover stops travel. Pause holds the moons independently. ' +
       [view.alignment, view.paceStatus, view.geometry].filter(Boolean).join(' '));
   if(view?.scouting)return '[VR · Titan] Dragonfly scouting flight '+view.scouting+'. The visitor stays on the dunes. This imagined loop stirs up loose sand and returns to the original skid marks. '+flightCue+' Offer “pause flight” or “resume flight”.';
-  if(view?.byVehicle)return '[VR · Titan] Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “fly Dragonfly” to watch a scouting flight. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. Offer “test the sand” to watch imagined rotor wash below the hubs. ' + partBrief(view.component) + (view.rotorsOn ? (view.gentleWash ? ' Gentle airflow. Offer “more rotor wash”.' : ' Strong airflow. Offer “less rotor wash”.') + ' Offer “stop the rotors”.' : ' Offer “spin the rotors”.');
+  if(view?.byVehicle)return '[VR · Titan] '+(view.bedHint??'')+' Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “fly Dragonfly” to watch a scouting flight. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. Offer “test the sand” to watch imagined rotor wash below the hubs. ' + partBrief(view.component) + (view.rotorsOn ? (view.gentleWash ? ' Gentle airflow. Offer “more rotor wash”.' : ' Strong airflow. Offer “less rotor wash”.') + ' Offer “stop the rotors”.' : ' Offer “spin the rotors”.');
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
     view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
       (view?.insideIo?' '+ioInteriorBrief+' '+(view.forcing ?? ''): id==='io' && !view?.surface?' '+ioInteriorHint:'')+

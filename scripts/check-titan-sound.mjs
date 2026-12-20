@@ -127,7 +127,47 @@ try {
       if(!await p.getByRole('button',{name:'More rotor wash'}).isVisible())await menu();
       await press('More rotor wash');
       await press('Stop the rotors');
-      await p.waitForFunction(()=>!vehicle.parent.getObjectByName('Rotor wash').visible);
+      await p.waitForFunction(()=>vehicle.parent.getObjectByName('Rotor wash').material.uniforms.strength.value===0);
+      // Compare the rendered bed after airborne dust has settled. Keep UI
+      // and the animated sky outside the WebGL readback.
+      const bed=async original=>{
+        await p.waitForFunction(before=>vehicle.material.uniforms.originalBed.value===before,original);
+        return p.evaluate(()=>new Promise(resolve=>{
+          let scene=vehicle;
+          while(!scene.isScene)scene=scene.parent;
+          const after=scene.onAfterRender;
+          scene.onAfterRender=function(renderer,...args){
+            after.call(this,renderer,...args);
+            scene.onAfterRender=after;
+            const gl=renderer.getContext(), w=gl.drawingBufferWidth,h=Math.floor(gl.drawingBufferHeight*.48);
+            const data=new Uint8Array(w*h*4);
+            gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+            const u=vehicle.material.uniforms;
+            if(!window.markedSand)window.markedSand=data;
+            let brighter=0,darker=0;
+            for(let i=0;i<data.length;i+=4){
+              const delta=window.markedSand[i]-data[i];
+              if(delta>5)brighter++;
+              if(delta< -5)darker++;
+            }
+            resolve({brighter,darker,rise:u.rise.value,level:u.washLevel.value});
+          };
+        }));
+      };
+      const settled=await bed(false);
+      assert.equal(settled.rise,0);
+      assert.ok(settled.level>.3);
+      const compareBed=async name=>{
+        if(!await p.getByRole('button',{name,exact:true}).isVisible())await menu();
+        await press(name);
+      };
+      await compareBed('Show original sand');
+      const original=await bed(true);
+      await compareBed('Show sand marks');
+      const restored=await bed(false);
+      console.log('Sediment',settled,original,restored);
+      assert.ok(original.brighter>100 && original.darker>100);
+      assert.deepEqual(restored,settled);
       if(!await p.getByRole('button',{name:'Fly Dragonfly'}).isVisible())await menu();
       await p.evaluate(()=>window.trace=[]);
       await press('Fly Dragonfly');

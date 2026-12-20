@@ -1,6 +1,7 @@
 import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
 import {sampleScout,scoutDuration,pad,parkedPose} from '../dragonfly/scout';
 import {ScoutGuide} from '../dragonfly/FlightPath';
+import {bedWidth} from '../dragonfly/sandBed';
 import {Downwash} from '../dragonfly/Downwash';
 import {FlightDiscs} from '../dragonfly/FlightDiscs';
 import type {RotorDrive} from '../dragonfly/useRotorDrive';
@@ -673,7 +674,24 @@ void main(){
 // Keep the dune palette, lee light, skid shadow and altitude fog in stereo.
 // Filter wind ripples and grit by pixel footprint instead of tracing nearby
 // stones and their shadows for every fragment in both eyes.
-const headsetSand = common + `
+const sandTraces = `
+uniform sampler2D washMap;
+uniform float washLevel;
+uniform bool originalBed;
+vec3 shiftedSand(vec2 p, float footprint, float fleck){
+ if(washLevel<=0. || originalBed)return vec3(1.);
+ vec2 uv=.5+(p-landing)/${bedWidth}.;
+ if(max(abs(uv.x-.5),abs(uv.y-.5))>=.5)return vec3(1.);
+ // The map covers the pad in world metres. Explicit mip levels preserve
+ // narrow streaks without shimmering as the eye moves along the ground.
+ float lod=max(0.,log2(max(.001,footprint*256./${bedWidth}.)));
+ float deposit=(textureLod(washMap,uv,lod).r-128./255.)*2.;
+ float density=washLevel*(1.-smoothstep(.08,.25,footprint));
+ return vec3(1.)+density*deposit*(1.+.42*fleck)*
+   (deposit<0.?vec3(.46,.43,.39):vec3(.63,.7,.76));
+}
+`;
+const headsetSand = common + sandTraces + `
 varying float sunlit;
 void main(){
  vec2 p=point.xz;
@@ -692,12 +710,13 @@ void main(){
  float fleck=(noise(p*33.)-.5)*(1.-smoothstep(.013,.065,footprint));
  float grain=(noise(p*110.)-.5)*(1.-smoothstep(.004,.017,footprint));
  c*=shade*(.81+.27*drift+.39*fleck+.57*grain+.16*(noise(p*3.2)-.5));
+ c*=shiftedSand(p,footprint,fleck);
  c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit)*landingLight(p,sunlit,0.);
  gl_FragColor=atmosphere(c,0.);
 }
 `;
 const sand =
-  common +
+  common + sandTraces +
   `
 varying float sunlit;
 uniform sampler2D fracturedRock;
@@ -801,6 +820,7 @@ void main(){
    // A mix of darker grains, irregular pale inclusions and low ridges.
    float gritBand=noise(p*vec2(12.,19.)+.49*s)-.5;
    c=sediment*shade*(1.+lee*2.2+.39*fleck+.57*grains+.18*(crust-.5)+.27*gritBand*(1.-smoothstep(.022,.11,fine)));
+   c*=shiftedSand(p,fine,fleck);
    if(d<12.){
      vec2 key=floor(p*4.);
      vec3 pebble=gravelAt(key);
@@ -1222,6 +1242,9 @@ function useTitanResources(native?: TrackedSite) {
       aperture: { value:new Vector4(0,0,0,-1) },
       photographic: { value: photographic },
       landerShade: { value: null as DataTexture | null },
+      washMap: { value: null as DataTexture | null },
+      washLevel: { value: 0 },
+      originalBed: { value: false },
       parked: { value: 0 },
       craftPose:{value:new Vector4(pad.x,pad.z,0,0)},
       scoutTime:{value:0},
@@ -1249,6 +1272,9 @@ function useTitanResources(native?: TrackedSite) {
       if (typeof ImageBitmap !== 'undefined' && rock?.image instanceof ImageBitmap) rock.image.close();
       uniforms.fracturedRock.value = null;
       uniforms.rockReady.value = false;
+      uniforms.washMap.value?.dispose();
+      uniforms.washMap.value = null;
+      uniforms.washLevel.value = 0;
       uniforms.coast.value?.dispose();
       uniforms.coast.value = null;
     },
@@ -1271,7 +1297,7 @@ function useTitanResources(native?: TrackedSite) {
     }else if(native.window) native.window.update(uniforms.aperture.value,dt);
     else uniforms.aperture.value.setW(-1);
     const { x, z, speed, course } = native.anchor;
-    updateSite(uniforms, x, z, native.mare, native.paused ? 0 : dt, native.clock, native.part, native.shower, true);
+    updateSite(uniforms, x, z, native.mare, native.paused ? 0 : dt, native.clock, native.part, native.shower, true, native.drive?.before);
     if(rainMesh.current)rainMesh.current.visible=uniforms.rain.value>0;
     // Share the simulated translation between both eyes. Head rotation,
     // IPD and re-anchoring after a site change must never blur the waves.
@@ -1313,7 +1339,9 @@ function updateSite(
   part?: CraftPart,
   shower?: Shower,
   stereo = false,
+  originalBed = false,
 ) {
+  uniforms.originalBed.value = originalBed;
   uniforms.craftFocus.value = part ? partIds[part] : 0;
   uniforms.gridCenter.value.set(x, z);
   uniforms.mare.value = mare;
@@ -1591,7 +1619,7 @@ function TitanMeshes({
       {(!native || !mare) && (
         <group ref={dry}>
           {drive?.flight?.guide && <ScoutGuide flight={drive.flight} />}
-          {drive && <Downwash drive={drive} />}
+          {drive && <Downwash drive={drive} bed={uniforms} />}
           <Dragonfly drive={drive} eye={eye} uniforms={uniforms} native={native} onVehicle={onVehicle} selectable={selectable} />
           <mesh raycast={ignoreRaycast} geometry={distant} frustumCulled={false}>
             <shaderMaterial
@@ -1705,28 +1733,11 @@ export function TitanLandscape({
     if (resources.wet.current) resources.wet.current.visible = mare;
     const x = cruise?.east ?? 0,
       z = cruise?.south ?? 0;
-    updateSite(uniforms, x, z, mare, view.current.paused ? 0 : dt, clock, view.current.inspection?.part,shower);
+    updateSite(uniforms, x, z, mare, view.current.paused ? 0 : dt, clock, view.current.inspection?.part,shower,false,drive?.before);
     if(resources.rainMesh.current)resources.rainMesh.current.visible=uniforms.rain.value>0;
-    // Estimate how far the eye sweeps across the site over a short exposure.
-    // Smooth velocity, not the image. Freeze the filter along with the waves
-    // on pause, and allow the fine ripples to return gently when hovering.
-    const travel = uniforms.travel.value;
-    if (!view.current.paused && dt > 0) {
-      const step = Math.min(0.1, dt);
-      const exposure = nominalExposure / step;
-      const moving = cruise?.moving || view.current.descending;
-      const east = moving ? (x - eye.position.x) * exposure : 0;
-      const south = moving ? (z - eye.position.z) * exposure : 0;
-      const rise = !mare && cruise && amount === 1 ? (cruise.height - eye.position.y) * exposure : 0;
-      uniforms.rise.value = MathUtils.damp(uniforms.rise.value, MathUtils.clamp(rise, -0.6, 0.6), 9, step);
-
-      travel.x = MathUtils.damp(travel.x, MathUtils.clamp(east, -2.5, 2.5), 9, step);
-      travel.y = MathUtils.damp(travel.y, MathUtils.clamp(south, -2.5, 2.5), 9, step);
-      if (!mare && !moving && travel.lengthSq() < 0.000001 && Math.abs(uniforms.rise.value) < 0.001) {
-        travel.set(0, 0);
-        uniforms.rise.value = 0;
-      }
-    }
+    // Compare successive rendered eyes. The parked observer’s position
+    // is a different reference point during inspection and scouting.
+    const {x:lastX,y:lastY,z:lastZ}=eye.position;
     eye.position.set(x, (cruise?.height ?? titanFloor(x, z, mare) + 1.65) + 135 * (1 - amount) ** 2, z);
     eye.rotation.set(pitch - 0.44 * (1 - amount), yaw, 0, 'YXZ');
     eye.aspect = size.width / size.height;
@@ -1752,6 +1763,26 @@ export function TitanLandscape({
       eye.position.y-=.8;
       eye.position.multiplyScalar(1+pullback).addScaledVector(scout.position,mix).addScaledVector(pad,1-mix);
       eye.position.y=Math.max(eye.position.y+.8,duneHeight(eye.position.x,eye.position.z)+.54);
+    }
+    // Estimate how far the eye sweeps across the site over a short exposure.
+    // Smooth velocity, not the image. Freeze the filter along with the waves
+    // on pause, and allow the fine ripples to return gently when hovering.
+    const travel = uniforms.travel.value;
+    if (!view.current.paused && dt > 0) {
+      const step = Math.min(0.1, dt);
+      const exposure = nominalExposure / step;
+      const moving = cruise?.moving || view.current.descending || (!mare && amount === 1);
+      const east = moving ? (eye.position.x - lastX) * exposure : 0;
+      const south = moving ? (eye.position.z - lastZ) * exposure : 0;
+      const rise = !mare && amount === 1 ? (eye.position.y - lastY) * exposure : 0;
+      uniforms.rise.value = MathUtils.damp(uniforms.rise.value, MathUtils.clamp(rise, -0.6, 0.6), 9, step);
+
+      travel.x = MathUtils.damp(travel.x, MathUtils.clamp(east, -2.5, 2.5), 9, step);
+      travel.y = MathUtils.damp(travel.y, MathUtils.clamp(south, -2.5, 2.5), 9, step);
+      if (!mare && !east && !south && !rise && travel.lengthSq() < 0.000001 && Math.abs(uniforms.rise.value) < 0.001) {
+        travel.set(0, 0);
+        uniforms.rise.value = 0;
+      }
     }
     if (sound) {
       eye.updateMatrix();

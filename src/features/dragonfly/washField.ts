@@ -4,10 +4,28 @@ import { pad, parkedPose } from './scout';
 import { shafts } from './rotors';
 
 export const sandNote =
-  'Watch below the rotor hubs. Air pushed down by the rotors spreads along the ground. In this illustration, loose grains hop and a fine veil drifts farther. The grain sizes, airflow and amount of dust are imagined.';
+  'Watch below the rotor hubs. Air pushed down by the rotors spreads along the ground. In this illustration, loose grains hop and a fine veil drifts farther. Darker patches show where grains leave and pale streaks show where they settle. The grain sizes, airflow, dust and marks are imagined.';
 export const sandStudy = 'https://www.jhuapl.edu/sites/default/files/2024-09/34-03-Lorenz.pdf#page=10';
 
 export function sandRequest(text: string) {
+  if (
+    /^(?:show|see)(?: me| us)? (?:the )?(?:(?:original|undisturbed) sand|sand before (?:takeoff|the flight|the experiment))$/.test(
+      text,
+    )
+  )
+    return 'before';
+  if (
+    /^(?:show|restore|bring back)(?: me| us)? (?:the )?(?:sand marks|disturbed sand|marks in the sand)$/.test(
+      text,
+    )
+  )
+    return 'after';
+  if (
+    /^(?:what (?:are|made) (?:those|these|the) (?:marks|streaks) (?:in|on) the sand|what happened to the sand)$/.test(
+      text,
+    )
+  )
+    return 'explain';
   if (
     /^(?:slow (?:the |their )?rotors(?: down)?|slow down the rotors|(?:less|weaker|reduce the) (?:rotor wash|downwash|airflow))$/.test(
       text,
