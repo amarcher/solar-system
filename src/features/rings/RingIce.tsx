@@ -1,3 +1,5 @@
+import { encounterIce, iceSeeds } from './encounterIce';
+import { iceVolume } from '../pilot/headsetIce';
 import { icePosition } from './contact';
 import { polarRadius } from './rain';
 import { ApproachSheet } from './ApproachSheet';
@@ -9,7 +11,7 @@ import { PanWake } from './PanWake';
 import { useMemo, useRef, useEffect } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
-  AdditiveBlending, BackSide,
+  AdditiveBlending, BackSide, LinearMipmapLinearFilter, type Data3DTexture,
   Vector3, Vector4,
   type Mesh,
   ShaderMaterial,
@@ -34,11 +36,13 @@ const vertex = `
   attribute vec4 field;
   varying vec3 pos, face, rounded, toEye;
   varying float salt;
+  varying vec2 turn;
   uniform float elapsed, resolveIce;
   void main(){
     salt=fract(field.x*37.61+field.z*11.19);
     float a=salt*50.+elapsed*(salt-.5)*.11;
-    mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
+    turn=vec2(cos(a),sin(a));
+    mat2 spin=mat2(turn.x,turn.y,-turn.y,turn.x);
     vec3 p=position;
     p*=vec3(1.,.64+.32*salt,.82+.14*cos(salt*44.));
     p*=1.+.12*sin(p.x*4.+salt*22.)*cos(p.z*6.)+.11*cos(4.*p.y+2.*p.z+salt*6.);
@@ -62,16 +66,16 @@ const contactVertex = `
   uniform float elapsed, seed;
   varying vec3 pos, face, rounded, toEye;
   varying float salt;
+  varying vec2 turn;
   void main(){
     salt=seed;
     float a=elapsed*(seed-.72)*.94+seed*13.;
+    turn=vec2(cos(a),sin(a));
     vec3 p=position;
-    float shape=sin(5.*p.y+seed*21.)*cos(5.*p.z)+.48*sin(7.*p.x-2.*p.z);
-    p.yz*=vec2(.86,.91)*(1.+.105*shape);
-    p.x*=1.-.09*(1.-p.x*p.x)*(.8+.5*shape);
     pos=p;
-    p.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.yz;
-    rounded=normalize(p);
+    mat2 spin=mat2(turn.x,turn.y,-turn.y,turn.x);
+    p.yz=spin*p.yz;
+    rounded=vec3(normal.x,spin*normal.yz);
     face=body.xyz+p*body.w*(1.-smoothstep(75.,90.,elapsed));
     vec4 point=modelViewMatrix*vec4(face,1.);
     toEye=-point.xyz*mat3(modelViewMatrix);
@@ -84,42 +88,30 @@ const fragment = `
   #endif
   varying vec3 pos, face, rounded, toEye;
   varying float salt;
+  varying vec2 turn;
   ${light}
-  float hash(vec3 p){
-    p=fract(p*.1031);p+=dot(p,p.yzx+33.33);
-    return fract((p.x+p.y)*p.z);
-  }
-  float ice(vec3 v){
-    vec3 i=floor(v), f=fract(v);f=f*f*(3.-2.*f);
-    return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),
-      mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-      mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
-      mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);
-  }
+  uniform highp sampler3D crystals;
   void main(){
-    vec3 n=normalize(cross(dFdx(face),dFdy(face)));
+    vec3 n=normalize(mix(normalize(cross(dFdx(face),dFdy(face))),rounded,.58));
+    // A continuous volume follows each tumbling piece, including the
+    // slopes. Mips average the fine crystals before they become subpixel.
     vec3 grain=pos+salt*15.;
-    float frost=ice(grain*4.)*.52+ice(grain*13.)*.32+ice(grain*34.)*.16;
-    n=normalize(mix(n,rounded,.58));
-    // Roughness is tied to the ice, so a head turn cannot move the grain.
+    vec4 bed=texture(crystals,grain*(4./32.))-.5;
+    vec4 chips=texture(crystals,grain*(14./32.)+bed.xyz*.025)-.5;
+    vec4 grit=texture(crystals,grain*(43./32.))-.5;
+    float frost=.5+.48*bed.w+.32*chips.w+.25*grit.w;
+    vec3 slope=.5*bed.xyz+.64*chips.xyz+.78*grit.xyz;
+    mat2 spin=mat2(turn.x,turn.y,-turn.y,turn.x);
     #ifdef CONTACT
-    // Sample the slope in local ice coordinates. Screen-space differences
-    // form visible two-pixel squares on these large foreground silhouettes.
-    vec3 samplePoint=grain*13.;
-    vec3 e=vec3(.12,0.,0.);
-    vec3 slope=vec3(ice(samplePoint+e.xyy)-ice(samplePoint-e.xyy),
-                    ice(samplePoint+e.yxy)-ice(samplePoint-e.yxy),
-                    ice(samplePoint+e.yyx)-ice(samplePoint-e.yyx));
-    float spin=elapsed*(seed-.72)*.94+seed*13.;
-    slope.yz=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*slope.yz;
-    n=normalize(n-.95*(slope-n*dot(n,slope)));
+      vec4 fine=texture(crystals,grain*(108./32.))-.5;
+      slope=.76*slope+fine.xyz*.78;
+      frost+=fine.w*.29;
+      slope.yz=spin*slope.yz;
     #else
-    vec3 dx=dFdx(face),dy=dFdy(face);
-    vec3 r=cross(dy,n),u=cross(n,dx);
-    float det=dot(dx,r);
-    vec3 bump=dFdx(frost)*r+dFdy(frost)*u;
-    n=normalize(n-.055*abs(det)/(abs(det)+.00000001)*bump/max(.00000001,abs(det)));
+      slope.xy=spin*slope.xy;
+      slope.xz=spin*slope.xz;
     #endif
+    n=normalize(n+slope-n*dot(n,slope));
     float ref=dot(n,sun);
     float exposed=smoothstep(-3.2,3.2,face.y+salt*1.7);
     float diffuse=sunlight*max(0.,ref)*(.035+.965*exposed*exposed);
@@ -127,7 +119,8 @@ const fragment = `
       vec3 delta=neighbor.xyz-face;
       float along=dot(delta,sun);
       float offAxis=length(delta-along*sun)/neighbor.w;
-      diffuse*=mix(1.,smoothstep(.65,1.08,offAxis),smoothstep(0.,.2,along));
+      float visibility=mix(1.,smoothstep(.65,1.08,offAxis),smoothstep(0.,.2,along));
+      diffuse*=visibility;
     #endif
     // Work in the same local frame as the particles, including descent.
     vec3 eye=normalize(toEye);
@@ -154,21 +147,31 @@ const fragment = `
     float thin=smoothstep(.2,.84,frost)*(.5+.5*salt);
     tint+=vec3(.16,.32,.41)*scatter*thin*sunlight*exposed
       *smoothstep(-.65,.48,dot(normalize(rounded),sun))*(1.-max(ref,0.));
+    #ifdef CONTACT
+      // Shallow translucent patches between frosted grains.
+      float clearIce=1.-smoothstep(.28,.56,frost);
+      float edge=1.-clamp(dot(eye,normalize(rounded)),0.,1.);
+      float through=clearIce*(.17+.83*edge)*smoothstep(-.7,.65,dot(normalize(rounded),sun));
+      tint+=sunlight*visibility*vec3(.10,.24,.31)*through;
+      tint+=sunlight*visibility*vec3(.42,.52,.61)*glaze*exposed*(.2+clearIce)*smoothstep(0.,.26,ref);
+    #endif
     float horizon=smoothstep(20.,140.,length(face));
     gl_FragColor=vec4(mix(tint,mix(vec3(.027,.043,.087),vec3(.26,.214,.17),sunlight),.51*horizon),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
 
-function Encounter({ view }: { view: RingVisit }) {
+function Encounter({ view, crystals }: { view: RingVisit; crystals: Data3DTexture }) {
   const group = useRef<Group>(null);
+  const pieces = useMemo(() => iceSeeds.map(encounterIce), []);
+  useEffect(() => () => pieces.forEach(piece => piece.dispose()), [pieces]);
   const pair = useMemo(() => {
     const bodies = [new Vector4(), new Vector4()];
     return bodies.map((body, i) => ({
-      ...lighting(view), body: { value: body }, neighbor: { value: bodies[1-i] },
-      seed: { value: i ? .91 : .55 }, elapsed: { get value() { return view.contactTime ?? 0; } },
+      ...lighting(view), crystals: { value: crystals }, body: { value: body }, neighbor: { value: bodies[1-i] },
+      seed: { value: iceSeeds[i] }, elapsed: { get value() { return view.contactTime ?? 0; } },
     }));
-  }, [view]);
+  }, [view, crystals]);
   useFrame(() => {
     if (!group.current) return;
     const t = view.contactTime;
@@ -180,8 +183,7 @@ function Encounter({ view }: { view: RingVisit }) {
   return (
     <group ref={group} name="Ring encounter">
       {pair.map((uniforms, i) => (
-        <mesh key={i} name={'Colliding ice ' + i} frustumCulled={false}>
-          <icosahedronGeometry args={[1, 13]} />
+        <mesh key={i} geometry={pieces[i]} name={'Colliding ice ' + i} frustumCulled={false}>
           <shaderMaterial uniforms={uniforms} vertexShader={contactVertex}
             fragmentShader={fragment} defines={{ CONTACT: 1 }} />
         </mesh>
@@ -191,6 +193,7 @@ function Encounter({ view }: { view: RingVisit }) {
 }
 
 function Ice({
+  crystals,
   near,
   far,
   size,
@@ -198,6 +201,7 @@ function Ice({
   detail,
   view,
 }: {
+  crystals: Data3DTexture;
   near: number;
   far: number;
   size: number;
@@ -214,7 +218,7 @@ function Ice({
     return g;
   }, [near, far, size, count, detail]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const uniforms = useMemo(() => ({ ...lighting(view),elapsed: { value: 0 }, resolveIce: { value: 1 } }), [view]);
+  const uniforms = useMemo(() => ({ ...lighting(view), crystals: { value: crystals }, elapsed: { value: 0 }, resolveIce: { value: 1 } }), [view, crystals]);
   const material = useRef<ShaderMaterial>(null);
   useFrame(() => {
     if (!material.current) return;
@@ -229,6 +233,13 @@ function Ice({
 }
 
 export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
+  const crystals = useMemo(() => {
+    const volume = iceVolume();
+    volume.generateMipmaps = true;
+    volume.minFilter = LinearMipmapLinearFilter;
+    return volume;
+  }, []);
+  useEffect(() => () => crystals.dispose(), [crystals]);
   const texture = usePlanetTexture('saturn');
   const rings = useRingTexture('saturn');
   const reduced = useReducedMotion();
@@ -432,12 +443,12 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
         />
       </mesh>
       <group ref={field}>
-        <Encounter view={view} />
-        <Ice near={4.4} far={16} size={1.13} count={97} detail={6} view={view} />
-        <Ice near={4.4} far={36} size={0.21} count={1750} detail={1} view={view} />
-        <Ice near={14} far={66} size={1.38} count={1100} detail={2} view={view} />
-        <Ice near={7} far={135} size={0.088} count={9500} detail={0} view={view} />
-        <Ice near={40} far={138} size={1.55} count={6800} detail={0} view={view} />
+        <Encounter crystals={crystals} view={view} />
+        <Ice crystals={crystals} near={4.4} far={16} size={1.13} count={97} detail={6} view={view} />
+        <Ice crystals={crystals} near={4.4} far={36} size={0.21} count={1750} detail={1} view={view} />
+        <Ice crystals={crystals} near={14} far={66} size={1.38} count={1100} detail={2} view={view} />
+        <Ice crystals={crystals} near={7} far={135} size={0.088} count={9500} detail={0} view={view} />
+        <Ice crystals={crystals} near={40} far={138} size={1.55} count={6800} detail={0} view={view} />
       </group>
       </group>
     </group>
