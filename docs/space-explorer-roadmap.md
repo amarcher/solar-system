@@ -400,6 +400,12 @@ On screens and in headsets, Outer Worlds keeps that coast live briefly as Saturn
 
 With a scripted dev server run `XR_GUIDE=http://127.0.0.1:4324 ROOM_GUIDE=1 XR_SPACE=1 XR_WINDOW=1 node scripts/check-headset.mjs`. The check reads both eye buffers before and after a 24 cm lateral lean, checks turning away, verifies that the original mesh survives entry for each world, and checks close and step-away behavior. Verify tracking, performance and passthrough separately in a worn headset. Run the screen and stereo journey checks above for the crossing and `BASE_URL=http://127.0.0.1:4324 node scripts/check-kraken.mjs` for water stability.
 
+### Dragonfly in Outer Worlds
+
+From [Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds), use the amber action or ask Stella to “show me this step” once per discovery. In immersive mode the action is in Journey notes. Start rain, visit the equatorial dunes, follow a sample from the skid and launch a scouting loop. Toggle the trail to see distance above the sand. Next always continues to Saturn. Pause and resume keep the current site. A fresh web visit to the dunes starts with the vehicle parked.
+
+The landing area follows [NASA’s description of Ahmakiq Undae](https://science.nasa.gov/blogs/dragonfly/2026/09/02/nasas-dragonfly-gets-wired-up-while-titan-landing-area-is-named/). The weather, descent, local terrain, glowing sample path and flight are illustrations. The headset observer remains stationary. Check the flow with `node scripts/check-titan-journey.mjs http://localhost:4324` and add `TITAN_JOURNEY=1` to both XR_JOURNEY checks. Physical controller reach, frame pacing and live Stella remain headset checks.
+
 ### Walking around Dragonfly
 
 On the Titan dunes in VR, inspect the vehicle and use either chevron or say “step right” or “step left”. Each step moves to a stationary view 45° around the parked model. Back restores the original ground position. A selected assembly and viewing side survive a handoff to a browser. Highlighting the rotors shows the eight blade paths in VR, on the room model and on screens.

@@ -1,3 +1,4 @@
+import { titanCue, type TitanView } from './titanGuide';
 import { wakeCue } from './rings';
 import { useLapGuide } from './lapGuide';
 import type { ResonanceClock } from '../features/pilot/alignment';
@@ -8,7 +9,7 @@ import { routes, demonstrations, type Demo, type Chapter, type RouteId, type Sto
 
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
-  moonClock, circular, panView,
+  moonClock, circular, panView, titanView,
   planetReady,
   available: exploring,
   here,
@@ -20,6 +21,7 @@ export function useJourney({
   stageDive,
   session,
 }: {
+  titanView?: TitanView;
   moonClock?: ResonanceClock;
   circular?: boolean;
   panView?: Pick<import('../features/rings/edge').RingVisit,'gravity'|'plate'>;
@@ -53,7 +55,11 @@ export function useJourney({
   const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene) && !(id==='outer-worlds' && previewChapter);
   const atPan = here === 'ring-pan' && panView !== undefined &&
     (stop?.scene === 'ring-pan' || (id === 'outer-worlds' && stop?.scene === 'ice'));
-  const present = active && available && (here === stop.scene || atPan);
+  const titan = id === 'outer-worlds' && stop?.scene === 'kraken' && titanView
+    ? titanCue(here, titanView) : undefined;
+  const onDunes = !!titan && here === 'titan';
+  const stopTitle = onDunes ? 'Dragonfly on Titan' : stop?.title;
+  const present = active && available && (here === stop.scene || atPan || onDunes);
   // Give the matching scene a paint before offering an arrival cue. A
   // detour cancels the pending cue and never triggers automatic navigation.
   const framed = useEffectEvent(() =>
@@ -84,9 +90,9 @@ export function useJourney({
   const lap = useLapGuide(ready ? stop.demo : undefined, moonClock, circular);
   const wake = atPan ? wakeCue(panView.gravity,panView.plate) : undefined;
   const cue = wake ?? lap;
-  const actionId = ready ? cue?.action ?? stop.demo : undefined;
+  const actionId = ready ? (titan ? titan.action : cue?.action ?? stop.demo) : undefined;
   const demo = actionId ? demonstrations[actionId] : undefined;
-  const narrative = ready ? cue?.line ?? (shown === place && stop.discovery ? stop.discovery : stop.line) : undefined;
+  const narrative = ready ? titan?.line ?? cue?.line ?? (shown === place && stop.discovery && !(id === 'outer-worlds' && stop.scene === 'kraken') ? stop.discovery : stop.line) : undefined;
   const brief = !active
     ? available
       ? room
@@ -101,7 +107,7 @@ export function useJourney({
         ' of ' +
         stops.length +
         '] ' +
-        stop.title +
+        stopTitle +
         '. Use this observation in your own words when guiding. ' +
         narrative +
         (demo ? ' Offer “show me this step” to run this action here: ' + demo.label + '.' : '') +
@@ -111,7 +117,7 @@ export function useJourney({
         '”, “previous stop” or “pause journey”. Do not move automatically.'
       : title +
         ' bookmark at ' +
-        stop.title +
+        stopTitle +
         '. ' +
         (room && stop.scene==='shadow-tycho' && !place.paused
           ? 'Wait for the visitor to select Enter Tycho in the room.'
@@ -179,12 +185,12 @@ export function useJourney({
     if (!available) return 'Return to exploration first. No journey movement made.';
     const target = route.chapters[next];
     if (action === 'shadow') visit(target.scene, true);
-    else if (action === 'rings' || (target.scene !== here && !(action === 'resume' && atPan))) visit(target.scene);
+    else if (action === 'rings' || (target.scene !== here && !(action === 'resume' && (atPan || onDunes)))) visit(target.scene);
     setPlace({ id: nextId, index: next, paused: false, session });
     return (
       route.title +
       ' requested ' +
-      target.title +
+      (action === 'resume' && onDunes ? stopTitle : target.title) +
       '. Wait for arrival confirmation. No further navigation tools needed.'
     );
   }
@@ -207,7 +213,9 @@ export function useJourney({
     stop,
     brief,
     narrative,
-    source: wake?.source ?? stop?.source,
+    stopTitle,
+    onDunes,
+    source: titan?.source ?? wake?.source ?? stop?.source,
     act,
     command,
     needsSpace,

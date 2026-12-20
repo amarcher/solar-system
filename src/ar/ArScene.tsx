@@ -3161,6 +3161,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const exhibitStop=photo?.status==='ready' ? (atHuygens?'huygens':photo.rover?.id) :
     rock?.status==='ready' ? 'bennu' : signal?.model.status==='ready' ? 'voyager' : undefined;
   const journey = useJourney({
+    titanView:virtual && surface ? {
+      raining, approaching:surface.anchor.motion==='landing', nearby:selectable, drive:byVehicle?drive:undefined,
+    }:undefined,
     panView:ice?.ice.pan ? ice.ice : undefined,
     moonClock:rhythm ? clock : undefined, circular:visibleOrbits==='circular',
     previewChapter: canPreview ? previewChapter : undefined,
@@ -3170,6 +3173,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     demonstrate:(demo,prompt)=>{
       setChapter(undefined);
       controls.show();
+      if(demo==='dunes')return land('titan')?'Opening the illustrated dunes beside Dragonfly.':undefined;
+      if(demo==='unpauseCraft' && byVehicle){holdScout(false);return 'Resuming the demonstration.';}
       const study=demonstrateImpossible(globe?.section,demo,reducedMotion);
       if(study)return study;
       if(exhibitStop)return demonstrateFootprint(demo,{
@@ -3297,9 +3302,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const plate=ice?.ice.plate;
   const plateNote=plate && (plate.notes||plate.status==='failed') ? plateReading(plate)+' '+panCredit : undefined;
   const shadowNote=readingJourney ? undefined : shadowReplay?.note;
-  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):plateNote?journeyCard('Pan',plateNote):shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote && year?journeyCard('A year on '+year.name,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
+  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stopTitle,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):plateNote?journeyCard('Pan',plateNote):shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote && year?journeyCard('A year on '+year.name,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):undefined,
-    [plateNote,tychoEntry,shadowNote,sunsetNote,dotNote,passNote,year,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
+    [plateNote,tychoEntry,shadowNote,sunsetNote,dotNote,passNote,year,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stopTitle,journey.needsSpace,journey.index,journey.stops.length]);
   const canJournal = !!session && !active && !departure && !browsing && !sizePair && !ascent &&
     !journey.active && !pass && !rhythm && !visiting?.eclipse && !eclipse && (!spaceOn || virtual);
   const bookmark = surface ? () => titanReturn(location.origin, surface.anchor, surface.clock.value, byVehicle, component, raining)?.href

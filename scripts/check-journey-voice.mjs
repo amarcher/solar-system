@@ -66,7 +66,7 @@ try {
       await press('Pause journey');
       await p.waitForFunction(() => readings[1].canceled);
       await press('Resume journey');
-      await read(3, 'light break');
+      await read(3, 'spreading rings');
       await press('Next stop');
       await read(4, 'water ice');
       if (process.env.SHOTS) await p.screenshot({ path: '/tmp/narrate-rings-' + mode + '.jpg', quality: 95 });

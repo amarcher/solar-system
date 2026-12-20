@@ -65,8 +65,8 @@ export function JourneyBar({
         <button
           type="button"
           className="journey__dots"
-          aria-label={'About this stop · ' + stop.title}
-          title={stop.title}
+          aria-label={'About this stop · ' + journey.stopTitle}
+          title={journey.stopTitle}
           aria-expanded={reading}
           aria-description={narration?.enabled ? 'Journey narration on. Open notes to stop it.' : undefined}
           onClick={() => read(!reading)}
@@ -106,7 +106,7 @@ export function JourneyBar({
       {reading && ready && (
         <div className="journey__caption" role="status">
           <a href={journey.source} target="_blank" rel="noreferrer">
-            {stop.title} ↗
+            {journey.stopTitle} ↗
           </a>
           {narrative}
           <div>
