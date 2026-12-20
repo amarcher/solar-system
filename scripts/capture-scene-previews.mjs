@@ -28,6 +28,7 @@ const starts = {
   'europa-eclipse': 0.23,
   'tide-lineup': 2,
   'io-flex': 3.8,
+  'inside-io': 1.6,
   'europa-flex': 2.3,
   'ganymede-flex': 2.3,
   'io-heat': 4,
@@ -93,7 +94,7 @@ try {
         await page.locator('dialog.bennu').waitFor();
         await page.locator('dialog.bennu [role=status]').waitFor({ state: 'detached' });
       } else {
-        const route = scene.startsWith('kraken-') ? 'kraken&reach=' + scene.slice(7) : scene;
+        const route = scene==='inside-io' ? 'io-flex&section=io' : scene.startsWith('kraken-') ? 'kraken&reach=' + scene.slice(7) : scene;
         await page.goto(base + '/?scene=' + route);
         await page.locator('.pilot').waitFor({ state: 'attached' });
       }

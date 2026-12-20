@@ -420,6 +420,14 @@ The pink arcs show the ratio of the two accelerations due to mutual gravity. The
 
 Use the gravity browser check and the PACE branches of the web and headset guide checks. Verify angle preservation, order of the masses, live estimates at both extrema, shared links, and the return to equal forces.
 
+### How Juno probed Io
+
+[Open the archive story](https://spaceexplorer.tech/?story=juno-io) or ask “Open the Juno story”. A current search for Juno or Io can offer the dated story if no recent report matches. “How did Juno measure that?” and “Could there be a deeper ocean?” leave the scene untouched. “Show me inside Io” opens the illustrative cutaway. Try “Turn off resonant tugs”, then “Back to the story”. In Quest, Stella rereads the report while the model stays in place.
+
+The [NASA JPL release](https://www.jpl.nasa.gov/news/nasas-juno-mission-uncovers-heart-of-jovian-moons-volcanic-rage/) and [Nature study](https://www.nature.com/articles/s41586-024-08442-5) were published on December 12, 2024. The inference comes from radio tracking and orbital observations. The cutaway exaggerates deformation and illustrates the heating mechanism. It does not reproduce measured deformation or map individual chambers.
+
+Run the guide checks with JUNO_STORY=1 on web and XR. Rebuild the silent poster and four-second preview with BASE_URL=http://localhost:4326 node scripts/capture-scene-previews.mjs inside-io.
+
 ### Following a tide in Quest
 
 Open [Io’s cutaway in Quest](https://spaceexplorer.tech/ar?launch=app&link=%2F%3Fscene%3Dio-flex%26section%3Dio). The orbit map sits beside the moon in the room and in space. Amber, cyan and violet mark Io, Europa and Ganymede. The map shares the web diagram’s illustrative spacing, enlarged eccentricities and deformation. It follows the staged resonance clock, including slow motion, scrubbing, and the loss of orbital eccentricity when tugs are disabled.

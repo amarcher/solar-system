@@ -18,6 +18,7 @@ const clips = new Set([
   'io-transit',
   'europa-eclipse',
   'io-flex',
+  'inside-io',
   'tide-lineup',
   'europa-flex',
   'ganymede-flex',

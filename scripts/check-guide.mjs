@@ -52,6 +52,40 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if(process.env.JUNO_STORY){
+    await p.route('**/api/astronomy-news',r=>r.fulfill({status:503,json:[]}));
+    await p.goto('/',{waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=text=>p.waitForFunction(text=>updates.some(t=>t.includes(text)),text);
+    try{
+      await say('Any news about Juno?');
+      await wait('December 12, 2024');
+      await p.getByText('NASA archive · Juno (2024)',{exact:false}).waitFor();
+      await say('Open the Juno story');
+      const title=p.getByText('How Juno looked inside Io without landing');
+      await title.waitFor();
+      const card=p.getByRole('button',{name:'Look inside Io'});
+      await card.hover();
+      await card.locator('video[data-ready=true]').waitFor();
+      await p.waitForFunction(()=>document.querySelector('.news-reader__model video')?.currentTime>.25);
+      await say('How did Juno measure that?');
+      await wait('radio signals from Juno and Galileo');
+      await title.waitFor();
+      await say('Show me inside Io');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io mantle')));
+      await say('Turn off resonant tugs');
+      await wait('Resonant tugs off');
+      await say('Back to the story');
+      await title.waitFor();
+      await p.waitForURL('**/*story=juno-io');
+      assert.deepEqual(errors,[]);
+      console.log('Juno feed outage, archived report, evidence, Io experiment and return passed');
+    }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-4).map(s=>s.slice(0,180))),errors);throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if(process.env.IO_SECTION){
     await p.goto('/',{waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

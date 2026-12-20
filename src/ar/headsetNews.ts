@@ -13,6 +13,7 @@ import { releasePhotoRequest, reportImage } from '../features/atlas/targets';
 import { voyagerReport } from '../data/voyager';
 import { voyagerRequest } from '../features/voyager/model';
 import { changePeriod, newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
+import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from '../voice/junoStory';
 import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
 import { newsBrief, recentNews, type NewsItem } from '../voice/news';
 import { publicationAnswer, newsFollowUp, newsWorlds, returnToReport } from '../voice/newsWorlds';
@@ -43,6 +44,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items.length +
         '. The model has not moved. No news panel or telescope photo is visible.',
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
+      story.archived === 'juno-io' ? junoOffer : '',
       story.archived === 'dragonfly' && photo ? landingOffer : '',
       story.link === marsReport.link && photo ? 'Offer “show me the panorama” to see Mishe Mokwa with Curiosity or “show me Singing Canyon” for Perseverance.' : '',
       story.link === bennuReport.link ? 'Offer “show me Bennu” to inspect the asteroid or “show me the sample site” to see Nightingale.' : '',
@@ -115,6 +117,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       answer = Promise.resolve(describe());
       return answer;
     }
+    const juno = junoStoryRequest(message);
     if (headlines && items.length) {
       const action = headlineTurn(message,index,items.length);
       if (action) {
@@ -126,18 +129,19 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         answer = Promise.resolve(action.error ?? describe());
         return answer;
       }
-      if (!keep || requested) items = [];
+      if (!keep || requested || juno || dragonflyStoryRequest(message)) items = [];
       else if (!changePeriod(message) && !newsTopic(message, focusId) && !wantsStoryArchive(message)) return;
     }
     headlines = false;
-    if (wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
+    if (juno || wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
       photo?.();
       snapshot = undefined;
       period = undefined;
       saved = undefined;
       offered = undefined;
       index = 0;
-      items = storyArchive(dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      items = storyArchive(juno ? 'Juno' : dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      if (juno && items[0]?.archived !== 'juno-io') items = [];
       if (dragonflyStoryRequest(message) && items[0]?.archived !== 'dragonfly') items = [];
       answer = Promise.resolve(items.length ? describe() : 'No archived stories available for this date.');
       return answer;
@@ -175,8 +179,22 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     }
     const story = items[index];
     if (!story) {
+      if (saved?.[index]?.archived === 'juno-io' && focusId === 'io') {
+        const evidence = junoEvidence(message);
+        if (evidence) return answer = Promise.resolve(evidence);
+      }
       if (!keep && !saved) snapshot = undefined;
       return;
+    }
+    if (story.archived === 'juno-io') {
+      const evidence = junoEvidence(message);
+      if (evidence) return answer = Promise.resolve(evidence);
+      if (junoCutaway(message)) {
+        if (!visit('inside-io')) return answer = Promise.resolve('The cutaway is unavailable in this view. Stay with the story.');
+        saved = items;
+        items = [];
+        return answer = Promise.resolve(junoOpening);
+      }
     }
     if (photo && story.archived === 'dragonfly' && landingMapRequest(message)) {
       if (!photo('landingMap')) return Promise.resolve('The landing map is unavailable. Stay with the story.');

@@ -17,9 +17,9 @@ import { useEffect, useRef } from 'react';
 import type { useNewsReader } from './useNewsReader';
 import './NewsReader.css';
 
-function StoryModel({ id, open }: { id: 'voyager' | 'bennu'; open: () => void }) {
+function StoryModel({ id, open }: { id: 'voyager' | 'bennu' | 'inside-io'; open: () => void }) {
   const preview = useScenePreview();
-  const action = id === 'voyager' ? 'Send a signal to Voyager' : 'Explore Bennu in 3D';
+  const action = id === 'inside-io' ? 'Look inside Io' : id === 'voyager' ? 'Send a signal to Voyager' : 'Explore Bennu in 3D';
   return (
     <button
       type="button"
@@ -31,7 +31,7 @@ function StoryModel({ id, open }: { id: 'voyager' | 'bennu'; open: () => void })
       <ScenePreview id={id} playing={preview.playing} />
       <span>
         {action} ↗
-        <small>{id === 'voyager' ? 'Model · NASA VTAD' : '3D shape · NASA SVS / OSIRIS-REx / CSA / York University'}</small>
+        <small>{id === 'inside-io' ? 'Illustrated cutaway' : id === 'voyager' ? 'Model · NASA VTAD' : '3D shape · NASA SVS / OSIRIS-REx / CSA / York University'}</small>
       </span>
     </button>
   );
@@ -198,6 +198,7 @@ export function NewsReader({
                     <span>Landing map ↗<small>NASA / Jason Barnes</small></span>
                   </button>
                 )}
+                {news.isJuno && <StoryModel id="inside-io" open={news.openIo} />}
                 {news.isVoyager && <StoryModel id="voyager" open={news.openVoyager} />}
                 {news.isBennu && <StoryModel id="bennu" open={() => news.openBennu()} />}
                 {news.isTerra && (
@@ -323,7 +324,7 @@ export function NewsReader({
                   <img src="/scenes/curiosity.webp" alt="" />
                   <img src="/scenes/bennu.webp" alt="" />
                 </span>
-                NASA archive{archiveHint(reader.topic) && ' · Dragonfly (2026)'} <span aria-hidden="true">→</span>
+                NASA archive{archiveHint(reader.topic) && (/^(Io|Juno)$/i.test(reader.topic ?? '') ? ' · Juno (2024)' : ' · Dragonfly (2026)')} <span aria-hidden="true">→</span>
               </button>
             )}
           </div>

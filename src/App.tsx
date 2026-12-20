@@ -27,6 +27,8 @@ import { StormGuide } from './features/pilot/stormGuide';
 import {DragonflyMap} from './features/dragonfly/DragonflyMap';
 import {backToTitanMap, mapPlate} from './features/dragonfly/mission';
 import {useDragonfly} from './features/dragonfly/useDragonfly';
+import { returnToReport } from './voice/newsWorlds';
+import { junoEvidence } from './voice/junoStory';
 import {ioInteriorRequest} from './features/pilot/ioInterior';
 import { requestedSite, type IoSite } from './features/pilot/ioHeat';
 import { isNamedStop, openingStop, stopScene, type NamedStop } from './features/pilot/alignment';
@@ -614,6 +616,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (next === 'terrain') url.searchParams.set('terrain','1');
     else url.searchParams.delete('terrain');
     const scene = next === 'clouds' || next === 'terrain' ? 'orbit' : next === 'inside-io' ? 'io-flex' : next;
+    const fromJuno = next === 'inside-io' && url.searchParams.get('story') === 'juno-io';
+    if (fromJuno) url.searchParams.delete('story');
     const fromLandingMap = next === 'titan' && history.state?.dragonflyStory && url.searchParams.get('observation') === 'dragonfly';
     if (fromLandingMap) url.searchParams.delete('observation');
     url.searchParams.set('scene',scene);
@@ -629,7 +633,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('pull');
     if (stop) url.searchParams.set('alignment', stop);
     else url.searchParams.delete('alignment');
-    history.pushState({...history.state,fromExplorer:true,dragonflyStory:!!fromLandingMap},'',url);
+    history.pushState({...history.state,fromExplorer:true,dragonflyStory:!!fromLandingMap,junoStory:fromJuno},'',url);
     setFactsFor(null);setToolbarOpen(false);setFlight(null);setExpedition(scene);
   }, [canExplore]);
   const openIoSite = (message: string) => {
@@ -663,7 +667,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (destination.level === 'planet') handlePlanetClick(destination.planetId);
     else handleSceneMoonClick(destination.planetId, destination.moonId);
     return path;
-  } : undefined, canExplore ? () => dragonfly.choose('titan') : undefined);
+  } : undefined, canExplore ? () => dragonfly.choose('titan') : undefined,
+    canExplore ? () => {
+      if (expedition==='io-flex') reenter(n=>n+1);
+      openFlight('inside-io');
+    } : undefined);
   const { backToReport } = news;
   const handleClose = useCallback(() => {
     if (backToReport() || returnToSky()) return;
@@ -1125,6 +1133,14 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     onNews: news.open,
     onNewsTurn: dragonfly.view ? dragonfly.follow : news.reader || news.atlas ? news.follow :
       canExplore ? message => {
+        if (history.state?.junoStory && history.state?.fromExplorer && expedition==='io-flex') {
+          if (returnToReport(message)) {
+            history.back();
+            return 'Returning to the archived NASA report about Io.';
+          }
+          const evidence=junoEvidence(message);
+          if (evidence) return evidence;
+        }
         if (flight && !flight.pilot.returnToMap && history.state?.dragonflyStory && history.state?.fromExplorer && backToTitanMap(message)) {
           history.back();
           return 'Returning to the NASA landing map.';
