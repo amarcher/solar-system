@@ -650,3 +650,16 @@
   background: #ffda96;
   color: #131619;
 }
+.shadow-gestures {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: auto;
+  touch-action: none;
+}
+.shadow-gestures[data-perspective="space"] { cursor: grab; }
+.shadow-gestures[data-perspective="space"]:active { cursor: grabbing; }
+.tycho-eclipse .shadow-perspectives { justify-content: center; gap: 22px; }
+.tycho-eclipse .shadow-perspectives [aria-pressed="true"] { color: #101622; background: #ffce98; }
+.tycho-eclipse .tycho-optics .pilot-lenses { min-width: 0; margin-right: 0; gap: 0; }
+.tycho-eclipse .tycho-optics .pilot-lenses button { min-width: 0; padding: 0; }

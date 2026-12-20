@@ -7,7 +7,8 @@ import { loadedEngine } from '../../astronomy/AstronomyService';
 import { datedAim, tychoSky } from './tychoSky';
 
 export const eclipseStart = Date.parse('2025-03-14T03:50:00Z');
-export const eclipseEnd = eclipseStart + 360 * 60000;
+// Keep the entire disk in view through final penumbral exit at about 10 UTC.
+export const eclipseEnd = Date.parse('2025-03-14T10:10:00Z');
 export const eclipseRate = 600;
 // A narrow field from the floor cannot fit both the 45°-high eclipse
 // and the skyline. Use an actual NAC sample on the massif for that shot.

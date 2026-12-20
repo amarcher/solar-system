@@ -1024,6 +1024,12 @@ try {
       await range.waitFor({timeout:20000});
       assert.match(await range.getAttribute('aria-valuetext'),/2029-12-20/);
       await p.waitForFunction(()=>updates.some(u=>u.includes('2029-12-20 lunar eclipse replay')));
+      await check('Show me this eclipse from space', /amber rim/);
+      await p.locator('[data-perspective="space"]').waitFor();
+      await check('Show me the Moon from Earth', /Earth’s center/);
+      await p.locator('[data-perspective="earth"]').waitFor();
+      await check('Back to Tycho', /Back at Tycho/);
+      await p.locator('.shadow-gestures').waitFor({state:'detached'});
       await check('Back to Earth', /original Earth site/);
       await sky.waitFor();
       await button('Fly to Moon in the Orrery').waitFor();

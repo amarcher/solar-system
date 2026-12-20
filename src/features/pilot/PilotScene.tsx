@@ -79,6 +79,8 @@ import {
   type LensRequest,
   type Lens,
 } from './optics';
+import { readShadow, shadowLink, shadowView, shadowRequest, shadowBrief, shadowPhase, shadowGeometry, type ShadowPerspective, type ShadowView } from './shadowView';
+import { ShadowGestures } from './ShadowGestures';
 import { EclipseControls } from './EclipseControls';
 import {
   frameEclipse,
@@ -381,6 +383,12 @@ function Flight({ host, saved }: FlightProps) {
   const overDunes = world === 'titan' && place.level === 'surface' && !entry.aim.mare;
   const { setMode, setDate, setRate, rate, timeRef, displayTime } = useAstronomy();
   const eclipse = !!entry.aim.eclipse;
+  const [shadow, setShadow] = useState<ShadowView | undefined>(()=>eclipse && !host.skyWindow ? readShadow(location.search) : undefined);
+  if (shadow && !eclipse) setShadow(undefined);
+  function perspective(side: ShadowPerspective | 'tycho') {
+    setShadow(side === 'tycho' ? undefined : {...(shadow ?? shadowView(host.skyWindow)),perspective:side});
+    setPanel('clock');
+  }
   const shared = !!host.skyWindow;
   useEffect(() => {
     if (!eclipse || !rate || shared) return;
@@ -916,6 +924,7 @@ function Flight({ host, saved }: FlightProps) {
   }
 
   function send(intent: Intent, target?: Destination) {
+    if (shadow && (intent==='back' || intent==='up')) return perspective('tycho');
     if (chart) {
       if(intent==='back') setChart(undefined);
       return;
@@ -1166,6 +1175,7 @@ function Flight({ host, saved }: FlightProps) {
     }
   }
   function chooseLens(lens: Lens) {
+    if (shadow) setShadow(undefined);
     if (eclipse) {
       setEntry({ ...entry, aim: eclipseAim(lens) });
       if (panel === 'voice') close();
@@ -1177,6 +1187,7 @@ function Flight({ host, saved }: FlightProps) {
     close();
   }
   function frame(request: LensRequest) {
+    if (shadow) setShadow(undefined);
     if (lineup) return 'Choose a moon first to zoom in. The comparison keeps equal sizes.';
     if (request !== 'closer' && request !== 'farther') {
       chooseLens(request);
@@ -1521,6 +1532,12 @@ function Flight({ host, saved }: FlightProps) {
     setPanel(null);
   }
   function sceneReading(question: string) {
+    const side = eclipse && shadowRequest(question);
+    if (side) {
+      perspective(side);
+      if (side==='tycho') return 'Back at Tycho at the same instant.';
+      return side==='space' ? shadowBrief : 'Watching the Moon from Earth’s center, north up. The copper color is illustrative. Offer “show Earth’s shadow” or “back to Tycho”.';
+    }
     if(canRise && riseRequest(question)){
       startRise();
       return 'Started the illustrated ascent from Europa to the 4:2:1 resonance overview. Jupiter stays in frame. The scene uses a staged site and clock.';
@@ -1912,6 +1929,7 @@ function Flight({ host, saved }: FlightProps) {
         e.preventDefault();
         if (cinema) setCinema(false);
         else if (panel && panel !== 'dock' && panel !== 'focus') close();
+        else if (shadow) perspective('tycho');
         else if (insideIo) seeIo(false);
         else if (flying || entry.aim.descent) send('hover');
         else send('back');
@@ -2199,6 +2217,7 @@ function Flight({ host, saved }: FlightProps) {
       ? (moon: number[], x: number, y: number) => markGround({moon}, x, y) : undefined,
     markDune: overDunes && !cinema && !paused && !flying && !entry.aim.dragonfly && !entry.aim.descent
       ? (dune: DuneSite, x: number, y: number) => markGround({dune}, x, y) : undefined,
+    shadowView: eclipse ? shadow : undefined,
     activeScene: isExpedition(destination) ? destination : undefined,
     discovery,
     showNearby,
@@ -2286,7 +2305,7 @@ function Flight({ host, saved }: FlightProps) {
           skyDate: shared ? displayTime.toISOString().slice(0,10) : undefined,
           eclipseStatus:
             host.talking && entry.aim.eclipse
-              ? eclipsePhase(displayTime.getTime(), entry.aim.eclipse) + (paused ? ' · paused at ' + displayTime.toISOString().slice(11, 19) + ' UTC' : ' · playing')
+              ? (shadow ? shadowPhase(shadowGeometry(shadow.instant(displayTime.getTime()))) : eclipsePhase(displayTime.getTime(), entry.aim.eclipse)) + (paused ? ' · paused at ' + displayTime.toISOString().slice(11, 19) + ' UTC' : ' · playing')
               : undefined,
           pilot,
         }}
@@ -2320,14 +2339,16 @@ function Flight({ host, saved }: FlightProps) {
           {terrainStatus}
         </div>
       )}
+      {shadow && eclipse && <ShadowGestures view={shadow} choose={perspective} menu={()=>send('menu')}/>}
       {panel === 'clock' && entry.aim.eclipse && !cinema && (
         <EclipseControls
+          side={shadow?.perspective} perspective={perspective}
           window={host.skyWindow}
           back={!direct ? () => send('back') : undefined}
           hangUp={host.talking ? host.stella : undefined}
-          link={() => viewLink(location.origin, place, {
+          link={() => shadowLink(viewLink(location.origin, place, {
             aim: entry.aim, paused, eclipseTime: timeRef.current,
-          })}
+          }), shadow)}
           lens={entry.aim.eclipse}
           choose={chooseLens}
           voice={() => send('voice')}
