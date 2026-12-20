@@ -802,7 +802,9 @@ Run scripts/check-journal.mjs and add XR_CHAPTER_JOURNAL=1 to the headset journe
 
 On desktop and touch, flights between settled stops pull back to show the orbits, cross between the two moving worlds and close in again. Dragging interrupts the camera move. Reduced motion bypasses the arc. Immersive views keep their head-tracked camera.
 
-Run `node scripts/check-home-flights.mjs` against the 4326 preview. It samples both planet centers after rendering six routes in landscape and portrait. The previous camera lost both centers for 0.2–1.2 seconds. The new route kept at least one in frame on all twelve runs. This checks framing only. First-use texture uploads and shader setup still warrant profiling, especially near Saturn.
+Run `node scripts/check-home-flights.mjs` against the 4326 preview. It samples both planet centers after rendering six routes in landscape and portrait. The previous camera lost both centers for 0.2–1.2 seconds. The new route kept at least one in frame on all twelve runs. Use `CHECK_UPLOADS=1` on a local standard-quality run to trace GPU transfers. Saturn’s eight 2048-pixel moon maps should upload on separate frames during the pullback. The descent should reuse Earth’s orbital maps. This measures uploads under local conditions. A late network response, a slow frame or a map already visible at departure can still put work on the first draw. Large maps and first-use shaders can still cause hitches.
+
+The web journey uses the existing texture store and stages one destination map every other frame when the renderer has time. The shared store waits until the end of the current task before evicting released maps so the next scene can claim them. Idle memory and entry budgets are unchanged. XR retains its existing Jupiter preparation cadence.
 
 At any of the five planet stops choose the Sun icon (inside Journey notes in a headset) or ask Stella “Send a flash from the Sun”. Follow one pulse for about 25 seconds. Ask “Where is the flash?” during playback. Select another planet on the strip to jump to that chapter. Select the current planet to replay, or to close the static comparison with reduced motion.
 

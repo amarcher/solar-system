@@ -1,7 +1,8 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import type { Texture } from 'three';
-import { getBodyTexture, jupiterCloudMap } from '../../data/textureManifest';
+import type { Moon } from '../../types/celestialBody';
+import { earthNightMap, getBodyTexture, jupiterCloudMap } from '../../data/textureManifest';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { useTexturePath } from '../../utils/textures';
 
@@ -25,11 +26,10 @@ function Stage({ path, queue }: { path: string; queue: Set<Texture> }) {
   }, [texture, queue]);
   return null;
 }
-export function PrepareJupiter() {
-  const { settings, preference } = useGraphicsQuality();
+function StageMaps({ paths, gap = 3 }: { paths: string[]; gap?: number }) {
   const [queue] = useState(() => new Set<Texture>());
-  // Never upload the entire batch in one draw. Leave three ordinary
-  // frames between uploads, and yield entirely during slow frames.
+  // Yield during slow frames. A flight has a short window before
+  // the destination first enters the frustum, so use a smaller gap.
   const wait = useRef(4);
   useFrame(({ gl }, dt) => {
     if (wait.current > 0) {
@@ -41,9 +41,14 @@ export function PrepareJupiter() {
     if (texture) {
       queue.delete(texture);
       gl.initTexture(texture);
-      wait.current = 3;
+      wait.current = gap;
     }
   });
+  return paths.map((path) => <Stage key={path} path={path} queue={queue} />);
+}
+
+export function PrepareJupiter() {
+  const { settings, preference } = useGraphicsQuality();
   const paths = ['jupiter', 'io', 'europa', 'ganymede'].map(
     (id) => getBodyTexture(id, { maxWidth: settings.bodyWidth })!.path,
   );
@@ -53,5 +58,23 @@ export function PrepareJupiter() {
       : '/textures/skybox/galaxy_milky_way_2k.jpg',
   );
   if (settings.bodyWidth >= 2048) paths.push(jupiterCloudMap.variants[0].path);
-  return paths.map((path) => <Stage key={path} path={path} queue={queue} />);
+  return <StageMaps paths={paths} />;
+}
+
+// The destination meshes already request these maps, but Three normally
+// waits until they all become visible together to upload them.
+export function PrepareArrival({ planet, moons }: { planet: string; moons: Moon[] }) {
+  const { settings } = useGraphicsQuality();
+  const maxWidth = settings.bodyWidth;
+  const paths: string[] = [];
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (maxWidth >= 2048 && !saveData) {
+    if (planet === 'earth') paths.push(earthNightMap.variants[0].path);
+    if (planet === 'jupiter' && navigator.onLine) paths.push(jupiterCloudMap.variants[0].path);
+  }
+  for (const moon of moons) {
+    const map = getBodyTexture(moon.id, { maxWidth });
+    if (map) paths.push(map.path);
+  }
+  return <StageMaps paths={paths} gap={1} />;
 }
