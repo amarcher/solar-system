@@ -24,9 +24,11 @@ export function resonanceGuides() {
       europa: [new Vector3(), new Vector3()],
     },
     disks,
+    preview: { value: -1 },
     jupiter,
     reveal: { value: 1 },
-    fade(amount: number) {
+    fade(amount: number, preview = -1) {
+      this.preview.value = preview;
       this.reveal.value = amount;
     },
     update(radius: number) {
@@ -47,6 +49,7 @@ export function useGuideInk(guides: Guides, id: ResonantMoon | 'link', strength:
   const gl = useThree(state => state.gl);
   return useMemo(() => ({
     reveal: guides.reveal,
+    preview: guides.preview,
     disks: { value: guides.disks },
     jupiter: { value: guides.jupiter },
     tint: { value: new Color(id === 'link' ? '#ffcc7a' : beats[id].color) },
@@ -69,6 +72,7 @@ uniform float count;
 #endif
 #ifdef SWEEP
 varying float progress;
+uniform float preview;
 #endif
 void main(){
   #ifdef LINK
@@ -95,7 +99,7 @@ void main(){
   #elif defined(TRACK)
     gl_Position=widenStroke(center,1.8*across);
   #elif defined(SWEEP)
-    gl_Position=widenStroke(center,4.8*across);
+    gl_Position=widenStroke(center,(preview<0.?4.8:9.)*across);
   #else
     gl_Position=widenStroke(center,3.2*across);
   #endif
@@ -114,6 +118,7 @@ uniform float count;
 #endif
 #ifdef SWEEP
 varying float progress;
+uniform float preview;
 #endif
 uniform float reveal;
 uniform vec4 disks[3];
@@ -160,10 +165,20 @@ void main(){
     fade*=exp(-6.2*across*across);
   #endif
   #ifdef SWEEP
+    float dotInk=0., bead=0.;
     float edge=across*across;
+    if(preview>=0.){
+      float along=(progress-preview)/max(.00001,length(vec2(dFdx(progress),dFdy(progress))));
+      float r=length(vec2(along,9.*across));
+      dotInk=1.-smoothstep(3.,4.5,r);
+      bead=dotInk+.6*exp(-.04*r*r);
+      edge*=(9./4.8)*(9./4.8);
+    }
     float band=.64*exp(-12.*edge)+.36*exp(-3.5*edge);
-    fade*=band*(.44+.56*progress)*smoothstep(0.,.045,progress);
+    fade*=max(bead,band*(.44+.56*progress)*smoothstep(0.,.045,progress));
+    gl_FragColor=vec4(mix(tint,vec3(1.),dotInk*.85),min(fade,1.));
+  #else
+    gl_FragColor=vec4(tint,fade);
   #endif
-  gl_FragColor=vec4(tint,fade);
   #include <colorspace_fragment>
 }`;

@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Touch time on Jupiter’s moon trails
+
+Open [the resonance overview](https://spaceexplorer.tech/?scene=resonance&alignment=opposite-sides) or [the headset comparison](https://spaceexplorer.tech/ar?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,0,0). Point at a bright arc and look for three white highlights. Each is the position of a different moon at the same earlier instant. Tap or squeeze to go there. Paused stays paused and playback keeps moving. In a counted lap, points before the start are unavailable. Dragging the moon itself still scrubs the clock.
+
+Ask Stella “What are those bright trails?” or “Go back half a trail”. This is a staged 4:2:1 illustration with exaggerated eccentricity. A trail spans one eighth of Ganymede’s period. The dotted orbit counters and gold conjunction marks are separate. Verify desktop and touch with `node scripts/check-sweep.mjs` and the scripted voice path with `SWEEP=1 ORBIT_COUNT=1 node scripts/check-guide.mjs`.
+
 ### Sunsets from an Earth pin
 
 Tap a site on Earth and choose the horizon icon beside Tonight, or ask Stella “Show me a year of sunsets from here” with the pin selected. In the headset, point and select on the focused Earth and choose the sunset icon. Back returns to Earth. The original California story remains available separately.

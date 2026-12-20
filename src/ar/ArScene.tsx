@@ -103,6 +103,7 @@ import { circleDragonfly, enterTitan, pointDune, stepToDune, stepToDragonfly, ti
 import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
 import { transitRadius } from '../features/pilot/ioTransit';
+import {sweepPicker} from '../features/pilot/sweepPick';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
 import { forcingLabel, forcingBrief, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
 import {ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
@@ -115,7 +116,7 @@ import { XROrigin, useXR } from '@react-three/xr';
 import { linkedPath, note } from './launch';
 import type { SceneStatus } from './sceneStatus';
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Quaternion, Vector3,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, NormalBlending, PlaneGeometry, Quaternion, Vector2, Vector3,
   Camera, Color, Group, Mesh, type MeshBasicMaterial, type PointsMaterial, type Texture, type WebGLRenderer,
 } from 'three';
 import { planets } from '../data/planets';
@@ -578,6 +579,34 @@ function TapTarget({ body, precise, ioMap, onTap, onHover, pointers }: { pointer
 }
 
 // Outside the illustration's non-interactive group, like the body targets.
+// Use angular distance to the drawn strip for both controller and hand rays.
+function SweepTarget({clock}:{clock:ResonanceClock}) {
+  const scene=useThree(s=>s.scene);
+  const picker=useMemo(()=>sweepPicker(scene),[scene]);
+  const mesh=useRef<Mesh>(null);
+  const target=useMemo(()=>({}),[]);
+  useEffect(()=>()=>{clearAim(target);clock.previewSweep();},[target,clock]);
+  return <mesh ref={mesh} name="Moon trail" frustumCulled={false}
+    raycast={(caster,hits)=>{
+      const hit=picker.pick(clock,caster.ray,.016);
+      if(!hit || !mesh.current)return;
+      hits.push({object:mesh.current,point:hit.point,distance:hit.point.distanceTo(caster.ray.origin),uv:new Vector2(hit.fraction,hit.time)});
+    }}
+    onPointerMove={e=>{
+      if(!e.uv)return;
+      setAim(e.point,target);
+      clock.previewSweep(e.uv.x);
+    }}
+    onPointerOut={()=>{clearAim(target);clock.previewSweep();}}
+    onPointerDown={e=>{
+      if(!e.uv)return;
+      e.stopPropagation();
+      holdTap({id:'moon-trail',seconds:e.uv.y});
+    }}>
+    <meshBasicMaterial visible={false}/>
+  </mesh>;
+}
+
 // Size by apparent angle and require a visible diamond in at least one eye.
 function RecordTarget({ inner }: { inner: 'io' | 'europa' }) {
   const ref = useRef<Mesh>(null);
@@ -2216,6 +2245,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (ice?.ice.diagram) return;
     if (photo?.flyby) {
       if (id==='flyby') controlFlyby(seconds);
+      return;
+    }
+    if(id==='moon-trail'){
+      if(overviewGravity && seconds!==undefined)clock.selectSweep(seconds);
       return;
     }
     if (record) {
@@ -4347,6 +4380,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         </EntryIce.Provider>
         </group>
         {ringId && focused && bandReading && bandReading.ring.userData.destination.id===ringId && <RingReading body={focused} contact={bandReading}/>}
+        {overviewGravity && <SweepTarget clock={clock}/>}
         {overviewGravity && clock.counting && <>
           <RecordTarget inner="io" />
           <RecordTarget inner="europa" />

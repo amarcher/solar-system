@@ -1,3 +1,4 @@
+import {sweepPicker} from './sweepPick';
 import { pickRecord } from './recordPick';
 import { orbitDrag } from './orbitDrag';
 import { glance } from './flightControls';
@@ -33,6 +34,17 @@ export function bindInput(
     held = false,
     timer = 0,
     lastUp = -Infinity;
+  const sweeps=sweepPicker(scene);
+  let trail:ReturnType<typeof sweeps.screen>;
+  function preview(px?:number,py?:number,pixels=8){
+    if(trail)trail.clock.previewSweep();
+    trail=undefined;
+    const {alignmentClock:clock,cinema,place}=current();
+    if(clock && !cinema && !place.moon && px!==undefined && py!==undefined){
+      trail=sweeps.screen(clock,camera,el,px,py,pixels);
+      if(trail)clock.previewSweep(trail.fraction);
+    }
+  }
   let record: ReturnType<typeof pickRecord>;
   let target: Destination | undefined;
   let orbit: ReturnType<typeof orbitDrag>;
@@ -148,6 +160,7 @@ export function bindInput(
       points.set(e.pointerId, { x: e.clientX, y: e.clientY });
       clearTimeout(timer);
       if (points.size > 1) {
+        preview();
         dropOrbit();
         pinch = true;
         initialGap = gap = distance();
@@ -161,10 +174,13 @@ export function bindInput(
       drag = held = pinch = false;
       target = pick(x, y);
       record = !target && current().alignmentClock?.counting ? pickRecord(scene, camera, el, x, y) : undefined;
+      if(!target && !record)preview(x,y,e.pointerType==='mouse'?9:15);
+      else preview();
       if (target?.kind === 'moon') orbit = orbitDrag(current(), target.id, scene, camera, el, x, y);
       if (target || record) mark(x, y, target);
       if (e.pointerType !== 'mouse')
         timer = window.setTimeout(() => {
+          if(trail)return;
           held = true;
           marker.hidden = true;
           if (markGround(x, y, target)) return;
@@ -181,7 +197,12 @@ export function bindInput(
         if (e.pointerType === 'mouse') {
           const hit = pick(e.clientX, e.clientY);
           if (hit || (current().alignmentClock?.counting && pickRecord(scene, camera, el, e.clientX, e.clientY))) mark(e.clientX, e.clientY, hit);
-          else marker.hidden = true;
+          else {
+            marker.hidden = true;
+            preview(e.clientX,e.clientY);
+            return;
+          }
+          preview();
         }
         return;
       }
@@ -200,6 +221,7 @@ export function bindInput(
       if (held || (!drag && Math.hypot(p.x - x, p.y - y) < 6)) return;
       clearTimeout(timer);
       marker.hidden = true;
+      preview();
       const { aim, send, place } = current();
       if (orbit && orbit.clock === current().alignmentClock && !place.moon) {
         if (!drag) {
@@ -275,7 +297,13 @@ export function bindInput(
     }
     clearTimeout(timer);
     marker.hidden = true;
+    const past=trail;
+    preview();
     if (e.type === 'pointerup' && !pinch && !drag && !held && Math.hypot(e.clientX - x, e.clientY - y) < 6) {
+      if(past && past.clock===current().alignmentClock){
+        past.clock.selectSweep(past.time);
+        return;
+      }
       if (record && current().alignmentClock?.revisit(record)) return;
       current().send(...resolveGesture('screen', 'select', target));
     }
@@ -286,6 +314,7 @@ export function bindInput(
   el.addEventListener(
     'pointerleave',
     () => {
+      preview();
       marker.hidden = true;
     },
     opts,
@@ -299,6 +328,7 @@ export function bindInput(
     { ...opts, passive: false },
   );
   return () => {
+    preview();
     clearTimeout(idleTimer);
     cancelAnimationFrame(pending);
     dropOrbit();

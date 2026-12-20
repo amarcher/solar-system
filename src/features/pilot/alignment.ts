@@ -5,7 +5,7 @@ import { MoonReading } from './moonReading';
 import { MathUtils } from 'three';
 import { trueAnomaly } from '../../astronomy/moonOrbitShape';
 import { solveElliptic } from '../../astronomy/keplerOrbit';
-import { beats, cycleSeconds, displayEccentricity, laplace, type ResonantMoon } from './resonance';
+import { beats, cycleSeconds, sweepDuration, displayEccentricity, laplace, type ResonantMoon } from './resonance';
 
 export const isIoExtreme = (request: unknown): request is 'io-near' | 'io-far' =>
   request === 'io-near' || request === 'io-far';
@@ -256,6 +256,16 @@ export class ResonanceClock {
   restoreLap(phase: number, elapsed: number) {
     this.restoreSnapshot(phase, elapsed, this.rate);
   }
+  sweepPreview = -1;
+  previewSweep(fraction = -1) {
+    this.sweepPreview = fraction;
+  }
+  selectSweep(time: number) {
+    this.previewSweep();
+    if (this.scrubbing || !Number.isFinite(time)) return;
+    this.scrubPortrait(time);
+    this.endScrub();
+  }
   // Map a nearby phase back onto the counted timeline. A moon may
   // cross longitude zero without starting a fresh count.
   scrubPhase(phase: number) {
@@ -372,6 +382,18 @@ export class ResonanceClock {
     };
   }
   answer(message: string, focus?: string, paused = false, viewpoint: 'orbit' | 'surface' = 'orbit', shown?: PullPair) {
+    if (viewpoint === 'orbit' && focus === 'jupiter') {
+      const q = message.trim().toLowerCase().replace(/[.!?]+$/, '').replace(/^stella,? /, '');
+      if (/^what (?:are|do) (?:the|those|these) (?:bright |colored |glowing )?(?:trails|arcs)(?: mean| show)?$/.test(q))
+        return 'Each bright trail spans the same time, one eighth of Ganymede’s orbit. Io completes half an orbital period in that time. Point at a trail to match moments across the three orbits, or ask “go back half a trail”.';
+      if (/^(?:(?:can|could) (?:you|we) )?(?:go back half (?:a|an) (?:trail|arc)|show (?:me|us) where they were halfway (?:back|along the trails))$/.test(q)) {
+        if (this.dragging) return 'Release the moon first.';
+        if (this.lap && this.lap.elapsed < sweepDuration/2) return 'That would be before the count began. Let the moons move a little farther first.';
+        this.selectSweep(this.portraitTime - sweepDuration/2);
+        return 'Moved all three moons back by one sixteenth of Ganymede’s orbit.' +
+          (paused || this.held ? ' The view remains paused.' : ' The moons keep moving.');
+      }
+    }
     const motion = this.dragging ? 'being dragged' : paused || this.held ? 'paused'
       : this.cue?.rewind ? 'in rewind' : 'forward';
     const event = nextEvent(this.current);
