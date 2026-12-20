@@ -53,6 +53,7 @@ interface PlanetOrbitProps {
   pullPair?: import('../../features/pilot/pullGuide').PullPair;
   showResonance?:boolean;
   roomSite?: string;
+  roomLift?: { readonly ink: number };
   roomDisk?: import('../../features/pilot/jupiterDisk').JupiterDisk;
   roomFrame?: import('../../features/pilot/skyFrame').SkyFrame;
   roomSun?: Vector3;
@@ -74,7 +75,7 @@ interface PlanetOrbitProps {
   hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomLift, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const globe = useRef<Group>(null);
   // The camera rig updates this radius at priority -1, before both the
   // shadow uniforms and the globe transform. Leave all satellite orbits alone.
@@ -137,7 +138,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tida
   const angleRef = useRef(startingAngle(planet.id));
 
   useFrame((_, delta) => {
-    guides?.fade(visit?.pilot?.rise?.ink ?? 1);
+    guides?.fade(roomLift?.ink ?? visit?.pilot?.rise?.ink ?? 1);
     // Under reduced motion the pilot holds the illustration until explicit
     // Resume. Only the three resonant moons should start moving then.
     if ((resonance || surfaceClock) && !(visit?.pilot ? visit.paused : paused)) {
@@ -221,7 +222,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tida
             hotSpot={ioSpot ?? visit?.pilot?.hotSpot?.index}
             ioHeat={visit?.pilot?.ioHeat || (room && !roomSite && !ioFlex && selectedMoonId === 'io')}
             cycle={resonance ? clock ?? phase : surfaceClock}
-            surfaceCycle={!!surfaceClock}
+            surfaceCycle={!!surfaceClock && !roomLift}
             circular={circularOrbits ?? visit?.pilot?.circular}
             tilt={planet.axialTilt}
             lighting={lighting}
@@ -236,7 +237,7 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tida
             showLabel={showMoonLabels && (!visit || major.includes(moon))}
             // The transit has its own reduced-motion hold until explicit Play.
             paused={pass && visit ? visit.paused : paused}
-            hidePath={!!roomSite || visit && (visit.pilot?.cinema || (visit.pilot && !resonance && visit.pilot.place.feature !== 'io-transit' && visit.pilot.place.feature !== 'europa-eclipse' && visit.moonId===moon.id) || visit.view !== 'orbit' || (!ringSystem(planet.id) && !major.includes(moon)))}
+            hidePath={(!!roomSite && !roomLift) || visit && (visit.pilot?.cinema || (visit.pilot && !resonance && visit.pilot.place.feature !== 'io-transit' && visit.pilot.place.feature !== 'europa-eclipse' && visit.moonId===moon.id) || visit.view !== 'orbit' || (!ringSystem(planet.id) && !major.includes(moon)))}
             selected={moon.id === selectedMoonId && !(resonance && visit?.pilot && !visit.moonId)}
             interactive={moonsInteractive}
           />

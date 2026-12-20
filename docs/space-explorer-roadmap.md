@@ -554,9 +554,17 @@ Run `BASE_URL=http://localhost:4326 node scripts/check-clip.mjs` with Chrome, ff
 
 [Open the web journey](https://spaceexplorer.tech/?scene=resonance&rise=europa) or choose the up arrow in More from Europa or the resonance overview. Ask Stella “Rise from Europa” there. The shot starts at the illustrated ice site with a staged orbital phase and half-speed resonance clock. It leaves Europa in view as the ice gives way to the orbital mosaic. The tracks and exaggerated flexing appear together. The final seconds use the ordinary interactive overview. The live camera releases to user input when dragged or zoomed. Reduced motion holds a shared journey at the start until Resume. During ascent, Copy view links to a replay from the beginning. Saving an individual viewpoint resumes after the handoff.
 
-For a 30-second movie, open the camera on a journal entry for the standard Europa surface or resonance overview. Choose the format and video icon, then select the up arrow for Rise from Europa. The preset uses its own site, framing and clock. The angle of sunlight and background can vary with the starting session. This web shot does not move a tracked XR camera. The orbit shapes, deformation, speeds, terrain and sizes are illustrative. The model uses the same 4:2:1 motion and JPL references as the interactive resonance scene.
+For a 30-second movie, open the camera on a journal entry for the standard Europa surface or resonance overview. Choose the format and video icon, then select the up arrow for Rise from Europa. The preset uses its own site, framing and clock. The angle of sunlight and background can vary with the starting session. On Quest a separate ascent scales the model around the tracked visitor. The orbit shapes, deformation, speeds, terrain and sizes are illustrative. The model uses the same 4:2:1 motion and JPL references as the interactive resonance scene.
 
 Check `node scripts/check-europa-rise.mjs`, `EUROPA_RISE=1 node scripts/check-guide.mjs` with the scripted local session, and `RISE=1 CLIP_SECONDS=30 node scripts/check-clip.mjs` for both orientations. Inspect the ice boundary, the first frame, the passage over the limb and the return to direct control.
+
+### From a moon to the 4:2:1 model on Quest
+
+In VR on Io, Europa or Ganymede, choose the orbital resonance icon or ask Stella “Rise from Europa” using your current moon’s name. This is separate from the immediate Back to model shortcut. The launch site recedes and the orbit tracks appear around the floating miniature. The headset continues to control both eyes. Say “pause ascent” or “resume ascent” to control travel. “Pause the moons” is separate. A tap on empty space or losing session visibility holds the ascent. Reduced motion goes straight to the model.
+
+The existing resonance clock, including a held conjunction or circular comparison, carries through. From an ordinary site, the presentation switches to the illustrated orbits at half speed, matching the launch moon’s longitude. Other moons are staged and an apparent-size comparison returns to enhanced scale. The Europa eclipse and room preview retain their own controls. “Back to my spot” during ascent or at the Jupiter overview returns to a hover at the launch coordinates. This is an in-session shortcut and leaves the teaching clock in use.
+
+Run `XR_GUIDE=http://localhost:4324 CYCLE_SITE=europa MOON_LIFT=moving node scripts/check-headset.mjs http://localhost:4326` with the scripted local voice transport. Use `MOON_LIFT=held` for a paused conjunction or `MOON_LIFT=direct LIFT_WORLD=Io` or `LIFT_WORLD=Ganymede` for an ordinary site. Check headset comfort, real hand input and sustained frame times on a physical device separately.
 
 ### Expedition journal in the headset
 
