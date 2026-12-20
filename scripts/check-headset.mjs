@@ -3092,8 +3092,28 @@ try {
       await context('Jupiter is about 1.19 times as wide as Saturn');
       await p.evaluate(()=>Object.values(device.controllers).forEach(c=>c.quaternion.set(0,1,0,0)));
       await p.waitForFunction(()=>['jupiter','saturn'].every(id=>scene.getObjectByName('pointed-orbit-'+id)));
+      await say('Show them to scale');
+      await p.waitForFunction(()=>messages.some(m=>m.includes('spheres with proportional diameters')) && messages.some(m=>m.includes('[Size comparison]')));
+      await p.waitForFunction(()=>!!panels()['Return to orbits'] && !!scene.getObjectByName('Diameter saturn'));
+      const readPair = () => p.evaluate(()=>{
+        const a=scene.getObjectByName('Diameter jupiter'),b=scene.getObjectByName('Diameter saturn');
+        return [a.scale.x/b.scale.x,...a.parent.position.toArray(),...a.parent.quaternion.toArray()];
+      });
+      const sizeView=await readPair();
+      if(process.env.SHOTS){
+        await p.waitForTimeout(600);
+        await p.screenshot({path:room?'/tmp/size-room.png':'/tmp/size-vr.png'});
+      }
+      assert.ok(Math.abs(sizeView[0]-142984/120536)<1e-6,JSON.stringify(sizeView));
+      await p.evaluate(()=>device.position.x+=.08);
+      await p.waitForTimeout(450);
+      assert.deepEqual(await readPair(),sizeView);
+      await p.evaluate(()=>device.position.x-=.08);
       await say('Take me there');
       await context('Ask which world');
+      await say('Back to orbits');
+      await p.waitForFunction(()=>messages.some(m=>m.includes('Closed the size comparison')));
+      await p.waitForFunction(()=>!scene.getObjectByName('Relative diameters')&&scene.getObjectByName('target-jupiter'));
       await say('Highlight Jupiter’s orbit');
       await context('Tracing its orbit in gold');
       await p.waitForFunction(()=>scene.getObjectByName('pointed-orbit-jupiter'));

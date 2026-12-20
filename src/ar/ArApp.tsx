@@ -1,3 +1,4 @@
+import { readDiameterLink } from '../voice/diameterPair';
 import { useFramePace } from './useFramePace';
 import { moonView } from './moonView';
 import { skyNames } from '../features/pilot/galileanSky';
@@ -227,13 +228,15 @@ export default function ArApp() {
 
   // Handle each link once after placement. A chapter owns its destination,
   // even when the path also names a planet.
-  const linked = useRef(moonLink ? null : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath));
+  const [sizes] = useState(() => readDiameterLink(linkedPath ?? ('/ar' + location.search)));
+  const linked = useRef(moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
       if (!linked.current || !controls.current) return;
       const study=linkedStudy(linkedPath);
-      const opened = chapter ? controls.current.openChapter?.(chapter)
+      const opened = sizes ? controls.current.showDiameters?.(sizes)
+        : chapter ? controls.current.openChapter?.(chapter)
         : study ? controls.current.openStudy(study,linkedPath?.split('?')[1])
         : controls.current.flyTo(linked.current);
       if (!opened) return;
@@ -242,7 +245,7 @@ export default function ArApp() {
       clearInterval(timer);
     }, 250);
     return () => clearInterval(timer);
-  }, [active, chapter]);
+  }, [active, chapter, sizes]);
 
   // Leaving the room is leaving the app: in the headset the page behind the session is never shown,
   // so staying on it would strand the viewer in an empty room with nothing to press.

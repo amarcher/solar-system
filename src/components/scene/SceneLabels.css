@@ -183,3 +183,18 @@
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   background: #080e19;
 }
+
+[data-solar-canvas]:has(.diameter-return) .scene-label { visibility: hidden; }
+.diameter-return {
+  position: absolute;
+  inset: 0;
+  z-index: 16777272;
+  background: transparent;
+  border: 0;
+  display: flex;
+  align-items: flex-start;
+  padding: max(18px, env(safe-area-inset-top)) 26px;
+  color: #ffffffc2;
+  cursor: pointer;
+  font: 300 36px/1 system-ui;
+}

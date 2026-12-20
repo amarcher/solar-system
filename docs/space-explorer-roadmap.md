@@ -12,6 +12,14 @@ Point to two planets with separate controllers and ask “Which one is bigger?�
 
 Run `ORBIT_GUIDE=1 node scripts/check-guide.mjs http://localhost:4324` and `XR_GUIDE=http://localhost:4324 ORBIT_GUIDE=1 node scripts/check-headset.mjs http://localhost:4324` against the scripted guide. Repeat XR with `ROOM_GUIDE=1`. These use rendered targets and a scripted transcript. Test real speech latency and two-handed aiming while wearing the Quest. Touch taps still focus directly.
 
+### Comparing diameters
+
+Ask “Show them to scale” after a comparison, or “Show Earth and Jupiter side by side.” The browser uses orthographic portraits to preserve relative widths. The room and VR use two spheres with centers placed in the same plane 90 cm ahead. Walk around them or return with the arrow. On screen, tap or press Escape. On either platform say “Back to orbits.”
+
+Open [Earth and Jupiter](https://spaceexplorer.tech/?diameters=earth,jupiter), [Earth and the Moon](https://spaceexplorer.tech/?diameters=earth,moon) or [Europa and Ganymede in XR](https://spaceexplorer.tech/ar?diameters=europa,ganymede). The two IDs give left and right order. The spherical shapes, lighting, spin and gap are illustrative. Extremely small bodies may be smaller than a pixel. Use the regular orbit chart for enhanced visibility.
+
+Run the scripted checks above and `node scripts/check-diameters.mjs http://localhost:4326` against a production preview for animated cold texture loading on desktop and touch. Check wearable comfort and return controls on Quest.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.

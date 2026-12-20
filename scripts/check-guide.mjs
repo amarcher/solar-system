@@ -1303,6 +1303,27 @@ try {
         await p.waitForFunction(()=>['orbit-jupiter','orbit-saturn'].every(id=>
           scenes.some(s=>s.getObjectByName(id)?.material.uniforms.emphasis.value>.9)));
         if(process.env.SHOTS) await p.screenshot({path:'/tmp/stella-pair.png'});
+        const compare = async (message,shot) => {
+          const answer=await p.evaluate(message=>{
+            session.onMessage({source:'user', message});
+            return updates.at(-1);
+          },message);
+          assert.match(answer,/spheres with proportional diameters/);
+          await p.getByRole('button',{name:'Return to orbits'}).waitFor();
+          await p.waitForFunction(()=>scenes.some(s=>{
+            const pair=s.getObjectByName('Relative diameters');
+            return pair?.children.filter(m=>m.material.uniforms.mapped?.value).length===2;
+          }));
+          await p.waitForTimeout(400);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/diameter-'+shot+'.png'});
+        };
+        await compare('Show them to scale','giants');
+        await p.keyboard.press('Escape');
+        await p.locator('.diameter-return').waitFor({state:'detached'});
+        await compare('Show Earth and Jupiter side by side','earth');
+        await p.getByRole('button',{name:'Return to orbits'}).click();
+        await p.locator('.diameter-return').waitFor({state:'detached'});
+        assert.equal(p.url(),before);
       }
       const reply = await p.evaluate(async ([message,name])=>{
         session.onMessage({source:'user',message});

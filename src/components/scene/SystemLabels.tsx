@@ -1,8 +1,10 @@
+import { DiameterDisplay, readDiameterLink } from '../../voice/diameterPair';
+import { DiameterView } from './DiameterView';
 import { ringAnswer } from './ringShadow';
 import { planetRingOuterMultiplier } from '../../utils/planetExtent';
 import { exploreGlobeScale, overviewRadii } from '../../sceneLayout/systemFraming';
 import { createOrbitGuide, orbitDuration, type PointOrbit } from '../../voice/orbitGuide';
-import { useImperativeHandle, type RefObject, useMemo, useState, useRef, type ReactNode } from 'react';
+import { useSyncExternalStore, useLayoutEffect, useImperativeHandle, type RefObject, useMemo, useState, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import type { Planet } from '../../types/celestialBody';
@@ -39,6 +41,19 @@ export function SystemLabels({
   children: ReactNode;
 }) {
   const { camera, size, scene } = useThree();
+  const [diameters] = useState(() => new DiameterDisplay());
+  const pair = useSyncExternalStore(diameters.subscribe, diameters.snapshot);
+  useLayoutEffect(() => {
+    const linked = overview && readDiameterLink(location.pathname + location.search);
+    if (linked) diameters.show(linked);
+    else diameters.close();
+    return diameters.subscribe(() => {
+      if (!linked || diameters.snapshot()) return;
+      const url = new URL(location.href);
+      url.searchParams.delete('diameters');
+      history.replaceState(history.state, '', url);
+    });
+  }, [diameters, overview, parent, explore]);
   const [layout, setLayout] = useState(defaults);
   const [sizing] = useState(() => new GlobeChart());
   // Avoid spoken directions that become stale during a fly-in or fast playback.
@@ -67,9 +82,9 @@ export function SystemLabels({
       if (Array.isArray(id)) return;
       const disc = id && sizing.get(id);
       return disc && !disc.blocked ? id : undefined;
-    });
+    }, diameters);
     return (message, session, inquire) => ringAnswer(message,parent?.id,scene) ?? guide(message,session,inquire);
-  }, [overview, parent, sizing, explore, scene]);
+  }, [overview, parent, sizing, explore, scene, diameters]);
   const lastRun = useRef(0);
   const bodies = useMemo(
     () =>
@@ -157,6 +172,7 @@ export function SystemLabels({
   return (
     <GlobeSizing.Provider value={overview ? sizing : null}>
       <MoonSizing.Provider value={parent ? sizing : null}>
+        {pair && <DiameterView pair={pair} close={diameters.close}/>}
         <LabelLayout.Provider value={enabled ? layout : defaults}>{children}</LabelLayout.Provider>
       </MoonSizing.Provider>
     </GlobeSizing.Provider>
