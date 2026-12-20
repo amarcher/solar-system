@@ -23,7 +23,7 @@ varying vec2 point;
 uniform sampler2D clouds;
 uniform bool loaded;
 uniform vec4 moon[3]; // xy center, ellipse offset, stretch
-uniform vec3 tint[3], sizes, axes;
+uniform vec3 tint[3], sizes, axes, sweep[3];
 uniform int focus, source, hover;
 uniform vec2 links;
 uniform float tide;
@@ -44,8 +44,14 @@ void main(){
     vec2 p=point-vec2(c,0.);
     p.y*=a/sqrt(a*a-c*c);
     float path=1.-smoothstep(.23,.23+aa,abs(length(p)-a));
-    ink+=tint[i]*path*(i==focus?.84:.44);
+    ink+=tint[i]*path*(i==hover?1.55:i==focus?.84:.44);
     alpha=max(alpha,path);
+    if(sweep[i].z<1.){
+      float inside=step(sweep[i].z,dot(point,sweep[i].xy)/max(r,.1));
+      float arc=inside*(1.-smoothstep(1.15,1.15+aa,abs(length(p)-a)));
+      ink+=tint[i]*arc*1.65;
+      alpha=max(alpha,arc);
+    }
   }
   ink+=gold*(.64*line(vec2(0.),moon[focus].xy,.3,aa)
     +links.x*line(moon[0].xy,moon[1].xy,.95,aa)
@@ -80,7 +86,7 @@ void main(){
 
 export function TideMap({clock,focus,source,head,anchor,press}:{
   clock:ResonanceClock; focus:ResonantMoon; source?:Target;
-  head:(out:Vector3)=>Vector3; anchor:()=>Vector3|undefined; press:(id:Target)=>void;
+  head:(out:Vector3)=>Vector3; anchor:()=>Vector3|undefined; press:(id:Target,map:Group)=>void;
 }) {
   const map=useRef<Group>(null);
   const ink=useRef<ShaderMaterial>(null);
@@ -94,6 +100,7 @@ export function TideMap({clock,focus,source,head,anchor,press}:{
       tint:{value:insetMoons.map(id=>new Color(beats[id].color))},
       sizes:{value:insetMoons.map(id=>insetSize[id])},
       axes:{value:insetMoons.map(id=>insetRadius[id])},
+      sweep:{value:insetMoons.map(()=>new Vector3(0,0,1))},
       moon:{value:insetMoons.map(()=>new Vector4())},
       focus:{value:0},source:{value:-1},hover:{value:-1},links:{value:[0,0]},tide:{value:0},
     },
@@ -126,6 +133,9 @@ export function TideMap({clock,focus,source,head,anchor,press}:{
       const d=insetDistance(id,angle,e);
       const x=d*Math.cos(angle), y=d*Math.sin(angle);
       u.moon.value[i].set(x,y,-insetRadius[id]*e*Math.cos(beats[id].peri),stretch);
+      const half = clock.mapSweep(id)/2;
+      if (half) u.sweep.value[i].set(Math.cos(angle-half),Math.sin(angle-half),Math.cos(half));
+      else u.sweep.value[i].z=1;
       hits.current[i]?.position.set(x,y,.1);
     }
     for(let i=0;i<2;i++){
@@ -145,7 +155,7 @@ export function TideMap({clock,focus,source,head,anchor,press}:{
     {targets.map((id,i)=><mesh key={id} name={'Tide dot '+id} ref={m=>{hits.current[i]=m;}}
       onPointerMove={e=>{e.stopPropagation();hovered.current=i;}}
       onPointerOut={()=>{if(hovered.current===i)hovered.current=-1;}}
-      onPointerDown={e=>{e.stopPropagation();press(id);}}>
+      onPointerDown={e=>{e.stopPropagation();if(map.current)press(id,map.current);}}>
       <circleGeometry args={[id==='jupiter'?16:9,24]}/>
       <meshBasicMaterial visible={false}/>
     </mesh>)}

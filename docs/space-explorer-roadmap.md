@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Turn Jupiter’s moons by hand
+
+Open [Inside Io](https://spaceexplorer.tech/?scene=io-flex&section=io) or [the headset cutaway](https://spaceexplorer.tech/ar?scene=io-flex&section=io). On the small orbit map drag the violet moon through one turn. Count four passes by amber Io and two by cyan Europa. Try just a quarter turn on circular paths. The three tracks brighten by one, half and one quarter of an orbit. A fully lit path means one orbit or more. Reverse the gesture to undo the sweep. Releasing clears the arcs and preserves play or pause. A counted lap stays within its endpoints.
+
+In room or space, point and squeeze or pinch a dot. A short selection follows a neighbor. Hold still for half a second to compare its tide, then drag to change the orbital phase. Aim just outside Jupiter to keep longitude well defined. The model exaggerates eccentricity, sizes and flexing. Only the illustration clock changes.
+
+Run check-io-guide.mjs on the build both normally and with HOLD_SOURCE=1. The IO_SECTION headset check below measures quarter turns on the tilted map, checks arc cleanup and verifies a reciprocal tide selection. Repeat with HAND=1. Physical controller and hand comfort still need a wearer.
+
 ### A storm in Saturn’s hexagon
 
 From Saturn’s scene choices select Hexagon, or ask “Show me Saturn’s hexagon”. Direct links open the [screen](https://spaceexplorer.tech/planets/saturn?observation=hexagon) or [headset](https://spaceexplorer.tech/ar?observation=hexagon) sequence. Tap to pause, drag horizontally to select a frame. Use the lens or “Show me the pale storm” for a fixed threefold crop. Watch the pale oval move against the lower edge. “Zoom out” restores the full field. “First frame”, “last frame”, “replay” and “back” work with Stella.

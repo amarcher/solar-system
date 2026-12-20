@@ -36,6 +36,9 @@ try {
           scene.traverseVisible((o) => {
             const id = o.userData.destination?.id;
             if (!o.isMesh || !['io', 'europa', 'ganymede'].includes(id)) return;
+            // The plume and terrain also carry the moon's picking ID.
+            // Read the globe attached to the orbit, never a child effect.
+            if (o.parent.parent?.name !== 'resonance-plane-' + id) return;
             const pos = o.parent.position,
               angle = Math.atan2(-pos.z, pos.x);
             const group = el.querySelector('[data-moon="' + id + '"]');
@@ -98,11 +101,15 @@ try {
           if(touch)await finger('touchMove',target);
           else await p.mouse.move(target.x,target.y,{steps:8});
           await step(3);
+          assert.equal(await guide.locator('[data-sweep][d]').count(),3);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/inset-drag-'+touch+'.jpg',quality:96});
           const angle=await p.evaluate(()=>sample.moons.europa.angle);
           assert.ok(Math.abs(angle-Math.PI/2)<.04,'hold-to-drag missed Europa');
         }
         if(touch)await finger('touchEnd');
         else await p.mouse.up();
+        await step(2);
+        assert.equal(await guide.locator('[data-sweep][d]').count(),0);
         assert.equal(await guide.getAttribute('data-follow'),'io');
         return (await step(8)).at(-1);
       };

@@ -45,6 +45,7 @@ export function IoOrbitGuide({
             group,
             point: group.querySelector('ellipse')!,
             track: root.querySelector<SVGEllipseElement>('[data-orbit="' + id + '"]')!,
+            arc: root.querySelector<SVGPathElement>('[data-sweep="' + id + '"]')!,
             angle: 0,
             x: 0,
             y: 0,
@@ -72,6 +73,17 @@ export function IoOrbitGuide({
       body.angle = angle;
       body.x = d * Math.cos(angle);
       body.y = -d * Math.sin(angle);
+      const sweep = clock.mapSweep(id);
+      if (sweep) {
+        // Two arcs also draw a complete orbit when the endpoints coincide.
+        const at = (a: number) => {
+          const d = distance(id, a, e);
+          return d*Math.cos(a) + ' ' + -d*Math.sin(a);
+        };
+        const axis = radius[id];
+        const arc = ' A' + axis + ' ' + axis*Math.sqrt(1-e*e) + ' 0 0 ' + (sweep>0 ? '0 ' : '1 ');
+        body.arc.setAttribute('d', 'M'+at(angle-sweep)+arc+at(angle-sweep/2)+arc+at(angle));
+      } else if (body.arc.hasAttribute('d')) body.arc.removeAttribute('d');
       centers.current.set(id, body);
       body.group.setAttribute('transform', 'rotate(' + (-angle * 360) / tau + ')');
       body.point.setAttribute('cx', String(d));
@@ -252,6 +264,10 @@ export function IoOrbitGuide({
           strokeWidth="1.15"
           opacity={id === focus ? 0.84 : 0.52}
         />
+      ))}
+      {moons.map(id => (
+        <path key={id} data-sweep={id} fill="none" stroke={beats[id].color}
+          strokeWidth="3" strokeLinecap="round" pointerEvents="none" />
       ))}
       <line data-spoke="" x1="15" x2={radius[focus]} stroke={beats[focus].color} strokeWidth="1.6" pointerEvents="none" />
       {pairs.map(([a]) => (

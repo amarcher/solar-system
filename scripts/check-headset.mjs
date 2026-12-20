@@ -950,7 +950,7 @@ try {
             const map=scene.getObjectByName('Tide map');
             const u=map.children[0].material.uniforms;
             return {anchor:map.position.toArray(),turn:map.quaternion.toArray(),
-              focus:u.focus.value,source:u.source.value,moons:u.moon.value.map(v=>v.toArray())};
+              focus:u.focus.value,source:u.source.value,sweep:u.sweep.value.map(v=>v.z),moons:u.moon.value.map(v=>v.toArray())};
           });
           await say('Hide the orbit map');
           await p.waitForFunction(()=>!scene.getObjectByName('Tide map'));
@@ -966,6 +966,41 @@ try {
           assert.deepEqual(leaning.anchor,initialMap.anchor);
           assert.deepEqual(leaning.turn,initialMap.turn);
           await p.evaluate(()=>device.position.x-=.12);
+          async function traceMoon(id,hand=false){
+            const before=await mapState();
+            const index=['io','europa','ganymede'].indexOf(id);
+            const [x,y]=before.moons[index];
+            await p.evaluate(([id,hand])=>aimAt('Tide dot '+id,0,hand),[id,hand]);
+            await p.waitForFunction(i=>scene.getObjectByName('Tide map').children[0].material.uniforms.hover.value===i,index);
+            const squeeze=v=>p.evaluate(([hand,v])=>hand?device.hands.right.updatePinchValue(v):trigger(v),[hand,v]);
+            await squeeze(1);
+            await p.waitForTimeout(120);
+            const theta=Math.atan2(y,x);
+            for(let i=1;i<=6;i++){
+              const a=theta+i*Math.PI/12;
+              await p.evaluate(([hand,a])=>aimAt('Tide map',0,hand,.22,[54*Math.cos(a),54*Math.sin(a),0]),[hand,a]);
+              await p.waitForTimeout(65);
+            }
+            await p.waitForTimeout(160);
+            const after=await mapState();
+            assert.ok(after.sweep.every(c=>c<1));
+            assert.ok(Math.abs(after.sweep[index]-Math.SQRT1_2)<.025);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/map-drag-'+id+'-'+hand+'.jpg',quality:96});
+            await squeeze(0);
+            await p.waitForTimeout(300);
+            const [u,v]=after.moons[index];
+            const angle=Math.atan2(x*v-y*u,x*u+y*v);
+            console.log('Map drag',hand?'pinch':'trigger',id,angle,after.focus,after.source);
+            assert.ok(Math.abs(angle-Math.PI/2)<.045);
+            assert.deepEqual(after.anchor,before.anchor);
+            assert.equal(after.focus,before.focus);
+            assert.equal(after.source,before.source);
+            const released=await mapState();
+            assert.deepEqual(released.sweep,[1,1,1]);
+            for(let i=0;i<3;i++)for(let j=0;j<4;j++)
+              assert.ok(Math.abs(released.moons[i][j]-after.moons[i][j])<.00001);
+            for(let i=0;i<3;i++)assert.notDeepEqual(after.moons[i],before.moons[i]);
+          }
           const dot=async(id,hold,hand=false)=>{
             await p.waitForFunction(([id,hand])=>{
               aimAt('Tide dot '+id,0,hand);
@@ -978,6 +1013,10 @@ try {
             await squeeze(0);
             await p.waitForTimeout(240);
           };
+          await say('Pause');
+          await p.waitForTimeout(400);
+          await traceMoon('europa');
+          await traceMoon('io');
           await say('Resume');
           await dot('europa',true);
           await p.waitForFunction(()=>!!scene.getObjectByName('europa tidal field'));
@@ -1028,6 +1067,7 @@ try {
           await dot('europa',true,hands);
           await say('Pause');
           await p.waitForTimeout(450);
+          await traceMoon('europa',hands);
           const stopped=await mapState();
           assert.equal(stopped.source,1);
           await dot('europa',false,hands);

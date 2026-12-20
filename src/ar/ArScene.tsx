@@ -87,7 +87,7 @@ import {VoyagerRig} from '../features/voyager/VoyagerLayer';
 import {SignalClock} from './SignalClock';
 import { Portrait } from '../features/pilot/TideLineup';
 import { lineupMoons } from '../features/pilot/tideLayout';
-import { grabFocusedMoon, grabMoon, grabPortrait } from './moonGrab';
+import { grabFocusedMoon, grabMoon, grabPortrait, grabMapMoon } from './moonGrab';
 import { headsetControls, headsetRows } from './headsetControls';
 import { ioTurn } from './ioTurn';
 import { ioContact } from './ioContact';
@@ -281,7 +281,7 @@ const pointAt = (target: object, inspect = false, control = false) => ({
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
  * drag of the selected resonant moon or the whole scene if it moves first.
  */
-type Tap = { id: string; tideMap?: boolean; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+type Tap = { id: string; tideMap?: Group; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
 const pinch = { pendingTap: null as Tap | null, onButton: false };
 const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
@@ -2388,7 +2388,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const space = gl.xr.getReferenceSpace();
     if (!frame || !space || flight.grips.size === 0) return;
     // Nothing can be dragged mid-flight, or by a hand that is holding a button.
-    const focusedDrag = tidalView && !photo && (flight.moonGrab || pinch.pendingTap?.id === focusId);
+    const focusedDrag = tidalView && !photo && (flight.moonGrab || pinch.pendingTap?.tideMap || pinch.pendingTap?.id === focusId);
     const canScrub = !signal && !photo && (overviewGravity || lineup || focusedDrag) && flight.grips.size === 1 && !pinch.onButton && flight.elapsed >= FLIGHT_SECONDS;
     if (!canScrub) dropMoon();
     if (pinch.onButton || flight.elapsed < FLIGHT_SECONDS) { flight.regrip = true; return; }
@@ -2436,6 +2436,26 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       // A brief press still travels. Holding the original hit selects its
       // tide even if the moon moves away from the ray as time advances.
       const id = pinch.pendingTap?.id;
+      const map = pinch.pendingTap?.tideMap;
+      // A map press stays a tap or hold until the ray actually leaves
+      // the dot. A wrist turn alone can move it around the entire orbit.
+      if (map && id && resonant(id) && canScrub && origin.current) {
+        const pointer = frame.getPose(source.targetRaySpace, space);
+        if (!pointer || session?.visibilityState !== 'visible' || !map.parent) {
+          takeTap();
+          pressedButton(true);
+          dropMoon();
+          return;
+        }
+        flight.moonGrab ??= grabMapMoon(id, map, origin.current, clock, pointer);
+        if (flight.moonGrab?.(pointer, false)) {
+          grip.tideHold = undefined;
+          flight.dragging = true;
+          takeTap();
+          return;
+        }
+        if (id === focusId) return;
+      }
       if (tidalView && focused && id && id !== focusId && (id === 'jupiter' || resonant(id)) &&
           !flight.dragging && !moving && !browsing && flight.grips.size === 1 && origin.current &&
           session?.visibilityState === 'visible' && grip.turnNow.angleTo(grip.turnStart) < TIDE_HOLD_TURN) {
@@ -2449,6 +2469,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           setField(!showing && resonant(id) ? { target: focusId, source: id } : undefined);
           takeTap();
           flight.dragging = true;
+          if (map && flight.moonGrab) {
+            grip.tideHold = undefined;
+            return;
+          }
           // The observer follows the target. Use the visible globe as
           // the drag ruler, with the source's orbital period.
           const center = origin.current.worldToLocal(bodyPosition(focusId).clone());
@@ -2461,6 +2485,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         cancelTideHold(grip);
         return;
       } else grip.tideHold = undefined;
+      if (map && flight.moonGrab) return;
       if (canScrub && system.current && origin.current && (flight.moonGrab || (!flight.dragging && pinch.pendingTap))) {
         const pointer = frame.getPose(source.targetRaySpace, space);
         if (!pointer) return;
@@ -4111,7 +4136,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {canMap && !hideTideMap && <TideMap
           clock={clock} focus={focusId} source={tides ? tideSource?.source ?? 'jupiter' : undefined}
           head={trackedHead} anchor={()=>flightRef.current.elapsed >= FLIGHT_SECONDS ? flightRef.current.to.anchor : undefined}
-          press={id=>holdTap({id,tideMap:true})}/>}
+          press={(id,tideMap)=>holdTap({id,tideMap})}/>}
         {sizePair && <DiameterView room pair={sizePair} display={diameters}
           select={body=>holdTap({id:'diameter',diameter:body.id})}/>}
         {ascent && <LaunchHorizon route={ascent}/>}

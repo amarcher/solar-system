@@ -29,6 +29,12 @@ it('opens named scenes at rest without inventing a partial pose', () => {
   })) expect(jupiterLesson(installedView('/?scene=' + scene)!)).toMatchObject({ target, phase: 0 });
 });
 
+it('opens the same Io cutaway from an unposed browser link and a shell link', () => {
+  const direct = jupiterLesson(installedView('/ar?scene=io-flex&section=io')!);
+  expect(direct).toMatchObject({ target: 'io', phase: 0, insideIo: true });
+  expect(direct).toEqual(jupiterLesson(installedView('/?scene=io-flex&section=io')!));
+});
+
 it('does not treat an unrelated or malformed link as a launch', () => {
   for (const path of [
     null, '/', '/ar?launch=app', '/planets/earth?scene=titan', '//other.test/?scene=titan',
