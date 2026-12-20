@@ -3158,6 +3158,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const exhibitStop=photo?.status==='ready' ? (atHuygens?'huygens':photo.rover?.id) :
     rock?.status==='ready' ? 'bennu' : signal?.model.status==='ready' ? 'voyager' : undefined;
   const journey = useJourney({
+    moonClock:rhythm ? clock : undefined, circular:visibleOrbits==='circular',
     previewChapter: canPreview ? previewChapter : undefined,
     planetReady: scene=>scene==='home-'+flightRef.current.targetId && flightRef.current.elapsed>=FLIGHT_SECONDS,
     stageDive: body => flyTo(BODY_BY_ID.get(body)!),
