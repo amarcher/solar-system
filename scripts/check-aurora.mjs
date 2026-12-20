@@ -15,6 +15,7 @@ try {
       hasTouch: mobile,
       reducedMotion: 'reduce',
     });
+    p.setDefaultTimeout(9000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => {
@@ -42,8 +43,27 @@ try {
       await p.waitForTimeout(120);
       frames.push((await p.screenshot()).toString('base64'));
     }
+    const button = (name) => p.getByRole('button', { name, exact: true });
+    for (const [name, count] of [
+      ['Compare without an ocean', 6],
+      ['Hide gold trace', 4],
+    ]) {
+      if (!(await button('More').isVisible())) {
+        if (mobile) await p.touchscreen.tap(32, 90);
+        else await p.keyboard.press('m');
+      }
+      const press = async (name) => (mobile ? button(name).tap() : button(name).click());
+      await press('More');
+      await press(name);
+      await p.waitForFunction((n) => ribbon.count === n, count, { timeout: 4000 });
+      await p.waitForTimeout(600);
+      assert.equal(new URL(p.url()).searchParams.get('compare'), count === 6 ? 'aurora' : null);
+      if (process.env.FRAMES)
+        await p.screenshot({ path: process.env.FRAMES + '-' + mobile + '-' + count + '.jpg', quality: 95 });
+      frames.push((await p.screenshot()).toString('base64'));
+    }
     const result = await p.evaluate(async (frames) => {
-      const [first, off, again] = await Promise.all(
+      const [first, off, again, model, restored] = await Promise.all(
         frames.map(async (src) => {
           const img = new Image();
           img.src = 'data:image/png;base64,' + src;
@@ -56,20 +76,31 @@ try {
           return ctx.getImageData(0, 0, c.width, c.height).data;
         }),
       );
-      const changes = [0, 0];
+      const changes = [0, 0],
+        gold = [0, 0],
+        left = [0, 0];
       let drift = 0;
       for (let i = 2; i < first.length; i += 4) {
+        const half = Number(i >= first.length / 2);
+        if (model[i - 2] - first[i - 2] > 50 && model[i - 2] - model[i] > 30) gold[half]++;
+        if (restored[i - 2] - first[i - 2] > 50 && restored[i - 2] - restored[i] > 30) left[half]++;
         if (first[i] - off[i] > 20) changes[Number(i >= first.length / 2)]++;
         if (Math.abs(again[i] - first[i]) > 20) drift++;
       }
-      return { changes, drift, time: ribbon.material.uniforms.seconds.value };
+      return { changes, gold, left, drift, time: ribbon.material.uniforms.seconds.value };
     }, frames);
     console.log(mobile ? 'touch' : 'desktop', result);
     assert.equal(result.time, 0);
     assert.ok(result.changes.every((n) => n > 50));
     assert.ok(result.drift < 10);
+    assert.ok(result.gold.every((n) => n > 10));
+    assert.ok(result.left.every((n) => n < 5));
     await p.emulateMedia({ reducedMotion: 'no-preference' });
     await p.waitForFunction(() => ribbon.material.uniforms.seconds.value > 0.3, null, { timeout: 5000 });
+    await p.goto('/planets/jupiter/moons/ganymede?scene=orbit&compare=aurora');
+    await p.waitForFunction(
+      () => window.ribbon?.count === 6 && ribbon.material.uniforms.magnification.value > 2.95,
+    );
     assert.deepEqual(errors, []);
     await p.close();
   }

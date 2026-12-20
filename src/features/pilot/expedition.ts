@@ -1,3 +1,4 @@
+import { goldGuide, studyHint } from './auroraStudy';
 import { auroraBrief } from '../../data/ganymedeAurora';
 import { flightCue } from '../dragonfly/scoutGuide';
 import { eclipseSite, lunarArt, tychoRelief } from './lunarGuide';
@@ -124,7 +125,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     if (name === 'europa') scene += ' Offer “show me Jupiter from Europa”.';
     if (name === 'moon') scene += ' Offer “show me the eclipse from Tycho”.';
     if (name === 'io') scene += ' Offer “fly over Io” for an imagined lava field or “show me Io’s hot spots” for historical Juno measurements. These views do not correspond to the same site.';
-    if (name === 'ganymede') scene += ' ' + auroraBrief;
+    if (name === 'ganymede') scene += ' ' + auroraBrief + ' ' + (pilot.compareAurora ? goldGuide + ' Offer “hide the gold trace” to return.' : studyHint);
     if (name === 'ganymede' || name === 'callisto')
       scene += ' Offer “fly over ' + skyNames[name] + '” for an illustrated landscape.';
     if (place.planet === 'jupiter') scene += ' Offer “show me orbital resonance”.';

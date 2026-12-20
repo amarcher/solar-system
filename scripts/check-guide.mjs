@@ -134,6 +134,30 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.AURORA) {
+    await p.goto('/',{waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const ribbons=count=>p.waitForFunction(count=>scenes.some(s=>s.getObjectByName('ganymede-aurora')?.count===count),count);
+    try {
+      await say('Show me Ganymede’s auroras');
+      await ribbons(4);
+      await say('What if there were no ocean?');
+      await ribbons(6);
+      await p.waitForFunction(()=>updates.some(m=>m.includes('gold trace follows')));
+      const previous = await p.evaluate(()=>updates.length);
+      await say('Why do they sway?');
+      await p.waitForFunction(n=>updates.slice(n).some(m=>m.includes('2 degrees') && m.includes('6 degrees')), previous);
+      await say('Hide the gold trace');
+      await ribbons(4);
+      await p.goBack();
+      await p.waitForFunction(()=>!location.search && location.pathname==='/');
+      assert.deepEqual(errors,[]);
+      console.log('Ganymede voice arrival, ocean comparison and restore passed');
+    } finally { console.log(await p.evaluate(()=>updates.slice(-4).map(m=>m.slice(0,130)))) }
+    await browser.close();process.exit(0);
+  }
   if(process.env.IO_SECTION){
     await p.goto('/',{waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

@@ -1,3 +1,4 @@
+import { auroraRequest, useAuroraStudy, goldGuide } from './auroraStudy';
 import { auroraNote, auroraSource } from '../../data/ganymedeAurora';
 import { moonLaunch } from './moonLaunch';
 import { useJournal } from '../journal/useJournal';
@@ -716,6 +717,16 @@ function Flight({ host, saved }: FlightProps) {
   const [terrainStatus, setTerrainStatus] = useState('');
   const [chart,setChart] = useState<Relief>();
   const titan = world === 'titan' && place.level === 'surface';
+  const [startComparison] = useState(() => host.start === 'orbit' &&
+    new URLSearchParams(location.search).get('compare') === 'aurora');
+  const aurora = useAuroraStudy(place.level==='orbit' && world==='ganymede' && !comparing, startComparison);
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (aurora.compare && url.searchParams.get('scene') === 'orbit' && orbitAt(url.pathname)?.moon === 'ganymede')
+      url.searchParams.set('compare', 'aurora');
+    else if (url.searchParams.get('compare') === 'aurora') url.searchParams.delete('compare');
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
+  }, [aurora.compare]);
   const lightning=useLightning(cloudFlight && world==='jupiter',reducedMotion);
   const windSound=useCloudSound(cloudFlight && !host.mapOpen && !photo && !chart ? world : undefined, !!host.talking, paused);
   const setRain=(enabled:boolean)=>setShower(weatherChange(shower,enabled,seaClock.value,paused||reducedMotion));
@@ -1614,6 +1625,14 @@ function Flight({ host, saved }: FlightProps) {
     setPanel(null);
   }
   function sceneReading(question: string) {
+    const light=aurora.answer(question);
+    if(light)return light;
+    if(!shared && !photo && !chart && !eclipse && auroraRequest(question,false)==='open'){
+      setResonance(false);
+      move({planet:'jupiter',moon:'ganymede',level:'orbit'},neutral());
+      close();
+      return 'Opening Ganymede’s illustrated polar auroras. Wait for the scene update.';
+    }
     if (pendingShore && /^(?:cancel|stop|(?:go )?back)[.!?]*$/i.test(question.trim())) {
       setShore(undefined);
       return 'Cancelled the Kraken Mare request. Stay here.';
@@ -2321,6 +2340,7 @@ function Flight({ host, saved }: FlightProps) {
     markHorizon: choosingSite ? markHorizon : undefined,
     jupiterDisk,
     galileanSky: watchSky || aboveEclipse ? galileanSky : undefined,
+    compareAurora:aurora.compare,
     lightning:lightning.storm,
     cloudSound: windSound.enabled ? windSound : undefined,
     drive: inspectingCraft?drive:undefined,
@@ -2628,6 +2648,7 @@ function Flight({ host, saved }: FlightProps) {
                 {(tideSource || (flexing && !circular)) && nextAlignment}
                 {outlined && !insideIo && button('stretch', 'Hide reference outline', () => { setReference(false); close(); })}
                 {(tideSource || pullPair || (flexing && !circular) || (comparing && clock.held && !clock.ioExtreme && !clock.opposite)) && comparisonButton}
+                {aurora.focused && button('waves',aurora.label,()=>{aurora.toggle();close();},aurora.compare)}
                 {cloudFlight && world==='jupiter' && button('lightning',lightning.label,()=>{lightning.toggle();close();},!!lightning.storm)}
                 {cloudFlight && button(windSound.icon, windSound.label, windSound.cycle, windSound.enabled)}
                 {titan && entry.aim.mare && button('rain',shower.enabled?'Stop the rain':'Make it rain',()=>setRain(!shower.enabled),shower.enabled)}
@@ -2804,7 +2825,7 @@ function Flight({ host, saved }: FlightProps) {
                 {galilean(selected.id) && selected.id !== 'europa' && !comparing && (
                   <small className="pilot-note">
                     {selected.id === 'ganymede' && place.level === 'orbit'
-                      ? <>{auroraNote} <a href={auroraSource} target="_blank" rel="noreferrer">NASA · Hubble</a>{' '}</>
+                      ? <>{auroraNote} {aurora.compare && goldGuide} <a href={auroraSource} target="_blank" rel="noreferrer">NASA · Hubble</a>{' '}</>
                       : <>Artist’s impression of {skyNames[selected.id]}’s surface. Relief and lighting are illustrative.</>}
                     {selected.id==='io' && ' Glowing fissures are imagined, separate from Juno measurements.'}
                     {!jupiterDisk?.natural && ' Jupiter and the moons are enlarged. ' }

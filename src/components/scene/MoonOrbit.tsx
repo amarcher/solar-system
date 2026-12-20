@@ -165,6 +165,7 @@ interface MoonOrbitProps {
   onClick?: () => void;
   showLabel?: boolean;
   paused?: boolean;
+  compareAurora?: boolean;
   aurora?: boolean;
   selected?: boolean;
   /** False where something else takes the taps for this moon, as the headset view does. */
@@ -174,7 +175,7 @@ interface MoonOrbitProps {
 const upAxis = new Vector3(0,1,0);
 const ignoreRaycast = () => null;
 
-export function MoonOrbit({ aurora, disk, insideIo, countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
+export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
   const tideInk = useRef<ShaderMaterial>(null);
   const groupRef = useRef<Group>(null);
   const moonMeshRef = useRef<Mesh>(null);
@@ -430,7 +431,7 @@ export function MoonOrbit({ aurora, disk, insideIo, countClock, pointed, tideSou
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
           onPointerOut={() => { leave(); document.body.style.cursor = ''; }}
         >
-          {aurora && <GanymedeAurora radius={visualRadius} paused={paused}/>}
+          {aurora && <GanymedeAurora compare={compareAurora} radius={visualRadius} paused={paused}/>}
           {slice && <IoSection radius={visualRadius} slice={slice}/>}
           {participant && tidalArrows && <TidalArrows field={tideSource} radius={visualRadius} ink={tideInk} />}
           {participant === 'io' && ioHeat && <IoHeat mapRef={ioMap} selected={hotSpot} radius={visualRadius}/>}
