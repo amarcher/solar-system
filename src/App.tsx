@@ -1495,6 +1495,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const scenes = canExplore ? (
     <ScenePicker resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
       start={startFlight}
+      earthNight={() => {
+        setToolbarOpen(false);
+        goToPlanet('earth','night');
+      }}
       rings={()=>{
         setToolbarOpen(false);
         setFactsFor(null);

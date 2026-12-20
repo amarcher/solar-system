@@ -230,7 +230,14 @@
   background: #03050b;
   cursor: pointer;
 }
+.overview__samples:has(button:nth-child(5)) img {
+  width: min(108px, calc((100vw - 64px) / 5));
+  min-height: 44px;
+  aspect-ratio: 1.28;
+}
 .overview__samples img {
+  height: auto;
+  -webkit-user-drag: none;
   display: block;
   pointer-events: none;
 }

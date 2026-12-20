@@ -203,6 +203,7 @@ it('only interprets unqualified wavelengths in the Titan close-up', () => {
 it('opens choices only on a direct request and ignores a second navigation for that turn', () => {
   expect(nearbyRequest('Stella, can we see the nearby scenes?')).toBe(true);
   expect(nearbyRequest('Open scene choices')).toBe(true);
+  expect(nearbyRequest('Show me those choices')).toBe(true);
   for (const text of ['Don’t show me nearby scenes', 'What are nearby scenes?', 'Open nearby scenes then land'])
     expect(nearbyRequest(text)).toBe(false);
   const turn = createTurnGuard();

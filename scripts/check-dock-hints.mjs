@@ -34,7 +34,7 @@ try {
       });
     }
     for (const [path, first] of [
-      ['/', 'kraken'],
+      ['/', 'earth-night'],
       ['/planets/jupiter', 'resonance'],
       ['/planets/saturn', 'kraken'],
     ]) {

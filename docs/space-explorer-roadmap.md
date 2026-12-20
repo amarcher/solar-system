@@ -58,11 +58,13 @@ The first showcase should let someone stand beside Dragonfly, skim Kraken Mare, 
 
 ## Choosing a first scene
 
-In the Quest overview, select the folded map or ask Stella “Show me the scenes”. The four pictures appear above the tabletop on request. Point for a short preview, ask “Preview Saturn’s rings” or “What is the third one?”, then select a picture or say “Open that one”. Dismiss with the cross or “Go back”. The installed room caches the four stills. Clips load on demand when online and motion is enabled.
+From the web overview, hover over the compass or hold it and slide onto a picture. Pause there for a silent preview, release on the picture to visit or slide away to cancel. The five shortcuts are Earth at night, Kraken Mare, Io’s plains, Dragonfly and the tidal comparison. A click on the compass opens all twenty scenes and four journeys.
+
+In the Quest overview, select the folded map or ask Stella “Show me those choices”. Six pictures appear above the tabletop on request. The upper row follows Stella’s spoken invitation with Earth at night, Kraken Mare and Io. The lower row has the rings, Io’s interior and Dragonfly. Point for a short preview, ask “Preview Saturn’s rings” or “What is the third one?”, then select a picture or say “Open that one”. Dismiss with the cross or “Go back”. The installed room caches the stills for both modes. Clips load on demand when online and motion is enabled.
 
 In the room, Kraken Mare and the ring ice open windows. A separate selection enters the scene. Dragonfly opens a miniature. In VR the two Titan visits start stationary and the ring visit flies in unless motion is reduced. Inside Io opens the tidal lesson in both modes. On the web the scene gallery also includes the [ring approach](https://spaceexplorer.tech/planets/saturn?rings=1) and [Io cutaway](https://spaceexplorer.tech/?scene=io-flex&section=io).
 
-Run the scripted XR guide with XR_START=1 through 4, with and without ROOM_GUIDE=1. Use GALLERY=1 for the web guide. Run scripts/check-scenes.mjs and scripts/check-scene-previews.mjs against the production preview. Check unaided discovery, preview size and gaze comfort with a wearer.
+Run the scripted XR guide with XR_START=1 through 6, with and without ROOM_GUIDE=1. Use GALLERY=1 for the web guide. Run scripts/check-scenes.mjs and scripts/check-scene-previews.mjs against the production preview. Check unaided discovery, preview size and gaze comfort with a wearer.
 
 ## Point and ask
 
