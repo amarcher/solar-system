@@ -33,7 +33,9 @@ export function JourneyBar({
       clearTimeout(timer);
       events.forEach((e) => window.removeEventListener(e, show, true));
     };
-  }, [ready, index]);
+  // A flight or alignment can outlast the idle timer. Reveal the new
+  // action on arrival so touch users needn't tap through to a moon.
+  }, [ready, index, demo]);
   const button = (label: string, icon: string, click: () => void) => (
     <button type="button" aria-label={label} title={label} onClick={click}>
       <svg

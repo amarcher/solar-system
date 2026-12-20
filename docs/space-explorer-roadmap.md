@@ -365,6 +365,10 @@ Run GUIDED_COUNT=1 BASE_URL=http://localhost:4324 node scripts/check-orbit-count
 - In mixed reality the first five stops work on the room model. Select Go to space before advancing to the ice. Visitors control pace and can leave at any stop.
 - Desktop and touch checks live in `scripts/check-dance.mjs` and `scripts/check-journey.mjs`. Run the XR_JOURNEY headset check with DANCE=1 for simulated VR and room entry. Verify unaided discovery, spoken interruptions and comfortable hand use with a wearer before considering this release-tested on Quest.
 
+At [Io](https://spaceexplorer.tech/planets/jupiter?scene=io-flex&journey=dance-of-moons) and [Europa](https://spaceexplorer.tech/planets/jupiter?scene=europa-flex&journey=dance-of-moons), use the journey action to isolate the other moon’s tide. Use it again to bring the moons together on one side of Jupiter, then move them to opposite sides. Selecting the alignment icon during motion finishes the approach. The guide follows the live orbital clock. Run `GUIDED_TIDES=1` with the DANCE headset check.
+
+With [JPL mean orbital radii](https://ssd.jpl.nasa.gov/sats/elem/), the ratio of separations cubed gives roughly 84 for the change in the direct tidal gradient. At equal separation the [ratio of gravitational parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) gives 1.86 for Io’s gradient relative to Europa’s. Neither ratio measures deformation or heating. Arrow lengths use a cube root scale and each direction has its own normalization.
+
 ### Inside Io
 
 [Open Io’s cutaway](https://spaceexplorer.tech/?scene=io-flex&section=io) or ask Stella “Show me inside Io”. From the tidal view, reveal More and choose Inside Io. Drag a moon along the inset orbit or use a controller or pinch to move the clock. Compare circular orbits and restore eccentric orbits. The gold seams respond to how quickly the shape changes. The circular case keeps the bulge and orbital rhythm. Switching to Juno observations closes the section.

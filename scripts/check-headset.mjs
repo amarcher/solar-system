@@ -2070,6 +2070,16 @@ try {
           if(i===3)await p.waitForFunction(()=>!!scene.getObjectByName('europa tidal field'));
           if(i===4)await p.waitForFunction(()=>scene.getObjectByName('JIRAM 4.8 μm')?.material.uniforms.chosen.value>=0);
           if(i===5)await p.waitForFunction(()=>!!scene.getObjectByName('io tidal field'));
+          if(process.env.GUIDED_TIDES && (i===3 || i===5)){
+            await context(i===3?'far arrow':'1.86 times');
+            await say('Show me this step');
+            await context('teal arrows are brightest');
+            const mesh=(i===3?'europa':'io')+' tidal field';
+            await p.waitForFunction(n=>scene.getObjectByName(n)?.material.uniforms.strength.value>.999,mesh);
+            await say('Show me this step');
+            await context('84 times stronger');
+            await p.waitForFunction(n=>Math.abs(scene.getObjectByName(n)?.material.uniforms.strength.value-(249300/1092900)**3)<.0001,mesh);
+          }
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/jr-'+i+'-'+room+'.jpg',quality:94});
           if(i===5&&room){
             await say('Next stop');

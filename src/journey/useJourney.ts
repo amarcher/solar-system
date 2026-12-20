@@ -1,3 +1,5 @@
+import { useTideGuide } from './tideGuide';
+import type { TideSource } from '../features/pilot/tideSource';
 import { titanCue, type TitanView } from './titanGuide';
 import { wakeCue } from './rings';
 import { useLapGuide } from './lapGuide';
@@ -9,7 +11,7 @@ import { routes, demonstrations, type Demo, type Chapter, type RouteId, type Sto
 
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
-  moonClock, circular, panView, titanView,
+  moonClock, circular, panView, titanView, tideSource,
   planetReady,
   available: exploring,
   here,
@@ -22,6 +24,7 @@ export function useJourney({
   session,
 }: {
   titanView?: TitanView;
+  tideSource?: TideSource;
   moonClock?: ResonanceClock;
   circular?: boolean;
   panView?: Pick<import('../features/rings/edge').RingVisit,'gravity'|'plate'>;
@@ -90,9 +93,14 @@ export function useJourney({
   const lap = useLapGuide(ready ? stop.demo : undefined, moonClock, circular);
   const wake = atPan ? wakeCue(panView.gravity,panView.plate) : undefined;
   const cue = wake ?? lap;
-  const actionId = ready ? (titan ? titan.action : cue?.action ?? stop.demo) : undefined;
+  const tide = useTideGuide(ready ? stop.demo : undefined, moonClock, tideSource);
+  const live = titan ?? tide;
+  const actionId = ready ? (live ? live.action : cue?.action ?? stop.demo) : undefined;
   const demo = actionId ? demonstrations[actionId] : undefined;
-  const narrative = ready ? titan?.line ?? cue?.line ?? (shown === place && stop.discovery && !(id === 'outer-worlds' && stop.scene === 'kraken') ? stop.discovery : stop.line) : undefined;
+  const followScene = id === 'outer-worlds' && stop?.scene === 'kraken';
+  const narrative = ready
+    ? live?.line ?? cue?.line ?? (shown === place && stop.discovery && !followScene ? stop.discovery : stop.line)
+    : undefined;
   const brief = !active
     ? available
       ? room
@@ -145,6 +153,8 @@ export function useJourney({
   function act(action: Action) {
     if (action === 'demonstrate') {
       if (!ready || !demo || !actionId) return 'No demonstration ready here. Stay with the visitor.';
+      if (actionId === 'finishTide') return moonClock?.finishTideApproach()
+        ? moonClock.snapshot() : 'The approach is no longer running.';
       const result = demonstrate(actionId, demo.prompt);
       if (actionId === 'meeting' && moonClock?.heldPair === 'io-europa' && result) {
         const pull = demonstrate(actionId, 'Show me their pull');
@@ -215,7 +225,7 @@ export function useJourney({
     narrative,
     stopTitle,
     onDunes,
-    source: titan?.source ?? wake?.source ?? stop?.source,
+    source: titan?.source ?? tide?.source ?? wake?.source ?? stop?.source,
     act,
     command,
     needsSpace,
