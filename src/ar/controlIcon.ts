@@ -54,24 +54,41 @@ export function controlIcon(icon: ControlIcon, label: string, selected: boolean)
 
 // Use the same small stills as the screen picker. Draw onto a panel-owned
 // canvas so disposal never invalidates an image in the shared texture cache.
-export function passagePoster(image: CanvasImageSource, label: string) {
+export function passagePoster(image: CanvasImageSource, label: string, stops?:number) {
   const canvas = document.createElement('canvas');
   canvas.width = 240;
   canvas.height = 150;
-  paintPoster(canvas, image);
+  paintPoster(canvas, image, !!stops);
+  if(stops){
+    const ctx=canvas.getContext('2d')!;
+    ctx.fillStyle='rgba(4,9,21,.82)';
+    ctx.beginPath();
+    ctx.roundRect(120-stops*6-6,117,stops*12+12,21,10);
+    ctx.fill();
+    ctx.fillStyle='#ffda94';
+    for(let i=0;i<stops;i++){
+      ctx.beginPath();
+      ctx.arc(120+(i-(stops-1)/2)*12,127,3.5,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
   const texture = finish(canvas);
   texture.name = label;
   return texture;
 }
 
-export function paintPoster(canvas: HTMLCanvasElement, image: CanvasImageSource) {
+export function paintPoster(canvas: HTMLCanvasElement, image: CanvasImageSource, cover=false) {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(3, 3, 234, 144, 20);
   ctx.clip();
-  ctx.drawImage(image, 0, 0, 240, 150);
+  if(cover && image instanceof HTMLImageElement){
+    const w=image.naturalWidth,h=image.naturalHeight;
+    const scale=Math.max(canvas.width/w,canvas.height/h);
+    ctx.drawImage(image,(canvas.width-w*scale)/2,(canvas.height-h*scale)/2,w*scale,h*scale);
+  }else ctx.drawImage(image, 0, 0, 240, 150);
   ctx.strokeStyle = '#ffdb9f';
   ctx.lineWidth = 8;
   ctx.stroke();

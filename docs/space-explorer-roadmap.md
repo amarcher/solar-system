@@ -717,3 +717,11 @@ Build and run `XR_BOOT=1 XR_OFFLINE=1 XR_OFFLINE_FOOTPRINT=1 node scripts/check-
 The landing scenes use illustrative foregrounds and compressed clocks. Jupiter’s cutaway and magnetic field are schematic. Voyager’s approach uses bundled JPL Horizons vectors and a variable lens. The installed room adds about 3.4 MiB of elevation and trajectory data. Offline Jupiter uses the standard cloud texture.
 
 Check with `IMPOSSIBLE_JOURNEY=1 SHOTS=1 node scripts/check-footprint.mjs` against the build on port 4326. Use `NATIVE=1` for end-to-end readings. On the scripted development server run `IMPOSSIBLE_JOURNEY=1 node scripts/check-guide.mjs` and `IMPOSSIBLE_JOURNEY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1 XR_SPACE=1`. Real-device comfort, pressure readout legibility, live voice and hand targeting need a wearer.
+
+### Discovering journeys from the Quest overview
+
+Look down and select the winding route icon, or ask Stella to “show me the journeys”. The same button is available from Nearby scenes. Nine covers include the eight launch journeys and Outer Worlds. Point to reveal one title below the pictures. Gold dots count stops. Pinch, trigger or say “open the second one”. Asking about a picture highlights it and leaves the current scene running. The gallery fades when idle. Opening Outer Worlds in the room still requires a separate selection to enter the shore. Individual destinations retain their contextual shortcuts.
+
+The installed room adds about 6 MiB for covers, the Voyager photo and route, the ring breakup, Cassini polar imagery, Earth night lights and regional Tycho elevation. Run `XR_BOOT=1 XR_OFFLINE=1 XR_OFFLINE_JOURNEYS=1 node scripts/check-headset.mjs http://localhost:4326` against the production preview for all nine offline entries. This checks first stops only. Live voice, news and additional streamed content still require connectivity.
+
+On a scripted server run `XR_JOURNEY_GALLERY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324`. Try `HAND=1` or `XR_BROWSE_VOICE=1` with and without `ROOM_GUIDE=1 XR_SPACE=1`. On the physical headset check whether newcomers find the route icon, can reach the upper corners and can tell which trip they are about to start.

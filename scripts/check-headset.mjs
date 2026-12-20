@@ -462,6 +462,74 @@ try {
       }finally{console.log(await p.evaluate(()=>[Object.keys(panels()),window.messages?.slice(-2).map(s=>s.slice(0,155))]))}
       await browser.close();process.exit(0);
     }
+    if(process.env.XR_JOURNEY_GALLERY){
+      await p.evaluate(()=>window.keepHeadsetScene=true);
+      const titles=['Outer Worlds','The Ocean Worlds','The Life and Death of Rings',
+        'The Dance of the Moons','Standing in the Shadow','The Impossible Worlds',
+        'The Human Footprint','The Long Way Home','A Pale Blue Dot'];
+      const hand=!!process.env.HAND;
+      if(hand){
+        await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point'});
+        await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand));
+      }
+      const point=label=>p.waitForFunction(([name,hand])=>{
+        if(!panels()[name])return false;
+        aimAt(name,0,hand);
+        return panels()[name].scale.z>1;
+      },[label,hand]);
+      const pick=async label=>{
+        await point(label);
+        for(const value of [1,0]){
+          const n=await p.evaluate(([hand,v])=>{
+            if(hand)device.hands.right.updatePinchValue(v);
+            else trigger(v);
+            return draws;
+          },[hand,value]);
+          await p.waitForFunction(n=>draws>n+4,n);
+        }
+      };
+      try{
+        await pick('Guided journeys');
+        await p.waitForFunction(names=>names.every(n=>panels()[n]?.material.map.image.width===240),titles);
+        const bounds=await p.evaluate(names=>eye.cameras.map(cam=>names.map(label=>
+          panels()[label].getWorldPosition(scene.position.clone()).project(cam).toArray())),titles);
+        for(const eye of bounds)assert.ok(eye.every(([x,y],i)=>Math.abs(x)<.85 && y>0 && y<.8 &&
+          (i%3===0||x>eye[i-1][0]) && (i<3||y<eye[i-3][1]-.08)),JSON.stringify(eye));
+        for(const label of titles)await point(label);
+        await p.waitForTimeout(450);
+        assert.ok(await p.evaluate(()=>!window.guide && !panels()['Journey notes'] && panels()['Close journeys']));
+        await pick('Nearby scenes');
+        await p.waitForFunction(()=>panels()['Close scenes'] && panels()['Earth at night']);
+        await pick('Guided journeys');
+        await pick('Close journeys');
+        await p.waitForFunction(()=>!panels()['Close journeys']);
+        await p.evaluate(()=>device.quaternion.set(-Math.sin(.26),0,0,Math.cos(.26)));
+        await p.waitForTimeout(450);
+        await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+        const view=room?'Mercury telescope':'Mercury dawn landscape';
+        if(process.env.XR_BROWSE_VOICE){
+          await pick('Talk to Stella');
+          await p.waitForFunction(()=>!!window.guide);
+          const say=message=>p.evaluate(message=>guide.onMessage({source:'user',message}),message);
+          await say('Stella, show me the journeys');
+          await p.waitForFunction(()=>messages.some(m=>m.includes('three rows')) && panels()['Close journeys']);
+          await say('Tell me about the sixth journey');
+          await p.waitForFunction(()=>messages.some(m=>m.includes('Catch two sunrises')) &&
+            panels()['The Impossible Worlds']?.scale.z>1);
+          assert.ok(!await p.evaluate(name=>!!scene.getObjectByName(name),view));
+          await say('Open that one');
+        }else{
+          await pick('Guided journeys');
+          await pick('The Impossible Worlds');
+        }
+        await p.waitForFunction(name=>!!scene.getObjectByName(name) && panels()['Journey notes'],view);
+        assert.ok(!await p.evaluate(()=>!!panels()['Close journeys']));
+        if(room)assert.ok(await p.evaluate(()=>!panels()['Back to my room']));
+        assert.deepEqual(guideErrors,[]);
+        console.log('Journey pictures, switching, dismissal and Mercury passed',hand?'hand':'controller',room?'room':'VR');
+      }finally{console.log(await p.evaluate(()=>[Object.keys(panels()),window.messages?.slice(-2).map(s=>s.slice(0,140))]))}
+      await browser.close();process.exit(0);
+    }
     if(process.env.OUTER_SILENT){
       // Exercise the ordinary controller path without opening Stella.
       const press = async label=>{
@@ -472,7 +540,8 @@ try {
         await p.waitForFunction(name=>!!panels()[name],label);
         await select(label);
       };
-      await press('Outer Worlds journey');
+      await press('Guided journeys');
+      await select('Outer Worlds');
       await p.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
       await p.waitForTimeout(750);
       if(process.env.XR_CAPTURE)await p.screenshot({path:process.env.XR_CAPTURE+'-window.jpg'});
@@ -1905,7 +1974,7 @@ try {
       }
       if(process.env.DANCE){
         if(room)await say('Start the Dance of the Moons');
-        else await press('The Dance of the Moons journey');
+        else {await press('Guided journeys'); await select('The Dance of the Moons');}
         for(let i=1;i<=6;i++){
           await context('[The Dance of the Moons '+i+' of 6]');
           console.log('Arrived',i);
@@ -1993,10 +2062,11 @@ try {
       }
       if(room){
         if(!process.env.OUTER_LINK){
-          await press('Outer Worlds journey');
+          await press('Guided journeys');
+          await select('Outer Worlds');
           await context('[Outer Worlds preview]');
           await press('Close window');
-          await p.waitForFunction(()=>!scene.getObjectByName('Titan surface') && panels()['Outer Worlds journey']);
+          await p.waitForFunction(()=>!scene.getObjectByName('Titan surface') && panels()['Guided journeys']);
           await say('Start the Outer Worlds journey');
         }
         await context('[Outer Worlds preview]');
@@ -2008,7 +2078,7 @@ try {
         await press('Enter Kraken Mare');
         await context('Go to space active');
         assert.ok(await p.evaluate(()=>scene.getObjectByName('Titan surface')===firstShore));
-      }else await press('Outer Worlds journey');
+      }else {await press('Guided journeys'); await select('Outer Worlds');}
       const arrived=async (index,mesh)=>{
         await context('[Outer Worlds '+index+' of 5]');
         if(mesh)await p.waitForFunction(m=>!!scene.getObjectByName(m),mesh);
@@ -5801,7 +5871,9 @@ try {
         const names=(await caches.keys()).filter(k=>k.startsWith('space-explorer-room-'));
         const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
         const posters=['earth-night','io-heat','io-plains','kraken','ring-ice','inside-io','titan'].every(id=>paths.some(u=>u.pathname==='/scenes/'+id+'.webp'));
-        const exhibits=['/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
+        const exhibits=['/models/ice-moon.bin','/textures/cassini/enceladus-south.jpg','/data/blue-dot.json',
+          '/data/PIA23645.jpg','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
+          '/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
           '/models/voyager.glb','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
         const fullTiles=paths.some(u=>/^\/scenes\/(perseverance|curiosity)\/\d+-/.test(u.pathname));
@@ -5919,6 +5991,41 @@ try {
       assert.deepEqual(errors,[]);
       assert.deepEqual(missing,[]);
       console.log('Offline linked Titan, stereo rendering and controller exit passed');
+      if (process.env.XR_OFFLINE_JOURNEYS) {
+        const stops=[
+          ['Outer Worlds','Titan surface'],
+          ['The Ocean Worlds','Enceladus plume system'],
+          ['The Life and Death of Rings','Ice moon fragments'],
+          ['The Dance of the Moons','resonance-plane-io'],
+          ['Standing in the Shadow','Shadow Moon'],
+          ['The Impossible Worlds','Mercury telescope'],
+          ['The Human Footprint','Perseverance panorama'],
+          ['The Long Way Home','target-neptune'],
+          ['A Pale Blue Dot','Voyager photograph'],
+        ];
+        for(const [title,mesh] of stops){
+          const launch=await page.goto('/ar?launch=app');
+          assert.ok(launch.fromServiceWorker());
+          await page.evaluate(()=>window.waitingForTracking=false);
+          await page.waitForFunction(()=>window.xr?.isPresenting && eye.cameras.length===2 && draws>50);
+          await page.evaluate(()=>window.keepHeadsetScene=true);
+          await choose('Guided journeys');
+          await page.waitForFunction(items=>items.every(([name])=>panels()[name]?.material.map.image.width===240),stops);
+          await hit(title);
+          await page.waitForFunction(name=>!!scene.getObjectByName(name) && !panels()['Close journeys'],mesh);
+          await look(.28);
+          if(title==='The Ocean Worlds')
+            await page.waitForFunction(()=>scene.getObjectByName('Enceladus south pole')?.material.uniforms.mapped.value);
+          if(title==='Outer Worlds')await page.waitForFunction(()=>!!panels()['Enter Kraken Mare']);
+          else if(title!=='A Pale Blue Dot')await page.waitForFunction(()=>!!panels()['Journey notes']);
+          assert.equal(await page.evaluate(()=>!!panels()['Back to my room']),false);
+          await hit('Leave');
+          await page.waitForFunction(()=>!xr.isPresenting);
+          assert.deepEqual(errors,[]);
+          assert.deepEqual(missing,[]);
+          console.log('Offline start passed',title);
+        }
+      }
       if (process.env.XR_OFFLINE_FOOTPRINT) {
         const path='/?observation=perseverance&journey=human-footprint';
         const visit=await page.goto('/ar?launch=app&link='+encodeURIComponent(path));
