@@ -8,6 +8,7 @@ const browser = await chromium.launch({
 });
 const seconds = Number(process.env.CLIP_SECONDS || 6);
 const frames = seconds * 30;
+const rise = process.env.RISE === '1';
 const scenes = {
   eclipse: '/?scene=eclipse&viewpoint=1,0,0,0.125,' + Date.parse('2025-03-14T04:55:00Z') + ',2,0',
   kraken: '/?scene=kraken&coast=2&viewpoint=1,0,-0.115,1,0,-52.385834,3.799999,3.8,3.9782,1,0',
@@ -17,6 +18,7 @@ const scenes = {
 };
 try {
   for (const [scene, path] of Object.entries(scenes)) {
+    if (rise && !['resonance', 'europa'].includes(scene)) continue;
     if (process.env.SCENE && scene !== process.env.SCENE) continue;
     const touch = scene === 'europa';
     const p = await browser.newPage({
@@ -32,6 +34,14 @@ try {
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (s.isScene)
           s.onBeforeRender = (_, scene, eye) => {
+            const path = scene.getObjectByName('europa guide path');
+            if (path && eye.layers.mask === 1 && eye.isPerspectiveCamera) {
+              const { jupiter, reveal } = path.material.uniforms;
+              const center = eye.position.clone().copy(jupiter.value);
+              const distance = eye.position.distanceTo(center);
+              center.project(eye);
+              (window.riseFrames ??= []).push([center.x, center.y, reveal.value, distance]);
+            }
             const land = scene.children.find((m) => m.material?.uniforms?.gridCenter);
             if (land)
               (window.traces ??= []).push([
@@ -54,6 +64,7 @@ try {
       await p.goto(path + '&compose=photo', { waitUntil: 'networkidle' });
       if (touch) await press('9:16');
       await press('Compose video');
+      if (rise) await press('Rise from Europa');
       await press(seconds + 's');
       if (scene === 'kraken') await press('Forward flight');
       await p.waitForTimeout(750);
@@ -98,14 +109,16 @@ try {
       probe.frames.forEach((frame, i) =>
         assert.ok(Math.abs(+frame.best_effort_timestamp_time - i / 30) < 0.00001),
       );
-      assert.ok(JSON.stringify(probe.format.tags).includes(baseURL + path));
+      assert.ok(
+        JSON.stringify(probe.format.tags).includes(baseURL + (rise ? '/?scene=resonance&rise=europa' : path)),
+      );
       const data = execFileSync(
         'ffmpeg',
         ['-v', 'error', '-i', file, '-vf', 'scale=160:90,format=gray', '-f', 'rawvideo', '-'],
         { maxBuffer: frames * 15000 },
       );
       const first = before.reduce((sum, luma, i) => sum + Math.abs(luma - data[i]), 0) / before.length;
-      console.log('First frame luma difference', first);
+      if (!rise) console.log('First frame luma difference', first);
       if (scene === 'kraken') {
         const trace = await p.evaluate((n) => window.traces.slice(-n), frames);
         assert.equal(trace.length, frames);
@@ -115,7 +128,7 @@ try {
         });
         assert.ok(trace.at(-1)[2] < trace[0][2] - 50);
       }
-      assert.ok(first < 8);
+      if (!rise) assert.ok(first < 8);
       const delta = [];
       for (let i = 14400; i < data.length; i += 14400) {
         let diff = 0;
@@ -130,6 +143,19 @@ try {
         still: delta.filter((d) => d === 0).length,
       });
       assert.ok(delta.filter((d) => d === 0).length < 10);
+      if (rise) {
+        assert.ok(Math.max(...delta) < 12);
+        const view = await p.evaluate((n) => window.riseFrames.slice(-n), frames);
+        assert.equal(view.length, frames);
+        assert.ok(view.every(([x, y]) => Math.abs(x) < 0.5 && Math.abs(y) < 0.65));
+        assert.equal(view[0][2], 0);
+        assert.equal(view.at(-1)[2], 1);
+        assert.ok(view.at(-1)[3] > 3 * view[0][3]);
+        console.log(
+          'Max Jupiter center offset from frame center (NDC)',
+          Math.max(...view.map(([x, y]) => Math.hypot(x, y))),
+        );
+      }
       await p.locator('.scene-photo video').evaluate((v) => v.play());
       await p.waitForFunction(() => document.querySelector('.scene-photo video').currentTime > 1);
       await press('Return to flight');

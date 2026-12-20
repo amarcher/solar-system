@@ -514,6 +514,12 @@ const frost = `
    // Catch light on a thin broken edge of each slab.
    plateTint+=vec3(.45*detail*exp(-22.*abs(edge-.064))*smoothstep(-.23,.35,bend));
  #else
+   #ifdef ICE_ASCENT
+     // Hand the horizon to the orbital mosaic before the edge of the
+     // local ice patch reaches the middle of the shot.
+     float iceRange=length(cameraPosition-localPoint)/length(patchPoint);
+     diffuseColor.a*=1.-smoothstep(.033,.133,iceRange);
+   #endif
    // A cool diffuse return keeps the unlit wall legible. Let the
    // exposed lips catch a little more light than the weathered field.
    vec3 plateTint=mix(vec3(1.),vec3(.17,.31,.42),split);

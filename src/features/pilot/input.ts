@@ -74,7 +74,8 @@ export function bindInput(
     marker.hidden = current().cinema;
     marker.style.transform = 'translate(' + px + 'px,' + py + 'px)';
   }
-  function takeControl({ aim, send }: Pilot) {
+  function takeControl({ aim, send, rise }: Pilot) {
+    rise?.release();
     if (!aim.shoreRun && !aim.homeward && !aim.hop) return;
     stopHop(aim);
     releaseReturn(aim);

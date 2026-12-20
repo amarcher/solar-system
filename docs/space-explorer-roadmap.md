@@ -550,6 +550,14 @@ A browser with WebCodecs and H.264 encoding is required. The encoder loads on re
 
 Run `BASE_URL=http://localhost:4326 node scripts/check-clip.mjs` with Chrome, ffmpeg and ffprobe. Set `SCENE=kraken CLIP_SECONDS=30` to check the full-length flight. Use `SHOTS` for a directory to retain MP4s. Check frame timestamps, visual continuity, pose and wave clock, MP4 credits, playback and exit. Desktop Chrome and touch emulation cover the current checks. Verify native phone file handling separately.
 
+### Rise from Europa
+
+[Open the web journey](https://spaceexplorer.tech/?scene=resonance&rise=europa) or choose the up arrow in More from Europa or the resonance overview. Ask Stella “Rise from Europa” there. The shot starts at the illustrated ice site with a staged orbital phase and half-speed resonance clock. It leaves Europa in view as the ice gives way to the orbital mosaic. The tracks and exaggerated flexing appear together. The final seconds use the ordinary interactive overview. The live camera releases to user input when dragged or zoomed. Reduced motion holds a shared journey at the start until Resume. During ascent, Copy view links to a replay from the beginning. Saving an individual viewpoint resumes after the handoff.
+
+For a 30-second movie, open the camera on a journal entry for the standard Europa surface or resonance overview. Choose the format and video icon, then select the up arrow for Rise from Europa. The preset uses its own site, framing and clock. The angle of sunlight and background can vary with the starting session. This web shot does not move a tracked XR camera. The orbit shapes, deformation, speeds, terrain and sizes are illustrative. The model uses the same 4:2:1 motion and JPL references as the interactive resonance scene.
+
+Check `node scripts/check-europa-rise.mjs`, `EUROPA_RISE=1 node scripts/check-guide.mjs` with the scripted local session, and `RISE=1 CLIP_SECONDS=30 node scripts/check-clip.mjs` for both orientations. Inspect the ice boundary, the first frame, the passage over the limb and the return to direct control.
+
 ### Expedition journal in the headset
 
 On Titan, over Kraken Mare or on Io, Europa, Ganymede or Callisto, reveal More and select the book. “Save this spot” prepares a bookmark and stops artificial travel. The simulated clock keeps its prior state. Confirm with the gold bookmark. “Open my journal” browses saved sites from the model or a supported surface. Use arrows or say “next entry”. Only selecting the star can enter a saved site from the journal. The bin asks before removal. Back dismisses the card. It also closes on loss of XR visibility or when its controls fade.

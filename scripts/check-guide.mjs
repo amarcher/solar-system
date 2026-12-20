@@ -504,6 +504,23 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.EUROPA_RISE) {
+    await p.goto('/?scene=europa',{waitUntil:'networkidle'});
+    await p.keyboard.press('m');
+    await p.getByRole('button',{name:'More',exact:true}).click();
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say = message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    await say('Rise from Europa');
+    await p.waitForFunction(()=>updates.some(s=>s.includes('Started the illustrated ascent')));
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('europa guide path')));
+    await p.waitForURL(url=>url.searchParams.get('scene')==='resonance');
+    await say('Pause');
+    await p.waitForFunction(()=>updates.some(s=>s.includes('Illustrated ascent from Europa') && s.includes('Paused.')));
+    assert.deepEqual(errors,[]);
+    console.log('Stella launched the illustrated ascent from Europa and paused it');
+    await browser.close();process.exit(0);
+  }
   if (process.env.JOURNAL) {
     await p.goto('/?scene=kraken',{waitUntil:'networkidle'});
     await p.waitForTimeout(2300);

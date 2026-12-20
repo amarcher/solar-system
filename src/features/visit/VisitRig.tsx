@@ -125,7 +125,7 @@ export function VisitRig({
   }>(null);
   const reduceMotion = useReducedMotion();
   // A saved shot opens at its endpoint, even on the first exported frame.
-  const reduced = composing || reduceMotion || visit.pilot?.instant;
+  const reduced = composing || !!visit.pilot?.rise || reduceMotion || visit.pilot?.instant;
   const crater = useRef<Mesh>(null);
   const shadowPath = useRef<ShadowMesh>(null);
   const siteOffset = visit.pilot?.place.observerOffset;
@@ -1006,6 +1006,13 @@ export function VisitRig({
     camera.userData.terrainDetailMeters = pose?.eclipse === 'telephoto' ? 640 : 0;
     camera.userData.floorView = descending && t > 0.8;
     camera.userData.groundId = relief && amount ? moon.id : undefined;
+    const rise = visit.pilot?.rise;
+    if (rise) {
+      const europa = getMoonPosition('europa');
+      const orientation = getMoonOrientation('europa');
+      if (europa && orientation && rise.frame(camera, lens, center, europa, orientation, dt, visit.paused))
+        visit.pilot?.finishRise?.();
+    }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 

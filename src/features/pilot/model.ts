@@ -71,6 +71,9 @@ export type Intent =
   | 'sunrise'
   | 'cinema';
 export type Pilot = {
+  rise?: import('./europaRise').EuropaRise;
+  startRise?: (duration?: number) => void;
+  finishRise?: () => void;
   jupiterDisk?: import('./jupiterDisk').JupiterDisk;
   moonMarker?: boolean;
   markMoonSite?: (site: number[], x: number, y: number) => void;

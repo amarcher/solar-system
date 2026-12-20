@@ -40,6 +40,7 @@ import { nearLander } from './titan';
 import {backToTitanMap, mapCommand, mapPlate, type MapView} from '../dragonfly/mission';
 import { TideGestures } from './TideGestures';
 import { resonant } from './resonance';
+import { EuropaRise, riseLabel, riseLink, riseRequest } from './europaRise';
 import { IoOrbitGuide } from './IoOrbitGuide';
 import { nextDiscovery } from '../../voice/discovery';
 import { icons } from './icons';
@@ -408,12 +409,14 @@ function Flight({ host, saved }: FlightProps) {
   const mutual = europaPass && place.level === 'surface';
   const sharedEclipse = mutual && host.start === 'europa-eclipse' && !!saved?.phases && !entry.step;
   const aboveEclipse = europaPass && place.level === 'orbit';
+  const [launchRise] = useState(() => !saved && host.start==='resonance' && new URLSearchParams(location.search).get('rise')==='europa');
+  const [journey,setJourney] = useState(()=>launchRise ? new EuropaRise() : undefined);
   const [scenePaused, setPaused] = useState(saved?.paused ??
     (host.start === 'europa-eclipse' && matchMedia('(prefers-reduced-motion: reduce)').matches));
   const [playedPass, setPlayedPass] = useState<number>();
   const holdPass = place.ioPass !== undefined && playedPass !== place.ioPass && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [clock] = useState(() => {
-    const value = new ResonanceClock(saved?.pace);
+    const value = new ResonanceClock(launchRise ? 0.5 : saved?.pace);
     if (saved?.ioForcing) value.ioForcing = { ...saved.ioForcing };
     const stop = new URLSearchParams(location.search).get('alignment');
     if (!saved && isNamedStop(stop) && host.start === stopScene(stop))
@@ -448,6 +451,8 @@ function Flight({ host, saved }: FlightProps) {
   const resonance = lineup || resonanceEnabled;
   const comparing = resonance && place.planet === 'jupiter' && place.level === 'orbit';
   const overviewGravity = comparing && !place.moon && !lineup;
+  const rise = overviewGravity ? journey : undefined;
+  const canRise = overviewGravity || (world==='europa' && place.level==='surface' && !place.feature && !place.flyover);
   const countable = comparing && (!place.moon || resonant(place.moon));
   useEffect(() => {
     if (overviewGravity) return clock.followMeetings(pair => setGravity(active => active && pair));
@@ -575,6 +580,7 @@ function Flight({ host, saved }: FlightProps) {
     if (!url.searchParams.has('scene')) return;
     const passage = destination === 'kraken' ? entry.aim.passage : undefined;
     const snapshot = destination === 'kraken' && entry.step === 0 ? originalSea : undefined;
+    if (!rise && url.searchParams.get('rise')==='europa') url.searchParams.delete('rise');
     if (!insideIo || circular) url.searchParams.delete('forcing');
     if (insideIo) url.searchParams.set('section', 'io');
     else if (url.searchParams.get('section') === 'io') url.searchParams.delete('section');
@@ -611,7 +617,7 @@ function Flight({ host, saved }: FlightProps) {
     url.searchParams.delete('outline');
     url.searchParams.delete('alignment');
     history.replaceState(history.state, '', url);
-  }, [destination, direct, entry.aim.passage, entry.step, originalSea, shower.enabled,insideIo,circular]);
+  }, [destination, direct, entry.aim.passage, entry.step, originalSea, shower.enabled,insideIo,circular,rise]);
   const profile = !lineup && comparing && !showingHeat && selected && resonant(selected.id) ? selected.id : undefined;
   const Notes = profile ? 'details' : 'div';
   const hotSpot=showingHeat && !cinema && (panel==='focus'||panel==='info'||panel==='voice') ? selected?.hotSpot : undefined;
@@ -724,6 +730,7 @@ function Flight({ host, saved }: FlightProps) {
     setPanel(null);
   }, [host, seaClock]);
   function move(next: Place, arrival?: Aim, fromSite = false, fromMap?: MapOrigin) {
+    setJourney(undefined);
     flightRequest.current++;
     setTerrainStatus('');
     const keepAngle = place.level === 'orbit' && next.level === 'orbit' && next.planet === place.planet;
@@ -811,6 +818,7 @@ function Flight({ host, saved }: FlightProps) {
     return true;
   }
   function previousView() {
+    setJourney(undefined);
     if (!direct) {
       const previous = stack.current.pop();
       if (previous) {
@@ -1501,8 +1509,29 @@ function Flight({ host, saved }: FlightProps) {
   function followPortrait(id: keyof typeof flexScenes) {
     explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id]);
   }
+  function startRise(seconds=30) {
+    close();
+    setGravity(undefined);
+    setCircular(false);
+    setCinema(false);
+    setResonance(true);
+    setLight(false);
+    setPaused(false);
+    setPlayedMoons(true);
+    clock.restoreSnapshot(0,undefined,.5);
+    clock.release();
+    if(overviewGravity)setEntry({...entry,aim:neutral()});
+    else move({level:'orbit',planet:'jupiter'},neutral(),true);
+    setJourney(new EuropaRise(seconds));
+    setPanel(null);
+  }
   function sceneReading(question: string) {
+    if(canRise && riseRequest(question)){
+      startRise();
+      return 'Started the illustrated ascent from Europa to the 4:2:1 resonance overview. Jupiter stays in frame. The scene uses a staged site and clock.';
+    }
     if (/^(?:stella,? )?(?:please )?(?:save|bookmark|keep) (?:this|my|the) (?:view|viewpoint|scene)(?: (?:in|to) (?:my |the )?journal)?[.!?]?$/i.test(question.trim())) {
+      if(rise)return 'This is a moving journey. Offer to copy the replay link or save the overview after arrival.';
       if (!(titan || shareMoon || countable || (eclipse && !host.skyWindow))) return 'Saving a viewpoint is unavailable here.';
       openJournal({link:journalLink});
       return 'Opening a journal preview. Ask the visitor to choose Save on this device. Nothing has been saved yet.';
@@ -2027,6 +2056,7 @@ function Flight({ host, saved }: FlightProps) {
     return snapshotLink(true);
   }
   function snapshotLink(hold = false) {
+    if(rise)return hold ? undefined : location.origin+riseLink;
     return viewLink(location.origin, place, {
       aim: entry.aim, paused:hold || paused, eclipseTime: eclipse ? timeRef.current : undefined, skyFrame, meanSky:jupiterDisk?.natural, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
       circular, heat, insideIo, ioForcing: clock.ioForcing, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
@@ -2166,6 +2196,9 @@ function Flight({ host, saved }: FlightProps) {
     return skip ? 'Arrived at the selected site.' : 'Flying to the selected site. Drag or say “hover” to stop.';
   }
   const pilot = {
+    rise,
+    startRise: canRise ? startRise : undefined,
+    finishRise: rise ? () => setJourney(undefined) : undefined,
     moonMarker: !!waypoint && 'moon' in waypoint.target,
     markMoonSite: watchSky && galilean(world) && !cinema && !flying && !entry.aim.pan
       ? (moon: number[], x: number, y: number) => markGround({moon}, x, y) : undefined,
@@ -2507,6 +2540,7 @@ function Flight({ host, saved }: FlightProps) {
                     close();
                     setEntry({ ...entry, aim: tychoArrival() });
                   })}
+                {canRise && button('up', riseLabel, () => startRise())}
                 {world === 'europa' && place.level === 'surface' && !related.includes('io-transit') &&
                   button(pass ? 'replay' : 'alignment', pass ? 'Replay Io transit' : 'Watch Io cross Jupiter',
                     () => explore('io-transit'))}
@@ -2544,9 +2578,9 @@ function Flight({ host, saved }: FlightProps) {
                     host.talking,
                   )}
                 {(titan || shareMoon || countable) && (
-                  <><CopyView link={snapshotLink} /><JournalButton target={{link:journalLink}} /></>
+                  <><CopyView link={snapshotLink} />{!rise && <JournalButton target={{link:journalLink}} />}</>
                 )}
-                {headset && (countable || titan || shareMoon) && button('headset', 'Open this view in headset', openHeadset)}
+                {headset && !rise && (countable || titan || shareMoon) && button('headset', 'Open this view in headset', openHeadset)}
                 {!direct
                   ? button('exit', 'Exit exploration', host.exit)
                   : button('exit', 'Exit prototype', () =>

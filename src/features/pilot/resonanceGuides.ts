@@ -25,6 +25,10 @@ export function resonanceGuides() {
     },
     disks,
     jupiter,
+    reveal: { value: 1 },
+    fade(amount: number) {
+      this.reveal.value = amount;
+    },
     update(radius: number) {
       const planet = getPlanetPosition('jupiter');
       if (planet) jupiter.set(planet.x, planet.y, planet.z, radius);
@@ -42,6 +46,7 @@ export function useGuideInk(guides: Guides, id: ResonantMoon | 'link', strength:
   const size = useThree(state => state.size);
   const gl = useThree(state => state.gl);
   return useMemo(() => ({
+    reveal: guides.reveal,
     disks: { value: guides.disks },
     jupiter: { value: guides.jupiter },
     tint: { value: new Color(id === 'link' ? '#ffcc7a' : beats[id].color) },
@@ -110,13 +115,14 @@ uniform float count;
 #ifdef SWEEP
 varying float progress;
 #endif
+uniform float reveal;
 uniform vec4 disks[3];
 #ifdef LINK
 uniform vec4 jupiter;
 #endif
 void main(){
   vec3 ray=normalize(point-cameraPosition);
-  float fade=strength;
+  float fade=strength*reveal;
   for(int i=0;i<3;i++){
     vec3 offset=disks[i].xyz-cameraPosition;
     float depth=dot(offset,ray);
