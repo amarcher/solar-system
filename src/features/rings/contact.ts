@@ -8,7 +8,7 @@ const mass = radii.map(r => r ** 3);
 const total = mass[0] + mass[1];
 const fractions = [-mass[1] / total, mass[0] / total];
 export const contactSource = 'https://arxiv.org/abs/0908.3424';
-export const contactBrief = 'The two closest pieces stage a glancing collision. They separate at 45% of their closing speed along the line between their centers. Sideways motion continues. This illustrative choice uses the mean rebound of small laboratory ice spheres. Actual bounces vary. Sizes and speeds are exaggerated. The surrounding field drifts without collisions.';
+export const contactBrief = 'The two closest pieces stage a glancing collision. They separate at 45% of their closing speed along the line between their centers. Sideways motion continues. This illustrative choice uses the mean rebound of small laboratory ice spheres. Actual bounces vary. The chipped shapes, frost and translucent patches are an artist’s interpretation. Sizes and speeds are exaggerated. The surrounding field drifts without collisions.';
 
 // Time is measured from first contact. The center of mass stays fixed.
 // Write into existing shader uniforms to avoid allocations on the headset.
