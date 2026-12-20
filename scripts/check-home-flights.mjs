@@ -36,10 +36,10 @@ try {
       window.rows = [];
       __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
-        window.scene = s;
         s.onAfterRender = (gl, scene, camera) => {
           if (!window.pair || !camera.isPerspectiveCamera || !scene.getObjectByName('planet-axis-earth'))
             return;
+          window.scene = s;
           const sample = (id) => {
             const obj = scene.getObjectByName('planet-axis-' + id);
             if (!obj) return null;
