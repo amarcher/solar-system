@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Share a flight with a headset
+
+Use `/?scene=io-plains`, `ganymede-grooves`, `callisto-basin` or `europa`. The headset browser accepts the same scene on `/ar`. A named flight opens at the launch site. A saved viewpoint preserves its own coordinates and heading.
+
+In VR, look around before choosing Start flying. In the room, the moon turns to face you with a gold site marker. Choose Go to space, then Visit marked site. After flying, Back to my room moves the marker to the new location. Returning there starts in hover with the same clock state.
+
+With the production preview running, test the room handoff with `XR_FLIGHT_LINK=io-plains XR_LESSON=ar XR_HANDOFF=1 node scripts/check-headset.mjs http://localhost:4326`. Use `XR_LESSON=vr` without `XR_HANDOFF` to test direct entry, flight and return to the web.
+
 ### Io from the volcanic plains
 
 Open `/?scene=io-plains` or ask “Show me the plume on Io” on the web or in full VR. Look left of Jupiter at launch. Hover, ask “How high is that plume?” or “What powers that eruption?”, then “Show me Io flex”. Return to your spot or ask for Io’s measured hot spots.

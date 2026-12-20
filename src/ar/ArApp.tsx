@@ -307,7 +307,7 @@ export default function ArApp() {
           ) : (
             <>
               <p className="ar-page__text">{moonLink
-                ? 'Stand at your saved spot in VR or find the gold marker on the moon in your room.'
+                ? 'Hover above the site in VR or find the gold marker on the moon in your room.'
                 : eclipseLink
                 ? 'In VR, press play to watch Io eclipse the Sun over Europa’s ice. In your room, follow Io’s shadow to the gold dot on Europa. Sizes and distances are illustrated.'
                 : titan?.inspection
