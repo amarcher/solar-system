@@ -18,7 +18,7 @@ export function WorldScenes({
   facts,
   news,
   open,
-  observer, locate, site, tap, clearSite, localSky, tonight,
+  observer, locate, site, tap, clearSite, localSky, tonight, sunsets,
   restoreLaunch,returnToObserver,
   terrain,
   clouds,
@@ -45,6 +45,7 @@ export function WorldScenes({
   tap: {x: number; y: number; locate?: boolean} | null;
   clearSite: () => void;
   localSky: () => void;
+  sunsets: () => void;
   tonight: () => string | undefined;
   restoreLaunch?:()=>void;
   returnToObserver?: () => void;
@@ -134,6 +135,14 @@ export function WorldScenes({
       </span>
     </button>
   );
+  const sunsetButton = site && (
+    <button className="world-scenes__action" type="button" aria-label="A year of sunsets here"
+      title="A year of sunsets here" onClick={() => choose(sunsets)}>
+      <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+        <path d={icons.sunrise} />
+      </svg>
+    </button>
+  );
   const tonightButton = (
     <button className="world-scenes__action" type="button" aria-label="Show tonight’s sky"
       title="Show tonight’s sky" onClick={() => setSkyNotice(tonight() ?? '')}>
@@ -189,7 +198,7 @@ export function WorldScenes({
       >
         {tap?.locate ? (
           <div className="world-scenes__located">
-            <header>{skyButton}{tonightButton}{closeButton}</header>
+            <header>{skyButton}{sunsetButton}{tonightButton}{closeButton}</header>
             {skyNotice && <small role="status">{skyNotice}</small>}
           </div>
         ) : (
@@ -316,7 +325,7 @@ export function WorldScenes({
           )}
           {skyNotice && <small role="status">{skyNotice}</small>}
           <div className="world-scenes__links">
-            {world.id === 'earth' && tonightButton}
+            {sunsetButton}{world.id === 'earth' && tonightButton}
             <button
               className="world-scenes__action"
               type="button"

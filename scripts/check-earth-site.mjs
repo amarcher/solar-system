@@ -192,6 +192,23 @@ try {
           .locator('.world-scenes')
           .evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight),
       );
+      if(process.env.SITE_SUNSETS){
+        await press(button('A year of sunsets here'));
+        const dialog=page.locator('dialog.sunset[open]');
+        await dialog.getByText(coordinates,{exact:true}).waitFor();
+        await dialog.locator('footer span').filter({hasText:/Dec |west|No sunset/}).waitFor();
+        await page.keyboard.press('ArrowRight');
+        await dialog.locator('footer span').filter({hasText:/west|No sunset/}).waitFor();
+        await page.waitForTimeout(300);
+        console.log(await dialog.locator('footer span').innerText());
+        await shot('sunsets');
+        assert.equal(new URL(page.url()).search, "?shot=day");
+        await press(button('Back to Earth'));
+        await dialog.waitFor({state:'hidden'});
+        assert.equal(await page.locator('dialog[open]').count(),0);
+        assert.deepEqual(errors,[]);
+        continue;
+      }
       await press(process.env.TONIGHT ? button('Show tonight’s sky') : sky);
       const site = button(coordinates);
       const verifySite = async () => {

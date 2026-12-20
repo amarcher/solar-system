@@ -384,6 +384,13 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   const gold = visible?.link === goldReport.link;
   const clipper = visible?.link === clipperReport.link;
   const isSunset = visible?.link === sunsetReport.link;
+  function openSiteSunsets(site:import('../astronomy/types').ObserverLocation,year:number) {
+    pending.current=null;
+    const sunsets=new Sunsets(matchMedia('(prefers-reduced-motion: reduce)').matches,site,year);
+    setAtlas(null);
+    setReader({items:[],index:0,sunsets});
+    return sunsets.brief();
+  }
   function openSunsets() {
     pending.current=null;
     const sunsets=new Sunsets(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -459,7 +466,8 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                         : '') +
                       (field ? ' A sky map is available for ' + field.name + '. Offer “show me that”.' : '');
   function back() {
-    if (!atlas && reader?.sunsets) setReader({...reader,sunsets:undefined});
+    if (!atlas && reader?.sunsets?.site) close();
+    else if (!atlas && reader?.sunsets) setReader({...reader,sunsets:undefined});
     else if (!atlas && reader?.flyby) setReader({...reader,flyby:undefined});
     else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
     else if (!atlas && reader?.terra) setReader({ ...reader, terra: undefined, terraFailed: undefined });
@@ -486,8 +494,8 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     detail.current = destination && destination !== path ? { origin, destination } : null;
   }
   function follow(message: string) {
-    if (!atlas && reader?.sunsets && visible) {
-      if (returnToReport(message)) { back(); return newsBrief([visible]); }
+    if (!atlas && reader?.sunsets) {
+      if (visible && returnToReport(message)) { back(); return newsBrief([visible]); }
       const answer=reader.sunsets.command(message,back);
       if(answer)return answer;
     }
@@ -801,7 +809,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     compareTerra,
     isCuriosity,
     openCuriosity, openPerseverance,
-    isSunset, openSunsets, openFlyby,
+    isSunset, openSunsets, openSiteSunsets, openFlyby,
     openVoyager,
     isVoyager,
     isBennu,

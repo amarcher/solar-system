@@ -1,14 +1,14 @@
 import { createPortal, useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { OrthographicCamera, Scene, DoubleSide, type ShaderMaterial } from 'three';
-import { azimuths, nearestSunset, sunsetX, type Sunsets } from './model';
+import { type Sunsets } from './model';
 
 // West-facing cylindrical panorama. A horizontal pixel always represents
 // the same azimuth, even when the visitor moves through the months.
 const fragmentShader = /* glsl */ `
 varying vec2 v;
-uniform float sun,clock,aspect;
-uniform float stops[12];
+uniform float sun,clock,aspect,light,day;
+uniform float stops[13];
 float hash(vec2 p){
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
  a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
@@ -36,6 +36,7 @@ void main(){
  c=mix(c,mix(vec3(.97,.49,.29),vec3(.20,.18,.31),smoothstep(.4,.8,vapor+y*.65)),wisps*.68);
  c+=vec3(1.,.58,.18)*(.19*exp(-d*13.)+.47*exp(-d*51.));
  c=mix(c,vec3(1.,1.,.88),1.-smoothstep(.012,.0135,d));
+ vec3 polarSea=vec3(0.);
  if(y<0.){
   float depth=-y;
   float distance=1./(.018+depth);
@@ -45,6 +46,7 @@ void main(){
   float wave=chop*.72+swell*.28;
   vec3 sea=mix(vec3(.034,.068,.135),vec3(.40,.24,.305),smoothstep(.1,.84,wave)*exp(-depth*2.3));
   sea+=vec3(.49,.21,.095)*exp(-depth*30.)*(.3+wave);
+  polarSea=vec3(.08,.19,.30)*(.45+wave)*exp(-depth*1.5);
   float ribbon=exp(-abs(x+depth*.075*(swell-.5))/(.016+.12*depth));
   c=sea+vec3(1.,.37,.085)*ribbon*(.23+wave*.47);
   float spec=smoothstep(.59,.73,wave+.25*ribbon-depth*.11);
@@ -59,10 +61,12 @@ void main(){
  float east=smoothstep(.42,1.62,abs(p.x));
  c=mix(c,vec3(.045,.063,.115)+.12*exp(-abs(y)*13.),east);
  float marks=0.;
- for(int i=0;i<12;i++){
+ for(int i=0;i<13;i++){
    float r=length(vec2(p.x-stops[i],y-.004));
    marks=max(marks,1.-smoothstep(.003,.0046,r));
  }
+ vec3 polar=y<0.?polarSea:mix(vec3(.62,.75,.88),vec3(.13,.35,.66),smoothstep(0.,.45,y))+wisps*.15;
+ c=mix(polar*mix(.105,1.,day),c,light);
  c=mix(c,vec3(1.,.963,.77),marks*.76);
  c+=(hash(gl_FragCoord.xy)-.5)*.014;
  gl_FragColor=vec4(c,1.);
@@ -87,7 +91,10 @@ export function SunsetLayer({
       sun: { value: 0 },
       clock: { value: 0 },
       aspect: { value: 2 },
-      stops: { value: azimuths.slice(0, 12).map(sunsetX) },
+      stops: { value: Array(13).fill(10) },
+      span: { value: 86 },
+      light: { value: 0 },
+      day: { value: 0 },
     }),
     [],
   );
@@ -97,7 +104,12 @@ export function SunsetLayer({
       const uniforms = shader.current.uniforms;
       view.tick(dt);
       if (view.playing) uniforms.clock.value += Math.min(dt, 0.1);
-      uniforms.sun.value = sunsetX(view.bearing);
+      uniforms.sun.value = (view.bearing - 270) / view.span;
+      uniforms.span.value = view.span;
+      uniforms.stops.value = view.stops;
+      uniforms.light.value = view.light;
+      const sample = view.samples.find((m, i) => typeof m === 'string' && Math.abs(i - view.month) < 1);
+      uniforms.day.value = sample && sample !== 'Polar night' ? 1 : 0;
       if (!scene) return;
       uniforms.aspect.value = size.width / size.height;
       gl.setRenderTarget(null);
@@ -113,10 +125,10 @@ export function SunsetLayer({
       onPointerDown={(event) => {
         if (!room || !event.uv || !select) return;
         event.stopPropagation();
-        const x = (0.5 - event.uv.x) * (immersive ? 360 / 86 : 1);
+        const x = (0.5 - event.uv.x) * (immersive ? 360 / view.span : 1);
         if (Math.abs(x) > 0.4) return;
         if (Math.abs(event.uv.y - (immersive ? 0.5 : 0.435)) > (immersive ? 0.075 : 0.25)) return;
-        select(nearestSunset(x));
+        select(view.nearest(x));
       }}
     >
       {immersive ? (
@@ -132,9 +144,10 @@ export function SunsetLayer({
         toneMapped={false}
         uniforms={uniforms}
         vertexShader={`
+ uniform float span;
  varying vec2 v;
  void main(){
-   v=${immersive ? 'vec2(.5+(.5-uv.x)*(360./86.),.435+(uv.y-.5)*(360./86.))' : room ? 'vec2(1.-uv.x,uv.y)' : 'uv'};
+   v=${immersive ? 'vec2(.5+(.5-uv.x)*(360./span),.435+(uv.y-.5)*(360./span))' : room ? 'vec2(1.-uv.x,uv.y)' : 'uv'};
    gl_Position=${room ? 'projectionMatrix*modelViewMatrix*vec4(position,1.)' : 'vec4(position.xy,0.,1.)'};
  }`}
         fragmentShader={fragmentShader}

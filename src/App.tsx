@@ -14,6 +14,7 @@ import {showBreakup} from './features/rings/breakup';
 import { linkedJourney } from './journey/routes';
 import {JourneyBar} from './journey/JourneyBar';
 import {useJourney} from './journey/useJourney';
+import { siteSunsetRequest } from './features/sunsets/model';
 import { SunsetDialog } from './features/sunsets/SunsetDialog';
 import {FlybyDialog} from './features/clipper/FlybyDialog';
 import { useJovianMeeting } from './hooks/useJovianMeeting';
@@ -712,6 +713,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const sceneChoices = useRef<HTMLDialogElement>(null);
   const [marked, mark] = useState<{view: typeof nav; site: typeof observer; locate?: boolean; x: number; y: number} | null>(null);
   const earthSite = marked?.view === nav ? marked.site : null;
+  const sunsetsHere = () => {
+    if (!earthSite) return;
+    sceneChoices.current?.close();
+    return news.openSiteSunsets(earthSite,displayTime.getUTCFullYear());
+  };
   const locating = !!earthSite && !!marked?.locate;
   useEffect(() => {
     if (!locating) return;
@@ -1136,6 +1142,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     onNews: news.open,
     onNewsTurn: dragonfly.view ? dragonfly.follow : news.reader || news.atlas ? news.follow :
       canExplore ? message => {
+        if(earthSite && sceneChoices.current?.open && siteSunsetRequest(message)) return sunsetsHere();
         if (history.state?.junoStory && history.state?.fromExplorer && expedition==='io-flex') {
           if (returnToReport(message)) {
             history.back();
@@ -1382,7 +1389,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const worldScenes = worldDock && !wideOrbit && (
     <WorldScenes pale={atHomePlanet?openBlueDot:undefined} encounter={atNeptune?openEncounter:undefined} seasons={atUranus?openSeasons:undefined} descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
-    })} tonight={openTonight} restoreLaunch={restoreLaunch} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    })} tonight={openTonight} sunsets={sunsetsHere} restoreLaunch={restoreLaunch} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'

@@ -6,7 +6,7 @@ import {BlueDot,dotRequest,title as dotTitle} from '../features/dot/model';
 import {DotModel} from '../features/dot/BlueDot';
 import {Passage as Encounter,passageRequest,title as encounterTitle} from '../features/neptune/passage';
 import {EncounterModel} from '../features/neptune/Encounter';
-import { Sunsets, sunsetTitle } from '../features/sunsets/model';
+import { siteSunsetRequest, Sunsets, sunsetTitle } from '../features/sunsets/model';
 import { SunsetLayer } from '../features/sunsets/SunsetLayer';
 import {Seasons,seasonRequest,title as yearTitle} from '../features/seasons/model';
 import {SeasonModel} from '../features/seasons/Seasons';
@@ -1276,14 +1276,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
     return 'Opening Voyager 2 at Neptune. Wait for the model.';
   };
-  const openSunsets=()=>{
+  const sunsetSite=focusId==='earth' && session && earthPin?.session===session ? siteFromNormal(earthPin.normal) : undefined;
+  const openSunsets=(site?:ReturnType<typeof siteFromNormal>)=>{
     if(!session||!flyTo(BODY_BY_ID.get('earth')!,true))return false;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const anchor=trackedHead().clone();
     anchor.y+=.078;
-    setExhibit({session,section:new Sunsets(reducedMotion),anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
+    setExhibit({session,section:new Sunsets(reducedMotion,site),anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return true;
   };
@@ -3021,7 +3022,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const dawnNotes=dawn?.notes?sunriseExplanation+' MESSENGER regional relief when available. Artist’s foreground. 20 days in 32 seconds.':undefined;
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
-  const sunsetNote=sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
+  const sunsetNote=sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
   const card=useMemo(()=>sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':''),journey.index,journey.stops.length):undefined,
     [sunsetNote,dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
@@ -3413,6 +3414,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(session && focusId==='titan')add('radar','Cassini radar',()=>showPhoto('polar'));
     if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
     if(session&&observed&&!active)add('window','Return to my sky',()=>openSky(observed));
+    if(chartOpen&&sunsetSite)add('sunrise','A year of sunsets here',()=>openSunsets(sunsetSite));
     if(chartOpen&&focusId==='earth')add('window',earthPin?.session===session?'Sky from this spot':'Tonight’s sky · Greenwich',()=>openSky());
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
     if(session && !active && (focusId==='enceladus'||focusId==='saturn'))add('plume',plumeTitle,()=>openPlumes());
@@ -3791,6 +3793,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           clock.setForcing(forcing === 'on');
           return forcingBrief(forcing === 'off') + (clock.held ? ' Resume to see the change.' : '');
         }
+        if(!globe&&chartOpen&&sunsetSite&&siteSunsetRequest(question)&&openSunsets(sunsetSite))return 'Opening monthly sunset directions for the selected Earth site.';
         const slice=ioInteriorRequest(question);
         if(slice==='open' && openIoCutaway()) return ioInteriorBrief;
         if(slice==='close' && insideIo){setCutIo(false);return 'Io’s cutaway is closed.';}

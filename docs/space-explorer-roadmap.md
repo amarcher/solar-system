@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Sunsets from an Earth pin
+
+Tap a site on Earth and choose the horizon icon beside Tonight, or ask Stella “Show me a year of sunsets from here” with the pin selected. In the headset, point and select on the focused Earth and choose the sunset icon. Back returns to Earth. The original California story remains available separately.
+
+Astronomy Engine calculates sunset directions on the 21st of each month from December of the preceding year through December of the selected year (web simulation year, headset current UTC year). Each date begins at local mean solar midnight. The model assumes a [level horizon and standard refraction](https://aa.usno.navy.mil/faq/RST_defs). The illustrated coast is shared across sites. The screen and room panel widen the angular range for higher latitudes. The immersive sphere keeps actual horizontal angles relative to west. Missing sunsets have no selectable marker. Polar light and interpolated transitions are illustrative.
+
+Use `SITE_SUNSETS=1 BASE_URL=http://localhost:4326 node scripts/check-earth-site.mjs` with optional `LOCATE=1`. Exercise Stella locally with `SITE_SUNSETS=1 EARTH_SITE=1 node scripts/check-guide.mjs`.
+
 ### A year of sunsets
 
 Open `/?story=sunsets`, `/?observation=sunsets` or `/ar?observation=sunsets`. Ask Stella “Show me a year of sunsets”, “Show me June”, “Why does it move?” and “Show me December”. Drag across the water, choose a point on the horizon or use the slider. The room view uses a curved panorama. Full VR surrounds the observer. West in the simulation is the initial look direction.
