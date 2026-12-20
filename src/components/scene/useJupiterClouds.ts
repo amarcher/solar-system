@@ -130,7 +130,7 @@ export function useJupiterClouds(
   light?: LocalLight,
 ) {
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  const texture = useTexturePath(active && !saveData ? jupiterCloudMap.variants[0].path : '');
+  const texture = useTexturePath(active && !saveData && navigator.onLine ? jupiterCloudMap.variants[0].path : '');
   const reduced = useReducedMotion();
   const field = useWindGrid(!!texture && !reduced);
   const winds = useMemo(() => {

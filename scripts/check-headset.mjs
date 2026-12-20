@@ -560,19 +560,19 @@ try {
       await browser.close();
       process.exit(0);
     }
-    if(process.env.HOME_JOURNEY || process.env.FOOTPRINT_JOURNEY) {
+    if(process.env.HOME_JOURNEY || process.env.FOOTPRINT_JOURNEY || process.env.IMPOSSIBLE_JOURNEY) {
       const robots=!!process.env.FOOTPRINT_JOURNEY;
-      const title=robots?'The Human Footprint':'The Long Way Home';
-      const count=robots?5:6;
+      const title=process.env.IMPOSSIBLE_JOURNEY?'The Impossible Worlds':robots?'The Human Footprint':'The Long Way Home';
+      const count=process.env.IMPOSSIBLE_JOURNEY||robots?5:6;
       await p.waitForFunction(()=>window.guide);
       await p.evaluate(()=>window.keepHeadsetScene=true);
       try{
       await say('Stella, start '+title);
       for(let n=1;n<=count;n++){
         await context(title+' '+n+' of '+count);
-        if(robots && n===1){
+        if(count===5 && n===1){
           await say('Show me this step');
-          await context('Perseverance left those paired tracks');
+          await context(robots?'Perseverance left those paired tracks':'Follow the Sun from its first peek');
         }
         if(n===3){
           await say('Pause journey');
@@ -583,7 +583,7 @@ try {
         if(n<count)await say('Next stop');
       }
       await say('End journey');
-        if(!robots)await p.waitForFunction(name=>!!scene.getObjectByName(name),room?'Earth sky window':'Observer horizon');
+        if(count===6)await p.waitForFunction(name=>!!scene.getObjectByName(name),room?'Earth sky window':'Observer horizon');
         assert.deepEqual(guideErrors,[]);
       }finally{console.log(await p.evaluate(()=>messages.slice(-3).map(s=>s.slice(-230))))}
       await browser.close();process.exit(0);
@@ -5801,7 +5801,8 @@ try {
         const names=(await caches.keys()).filter(k=>k.startsWith('space-explorer-room-'));
         const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
         const posters=['earth-night','io-heat','io-plains','kraken','ring-ice','inside-io','titan'].every(id=>paths.some(u=>u.pathname==='/scenes/'+id+'.webp'));
-        const exhibits=['/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
+        const exhibits=['/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
+          '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
           '/models/voyager.glb','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
         const fullTiles=paths.some(u=>/^\/scenes\/(perseverance|curiosity)\/\d+-/.test(u.pathname));
         return [names.length,paths.length,exhibits && !fullTiles && posters && !paths.some(u=>u.pathname.endsWith('.mp4')) && paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&
