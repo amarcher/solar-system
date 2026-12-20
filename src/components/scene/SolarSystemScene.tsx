@@ -25,6 +25,7 @@ import { SystemLabels } from './SystemLabels';
 import {AtlasLayer} from '../../features/atlas/AtlasLayer';
 import { MoonLens } from '../../features/visit/MoonLens';
 import type { Destination } from '../../features/visit/picking';
+import { ShadowLayer } from '../../features/pilot/ShadowLayer';
 import { TideLineup } from '../../features/pilot/TideLineup';
 import { VisitRig } from '../../features/visit/VisitRig';
 import type { Visit } from '../../features/visit/model';
@@ -398,7 +399,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
 
         {/* Suspend the orbit pass while a local scene owns the frame. Remounting it on each return allocates new GPU targets. */}
         {(visit || (!reducedMotion && settings.bloom)) && (
-          <EffectComposer enabled={!interior && !ringVisit} multisampling={settings.bloom && !reducedMotion ? 8 : 0}>
+          <EffectComposer enabled={!interior && !ringVisit && !pilot?.shadowView} multisampling={settings.bloom && !reducedMotion ? 8 : 0}>
             <>
               {!reducedMotion && settings.bloom && (
                 <Bloom intensity={1.2} luminanceThreshold={0.9} luminanceSmoothing={0.3} mipmapBlur />
@@ -407,6 +408,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
             </>
           </EffectComposer>
         )}
+        {pilot?.shadowView && <ShadowLayer view={pilot.shadowView}/>}
         {lineup && <TideLineup clock={lineup} heat={visit?.settings.pilot?.portraitHeat} cinema={!!visit?.settings.pilot?.cinema}/> }
         {sunsets&&!atlas&&<SunsetLayer view={sunsets}/>}
         {flyby&&!atlas&&<FlybyLayer view={flyby}/>}

@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Standing in the Shadow · three perspectives on the web
+
+Start [in space](https://spaceexplorer.tech/?scene=eclipse&shadow=space), [looking at the Moon from Earth](https://spaceexplorer.tech/?scene=eclipse&shadow=earth) or [at Tycho](https://spaceexplorer.tech/?scene=eclipse). On the lunar replay controls the cone icon opens the side view. Drag across the axis to rotate. Select Earth for a north-up geocentric view. Select the Moon to return to your Tycho lens. Pause or drag the time slider to compare one instant. Copy a paused view with the link icon. Try “Show me this eclipse from space”, “Show me the Moon from Earth” and “Back to Tycho”.
+
+The same views work for a locally visible total eclipse found in Sky via Watch from Tycho. “Back to Earth” returns to the original site there. Those personal replays have no sharing control. A site on the Moon can see the Sun covered before the whole Moon enters totality. The clock uses simultaneous geometric positions, without light-time correction. The diagram shortens the distance along the shadow axis. Earth, Moon and the umbral and penumbral cross sections at the Moon retain relative sizes. The white line indicates the local direction of travel. Colors, stars and shadow guides are illustrative. Earth lights use NASA Black Marble and the lunar map uses LRO imagery.
+
+The March 14, 2025 replay spans 03:50–10:10 UTC. The contact test compares the same Earth shadow as Sky to [NASA’s published times](https://science.nasa.gov/solar-system/moon/what-you-need-to-know-about-the-march-2025-total-lunar-eclipse/). Run check-shadow-view.mjs, check-eclipse.mjs, TYCHO=1 check-sky-eclipse.mjs and SKY_ECLIPSE=1 check-guide.mjs. The dedicated guided route and stereo headset presentation are pending.
+
 ### Listen with the notes closed
 
 Start [Outer Worlds](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds). Select the chapter dots or Journey notes in the headset and choose the speaker. The notes close. Narration uses the device’s installed English voice and follows each stop you choose. When a demonstration reveals a new observation, the reader speaks it. The current dot becomes a speaker on screen. In XR the journey icon lights up. Reopen the notes to stop narration. No call or microphone is needed. Without a local English voice, notes remain available.

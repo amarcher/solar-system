@@ -92,11 +92,15 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       (pilot.cinema ? '' : 'Small dots below each moon fill once per completed orbit. ') +
       ' Offer “Which moons are stretching right now?” Drag sideways through time, tap a moon to follow it, or say “show me orbital resonance”. ' +
       (paused ? 'Paused. ' : 'Playing. ') + pilot.alignmentClock.paceBrief() + ' ' + pullBrief;
+  if (pilot.shadowView) return '[Lunar eclipse] ' + (pilot.shadowView.perspective==='earth'
+    ? 'Moon from the center of Earth, north up. Copper light is illustrative. '
+    : 'Earth and Moon from space. Amber rim is the umbra, blue rim is the outer edge of partial shade. Axial distance compressed. Drag to rotate. ') +
+    (skyDate ?? '14 March 2025') + ' ' + (eclipseStatus ?? '') + ' Offer “show Earth’s shadow”, “show the Moon from Earth” or “back to Tycho”. Time is shared.';
   if (aim.dated || aim.sunrise)
     return (
       '[Lunar surface] Tycho crater. ' + tychoRelief + ' Lighting is simulated. ' +
       (aim.eclipse
-        ? (skyDate ?? '14 March 2025') + ' lunar eclipse replay. Earth crosses the Sun. The atmospheric glow is illustrative. City lights, when visible, use enhanced NASA Black Marble 2016 imagery. ' +
+        ? (skyDate ?? '14 March 2025') + ' lunar eclipse replay. Earth crosses the Sun. Offer “show Earth’s shadow” for the view from space. The atmospheric glow is illustrative. City lights, when visible, use enhanced NASA Black Marble 2016 imagery. ' +
           eclipseSite(aim.eclipse) + ', ' + aim.eclipse + ' lens. ' +
           'Telephoto moves to the peak slope to frame the ridge. Other lenses use the floor. ' +
           (eclipseStatus ? ' ' + eclipseStatus + '.' : '') +

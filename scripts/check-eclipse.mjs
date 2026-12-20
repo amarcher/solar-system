@@ -66,6 +66,9 @@ try {
     await range.focus();
     await page.keyboard.press('Home');
     for (let i = 0; i < 5; i++) await page.keyboard.press('PageUp');
+    // The replay now continues beyond final penumbral exit. Keep the
+    // original 06:50 UTC sample used in the round-trip image comparison.
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowLeft');
     assert.match(await range.getAttribute('aria-valuetext'), /Totality/);
     await page.waitForTimeout(500);
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/lunar-entry-' + touch + '.jpg' });
