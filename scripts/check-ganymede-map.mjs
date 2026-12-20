@@ -32,9 +32,15 @@ try {
   });
   await p.goto('/?scene=ganymede-flex');
   await p.waitForLoadState('networkidle');
-  await p.waitForFunction(() => window.scene?.getObjectByName('resonance-plane-ganymede'), null, {
-    timeout: 8000,
-  });
+  await p.waitForFunction(() => {
+    const plane = window.scene?.getObjectByName('resonance-plane-ganymede');
+    let ready = false;
+    plane?.traverseVisible(o => {
+      if (o.userData.destination?.id === 'ganymede' && o.material?.map?.image?.width === 2048) ready = true;
+    });
+    return ready;
+  }, null, { timeout: 8000 });
+  assert.equal(await p.evaluate(() => !!scene.getObjectByName('ganymede-aurora')), false);
   await p.evaluate(async () => {
     const src = document.querySelector('[data-solar-canvas] canvas');
     const canvas = document.createElement('canvas');

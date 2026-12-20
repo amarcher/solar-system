@@ -63,6 +63,7 @@ interface PlanetOrbitProps {
   circularOrbits?:boolean;
   /** Tabletop visibility aid in scene units. Never scale the moon system. */
   room?: {radiusBoost:number;arrival:number;background:import('../../sceneLayout/background').Background};
+  roomAurora?: boolean;
   selectedMoonId?: string;
   pointedIds?: string[];
   insideIo?: boolean;
@@ -76,7 +77,7 @@ interface PlanetOrbitProps {
   hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomLift, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ roomAurora, insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomLift, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const space = useFocusedSpace();
   const locating = useContext(EarthSiteContext)?.locate;
   const globe = useRef<Group>(null);
@@ -240,6 +241,8 @@ export function PlanetOrbit({ insideIo, stormGuide, pointedIds, tideSource, tida
             // The transit has its own reduced-motion hold until explicit Play.
             paused={pass && visit ? visit.paused : paused}
             hidePath={(moon.id==='moon' && !!locating) || (!!roomSite && !roomLift) || visit && (visit.pilot?.cinema || (visit.pilot && !resonance && visit.pilot.place.feature !== 'io-transit' && visit.pilot.place.feature !== 'europa-eclipse' && visit.moonId===moon.id) || visit.view !== 'orbit' || (!ringSystem(planet.id) && !major.includes(moon)))}
+            aurora={moon.id === 'ganymede' && !resonance && (room ? roomAurora :
+              visit ? visit.view === 'orbit' && visit.moonId === moon.id : selectedMoonId === moon.id)}
             selected={moon.id === selectedMoonId && !(resonance && visit?.pilot && !visit.moonId)}
             interactive={moonsInteractive}
           />

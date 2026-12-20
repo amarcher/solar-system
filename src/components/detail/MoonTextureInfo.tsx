@@ -1,3 +1,4 @@
+import { auroraNote, auroraSource } from '../../data/ganymedeAurora';
 import { useSyncExternalStore } from 'react';
 import { spectrumLabel, subscribeSpectrum } from '../../utils/titanSpectrum';
 import type { Moon } from '../../types/celestialBody';
@@ -36,6 +37,7 @@ export function MoonTextureInfo({ moon, compact = false }: MoonTextureInfoProps)
       >
         <summary className="moon-texture-info__summary">{moon.id === 'titan' ? <TitanCredit /> : !asset || asset.illustration ? 'Imagined surface' : 'Image credit'}</summary>
         <div className="moon-texture-info__content">
+          {moon.id === 'ganymede' && <p>{auroraNote} <a href={auroraSource} target="_blank" rel="noreferrer">NASA · Hubble</a></p>}
           {asset?.coverage && <p>{asset.coverage}</p>}
           {!asset ? (
             <p>Illustration: this app does not have a photographic surface map for {moon.name}.</p>

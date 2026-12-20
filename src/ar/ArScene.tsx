@@ -4717,6 +4717,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             headsetSpectrum={planet.id === 'saturn' && moonsOf === 'saturn'
               ? { infrared: focusId === 'titan' && infrared, reducedMotion, displayedIR, displayed: setDisplayedIR }
               : undefined}
+            roomAurora={focusId === "ganymede" && !visiting && !lift && !rhythm}
             selectedMoonId={lift ? undefined : focusId === 'moon' || focusId === 'titan' || (rhythm && focusId && resonant(focusId)) ? focusId : undefined}
             tideSource={tideSource}
             tidalArrows={tidalView && tides && planet.id === 'jupiter'}
