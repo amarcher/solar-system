@@ -243,6 +243,7 @@ export function EdgeDialog({
               {breakupBrief} We replay three hours of gravity and collisions between 603 ice blocks in twenty
               seconds. Switch between 83,000 and 215,000 km from Saturn’s center. The camera pulls back as the
               pieces spread. Gold traces a block that starts nearer Saturn and blue traces one farther away.
+              The distance between their centers is measured in the simulation, even when the view is tilted.
               Choose the double arc to see both orbits. Select either pile to inspect it. {orbitComparison} Shape, lighting and scale are illustrative.
               <a href="https://science.nasa.gov/mission/cassini/faq/" target="_blank" rel="noreferrer">
                 NASA · How did the rings form? ↗

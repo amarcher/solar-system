@@ -2362,6 +2362,14 @@ try {
             return Math.max(...xs)-Math.min(...xs)<800 && near.parent.scale.x===wide.parent.scale.x;
           }));
           assert.equal(await read(),extended);
+          await say('How far apart are they?');
+          await context('close orbit 7281 m, wide orbit 624 m');
+          await say('Show me when they are a kilometer apart');
+          await context('close orbit 1000 m');
+          await p.waitForFunction(()=>scene.getObjectByName('Close fragment distance')?.userData.metres===1000);
+          await say('Show me the end');
+          await p.waitForFunction(()=>scene.getObjectByName('Wide fragment distance')?.userData.metres===624 &&
+            scene.getObjectByName('Close fragment distance')?.userData.metres===7281);
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/both-orbits-'+tabletop+'.jpg',quality:95});
           await press('Return to one orbit');
           await p.waitForFunction(()=>!scene.getObjectByName('Wide ice moon fragments'));

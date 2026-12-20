@@ -54,6 +54,45 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if (process.env.ICE_MEASURE) {
+    await p.goto('/planets/saturn?breakup=both', {waitUntil:'networkidle'});
+    const button = name => p.getByRole('button',{name,exact:true});
+    await button('Follow two pieces').waitFor();
+    await button('Talk to Stella').click();
+    await p.waitForFunction(()=>window.session);
+    const ask = async (message, answer) => {
+      await p.evaluate(message => {
+        updates.length=0;
+        session.onMessage({source:'user',message});
+      },message);
+      await p.waitForFunction(s=>updates.some(text=>text.includes(s)),answer);
+    };
+    const distance = (name,m) => p.waitForFunction(
+      ([name,m])=>scenes.some(scene=>scene.getObjectByName(name+' fragment distance')?.userData.metres===m),[name,m]);
+    await ask('Show me when they’re a kilometer apart.', 'close orbit 1000 m');
+    await distance('Close',1000);
+    const time=()=>p.getByRole('slider').inputValue();
+    const held=await time();
+    assert(Number(held)>52 && Number(held)<53);
+    await ask('How far apart are they now?', 'wide orbit');
+    assert.equal(await time(),held);
+    await ask('Resume','Three simulated hours');
+    await ask('Pause when they are two kilometers apart','Playback will pause at 2000 m');
+    await distance('Close',2000);
+    await button('Resume breakup').waitFor();
+    await ask('Show me the end','close orbit 7281 m');
+    await distance('Close',7281);
+    await distance('Wide',624);
+    await ask('Move farther from Saturn','Wide orbit, 215,000');
+    await ask('Show me when they are 1 km apart','do not reach');
+    assert.equal(await time(),'180');
+    await ask('Hide the trails','follow two pieces');
+    await button('Follow two pieces').waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Web distance readout, seek, automatic stop and unreachable target passed');
+    await browser.close();
+    process.exit(0);
+  }
   if(process.env.JOURNEY_VOICE){
     await p.addInitScript(journeyVoice,'local');
     await p.goto('/?scene=kraken&journey=outer-worlds',{waitUntil:'networkidle'});
