@@ -1,3 +1,4 @@
+import { moonFraming } from '../features/pilot/moonLaunch';
 import { ioPlainsSite } from '../features/pilot/ioEruption';
 import { Raycaster, Matrix4, Quaternion, Vector3, Object3D } from 'three';
 import { advanceFlight, siteCruise } from '../features/pilot/flight';
@@ -53,7 +54,7 @@ export function moonSite(id: Companion, head: Vector3, facing: Vector3, mark?: M
   const spot = mark?.id === id ? mark : undefined;
   // Frame both the vent and Jupiter only on the default arrival.
   const bearing = id === 'io' && !spot
-    ? new Vector3(-1, 0, 0).applyAxisAngle(site, .19)
+    ? new Vector3(-1, 0, 0).applyAxisAngle(site, moonFraming.io.yaw)
     : spot?.view?.bearing;
   const cruise = siteCruise(id, spot?.normal ?? site, bearing, spot?.view?.clearance ?? 0.002);
   cruise.clearance = 0.002;

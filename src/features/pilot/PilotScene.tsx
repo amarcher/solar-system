@@ -1,4 +1,4 @@
-import { ioPlainsSite } from './ioEruption';
+import { moonLaunch } from './moonLaunch';
 import { useJournal } from '../journal/useJournal';
 import {sandStudy,sandNote} from '../dragonfly/washField';
 import {scoutFlight,scoutNote} from '../dragonfly/scout';
@@ -99,7 +99,7 @@ import { loadHorizons, sunriseAim, advanceSunrise } from './sunrise';
 import { loadPeak } from './peak';
 import { loadTycho } from './tycho';
 import { tychoArrival } from './tychoFlight';
-import { siteCruise, europaObserver, adjustHeight, canFly, landingCruise, launch, duneApproach, landHere } from './flight';
+import { europaObserver, adjustHeight, canFly, landingCruise, launch, duneApproach, landHere } from './flight';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getPlanetById } from '../../data/planets';
 import { getMoonById } from '../../data/moons';
@@ -250,23 +250,12 @@ function LunarReplay({ host, saved }: FlightProps) {
 // viewpoint was picked on the globe to put Jupiter just over the lava.
 function startFlyover(flyover: Flyover, reduced: boolean): Entry {
   const moon = flyoverWorld[flyover];
-  const cruise = moon === 'io'
-    ? siteCruise(moon, ioPlainsSite())
-    : launch(moon);
-  cruise.moving = !reduced;
-  cruise.tilt = 1;
-  // Look along the lava field, cross the grooves obliquely, and rise
-  // high enough above Callisto to see the far wall before descending.
-  const framing = {
-    io: { yaw: .19, pitch: -.48, clearance: .00078 },
-    ganymede: { yaw: .52, pitch: -.82, clearance: .0035 },
-    callisto: { yaw: -.12, pitch: -.85, clearance: .0038 },
-  }[moon];
-  cruise.clearance = framing.clearance;
+  const aim = moonLaunch(moon, false);
+  aim.cruise.moving = !reduced;
   return {
     step: 0,
     place: { planet: 'jupiter', moon, level: 'surface', flyover },
-    aim: { ...neutral(), pitch: framing.pitch, yaw: framing.yaw, cruise },
+    aim,
   };
 }
 

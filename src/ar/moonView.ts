@@ -4,6 +4,8 @@ import { launch, type Cruise } from '../features/pilot/flight';
 import { toBody } from '../features/pilot/relief';
 import { readView, viewLink } from '../features/pilot/viewpoint';
 import { SkyFrame } from '../features/pilot/skyFrame';
+import { flyoverWorld, isFlyover } from '../features/pilot/expedition';
+import { moonLaunch } from '../features/pilot/moonLaunch';
 import { moonSite } from './moonSite';
 
 // Installed links carry the original moon path. A browser transfer carries
@@ -14,30 +16,45 @@ export function moonView(link: string) {
   const path = address.split('?', 1)[0];
   const browser = path === '/ar' || path === '/ar/';
   const match = /^\/planets\/jupiter\/moons\/([a-z]+)\/?$/.exec(path);
-  if (!match && !browser) return;
+  if (!match && !browser && path !== '/') return;
   const search = address.slice(path.length);
   const params = new URLSearchParams(search);
-  const id = match?.[1] ?? params.get('moon') ?? undefined;
-  if (!galilean(id) || params.get('scene') !== 'orbit' || !params.has('viewpoint')) return;
   for (const key of ['moon', 'viewpoint', 'scene', 'phases'])
     if (params.getAll(key).length > 1) return;
-  const view = readView('orbit', search, id);
+  const scene = params.get('scene') ?? '';
+  const named = scene === 'europa' ? scene : isFlyover(scene) ? flyoverWorld[scene] : undefined;
+  if (named) {
+    if (match || params.has('moon') || params.has('viewpoint') || params.has('phases')) return;
+  } else if (path === '/' || scene !== 'orbit' || !params.has('viewpoint')) return;
+  const id = named ?? match?.[1] ?? params.get('moon') ?? undefined;
+  if (!galilean(id)) return;
+  const view: ReturnType<typeof readView> = named
+    ? { aim: moonLaunch(id, true), paused: false }
+    : readView('orbit', search, id);
   if (!view || (params.has('phases') && !view.phases)) return;
 
-  const cruise = view.aim.cruise ?? launch(id);
+  return {
+    ...moonPose(id, view.aim.cruise ?? launch(id), view.aim.yaw),
+    paused: view.paused,
+    meanSky: view.meanSky,
+    frame: () => new SkyFrame(view.phases),
+  };
+}
+
+// Capture the current simulated site without carrying flight momentum,
+// room offsets or physical head rotation back into the model.
+export function moonPose(id: Companion, cruise: Cruise, yaw = 0) {
   const orientation = new Quaternion().fromArray(cruise.orientation).normalize();
   const normal = toBody(new Vector3(0, 0, 1).applyQuaternion(orientation), new Vector3());
   // Compose only horizontal yaw. The headset supplies pitch, roll and optics.
-  orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), view.aim.yaw));
-  const site = { ...cruise, orientation: orientation.toArray() };
+  orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), yaw));
+  const site = { ...cruise, moving: false, speed: 0, orientation: orientation.toArray() };
   return {
-    id, normal, site, paused: view.paused,
-    meanSky: view.meanSky,
-    frame: () => new SkyFrame(view.phases),
+    id, normal, site,
     enter(head: Vector3, facing: Vector3) {
       const anchor = moonSite(id, head, facing);
       Object.assign(anchor.cruise, {
-        orientation: [...site.orientation], height: cruise.height, clearance: cruise.clearance,
+        orientation: [...site.orientation], height: site.height, clearance: site.clearance,
       });
       return anchor;
     },

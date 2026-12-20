@@ -5835,10 +5835,14 @@ try {
     await browser.close();
     process.exit(0);
   }
-  const moonLink = process.env.XR_MOON_LINK;
+  const flightLink = process.env.XR_FLIGHT_LINK;
+  const moonLink = flightLink?.split('-')[0] ?? process.env.XR_MOON_LINK;
   const titanLink = process.env.XR_TITAN;
   let savedContact;
-  if (process.env.XR_LESSON) {
+  if (flightLink) {
+    const query = '?scene=' + encodeURIComponent(flightLink);
+    await page.goto(process.env.XR_HANDOFF ? '/ar?launch=app&link=' + encodeURIComponent('/' + query) : '/ar' + query);
+  } else if (process.env.XR_LESSON) {
     if (process.env.MOON_ECLIPSE) {
       await page.goto('/?scene=europa-eclipse',{waitUntil:'networkidle'});
       await page.waitForFunction(()=>window.iceScene);
@@ -5938,14 +5942,15 @@ try {
   };
   if (process.env.XR_LESSON) {
     const mode = process.env.XR_LESSON;
-    await page.getByRole('button',{name: mode==='ar' ? 'In my room' : 'In space · VR'}).click();
+    if (!process.env.XR_HANDOFF)
+      await page.getByRole('button',{name: mode==='ar' ? 'In my room' : 'In space · VR'}).click();
     await page.waitForFunction(()=>window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 60);
     if (moonLink) {
       const vr = mode === 'vr';
       await page.waitForFunction(name=>!!scene.getObjectByName(name),vr?'surface-tiles-'+moonLink:'Moon site marker');
       await page.waitForTimeout(800);
       await shot(mode+'-linked-'+moonLink);
-      const readSite = () => page.evaluate(([id,vr])=>{
+      const readSite = (immersive = vr) => page.evaluate(([id,vr])=>{
         let globe;
         scene.traverseVisible(m=>{if(m.userData.destination?.id===id && m.geometry?.type==='SphereGeometry')globe=m});
         const [a,b]=eye.cameras.map(c=>scene.position.clone().setFromMatrixPosition(c.matrixWorld));
@@ -5954,17 +5959,55 @@ try {
         const local=globe.worldToLocal(point.clone());
         const facing=local.clone().normalize().dot(globe.worldToLocal(midpoint).normalize());
         return {normal:local.normalize().toArray(),facing,controls:Object.keys(panels())};
-      },[moonLink,vr]);
+      },[moonLink,immersive]);
       const restored = await readSite();
       console.log(mode,moonLink,restored);
-      assert.ok(Math.hypot(...restored.normal.map((v,i)=>v-[-.168,.224,-.96][i]))<.0001);
+      const expected = !flightLink ? [-.168,.224,-.96] : moonLink === 'io' ? [-.194662,.364677,.910559] : [-.6,.8,0];
+      const errorAtStart = site => Math.hypot(...site.normal.map((v,i)=>v-expected[i]));
+      assert.ok(errorAtStart(restored)<.0001);
       if(!vr) assert.ok(restored.facing>.99);
       await glance();
+      if (flightLink && vr) {
+        await click('Pause');
+        await page.waitForFunction(()=>panels().Resume);
+      }
       await panel('Resume');
       await pressController('Resume');
       await page.waitForFunction(()=>panels().Pause);
       await pressController('Pause');
       await page.waitForFunction(()=>panels().Resume);
+      if (process.env.XR_HANDOFF) {
+        await click('Go to space');
+        await click('Visit marked site');
+        await page.waitForFunction(name=>!!scene.getObjectByName(name) && panels().Resume,'surface-tiles-'+moonLink);
+        await page.waitForTimeout(950);
+        await shot('immersive-linked-'+moonLink);
+        assert.ok(errorAtStart(await readSite(true))<.0001);
+        await click('Start flying');
+        await page.waitForFunction(()=>panels().Hover);
+        await page.waitForTimeout(1400);
+        await click('Hover');
+        await page.waitForFunction(()=>panels()['Start flying']);
+        const flown = await readSite(true);
+        assert.ok(errorAtStart(flown)>.0001);
+        await click('Back to my room');
+        await page.waitForFunction(name=>!scene.getObjectByName(name) && scene.getObjectByName('Moon site marker'),'surface-tiles-'+moonLink);
+        await page.waitForTimeout(900);
+        const pin = await readSite();
+        assert.ok(pin.facing>.99);
+        assert.ok(Math.hypot(...pin.normal.map((v,i)=>v-flown.normal[i]))<.0001);
+        await shot('pin-return-'+moonLink);
+        await click('Go to space');
+        await click('Visit marked site');
+        await page.waitForFunction(name=>!!scene.getObjectByName(name) && panels().Resume,'surface-tiles-'+moonLink);
+        await page.waitForTimeout(800);
+        const again = await readSite(true);
+        assert.ok(Math.hypot(...again.normal.map((v,i)=>v-flown.normal[i]))<.0001);
+        console.log('Room return and second hover', pin.normal, again.normal);
+        assert.deepEqual(errors, []);
+        await browser.close();
+        process.exit(0);
+      }
       if (vr) {
         await pressController('Start flying');
         await page.waitForFunction(()=>panels().Hover);

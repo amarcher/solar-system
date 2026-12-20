@@ -69,3 +69,37 @@ it('returns a stationary web view without including physical room coordinates or
   expect(restored.normal.distanceTo(saved.normal)).toBeGreaterThan(.0001);
   expect(moonReturn(origin, first.id, {...first.cruise, height: 200}, frame)).toBeUndefined();
 });
+
+it.each([
+  ['io-plains', 'io', -.194662, .364677, .910559, .19],
+  ['ganymede-grooves', 'ganymede', -.6, .8, 0, .52],
+  ['callisto-basin', 'callisto', -.6, .8, 0, -.12],
+  ['europa', 'europa', -.6, .8, 0, 0],
+] as const)('opens %s facing the web heading with a stationary tracked observer', (scene,id,x,y,z,yaw) => {
+  for (const root of ['/', '/ar', '/ar/']) {
+    const visit = moonView(root+'?scene='+scene+'&utm_source=space#ignored')!;
+    expect(visit.id).toBe(id);
+    expect(visit.paused).toBe(false);
+    const normal = new Vector3(x,y,z).normalize();
+    expect(visit.normal.distanceTo(normal)).toBeLessThan(1e-7);
+    const head = new Vector3(.3,1.6,-.1);
+    const facing = new Vector3(1,0,0);
+    const anchor = visit.enter(head, facing);
+    expect(anchor.cruise.moving).toBe(false);
+    const eye = new Object3D();
+    const scale = anchor.update(eye,new Vector3(),new Quaternion(),1,1/60);
+    eye.scale.setScalar(scale);
+    const expected = new Vector3(-1,0,0).projectOnPlane(normal).normalize().applyAxisAngle(normal,yaw);
+    expect(facing.applyQuaternion(eye.quaternion).distanceTo(expected)).toBeLessThan(1e-7);
+    expect(eye.localToWorld(head).normalize().distanceTo(normal)).toBeLessThan(1e-7);
+  }
+});
+
+it('does not turn an ambiguous link or a bad snapshot into a new landing', () => {
+  for (const address of [
+    '/?scene=io-plains&scene=europa', '/ar?scene=io-plains&viewpoint=bad',
+    '/?scene=io-plains&phases=bad', '/ar?scene=io-plains&moon=io',
+    '/planets/jupiter/moons/io?scene=europa', '/ar?scene=europa-eclipse',
+    '/other?scene=callisto-basin', '/?scene=orbit&moon=io&viewpoint=1,0,0,1,1,1',
+  ]) expect(moonView(address)).toBeUndefined();
+});
