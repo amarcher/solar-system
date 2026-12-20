@@ -109,6 +109,6 @@ export function useJupiterPhoto(
     answer,
     show,
     close,
-    dialog: enabled && view ? { plate, view, choose: select, report, close, position, setPosition, winds, setWind, grid, reduced } : undefined,
+    dialog: enabled && view ? { plate, loading: status === 'loading', view, choose: select, report, close, position, setPosition, winds, setWind, grid, reduced } : undefined,
   };
 }
