@@ -1037,6 +1037,7 @@ try {
       await p.waitForFunction(()=>window.scenes.some(s=>s.getObjectByName('Earth below')?.material.uniforms.progress.value===.7));
       await check('Mark my launch site',/gold circle/);
       await check('Are these lights live?',/2016 Black Marble/);
+      await check('What is that reflection on the water?',/sunglint/);
       await check('Hide the marker',/Above Earth/);
       await check('Continue',/departing/);
       await p.waitForFunction(()=>history.state?.skyRoute?.steps===1);

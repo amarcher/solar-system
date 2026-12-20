@@ -1,3 +1,4 @@
+import {useEarthWater} from './earthWater';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, Vector3, type ShaderMaterial } from 'three';
@@ -15,6 +16,7 @@ export function LiftEarth({ lift }: { lift: SkyLift }) {
   const { settings } = useGraphicsQuality();
   const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   const surface = usePlanetTexture('earth', { maxWidth: settings.bodyWidth });
+  const water = useEarthWater();
   const cloud = useTexturePath('/textures/2k/earth_clouds.jpg');
   const lights = useTexturePath(!save && settings.bodyWidth >= 2048 ? earthNightMap.variants[0].path : '');
   const material = useRef<ShaderMaterial>(null);
@@ -25,6 +27,8 @@ export function LiftEarth({ lift }: { lift: SkyLift }) {
       right: { value: new Vector3() },
       forward: { value: new Vector3() },
       light: { value: new Vector3() },
+      waterMask: {value:null},
+      waterReady: {value:0},
       surfaceMap: { value: null },
       cloudMap: { value: null },
       lightMap: { value: null },
@@ -49,6 +53,8 @@ export function LiftEarth({ lift }: { lift: SkyLift }) {
     }
     u.radius.value = liftRadius(lift.height, camera.aspect, camera.fov);
     u.progress.value = lift.height * 0.7;
+    u.waterMask.value = water;
+    u.waterReady.value = Number(!!water);
     u.surfaceMap.value = surface;
     u.cloudMap.value = cloud;
     u.lightMap.value = lights;

@@ -1,3 +1,4 @@
+import {useEarthWater} from '../components/scene/earthWater';
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, Vector3, type Mesh, type ShaderMaterial } from 'three';
@@ -11,6 +12,7 @@ import type { SkyAscent } from './skyAscent';
 // avoids projecting one eye's frustum into the other during head turns.
 export function LaunchHorizon({ route }: { route: SkyAscent }) {
   const map = usePlanetTexture('earth');
+  const water = useEarthWater();
   const cloud = useTexturePath('/textures/2k/earth_clouds.jpg');
   const lights = useTexturePath(earthNightMap.variants[0].path);
   const material = useRef<ShaderMaterial>(null);
@@ -24,6 +26,8 @@ export function LaunchHorizon({ route }: { route: SkyAscent }) {
       right: { value: right },
       forward: { value: forward },
       light: { value: light },
+      waterMask: {value:null},
+      waterReady: {value:0},
       surfaceMap: { value: null },
       cloudMap: { value: null },
       lightMap: { value: null },
@@ -44,6 +48,8 @@ export function LaunchHorizon({ route }: { route: SkyAscent }) {
     if (!material.current) return;
     const u = material.current.uniforms;
     // A late map must not replace the uniform table already bound to WebGL.
+    u.waterMask.value = water;
+    u.waterReady.value = Number(!!water);
     u.surfaceMap.value = map;
     u.cloudMap.value = cloud;
     u.lightMap.value = lights;

@@ -7,6 +7,7 @@ import { MoonTerrain } from '../../features/pilot/MoonTerrain';
 import { RockySky } from '../../features/pilot/RockySky';
 import { rockyWorld } from '../../features/pilot/rockyWorld';
 import { WorldHold } from '../../features/pilot/worldHold';
+import { useEarthWater } from './earthWater';
 import { earthLight } from './earthLight';
 import { earthNightMap } from '../../data/textureManifest';
 import { bandAtRadius } from '../../data/ringBands';
@@ -106,6 +107,7 @@ export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, melas
   const earth = useMemo(() => planet.id === 'earth' ? earthLight() : undefined, [planet.id]);
   const closeEarth = showMoons && !teachingPhases && !lighting && !background ? earth : undefined;
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const water = useEarthWater(!!closeEarth);
   const lights = useTexturePath(closeEarth && !saveData && settings.bodyWidth >= 2048 ? earthNightMap.variants[0].path : '');
   const bands = useRingTexture(planet.id);
   const rings = useMemo(() => bands && ringLight(planet.id,bands),[planet.id,bands]);
@@ -114,7 +116,7 @@ export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, melas
   const cloudMap = useTexturePath(planet.id === 'earth' ? '/textures/2k/earth_clouds.jpg' : '');
 
   useFrame(({camera}, delta) => {
-    closeEarth?.update(lights);
+    closeEarth?.update(lights,water,cloudMap);
     const sunRay = closeEarth?.uniforms.earthSun ?? rings?.ringSun;
     if (sunRay && display.current) {
       const center = getPlanetPosition(planet.id);
@@ -199,6 +201,10 @@ export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, melas
       }
     }
   }, rotationRef ? -1.8 : 0);
+  useFrame(() => {
+    if (closeEarth && meshRef.current && cloudRef.current)
+      closeEarth.align(meshRef.current.rotation.y, cloudRef.current.rotation.y);
+  });
   useFrame(() => {
     if (!melas) morningSet.current = false;
     if (melas && !morningSet.current && !useRealRotation && axisRef.current && meshRef.current) {

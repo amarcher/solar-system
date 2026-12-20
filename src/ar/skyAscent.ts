@@ -132,6 +132,6 @@ export function ascentDescription(route: SkyAscent, name: string) {
         ? ' Say “mark my launch site” to find the starting point.'
         : '') +
     (route.descending ? ' Return to my sky skips the remaining descent.' : ' Return to my sky flies back.') +
-    ' This is an illustrated flight. Sun direction and the stars use the launch site and time. The clouds are illustrative. Where available, the city lights use NASA’s 2016 Black Marble composite with enhanced color and brightness. Not live weather or current lights.'
+    ' This is an illustrated flight. Sun direction and the stars use the launch site and time. Clouds and reflections are illustrated. Where available, the city lights use NASA’s 2016 Black Marble composite with enhanced color and brightness. Not live weather or current lights.'
   );
 }

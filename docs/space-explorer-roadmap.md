@@ -265,6 +265,14 @@ Open [tonight’s sky](https://spaceexplorer.tech/planets/earth?sky=tonight) on 
 - Uses the web star catalog, Milky Way, local horizontal ephemeris and horizon inputs. Planet lights and lunar size are enhanced. The horizon is illustrative. The Moon has oriented texture and phase lighting. Use the web telescope for eclipses and measured apparent diameters.
 - Verify with `OBSERVATORY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` using the scripted guide. Add `ROOM_GUIDE=1 XR_SPACE=1` for the installed entry simulation. Tests check rendered Jupiter pixels in each eye, a globe pin, time changes, direct selection, arrival framing and return in one XR and voice session. Hand and controller simulations do not establish physical comfort, sustained performance, passthrough contrast or live speech quality.
 
+### Reflections and shadows over Earth
+
+Focus [Earth](https://spaceexplorer.tech/planets/earth) in the Orrery. Turn the globe toward daylight and advance the clock at one hour per second. Watch for water brightening where the Sun reflects toward you. The same effect appears on ascent, during a stop above Earth and on return. Ask Stella “Why does the ocean shine?” or “Are those cloud shadows real?” [NASA explains sunglint](https://science.nasa.gov/earth/earth-observatory/sunglint-on-the-arabian-sea-90132/). The glint follows the viewing direction and sunlight. Roughness, brightness, weather and the height of the cloud layer are illustrative.
+
+Run `node scripts/build-earth-water.mjs` after rebuilding the Natural Earth land and lake index. The globe loads a roughly 97 KiB global water coverage grid on demand, without site coordinates. Tiny islands and narrow coasts can blend at this scale. Missing data or data saver disables the reflection. The Quest offline installation includes the mask.
+
+Use `BASE_URL=http://localhost:4326 node scripts/check-earth-light.mjs` for pixel comparisons with reflection, cloud shadow and city lighting independently disabled. Check ascent with SKY_LIFT=1 in check-sky-trip.mjs, with and without DAY=1. Run EARTH_LIGHT=1 with check-headset.mjs for stereo Earth and the observatory checks below for the ascent.
+
 ### A stop above Earth in Quest and on the web
 
 In the [Earth observatory](https://spaceexplorer.tech/planets/earth?sky=tonight), enter full space and select a light to take off. For a stop along the way, choose a visible target with “Find Jupiter” or Next sky object, then use the climb icon or “Rise above Earth”. Look down. “Mark my launch site” circles the spot below. “Hide the marker” clears it. Resume travels to the chosen body. Return to my sky carries the clock. Restore my launch moment goes back to the sky at departure, paused. Choose a different location by tapping the focused Earth and selecting Sky from this spot. Coordinates stay in this headset session.

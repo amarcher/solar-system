@@ -1656,6 +1656,8 @@ try {
                 });
               },image);
             };
+            await say('Why does the ocean shine?');
+            await context('sunglint');
             const plain=await center();
             await shot('held');
             await say('Mark my launch site');
@@ -6061,7 +6063,7 @@ try {
         const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
         const posters=['earth-night','io-heat','io-plains','kraken','ring-ice','inside-io','titan'].every(id=>paths.some(u=>u.pathname==='/scenes/'+id+'.webp'));
         const exhibits=['/models/ice-moon.bin','/textures/cassini/enceladus-south.jpg', '/textures/cassini/PIA07528.jpg','/data/blue-dot.json',
-          '/data/PIA23645.jpg','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
+          '/data/PIA23645.jpg','/data/earth-water-v1.bin','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
           '/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
           '/models/voyager.glb','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
@@ -7130,7 +7132,12 @@ try {
     );
     await page.waitForTimeout(1200);
     console.log(mode, 'start', await page.evaluate(() => [draws, ...Object.keys(panels())]));
+    // The overview can tuck Go to space into More. Exercise the
+    // controller path before checking the room-only action.
+    const tucked = mode==='AR' && !await page.evaluate(()=>!!panels()['Go to space']);
+    if (tucked) await panel('Go to space');
     assert.equal(await page.evaluate(() => !!panels()['Go to space']), mode === 'AR');
+    if (tucked) await click('More controls');
     if (process.env.CHECK_REENTRY) {
       if (mode==='AR') await checkRoomReturn();
       await click('Leave');
@@ -7203,7 +7210,7 @@ try {
         window.earthEyes=[];
         globe.onAfterRender=(renderer,_,cam)=>{
           const u=renderer.properties.get(globe.material).uniforms;
-          if(!u?.blackMarble?.value) return;
+          if(!u?.blackMarble?.value || !u.waterReady?.value) return;
           const light=scene.getObjectsByProperty('isPointLight',true).find(l=>l.intensity>0);
           const center=globe.getWorldPosition(scene.position.clone());
           const sun=light.getWorldPosition(center.clone()).sub(center).normalize();

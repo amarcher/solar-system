@@ -87,6 +87,7 @@ import { OverviewDock } from './components/ui/OverviewDock';
 import { ModeToggle } from './components/ui/ModeToggle';
 import { TimeControls } from './components/ui/TimeControls';
 import { returnSkyRequest, eclipseSideRequest } from './voice/guideRequests';
+import { sunglintAnswer } from './sceneLayout/sunglint';
 import { SkyLift, liftRequest, type LiftAction } from './sceneLayout/skyLift';
 import { guideSky, tonightPlan, tonightFromSpace, lightReading } from './voice/guideSky';
 import type { SkyBody } from './astronomy/skyFinder';
@@ -1399,7 +1400,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
             moments.recall(currentLift.origin);
             return 'Returning to the original sky and lens at the paused launch time.';
           }
-          if(currentLift)return currentLift.brief;
+          if(currentLift)return sunglintAnswer(message) ?? currentLift.brief;
           const observation = moments.command(message);
           if (observation) return observation;
           if (shadow.kind === 'lunar' && eclipseSideRequest(message,'tycho')) {
@@ -1425,6 +1426,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
                 return 'Returning to the original observing site on Earth at the current simulation time. Do not call another navigation tool.';
               } : canExplore && !news.reader && !news.atlas && !expedition && !opal.brief && !dragonfly.brief && !showRubin
                 ? message => {
+                  if(world?.id==='earth'){
+                    const answer=sunglintAnswer(message);
+                    if(answer)return answer;
+                  }
                   const pin = sceneChoices.current?.open ? earthSite : null;
                   if (world?.id === 'earth' && /^(?:stella,? )?(?:please )?(?:find me|find my location|show me my location|locate me)(?: on earth)?[.!?]?$/i.test(message.trim())) {
                     if (locating) return 'The approximate location is marked. Offer “show me tonight’s sky from there”.';
