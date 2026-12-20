@@ -1,7 +1,8 @@
+import { requestedPair, type DiameterDisplay } from './diameterPair';
 import { moons } from '../data/moons';
 import { planets } from '../data/planets';
 
-export const orbitHint = 'Visitors can point to one planet or moon and ask “What’s that?” After identifying one, point to another and ask “Which one is bigger?” Wait for confirmed targets, never guess. Visitors can ask “which one is …?” or “trace the orbit of …” for a temporary gold path here. Wait for the app’s cue. Keep the view and avoid navigation tools for these questions.';
+export const orbitHint = 'Visitors can point to one planet or moon and ask “What’s that?” After identifying one, point to another and ask “Which one is bigger?” Offer “show them to scale” after a comparison, or “show Earth and Jupiter side by side”. Wait for confirmed targets, never guess. Visitors can ask “which one is …?” or “trace the orbit of …” for a temporary gold path here. Wait for the app’s cue. Keep the view and avoid navigation tools for these questions.';
 export const orbitDuration = 6500;
 type World = (typeof planets)[number] | (typeof moons)[number];
 type SceneInquiry = (id: string, open: boolean) => string | undefined;
@@ -92,25 +93,29 @@ function chartWorld(id: string | undefined, parent: string | undefined) {
     : planets.find(p => p.id === id);
 }
 
-function compareDiameters(a: World, b: World) {
+function compareDiameters(a: World, b: World, scale = false) {
   const [large, small] = a.diameter >= b.diameter ? [a, b] : [b, a];
   const ratio = large.diameter / small.diameter;
   const relative = ratio < 1.01 ? 'Their catalog diameters are nearly equal.'
     : large.name + ' is about ' + +ratio.toPrecision(3) + ' times as wide as ' + small.name + '.';
   return 'Compare diameters in place. ' + large.name + ' is about ' + large.diameter +
     ' km across. ' + small.name + ' is about ' + small.diameter + ' km across. ' +
-    relative + ' The model enlarges small worlds for visibility. Do not infer size from the view or move the camera.';
+    relative + (scale
+      ? ' Showing ' + a.name + ' on the left and ' + b.name + ' on the right, as spheres with proportional diameters. The gap is illustrative. Rings omitted. Say “back to orbits” to return.'
+      : ' The model enlarges small worlds for visibility. Offer “show them to scale”. Do not infer size from the view or move the camera.');
 }
 
 // Keep the referent in this chart and conversation only. Never retain the
 // transcript. An unrelated utterance clears it even if the cue is still lit.
-export function createOrbitGuide(parent: string | undefined, trace: (id: string, second?: string) => string, pointing?: () => string | string[] | undefined): PointOrbit {
+export function createOrbitGuide(parent: string | undefined, trace: (id: string, second?: string) => string, pointing?: () => string | string[] | undefined, display?: DiameterDisplay): PointOrbit {
   let last: { body: World; session: object; until: number } | undefined;
   let comparison: { a: World; b: World; session: object; until: number } | undefined;
   return (message, session, inquire) => {
     const now = performance.now();
     const previous = last?.session === session && now < last.until ? last.body : undefined;
-    const pair = comparison?.session === session && now < comparison.until ? comparison : undefined;
+    const visible = display?.snapshot();
+    const pair = comparison?.session === session && now < comparison.until ? comparison
+      : visible && { ...visible, session, until: now + 45000 };
     comparison = undefined;
     last = undefined;
     const indicate = (id: string) => {
@@ -118,14 +123,32 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
       if (body) last = { body, session, until: now + 45000 };
       return trace(id);
     };
-    const named = orbitRequest(message, parent, indicate);
-    if (named) return named;
     const command = normalize(message);
+    const requested = display && requestedPair(command, pair ?? visible);
+    if (display && requested) {
+      display.show(requested);
+      comparison = { a: requested.a, b: requested.b, session, until: now + 45000 };
+      return compareDiameters(requested.a, requested.b, true);
+    }
+    if (visible && /^(?:(?:go )?back(?: to (?:the )?(?:orbits|model|solar system))?|close (?:the )?comparison|return to (?:the )?orbits)$/.test(command)) {
+      display?.close();
+      return 'Closed the size comparison. Stay in the original orbit view.';
+    }
+    if (visible && /^which (?:one )?is (?:bigger|larger|smaller|wider)$/.test(command)) {
+      comparison = { ...visible, session, until: now + 45000 };
+      return compareDiameters(visible.a, visible.b, true);
+    }
+    const named = orbitRequest(message, parent, indicate);
+    if (named) {
+      display?.close();
+      return named;
+    }
     const travel = /^(?:take (?:me|us) there|go there|fly (?:me |us )?there|visit (?:it|that one)|focus on (?:it|that one)|zoom in on (?:it|that one))$/.test(command);
     if (pair) {
       const choice = /^(?:take (?:me|us) to|fly to|go to|visit|focus on|zoom in on) the (bigger|larger|smaller) one$/.exec(command);
       if (choice && pair.a.diameter !== pair.b.diameter) {
         const pickFirst = (pair.a.diameter < pair.b.diameter) === (choice[1] === 'smaller');
+        display?.close();
         return {visit: pickFirst ? pair.a : pair.b};
       }
       if (travel || choice) {
@@ -133,6 +156,8 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
         return 'Ask which world to focus, ' + pair.a.name + ' or ' + pair.b.name + '. Do not navigate yet.';
       }
     }
+    if (visible && /^(?:what(?:'s| is) (?:this|that)|what am i looking at|which (?:one )?is (?:on the )?(?:left|right))$/.test(command))
+      return compareDiameters(visible.a, visible.b, true);
     if (pointing && /^which (?:one |of (?:these|those|the) two )?is (?:bigger|larger|smaller|wider)$/.test(command)) {
       const hit = pointing();
       const ids = Array.isArray(hit) ? hit : [previous?.id, hit];

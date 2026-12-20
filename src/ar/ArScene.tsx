@@ -1,3 +1,5 @@
+import { DiameterDisplay } from '../voice/diameterPair';
+import { DiameterView } from '../components/scene/DiameterView';
 import { useFramePace } from './useFramePace';
 import {restoreStudy} from '../features/interior/studyLink';
 import {BlueDot,dotRequest,title as dotTitle} from '../features/dot/model';
@@ -758,6 +760,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const camera = useThree((state) => state.camera);
   const xr = useThree((state) => state.gl.xr);
   const session = useXR((xr) => xr.session);
+  const [diameters] = useState(() => new DiameterDisplay());
+  const sizePair = useSyncExternalStore(diameters.subscribe, diameters.snapshot);
   const entryIce = useEntryIce(session);
   // Quest keeps the same immersive-ar session when the visitor chooses
   // Go to space. Scene actions and Stella follow the view they chose.
@@ -1161,6 +1165,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!flight.placed) return false;
     if (!body) setMoved(false);
     if (launchView && body?.id!==launchView.id) saveSky(undefined);
+    diameters.close();
     setCue(undefined);
     setComparison(undefined);
     setExhibit(undefined);
@@ -1835,7 +1840,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     originForView(view, origin.current.position);
     origin.current.quaternion.copy(view.turn).invert();
     if (row.current) row.current.position.copy(bodyPosition('jupiter'));
-    system.current.visible = !globe && !clouds && !ice && !photo && !rock && !ground && !signal && !showingCraft;
+    system.current.visible = !sizePair && !globe && !clouds && !ice && !photo && !rock && !ground && !signal && !showingCraft;
     if(surface && !signal){
       const before=surface.anchor.motion;
       const a=surface.anchor;
@@ -1962,7 +1967,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }, [cue]);
   const pointed = chartOpen ? cue ?? (hoveredId ? [hoveredId] : []) : [];
   const family = focused ? focused.parentId ?? focused.id : null;
-  const tappable = ascent || eclipse || lineup || visiting || surface || active ? [] : family ? [...(pass && focused ? [focused] : BODIES), ...MOON_BODIES
+  const tappable = sizePair || ascent || eclipse || lineup || visiting || surface || active ? [] : family ? [...(pass && focused ? [focused] : BODIES), ...MOON_BODIES
     .filter(moon => moon.parentId === family && (!rhythm || resonant(moon.id)) && (!pass || moon.id==='io' || moon.id==='europa'))
     .map(moon => pass && moon.id === 'io'
       ? {...moon, radius: transitRadius(moons.find(m=>m.id==='io')!.diameter)}
@@ -1975,6 +1980,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
   };
   const back = (toReport = false) => {
+    if (diameters.close()) return true;
     if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!openSky(observed);
     if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
     if (globe || ice || portal || clouds) {
@@ -3288,6 +3294,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     } else if (!focusId && !active && !surface && !visiting && (virtual || canPreview))
       add('journey','Outer Worlds journey',()=>journey.act('start'));
   }
+  if (sizePair) {
+    buttons.length = 0;
+    add('back', 'Return to orbits', diameters.close, false, true);
+  }
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
   else if (pendingDive && diveEntry && !browsing) {
     add('stella', diveEntry, () => {
@@ -3310,15 +3320,19 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       press: () => controls.expanded ? controls.collapse() : controls.expand(),
     });
   }
+  useLayoutEffect(() => {
+    if (!chartOpen || browsing) diameters.close();
+  }, [diameters, chartOpen, browsing]);
+  useLayoutEffect(() => () => { diameters.close(); }, [diameters, session, virtual]);
   const {pointers, pointOrbit} = useMemo(() => {
     const pointers = new OrbitPointers();
     const pointOrbit = chartOpen && !browsing
     ? createOrbitGuide(focusId ?? undefined, (id, second) => {
         setCue(second ? [id, second] : [id]);
         return 'Tracing its orbit in gold for a few seconds. The viewer may need to look around. Do not assume the body is visible.';
-      }, () => aimedControl ? undefined : pointers.read()) : undefined;
+      }, () => aimedControl ? undefined : pointers.read(), diameters) : undefined;
     return {pointers, pointOrbit};
-  }, [chartOpen, browsing, focusId]);
+  }, [chartOpen, browsing, focusId, diameters]);
   // The voice guide flies the viewer with the same moves as a tap.
   useEffect(() => {
     tapRef.current = tap;
@@ -3350,6 +3364,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
       journey,diveEntry,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world, guidedWindow:portal?.guided ? routes[portal.guided].title : undefined,
+      diameterPair:sizePair,
+      showDiameters:pair=>{
+        if (!flightRef.current.placed || !pointOrbit) return false;
+        diameters.show(pair);
+        return true;
+      },
       openChapter:link=>flightRef.current.placed && journey.openChapter(link),
       openStudy:(id,query)=>{
         // ArApp retries the link while the headset establishes its origin.
@@ -3744,7 +3764,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -3756,6 +3776,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
       {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
+        {sizePair && <DiameterView room pair={sizePair} close={diameters.close}/>}
         {ascent && <LaunchHorizon route={ascent}/>}
         {clouds && <JupiterFlight flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}

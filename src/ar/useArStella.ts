@@ -71,6 +71,8 @@ export interface ArControls {
   openSignal:()=>boolean;
   nearby: () => string;
   pointOrbit?: PointOrbit;
+  showDiameters?:(pair:import('../voice/diameterPair').DiameterPair)=>boolean;
+  diameterPair?:import('../voice/diameterPair').DiameterPair;
   choosePreview?: (message: string) => string | undefined;
   earthView: (side: 'day' | 'night') => boolean;
   spectrum: (infrared: boolean) => boolean;
@@ -157,6 +159,11 @@ function headsetLocation(view:ArControls) {
 }
 
 function sceneDescription(id: string | null, view: ArControls | null) {
+  if (view?.diameterPair) {
+    const {a,b} = view.diameterPair;
+    return '[Size comparison] ' + a.name + ' on the left (' + a.diameter + ' km across), ' +
+      b.name + ' on the right (' + b.diameter + ' km). The spheres share a diameter scale. The gap, spin and lighting are illustrative. Rings omitted. Say “back to orbits” to return.';
+  }
   if (view?.diveEntry) return 'The shared underwater chapter is waiting in the room. Only the visitor can enter the ocean. Invite them to select “' + view.diveEntry + '”. Wait for the dive before describing the scene.';
   const context = describeView(id, view) +
     (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (!view?.windowWorld && view?.journey?.brief?' '+view.journey.brief:'');
