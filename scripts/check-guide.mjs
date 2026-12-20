@@ -344,6 +344,14 @@ try {
       await wait('south at local noon');
       await say('Are those rings real?');
       await wait('Earth has no rings');
+      await say('Stand beneath the rings');
+      await wait('[Ringed Earth sunset]');
+      await say('Go to the equator');
+      await wait('overhead as a narrow line');
+      await say('Show me 45 degrees north');
+      await wait('45° N');
+      await say('Back to orbit');
+      await p.getByRole('button',{name:'Stand beneath the rings'}).waitFor();
       await say('Remove the rings');
       await p.getByRole('button',{name:'Give Earth rings'}).waitFor();
       await say('Go back');

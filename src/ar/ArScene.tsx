@@ -1365,13 +1365,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
     return true;
   };
-  const openYear=(query?:string,origin: Seasons['origin']='uranus',upright=false,ringed=false)=>{
+  const openYear=(query?:string,origin: Seasons['origin']='uranus',upright=false,ringed=false,coast=false)=>{
     if(!session||!flyTo(BODY_BY_ID.get(origin)!,true))return;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const anchor=anchorInFront(trackedHead(),direction,{distance:1.55,drop:.04});
     const model=new Seasons(reducedMotion,origin,upright,ringed);
+    if(coast)model.stand();
     if(query)restoreStudy(model,query);
     setExhibit({session,section:model,anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
@@ -2154,11 +2155,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const skyOpacity = (globe || rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = ice?.ice.tabletop && !virtual ? 0 : skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = !sunsets && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = year?.coast===undefined && !sunsets && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
-      spot.current.visible = !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !clouds && !ice && !surface && !visiting && flight.space > 0.002;
+      spot.current.visible = year?.coast===undefined && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !clouds && !ice && !surface && !visiting && flight.space > 0.002;
       spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
       spotMaterial.current.opacity = flight.space * 0.6;
     }
@@ -2215,6 +2216,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(shadowReplay && (shadowReplay.crater||shadowReplay.loading||shadowReplay.view.perspective==='earth')){
       shadowReplay.show('space');controls.show();return true;
     }
+    if(year?.leaveCoast()){controls.show();return true;}
     if (globe || ice || portal || clouds) {
       setExhibit(undefined);
       controls.show();
@@ -2632,7 +2634,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     if(globe){
       const model=globe.section;
-      if(model instanceof Sunsets||model instanceof Observatory||model instanceof Dawn||model instanceof Dive||model instanceof Descent)return; // Keep the landscape fixed in tracking space.
+      if((model instanceof Seasons && model.coast!==undefined)||model instanceof Sunsets||model instanceof Observatory||model instanceof Dawn||model instanceof Dive||model instanceof Descent)return; // Keep the landscape fixed in tracking space.
       const state=radioGrip.current;
       const x=first.now.dot(globe.right),y=first.now.y;
       const span=second?second.now.distanceTo(first.now):0;
@@ -3279,7 +3281,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const dotNote=portrait&&(portrait.failed?portrait.reading:portrait.notes?portrait.line+' · NASA/JPL-Caltech. Illustrated journey.':undefined);
   const dotListen=useDotNarration(portrait,stella==='on'||stella==='connecting',session);
   const passNote=encounter&&(encounter.failed?encounter.reading:encounter.notes?'25 Aug 1989 · '+encounter.reading+'. JPL Horizons reconstruction. Moons enlarged on path. Adaptive lens, illustrative colors. Gray marks gaps in Voyager imagery.':undefined);
-  const yearNote=year&&(year.failed?year.reading:year.notes?year.ringed?year.ringNote:year.upright?year.name+' · '+year.comparison:(year.paused?year.reading:year.name+' · Northern '+year.season)+'. Amber marks north. Four dots mark equinoxes and solstices. Sizes and spin rates are illustrative.':undefined);
+  const yearNote=year&&(year.failed?year.reading:year.notes?year.coast!==undefined?year.reading+' Imaginary rings and coast at sunset.':year.ringed?year.ringNote:year.upright?year.name+' · '+year.comparison:(year.paused?year.reading:year.name+' · Northern '+year.season)+'. Amber marks north. Four dots mark equinoxes and solstices. Sizes and spin rates are illustrative.':undefined);
   const skyNote=lookout&&(lookout.failed?'Sky data unavailable. Return to Earth and try again.':lookout.notes?lookout.reading+'. Simulated compass, enlarged lights and illustrative landscape.':undefined);
   const strip=!!descent?.instruments && !descent.notes;
   const venusNotes=descent?.notes?greenhouse+' Illustrated descent, rocks and clouds. Magellan relief when available.':descent?.instruments?readout(descent.height):undefined;
@@ -3416,15 +3418,21 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('nextPhoto','Next month',()=>sunsets.seek(sunsets.index+1));
     add('info',sunsets.notes?'Hide sunset notes':'About the sunsets',()=>{sunsets.notes=!sunsets.notes;sunsets.changed()});
   } else if(year){
-    add('back','Back to '+year.originName,back);
+    add('back',year.coast!==undefined?'Back to orbit':'Back to '+year.originName,back);
     if(year.data){
       add('previousPhoto',year.upright?'Previous reference date':'Previous season',()=>year.step(-1));
       motion(year.paused,()=>year.command(year.paused?'resume':'pause',back));
       add('nextPhoto',year.upright?'Next reference date':'Next season',()=>year.step(1));
+      if(year.coast!==undefined){
+        add('backLatitude','Previous latitude',()=>year.shiftLatitude(-1));
+        add('nextStop','Next latitude',()=>year.shiftLatitude(1));
+      }else{
+      if(year.ringed)add('land','Stand beneath the rings',()=>year.stand());
       add('lens',year.close?'Whole orbit':'Follow planet',()=>year.toggle());
       if(year.world==='earth')add('earthRings',year.ringLabel,()=>year.setRings(!year.ringed),year.ringed);
       add(year.upright?'tilted':'upright',year.tiltLabel,()=>year.setUpright(!year.upright),year.upright);
       add('lineup','Compare '+year.nextName,()=>year.compare(year.next));
+      }
       add('info',year.notes?'Hide season notes':'About planetary seasons',()=>{year.notes=!year.notes;year.changed()});
     }
   } else if(ascent && observed){
@@ -4163,7 +4171,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(!active&&!browsing&&!surface&&!visiting&&!portrait&&dotRequest(question))return openBlueDot();
         if(!active&&!browsing&&!surface&&!visiting&&!encounter&&passageRequest(question,focusId==='neptune'))return openEncounter();
         const seasons=seasonEntry(question,focusId==='uranus');
-        if(!active&&!browsing&&!surface&&!visiting&&seasons)return openYear(undefined,seasons.world,seasons.upright,seasons.ringed);
+        if(!active&&!browsing&&!surface&&!visiting&&seasons)return openYear(undefined,seasons.world,seasons.upright,seasons.ringed,seasons.coast);
         if(!active&&!browsing&&requestDescent(question,focusId==='venus'))return openDescent();
         if(!active&&!browsing&&requestDawn(question,focusId==='mercury'))return openDawn();
         const ocean=diveRequest(question,focusId??undefined);
@@ -4504,7 +4512,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <SunsetLayer room immersive={virtual} view={sunsets} select={month=>holdTap({id:'sunset',seconds:month})}/>
         </group>}
         {globe && year && <group name="Seasons exhibit" position={globe.anchor} rotation-y={globe.yaw} scale={.66}>
-          <SeasonModel model={year} press={index=>holdTap({id:'season-'+index})}/>
+          <SeasonModel model={year} room={!virtual} press={index=>holdTap({id:'season-'+index})}/>
         </group>}
         {globe && lookout && <group name="Earth observatory" position={globe.anchor} rotation-y={globe.yaw}>
           <EarthSky model={lookout} choose={id=>holdTap({id:'sky-'+id})} aim={point=>setAim(point,lookout)} leave={()=>clearAim(lookout)}/>

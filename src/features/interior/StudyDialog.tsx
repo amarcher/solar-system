@@ -1,3 +1,4 @@
+import {coastCredit} from '../seasons/ringCoast';
 import { ringSource } from '../seasons/earthRings';
 import { JournalButton } from '../journal/access';
 import {
@@ -196,6 +197,7 @@ export function StudyDialog({
   const listen = useDotNarration(portrait, talking);
   const flight = model instanceof Passage ? model : undefined;
   const year = model instanceof Seasons ? model : undefined;
+  const returnFromView=()=>{if(!year?.leaveCoast())back();};
   const descent = model instanceof Descent ? model : undefined;
   const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
@@ -238,7 +240,7 @@ export function StudyDialog({
         e.preventDefault();
         if (cinema) setCinema(false);
         else if (notes) read(false);
-        else back();
+        else returnFromView();
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
@@ -336,7 +338,7 @@ export function StudyDialog({
               : flight
                 ? 'Back to Neptune'
                 : year
-                  ? 'Back to ' + year.originName
+                  ? year.coast!==undefined?'Back to orbit':'Back to ' + year.originName
                   : descent
                     ? 'Back to Venus'
                     : dawn
@@ -346,8 +348,9 @@ export function StudyDialog({
                         : plume
                           ? 'Back to Enceladus'
                           : 'Back to Jupiter',
-            back,
+            returnFromView,
           )}
+          {year?.ringed && year.coast===undefined && button('land','Stand beneath the rings',()=>year.stand())}
           {year?.world==='earth' && year.data && button('earthRings',year.ringLabel,()=>year.setRings(!year.ringed))}
           {(model instanceof BlueDot || model instanceof Passage || model instanceof Seasons) &&
             model.data && <CopyView link={() => studyLink(model, location.origin)} />}
@@ -437,7 +440,8 @@ export function StudyDialog({
           ) : model instanceof Seasons ? (
             <>
               <StudyReading model={model} />
-              {model.ringed && <p>{model.ringNote} <a href={ringSource} target="_blank" rel="noreferrer">NASA · Saturn ↗</a></p>}
+              {model.coast!==undefined && <p>{coastCredit}</p>}
+              {model.ringed && model.coast===undefined && <p>{model.ringNote} <a href={ringSource} target="_blank" rel="noreferrer">NASA · Saturn ↗</a></p>}
               <p>{model.upright ? model.comparison : seasonCredit}</p>
               {model.world === 'earth' && <p>{earthNightMap.coverage} Illustrated cloud cover from{' '}
                 <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a>{' '}
@@ -607,9 +611,14 @@ export function StudyDialog({
             <>
               {button('light', model.upright ? 'Next reference date' : 'Next season', () => model.step(1))}
               <StudyClock model={model} />
+              {model.coast!==undefined ? <>
+                {button('back','Previous latitude',()=>model.shiftLatitude(-1))}
+                {button('nextStop','Next latitude',()=>model.shiftLatitude(1))}
+              </> : <>
               {button('lens', model.close ? 'Whole orbit' : 'Follow planet', () => model.toggle())}
               {button(model.upright ? 'tilted' : 'upright', model.tiltLabel, () => model.setUpright(!model.upright))}
               {button('lineup', 'Compare ' + model.nextName, () => model.compare(model.next))}
+              </>}
             </>
           ) : model instanceof Descent ? (
             <>

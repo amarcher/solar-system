@@ -1,5 +1,6 @@
 import { chapters, BlueDot, length as homeLength } from '../dot/model';
 import { Passage, duration } from '../neptune/passage';
+import { latitudes } from '../seasons/ringCoast';
 import { Seasons, worlds } from '../seasons/model';
 
 type Study = Passage | Seasons | BlueDot;
@@ -26,7 +27,7 @@ export function studyLink(model: Study, origin: string) {
             model.world,
             (model.ringed ? 'ringed-' : '') +
               (model.upright ? 'upright-' : '') +
-              (model.close ? 'follow' : 'wide'),
+              (model.coast !== undefined ? 'coast' + model.coast : model.close ? 'follow' : 'wide'),
             model.fraction,
           ]
         : ['voyager', model.auto ? 'auto' : model.view, model.elapsed];
@@ -73,11 +74,21 @@ export function restoreStudy(model: Study, query: string) {
   } else if (model instanceof Seasons) {
     const ringed = body === 'earth' && view.startsWith('ringed-');
     const pose = ringed ? view.slice(7) : view;
-    if (!valid(worlds, body) || !valid(framing, pose) || time > 1 || zoom < 0.55 || zoom > 2.1) return false;
+    const mode = pose.replace(/^upright-/, '');
+    const site = ringed ? latitudes.find((n) => mode === 'coast' + n) : undefined;
+    if (
+      !valid(worlds, body) ||
+      (site === undefined && !valid(framing, pose)) ||
+      time > 1 ||
+      zoom < 0.55 ||
+      zoom > 2.1
+    )
+      return false;
     model.world = body;
-    model.close = view.endsWith('follow');
+    model.close = site !== undefined || view.endsWith('follow');
     model.ringed = ringed;
     model.upright = pose.startsWith('upright-');
+    if (site !== undefined) model.stand(site);
   } else {
     if (body !== 'voyager' || !valid(views, view) || time > duration || zoom < 0.6 || zoom > 2.4)
       return false;

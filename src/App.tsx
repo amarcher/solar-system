@@ -899,7 +899,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(model);
     return 'Opening Voyager 2 at Neptune. Wait for the planet to appear.';
   };
-  const openSeasons=(query?:string, origin: Seasons['origin']='uranus', upright=false, ringed=false)=>{
+  const openSeasons=(query?:string, origin: Seasons['origin']='uranus', upright=false, ringed=false, coast=false)=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
     setFlight(null);setExpedition(null);closeIce();
@@ -908,6 +908,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       goToPlanet(origin);
     }
     const model=new Seasons(reducedMotion,origin,upright,ringed);
+    if(coast)model.stand();
     if(query)restoreStudy(model,query);
     setSection(model);
     return 'Opening a year on '+model.name+'. Wait for the planet to appear.';
@@ -952,7 +953,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof BlueDot)&&dotRequest(message))return openBlueDot();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Passage)&&passageRequest(message,atNeptune))return openEncounter();
     const year=seasonEntry(message,atUranus);
-    if(year&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Seasons))return openSeasons(undefined,year.world,year.upright,year.ringed);
+    if(year&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Seasons))return openSeasons(undefined,year.world,year.upright,year.ringed,year.coast);
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Descent)&&requestDescent(message,atVenus))return openDescent();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dawn)&&requestDawn(message,world?.id==='mercury'))return openDawn();
     const sea=diveRequest(message,expedition??world?.id);
@@ -1492,7 +1493,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     onGoBack: () => {
       if (polar.visible) return polar.close();
       if (ringVisit) { if(ringVisit.diagram)ringVisit.setPan(false);else closeIce(); return; }
-      if(interior){closeInterior();return;}
+      if(interior){if(interior instanceof Seasons && interior.leaveCoast())return;closeInterior();return;}
       if (opal.dialog) {opal.close();return;}
       if(flight?.pilot.closeChoices){flight.pilot.closeChoices();return;}
       if(flight){flight.pilot.send('back');return;}

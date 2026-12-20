@@ -116,6 +116,7 @@
 }
 @media (max-width: 355px) {
   .ice-view footer[data-year] {gap:4px}
+  .ice-view header:has(button:nth-child(6)) {left:6px;right:6px;gap:4px}
 }
 .ice-view[data-idle]:not(:has(aside, :focus-visible)) input {pointer-events:none}
 
