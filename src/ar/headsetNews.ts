@@ -4,6 +4,8 @@ import { headlineBrief, headlinePage, headlineTurn } from '../voice/headlines';
 import { marsCommand, marsReport } from '../features/curiosity/mars';
 import { bennuReport } from '../data/bennu';
 import { bennuCommand, sampleRequest } from '../features/bennu/model';
+import { sunsetReport } from '../data/sunsets';
+import { sunsetOffer, sunsetRequest } from '../features/sunsets/model';
 import { flybyRequest } from '../features/clipper/model';
 import { goldCommand, goldDates, goldReport } from '../voice/escapade';
 import { clipperCommand, clipperReport } from '../voice/clipper';
@@ -44,6 +46,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items.length +
         '. The model has not moved. No news panel or telescope photo is visible.',
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
+      story.link === sunsetReport.link ? sunsetOffer : '',
       story.archived === 'juno-io' ? junoOffer : '',
       story.archived === 'dragonfly' && photo ? landingOffer : '',
       story.archived === 'cassini-glint' && photo ? cassiniOffer : '',
@@ -109,6 +112,12 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
   function begin(message: string, requested: boolean, keep = false, focusId?: string | null) {
     generation++;
     answer = undefined;
+    if (sunsetRequest(message)) {
+      if (!visit('sunsets')) return answer=Promise.resolve('The sunset model is unavailable here.');
+      saved=items.length ? items : undefined;
+      items=[];
+      return answer=Promise.resolve('Opening the illustrated Santa Monica sunset comparison. Wait for the scene.'+(saved?' Offer “back to the story”.':''));
+    }
     const roman = romanTurn(message);
     if (roman) return (answer = Promise.resolve(roman));
     if (snapshot && items.length && /^(?:back to|list) (?:the )?headlines[.!?]?$/i.test(message.trim())) {

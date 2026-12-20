@@ -14,6 +14,7 @@ import {PlumeLayer} from '../../features/plumes/Enceladus';
 import {Plumes} from '../../features/plumes/model';
 import { JupiterLayer } from '../../features/interior/JupiterModel';
 import { EdgeLayer } from '../../features/rings/RingIce';
+import { SunsetLayer } from '../../features/sunsets/SunsetLayer';
 import {FlybyLayer} from '../../features/clipper/FlybyLayer';
 import { MeetingPair } from './labelLayout';
 import { JovianMeeting } from './JovianMeeting';
@@ -104,6 +105,7 @@ interface SolarSystemSceneProps {
   meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
+  sunsets?:import('../../features/sunsets/model').Sunsets;
   flyby?:import("../../features/clipper/model").Flyby;
   voyager?:import("../../features/voyager/model").Signal;
   bennu?: import('../../features/bennu/model').Bennu;
@@ -180,7 +182,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -406,6 +408,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
           </EffectComposer>
         )}
         {lineup && <TideLineup clock={lineup} heat={visit?.settings.pilot?.portraitHeat} cinema={!!visit?.settings.pilot?.cinema}/> }
+        {sunsets&&!atlas&&<SunsetLayer view={sunsets}/>}
         {flyby&&!atlas&&<FlybyLayer view={flyby}/>}
         {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
         {bennu && !atlas && <BennuLayer view={bennu}/>}

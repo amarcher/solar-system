@@ -18,6 +18,7 @@ import { mutualPullRequest, pullExplanation, type PullPair } from '../features/p
 import { backToTitanMap, glintAnswer } from '../features/dragonfly/mission';
 import { partBrief, type CraftPart } from '../features/dragonfly/parts';
 import { isPassage, type Passage } from '../features/pilot/flightControls';
+import { Sunsets } from '../features/sunsets/model';
 import { flybyRequest } from '../features/clipper/model';
 import { goldCommand, goldDates } from '../voice/escapade';
 import { clipperCommand } from '../voice/clipper';
@@ -65,7 +66,7 @@ export interface ArControls {
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
   showPhoto: (id: string, fromReport?: boolean) => boolean;
-  section?:import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
+  section?:Sunsets|import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
   rock?:Bennu;
   openBennu:(site?:boolean)=>boolean;
   signal?:Signal;
@@ -148,7 +149,7 @@ export interface ArControls {
   align:(request:AlignmentRequest|'pause'|'play')=>string;
   compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
-  openStudy: (body:'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
+  openStudy: (body:'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
   back: (toReport?:boolean) => boolean;
@@ -306,7 +307,9 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       if (activeCall.current !== token) return;
       const turn = createTurnGuard();
       const suggestions = sceneSuggestions();
-      const news = headsetNews(id => id === 'inside-io'
+      const news = headsetNews(id => id === 'sunsets'
+        ? controls.current?.openStudy('sunsets') ?? false
+        : id === 'inside-io'
         ? controls.current?.openIoCutaway?.() ?? false
         : id === 'bennu' || id === 'nightingale'
         ? controls.current?.openBennu(id === 'nightingale') ?? false
@@ -315,7 +318,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         : controls.current?.flyTo(id) ?? false, undefined, id => {
           const view = controls.current;
           if (!view) return false;
-          return id ? view.showPhoto(id, true) : !!(view.photo || view.rock) && view.back(true);
+          return id ? view.showPhoto(id, true) : !!(view.photo || view.rock || view.section instanceof Sunsets) && view.back(true);
         });
       let sequence = 0;
       const stay = 'Keep the current view. Answer in place. No movement requested.';

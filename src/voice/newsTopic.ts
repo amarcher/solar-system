@@ -8,6 +8,7 @@ const subjects = [
   ...planets.map((p) => p.name),
   ...moons.map((m) => m.name.replace(/^The /, '')),
   'Sun',
+  'sunsets',
   'Terra',
   'Bennu',
   'Voyager',
@@ -40,6 +41,8 @@ const subjects = [
   'stars',
 ];
 const aliases: Record<string, string> = {
+  sunset: 'sunsets',
+  solstice: 'sunsets',
   'red planet': 'Mars',
   martian: 'Mars',
   lunar: 'Moon',
@@ -155,6 +158,7 @@ export function newsTool(
 
 const terms: Record<string, RegExp> = {
   Moon: /\bthe moon\b/i,
+  sunsets: /\b(?:sunsets?|solstices?)\b/i,
   Sun: /\b(?:sun|sunspots?|solar (?:flare|storm|wind|corona)\w*)\b/i,
   Webb: /\b(?:webb|jwst)\b/i,
   'black holes': /\bblack holes?\b/i,

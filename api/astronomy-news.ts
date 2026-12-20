@@ -1,3 +1,4 @@
+import { sunsetReport } from '../src/data/sunsets.js';
 import { fornaxReport } from '../src/data/fornax.js';
 import {voyagerReport} from '../src/data/voyager.js';
 import { bennuReport } from '../src/data/bennu.js';
@@ -53,6 +54,7 @@ export function newsItems(xml: string, now = Date.now()) {
     if (!title || title.length > 200 || !Number.isFinite(date) || date > now || now - date > 30 * 86400000)
       continue;
     const excerpt =
+      (link === sunsetReport.link && sunsetReport.excerpt) ||
       (link === fornaxReport.link && fornaxReport.excerpt) ||
       (link === voyagerReport.link && voyagerReport.excerpt) ||
       (link === bennuReport.link && bennuReport.excerpt) ||

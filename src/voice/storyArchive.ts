@@ -1,5 +1,6 @@
 export { glintAnswer } from '../features/dragonfly/mission';
 import { source as landingSource, mapCommand, vimsSource } from '../features/dragonfly/mission';
+import { sunsetReport } from '../data/sunsets';
 import { junoReport } from './junoStory';
 import { romanFirst } from './romanViews';
 import { fornaxReport } from '../data/fornax';
@@ -47,6 +48,7 @@ const stories: Record<string, NewsItem> = {
     link: landingSource,
     excerpt: 'Ahmakiq Undae spans about 810 km south of Selk Crater. Dragonfly will investigate material left by the impact. NASA’s map shows the region in purple. The dunes you can explore here are an artist’s impression.',
   },
+  sunsets: sunsetReport,
   'juno-io': junoReport,
   'cassini-glint': {
     title: 'Cassini caught sunlight bouncing off a sea on Titan',

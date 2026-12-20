@@ -100,6 +100,17 @@ try {
       assert.equal(await anchor.getAttribute('href'), item.link);
       assert.equal(await reader.locator('time').getAttribute('datetime'), item.published);
       if (item.excerpt) assert.equal(await reader.locator('p').innerText(), item.excerpt);
+      if (item.link.endsWith('solstice-a-year-of-california-sunsets/')) {
+        await press('A year of sunsets');
+        const month=p.getByRole('slider',{name:'Month'});
+        await month.fill('6');
+        await p.getByText(/29.3° north/).waitFor();
+        await month.fill('0');
+        await p.getByText(/28.0° south/).waitFor();
+        await press('Back to the story');
+        assert.equal(await anchor.getAttribute('href'),item.link);
+        assert.equal(requests,1);
+      }
       if (item.link.endsWith('first-images-from-nancy-grace-roman-space-telescope/')) {
         await press('Explore Milky Way core');
         await p.locator('dialog.atlas footer').waitFor();

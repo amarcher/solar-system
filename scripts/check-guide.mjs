@@ -1334,6 +1334,25 @@ try {
   }
   const wait = (msg) => p.waitForFunction((s) => window.updates?.some((v) => v.includes(s)), msg);
   const say = (msg) => p.evaluate((message) => window.session.onMessage({ source: 'user', message }), msg);
+  if (process.env.SUNSETS) {
+    await p.goto('/');
+    await p.getByRole('button', {name:'Talk to Stella', exact:true}).first().click();
+    await p.waitForFunction(() => window.session);
+    await say('Show me a year of sunsets');
+    await p.locator('.sunset').waitFor();
+    await say('Show me June');
+    await wait('29.3° north');
+    await say('Why does it move?');
+    await wait('57 degrees apart');
+    await say('Show me December');
+    await wait('28.0° south');
+    await say('Back to the story');
+    await p.locator('.news-reader h2 a').waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Sunset comparison and return passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.CLIPPER_FLYBY) {
     await p.goto('/');
     await p.getByRole('button', {name:'Talk to Stella', exact:true}).first().click();
