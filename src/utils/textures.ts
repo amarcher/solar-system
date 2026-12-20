@@ -1,4 +1,4 @@
-import { loadRoomMap, disposeMap, loadCloudMap } from './roomTexture';
+import { loadRoomMap, disposeMap, loadWebMap } from './roomTexture';
 import { saturnBands, uranusBands, ringFrames } from '../data/ringBands';
 import { createContext, useContext, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, TextureLoader, Texture, SRGBColorSpace, CanvasTexture, RepeatWrapping } from 'three';
@@ -32,14 +32,17 @@ export function useLunarSlopes(active:boolean) {
 
 const loader = new TextureLoader();
 const textureStore = createTextureStore<Texture>({
+  // React unsubscribes the orbital globe before subscribing the descending
+  // sky in the same commit. Keep shared GPU maps alive across that handoff.
+  deferEviction: true,
   load: async (url) => {
     if (url.endsWith(lunarSlopes)) return loadLunarSlopes(url);
     const room = typeof document !== 'undefined' && document.getElementById('root')?.dataset.page === 'room';
     const load = () => loader.loadAsync(url);
-    const clouds = url.endsWith(jupiterCloudMap.variants[0].path);
-    const texture = await (room ? loadRoomMap(url, load) : clouds ? loadCloudMap(url, load) : load());
+    const largeMap = url.endsWith(jupiterCloudMap.variants[0].path) || url.endsWith(earthNightMap.variants[0].path);
+    const texture = await (room ? loadRoomMap(url, load) : largeMap ? loadWebMap(url, load) : load());
     texture.colorSpace = SRGBColorSpace;
-    if (clouds || url.endsWith(earthNightMap.variants[0].path)) texture.wrapS = RepeatWrapping;
+    if (largeMap) texture.wrapS = RepeatWrapping;
     return texture;
   },
   dispose: disposeMap,

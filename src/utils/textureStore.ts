@@ -5,6 +5,8 @@ export interface TextureStoreOptions<T> {
   estimateBytes: (resource: T) => number;
   maxIdleBytes?: number;
   maxIdleEntries?: number;
+  /** Allow a new subscriber to claim a ready map in the same React commit. */
+  deferEviction?: boolean;
 }
 
 interface Entry<T> {
@@ -19,6 +21,7 @@ export function createTextureStore<T>(options: TextureStoreOptions<T>) {
   const maxIdleBytes = options.maxIdleBytes ?? 24 * 1024 * 1024;
   const maxIdleEntries = options.maxIdleEntries ?? 4;
   let releaseSequence = 0;
+  let evictionQueued = false;
 
   function discard(key: string, entry: Entry<T>) {
     entries.delete(key);
@@ -84,7 +87,14 @@ export function createTextureStore<T>(options: TextureStoreOptions<T>) {
         if (entry.listeners.size !== 0) return;
         entry.lastRelease = ++releaseSequence;
         if (entry.status === 'failed') entries.delete(key);
-        evictIdle();
+        if (!options.deferEviction) evictIdle();
+        else if (!evictionQueued) {
+          evictionQueued = true;
+          queueMicrotask(() => {
+            evictionQueued = false;
+            evictIdle();
+          });
+        }
       };
     },
   };

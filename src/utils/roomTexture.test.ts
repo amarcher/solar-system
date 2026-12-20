@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Texture } from 'three';
-import { loadCloudMap, loadRoomMap, prepareRoomMap, disposeMap } from './roomTexture';
+import { loadWebMap, loadRoomMap, prepareRoomMap, disposeMap } from './roomTexture';
 const url = 'https://cdn.example.org/textures/2k/earth_diffuse.jpg';
 function startingMap(width = 2048) {
   const t = new Texture();
@@ -130,7 +130,7 @@ it('decodes the web cloud map with a single flip and releases the bitmap on evic
   const decode = vi.fn().mockResolvedValue(bitmap);
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('clouds')));
   vi.stubGlobal('createImageBitmap', decode);
-  const map = await loadCloudMap('clouds.png',vi.fn());
+  const map = await loadWebMap('clouds.png',vi.fn());
   expect(decode).toHaveBeenCalledWith(expect.any(Blob), {imageOrientation:'flipY',premultiplyAlpha:'none'});
   expect(map.image).toBe(bitmap);
   expect(map.flipY).toBe(false);
@@ -142,7 +142,7 @@ it('keeps the HTML image fallback for unsupported bitmaps without retrying a fai
   const fallback = vi.fn().mockResolvedValue(startingMap());
   vi.stubGlobal('createImageBitmap',vi.fn().mockRejectedValue(Error('unsupported')));
   vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(new Response('clouds')).mockResolvedValueOnce(new Response(null,{status:404})));
-  expect((await loadCloudMap('clouds.png',fallback)).flipY).toBe(true);
-  await expect(loadCloudMap('missing.png',fallback)).rejects.toThrow('unavailable');
+  expect((await loadWebMap('clouds.png',fallback)).flipY).toBe(true);
+  await expect(loadWebMap('missing.png',fallback)).rejects.toThrow('unavailable');
   expect(fallback).toHaveBeenCalledOnce();
 });

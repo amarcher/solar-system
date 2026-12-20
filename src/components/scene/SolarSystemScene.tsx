@@ -29,7 +29,7 @@ import { ShadowLayer } from '../../features/pilot/ShadowLayer';
 import { TideLineup } from '../../features/pilot/TideLineup';
 import { VisitRig } from '../../features/visit/VisitRig';
 import type { Visit } from '../../features/visit/model';
-import { PrepareJupiter } from './PrepareJupiter';
+import { PrepareArrival, PrepareJupiter } from './PrepareJupiter';
 import { DeferTextures } from '../../utils/textures';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { MoonFrame } from '../../features/moonLab/scene';
@@ -418,6 +418,8 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
         {bennu && !atlas && <BennuLayer view={bennu}/>}
         {interior instanceof BlueDot?<DotLayer model={interior}/>:interior instanceof Passage?<EncounterLayer model={interior}/>:interior instanceof Seasons?<SeasonLayer model={interior}/>:interior instanceof Descent?<VenusLayer model={interior}/>:interior instanceof Dawn?<SunriseLayer model={interior}/>:interior instanceof Dive?<OceanLayer model={interior}/>:interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
+        {framedPlanet && nav.level === 'planet' && !visit && !moonFrame && !covered && mode !== 'sky' &&
+          <PrepareArrival key={nav.planetId} planet={nav.planetId} moons={moonsByPlanet[nav.planetId] ?? []} />}
         {prepareJupiter && <PrepareJupiter/>}
         {ringVisit && <EdgeLayer view={ringVisit}/>}
         {atlas && <AtlasLayer atlas={atlas}/>}

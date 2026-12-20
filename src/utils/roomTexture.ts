@@ -18,12 +18,12 @@ function adopt(texture: Texture, bitmap: ImageBitmap) {
   return texture;
 }
 
-// The web pilot also uses the full Hubble plate. Decode the source bytes
+// The web globe uses full-size night lights and Hubble clouds. Decode the source bytes
 // off the render path and avoid repeating failed network requests.
-export async function loadCloudMap(url: string, fallback: () => Promise<Texture>) {
+export async function loadWebMap(url: string, fallback: () => Promise<Texture>) {
   if (typeof createImageBitmap !== 'function') return fallback();
   const response = await fetch(url);
-  if (!response.ok) throw Error('Cloud map unavailable');
+  if (!response.ok) throw Error('Map unavailable');
   const blob = await response.blob();
   try {
     const bitmap = await createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none' });

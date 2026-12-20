@@ -106,7 +106,7 @@ try {
         assert.ok(report.reused);
         assert.equal(report.uploads.length, 6);
         assert.ok(report.uploads.every(([frame], i, a) => !i || frame - a[i - 1][0] >= 4));
-        await compareFlightMaps(p, true);
+        await compareFlightMaps(p, 'jupiter');
       }
     }
     assert.deepEqual(errors, []);

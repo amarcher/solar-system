@@ -19,16 +19,20 @@ export async function checkFlightMaps(page, releaseSky) {
   await compareFlightMaps(page);
 }
 
-export async function compareFlightMaps(page,cloudsOnly=false){
-  const results = await page.evaluate(async cloudsOnly => {
+export async function compareFlightMaps(page,selection='stereo'){
+  const results = await page.evaluate(async selection => {
     const renderer = scene.__r3f.root.getState().gl;
     const gl = renderer.getContext();
     const maps = new Map();
     scene.traverseVisible(m => {
       if (!m.material) return;
       const u = renderer.properties.get(m.material).uniforms;
+      if (selection === 'earth') {
+        if (u?.blackMarble?.value) maps.set('nasa/BlackMarble_2016_01deg_gray.jpg', u.blackMarble.value);
+        return;
+      }
       if (u?.opalClouds?.value) maps.set('hubble/jupiter-2019.png', u.opalClouds.value);
-      if (!cloudsOnly && u?.uMap?.value && u.uHorizon) {
+      if (selection === 'stereo' && u?.uMap?.value && u.uHorizon) {
         if (u.uMap.value !== m.material.uniforms.uMap.value) throw Error('Stale sky binding');
         maps.set('skybox/galaxy_milky_way_4k.jpg', u.uMap.value);
       }
@@ -75,9 +79,9 @@ export async function compareFlightMaps(page,cloudsOnly=false){
         original.dispose();
       }
     }));
-  },cloudsOnly);
+  },selection);
   console.log('Flight maps', results);
-  assert.deepEqual(results.map(r => r.width).sort(), cloudsOnly?[3600]:[3600,4096]);
+  assert.deepEqual(results.map(r => r.width).sort(), selection === 'stereo' ? [3600,4096] : [3600]);
   for (const r of results) {
     assert.equal(r.height, r.width / 2);
     assert.ok(r.bitmap && r.bright > 100 && r.max <= 1);

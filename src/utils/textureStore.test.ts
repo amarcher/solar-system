@@ -138,6 +138,31 @@ describe('texture ownership', () => {
     expect(dispose.mock.calls.map(([r]) => r.name)).toEqual(['detail', 'low']);
   });
 
+  it('hands ready textures across a commit and still evicts unused maps before the next frame', async () => {
+    const dispose = vi.fn();
+    const load = vi.fn(async (url: string) => ({ url }));
+    const store = createTextureStore({
+      load, dispose, estimateBytes: () => 32, maxIdleBytes: 0, deferEviction: true,
+    });
+    const leaveOrbit = store.acquire('earth');
+    const leaveMoon = store.acquire('moon');
+    await settle();
+    const earth = store.getSnapshot('earth');
+    const moon = store.getSnapshot('moon');
+    leaveOrbit();
+    leaveMoon();
+    const leaveSky = store.acquire('earth');
+    await Promise.resolve();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(store.getSnapshot('earth')).toBe(earth);
+    expect(store.getSnapshot('moon')).toBeNull();
+    expect(dispose).toHaveBeenCalledExactlyOnceWith(moon);
+    leaveSky();
+    await Promise.resolve();
+    expect(dispose).toHaveBeenCalledTimes(2);
+    expect(dispose).toHaveBeenLastCalledWith(earth);
+  });
+
   it('recovers from a synchronous loader throw', async () => {
     const store = createTextureStore({
       load: vi.fn().mockImplementationOnce(() => { throw new Error('failure'); }).mockResolvedValue('ready'),
