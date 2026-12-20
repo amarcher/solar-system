@@ -1937,10 +1937,10 @@ function Flight({ host, saved }: FlightProps) {
         setPanel(panel === picker ? null : picker);
         return;
       }
-      // Dock actions like switching the gravity pair keep focus for repeat
-      // activation. Preserve native Space/Enter while allowing letter shortcuts.
+      // The dock and journey notes keep focus for keyboard users. Preserve
+      // native Space/Enter while allowing letter shortcuts such as V for Stella.
       if (e.target instanceof HTMLButtonElement && !e.target.closest('.tide-gestures') &&
-          !(e.target.closest('.pilot-panel[data-panel="dock"]') && /^[a-z]$/.test(e.key))) return;
+          !(e.target.closest('.pilot-panel[data-panel="dock"], .journey') && /^[a-z]$/.test(e.key))) return;
       if (lineup && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
         clock.scrubPortrait(clock.portraitTime + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 2 : .25));

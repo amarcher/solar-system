@@ -40,6 +40,7 @@ import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWor
 import { ShoreWindow } from '../features/pilot/aperture';
 import { routes, type RouteId, type Stop } from '../journey/routes';
 import {useJourney} from '../journey/useJourney';
+import {useJourneyNarration} from '../journey/useJourneyNarration';
 import {useReading} from '../journey/useReading';
 import {journeyCard,probeStrip} from './textSprite';
 import { RingIce } from '../features/rings/RingIce';
@@ -3079,7 +3080,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const diveEntry = pendingDive && ('Enter ' + (pendingDive === 'europa' ? 'Europa' : 'Enceladus') + ' ocean');
   if(chapter && (!journey.ready || chapter!==journey.stop.scene))setChapter(undefined);
   const readingJourney = journey.ready && chapter===journey.stop.scene && !browsing;
-  const listen=useReading(readingJourney && stella!=='on' && stella!=='connecting' ? journey.narrative : undefined);
+  const narration = useJourneyNarration(journey, stella==='on' || stella==='connecting', session);
   const selected=section?.layer;
   const showSectionNotes=section?.notes;
   const dotNote=portrait&&(portrait.failed?portrait.reading:portrait.notes?portrait.line+' · NASA/JPL-Caltech. Illustrated journey.':undefined);
@@ -3594,7 +3595,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       buttons.length=0;
       add('close','Close journey notes',()=>setChapter(undefined));
       if (journey.index>0) add('previousPhoto','Previous stop',()=>journey.act('previous'));
-      if (listen) add('narrate','Read aloud',listen);
+      if (narration) add(narration.enabled ? 'soundOff' : 'narrate', narration.label, () => {
+        if (!narration.enabled) setChapter(undefined);
+        narration.toggle();
+      }, narration.enabled);
       if (journey.demo) add(journey.demo.icon,journey.demo.label,()=>journey.act('demonstrate'));
       if (!journey.last && !journey.needsSpace) add('nextPhoto','Next stop',()=>journey.act('next'));
       add('pause','Pause journey',()=>journey.act('pause'));
@@ -3605,7 +3609,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           setChapter(journey.stop.scene);
           controls.expand(18);
         }else journey.act('resume');
-      });
+      }, journey.ready && !!narration?.enabled);
       if(journey.ready&&!journey.last&&!journey.needsSpace)add('nextPhoto','Next stop',()=>journey.act('next'));
       if(!journey.ready)add('close','End journey',()=>journey.act('finish'));
     } else if (!focusId && !active && !surface && !visiting && (virtual || canPreview))

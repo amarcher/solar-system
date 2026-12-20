@@ -1,16 +1,21 @@
 import { CopyView } from '../features/pilot/CopyView';
 import { chapterPath } from './chapterLink';
-import { useReading } from './useReading';
+import type { useJourneyNarration } from './useJourneyNarration';
 import { useEffect, useState, useRef } from 'react';
 import type { Journey } from './useJourney';
 import { icons } from '../features/pilot/icons';
 import './journey.css';
 
-export function JourneyBar({ journey, talking }: { journey: Journey; talking: boolean }) {
+export function JourneyBar({
+  journey,
+  narration,
+}: {
+  journey: Journey;
+  narration: ReturnType<typeof useJourneyNarration>;
+}) {
   const { act, ready, stop, stops, demo, index, last, narrative } = journey;
   const container = useRef<HTMLElement>(null);
   const [reading, read] = useState(false);
-  const listen = useReading(reading && !talking ? narrative : undefined);
   useEffect(() => {
     let timer = 0;
     const bar = container.current;
@@ -60,11 +65,30 @@ export function JourneyBar({ journey, talking }: { journey: Journey; talking: bo
           aria-label={'About this stop · ' + stop.title}
           title={stop.title}
           aria-expanded={reading}
+          aria-description={narration?.enabled ? 'Journey narration on. Open notes to stop it.' : undefined}
           onClick={() => read(!reading)}
         >
-          {stops.map((s, i) => (
-            <i aria-hidden key={s.scene} data-here={index === i || undefined} />
-          ))}
+          {stops.map((s, i) =>
+            index === i && narration?.enabled ? (
+              <svg
+                key={s.scene}
+                data-here=""
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                stroke="#ffcb7e"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              >
+                <path d={icons.soundHigh} />
+              </svg>
+            ) : (
+              <i aria-hidden key={s.scene} data-here={index === i || undefined} />
+            ),
+          )}
         </button>
       ) : (
         button('Resume journey', 'M6 4l13 8-13 8Z', () => act('resume'))
@@ -84,11 +108,21 @@ export function JourneyBar({ journey, talking }: { journey: Journey; talking: bo
           {narrative}
           <div>
             {button('Pause journey', 'M8 5v14M16 5v14', () => act('pause'))}
-            <CopyView key={journey.id + index} label="Copy chapter link"
-              link={() => location.origin + chapterPath(journey)} />
-            {!talking &&
-              listen &&
-              button('Read aloud', 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14', listen)}
+            <CopyView
+              key={journey.id + index}
+              label="Copy chapter link"
+              link={() => location.origin + chapterPath(journey)}
+            />
+            {narration &&
+              button(narration.label, narration.enabled ? icons.soundOff : icons.soundHigh, () => {
+                if (!narration.enabled) {
+                  container.current
+                    ?.querySelector<HTMLButtonElement>('.journey__dots')
+                    ?.focus({ preventScroll: true });
+                  read(false);
+                }
+                narration.toggle();
+              })}
           </div>
         </div>
       )}
