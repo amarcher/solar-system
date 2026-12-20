@@ -11,7 +11,7 @@ import {
   roomPosition,
 } from './arPlacement';
 import { Observatory } from './observatory';
-import { ascentCommand, ascentDescription, climb, skyAscent, skyRadius } from './skyAscent';
+import { ascentCommand, ascentDescription, climb, descend, skyTravelTime, skyAscent, skyRadius } from './skyAscent';
 
 it('preserves the departing compass, sun altitude and selected light before framing Explore', async () => {
   const model = new Observatory({ latitude: 51.48, longitude: -0.001, elevation: 0 });
@@ -51,6 +51,28 @@ it('preserves the departing compass, sun altitude and selected light before fram
       expect(view.turn.equals(to.turn)).toBe(true);
     }
     expect(route.point.distanceTo(to.anchor)).toBeLessThan(1e-8);
+    const down = descend(route);
+    expect(down.descending).toBe(true);
+    expect(route.descending).toBe(false);
+    expect(ascentDescription(down, target.id)).toContain('Descending');
+    const seconds = 2.8;
+    let elapsed = seconds;
+    const moved = to.anchor.clone().lerp(head, 0.25);
+    to.anchor.copy(moved);
+    const arriving = createView();
+    climb(down, to, head, 1, arriving);
+    expect(arriving.anchor.distanceTo(moved)).toBeLessThan(1e-8);
+    expect(skyTravelTime(down, elapsed, -1, seconds)).toBe(elapsed);
+    expect(skyTravelTime({ ...down, held: true }, elapsed, 10, seconds)).toBe(elapsed);
+    for (let frame = 0; frame < 500 && elapsed > 0; frame++) {
+      const next = skyTravelTime(down, elapsed, frame === 0 ? 3 : 1 / 72, seconds);
+      expect(elapsed - next).toBeLessThan(0.04);
+      elapsed = next;
+      climb(down, to, head, elapsed / seconds, arriving);
+      expect(arriving.anchor.clone().sub(head).normalize().distanceTo(gaze)).toBeLessThan(1e-8);
+    }
+    expect(elapsed).toBe(0);
+    expect(FOCUS_RADIUS_METERS / arriving.anchor.distanceTo(head)).toBeCloseTo(skyRadius(target.id) / 150, 9);
     expect(ascentDescription(route, target.id)).not.toMatch(/51\.48/);
   }
 });
@@ -58,6 +80,8 @@ it('distinguishes ascent, marking, holding and asking for information', () => {
   expect(ascentCommand('Stella, can we rise above Earth?')).toBe('rise');
   expect(ascentCommand('Where did we start?')).toBe('mark');
   expect(ascentCommand('Hide the marker')).toBe('hide');
+  expect(ascentCommand('Take me down to my launch site')).toBe('descend');
+  expect(ascentCommand('Resume the descent')).toBe('resume');
   expect(ascentCommand('Pause the ascent')).toBe('pause');
   expect(ascentCommand('Continue')).toBe('resume');
   expect(ascentCommand('What are the lights?')).toBe('info');

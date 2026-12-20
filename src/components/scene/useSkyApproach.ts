@@ -64,7 +64,11 @@ export function useSkyApproach(
     }
     state.elapsed = 0;
     const retreat = () => {
-      if (state.phase === 'out') return true;
+      if (state.phase === 'out') {
+        // A second Back finishes this trip without taking a second history step.
+        state.elapsed = Infinity;
+        return true;
+      }
       const c = controls.current;
       if (
         !c ||
@@ -134,13 +138,15 @@ export function useSkyApproach(
       }
       s.range = base;
     }
-    const duration = returning ? 1.18 : 1.95;
+    // Give the horizon time to rise under the selected light. Shorten a
+    // reversal near departure so it doesn't linger just above the ground.
+    const duration = returning ? MathUtils.lerp(0.7, 2.8, s.returnFrom) : 1.95;
     s.elapsed += Math.min(dt, 0.08);
     const t = reduced ? 1 : MathUtils.smoothstep(s.elapsed, 0, duration);
     const elapsed = s.elapsed / duration;
     departure.current = reduced || (!returning && tripRef.current.fromAbove)
       ? 1
-      : MathUtils.clamp(returning ? Math.min(1, (1 - elapsed) / 0.72) * s.returnFrom : elapsed / 0.69, 0, 1);
+      : MathUtils.clamp(returning ? Math.min(1, (1 - elapsed) / 0.82) * s.returnFrom : elapsed / 0.69, 0, 1);
     // Geometric interpolation gives a steady change in apparent diameter.
 
     const range = s.range * Math.pow(far / s.range, returning ? t : 1 - t);

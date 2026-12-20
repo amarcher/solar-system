@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, Vector3, type Mesh, type ShaderMaterial } from 'three';
 import { departureFragment, limbVertex } from '../components/scene/EarthDeparture';
@@ -16,6 +16,7 @@ export function LaunchHorizon({ route }: { route: SkyAscent }) {
   const material = useRef<ShaderMaterial>(null);
   const finder = useRef<Mesh>(null);
   const halo = useMemo(() => ({ amount: { value: 0 } }), []);
+  const [initial] = useState(route.progress);
   const uniforms = useMemo(() => {
     const { up, right, forward, light } = route.basis;
     return {
@@ -28,10 +29,12 @@ export function LaunchHorizon({ route }: { route: SkyAscent }) {
       lightMap: { value: null },
       ready: { value: new Vector3() },
       marker: { value: false },
-      progress: { value: 0 },
-      radius: { value: 1 },
+      // Returning starts high above the surface, even on the first frame
+      // before the material ref has been assigned.
+      progress: { value: initial },
+      radius: { value: departureView(initial, 0).radius },
     };
-  }, [route.basis]);
+  }, [route.basis, initial]);
   useFrame(() => {
     if (finder.current) {
       finder.current.position.copy(route.point);

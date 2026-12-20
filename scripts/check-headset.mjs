@@ -1515,7 +1515,25 @@ try {
           const focus=await p.evaluate(()=>scene.getObjectByName('target-jupiter').getWorldPosition(scene.position.clone()).project(eye.cameras[0]).toArray());
           console.log('Jupiter arrival',focus);
           assert.ok(Math.abs(focus[0])<.1&&Math.abs(focus[1])<.1&&focus[2]>0&&focus[2]<1);
-          await say('Return to my sky');
+          if(process.env.SKY_ASCENT && room)await press('Return to my sky');
+          else await say('Return to my sky');
+          if(process.env.SKY_ASCENT){
+            await p.waitForFunction(()=>scene.getObjectByName('Sky launch horizon')?.material.uniforms.progress.value > .8);
+            await p.waitForFunction(()=>scene.getObjectByName('Sky launch horizon')?.material.uniforms.progress.value < .68);
+            await say('Pause the descent');
+            await context('Holding on the way down');
+            await p.evaluate(()=>device.quaternion.set(-Math.SQRT1_2,0,0,Math.SQRT1_2));
+            const read=()=>p.evaluate(()=>scene.getObjectByName('Sky launch horizon').material.uniforms.radius.value);
+            const held=await read();
+            await shot('return');
+            assert.equal(await read(),held);
+            console.log('Return radius',held);
+            assert.ok(held>1.1 && held<2.4);
+            await say('Resume the descent');
+            await p.waitForFunction(r=>scene.getObjectByName('Sky launch horizon')?.material.uniforms.radius.value<r-.05,held);
+            await shot('descending');
+            await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+          }
           await context('[Earth observatory]');
           await p.waitForFunction(()=>!!scene.getObjectByName('Observer horizon'));
           assert.deepEqual(await direction(),initialPosition);
@@ -1547,6 +1565,15 @@ try {
             assert.ok(Math.abs(axis[2]-.782357)>1e-5,'marked location fell back to Greenwich');
             await p.evaluate(()=>device.quaternion.set(-Math.SQRT1_2,0,0,Math.SQRT1_2));
             await shot('above-site');
+            await say('Descend');
+            await p.waitForFunction(()=>scene.getObjectByName('Sky launch horizon')?.material.uniforms.radius.value<1.4);
+            await p.waitForFunction(()=>!!scene.getObjectByName('Observer horizon'));
+            assert.deepEqual(await direction(),site);
+            // Look level again before making a new downward reveal gesture.
+            await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+            await p.waitForTimeout(650);
+            await press('Rise above Earth');
+            await context('Holding above Earth');
             await say('Restore my launch moment');
             await context('Marked Earth site');
             await p.waitForFunction(()=>!!scene.getObjectByName('Observer horizon'));
