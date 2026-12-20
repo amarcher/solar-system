@@ -141,6 +141,7 @@ interface SolarSystemSceneProps {
   cinematicShot?: CinematicShot | null;
 }
 
+const Photo = lazy(() => import('../../features/journal/Photo'));
 const LunarScene = lazy(() => import('../../features/moonLab/LunarScene'));
 
 const earthFocus: NavigationState = { level: 'planet', planetId: 'earth' };
@@ -187,6 +188,9 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
   // first entry, so a return from orbit never discards already visible maps.
   const [initialEntry, setInitialEntry] = useState(!!deferOrbitMaps);
   const pilot = visit?.settings.pilot;
+  const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
+    ? location.pathname + location.search.slice(0, -'&compose=photo'.length) : undefined);
+  const [output, resize] = useState<{ width: number; height: number }>();
   const site = pilot?.place;
   const lineup = site?.feature === 'tide-lineup' ? pilot?.alignmentClock : undefined;
   const lunarLighting = pilot?.aim.sunrise || pilot?.aim.dated;
@@ -229,7 +233,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
   }, [missions]);
 
   return (
-    <div data-solar-canvas style={{ position: 'fixed', inset: 0, zIndex: 0 }}
+    <div data-solar-canvas style={{ position: 'fixed', inset: 0, zIndex: 0, ...output }}
       onPointerDownCapture={e => {
         if (!(e.target instanceof HTMLCanvasElement)) return;
         press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: !e.isPrimary };
@@ -247,7 +251,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
     >
       <Canvas
         events={sceneEvents}
-        dpr={[1, settings.dpr]}
+        dpr={output ? 1 : [1, settings.dpr]}
         camera={{ position: [0, 35, 50], fov: 50, near: 0.001, far: 600 }}
         gl={{ antialias: true, alpha: false, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.75 }}
         // Hide only the canvas itself from assistive tech — NOT the container,
@@ -257,7 +261,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
         <FocusedSpaceProvider nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
             change resamples the fine detail directly beneath the observer. */}
-        {!visit?.settings.pilot?.aim.eclipse && <QualityMonitor />}
+        {!output && !pilot?.aim.eclipse && <QualityMonitor />}
         {benchmarkEnabled && <SceneBenchmark key={`${mode}:${JSON.stringify(nav)}:${benchmarkRun}`} scenario={`${mode}:${JSON.stringify(nav)}`} onReport={setBenchmarkReport} />}
         {/* Planets and rings shade each other analytically without shadow maps. */}
         <EarthSiteContext.Provider value={earthPicker}>
@@ -404,6 +408,15 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
         {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>
       </Canvas>
+      {photoPath && <Suspense fallback={null}>
+        <Photo path={photoPath} ready={!!pilot} resize={resize} close={() => {
+          resize(undefined);
+          setPhotoPath(undefined);
+          const url = new URL(location.href);
+          url.searchParams.delete('compose');
+          history.replaceState(history.state, '', url);
+        }} />
+      </Suspense>}
       {benchmarkEnabled && (
         <aside style={{ position: 'fixed', right: 8, top: 8, zIndex: 10000, background: '#080d18ee', color: '#fff', padding: 12, maxHeight: '85vh', overflow: 'auto', width: 330, fontSize: 11 }} aria-label="Scene benchmark">
           <button type="button" onClick={() => setBenchmarkRun((n) => n + 1)}>Restart measurement</button>

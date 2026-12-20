@@ -534,6 +534,14 @@ The browser keeps a simulation link, a canvas-only JPEG preview for 3D views, an
 
 Run `BASE_URL=http://localhost:4326 node scripts/check-journal.mjs` for desktop, touch, local storage denial, opt-in, deletion, camera and simulation restoration. The desktop run advertises WebXR capability to inspect the room transfer link. Run `JOURNAL=1 node scripts/check-guide.mjs` with the scripted guide to test the voice flow. Check shared views, archive navigation and the eclipse layout alongside these tests.
 
+### Still camera for saved views
+
+On the web, select the camera on a saved simulation in the expedition journal. This opens the held viewpoint in a new page load, ending any active voice session. Pick 16:9, 1:1, 4:5 or 9:16. Check the composition and let fine terrain finish loading. Download a PNG or use the cross or Escape to fly from the saved pose. To change the angle, move in flight and save another view.
+
+The existing scene renders at the requested dimensions. The export includes the rendered world and any in-scene guides. HTML controls, labels and dialogs stay out. The info button shows the illustration credit and links back to the interactive view. PNG metadata includes these details, which social platforms may strip. Retain the credits separately when publishing. Archive photos and XR passthrough are outside this tool. Video sequencing and frame-accurate recording remain open.
+
+Run `BASE_URL=http://localhost:4326 node scripts/check-photo.mjs` for a desktop Kraken Mare and emulated touch Europa round trip. Set `SHOTS` to a local directory to keep the PNGs and browser previews. Check a physical phone for memory pressure and download handling before promising mobile support.
+
 ### Expedition journal in the headset
 
 On Titan, over Kraken Mare or on Io, Europa, Ganymede or Callisto, reveal More and select the book. “Save this spot” prepares a bookmark and stops artificial travel. The simulated clock keeps its prior state. Confirm with the gold bookmark. “Open my journal” browses saved sites from the model or a supported surface. Use arrows or say “next entry”. Only selecting the star can enter a saved site from the journal. The bin asks before removal. Back dismisses the card. It also closes on loss of XR visibility or when its controls fade.
