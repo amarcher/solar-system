@@ -676,6 +676,12 @@ A repeat descent at Encke could miss hundreds of milliseconds immediately after 
 
 The XR_RING_ICE headset check inspects the actual icon and hint before and after descent. For hardware verification, enter from the ring window, wait for arrival, then compare the longest XR frame intervals around repeated rise and descent commands. Record the first transition separately from warmed playback. These short scripted checks do not establish sustained performance while wearing the headset or casting.
 
+### Choosing NASA headlines by voice
+
+Ask Stella to “read me the NASA headlines”. Pick a number or say “the one about” followed by words from a title. A shared subject prompts a choice using the original numbers. “What about Mars?” searches all loaded headlines and summaries, keeping the requested UTC publication window. “All headlines” clears the filters. Visiting a model or opening a photograph still takes a separate request.
+
+Run `HEADLINES=names node scripts/check-guide.mjs` and `HEADLINES=names XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with the scripted guide. Add `ROOM_GUIDE=1` for the room. These checks use dated fixtures and one feed request. Use `HEADLINES=live-names` only while the first page includes both Hubble stories and the exploding star release. The test checks clarification, topic changes, the telescope landmark and return to the story. The headset title sits above the photo, clear of the controls. Verify speech recognition and readability on hardware.
+
 ### From Cassini’s sunglint to Kraken Mare
 
 Open `/?story=cassini-glint` on the web or ask Stella to “open the Cassini story” on web or Quest. Ask to see the reflection, find the glint and fly over Kraken Mare. In the headset, entering immersion needs a deliberate choice. “Back to the image” restores the close view. “Back to the story” returns to the archive. A search for current Cassini or Kraken Mare news can suggest this historical report separately.
