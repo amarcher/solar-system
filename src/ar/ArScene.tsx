@@ -44,7 +44,7 @@ import { ShoreWindow } from '../features/pilot/aperture';
 import { routes, type RouteId, type Stop } from '../journey/routes';
 import {useJourney} from '../journey/useJourney';
 import {useJourneyNarration} from '../journey/useJourneyNarration';
-import {useReading} from '../journey/useReading';
+import {useDotNarration} from '../features/dot/useDotNarration';
 import {journeyCard,probeStrip} from './textSprite';
 import { RingIce } from '../features/rings/RingIce';
 import { showPan } from '../features/rings/pan';
@@ -3156,7 +3156,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const selected=section?.layer;
   const showSectionNotes=section?.notes;
   const dotNote=portrait&&(portrait.failed?portrait.reading:portrait.notes?portrait.line+' · NASA/JPL-Caltech. Illustrated journey.':undefined);
-  const dotListen=useReading(portrait?.paused&&stella!=='on'&&stella!=='connecting'?portrait.narration:undefined);
+  const dotListen=useDotNarration(portrait,stella==='on'||stella==='connecting',session);
   const passNote=encounter&&(encounter.failed?encounter.reading:encounter.notes?'25 Aug 1989 · '+encounter.reading+'. JPL Horizons reconstruction. Moons enlarged on path. Adaptive lens, illustrative colors. Gray marks gaps in Voyager imagery.':undefined);
   const yearNote=year&&(year.failed?year.reading:year.notes?(year.paused?year.reading:year.name+' · Northern '+year.season)+'. Amber marks north. Four dots mark equinoxes and solstices. Sizes and spin rates are illustrative.':undefined);
   const skyNote=lookout&&(lookout.failed?'Sky data unavailable. Return to Earth and try again.':lookout.notes?lookout.reading+'. Simulated compass, enlarged lights and illustrative landscape.':undefined);
@@ -3265,7 +3265,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(portrait.notes)portrait.command('pause',back);
         else portrait.changed();
       });
-      if(dotListen)add('narrate','Read aloud',()=>{portrait.notes=false;portrait.changed();dotListen()});
+      if(dotListen)add(dotListen.enabled?'soundOff':'narrate',dotListen.label,dotListen.toggle,dotListen.enabled);
     }
   } else if(encounter){
     add('back','Back to Neptune',back);

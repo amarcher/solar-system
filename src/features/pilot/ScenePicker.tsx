@@ -45,7 +45,7 @@ export function ScenePicker({
   phases,
   phaseLink,
   news,
-  tour, journey, resuming,
+  tour, journey, resuming, pale,
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   choice: Ref<GalleryChoice>;
@@ -55,6 +55,7 @@ export function ScenePicker({
   image: (id: 'galactic-center' | 'orion') => void;
   news: () => void;
   tour?: () => void;
+  pale:()=>void;
   journey?:(id:RouteId)=>void;
   resuming?:RouteId;
   rings: () => void;
@@ -179,6 +180,18 @@ export function ScenePicker({
               <span><small>{resuming===id?'Resume journey':'Journey · '+chapters.length+' stops'}</small>{title}</span>
             </a>;
           })}
+          {moonUrl && journey && (
+            <a className="scene-picker__journey" data-route="pale"
+              href="/planets/earth?pale=1" aria-label="A Pale Blue Dot journey"
+              onClick={event=>{
+                if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;
+                event.preventDefault();
+                ref.current?.close();
+                pale();
+              }}>
+              <span><small>Journey · 9 stops</small>A Pale Blue Dot</span>
+            </a>
+          )}
           {moonUrl &&
             scenes.map(([id, world, title]) => (
               <a

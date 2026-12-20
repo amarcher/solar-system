@@ -87,3 +87,49 @@ it('keeps questions separate from commands and gates the clock on the photograph
   expect(p.elapsed).toBe(33);
   expect(p.paused).toBe(true);
 });
+
+it('holds the current scene until the active reading ends and stops at the next exact mark', () => {
+  const p = new BlueDot(false);
+  p.data = data;
+  p.narrate();
+  expect(p.guide).toBe('silent');
+  p.ready(true);
+  p.seek(9.97);
+  p.narrate();
+  p.advance(1);
+  expect(p.elapsed).toBe(9.97);
+  p.finishReading(0);
+  p.advance(1);
+  expect(p.elapsed).toBe(10);
+  p.step(1);
+  p.finishReading(1);
+  p.advance(1);
+  expect(p.elapsed).toBe(16);
+  p.finishReading(2);
+  p.advance(0.04);
+  expect(p.elapsed).toBeCloseTo(16.04);
+  p.stopGuide();
+  p.advance(1);
+  expect(p.elapsed).toBeCloseTo(16.04);
+  expect(p.paused).toBe(true);
+});
+
+it('cuts between cues with reduced motion and leaves the ruler and final Earth still', () => {
+  const p = new BlueDot(true);
+  p.data = data;
+  p.ready(true);
+  p.narrate();
+  p.finishReading(0);
+  expect(p.elapsed).toBe(10);
+  p.compare();
+  expect(p.guide).toBe('silent');
+  p.narrate();
+  p.finishReading(7);
+  expect(p.ruler && p.paused).toBe(true);
+  p.step(1);
+  p.narrate();
+  p.finishReading(8);
+  expect(p.elapsed).toBe(61);
+  expect(p.guide).toBe('silent');
+  expect(p.paused).toBe(true);
+});

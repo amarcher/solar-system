@@ -1,6 +1,6 @@
 # A Pale Blue Dot
 
-[Open the journey](https://spaceexplorer.tech/planets/earth?pale=1) or select Earth and ask for A Pale Blue Dot. The default cut takes 61 seconds. Pause for nine self-paced stops. The speaker uses an installed English voice if available, with no mic or voice service. Each stop offers a short observation under Info, even without audio. The longer readings include observing exercises. Stepping or resuming interrupts the reading. Copy a link to restore the stop, pose and clock on another screen or in the recipient’s own room.
+[Open the journey](https://spaceexplorer.tech/planets/earth?pale=1) or select Earth and ask for A Pale Blue Dot. The default cut takes 61 seconds. Pause for nine self-paced stops. The speaker uses an installed English voice if available, with no mic or voice service. Each stop offers a short observation under Info, even without audio. The longer readings include observing exercises. With narration on, stepping replaces the current reading. Each completed reading releases the clock to the next mark, with a cut for reduced motion. The last stop and the ruler stay still. Pausing, scrubbing, opening notes, talking to Stella or leaving the session ends narration. Tap the speaker to begin again at the current stop. Copy a link to restore the stop, pose and clock on another screen or in the recipient’s own room.
 
 ## The observation
 
