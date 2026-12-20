@@ -1,3 +1,4 @@
+import { coastReading, coastRequest, latitudes, type Latitude } from './ringCoast';
 import { earthRingCommand, ringedEarthRequest, ringCredit, shadowReading } from './earthRings';
 import { MathUtils } from 'three';
 import { preload } from '../../astronomy/AstronomyService';
@@ -45,6 +46,7 @@ function namedExperiment(q: string) {
 
 export function seasonEntry(message: string, local = false) {
   const q = clean(message);
+  if (coastRequest(q)) return { world: 'earth' as const, upright: false, ringed: true, coast: true };
   if (ringedEarthRequest(q)) return { world: 'earth' as const, upright: false, ringed: true };
   const experiment = namedExperiment(q.replace(/^show(?: me| us)? /, ''));
   if (experiment) return { world: experiment, upright: true };
@@ -71,11 +73,38 @@ export class Seasons {
   notes = false;
   upright = false;
   ringed = false;
+  coast?: Latitude;
+  private orbitalView?: { target: number; pitch: number; zoom: number };
+  stand(latitude: Latitude = 30) {
+    if (this.world !== 'earth' || !this.ringed) return;
+    if (this.coast === undefined)
+      this.orbitalView = { target: this.target, pitch: this.pitch, zoom: this.zoom };
+    this.coast = latitude;
+    this.target = latitude === 0 ? -1.36 : -0.37;
+    this.pitch = latitude === 0 ? 0.36 : latitude === 15 ? 0.52 : latitude === 30 ? 0.31 : 0.14;
+    this.zoom = 1;
+    this.changed();
+  }
+  leaveCoast() {
+    if (this.coast === undefined) return false;
+    this.coast = undefined;
+    if (this.orbitalView) Object.assign(this, this.orbitalView);
+    this.orbitalView = undefined;
+    this.changed();
+    return true;
+  }
+  shiftLatitude(direction: number) {
+    if (this.coast !== undefined)
+      this.stand(
+        latitudes[(latitudes.indexOf(this.coast) + direction + latitudes.length) % latitudes.length],
+      );
+  }
   get ringLabel() {
     return this.ringed ? 'Remove imaginary rings' : 'Give Earth rings';
   }
   setRings(value: boolean) {
     if (this.world !== 'earth' || this.ringed === value) return;
+    if (!value) this.leaveCoast();
     this.ringed = value;
     this.changed();
   }
@@ -164,6 +193,7 @@ export class Seasons {
       this.notes,
       this.upright,
       this.ringed,
+      this.coast,
       this.paused,
       this.close,
       this.paused ? this.fraction : this.quarter,
@@ -201,6 +231,7 @@ export class Seasons {
   }
   get reading() {
     if (!this.data) return this.failed ? 'Orbit data unavailable' : 'Loading orbit';
+    if (this.coast !== undefined) return coastReading(this.coast);
     const at = this.frame;
     const date = new Date(at.time).toISOString().slice(0, 10);
     const angle = this.upright ? 0 : Math.abs(at.latitude);
@@ -217,6 +248,7 @@ export class Seasons {
   }
   compare(world: SeasonalWorld) {
     if (!this.data || world === this.world) return;
+    this.leaveCoast();
     this.upright = false;
     this.ringed = false;
     this.install(world);
@@ -270,10 +302,22 @@ export class Seasons {
   }
   brief(live = false) {
     if (!this.data) return this.reading;
+    if (this.coast !== undefined)
+      return (
+        '[Ringed Earth sunset] ' +
+        coastReading(this.coast) +
+        ' Imaginary Earth, scaled Saturn bands. Looking up from an illustrated coast at sunset, looking west at the equator or south-southwest elsewhere. The setting Sun is westward. ' +
+        (this.upright ? 'Hypothetical upright axis. ' : 'Natural tilt. ') +
+        'Northern ' +
+        this.season +
+        '. ' +
+        (this.paused ? 'Paused. ' : 'Playing a year of sunsets. ') +
+        'Offer “go to the equator”, “show me 45 degrees north”, “next season” or “back to orbit”.'
+      );
     const ringHint = this.ringed
       ? ' ' +
         this.ringNote +
-        ' Earth has no real rings. Offer “where is the ring shadow?” or “remove the rings”.'
+        ' Earth has no real rings. Offer “stand beneath the rings”, “where is the ring shadow?” or “remove the rings”.'
       : this.world === 'earth'
         ? ' Offer “give Earth rings” for an imaginary comparison.'
         : '';
@@ -314,13 +358,43 @@ export class Seasons {
   }
   command(message: string, back: () => unknown) {
     const q = clean(message).replace(/^(?:show(?: me| us)?|go to|jump to|stop at) (?:the )?/, '');
+    if (this.coast !== undefined) {
+      if (
+        /^(?:(?:go )?back(?: to (?:orbit|the globe))?|return to orbit|whole orbit|pull back|zoom out)$/.test(
+          q,
+        )
+      ) {
+        this.leaveCoast();
+        return 'Back at the globe. ' + this.brief(true);
+      }
+      if (/^(?:zoom in|closer|close up)$/.test(q))
+        return 'Drag or pinch to frame the sky on screen. In VR look around with your head.';
+      if (/^(?:where am i|how high are the rings|what latitude is this)$/.test(q)) return this.brief(true);
+      const site = q.match(/^(?:the )?(equator|0|15|30|45|60)(?: ?(?:degrees?|°))?(?: north|n)?$/);
+      if (site) {
+        this.stand(latitudes.find((n) => n === Number(site[1])) ?? 0);
+        return this.brief(true);
+      }
+    }
     if (/^(?:go )?back$/.test(q) || q === 'back to ' + this.origin || q === 'go back to ' + this.origin) {
       back();
       return 'Returning to ' + this.originName + '.';
     }
     if (!this.data) return this.reading;
+    if (
+      coastRequest(clean(message)) ||
+      (this.ringed && /^(?:the )?rings from (?:the )?(?:ground|surface|beach)$/.test(q))
+    ) {
+      this.compare('earth');
+      this.setRings(true);
+      this.stand();
+      return this.brief(true);
+    }
     const rings = earthRingCommand(clean(message));
-    if (rings === 'earth') this.compare('earth');
+    if (rings === 'earth') {
+      this.leaveCoast();
+      this.compare('earth');
+    }
     if (rings && this.world === 'earth') {
       if (rings === 'shadow')
         return this.ringed

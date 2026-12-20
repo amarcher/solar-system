@@ -28,6 +28,10 @@ try {
       __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
         s.onAfterRender = (renderer, scene, camera) => {
+          const sky = scene.getObjectByName('Ringed Earth sunset');
+          if (sky)
+            window.latitude = Math.round((Math.asin(sky.material.uniforms.pole.value.y) * 180) / Math.PI);
+          if (scene.getObjectByName('Seasonal planet')) window.latitude = null;
           if (!window.probe) return;
           const planet = scene.getObjectByName('Seasonal planet');
           if (!planet) return;
@@ -254,6 +258,18 @@ try {
         const again = await brightness();
         console.log(name, 'noon shadow, clear, restored', dark, clear, again);
         assert.ok(dark < clear * 0.9 && Math.abs(again - dark) < 2);
+        await press('Stand beneath the rings');
+        await p.waitForFunction(() => window.latitude === 30);
+        await shot('coast-' + name);
+        await press('Next latitude');
+        await p.waitForFunction(() => window.latitude === 45);
+        await press('Previous latitude');
+        await press('Previous latitude');
+        await press('Previous latitude');
+        await p.waitForFunction(() => window.latitude === 0);
+        await shot('equator-' + name);
+        await press('Back to orbit');
+        await p.waitForFunction(() => window.latitude === null);
         assert.equal((await last()).spin, start.spin);
         await press('Compare Uranus');
         await p.waitForFunction(() => samples.at(-1).map.includes('uranus'));

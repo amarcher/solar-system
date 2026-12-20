@@ -21,6 +21,7 @@ import { usePlanetTexture, useRingTexture, useTexturePath } from '../../utils/te
 import { ringFrame } from '../../data/ringBands';
 import { RealisticStarField } from '../../components/scene/RealisticStarField';
 import { MilkyWay } from '../../components/scene/CelestialLayers';
+import { RingHorizon } from './RingHorizon';
 import { Seasons } from './model';
 
 const up = new Vector3(0, 1, 0);
@@ -350,16 +351,25 @@ function Year({ model, press }: Props) {
     </group>
   );
 }
-export function SeasonModel({ model, press }: Props) {
+export function SeasonModel({ model, press, room = false }: Props & { room?: boolean }) {
   useEffect(() => {
     if (!model.data) void model.start();
   }, [model]);
+  if (model.data && model.coast !== undefined) return <RingHorizon model={model} xr={!!press} room={room} />;
   return model.data ? <Year model={model} press={press} /> : null;
 }
 function frameCamera(camera: PerspectiveCamera, aspect: number) {
+  camera.fov = 35;
   camera.aspect = aspect;
   camera.position.z = 4.55;
   camera.zoom = Math.min(1.18, aspect * 0.93);
+  camera.updateProjectionMatrix();
+}
+function coastCamera(camera: PerspectiveCamera, aspect: number, zoom: number) {
+  camera.position.set(0, 0, 0);
+  camera.aspect = aspect;
+  camera.zoom = zoom;
+  camera.fov = aspect < 1 ? 92 : 74;
   camera.updateProjectionMatrix();
 }
 export function SeasonLayer({ model }: { model: Seasons }) {
@@ -374,7 +384,11 @@ export function SeasonLayer({ model }: { model: Seasons }) {
     });
   }, [camera, model, scene]);
   useFrame(({ gl, size }) => {
-    frameCamera(camera, size.width / size.height);
+    if (model.coast !== undefined) {
+      coastCamera(camera, size.width / size.height, model.zoom);
+    } else {
+      frameCamera(camera, size.width / size.height);
+    }
     gl.setRenderTarget(null);
     gl.clear();
     gl.render(scene, camera);
@@ -382,8 +396,12 @@ export function SeasonLayer({ model }: { model: Seasons }) {
   return createPortal(
     <>
       <color attach="background" args={['#01040c']} />
-      <MilkyWay opacity={0.19} />
-      <RealisticStarField sizeScale={0.9} />
+      {model.coast === undefined && (
+        <>
+          <MilkyWay opacity={0.19} />
+          <RealisticStarField sizeScale={0.9} />
+        </>
+      )}
       <SeasonModel model={model} />
     </>,
     scene,

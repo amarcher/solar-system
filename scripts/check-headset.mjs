@@ -1540,6 +1540,15 @@ try {
           await say('Where is the ring shadow?');
           await context('north at local noon');
           await shot('ringed');
+          await p.evaluate(()=>window.keepHeadsetScene=true);
+          await press('Stand beneath the rings');
+          await context('[Ringed Earth sunset]');
+          await p.waitForFunction(name=>!!scene.getObjectByName(name),room?'Ring sky window':'Ringed Earth sunset');
+          await shot('coast');
+          await press('Next latitude');
+          await context('45° N');
+          await press('Back to orbit');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Seasonal planet'));
           await press('Remove imaginary rings');
           await p.waitForFunction(()=>!scene.getObjectByName('Seasonal rings') &&
             scene.getObjectByName('Seasonal planet')?.material.uniforms.innerR.value===0);
