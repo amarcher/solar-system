@@ -14,6 +14,8 @@ With the production preview running, test the room handoff with `XR_FLIGHT_LINK=
 
 Open `/?scene=io-plains` or ask “Show me the plume on Io” on the web or in full VR. Look left of Jupiter at launch. Hover, ask “How high is that plume?” or “What powers that eruption?”, then “Show me Io flex”. Return to your spot or ask for Io’s measured hot spots.
 
+On Io, choose the plume icon in More or ask “Show me Galileo’s photo of the plume”. Zoom to Prometheus and switch to Pillan using the arrow. Stella also understands “Show me the shadow”, “Show me Pillan”, “Show the full image” and “Back to Io”. The [original Galileo composite](assets/io-observations.md) is loaded on demand. The web flight holds during inspection. The headset returns in hover.
+
 The vent is fixed to the illustrated terrain and unrelated to the historical Juno markers. [Galileo at Prometheus](https://science.nasa.gov/image-article/apod-2002-june-22-io-the-prometheus-plume/) inspired the roughly 72 km height. The grains follow simple parabolas under constant local gravity at 60× speed. Color, density and the vent itself are imagined. Gas dynamics and the fallout deposit are omitted.
 
 `scripts/check-io-plains.mjs` samples the rendered canopy in hover and on pause alongside the moving terrain checks. Run the scripted guide with `IO_CAUSE=1` and the headset harness with `CYCLE_SITE=europa MOON_LIFT=direct LIFT_WORLD=Io` for the question, ascent and return.

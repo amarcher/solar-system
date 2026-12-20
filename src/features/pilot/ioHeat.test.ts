@@ -87,6 +87,7 @@ it('answers from measured data without turning a question into a command', () =>
 
 it('offers a causal illustration separately from measured infrared observations', () => {
   for (const question of ['How high is that plume?', 'Is this plume real?', 'What’s that plume?']) {
+    expect(ioSurfaceAnswer(question)?.answer).toContain('75 kilometers');
     expect(ioSurfaceAnswer(question)?.answer).toContain('72 kilometers');
   }
   expect(ioSurfaceAnswer('Why do the grains fall back?')?.answer).toContain('gravity');

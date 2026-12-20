@@ -1,6 +1,6 @@
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useWindGrid, windBrief, windRequest, type Winds } from './jovianWind';
-import { ioPhotoRequest, ioPhotoBrief, type IoPhoto } from './ioPhotos';
+import { plumeInset, plumePhoto, ioPhotoRequest, ioPhotoBrief, type IoPhoto } from './ioPhotos';
 import { useState } from 'react';
 import { jupiterPhotoRequest, photoBrief, type JupiterPhotoView } from './opal';
 
@@ -31,7 +31,7 @@ export function useJupiterPhoto(
     setPlate(image);
     if (next !== 'earth' || view !== 'earth') setWind('off');
     if (next === 'earth') setPosition(1);
-    if (!image) dismissControls();
+    if (!image || image === plumePhoto) dismissControls();
     choose(next);
   }
   function select(next: JupiterPhotoView) {
@@ -43,7 +43,9 @@ export function useJupiterPhoto(
   const brief =
     enabled && view
       ? plate
-        ? ioPhotoBrief(plate, status, view !== 'full')
+        ? ioPhotoBrief(plate, status, view !== 'full', plate === plumePhoto
+            ? view === 'pillan' ? 'pillan' : view === 'spot' ? 'prometheus' : undefined
+            : undefined)
         : photoBrief(view, status, clockContinues) +
           (view === 'earth' && status === 'ready' ? windBrief(winds, grid, reduced) : '')
       : undefined;
@@ -64,7 +66,12 @@ export function useJupiterPhoto(
     if (view && plate) {
       if (next === 'close' || /^(?:(?:go |take me )?back|return) to io[.!?]*$/i.test(message.trim())) {
         close();
-        return 'Returned to the selected hot spot on Io.';
+        return plate === plumePhoto ? 'Returned to the illustrated surface of Io.' : 'Returned to the selected hot spot on Io.';
+      }
+      const inset = plate === plumePhoto && plumeInset(message);
+      if (inset && status === 'ready') {
+        choose(inset === 'pillan' ? 'pillan' : 'spot');
+        return ioPhotoBrief(plate, status, true, inset);
       }
       const zoom = /^(?:zoom in|get closer)[.!?]*$/i.test(message.trim());
       if (next === 'full' || zoom) {

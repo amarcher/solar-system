@@ -4229,6 +4229,24 @@ try {
         if (plume) {
           await say('How high is that plume?');
           await context('Answer in place. Galileo saw a plume');
+          await say('Show me Galileo’s photo of the plume');
+          await context('Galileo imaged Io');
+          await p.waitForFunction(()=>scene.getObjectByName('Telescope photograph')?.material.map.image.width===1000);
+          for(const [command,reply,side] of [
+            ['Show me the shadow','Prometheus and its shadow are enlarged','lower'],
+            ['Show me Pillan','Pillan is enlarged','upper']
+          ]) {
+            await say(command);
+            await context(reply);
+            await p.waitForFunction(side=>{
+              const map=scene.getObjectByName('Telescope photograph').material.map;
+              return map.repeat.x<.4 && (side==='lower' ? map.offset.y<.25 : map.offset.y>.42);
+            },side);
+            if(process.env.MOON_SHOTS)await p.screenshot({path:process.env.MOON_SHOTS+'/'+side+'.jpg',quality:95});
+          }
+          await say('Back to Io');
+          await p.waitForFunction(()=>!scene.getObjectByName('Telescope photograph') && scene.getObjectByName('surface-tiles-io'));
+          await p.waitForFunction(()=>panels().Leave?.material.depthTest === false && panels()['Back to model']?.material.depthTest === false);
         }
         await p.waitForTimeout(600);
         const sample=()=>p.evaluate(id=>{

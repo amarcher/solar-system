@@ -89,7 +89,7 @@ import { grabFocusedMoon, grabMoon, grabPortrait } from './moonGrab';
 import { headsetControls, headsetRows } from './headsetControls';
 import { ioTurn } from './ioTurn';
 import { ioContact } from './ioContact';
-import { ioPhoto } from '../features/pilot/ioPhotos';
+import { ioPhoto, plumePhoto } from '../features/pilot/ioPhotos';
 import { requestedSite, portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } from '../features/pilot/ioHeat';
 import type { Points } from 'three';
 import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading';
@@ -310,6 +310,7 @@ interface PanelProps {
   texture: Texture;
   aimTarget?: object;
   hint?: boolean;
+  aboveTerrain?: boolean;
   /** Height in real metres; the width follows from `aspect`. */
   meters?: number;
   aspect?: number;
@@ -358,7 +359,7 @@ function DuneMarker({ site, land }: { site: {x:number;z:number}; land: () => voi
  * not used: three.js sizes them in view space, so under a scaled viewer origin
  * they come out many times too large in the headset.
  */
-function Panel({ texture, aimTarget, hint, meters = 0, aspect = 1, size, place, additive = false, onClick }: PanelProps) {
+function Panel({ texture, aimTarget, hint, aboveTerrain, meters = 0, aspect = 1, size, place, additive = false, onClick }: PanelProps) {
   const ref = useRef<Mesh>(null);
   const aiming = useMemo(() => pointAt(aimTarget ?? {}, false, !!aimTarget), [aimTarget]);
   useEffect(() => () => texture.dispose(), [texture]);
@@ -387,7 +388,7 @@ function Panel({ texture, aimTarget, hint, meters = 0, aspect = 1, size, place, 
       onPointerDown={onClick && ((e) => { e.stopPropagation(); pressedButton(true); onClick(); })}
       {...(onClick ? aiming : null)}
     >
-      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} blending={additive ? AdditiveBlending : NormalBlending} />
+      <meshBasicMaterial map={texture} transparent depthTest={!aboveTerrain} depthWrite={false} toneMapped={false} blending={additive ? AdditiveBlending : NormalBlending} />
     </mesh>
   );
 }
@@ -451,14 +452,14 @@ const STELLA_TEXT: Record<StellaState, string> = {
 
 type BarAction = { icon: ControlIcon; label: string; selected?: boolean; press: () => void; fixed?: boolean };
 
-type BarButtonProps = { voiceFocus?: string; clip?: ReturnType<typeof useHeadsetPreview>['playing']; previewScope?: string; hintBelow?:boolean; action: BarAction; place: (panel: Mesh) => void };
+type BarButtonProps = { aboveTerrain?:boolean; voiceFocus?: string; clip?: ReturnType<typeof useHeadsetPreview>['playing']; previewScope?: string; hintBelow?:boolean; action: BarAction; place: (panel: Mesh) => void };
 
 function SceneButton({ path, ...props }: BarButtonProps & { path: string }) {
   const poster = useTexturePath('/scenes/' + path);
   return <BarButton {...props} image={poster?.image instanceof HTMLImageElement ? poster.image : undefined} />;
 }
 
-function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceFocus }: BarButtonProps & { image?: CanvasImageSource }) {
+function BarButton({ action, place, image, aboveTerrain, hintBelow, previewScope, clip, voiceFocus }: BarButtonProps & { image?: CanvasImageSource }) {
   const { icon, label, selected, press } = action;
   const target = useMemo(() => ({ label, previewScope, mic: icon === 'voice' || icon === 'muted' }), [label, previewScope, icon]);
   const texture = useMemo(
@@ -477,7 +478,7 @@ function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceF
   useEffect(() => () => clearAim(target), [target]);
   return (
     <>
-      <Panel texture={texture} size={image ? .092 : BAR.buttonHeight} aspect={image ? 1.6 : 1} aimTarget={target} onClick={press}
+      <Panel aboveTerrain={aboveTerrain} texture={texture} size={image ? .092 : BAR.buttonHeight} aspect={image ? 1.6 : 1} aimTarget={target} onClick={press}
         place={panel => {
           button.current = panel;
           place(panel);
@@ -487,7 +488,7 @@ function BarButton({ action, place, image, hintBelow, previewScope, clip, voiceF
           else since.current ??= performance.now();
           if (pointed) panel.scale.multiplyScalar(1.1);
         }} />
-      <Panel hint texture={hint} size={flightHint ? .086 : .047} aspect={flightHint ? 4 : 6} place={panel => {
+      <Panel aboveTerrain={aboveTerrain} hint texture={hint} size={flightHint ? .086 : .047} aspect={flightHint ? 4 : 6} place={panel => {
         panel.pointerEvents = 'none';
         const source = button.current;
         panel.visible = !!source?.visible && highlighted() &&
@@ -3249,6 +3250,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add(mode === 'survey' ? 'pause' : 'play', mode === 'survey' ? 'Pause route' : 'Follow coast', () => showPhoto(mode === 'survey' ? 'aerial' : 'survey'));
       add('pinpoint', 'Locate Kraken Mare', () => showPhoto('kraken'));
     } else if ('instrument' in photo.image && (photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
+      if (photo.image === plumePhoto && photo.detail) {
+        const other = photo.detail.y > .5 ? 'Prometheus' : 'Pillan';
+        add('nextPhoto', 'Show ' + other, () => {
+          const next = pointOut(photo, 'Show ' + other);
+          if (next) changePhoto(next);
+        });
+      }
       if (!photo.detail && photo.status === 'ready') add('lens', 'Zoom in', () => {
         const next = pointOut(photo, 'Zoom in');
         if (next) changePhoto(next);
@@ -3295,6 +3303,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (canLift) add('resonance','Rise from '+skyNames[visiting.anchor.id],riseFromMoon);
     if (jupiterDisk) add('angular', diskLabel, ()=>jupiterDisk.toggle(), jupiterDisk.natural);
     add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
+    if (visiting.anchor.id === 'io') add('plume', 'Galileo’s image of Io’s plumes', () => showPhoto(plumePhoto.code));
     if (visiting.eclipse) {
       add('replay','Replay Europa eclipse',()=>openEclipse());
       motion(visiting.eclipse.paused,()=>pauseEclipse(!visiting.eclipse!.paused));
@@ -4197,10 +4206,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             : <BarButton key={choice.label} {...props} />;
         })}
         {aperture && <RoomWindow placement={aperture} entering={!portal} onEntered={()=>setEntry(undefined)}/>}
-        <group renderOrder={aperture?1001:0}>
+        {/* A nearby ridge can cover both rows, including Leave, after returning
+            from a photo. Keep only the requested toolbar above the terrain. */}
+        <group renderOrder={aperture || visiting ? 1001 : 0}>
         {[primary,secondary].map((row, level) => row.map((action, index) => (
           <BarButton
             key={action.label}
+            aboveTerrain={!!visiting}
             hintBelow={!level && !!secondary.length}
             action={{...action, press: () => { controls.show(); action.press(); }}}
             place={panel => {

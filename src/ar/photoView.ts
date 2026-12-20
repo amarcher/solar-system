@@ -5,7 +5,7 @@ import { melasPlate, reliefBrief, reliefView } from './melasModel';
 import { RoverView, roverImage, singingImage } from './roverView';
 import { clipperBrief, clipperCommand, clipperImage, clipperReport } from '../voice/clipper';
 import { terraCommand, terraCredit, terraDates, terraHome, terraReport } from '../voice/terra';
-import { ioPhoto, ioPhotoBrief } from '../features/pilot/ioPhotos';
+import { ioPhoto, ioPhotoBrief, plumePhoto, plumeInset, pillan } from '../features/pilot/ioPhotos';
 import { fornax, fornaxBrief, fornaxRequest, fornaxSpots, fornaxProcessing, fornaxSpan } from '../features/atlas/fornax';
 import { coronagraph, RomanSequence } from './romanSequence';
 import { clipBrief, type ClipStatus } from '../voice/coronagraph';
@@ -176,7 +176,13 @@ export function photoBrief(view: PhotoView) {
         'These two views alone cannot measure long-term coastline change.',
         view.fromReport ? 'Offer “back to the story”.' : '', image.credit, image.source].join(' ');
     }
-    if (image.instrument === 'io') return ioPhotoBrief(image, view.status, !!view.detail);
+    if (image.instrument === 'io') {
+      const detail = image === plumePhoto && view.detail;
+      const inset = detail && detail.x === image.focus.x
+        ? detail.y === 1 - pillan.y ? 'pillan' : detail.y === 1 - image.focus.y ? 'prometheus' : undefined
+        : undefined;
+      return ioPhotoBrief(image, view.status, !!view.detail, inset);
+    }
     if (image.instrument === 'coronagraph') return clipBrief(view.playback, view.fromReport) +
       (view.status==='ready' ? ' Tap to toggle playback or drag across the screen to select a frame. ' + image.credit : '');
     if (image.instrument === 'opal') {
@@ -287,8 +293,11 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
       return {...view, credits:false, detail, divider:{value:next.split / 100}};
     }
     if (view.image.instrument === 'io') {
-      if (/^(?:zoom in|get closer)$/.test(text))
-        return {...view,credits:false,detail:new Vector2(view.image.focus.x,1-view.image.focus.y)};
+      const inset = view.image === plumePhoto && plumeInset(message);
+      if (inset || /^(?:zoom in|get closer)$/.test(text)) {
+        const focus = inset === 'pillan' ? pillan : view.image.focus;
+        return {...view,credits:false,detail:new Vector2(focus.x,1-focus.y)};
+      }
       return;
     }
     if (view.image.instrument === 'channels') {

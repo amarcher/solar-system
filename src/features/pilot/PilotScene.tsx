@@ -25,7 +25,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { inspectFrom, showPart } from '../dragonfly/inspection';
 import { newsQuery, newsTopic } from '../../voice/newsTopic';
 import { StormGuide } from './stormGuide';
-import { ioPhoto } from './ioPhotos';
+import { ioPhoto, plumePhoto } from './ioPhotos';
 import { JupiterPhoto } from './JupiterPhoto';
 import { useJupiterPhoto } from './useJupiterPhoto';
 import { JupiterCredit } from '../../components/detail/JupiterCredit';
@@ -251,6 +251,11 @@ function LunarReplay({ host, saved }: FlightProps) {
 function startFlyover(flyover: Flyover, reduced: boolean): Entry {
   const moon = flyoverWorld[flyover];
   const aim = moonLaunch(moon, false);
+  // A narrow viewport otherwise cuts the vent off at the left edge.
+  if (moon === 'io' && innerWidth < innerHeight * .82) {
+    aim.yaw = .43;
+    aim.zoom = 1.1;
+  }
   aim.cruise.moving = !reduced;
   return {
     step: 0,
@@ -613,7 +618,8 @@ function Flight({ host, saved }: FlightProps) {
   const fainter = hotSpot && nextFainter(hotSpot);
   const observationNote = hotSpot && ioObservation(hotSpot);
   const readingSite = showingHeat ? selected?.hotSpot : undefined;
-  const spacecraft = ioPhoto(readingSite?.code);
+  const onIo = watchSky && world === 'io';
+  const spacecraft = onIo ? plumePhoto : ioPhoto(readingSite?.code);
   const opal = useJupiterPhoto(place.level !== 'system' && place.planet === 'jupiter', false, close, spacecraft,
     host.start === 'europa' && new URLSearchParams(location.search).get('compare') === 'red-spot',
     host.start === 'europa' && new URLSearchParams(location.search).get('wind') === '1');
@@ -2503,6 +2509,7 @@ function Flight({ host, saved }: FlightProps) {
                 {titan && entry.aim.mare && button('rain',shower.enabled?'Stop the rain':'Make it rain',()=>setRain(!shower.enabled),shower.enabled)}
                 {titan && button(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled)}
                 {entry.aim.mare && !entry.aim.shoreRun && button('brightest', 'Look at the reflection', () => flightControl('look-glint'))}
+                {onIo && button('plume', 'Galileo’s image of Io’s plumes', () => opal.show('full', plumePhoto))}
                 {place.level !== 'system' && place.planet === 'jupiter' &&
                   button('photo', 'Hubble map of Jupiter', () => opal.show('full'))}
                 {world==='titan' && host.dragonfly && !related.includes('radar') && button('radar','Cassini radar',()=>{close();host.dragonfly?.('polar')})}

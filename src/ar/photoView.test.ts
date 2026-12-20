@@ -281,3 +281,16 @@ it('keeps Earth motion separate from panning the source plate', () => {
   expect(pointOut(over, 'Zoom in')).toBeUndefined();
   expect(photoBrief({...over,status:'failed'})).toContain('failed');
 });
+
+it('inspects both Galileo plumes in the same plate and returns to the full composite', () => {
+  const full = ready('PIA00703');
+  const lower = pointOut(full, 'Show me the shadow')!;
+  const upper = pointOut(lower, 'Show me Pillan')!;
+  expect(upper.image).toBe(full.image);
+  expect(lower.detail!.y).toBeCloseTo(.335);
+  expect(upper.detail!.y).toBeCloseTo(.674);
+  expect(photoBrief(lower)).toContain('Prometheus and its shadow are enlarged');
+  expect(photoBrief(upper)).toContain('Pillan is enlarged');
+  expect(pointOut(upper, 'Show the full image')?.detail).toBeUndefined();
+  expect(pointOut(ready('JRM173'), 'Show me Pillan')).toBeUndefined();
+});
