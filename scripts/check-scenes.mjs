@@ -52,20 +52,38 @@ try {
     await page.waitForTimeout(250);
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/scenes-' + touch + '.jpg' });
     const gallery = page.locator('.scene-picker');
-    assert.equal(await gallery.getByRole('link').count(), 17);
+    assert.equal(await gallery.locator('.scene-picker__shot').count(), 19);
+    assert.equal(await gallery.locator('.scene-picker__journey').count(), 4);
     assert.ok(
       !requests.some((path) => path.endsWith('galactic_center_2k.jpg') || path.endsWith('heic0601a.jpg')),
     );
-    assert.ok(await gallery.evaluate(el=>el.scrollHeight<=el.clientHeight && el.scrollWidth<=el.clientWidth));
+    assert.ok(await gallery.evaluate(el=>el.scrollHeight<=el.clientHeight && el.scrollWidth<=el.clientWidth &&
+      [...el.querySelectorAll('.scene-picker__shot span')].every(s=>s.scrollWidth<=s.clientWidth+1 && s.scrollHeight<=s.clientHeight+1)));
     const hrefs = await gallery
       .getByRole('link')
       .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href')));
-    assert.equal(new Set(hrefs).size, 17);
+    assert.equal(new Set(hrefs).size, 23);
+    assert.ok(hrefs.includes('/planets/saturn?rings=1'));
+    assert.ok(hrefs.includes('/?scene=io-flex&section=io'));
     assert.ok(hrefs.some((url) => url.startsWith('/#moon-lab=')));
     await page.keyboard.press('Escape');
     await page.locator('.scene-picker').waitFor({ state: 'hidden' });
     await picker();
     assert.ok(hrefs.includes('/?observation=bennu'));
+    await press(/Fly into the rings/);
+    await page.locator('dialog.ice-view[open]').waitFor();
+    await press('Back to Saturn');
+    await page.locator('dialog.ice-view').waitFor({state:'detached'});
+    await page.goBack();
+    await page.waitForURL(base.href);
+    assert.ok(await canvas.evaluate(el=>el.isConnected));
+    await picker();
+    await press(/Look inside Io/);
+    await page.locator('.pilot').waitFor({state:'attached'});
+    await page.waitForURL('**/*section=io');
+    await page.goBack();
+    await page.locator('.pilot').waitFor({state:'detached'});
+    await picker();
     await press(/Explore Bennu/);
     await page.locator('dialog.bennu').waitFor();
     await press('Back to report');

@@ -53,6 +53,8 @@ const cues: Record<Expedition, string> = {
 const galleryCues: Record<string, string> = {
   plumes:'See Cassini’s south polar map, compare two ice grains or fly through the illustrated jets on Enceladus.',
   ...cues,
+  'ring-ice': 'Fly toward Saturn’s rings until the bands resolve into individual chunks of ice. The approach is reconstructed.',
+  'inside-io': 'Look inside Io as Jupiter’s tides flex the rock. The cutaway and glowing seams are illustrative.',
   'mercury-flight': 'Skim crater rims and watch their shadows stretch across the ground.',
   'venus-flight': 'Follow the ridges as they disappear into amber haze.',
   'uranus-flight': 'Look for the pale turquoise glow along the cloud tops.',

@@ -1219,6 +1219,12 @@ try {
       const gallery = p.getByRole('dialog',{name:title,exact:true});
       assert.match(await ask('Show me the scenes'), new RegExp('Opened ' + title));
       await gallery.waitFor();
+      if(path==='/'){
+        assert.match(await ask('Preview Saturn’s rings'),/silent preview/);
+        await p.waitForFunction(()=>document.querySelector('dialog[open] video')?.currentTime>.35);
+        assert.ok(await gallery.isVisible());
+        assert.equal(await p.locator('dialog.ice-view').count(),0);
+      }
       assert.match(await ask('What is the second one?'), /Scene 2 is (Land beside Dragonfly|Compare tides)/);
       await p.emulateMedia({reducedMotion:'reduce'});
       assert.match(await ask('Preview scene two'),/still image/);

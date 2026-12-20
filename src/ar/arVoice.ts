@@ -121,7 +121,7 @@ export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMod
         ? 'Circular comparison. Distance to Jupiter stays constant for each moon. The bulge remains steady. Offer to restore eccentric orbits.'
         : 'Eccentric orbits. Mutual tugs help sustain eccentricity. Jupiter’s differential pull varies with distance, flexing the moons. Offer to compare circular orbits.')
     : '\nAt Jupiter, Io transit stages the crossing seen from Europa. The orbit icon opens the 4 : 2 : 1 resonance illustration. You can use explore_scene with resonance.');
-  if (!focusId) return `${setting}\n\n[NOW] They are in the ${virtual?'VR overview':'room view'}, looking at the whole solar system on a tabletop scale. The overview enlarges planets for visibility and compresses distances. The extra enlargement fades out on approach. Offer “open the telescope archive” for Hubble and Roman photographs, available with the camera icon.`;
+  if (!focusId) return `${setting}\n\n[NOW] They are in the ${virtual?'VR overview':'room view'}, looking at the whole solar system on a tabletop scale. The overview enlarges planets for visibility and compresses distances. The extra enlargement fades out on approach. Offer “show me the scenes” for four pictures above the model. Point briefly for a preview or select one. ${virtual ? 'Kraken Mare and the dunes start with a stationary visit. The rings include a fly-in unless motion is reduced.' : 'The sea and ring views open windows in the room. The visitor chooses whether to enter. Dragonfly opens a model in the room.'} Offer “open the telescope archive” for Hubble and Roman photographs, available with the camera icon.`;
   if (focusId === 'sun') {
     return [
       setting, '',

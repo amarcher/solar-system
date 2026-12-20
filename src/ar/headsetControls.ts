@@ -73,12 +73,13 @@ export function controlRequest(message: string) {
 
 // Keep the most useful gestures and a way out on the first row. Stable
 // source order within each row keeps playback toggles in the same slot.
-export function headsetRows<T extends {icon:string; fixed?:boolean}>(buttons:T[], walkaround = false) {
+export function headsetRows<T extends {icon:string; fixed?:boolean}>(buttons:T[], walkaround = false, overview = false) {
   if (buttons.length <= 6) return { primary:buttons, secondary:[] as T[] };
   const journey = buttons.some(b=>b.icon==='journey') && buttons.some(b=>b.icon==='nextPhoto');
   const hasBack = buttons.some(b=>b.icon === 'up' || b.icon === 'back');
   const rank = (b:T) => {
     if (b.fixed || b.icon === 'voice' || b.icon === 'muted') return 0;
+    if (overview && b.icon==='passages') return .5;
     if (journey && (b.icon==='journey' || b.icon==='nextPhoto')) return .5;
     if (walkaround && ['previousPhoto', 'nextPhoto'].includes(b.icon)) return 1;
     if (b.icon==='journey'||['up','back'].includes(b.icon) || (!hasBack && b.icon==='home')) return 1;

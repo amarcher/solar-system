@@ -8,6 +8,14 @@ Compare the Moon with Io, rotate the pair and focus on the Moon. Craters should 
 
 The first showcase should let someone stand beside Dragonfly, skim Kraken Mare, travel among Saturn’s ice particles and discover why Jupiter’s moons flex, all in one visit. Begin with an invitation. Wait for a deliberate action before hiding the room or starting motion. Every stop needs a way back.
 
+## Choosing a first scene
+
+In the Quest overview, select the folded map or ask Stella “Show me the scenes”. The four pictures appear above the tabletop on request. Point for a short preview, ask “Preview Saturn’s rings” or “What is the third one?”, then select a picture or say “Open that one”. Dismiss with the cross or “Go back”. The installed room caches the four stills. Clips load on demand when online and motion is enabled.
+
+In the room, Kraken Mare and the ring ice open windows. A separate selection enters the scene. Dragonfly opens a miniature. In VR the two Titan visits start stationary and the ring visit flies in unless motion is reduced. Inside Io opens the tidal lesson in both modes. On the web the scene gallery also includes the [ring approach](https://spaceexplorer.tech/planets/saturn?rings=1) and [Io cutaway](https://spaceexplorer.tech/?scene=io-flex&section=io).
+
+Run the scripted XR guide with XR_START=1 through 4, with and without ROOM_GUIDE=1. Use GALLERY=1 for the web guide. Run scripts/check-scenes.mjs and scripts/check-scene-previews.mjs against the production preview. Check unaided discovery, preview size and gaze comfort with a wearer.
+
 ## Point and ask
 
 With Stella connected, hover over a planet or its label in the overview, or point a hand or controller at one world. Ask “What’s that?” A steady point of at least 300 ms leaves a 1.5 second window for a late transcript. These timings need wearer feedback. The gold orbit stays briefly after the pointer moves away. Try “How long is its year?” and “Take me there.” In a planet’s moon chart, repeat with a moon. In Jupiter’s chart, identify Ganymede, ask “Tell me about it” and then “Show me that rhythm.” The question alone never changes the camera.

@@ -43,3 +43,13 @@ it('keeps a gallery preview separate from a visit', () => {
   for (const message of ['Open that one', 'Preview 17', 'Don’t preview scene one', 'Open option 3 then land'])
     expect(galleryRequest(message, 16)).toBeUndefined();
 });
+
+it('resolves named previews against the visible choices without starting a visit',()=>{
+  const ids=['kraken','ring-ice','inside-io','titan'];
+  expect(galleryRequest('Preview Saturn’s rings',4,-1,ids)).toEqual({index:1,preview:true});
+  expect(galleryRequest('Open the Io cutaway',4,-1,ids)).toEqual({index:2,preview:false});
+  expect(galleryRequest('Preview Dragonfly',4,-1,ids)).toEqual({index:3,preview:true});
+  expect(galleryRequest('Preview the rings',2,-1,['kraken','titan'])).toBeUndefined();
+  expect(galleryRequest('Do not open the rings',4,-1,ids)).toBeUndefined();
+  expect(galleryRequest('Open scene nineteen',19)).toEqual({index:18,preview:false});
+});

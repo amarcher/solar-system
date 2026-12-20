@@ -16,6 +16,8 @@ const featured = [
 
 const scenes = [
   ...featured,
+  ['ring-ice', 'Saturn', 'Fly into the rings'],
+  ['inside-io', 'Io', 'Look inside Io'],
   ['resonance', 'Jupiter', 'Moons in resonance'],
   ['io-heat', 'Juno', 'Io’s volcanoes'],
   ['phases', 'Earth', 'Moon phases'],
@@ -34,7 +36,7 @@ const scenes = [
 
 export function ScenePicker({
   dialog: ref, choice, show,
-  start,
+  start, rings, cutaway,
   voyager,
   bennu,
   image,
@@ -53,6 +55,8 @@ export function ScenePicker({
   tour?: () => void;
   journey?:(id:RouteId)=>void;
   resuming?:RouteId;
+  rings: () => void;
+  cutaway: () => void;
   start: (id: Expedition) => void;
   phases: () => void;
   phaseLink: () => string;
@@ -171,6 +175,8 @@ export function ScenePicker({
             scenes.map(([id, world, title]) => (
               <a
                 href={
+                  id==='ring-ice'?'/planets/saturn?rings=1':
+                  id==='inside-io'?'/?scene=io-flex&section=io':
                   id==='voyager'?'/?observation=voyager':id === 'bennu'
                     ? '/?observation=bennu'
                     : id === 'phases'
@@ -193,7 +199,9 @@ export function ScenePicker({
                     return;
                   event.preventDefault();
                   ref.current?.close();
-                  if (id === 'phases') phases();
+                  if (id==='ring-ice') rings();
+                  else if (id==='inside-io') cutaway();
+                  else if (id === 'phases') phases();
                   else if (id === 'galactic-center' || id === 'orion') image(id);
                   else if(id==='voyager')voyager();
                   else if (id === 'bennu') bennu();
