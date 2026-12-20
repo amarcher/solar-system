@@ -97,7 +97,7 @@ function offlineRoom(): Plugin {
       for (const path of ['room-recovery.js', 'xr-input/profilesList.json', 'favicon.svg',
         'ar.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'apple-touch-icon.png', 'favicon-32x32.png',
         'models/orion.glb', 'models/dragonfly.glb', 'models/dragonfly-shadow.bin',
-        'data/bright_stars.json', 'textures/skybox/galaxy_milky_way_4k.jpg',
+        'data/lola-slopes-v1.bin', 'data/bright_stars.json', 'textures/skybox/galaxy_milky_way_4k.jpg',
         'textures/skybox/galaxy_milky_way_2k.jpg', 'scenes/kraken-rock.webp']) files.add(path)
       for (const size of ['1k', '2k']) {
         const folder = 'textures/' + size

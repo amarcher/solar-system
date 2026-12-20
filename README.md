@@ -127,7 +127,9 @@ The [spacecraft model](https://science.nasa.gov/resource/voyager-3d-model/) is b
 
 **Headset controllers** — The headset view serves [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets) layouts and controller models from the app origin. The build includes the MIT license at `/xr-input/LICENSE.md` (© 2019 Amazon). Individual headsets load their matching assets on demand.
 
-**Planet, Sun, Earth, and Moon textures** — [Solar System Scope](https://www.solarsystemscope.com/textures/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (Mercury, Venus, Earth, Moon, Mars, Jupiter, Saturn, Uranus, Neptune, Sun; unmodified).
+**Earth’s Moon** — [NASA Scientific Visualization Studio, Ernie Wright (USRA), LRO LROC and LOLA teams](https://science.nasa.gov/svs/cgi-moon-kit/). The 2K camera mosaic includes softer laser reflectance imagery beyond 70° latitude. Close globe views and comparisons use laser elevation data with 2.5× slope exaggeration for shading. The globe’s silhouette and the separate Tycho landing terrain are unchanged. [Source files and processing](docs/assets/public-domain-maps.md#lunar-globe).
+
+**Planet and Sun textures** — [Solar System Scope](https://www.solarsystemscope.com/textures/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune, Sun; unmodified).
 
 **Pluto, Ceres, and most moon textures** — Public-domain NASA, USGS Astrogeology, and NASA Planetary Data System mosaics: NASA/JHUAPL/SwRI (Pluto, Charon); NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Ceres); NASA/JPL/USGS (Io, Europa, Ganymede, Callisto); NASA/JPL-Caltech/Univ. Arizona (Titan); NASA/JPL-Caltech/SSI/LPI, Paul Schenk (Enceladus, Mimas, Rhea, Dione, Tethys, Iapetus, Triton); Stooke, P., *Stooke Small Bodies Maps V2.0*, NASA PDS (Phobos, Deimos). Resized; some colors toned down, grayscale mosaics tinted, and unimaged areas shown in plain gray. [Sources, terms, and processing](docs/assets/public-domain-maps.md).
 

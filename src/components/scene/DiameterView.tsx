@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, DoubleSide, type Group, type Mesh, type ShaderMaterial, Vector2, Vector3 } from 'three';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { usePlanetTexture, useTexturePath } from '../../utils/textures';
+import { usePlanetTexture, useTexturePath, useLunarSlopes } from '../../utils/textures';
 import { DistanceBeam } from './DistanceBeam';
 import { DistanceFrame } from './moonDistance';
 import { type DiameterPair } from '../../voice/diameterPair';
@@ -26,6 +26,9 @@ void main() {
 const fragment = `
 varying vec3 local;
 uniform sampler2D surfaceMap;
+#ifdef LUNAR_SLOPES
+uniform sampler2D slopes;
+#endif
 uniform sampler2D clouds;
 uniform bool cloudCover;
 uniform vec3 base;
@@ -37,7 +40,13 @@ void main() {
   vec2 uv = vec2(fract(.5-atan(n.z,n.x)*.159154943 + phase + turn), .5+asin(clamp(n.y,-1.,1.))*.318309886);
   vec3 rock = mapped ? texture2D(surfaceMap,uv).rgb : base;
   if (cloudCover) rock = mix(rock,vec3(.96),.82*texture2D(clouds,uv).r);
-  float sun = dot(n,normalize(vec3(-.60,.39,.89)));
+  vec3 facing = n;
+  #ifdef LUNAR_SLOPES
+    vec3 east = vec3(n.z,0.,-n.x)/max(length(n.xz),.0001);
+    vec3 slope = texture2D(slopes,uv).rgb*2.-1.;
+    facing = normalize(n*slope.z+2.5*(east*slope.x+cross(n,east)*slope.y));
+  #endif
+  float sun = dot(facing,normalize(vec3(-.60,.39,.89)));
   vec3 lit = rock*(.026+1.04*pow(max(sun,0.),.65));
   lit += glow*pow(1.-abs(n.z),3.)*(.08+.65*max(sun,0.));
   // Roll off the brightest cloud bands before the screen bloom pass.
@@ -50,16 +59,17 @@ function Portrait({index,room,frame,display}: Pick<ComparisonAction,'display'> &
   const globe=useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
   const map = usePlanetTexture(body.id);
+  const relief = useLunarSlopes(body.id==='moon');
   const clouds = useTexturePath(body.id==='earth'?'/textures/2k/earth_clouds.jpg':'');
   const reducedMotion = useReducedMotion();
   const uniforms = useMemo(()=>({
     placement:{value:new Vector3(0,0,radius)}, fit:{value:new Vector2()},
     clouds:{value:clouds}, cloudCover:{value:!!clouds},
-    surfaceMap:{value:map}, mapped:{value:!!map},
+    slopes:{value:relief},surfaceMap:{value:map}, mapped:{value:!!map},
     base:{value:new Color('color' in body ? body.color : '#beb6a6')},
     glow:{value:new Color(body.id==='earth'?'#57baff':body.id==='titan'?'#ffc071':'#818992')},
     turn:{value:0}, phase:{value:body.id==='earth' ? .22 : body.id==='jupiter' ? .09 : 0},
-  }),[body,map,clouds,radius]);
+  }),[body,map,clouds,radius,relief]);
   useFrame(({size},dt)=>{
     // Slow display turn, independent of simulation time and physical spin.
     if (!material.current) return;
@@ -75,7 +85,7 @@ function Portrait({index,room,frame,display}: Pick<ComparisonAction,'display'> &
   return <mesh ref={globe} name={'Diameter '+body.id} scale={radius}
     renderOrder={301} frustumCulled={false} raycast={()=>{}}>
     <sphereGeometry args={[1,96,64]}/>
-    <shaderMaterial key={`${map?.uuid}-${clouds?.uuid}`} ref={material} uniforms={uniforms} defines={room?{ROOM:1}:{}}
+    <shaderMaterial key={`${map?.uuid}-${clouds?.uuid}-${relief?.uuid}`} ref={material} uniforms={uniforms} defines={{...(room?{ROOM:1}:{}),...(relief?{LUNAR_SLOPES:1}:{})}}
       transparent={!room} depthTest={room} depthWrite={room} toneMapped={false}
       vertexShader={vertex} fragmentShader={fragment}/>
   </mesh>;

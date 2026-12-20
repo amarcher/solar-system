@@ -3155,6 +3155,11 @@ try {
         }
         await p.waitForFunction(()=>!scene.getObjectByName('Relative diameters')&&scene.getObjectByName('target-moon'));
         await p.waitForFunction(()=>Math.abs(scene.getObjectByName('target-moon').scale.x/eye.parent.scale.x-.35)<.004);
+        await p.waitForFunction(()=>{
+          let mapped=false;
+          scene.traverseVisible(o=>{if(o.material?.normalMap?.name==='LOLA lunar slopes')mapped=true});
+          return mapped;
+        });
         assert.deepEqual(guideErrors,[]);
         console.log(room?'AR':'VR','pointing, rotation, and focus on the Moon passed');
         await browser.close();

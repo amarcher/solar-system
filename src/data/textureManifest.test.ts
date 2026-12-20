@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { gunzipSync } from 'node:zlib';
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
@@ -67,14 +68,26 @@ describe('texture inventory', () => {
     const publisherHashes = {
       'earth-diffuse': '767ee1dc6eb3802699bfccf6f264880f8acd0b80de3191cd24984fe279b07b7c',
       'earth-clouds': 'fffd7f68d41b37274822150e54a6ef605af1d3ec35624d9f628c3b896bfa42ed',
-      'moon-diffuse': '2764ba6535ea0481a062846ee033cc7a909dae05b31a8fd13f3e98f3a7fd92bd',
+      'moon-diffuse': 'f7130a1822681fa7512d7dcfd40db8c10b9ba4f06777910348698260ed7a2170',
     };
     for (const [id, sha256] of Object.entries(publisherHashes)) {
       const asset = textureManifest.find((entry) => entry.id === id)!;
       expect(asset.provenance.status).toBe('verified');
-      expect(asset.provenance.credit).toBe('Solar System Scope');
+      expect(asset.provenance.credit).toContain(id==='moon-diffuse' ? 'NASA Scientific Visualization Studio' : 'Solar System Scope');
       expect(createHash('sha256').update(readFileSync(join(publicRoot, asset.variants[0].path))).digest('hex')).toBe(sha256);
     }
+  });
+
+  it('locks the south-first LRO slope field independently of compression',()=>{
+    const slopes=gunzipSync(readFileSync(join(publicRoot,'data/lola-slopes-v1.bin')));
+    expect(slopes.length).toBe(2048*1024*4);
+    // Inner walls around Tycho (43.31° S, 11.36° W) face the crater floor.
+    const at = (dx: number, dy: number) => 4 * ((265 + dy) * 2048 + 959 + dx);
+    expect(slopes[at(-9, 0)]).toBeGreaterThan(135);
+    expect(slopes[at(9, 0)]).toBeLessThan(120);
+    expect(slopes[at(0, -6) + 1]).toBeGreaterThan(135);
+    expect(slopes[at(0, 6) + 1]).toBeLessThan(120);
+    expect(createHash('sha256').update(slopes).digest('hex')).toBe('a991fd886759014fec233f92ec509a49eb081036f2378f46392d6c93d81a5359');
   });
 
   it('upgrades only a selected Uranian moon within its graphics budget', () => {
@@ -93,7 +106,7 @@ describe('texture inventory', () => {
 
   it('replaces non-commercial legacy maps with liberally licensed, hash-locked sources', () => {
     expect(getBodyTextureAsset('moon')?.provenance).toMatchObject({
-      status: 'verified', credit: 'Solar System Scope', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      status: 'verified', sourceUrl: 'https://science.nasa.gov/svs/cgi-moon-kit/',
     });
     for (const asset of textureManifest) {
       expect(asset.provenance.notes).not.toMatch(/Albers/);

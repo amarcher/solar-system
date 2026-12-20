@@ -15,7 +15,7 @@ import './SceneLabels.css';
 import { Color, Vector3, SphereGeometry, type Group, type Mesh, type MeshStandardMaterial, type BufferGeometry } from 'three';
 import type { Moon } from '../../types/celestialBody';
 import { useAstronomy } from '../../astronomy/useAstronomy';
-import { usePlanetTexture } from '../../utils/textures';
+import { usePlanetTexture, useLunarSlopes } from '../../utils/textures';
 import { setMoonPosition } from '../../utils/planetPositions';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { useLabelBelow } from './useLabelBelow';
@@ -144,6 +144,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
   },[isEarthMoon,moon.id]);
 
   const { settings } = useGraphicsQuality();
+  const relief = useLunarSlopes(moon.id==='moon' && !!(selected || teachingPhases));
   const diffuseMap = usePlanetTexture(moon.id, { detail: selected || teachingPhases, maxWidth: settings.bodyWidth });
   const moonColor = MOON_COLORS[moon.id] || '#aaaaaa';
 
@@ -162,7 +163,7 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
       mat.map = diffuseMap;
       mat.needsUpdate = true;
     }
-  }, [diffuseMap]);
+  }, [diffuseMap,relief]);
 
   const irregularGeo = useMemo(
     () => moon.shape === 'irregular' ? createIrregularGeometry(visualRadius, moon.id) : null,
@@ -291,6 +292,8 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
           {!irregularGeo && <sphereGeometry args={teachingPhases || selected ? [visualRadius, 128, 96] : [visualRadius, 24, 24]} />}
           <meshStandardMaterial
             {...globe}
+            normalMap={relief}
+            normalScale={[2.5,2.5]}
             map={diffuseMap}
             emissive={fill ? tintColor : '#000000'}
             emissiveMap={fill ? diffuseMap : null}
