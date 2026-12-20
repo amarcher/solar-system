@@ -35,6 +35,7 @@ interface PlanetMeshProps {
   melas?: boolean;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   skyFrame?: import('../../features/pilot/skyFrame').SkyFrame;
+  lightning?: import('../../features/pilot/lightning').JovianLightning;
   cloudFlight?: boolean;
   cloudSound?: import('../../features/pilot/cloudSound').CloudSound;
   cruising?: boolean;
@@ -58,7 +59,7 @@ interface PlanetMeshProps {
 
 const TWO_PI = Math.PI * 2;
 
-export function PlanetMesh({ cloudFlight, cloudSound, cruising, melas, stormGuide, skyFrame, lighting, rotationRef, background, teachingPhases, planet, onClick, showLabel = true, showMoons = false, paused = false, timeScale = 1, useRealRotation = false, timeRef }: PlanetMeshProps) {
+export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, melas, stormGuide, skyFrame, lighting, rotationRef, background, teachingPhases, planet, onClick, showLabel = true, showMoons = false, paused = false, timeScale = 1, useRealRotation = false, timeRef }: PlanetMeshProps) {
   const morningSet = useRef(false);
   const hitRadius = Math.max(planet.visualRadius * 3, 1);
   const sizing = useContext(GlobeSizing);
@@ -312,7 +313,7 @@ export function PlanetMesh({ cloudFlight, cloudSound, cruising, melas, stormGuid
           {lighting && rockyWorld(planet.id) && <MoonTerrain key={planet.id} id={planet.id} radius={planet.visualRadius} lighting={lighting}/>}
           {lighting && (planet.id === 'venus' || planet.id === 'mars') && <RockySky id={planet.id} radius={planet.visualRadius} lighting={lighting}/>}
           {/* Only the web pilot descends through this layer. XR uses JupiterFlight. */}
-          {lighting && cloudFlight && cloudWorld(planet.id) && <CloudDeck sound={cloudSound} moving={cruising} world={planet.id} radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
+          {lighting && cloudFlight && cloudWorld(planet.id) && <CloudDeck lightning={lightning} sound={cloudSound} moving={cruising} world={planet.id} radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
         </mesh>
 
         {teachingPhases && !lighting && planet.id === 'earth' && (

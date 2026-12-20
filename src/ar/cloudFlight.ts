@@ -100,7 +100,7 @@ export class CloudFlight {
           : this.height > 0.024
             ? ' Above the plumes.'
             : ' Among the clouds.') +
-      ' An artist’s impression of high plumes above deeper cloud banks. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”. Face a direction before starting. Looking around never steers. The visitor can enable imagined wind with the speaker under More, or ask to mute it.' +
+      ' An artist’s impression of high plumes above deeper cloud banks. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”. Offer “show lightning” for an illustrated glow and “hide lightning” to clear it. Face a direction before starting. Looking around never steers. The visitor can enable imagined wind with the speaker under More, or ask to mute it.' +
       (this.reduced ? ' Cloud drift is off for reduced motion.' : '')
     );
   }

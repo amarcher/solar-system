@@ -476,6 +476,14 @@ Run the wind unit tests, `scripts/check-jupiter-winds.mjs`, `scripts/check-jupit
 
 Run `WORLD=Jupiter node scripts/check-cloud-flight.mjs` against a preview with BASE_URL set and repeat with TOUCH=1. For simulated stereo, use XR_CLOUD=1 with the scripted XR_GUIDE headset check and repeat with ROOM_GUIDE=1 XR_SPACE=1. Compare motion, paused frames, orbital return, controller entry, hover and the room boundary. Measure sustained GPU time, thermal load, perceived sharpness and comfort on a worn Quest before treating this as store-ready.
 
+### Lightning inside Jupiter’s clouds
+
+In [Jupiter cloud flight](https://spaceexplorer.tech/planets/jupiter?scene=orbit&clouds=1) choose the bolt under More or ask Stella to “show lightning”. In the headset enter space first and look down for the dock. “Is the lightning real?” explains [Juno’s observation](https://science.nasa.gov/photojournal/nasas-juno-mission-captures-lightning-on-jupiter/). The slow illumination, timing, placement and colors are artistic. The effect starts off on every visit. Reduced motion gives a steady source. Hide lightning clears it.
+
+The source moves with the simulated wind during each glow. Cloud density, distance and foreground extinction affect visibility. Hover and pause to inspect a point in time. On web the clock and forward motion have separate controls.
+
+Run `node scripts/check-lightning.mjs http://localhost:4326` for a same-view comparison with the emission removed and restored. With the scripted guide, set LIGHTNING=1 with NAMED_FLIGHT=1 for web and XR_LIGHTNING=1 with XR_CLOUD=1 for headset checks. Check the stereo views, pause, return to orbit and consent to enter from the room. Assess comfort and frame timing on hardware separately.
+
 ### Spatial wind in the giant atmospheres
 
 During cloud flight on Jupiter, Saturn, Uranus or Neptune, open More and select the speaker. In the Quest Jupiter visit, look down to reveal the controls. Cycle between soft, louder and off. Ask Stella “What am I hearing?” or “Mute Jupiter sounds”. The audio starts off each visit, ducks during conversation, falls silent on pause and closes on departure. Enabling it requires visitor input. No microphone, network request or downloaded sample is needed for the effects.

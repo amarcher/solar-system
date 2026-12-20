@@ -66,6 +66,7 @@ export function jovianField() {
 export const jovianClouds = `
 uniform highp sampler3D field;
 uniform vec3 eye, sun;
+uniform vec4 storm;
 uniform float seconds, opacity;
 varying vec3 point;
 #ifdef TRACKED
@@ -163,6 +164,19 @@ void main(){
       float lace=fieldAt(p*15.+2.6*edge.rgb).b;
       float fringe=(.85*(edge.g-.5)+.5*(lace-.5))*(1.-smoothstep(1.,4.5,t));
       radiance*=1.+fringe;
+    }
+    // Diffuse emission inside the deck, integrated with the same
+    // density and extinction as sunlight. Clear sky stays untouched.
+    if(storm.w>0.) {
+      vec3 delta=p-storm.xyz;
+      float d2=dot(delta,delta);
+      float halo=1./(1.+d2*1.15);
+      float core=halo*halo;
+      // Broad, cooler scattered light surrounds a small pale core.
+      vec3 glow=vec3(.18,.53,1.32)*halo+vec3(.45,1.,.95)*core*3.3;
+      glow+=vec3(1.,.92,1.)*core*core*6.;
+      float scatter=1.-smoothstep(3.,21.,d2);
+      radiance+=glow*storm.w*scatter*(.68+.91*day)*smoothstep(.09,.89,t);
     }
     radiance=mix(horizon,radiance,exp(-.078*t));
     float absorb=1.-exp(-density*ds*3.9);

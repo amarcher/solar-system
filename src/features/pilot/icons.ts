@@ -12,6 +12,7 @@ export const icons = {
   interior: 'M12 2a10 10 0 1 0 9.5 13L12 12ZM12 6a6 6 0 1 0 5.7 7.8M16 2.8a10 10 0 0 1 6 8.1l-6-2Z',
   stop: "M6 6h12v12H6Z",
   rain:'M6 14a4 4 0 0 1-.3-8 6 6 0 0 1 11.5 1A3.5 3.5 0 1 1 18 14H6M8 17l-1 3m6-3-1 4m6-4-1 3',
+  lightning: 'M14 2 4 14h7l-1 8 10-13h-7l1-7Z',
   wind: 'M2 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3',
   soundOff: 'M3 9h4l6-5v16l-6-5H3ZM17 10l5 5m0-5-5 5',
   soundLow: 'M3 9h4l6-5v16l-6-5H3ZM17 9q3 3 0 6',
