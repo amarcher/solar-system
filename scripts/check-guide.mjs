@@ -141,7 +141,9 @@ try {
     const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
     const ribbons=count=>p.waitForFunction(count=>scenes.some(s=>s.getObjectByName('ganymede-aurora')?.count===count),count);
     try {
-      await say('Show me Ganymede’s auroras');
+      await say('Open the Ganymede story');
+      await p.waitForURL('**/*story=ganymede-aurora');
+      await say('Show me the aurora model');
       await ribbons(4);
       await say('What if there were no ocean?');
       await ribbons(6);
@@ -149,7 +151,20 @@ try {
       const previous = await p.evaluate(()=>updates.length);
       await say('Why do they sway?');
       await p.waitForFunction(n=>updates.slice(n).some(m=>m.includes('2 degrees') && m.includes('6 degrees')), previous);
+      await say('Show me what Hubble saw');
+      await p.waitForFunction(()=>updates.some(m=>m.includes('Ganymede composite released')));
+      await say('Zoom in');
+      await p.waitForFunction(()=>updates.some(m=>m.includes('A detail is enlarged')));
+      await say('Back to Ganymede');
+      await p.waitForFunction(()=>!document.querySelector('img[src$="ganymede-stis.jpg"]'));
+      await ribbons(6);
       await say('Hide the gold trace');
+      await ribbons(4);
+      await say('Back to the story');
+      await p.waitForURL('**/*story=ganymede-aurora');
+      await p.getByRole('button',{name:'Open Ganymede’s aurora model'}).waitFor();
+      await p.keyboard.press('Escape');
+      await say('Show me Ganymede’s auroras');
       await ribbons(4);
       await p.goBack();
       await p.waitForFunction(()=>!location.search && location.pathname==='/');

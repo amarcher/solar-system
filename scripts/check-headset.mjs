@@ -3888,7 +3888,9 @@ try {
       process.exit(0);
     }
     if (process.env.XR_AURORA) {
-      await say('Show me the auroras on Ganymede');
+      await say('Open the Ganymede story');
+      await context('2015-03-12');
+      await say('Show me the aurora model');
       await context('ultraviolet auroras');
       await p.waitForFunction(() => {
         const ribbons = scene.getObjectByName('ganymede-aurora');
@@ -3897,6 +3899,12 @@ try {
       });
       await say('What if there were no ocean?');
       await context('gold trace follows');
+      await p.waitForFunction(()=>scene.getObjectByName('ganymede-aurora')?.count===6);
+      await say('Show me what Hubble saw');
+      await context('Ganymede composite released');
+      await say('Zoom in');
+      await context('A detail is enlarged');
+      await say('Back to Ganymede');
       await p.waitForFunction(()=>scene.getObjectByName('ganymede-aurora')?.count===6);
       await say('Hide the gold trace');
       await p.waitForFunction(()=>scene.getObjectByName('ganymede-aurora')?.count===4);

@@ -5,6 +5,7 @@ import { melasPlate, reliefBrief, reliefView } from './melasModel';
 import { RoverView, roverImage, singingImage } from './roverView';
 import { clipperBrief, clipperCommand, clipperImage, clipperReport } from '../voice/clipper';
 import { terraCommand, terraCredit, terraDates, terraHome, terraReport } from '../voice/terra';
+import { auroraPhoto, auroraPhotoBrief } from '../features/pilot/auroraPhoto';
 import { ioPhoto, ioPhotoBrief, plumePhoto, plumeInset, pillan } from '../features/pilot/ioPhotos';
 import { fornax, fornaxBrief, fornaxRequest, fornaxSpots, fornaxProcessing, fornaxSpan } from '../features/atlas/fornax';
 import { coronagraph, ObservationSequence } from './observationSequence';
@@ -95,7 +96,7 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const goldSplit = id === 'escapade-ir' ? 1 : id === 'escapade-visible' ? 0 : id === 'escapade' ? .5 : undefined;
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
+  const image = id === auroraPhoto.code ? auroraPhoto : id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
@@ -108,6 +109,7 @@ export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
 
 export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   const {image} = view;
+  if (image === auroraPhoto) return auroraPhoto.code;
   if (image === hexagon) return 'hexagon';
   if (image === coronagraph) return 'beta-carinae';
   if (image === opal || image === earthStorm) return 'opal';
@@ -137,7 +139,7 @@ export function archiveRequest(message:string, current?:PhotoView) {
   const image = current?.image;
   if (image === opal || image === earthStorm || image === coronagraph || image === hexagon) return telescopeRequest(message);
   if (image && 'instrument' in image) {
-    if (image.instrument === 'mastcam' || image.instrument === 'io' || current?.divider) return;
+    if (image.instrument === 'mastcam' || image.instrument === 'stis' || image.instrument === 'io' || current?.divider) return;
     if (/^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return image.instrument === 'radar' ? 'vims' : 'polar';
     return telescopeRequest(message);
   }
@@ -179,6 +181,7 @@ export function photoBrief(view: PhotoView) {
         'These two views alone cannot measure long-term coastline change.',
         view.fromReport ? 'Offer “back to the story”.' : '', image.credit, image.source].join(' ');
     }
+    if (image.instrument === 'stis') return auroraPhotoBrief(view.status, !!view.detail);
     if (image.instrument === 'io') {
       const detail = image === plumePhoto && view.detail;
       const inset = detail && detail.x === image.focus.x
@@ -304,7 +307,7 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
         next.zoom > pose.zoom ? view.detail ?? new Vector2(.5, .36) : undefined;
       return {...view, credits:false, detail, divider:{value:next.split / 100}};
     }
-    if (view.image.instrument === 'io') {
+    if (view.image.instrument === 'stis' || view.image.instrument === 'io') {
       const inset = view.image === plumePhoto && plumeInset(message);
       if (inset || /^(?:zoom in|get closer)$/.test(text)) {
         const focus = inset === 'pillan' ? pillan : view.image.focus;
@@ -373,7 +376,7 @@ export function landmark(view: PhotoView) {
   if (view.status !== 'ready') return;
   if (view.earth || view.relief || view.rover || view.player || view.coast || view.divider) return;
   if ('instrument' in view.image) {
-    if (view.image.instrument === 'io' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
+    if (view.image.instrument === 'stis' || view.image.instrument === 'io' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
     if (view.image.instrument === 'opal') return view.marker ? undefined : 'Great Red Spot';
     if (view.image.instrument === 'landing')
       return view.marker && view.feature === 'region' ? 'Selk Crater' : 'Ahmakiq Undae';
@@ -411,7 +414,7 @@ export function landmarkOffset(uv: number, span: number) {
 // never supplies a landing coordinate, even when the image is enlarged.
 export function titanPhotoSite(view: PhotoView) {
   if (!('instrument' in view.image) || view.status !== 'ready') return;
-  if (view.relief || view.rover || view.divider || view.player || view.image.instrument === 'io' || view.image.instrument === 'opal' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
+  if (view.relief || view.rover || view.divider || view.player || view.image.instrument === 'stis' || view.image.instrument === 'io' || view.image.instrument === 'opal' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
   return view.image.instrument === 'landing' ? 'titan' : 'kraken';
 }
 

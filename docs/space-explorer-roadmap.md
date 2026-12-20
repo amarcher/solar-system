@@ -34,6 +34,12 @@ The reader waits on detours and pauses. Returning to the stop restarts its line.
 
 ### Ganymede’s polar light
 
+[Open the March 2015 report](https://spaceexplorer.tech/?story=ganymede-aurora) or say “Open the Ganymede story”, then “Show me the aurora model”. In Ganymede orbit open the photo icon or say “Show me what Hubble saw”. Zoom or select a detail, then “Back to Ganymede” and “Back to the story”. The plate preserves the comparison. The existing Jupiter map is still available by name.
+
+The [NASA composite](https://science.nasa.gov/asset/hubble/ganymede-aurorae-stis/) assigns blue to Hubble STIS ultraviolet observations over Galileo visible imagery. The 1400 × 1400 JPEG is NASA’s original rendition of STScI-01EVVCDK1ZRFDPD3VJEMPMMD93. Credit NASA, ESA, J. Saur (University of Cologne), NASA/JPL/Galileo Project. The plate is static. Neither an ocean nor its magnetic response is directly imaged. Keep the dated story separate from current news.
+
+The desktop and touch aurora check starts at the report. Run `AURORA=1 node scripts/check-guide.mjs http://localhost:4324` with the scripted guide to exercise voice and story return. The stereo checks below also open the image, zoom and return to the comparison.
+
 [Compare the aurora with a no-ocean model](https://spaceexplorer.tech/planets/jupiter/moons/ganymede?scene=orbit&compare=aurora). Ask Stella “Show me Ganymede’s auroras”, then “What if there were no ocean?” and “Hide the gold trace”. The wave icon under More toggles the experiment. The comparison multiplies both swings by three for legibility. The blue belts represent roughly 2° of total movement and the dashed gold model about 6°, following [NASA’s summary](https://science.nasa.gov/missions/hubble/nasas-hubble-observations-suggest-underground-ocean-on-jupiters-largest-moon/) of [Saur et al.](https://doi.org/10.1002/2014JA020778). Their ratio is illustrative. The data give indirect evidence of a conducting ocean. Reduced motion starts with the traces separated. Switching the comparison keeps the camera and clock.
 
 Run `BASE_URL=http://localhost:4326 node scripts/check-aurora-playback.mjs` in Chrome against the production build. It samples the globe after the final render pass for 780 frames with and without the gold comparison. Thin, nearly edge-on ribbons could cause single-frame blackouts that screenshots missed. Centroid interpolation and a bounded glow calculation keep the edges stable with multisampling and bloom enabled.

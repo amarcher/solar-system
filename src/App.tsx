@@ -690,7 +690,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     canExplore ? () => {
       if (expedition==='io-flex') reenter(n=>n+1);
       openFlight('inside-io');
-    } : undefined);
+    } : undefined, canExplore && !wideOrbit && !cinemaMode ? () => openAurora(false, true) : undefined);
   const { backToReport } = news;
   const handleClose = useCallback(() => {
     if (backToReport() || returnToSky()) return;
@@ -952,18 +952,22 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(view);
     return 'Opening '+view.title+'. Wait for arrival.';
   };
+  function openAurora(compare: boolean, auroraStory = false) {
+    sceneChoices.current?.close();
+    closeIce();
+    history.pushState({fromExplorer:true, auroraStory},'', '/planets/jupiter/moons/ganymede?scene=orbit'+(compare ? '&compare=aurora' : ''));
+    goToMoon('jupiter','ganymede');
+    setFactsFor(null);
+    setToolbarOpen(false);
+    if (expedition === 'orbit') reenter(n=>n+1);
+    setFlight(null);
+    setExpedition('orbit');
+  }
   const tryLandscape=(message:string)=>{
     const polarLight = auroraRequest(message,world?.id==='ganymede');
     if(canExplore && !expedition && !interior && !wideOrbit && !cinemaMode && !gallery.current?.open &&
         (polarLight==='open' || polarLight==='compare')){
-      sceneChoices.current?.close();
-      closeIce();
-      const comparison = polarLight==='compare' ? '&compare=aurora' : '';
-      history.pushState({fromExplorer:true},'', '/planets/jupiter/moons/ganymede?scene=orbit'+comparison);
-      goToMoon('jupiter','ganymede');
-      setFactsFor(null);
-      setToolbarOpen(false);
-      setExpedition('orbit');
+      openAurora(polarLight==='compare');
       return 'Opening Ganymede’s illustrated polar auroras. Wait for the scene update.';
     }
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof BlueDot)&&dotRequest(message))return openBlueDot();
@@ -1324,6 +1328,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           return 'Opening Cassini’s polar sequence. Wait for confirmation.';
         }
         if(earthSite && sceneChoices.current?.open && siteSunsetRequest(message)) return sunsetsHere();
+        if (history.state?.auroraStory && history.state?.fromExplorer && expedition==='orbit' && returnToReport(message)) {
+          history.back();
+          return 'Returning to the 2015 Ganymede report.';
+        }
         if (history.state?.junoStory && history.state?.fromExplorer && expedition==='io-flex') {
           if (returnToReport(message)) {
             history.back();

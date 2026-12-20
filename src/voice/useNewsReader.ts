@@ -30,6 +30,7 @@ import {
   Atlas,
   fields,
 } from '../features/atlas/targets';
+import { auroraStoryRequest, auroraModelRequest, auroraOpening, auroraOffer } from '../data/ganymedeAurora';
 import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from './junoStory';
 import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOpening, cassiniOffer, archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from './storyArchive';
 import { headlineBrief, headlinePage, headlineTurn, refineHeadlines } from './headlines';
@@ -105,7 +106,7 @@ function atlasFromUrl() {
   return view;
 }
 
-export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showTitanImage?: (view: 'titan' | 'vims') => void, showIo?: () => void) {
+export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showTitanImage?: (view: 'titan' | 'vims') => void, showIo?: () => void, showAurora?: () => void) {
   const openJournal = useJournal();
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
@@ -216,8 +217,9 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     pending.current = request;
     return request;
   }, []);
-  function browseStories(request?: 'Dragonfly' | 'Juno' | 'Cassini') {
+  function browseStories(request?: 'Dragonfly' | 'Juno' | 'Cassini' | 'Ganymede') {
     const items = storyArchive(request ?? reader?.topic);
+    if (request === 'Ganymede' && items[0]?.archived !== 'ganymede-aurora') return 'No archived Ganymede story available for this date.';
     if (request === 'Cassini' && items[0]?.archived !== 'cassini-glint') return 'No archived Cassini story available for this date.';
     if (request === 'Juno' && items[0]?.archived !== 'juno-io') return 'No archived Juno report available for this date.';
     if (request === 'Dragonfly' && items[0]?.archived !== 'dragonfly') return 'No archived Dragonfly report available for this date.';
@@ -272,6 +274,13 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     } else return;
     history.replaceState(history.state, '', url);
   }, [story]);
+  const isAurora = story === 'ganymede-aurora' && !!showAurora;
+  function openAurora() {
+    if (!isAurora || !showAurora) return;
+    close();
+    showAurora();
+    return auroraOpening;
+  }
   const isJuno = story === 'juno-io' && !!showIo;
   function openIo() {
     if (!isJuno || !showIo) return;
@@ -450,6 +459,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (isDragonfly ? ' ' + landingOffer : '') +
                       (isCassini ? ' ' + cassiniOffer : '') +
                       (isSunset ? ' '+sunsetOffer : '') +
+                      (isAurora ? ' ' + auroraOffer : '') +
                       (isJuno ? ' ' + junoOffer : '') +
                       (debut ? ' '+romanChoices : '') +
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
@@ -536,7 +546,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       if (choice) return choice === 'list' ? romanChoices : selectRoman(choice);
     }
     if (!atlas && reader?.headlines && reader.items &&
-        !junoStoryRequest(message) && !cassiniStoryRequest(message) && !dragonflyStoryRequest(message)) {
+        !auroraStoryRequest(message) && !junoStoryRequest(message) && !cassiniStoryRequest(message) && !dragonflyStoryRequest(message)) {
       const action = headlineTurn(message, reader.index, reader.items);
       if (action?.error) return action.error;
       if (action?.index !== undefined) return chooseHeadline(action.index);
@@ -551,6 +561,8 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     }
     if (dragonflyStoryRequest(message)) return browseStories('Dragonfly');
     if (cassiniStoryRequest(message)) return browseStories('Cassini');
+    if (auroraStoryRequest(message)) return browseStories('Ganymede');
+    if (!atlas && isAurora && auroraModelRequest(message)) return openAurora();
     if (junoStoryRequest(message)) return browseStories('Juno');
     if (!atlas && story==='juno-io') {
       const evidence = junoEvidence(message);
@@ -799,7 +811,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     reader,
     allStories,
     showHeadlines, chooseHeadline,
-    browseStories, isDragonfly, isCassini, openTitanImage, isJuno, openIo,
+    browseStories, isAurora, openAurora, isDragonfly, isCassini, openTitanImage, isJuno, openIo,
     debut, selectRoman, beta, openClip, clipControl, clipStatus,
     terraUnavailable,
     comparisonUnavailable,

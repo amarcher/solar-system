@@ -40,6 +40,7 @@ const covers: Record<string, string> = {
   roman: 'galactic-center.webp',
   dragonfly: 'ahmakiq.webp',
   'juno-io': 'inside-io.webp',
+  'ganymede-aurora': 'ganymede-stis.jpg',
   'cassini-glint': 'PIA18432.jpg',
 };
 

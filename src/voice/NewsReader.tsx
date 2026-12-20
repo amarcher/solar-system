@@ -3,6 +3,7 @@ import { romanViews } from './romanViews';
 import { reportImage } from '../features/atlas/targets';
 import { headlinePage, pageSize } from './headlines';
 import { ObservationClip } from './ObservationClip';
+import { auroraPhoto } from '../features/pilot/auroraPhoto';
 import { archiveHint, storyArchive } from './storyArchive';
 import { newsFilter } from './newsTopic';
 import { ScenePreview } from '../features/pilot/ScenePreview';
@@ -62,7 +63,7 @@ export function NewsReader({
   const { items, index } = reader;
   const current = items?.[index];
   const comparing = reader.split !== undefined;
-  const worlds = news.worlds;
+  const worlds = news.isAurora ? [] : news.worlds;
   const photo = news.release && mosaicFor(news.release.id);
   return (
     <dialog
@@ -210,6 +211,12 @@ export function NewsReader({
                     <span>Landing map ↗<small>NASA / Jason Barnes</small></span>
                   </button>
                 )}
+                {news.isAurora && (
+                  <button type="button" className="news-reader__model" onClick={news.openAurora} aria-label="Open Ganymede’s aurora model">
+                    <img src={auroraPhoto.src} alt={auroraPhoto.description} />
+                    <span>Watch the auroras ↗<small>{auroraPhoto.credit}</small></span>
+                  </button>
+                )}
                 {news.isJuno && <StoryModel id="inside-io" open={news.openIo} />}
                 {news.isVoyager && <StoryModel id="voyager" open={news.openVoyager} />}
                 {news.isBennu && <StoryModel id="bennu" open={() => news.openBennu()} />}
@@ -341,7 +348,7 @@ export function NewsReader({
                   <img src="/scenes/curiosity.webp" alt="" />
                   <img src="/scenes/bennu.webp" alt="" />
                 </span>
-                NASA archive{archiveHint(reader.topic) && (/^(Io|Juno)$/i.test(reader.topic ?? '') ? ' · Juno (2024)' : /^(Cassini|Kraken Mare)$/i.test(reader.topic ?? '') ? ' · Cassini (2014)' : ' · Dragonfly (2026)')} <span aria-hidden="true">→</span>
+                NASA archive{archiveHint(reader.topic) && (reader.topic === 'Ganymede' ? ' · Hubble (2015)' : /^(Io|Juno)$/i.test(reader.topic ?? '') ? ' · Juno (2024)' : /^(Cassini|Kraken Mare)$/i.test(reader.topic ?? '') ? ' · Cassini (2014)' : ' · Dragonfly (2026)')} <span aria-hidden="true">→</span>
               </button>
             )}
           </div>

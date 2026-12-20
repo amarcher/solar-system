@@ -1,6 +1,7 @@
 export { glintAnswer } from '../features/dragonfly/mission';
 import { source as landingSource, mapCommand, vimsSource } from '../features/dragonfly/mission';
 import { sunsetReport } from '../data/sunsets';
+import { auroraReport } from '../data/ganymedeAurora';
 import { junoReport } from './junoStory';
 import { romanFirst } from './romanViews';
 import { fornaxReport } from '../data/fornax';
@@ -50,6 +51,7 @@ const stories: Record<string, NewsItem> = {
   },
   sunsets: sunsetReport,
   'juno-io': junoReport,
+  'ganymede-aurora': auroraReport,
   'cassini-glint': {
     title: 'Cassini caught sunlight bouncing off a sea on Titan',
     published: '2014-10-30',
@@ -85,6 +87,8 @@ export function reflectionRequest(message: string) {
 }
 
 export function archiveHint(topic?: string, now = Date.now()) {
+  if (topic === 'Ganymede' && now >= Date.parse(auroraReport.published))
+    return ' A separate NASA archive report from March 12, 2015 explores the ultraviolet auroras. Offer “open the Ganymede story”. Wait for a request.';
   if (/^(Cassini|Kraken Mare)$/i.test(topic ?? '') && now >= Date.parse(stories['cassini-glint'].published))
     return ' A separate NASA archive story from October 30, 2014 shows sunlight reflected by Kraken Mare. Offer “open the Cassini story”. Wait for a request.';
   if (/^(Io|Juno)$/i.test(topic ?? '') && now >= Date.parse(junoReport.published))

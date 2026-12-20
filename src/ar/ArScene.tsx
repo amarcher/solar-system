@@ -102,6 +102,7 @@ import { grabFocusedMoon, grabMoon, grabPortrait, grabMapMoon } from './moonGrab
 import { headsetControls, headsetRows } from './headsetControls';
 import { ioTurn } from './ioTurn';
 import { ioContact } from './ioContact';
+import { auroraPhoto, auroraPhotoLabel } from '../features/pilot/auroraPhoto';
 import { ioPhoto, plumePhoto } from '../features/pilot/ioPhotos';
 import { requestedSite, portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } from '../features/pilot/ioHeat';
 import type { Points } from 'three';
@@ -3596,7 +3597,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       else add('radar', 'Flatten to radar', () => showPhoto('coast'));
       add(mode === 'survey' ? 'pause' : 'play', mode === 'survey' ? 'Pause route' : 'Follow coast', () => showPhoto(mode === 'survey' ? 'aerial' : 'survey'));
       add('pinpoint', 'Locate Kraken Mare', () => showPhoto('kraken'));
-    } else if ('instrument' in photo.image && (photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
+    } else if ('instrument' in photo.image && (photo.image.instrument === 'stis' || photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
       if (photo.image === plumePhoto && photo.detail) {
         const other = photo.detail.y > .5 ? 'Prometheus' : 'Pillan';
         add('nextPhoto', 'Show ' + other, () => {
@@ -3734,6 +3735,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (fromRow && !landingMoon) add('back','Back to comparison',back);
     if (observation && ioPhoto(observation.site.code))
       add('photo', 'Spacecraft image of ' + observation.site.name, () => showPhoto(observation.site.code));
+    else if (session && !lineup && !pass && aurora.focused)
+      add('photo', auroraPhotoLabel, () => showPhoto(auroraPhoto.code));
     else if (session && !lineup && !pass && (focusId === 'jupiter' || (focusId && galilean(focusId))))
       add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
     if(session && focusId==='titan')add('radar','Cassini radar',()=>showPhoto('polar'));
