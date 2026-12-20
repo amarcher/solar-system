@@ -44,6 +44,7 @@ import { EuropaRise, riseLabel, riseLink, riseRequest } from './europaRise';
 import { IoOrbitGuide } from './IoOrbitGuide';
 import { nextDiscovery } from '../../voice/discovery';
 import { icons } from './icons';
+import { useCoast } from './useCoast';
 import { photographic } from './kraken';
 import { glance, isPassage, passages, type FlightControl } from './flightControls';
 import { forcingLabel, forcingBrief, forcingRequest, forcingReading, forcingNote } from './ioForcing';
@@ -194,6 +195,17 @@ function Publish({ settings, host }: { settings: FlightSettings; host: Host }) {
 type FlightProps = { host: Host; saved: ReturnType<typeof readView> };
 
 export default function PilotScene({ host }: { host: Host }) {
+  const [coastLink] = useState(() => {
+    if (host.start !== 'link') return host.start === 'kraken';
+    const query = new URLSearchParams(location.search);
+    return query.get('moon') === 'titan' && query.get('shot') === 'kraken';
+  });
+  const ready = useCoast(coastLink);
+  if (!ready) return <PreparingSite host={host} label="Preparing the shore…" />;
+  return <PreparedPilot host={host} />;
+}
+
+function PreparedPilot({host}: {host: Host}) {
   const [saved] = useState(() => readView(host.start, location.search, host.start==='orbit'?orbitAt(location.pathname)?.moon:undefined));
   return host.start === 'eclipse' ? <LunarReplay host={host} saved={saved} /> : <Flight host={host} saved={saved} />;
 }
@@ -224,21 +236,24 @@ function LunarReplay({ host, saved }: FlightProps) {
       restore?.();
     };
   }, [shared, restore, saved, setMode, setDate, setRate]);
+  if (state === 'ready') return <Flight host={host} saved={saved} />;
+  return <PreparingSite host={host} label={state === 'failed' ? 'Tycho unavailable' : 'Loading Tycho…'} />;
+}
+
+function PreparingSite({host, label}: {host: Host; label: string}) {
   useEffect(() => {
-    if (state === 'ready') return;
     const leave = (event: KeyboardEvent) => {
       if (event.key === 'Escape') host.exit();
     };
     window.addEventListener('keydown', leave);
     return () => window.removeEventListener('keydown', leave);
-  }, [state, host]);
-  if (state === 'ready') return <Flight host={host} saved={saved} />;
+  }, [host]);
   return (
     <div className="pilot-panel">
       <button type="button" onClick={host.exit} aria-label="Back">
         ←
       </button>
-      <span role="status">{state === 'failed' ? 'Tycho unavailable' : 'Loading Tycho…'}</span>
+      <span role="status">{label}</span>
       {host.talking && (
         <button type="button" onClick={host.stella} aria-label="End conversation">
           ■

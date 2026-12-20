@@ -17,12 +17,13 @@ function smooth(t: number) {
 // Reuse the original fractal relief as rock texture, sampled across the
 // old channel instead of along it. A second, slower band breaks up the
 // 1 km rhythm. Profile widths and heights below are artistic, in metres.
-function extendInlet(inlet: Uint8Array, relief: Float32Array) {
+function* extendInlet(inlet: Uint8Array, relief: Float32Array) {
   const map = new Uint8Array(width * length * 4);
   const mask = width - 1;
   const trench = Float32Array.from({ length: width }, (_, i) =>
     Math.exp(-((i - width / 2) ** 2) / 160));
   for (let row = 0; row < length; row++) {
+    if ((row & 15) === 0) yield;
     const north = (length / 2 - row) & (length - 1);
     const old = ((row + width / 2) & mask) * width * 4;
     const start = row * width * 4;
@@ -104,12 +105,17 @@ function splitHeadland(map: Uint8Array) {
 // Illustrative runoff. Trace sparse tributaries downhill on the fractured
 // height field. A shared outlet gets a deeper cut than its headwaters.
 export function carveGullies(map: Uint8Array, drainage: Uint8Array) {
+  finish(gullies(map, drainage));
+}
+
+function* gullies(map: Uint8Array, drainage: Uint8Array) {
   drainage.fill(0);
   const xMask = width - 1;
   const mask = map.length / 4 - 1;
   const height = (i: number) => map[4 * i] * 256 + map[4 * i + 1];
   const sea = 20 * 1024;
   for (let seed = 0; seed <= mask; seed++) {
+    if ((seed & 16383) === 0) yield;
     if (map[4 * seed + 2] >= 5 || height(seed) < sea + 3072) continue;
     let cell = seed;
     for (let step = 0; step < 64; step++) {
@@ -137,6 +143,7 @@ export function carveGullies(map: Uint8Array, drainage: Uint8Array) {
   // The same cubic reconstruction used by the camera and GPU rounds
   // metre-wide channels. Taper at sea level to preserve dry landing sites.
   for (let i = 0; i <= mask; i++) {
+    if ((i & 32767) === 0) yield;
     const flow = drainage[i];
     if (!flow) continue;
     const h = height(i);
@@ -150,13 +157,14 @@ export function carveGullies(map: Uint8Array, drainage: Uint8Array) {
 // Cut open joints into exposed banks before building the mip chain.
 // Subtraction keeps old saved viewpoints above the new terrain. The
 // flight sampler, mesh, rocks and reflection rays all read this same map.
-function erodeBanks(map: Uint8Array) {
+function* erodeBanks(map: Uint8Array) {
   // A periodic field of irregular blocks. Rotate two scales against one
   // another to avoid repeating the same silhouettes down a long inlet.
   const size = 256;
   const joints = new Float32Array(size * size);
   const random = (i: number, j: number) => map[index(i & 63, j & 63) + 2] / 255;
   for (let z = 0; z < size; z++) {
+    if ((z & 31) === 0) yield;
     for (let x = 0; x < size; x++) {
       const u = x / 4,
         v = z / 4;
@@ -182,6 +190,7 @@ function erodeBanks(map: Uint8Array) {
   // unmodified heights and both sides of the wrapping seam agree.
   const sample = (i: number) => map[(i & (count - 1)) * 4] / 4 - 20;
   for (let i = 0; i < count; i++) {
+    if ((i & 16383) === 0) yield;
     const altitude = sample(i);
     const x = i & (width - 1),
       z = Math.floor(i / width);
@@ -195,6 +204,7 @@ function erodeBanks(map: Uint8Array) {
     map[4 * i + 3] = Math.round((255 * cut) / 1.5);
   }
   for (let k = 0; k < map.length; k += 4) {
+    if ((k & 131071) === 0) yield;
     const value = map[k] * 256 + map[k + 1] - Math.round(map[k + 3] * ((1.5 * 1024) / 255));
     map[k] = value >>> 8;
     map[k + 1] = value & 255;
@@ -213,14 +223,44 @@ export function acceptCoastline(data: unknown) {
 
 export const coastReady = () => !!cached;
 
-export function coastline() {
-  if (cached) return cached;
+// Workers run the generator straight through. With a blocked or stalled
+// worker, yield between row batches so tracking and Leave keep responding.
+// No partial map is published, even if another consumer wins the race.
+function finish<T>(steps: Generator<void,T>) {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+export function coastline(): Uint8Array {
+  return cached ??= finish(buildCoast());
+}
+
+export async function prepareInSlices(
+  pause: () => Promise<void> = () => new Promise(resolve => setTimeout(resolve, 0)),
+) {
+  const steps = buildCoast();
+  while (!cached) {
+    const until = performance.now() + 3;
+    do {
+      const step = steps.next();
+      if (step.done) {
+        acceptCoastline(step.value);
+        return;
+      }
+    } while (performance.now() < until);
+    await pause();
+  }
+}
+
+function* buildCoast() {
   let state = 13587;
   const field = new Float32Array(width * width);
   const relief = new Float32Array(width * width);
   // A warped channel, small offshore outcrops and low headlands. Higher
   // frequencies break up the rim but mostly leave the drowned floor smooth.
   for (let y = 0; y < width; y++) {
+    if ((y & 31) === 0) yield;
     const z = y - width / 2;
     const t = (z * 2 * Math.PI) / width;
     const bend = 14 * Math.sin(t * 6) + 8 * Math.sin(t * 13) + 19 * Math.sin(t * 3);
@@ -235,11 +275,13 @@ export function coastline() {
   for (let n = 8; n <= width; n *= 2) {
     const noise = new Float32Array(n * n);
     for (let i = 0; i < noise.length; i++) {
+      if ((i & 65535) === 0) yield;
       state = (Math.imul(state, 1664525) + 1013904223) | 0;
       noise[i] = state / 2147483648;
     }
     const amplitude = 14 * Math.pow(8 / n, 0.73);
     for (let y = 0; y < width; y++) {
+      if ((y & 31) === 0) yield;
       const py = (y * n) / width,
         iy = Math.floor(py),
         a = iy * n,
@@ -264,6 +306,7 @@ export function coastline() {
   // A holds the amount removed by erodeBanks for shading and reflections.
   const data = new Uint8Array(field.length * 4);
   for (let i = 0; i < field.length; i++) {
+    if ((i & 8191) === 0) yield;
     const x = (i % width) - width / 2,
       z = ((i / width) | 0) - width / 2;
     relief[i] = field[i] - relief[i];
@@ -281,13 +324,14 @@ export function coastline() {
     state = (Math.imul(state, 1664525) + 1013904223) | 0;
     data[i * 4 + 2] = state >>> 24;
   }
-  cached = extendInlet(data, relief);
-  erodeBanks(cached);
+  const map = yield* extendInlet(data, relief);
+  yield* erodeBanks(map);
   // Cut last so the slope-dependent joint pass cannot raise old viewpoints.
   // Recycle the inlet scratch buffer for one byte per coast sample.
-  carveGullies(cached, new Uint8Array(relief.buffer, 0, width * length));
-  splitHeadland(cached);
-  return cached;
+  yield* gullies(map, new Uint8Array(relief.buffer, 0, width * length));
+  yield;
+  splitHeadland(map);
+  return map;
 }
 // Cubic B-spline weights at the four possible offsets on the near grid.
 // The renderer folds adjacent weights into bilinear texture lookups.
