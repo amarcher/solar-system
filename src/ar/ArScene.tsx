@@ -2912,6 +2912,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       choices.push({path:'PIA17655.jpg', icon:'radar', label:nearbyTitles.radar, cue:'The Cassini radar map shows the outlines of the northern seas on Titan.', press:()=>showPhoto('polar')});
       if (saturn || surface || !virtual || saved)
         choices.push({path:'ahmakiq.webp', icon:'photo', label:nearbyTitles.landingMap, cue:'See the region chosen for Dragonfly on Titan.', press:()=>showPhoto('landingMap')});
+      if (saturn) choices.push({path:'hexagon.jpg',icon:'play',label:'Saturn’s hexagon',cue:'Ten hours of weather over the north pole in false color.',press:()=>showPhoto('hexagon')});
       if (surface || (saturn && (!virtual || saved))) choices.push({path:'PIA07232.jpg',icon:'photo',label:nearbyTitles.huygens, cue:'See the stones at the Huygens landing site on Titan.', press:()=>showPhoto('huygens')});
       if (!surface && !saturn) {
         choices.push({icon:infrared?'light':'lens', label:infrared?'Visible haze':'Cassini infrared', cue:'Switch how the globe of Titan is shown without landing.', press:()=>spectrum(!infrared)});
@@ -3310,6 +3311,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     } else if (photo.player) {
       const player = photo.player;
       if (photo.status === 'ready') {
+        if ('instrument' in photo.image && photo.image.instrument === 'hexagon' && !photo.detail) add('lens','Show pale storm',()=>changePhoto(pointOut(photo,'show the pale storm')!));
         if (photo.playback === 'last') add('replay','Replay sequence',()=>player.run('replay'));
         else motion(photo.playback !== 'playing',()=>player.run('toggle'));
       }

@@ -7,7 +7,7 @@ import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanVi
 import { orionDivider } from '../features/atlas/mosaics';
 import { fornaxRequest, fornaxSpots } from '../features/atlas/fornax';
 import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './coronagraph';
-import type { ClipControl } from './RomanClip';
+import type { ClipControl } from './ObservationClip';
 import { abellRequest, abellSpots } from '../features/atlas/abell';
 import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, terraReport, terraHome, type TerraPose } from './terra';
 import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';

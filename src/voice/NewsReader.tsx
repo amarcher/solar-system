@@ -2,7 +2,7 @@ import { JournalButton } from '../features/journal/access';
 import { romanViews } from './romanViews';
 import { reportImage } from '../features/atlas/targets';
 import { headlinePage, pageSize } from './headlines';
-import { Coronagraph } from './RomanClip';
+import { ObservationClip } from './ObservationClip';
 import { archiveHint, storyArchive } from './storyArchive';
 import { newsFilter } from './newsTopic';
 import { ScenePreview } from '../features/pilot/ScenePreview';
@@ -90,7 +90,7 @@ export function NewsReader({
       }}
     >
       {reader.clip ? (
-        <Coronagraph control={news.clipControl} report={news.clipStatus} talk={talk} hangUp={hangUp} back={news.back} />
+        <ObservationClip control={news.clipControl} report={news.clipStatus} talk={talk} hangUp={hangUp} back={news.back} />
       ) : reader.terra ? (
         <Terra
           onFailure={news.terraUnavailable}

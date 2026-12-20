@@ -7,7 +7,8 @@ import { clipperBrief, clipperCommand, clipperImage, clipperReport } from '../vo
 import { terraCommand, terraCredit, terraDates, terraHome, terraReport } from '../voice/terra';
 import { ioPhoto, ioPhotoBrief, plumePhoto, plumeInset, pillan } from '../features/pilot/ioPhotos';
 import { fornax, fornaxBrief, fornaxRequest, fornaxSpots, fornaxProcessing, fornaxSpan } from '../features/atlas/fornax';
-import { coronagraph, RomanSequence } from './romanSequence';
+import { coronagraph, ObservationSequence } from './observationSequence';
+import { hexagon, hexagonBrief, hexagonDetail, showHexagon, stormCenter } from '../features/rings/hexagon';
 import { clipBrief, type ClipStatus } from '../voice/coronagraph';
 import { jupiterCloudMap } from '../data/textureManifest';
 import { blueMarble } from '../features/pilot/stormScale';
@@ -94,19 +95,20 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const goldSplit = id === 'escapade-ir' ? 1 : id === 'escapade-visible' ? 0 : id === 'escapade' ? .5 : undefined;
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
+  const image = id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
+  return { winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph || image === hexagon ? new ObservationSequence(image) : undefined,
     pebbles:false, playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
 
 export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   const {image} = view;
+  if (image === hexagon) return 'hexagon';
   if (image === coronagraph) return 'beta-carinae';
   if (image === opal || image === earthStorm) return 'opal';
   if (image === melasPlate) return 'melas';
@@ -121,6 +123,7 @@ export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
 }
 
 export function archiveRequest(message:string, current?:PhotoView) {
+  if (showHexagon(message)) return 'hexagon';
   if (/^(?:hey )?(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you|i) )?(?:show|see|explore|open|fly|take|bring) (?:(?:me|us) )?(?:(?:to|through|over|into) )?(?:the )?(?:valles marineris|melas chasma)(?: on mars)?[.!?]?$/i.test(message.trim())) return 'melas';
   if (current?.relief && /^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return;
   const command = mapCommand(message, current?.coast?.mode ?? (current?.feature === 'Kraken Mare' ? 'kraken' : undefined));
@@ -132,7 +135,7 @@ export function archiveRequest(message:string, current?:PhotoView) {
   if (command === 'region' || command === 'selk') return command;
   if (command === 'polar' || command === 'vims' || command === 'kraken') return command;
   const image = current?.image;
-  if (image === opal || image === earthStorm || image === coronagraph) return telescopeRequest(message);
+  if (image === opal || image === earthStorm || image === coronagraph || image === hexagon) return telescopeRequest(message);
   if (image && 'instrument' in image) {
     if (image.instrument === 'mastcam' || image.instrument === 'io' || current?.divider) return;
     if (/^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return image.instrument === 'radar' ? 'vims' : 'polar';
@@ -183,6 +186,7 @@ export function photoBrief(view: PhotoView) {
         : undefined;
       return ioPhotoBrief(image, view.status, !!view.detail, inset);
     }
+    if (image.instrument === 'hexagon') return hexagonBrief(view.playback, !!view.detail);
     if (image.instrument === 'coronagraph') return clipBrief(view.playback, view.fromReport) +
       (view.status==='ready' ? ' Tap to toggle playback or drag across the screen to select a frame. ' + image.credit : '');
     if (image.instrument === 'opal') {
@@ -249,6 +253,10 @@ export function photoBrief(view: PhotoView) {
 export function pointOut(view: PhotoView, message: string): PhotoView | undefined {
   if (view.status !== 'ready') return;
   const text = message.trim().toLowerCase().replace(/^stella,? /, '').replace(/[.?!]+$/, '');
+  if (view.image === hexagon) {
+    const crop = hexagonDetail(text);
+    if (crop !== undefined) return {...view, credits:false, detail:crop ? new Vector2(stormCenter.x, 1-stormCenter.y) : undefined};
+  }
   if(view.image===huygens){
     const command=pebbleCommand(text);
     if(command)return {...view,pebbles:command==='sizes',credits:false};

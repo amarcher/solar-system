@@ -27,7 +27,7 @@ export function WorldScenes({
   terra,
   curiosity, perseverance,
   dragonfly,
-  ringVisit,breakup,
+  ringVisit,breakup,hexagon,
   survey,
   pale, encounter, seasons, descent, dawn, dive, plumes, interior, jupiterMap,
   compare,
@@ -59,6 +59,7 @@ export function WorldScenes({
   dragonfly: () => void;
   ringVisit: () => void;
   breakup:()=>void;
+  hexagon:()=>void;
   survey: () => void;
   pale?:()=>void;
   encounter?:()=>void;
@@ -351,6 +352,11 @@ export function WorldScenes({
               <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
                 <path d="M2 15Q12 5 22 6M2 19Q12 9 22 10M12 17l3-2 3 1 1 3-4 2-3-2z"/>
               </svg>Ring ice</button>}
+            {world.id === 'saturn' && <button type="button" className="world-scenes__action"
+              aria-label="Saturn’s hexagon" onClick={() => choose(hexagon)}>
+              <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
+                <path d="M2 12 7 3.5h10L22 12l-5 8.5H7zM17 11a5 5 0 1 0-5 6 3.5 3.5 0 1 0-3-5"/>
+              </svg>Hexagon</button>}
             {world.id==='saturn' && <button className="world-scenes__action" type="button" aria-label="Watch a moon break apart" onClick={()=>choose(breakup)}>
               <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
                 <path d="M12 3a9 9 0 0 0 0 18l-2-6 4-4-4-3zM16 5l4 3-3 3-2-2zM16 15l4-2 1 4-3 2z"/>

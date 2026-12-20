@@ -298,3 +298,21 @@ it('inspects both Galileo plumes in the same plate and returns to the full compo
   expect(pointOut(upper, 'Show the full image')?.detail).toBeUndefined();
   expect(pointOut(ready('JRM173'), 'Show me Pillan')).toBeUndefined();
 });
+
+it('plays the Cassini polar mosaics without crossing into the Titan or Roman archives', () => {
+  expect(archiveRequest('Stella, could we see Saturn’s hexagon?')).toBe('hexagon');
+  expect(archiveRequest('Why is the hexagon there?')).toBeUndefined();
+  const polar = ready('hexagon');
+  expect(polar.player).toBeDefined();
+  expect(adjacentPhoto(polar, 1)).toBe('hexagon');
+  expect(photoBrief(polar)).toContain('Loading');
+  polar.playback = 'first';
+  expect(photoBrief(polar)).toContain('false-color');
+  const close = pointOut(polar, 'Show me the pale storm')!;
+  expect(close.detail?.x).toBeCloseTo(.565);
+  expect(close.detail?.y).toBeCloseTo(.26);
+  expect(photoBrief(close)).toContain('3× crop');
+  expect(pointOut(close, 'zoom out')?.detail).toBeUndefined();
+  expect(pointOut(close, 'What is that storm?')).toBeUndefined();
+  expect(archiveRequest('Next photo', close)).toBeUndefined();
+});
