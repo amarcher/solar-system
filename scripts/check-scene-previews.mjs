@@ -62,7 +62,7 @@ try {
       };
       await p.goto('/');
       await button('Explore scenes').tap();
-      await swipe(tile('tide-lineup'),tile('titan'),'titan');
+      await swipe(tile('io-plains'),tile('titan'),'titan');
       assert.deepEqual([...requests],['/scenes/titan.mp4']);
       await p.screenshot({path:'/tmp/touch-slide.jpg',quality:95});
       await p.emulateMedia({ reducedMotion:'reduce' });
@@ -106,7 +106,7 @@ try {
       await p.keyboard.press('Tab');
       await tile('titan').focus();
       await p.keyboard.press('ArrowDown');
-      assert.equal(await p.evaluate(()=>document.activeElement.dataset.sceneId),'resonance');
+      assert.equal(await p.evaluate(()=>document.activeElement.dataset.sceneId),'io-heat');
       await p.keyboard.press('ArrowUp');
       await p.keyboard.press('ArrowRight');
       await p.keyboard.press('ArrowRight');

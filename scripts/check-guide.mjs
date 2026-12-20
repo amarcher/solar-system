@@ -1323,7 +1323,7 @@ try {
   }
   if (process.env.GALLERY) {
     for (const [path, title, clip, scene] of [
-      ['/', 'Explore scenes', 'titan', 'titan'],
+      ['/', 'Explore scenes', 'kraken', 'kraken'],
       ['/planets/jupiter', 'Jupiter scenes', 'tide-lineup', 'tide-lineup'],
     ]) {
       if (process.env.PHONE) await p.setViewportSize({width:390,height:844});
@@ -1339,12 +1339,14 @@ try {
       assert.match(await ask('Show me the scenes'), new RegExp('Opened ' + title));
       await gallery.waitFor();
       if(path==='/'){
+        assert.match(await ask('Preview the familiar one'),/silent preview of City lights/);
+        await p.waitForFunction(()=>document.querySelector('dialog[open] video')?.currentTime>.35);
         assert.match(await ask('Preview Saturn’s rings'),/silent preview/);
         await p.waitForFunction(()=>document.querySelector('dialog[open] video')?.currentTime>.35);
         assert.ok(await gallery.isVisible());
         assert.equal(await p.locator('dialog.ice-view').count(),0);
       }
-      assert.match(await ask('What is the second one?'), /Scene 2 is (Land beside Dragonfly|Compare tides)/);
+      assert.match(await ask('What is the second one?'), /Scene 2 is (Fly over Kraken Mare|Compare tides)/);
       await p.emulateMedia({reducedMotion:'reduce'});
       assert.match(await ask('Preview scene two'),/still image/);
       await p.waitForTimeout(400);
@@ -1356,7 +1358,7 @@ try {
         return video?.src.endsWith('/' + id + '.mp4') && !video.paused && video.currentTime > .4;
       },clip);
       assert.ok(await gallery.isVisible());
-      assert.match(await ask('What’s this one?'), scene==='titan' ? /rounded stones/ : /violet dot/);
+      assert.match(await ask('What’s this one?'), scene==='kraken' ? /methane and ethane/ : /violet dot/);
       assert.equal(new URL(p.url()).pathname,path);
       assert.match(await p.evaluate(() => session.clientTools.explore_scene({scene:'kraken'})),/already handled/);
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/gallery77-' + scene + '.jpg',quality:95});

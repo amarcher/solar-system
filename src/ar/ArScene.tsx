@@ -2863,12 +2863,18 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       // In passthrough a selection opens a window or tabletop exhibit.
       // Entering full immersion is always a separate visitor action.
       choices.push({
+        path:'earth-night.webp', icon:'lens', label:'Earth at night', press:()=>earthView('night'),
+      },{
         path:'kraken.webp', icon:'waves', label:virtual ? 'Kraken Mare' : 'Window to Kraken Mare',
         cue:'Look for the Sun’s reflection on an illustrated methane and ethane sea on Titan.' + (virtual ? ' Start stationary at the shore.' : ' Look through a window from your room.'),
         press:()=>{
           if (!virtual) previewWorld('kraken');
           else if (flyTo(BODY_BY_ID.get('titan')!)) land('kraken');
         },
+      },{
+        path:virtual?'io-plains.webp':'io-heat.webp', icon:virtual?'land':'light',
+        label:virtual?nearbyTitles['io-plains']:nearbyTitles['io-heat'],
+        press:()=>virtual?visitMoon('io'):resonance('io'),
       },{
         path:'ring-ice.webp', icon:'orbit', label:virtual ? 'Visit the ring ice' : 'Window to Saturn’s rings',
         cue:virtual ? galleryCue('ring-ice') : 'Look through a window at the illustrated rings. The approach waits for you to enter.',
@@ -3713,7 +3719,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       nearby: () => {
         if (scope) {
           openPicker();
-          return 'Left to right: ' + choices.map(c=>c.label).join(', ') +
+          return (!focusId && !surface ? 'Two rows, starting at the upper left. ' : 'Left to right: ') + choices.map(c=>c.label).join(', ') +
             '. Point and select, say “open the second one”, or say “go back” to dismiss.';
         }
         controls.expand();
@@ -4248,7 +4254,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           const props: BarButtonProps = {
             previewScope: scope,
             voiceFocus: clips.playing?.voice ? clips.playing.label : undefined,
-            hintBelow: true,
+            hintBelow: !!focusId || !!surface || index>=3,
             clip: clips.playing?.label === choice.label ? clips.playing : undefined,
             action: {...choice, press:()=>choose(choice)},
             place: panel => {
@@ -4257,9 +4263,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
               // On arrival Saturn crosses the lower row at arm’s reach.
               // Keep the requested gallery clear of the tabletop and its hit targets.
               const home = !focusId && !surface;
-              const offset = (index - (choices.length - 1) / 2) * (home ? .245 : .17);
+              const offset = home ? ((index % 3) - 1) * .245 : (index - (choices.length - 1) / 2) * .17;
               panel.position.copy(flight.bar).addScaledVector(flight.barRight, offset);
-              panel.position.y += home ? .82 : .19;
+              panel.position.y += home ? (index<3 ? 1.01 : .82) : .19;
               if (home) {
                 panel.scale.x *= 1.4;
                 panel.scale.y *= 1.4;

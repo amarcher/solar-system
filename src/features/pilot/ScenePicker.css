@@ -135,17 +135,11 @@
     outline: 1px solid #ffe4bfaa;
   }
 }
-.scene-picker__shot[data-scene-id="kraken"] {
-  grid-column: span 2;
-}
-/* Four large featured scenes followed by three rows of five. */
+/* Five scenes per row on wide screens, two in portrait. */
 @media (min-width: 760px), (max-height: 520px) and (min-width: 620px) {
   .scene-picker__body .scene-picker__journey { grid-column:span 5; }
 
   .scene-picker__body .scene-picker__shot {
-    grid-column: span 5;
-  }
-  .scene-picker__body .scene-picker__shot:nth-child(n+5 of .scene-picker__shot) {
     grid-column: span 4;
   }
 }

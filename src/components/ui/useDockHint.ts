@@ -118,6 +118,13 @@ export function useDockHint() {
       }
       const button = action(e.target);
       if (button && button !== action(e.relatedTarget)) {
+        // A diagonal path to a distant preview can cross another dock
+        // action. Give the pointer time to reach the preview strip.
+        if (hint?.dataset.previews) {
+          window.clearTimeout(timer.current);
+          if (button !== hint) timer.current = window.setTimeout(hide, 300);
+          return;
+        }
         hide();
         if (button.dataset.previews) timer.current = window.setTimeout(() => show(button), 430);
       }
@@ -127,7 +134,10 @@ export function useDockHint() {
       if (e.relatedTarget instanceof Element && e.relatedTarget.closest('.overview__shortcuts')) return;
       if (e.target instanceof Element && e.target.closest('.overview__shortcuts')) hide();
       else if (action(e.target) !== action(e.relatedTarget)) {
-        if (hint?.dataset.previews) timer.current = window.setTimeout(hide, 180);
+        if (hint?.dataset.previews) {
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(hide, 300);
+        }
         else hide();
       }
     },

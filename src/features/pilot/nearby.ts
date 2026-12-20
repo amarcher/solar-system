@@ -76,8 +76,8 @@ export function previewIndex(message: string, count: number) {
   if (i >= 0 && i < count) return i;
 }
 
-const ordinals = 'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth'.split(' ');
-const numbers = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const ordinals = 'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(' ');
+const numbers = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 
 export function galleryRequest(message: string, count: number, focused = -1, ids?: readonly (string|undefined)[]) {
   const command = message.toLowerCase().replace(/[,.!?]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -88,9 +88,16 @@ export function galleryRequest(message: string, count: number, focused = -1, ids
   const named = /^(preview|open|visit) (?:the )?(.+)$/.exec(command.replace(/’/g,"'"));
   if (named && ids) {
     const name=named[2];
-    const id=/^(?:saturn's rings|rings|ring ice)$/.test(name) ? 'ring-ice'
+    const firstViews=ids[0]==='earth-night' && ids[1]==='kraken' && (ids[2]==='io-heat'||ids[2]==='io-plains');
+    const id=firstViews && name==='familiar one' ? ids[0]
+      : firstViews && name==='beautiful one' ? ids[1]
+      : firstViews && /^(?:terrifying|scary) one$/.test(name) ? ids[2]
+      : /^(?:saturn's rings|rings|ring ice)$/.test(name) ? 'ring-ice'
       : /^(?:kraken mare|titan's sea)$/.test(name) ? 'kraken'
       : /^(?:io's interior|io cutaway|inside io)$/.test(name) ? 'inside-io'
+      : /^(?:earth at night|city lights)$/.test(name) ? 'earth-night'
+      : /^(?:io's )?volcanic plains$/.test(name) ? 'io-plains'
+      : /^(?:io's )?(?:volcanoes|hot spots)$/.test(name) ? 'io-heat'
       : name==='dragonfly' ? 'titan' : undefined;
     const index=id ? ids.indexOf(id) : -1;
     if (index>=0 && index<count) return {index,preview:named[1]==='preview'};

@@ -51,5 +51,11 @@ it('resolves named previews against the visible choices without starting a visit
   expect(galleryRequest('Preview Dragonfly',4,-1,ids)).toEqual({index:3,preview:true});
   expect(galleryRequest('Preview the rings',2,-1,['kraken','titan'])).toBeUndefined();
   expect(galleryRequest('Do not open the rings',4,-1,ids)).toBeUndefined();
+  expect(galleryRequest('Preview the terrifying one',4,-1,ids)).toBeUndefined();
+  const first=['earth-night','kraken','io-heat'];
+  expect(galleryRequest('Preview the terrifying one',3,-1,first)).toEqual({index:2,preview:true});
+  expect(galleryRequest('Open the beautiful one',3,-1,first)).toEqual({index:1,preview:false});
+  expect(galleryRequest('Preview city lights',3,-1,first)).toEqual({index:0,preview:true});
+  expect(galleryRequest('Open the twentieth scene',20)).toEqual({index:19,preview:false});
   expect(galleryRequest('Open scene nineteen',19)).toEqual({index:18,preview:false});
 });

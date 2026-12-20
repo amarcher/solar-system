@@ -10,7 +10,9 @@ import type { Expedition } from './expedition';
 import './ScenePicker.css';
 
 const featured = [
+  ['earth-night', 'Earth', 'City lights'],
   ['kraken', 'Titan', 'Fly over Kraken Mare'],
+  ['io-plains', 'Io', 'Volcanic plains'],
   ['titan', 'Titan', 'Land beside Dragonfly'],
   ['tide-lineup', 'Jupiter', 'Compare tides'],
 ] as const;
@@ -26,7 +28,6 @@ const scenes = [
   ['io-transit', 'Europa', 'Io crosses Jupiter'],
   ['europa-eclipse', 'Europa', 'Io eclipses the Sun'],
   ['europa', 'Europa', 'Jupiter over the ice'],
-  ['io-plains', 'Io', 'Volcanic plains'],
   ['ganymede-grooves', 'Ganymede', 'Grooved ice'],
   ['callisto-basin', 'Callisto', 'Impact basin'],
   ['voyager','Voyager 1','One light-day'],
@@ -37,7 +38,7 @@ const scenes = [
 
 export function ScenePicker({
   dialog: ref, choice, show,
-  start, rings, cutaway,
+  start, rings, cutaway, earthNight,
   voyager,
   bennu,
   image,
@@ -59,11 +60,16 @@ export function ScenePicker({
   rings: () => void;
   cutaway: () => void;
   start: (id: Expedition) => void;
+  earthNight: () => void;
   phases: () => void;
   phaseLink: () => string;
 }) {
   const [moonUrl, setMoonUrl] = useState<string>();
   const preview = useScenePreview(ref, choice);
+  function launch(id: Expedition | 'earth-night') {
+    if (id === 'earth-night') earthNight();
+    else start(id);
+  }
   function open() {
     setMoonUrl(phaseLink());
     ref.current?.showModal();
@@ -95,7 +101,7 @@ export function ScenePicker({
           <circle cx="12" cy="12" r="1.35" fill="#151922" stroke="none" />
         </svg>
       </button>
-      <SceneShortcuts choices={featured.map(([id,,title]) => ({id, title}))} launch={start} />
+      <SceneShortcuts choices={featured.map(([id,,title]) => ({id, title}))} launch={launch} />
       <dialog
         onClose={preview.stop}
         ref={ref}
@@ -177,6 +183,7 @@ export function ScenePicker({
             scenes.map(([id, world, title]) => (
               <a
                 href={
+                  id==='earth-night'?'/planets/earth?shot=night':
                   id==='ring-ice'?'/planets/saturn?rings=1':
                   id==='inside-io'?'/?scene=io-flex&section=io':
                   id==='voyager'?'/?observation=voyager':id === 'bennu'
@@ -207,7 +214,7 @@ export function ScenePicker({
                   else if (id === 'galactic-center' || id === 'orion') image(id);
                   else if(id==='voyager')voyager();
                   else if (id === 'bennu') bennu();
-                  else start(id);
+                  else launch(id);
                 }}
               >
                 <ScenePreview id={id} playing={preview.playing} />

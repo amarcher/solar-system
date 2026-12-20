@@ -25,6 +25,9 @@ try {
       return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     };
     for (const [path, id] of [
+      ['/', 'earth-night'],
+      ['/', 'kraken'],
+      ['/', 'io-plains'],
       ['/', 'titan'],
       ['/', 'tide-lineup'],
       ['/planets/jupiter', 'tide-lineup'],
@@ -58,10 +61,20 @@ try {
         assert.equal(await p.locator('dialog[open]').count(), 0);
         await hold();
       }
+      if(path==='/'){
+        await shot.locator('video[data-ready]').waitFor();
+        assert.equal(await p.locator('[data-shortcut] video').count(),1);
+        assert.ok(await shot.evaluate(el=>Math.min(el.getBoundingClientRect().width,el.getBoundingClientRect().height)>=44));
+      }
       if (process.env.SHOTS)
         await p.screenshot({ path: '/tmp/shortcut-' + touch + id + '.jpg', quality: 94 });
       if (touch) await finger('touchEnd');
       else await shot.click();
+      if(id==='earth-night'){
+        await p.waitForURL('**/planets/earth?shot=night');
+        assert.equal(await p.locator('dialog[open]').count(),0);
+        continue;
+      }
       await p.waitForURL((url) => url.searchParams.get('scene') === id);
       await p.locator('.pilot').waitFor({ state: 'attached' });
       assert.equal(await p.locator('dialog.scene-picker[open],dialog.world-scenes[open]').count(), 0);

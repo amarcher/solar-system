@@ -52,7 +52,7 @@ try {
     await page.waitForTimeout(250);
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/scenes-' + touch + '.jpg' });
     const gallery = page.locator('.scene-picker');
-    assert.equal(await gallery.locator('.scene-picker__shot').count(), 19);
+    assert.equal(await gallery.locator('.scene-picker__shot').count(), 20);
     assert.equal(await gallery.locator('.scene-picker__journey').count(), 4);
     assert.ok(
       !requests.some((path) => path.endsWith('galactic_center_2k.jpg') || path.endsWith('heic0601a.jpg')),
@@ -62,7 +62,9 @@ try {
     const hrefs = await gallery
       .getByRole('link')
       .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href')));
-    assert.equal(new Set(hrefs).size, 23);
+    assert.equal(new Set(hrefs).size, 24);
+    assert.ok(hrefs.includes('/planets/earth?shot=night'));
+    assert.deepEqual(await gallery.locator('.scene-picker__shot').evaluateAll(nodes=>nodes.slice(0,3).map(n=>n.dataset.sceneId)),['earth-night','kraken','io-plains']);
     assert.ok(hrefs.includes('/planets/saturn?rings=1'));
     assert.ok(hrefs.includes('/?scene=io-flex&section=io'));
     assert.ok(hrefs.some((url) => url.startsWith('/#moon-lab=')));
@@ -70,6 +72,13 @@ try {
     await page.locator('.scene-picker').waitFor({ state: 'hidden' });
     await picker();
     assert.ok(hrefs.includes('/?observation=bennu'));
+    await press(/City lights/);
+    await page.waitForURL('**/planets/earth?shot=night');
+    await button('Explore scenes at Earth').waitFor();
+    await page.goBack();
+    await page.waitForURL(base.href);
+    assert.ok(await canvas.evaluate(el=>el.isConnected));
+    await picker();
     await press(/Fly into the rings/);
     await page.locator('dialog.ice-view[open]').waitFor();
     await press('Back to Saturn');
