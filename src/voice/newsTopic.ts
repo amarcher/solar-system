@@ -92,6 +92,17 @@ export function changePeriod(message: string) {
   const { text, period } = newsQuery(message);
   if (period && /^(?:(?:what|how) about|and|just|only|show me|try)$/.test(text)) return period;
 }
+// A short follow-up changes only the named filter. Resolve known subjects
+// locally and keep the original UTC bounds unless a new window is spoken.
+export function refineNews(message: string, topic?: string, period?: PublicationWindow) {
+  const query = newsQuery(message);
+  const text = query.text.replace(/^(?:hey )?stella /, '').replace(/^please /, '');
+  const subject = /^(?:what about|how about|and|just|only) (?:the )?(.+)$/.exec(text)?.[1];
+  const next = subject && newsSubject(subject);
+  if (next) return { topic: next, period: query.period ?? period };
+  const dates = changePeriod(message);
+  if (dates) return { topic, period: dates };
+}
 export function newsFilter(topic?: string, period?: PublicationWindow) {
   return [topic, period && period.label + ' UTC'].filter(Boolean).join(' · ');
 }
@@ -129,7 +140,7 @@ export function newsTopic(message: string, focusId?: string | null) {
   return newsSubject(query);
 }
 
-function newsSubject(query: string) {
+export function newsSubject(query: string) {
   return (
     subjects.find((name) => name.toLowerCase() === query) ??
     (Object.hasOwn(aliases, query) ? aliases[query] : undefined)

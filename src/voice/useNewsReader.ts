@@ -13,7 +13,7 @@ import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, te
 import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
 import { voyagerReport } from '../data/voyager';
 import { Signal, voyagerRequest } from '../features/voyager/model';
-import { changePeriod, selectReports, noReport, newsFilter, publicationBrief, type PublicationWindow } from './newsTopic';
+import { selectReports, noReport, newsFilter, publicationBrief, type PublicationWindow } from './newsTopic';
 import { bennuReport } from '../data/bennu';
 import { Bennu, bennuCommand, sampleRequest } from '../features/bennu/model';
 import { goldReport, goldBrief, goldCommand, goldDates } from './escapade';
@@ -32,7 +32,7 @@ import {
 } from '../features/atlas/targets';
 import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from './junoStory';
 import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOpening, cassiniOffer, archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from './storyArchive';
-import { headlineBrief, headlinePage, headlineTurn } from './headlines';
+import { headlineBrief, headlinePage, headlineTurn, refineHeadlines } from './headlines';
 import { recentNews, newsBrief, type NewsItem } from './news';
 import { publicationAnswer, newsWorlds, newsFollowUp, returnToReport } from './newsWorlds';
 import type { Destination } from '../features/visit/picking';
@@ -535,8 +535,9 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       const choice = romanChoice(message);
       if (choice) return choice === 'list' ? romanChoices : selectRoman(choice);
     }
-    if (!atlas && reader?.headlines && reader.items) {
-      const action = headlineTurn(message, reader.index, reader.items.length);
+    if (!atlas && reader?.headlines && reader.items &&
+        !junoStoryRequest(message) && !cassiniStoryRequest(message) && !dragonflyStoryRequest(message)) {
+      const action = headlineTurn(message, reader.index, reader.items);
       if (action?.error) return action.error;
       if (action?.index !== undefined) return chooseHeadline(action.index);
       if (action?.page !== undefined) return showHeadlines(action.page);
@@ -573,19 +574,16 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       clipControl.current?.run(clip==='open'?'replay':clip);
       return 'Requested ' + clip + ' for Beta Carinae. Wait for the updated playback state.';
     }
-    const period = changePeriod(message);
-    if (period && reader && !atlas && !reader.terra && !reader.panorama &&
-        reader.split === undefined && !voyager && !bennu) {
-      const all = reader.feed;
-      if (!all?.length) return;
-      const topic = reader.topic;
-      const items = selectReports(all, topic, period);
-      setReader({ items, feed: all, topic, period, index: 0, missing: !items.length });
-      return publicationBrief(period) + (items.length ? newsBrief([items[0]]) : noReport(newsFilter(topic, period)));
+    if (!atlas && reader?.feed && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
+        !reader.sunsets && reader.split === undefined && !voyager && !bennu) {
+      const next = refineHeadlines(message, reader.feed, reader.items?.[reader.index], !!reader.headlines, reader.topic, reader.period);
+      if (next) {
+        const { topic, period, items, headlines, index } = next;
+        setReader({ ...next, feed: reader.feed, missing: !items.length });
+        return publicationBrief(period) + (headlines ? headlineBrief(items, index)
+          : items.length ? newsBrief([items[index]]) : noReport(newsFilter(topic, period)) + archiveHint(topic));
+      }
     }
-    if (!atlas && reader?.feed && (reader.topic || reader.period) && !reader.terra && !reader.panorama && reader.split === undefined &&
-        !voyager && !bennu && /^(?:(?:show|read) (?:me |us )?)?all (?:the )?(?:stories|headlines|reports)[.!?]?$/i.test(message.trim()))
-      return allStories();
     if (!atlas) {
       if (
         (reader?.panorama || reader?.terra) &&

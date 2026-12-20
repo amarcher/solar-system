@@ -1,6 +1,6 @@
 import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanFirst, romanChoice, requestsRomanViews } from '../voice/romanViews';
-import { headlineBrief, headlinePage, headlineTurn } from '../voice/headlines';
+import { headlineBrief, headlinePage, headlineTurn, refineHeadlines } from '../voice/headlines';
 import { marsCommand, marsReport } from '../features/curiosity/mars';
 import { bennuReport } from '../data/bennu';
 import { bennuCommand, sampleRequest } from '../features/bennu/model';
@@ -14,7 +14,7 @@ import { betaReport, coronagraphRequest } from '../voice/coronagraph';
 import { releasePhotoRequest, reportImage } from '../features/atlas/targets';
 import { voyagerReport } from '../data/voyager';
 import { voyagerRequest } from '../features/voyager/model';
-import { changePeriod, newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
+import { newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
 import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from '../voice/junoStory';
 import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOffer, cassiniOpening, archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
 import { newsBrief, recentNews, type NewsItem } from '../voice/news';
@@ -129,8 +129,19 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     }
     const juno = junoStoryRequest(message);
     const cassini = cassiniStoryRequest(message);
-    if (headlines && items.length) {
-      const action = headlineTurn(message,index,items.length);
+    if (snapshot && !saved) {
+      const next = refineHeadlines(message, snapshot.all, items[index], headlines, snapshot.topic, period);
+      if (next) {
+        archiveTopic = snapshot.topic = next.topic;
+        ({ period, items, headlines, index } = next);
+        offered = undefined;
+        answer = Promise.resolve(items.length ? describe()
+          : publicationBrief(period) + noReport(newsFilter(snapshot.topic, period)) + archiveHint(snapshot.topic));
+        return answer;
+      }
+    }
+    if (headlines && items.length && !juno && !cassini && !dragonflyStoryRequest(message)) {
+      const action = headlineTurn(message,index,items);
       if (action) {
         if (action.page !== undefined) index = action.page;
         if (action.index !== undefined) {
@@ -140,8 +151,8 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         answer = Promise.resolve(action.error ?? describe());
         return answer;
       }
-      if (!keep || requested || juno || cassini || dragonflyStoryRequest(message)) items = [];
-      else if (!changePeriod(message) && !newsTopic(message, focusId) && !wantsStoryArchive(message)) return;
+      if (!keep || requested) items = [];
+      else if (!newsTopic(message, focusId) && !wantsStoryArchive(message)) return;
     }
     headlines = false;
     if (juno || cassini || wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
@@ -173,21 +184,6 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       items = [];
       snapshot = undefined;
       return open(topic, newsQuery(message).period, /\bheadlines\b/i.test(message));
-    }
-    if (snapshot && !saved) {
-      const dates = changePeriod(message);
-      const clear = /^(?:(?:show|read) (?:me |us )?)?all (?:the )?(?:stories|headlines|reports)[.!?]?$/i.test(message.trim());
-      if (dates || clear) {
-        const current = items[index];
-        const subject = clear ? undefined : snapshot.topic;
-        snapshot.topic = subject;
-        period = dates;
-        items = selectReports(snapshot.all, subject, dates);
-        index = clear ? Math.max(0, items.indexOf(current)) : 0;
-        offered = undefined;
-        answer = Promise.resolve(items.length ? describe() : publicationBrief(period) + noReport(newsFilter(subject, period)) + archiveHint(subject));
-        return answer;
-      }
     }
     const story = items[index];
     if (!story) {

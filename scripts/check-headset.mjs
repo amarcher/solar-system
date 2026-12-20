@@ -1,4 +1,5 @@
 import { holdCoast } from './hold-coast.mjs';
+import { checkNamedHeadlines } from './check-named-headlines.mjs';
 import { journeyVoice } from './journey-voice.mjs';
 import { checkFlightMaps } from './check-flight-maps.mjs';
 import { checkIcePlayback } from './check-ice-playback.mjs';
@@ -4051,6 +4052,12 @@ try {
       process.exit(0);
     }
     if (process.env.HEADLINES) {
+      if (process.env.HEADLINES.endsWith('names')) {
+        await checkNamedHeadlines(p,say,true);
+        assert.deepEqual(guideErrors,[]);
+        await browser.close();
+        process.exit(0);
+      }
       const feed = p.waitForResponse(r=>r.url().endsWith('/api/astronomy-news'));
       await say('Read me the NASA headlines');
       const items = await (await feed).json();

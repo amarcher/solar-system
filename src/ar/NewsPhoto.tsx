@@ -257,7 +257,10 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
       <planeGeometry args={[1.28, creditHeight]} />
       <meshBasicMaterial map={attribution} transparent depthWrite={false} toneMapped={false} />
     </mesh>}
-    {(!map || !view.rover) && <mesh position-y={frame || polar ? (view.credits ? -height / 2 - .066 : height / 2 + .075) : comparison ? height / 2 + .075 : view.relief?.grid ? .45 : map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
+    {/* Keep the title above the image, clear of the headset controls.
+        Some credit cards occupy that same space while open. */}
+    {(!map || !view.rover) && !(view.credits && (frame || polar || gold)) &&
+      <mesh name="Photo title" position-y={view.relief?.grid ? .45 : map ? (view.coast ? .76 : height / 2 + .075) : 0} raycast={() => {}}>
       <planeGeometry args={[.88, .88 / 6]} />
       <meshBasicMaterial map={credit} transparent depthWrite={false} toneMapped={false} />
     </mesh>}
