@@ -2351,8 +2351,42 @@ try {
           const extended=await read();
           assert.ok(extended>6500);
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/disrupt-'+tabletop+'.jpg',quality:95});
-          await say('Move farther from Saturn');
-          await context('215,000');
+          await say('Show both orbits');
+          await context('Both orbits at the same scale');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Wide ice moon fragments'));
+          await p.waitForTimeout(420);
+          assert.ok(await p.evaluate(()=>{
+            const near=scene.getObjectByName('Ice moon fragments');
+            const wide=scene.getObjectByName('Wide ice moon fragments');
+            const xs=wide.geometry.attributes.center.array.filter((_,i)=>i%3===0);
+            return Math.max(...xs)-Math.min(...xs)<800 && near.parent.scale.x===wide.parent.scale.x;
+          }));
+          assert.equal(await read(),extended);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/both-orbits-'+tabletop+'.jpg',quality:95});
+          await press('Return to one orbit');
+          await p.waitForFunction(()=>!scene.getObjectByName('Wide ice moon fragments'));
+          await press('Show both orbits');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Wide ice moon fragments'));
+          const pickIce = async name => {
+            await p.evaluate(id=>{
+              const a=scene.getObjectByName(id).geometry.attributes.center.array;
+              let i=0;
+              for(let j=3;j<a.length;j+=3)if(a[j]>a[i])i=j;
+              aimAt(id,0,false,.22,[a[i],a[i+1],a[i+2]]);
+            },name);
+            await p.waitForTimeout(300);
+            await p.evaluate(()=>trigger(1));
+            await p.waitForTimeout(150);
+            await p.evaluate(()=>trigger(0));
+            await p.waitForFunction(()=>!scene.getObjectByName('Wide ice moon fragments'));
+          };
+          await pickIce('Ice moon fragments');
+          assert.equal(await read(),extended);
+          await say('Show both orbits');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Wide ice moon fragments'));
+          await p.waitForTimeout(400);
+          await pickIce('Wide ice moon fragments');
+          await context('Wide orbit, 215,000');
           await p.waitForTimeout(400);
           assert.ok(await read()<800);
           await press('Move closer to Saturn');

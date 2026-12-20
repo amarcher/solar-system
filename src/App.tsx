@@ -810,7 +810,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     ? readChapter(location.pathname+location.search)
     : linkedJourney(journeyParams,expedition);
   const ringLink=useRef(location.pathname==='/planets/saturn' && journeyLink?.id==='life-of-rings'?ringChapters[journeyLink.index]?.scene:undefined);
-  const linkedStudy=useRef(location.pathname==='/planets/saturn' && new URLSearchParams(location.search).get('breakup')==='1');
+  const linkedStudy=useRef(location.pathname==='/planets/saturn' && ['1','both'].includes(journeyParams.get('breakup') ?? ''));
   const linkedRings = useRef(location.pathname === '/planets/saturn' && new URLSearchParams(location.search).get('rings')==='1');
   const linkedPan = useRef(location.pathname === '/planets/saturn' && new URLSearchParams(location.search).get('pan')==='1');
   useEffect(()=>{
@@ -823,6 +823,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }
     if(!(linkedRings.current||linkedPan.current||linkedStudy.current))return;
     const view = openIce(linkedPan.current && !linkedStudy.current,linkedStudy.current);
+    if (journeyParams.get('breakup')==='both') view.study?.showBoth(true);
     if (!view.diagram && new URLSearchParams(location.search).get('collision')==='1') {
       view.approach = 1;
       view.height = view.target = 0;
@@ -832,7 +833,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     linkedStudy.current=false;
     linkedPan.current=false;
   });
-  const showingStudy=!!ringVisit?.study;
+  const showingStudy=ringVisit?.study ? (ringVisit.study.paired ? 'both' : '1') : undefined;
   const showingPan=!!ringVisit?.pan;
   const showingRings=!!ringVisit && !ringVisit.diagram && (!journeyLink || journeyLink.id==='outer-worlds');
   const showingContact=showingRings && ringVisit.target===0 && ringVisit.contactTime!==undefined;
@@ -844,7 +845,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('rings');
     if(showingContact)url.searchParams.set('collision','1');
     else url.searchParams.delete('collision');
-    if(showingStudy)url.searchParams.set('breakup','1');
+    if(showingStudy)url.searchParams.set('breakup',showingStudy);
     else url.searchParams.delete('breakup');
     if(showingPan)url.searchParams.set('pan','1');
     else url.searchParams.delete('pan');

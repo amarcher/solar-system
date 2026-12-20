@@ -35,6 +35,30 @@ describe('Saturn ice moon', () => {
     expect(read(false, minutes).extent).toBeGreaterThan(3800);
     expect(read(true, minutes).extent).toBeLessThan(480);
   });
+  it('compares the two runs at the same instant without losing the inspected view', () => {
+    const v = new RingVisit(true);
+    const back = vi.fn();
+    v.openStudy();
+    const study = v.study!;
+    study.setStatus('ready');
+    study.compare(true);
+    study.trace(true);
+    study.zoom = 1.7;
+    study.seek(117);
+    expect(v.command('Show both orbits', back)).toContain('17 times');
+    expect(study.paired).toBe(true);
+    expect(study.zoom).toBe(1);
+    v.command('show both orbits', back);
+    v.command('back', back);
+    expect(back).not.toHaveBeenCalled();
+    expect(study).toMatchObject({ paired: false, wide: true, time: 117, paused: true, trails: true, zoom: 1.7 });
+    v.command('resume', back);
+    v.command('compare both orbits', back);
+    v.advance(.03, false);
+    expect(study.time).toBeGreaterThan(117);
+    v.command('show me the close orbit', back);
+    expect(study).toMatchObject({ paired: false, wide: false, paused: false, zoom: 1.7 });
+  });
   it('holds the old view through comparison, replay, and return', () => {
     const v = new RingVisit(true),
       back = vi.fn();

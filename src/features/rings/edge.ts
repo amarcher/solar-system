@@ -281,6 +281,10 @@ export class RingVisit {
       return this.brief();
     }
     if (this.study && !showPan(q)) {
+      if (this.study.paired && /^(?:go )?back$/.test(q)) {
+        this.study.showBoth(false);
+        return this.study.brief();
+      }
       if (/^(?:go )?back(?: to (?:the )?(?:ice|ring ice|rings))?$/.test(q)) {
         if (this.tabletop) back();
         else this.setPan(false);

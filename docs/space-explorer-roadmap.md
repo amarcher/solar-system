@@ -532,6 +532,10 @@ Run `node scripts/check-titan-sound.mjs` for Titan and repeat with SOUND_WORLD s
 
 ### Could a moon become a ring?
 
+[Compare both orbits](https://spaceexplorer.tech/planets/saturn?breakup=both) or choose the double arc in the ice moon experiment. Ask Stella “Show both orbits”. Both runs use the same clock and magnification. Select a pile or a piece of the stream to inspect that orbit. Back restores the previous camera. The comparison keeps both local frames aligned, with the same orbital phase for illustration. Saturn and the two circular paths share one scale. The ice is enlarged relative to the paths.
+
+For a pile of a given size the [linear tidal force varies with inverse distance cubed](https://physics.uwyo.edu/~chip/Classes/ASTR4610/Lec_Gravity.pdf#page=17). At the start the ratio is (215 / 83)³, about 17.4. The experiment compares two distances and does not determine an exact Roche limit or the origin of Saturn’s rings. The stereo regression points at the leading end of the stream and the intact pile in room and space modes. A wearer still needs to assess comfort and controller reach.
+
 [Open the ice moon experiment](https://spaceexplorer.tech/planets/saturn?breakup=1) or choose Moon breakup in Saturn’s scenes. At Saturn on Quest, ask Stella “Show me a moon breaking apart”. Try “Follow two pieces”, “Show me the end”, “Move farther from Saturn”, “Move closer to Saturn” and “Replay”. The two runs share elapsed time and the same 603 ice blocks. Tap the pile to compare. Drag to rotate, pinch or scroll to zoom and scrub to pause on screen. Optional gold and blue tracks show the previous 48 simulated minutes of two blocks that start on the inner and outer sides.
 
 [NASA’s Cassini FAQ](https://science.nasa.gov/mission/cassini/faq/) describes tidal disruption among several possible origins. This hypothetical loose moon is unrelated to Pan. No real moon is being destroyed. Three simulated hours cover only the initial spreading. The camera fits each distribution separately. Block shapes, illumination, color and scale are illustrative. In the tabletop view Saturn is a miniature direction marker.

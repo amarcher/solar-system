@@ -1,6 +1,6 @@
 import { shadowCredit, shadowSource } from './ringSun';
 import { rainBrief, rainSource } from './rain';
-import { breakupBrief, breakupLabel, minutes, type Breakup } from './breakup';
+import { orbitComparison, breakupBrief, breakupLabel, minutes, type Breakup } from './breakup';
 import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
@@ -49,7 +49,7 @@ export function EdgeDialog({
 }) {
   const { study, diagram } = view;
   const approaching = view.approach < 1;
-  const leave = () => (view.plate ? view.photograph(false) : view.diagram ? view.setPan(false) : back());
+  const leave = () => study?.paired ? study.showBoth(false) : (view.plate ? view.photograph(false) : view.diagram ? view.setPan(false) : back());
   const dialog = useRef<HTMLDialogElement>(null);
   const dragged = useRef(false);
   const start = useRef([0, 0]);
@@ -153,16 +153,19 @@ export function EdgeDialog({
         className="ice-view__sky"
         onClick={(e) => {
           if(view.plate){if(!dragged.current)view.magnifyPan();return;}
+          if (study) {
+            if (dragged.current) return;
+            const hit = study.pick?.(e.clientX, e.clientY);
+            if (hit) study.compare(study.paired ? hit === 'wide' : !study.wide);
+            return;
+          }
           if (
             diagram &&
-            (study
-              ? study.pick?.(e.clientX, e.clientY)
-              : Math.hypot(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2) <
-                innerHeight * diagram.zoom * 0.075) &&
+            Math.hypot(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2) <
+              innerHeight * diagram.zoom * 0.075 &&
             !dragged.current
           ) {
             if (view.rain) view.setPaths(!view.rain.visible);
-            else if (study) study.compare();
             else view.togglePull();
           }
         }}
@@ -214,9 +217,10 @@ export function EdgeDialog({
       />
       {view.opening === 1 && guide}
       <header>
-        {button('back', view.plate ? panReturn : diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
+        {button('back', study?.paired ? study.pairLabel : view.plate ? panReturn : diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
         {!approaching && !diagram && view.opening===1 &&
           button(view.sun.shadow?'light':'occultation',view.sun.label,()=>view.selectShadow())}
+        {study?.status === 'ready' && !study.paired && button('bothOrbits', study.pairLabel, () => study.showBoth())}
         {voice && button('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
         {view.opening === 1 &&
           button(
@@ -239,7 +243,7 @@ export function EdgeDialog({
               {breakupBrief} We replay three hours of gravity and collisions between 603 ice blocks in twenty
               seconds. Switch between 83,000 and 215,000 km from Saturn’s center. The camera pulls back as the
               pieces spread. Gold traces a block that starts nearer Saturn and blue traces one farther away.
-              Shape, lighting and scale are illustrative.
+              Choose the double arc to see both orbits. Select either pile to inspect it. {orbitComparison} Shape, lighting and scale are illustrative.
               <a href="https://science.nasa.gov/mission/cassini/faq/" target="_blank" rel="noreferrer">
                 NASA · How did the rings form? ↗
               </a>
@@ -301,7 +305,7 @@ export function EdgeDialog({
           ) : (
             <>
               {button('pair', study.traceLabel, () => study.trace())}
-              {button(study.wide ? 'strongPull' : 'weakPull', study.orbitLabel, () => study.compare())}
+              {!study.paired && button(study.wide ? 'strongPull' : 'weakPull', study.orbitLabel, () => study.compare())}
               {button(study.paused ? 'play' : 'pause', study.playLabel, () => study.play())}
               <Scrubber study={study} />
               {button('replay', 'Restart experiment', () => study.replay())}
