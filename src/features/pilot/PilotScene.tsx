@@ -44,6 +44,7 @@ import { EuropaRise, riseLabel, riseLink, riseRequest } from './europaRise';
 import { IoOrbitGuide } from './IoOrbitGuide';
 import { nextDiscovery } from '../../voice/discovery';
 import { icons } from './icons';
+import { shadowChapter, shadowSide, shadowMaximum, shadowSpeed, shadowRun, runningShadow } from '../../journey/shadow';
 import { useCoast } from './useCoast';
 import { coastReady, photographic } from './kraken';
 import { glance, isPassage, passages, type FlightControl } from './flightControls';
@@ -224,8 +225,9 @@ function LunarReplay({ host, saved }: FlightProps) {
         if (cancelled) return;
         if (shared) { setState('ready'); return; }
         setMode('orrery');
-        setDate(new Date(saved?.eclipseTime ?? eclipseStart));
-        setRate(saved || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : eclipseRate);
+        const guided = shadowChapter(new URLSearchParams(location.search));
+        setDate(new Date(saved?.eclipseTime ?? (guided ? shadowMaximum : eclipseStart)));
+        setRate(guided || saved || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : eclipseRate);
         setState('ready');
       })
       .catch(() => {
@@ -309,6 +311,8 @@ function Flight({ host, saved }: FlightProps) {
   const headset = useHeadsetRoom();
   const openJournal = useJournal();
   const direct = host.start === 'link';
+  const [guidedShadow] = useState(()=>host.start==='eclipse' && !host.skyWindow
+    ? shadowChapter(new URLSearchParams(location.search)) : undefined);
   const stack = useRef<Array<{ entry: Entry; restore?: () => void }>>([]);
   const [titanMeter] = useState(() => new TitanMeter());
   const [skyFrame, setSkyFrame] = useState(() =>
@@ -339,7 +343,7 @@ function Flight({ host, saved }: FlightProps) {
         return {
           step: 0,
           place: { level: 'surface', planet: 'earth', moon: 'moon', feature: 'tycho' },
-          aim: host.skyWindow ? eclipseAim('telescope') : saved?.aim ?? eclipseAim('telephoto'),
+          aim: host.skyWindow || guidedShadow ? eclipseAim('telescope') : saved?.aim ?? eclipseAim('telephoto'),
         };
       case 'europa-eclipse':
         return {step:0, ...europaEclipse(), ...(saved && {aim:saved.aim})};
@@ -398,19 +402,46 @@ function Flight({ host, saved }: FlightProps) {
   const overDunes = world === 'titan' && place.level === 'surface' && !entry.aim.mare;
   const { setMode, setDate, setRate, rate, timeRef, displayTime } = useAstronomy();
   const eclipse = !!entry.aim.eclipse;
-  const [shadow, setShadow] = useState<ShadowView | undefined>(()=>eclipse && !host.skyWindow ? readShadow(location.search) : undefined);
+  const [shadow, setShadow] = useState<ShadowView | undefined>(() => {
+    if (!eclipse || host.skyWindow) return;
+    if (!guidedShadow) return readShadow(location.search);
+    const perspective = shadowSide(guidedShadow);
+    if (perspective !== 'tycho') return {...shadowView(), perspective};
+  });
   if (shadow && !eclipse) setShadow(undefined);
   function perspective(side: ShadowPerspective | 'tycho') {
     setShadow(side === 'tycho' ? undefined : {...(shadow ?? shadowView(host.skyWindow)),perspective:side});
     setPanel('clock');
   }
   const shared = !!host.skyWindow;
+  const stopAt = useRef<number | undefined>(undefined);
+  function showEclipse(side: ShadowPerspective | 'tycho', restart=false) {
+    if(restart){
+      stopAt.current=undefined;
+      setRate(0);
+      setDate(new Date(shadowMaximum));
+      setEntry({...entry,aim:eclipseAim('telescope')});
+    }
+    perspective(side);
+  }
+  function runEclipse(demo:string) {
+    const run=shadowRun(demo);
+    if(!run) return;
+    stopAt.current=run.end;
+    setDate(new Date(run.start));
+    setRate(shadowSpeed);
+    setPanel('clock');
+    return runningShadow;
+  }
   useEffect(() => {
+    if(rate && rate!==shadowSpeed)stopAt.current=undefined;
     if (!eclipse || !rate || shared) return;
     const timer = window.setInterval(() => {
-      if (timeRef.current >= eclipseEnd) {
+      const end=stopAt.current ?? eclipseEnd;
+      if (timeRef.current >= end) {
+        stopAt.current=undefined;
         setRate(0);
-        setDate(new Date(eclipseEnd));
+        setDate(new Date(end));
       }
     }, 100);
     return () => clearInterval(timer);
@@ -1205,7 +1236,7 @@ function Flight({ host, saved }: FlightProps) {
         if (eclipse) {
           if (timeRef.current >= (host.skyWindow?.end ?? eclipseEnd))
             setDate(new Date(host.skyWindow?.start ?? eclipseStart));
-          setRate(eclipseRate);
+          setRate(stopAt.current ? shadowSpeed : eclipseRate);
         } else if (dated) setRate(lastSpeed.current);
         else setPaused(false);
         break;
@@ -2270,6 +2301,8 @@ function Flight({ host, saved }: FlightProps) {
       ? (moon: number[], x: number, y: number) => markGround({moon}, x, y) : undefined,
     markDune: overDunes && !cinema && !paused && !flying && !entry.aim.dragonfly && !entry.aim.descent
       ? (dune: DuneSite, x: number, y: number) => markGround({dune}, x, y) : undefined,
+    showEclipse: eclipse && !shared ? showEclipse : undefined,
+    runEclipse: eclipse && !shared ? runEclipse : undefined,
     shadowView: eclipse ? shadow : undefined,
     preparingCoast: !!pendingShore,
     activeScene: isExpedition(destination) ? destination : undefined,
@@ -2396,6 +2429,7 @@ function Flight({ host, saved }: FlightProps) {
       {shadow && eclipse && <ShadowGestures view={shadow} choose={perspective} menu={()=>send('menu')}/>}
       {panel === 'clock' && entry.aim.eclipse && !cinema && (
         <EclipseControls
+          resume={()=>setRate(stopAt.current ? shadowSpeed : eclipseRate)} scrub={()=>{stopAt.current=undefined;}}
           side={shadow?.perspective} perspective={perspective}
           window={host.skyWindow}
           back={!direct ? () => send('back') : undefined}

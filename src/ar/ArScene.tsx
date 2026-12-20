@@ -15,6 +15,7 @@ import {Observatory,siteFromNormal,ceilingRequest,nightRequest,fromSky,skyReturn
 import {EarthSky} from './EarthSky';
 import {Descent,title as venusTitle,requestDescent,greenhouse,readout} from '../features/venus/descent';
 import {Venus} from '../features/venus/Venus';
+import {isShadowStop,type ShadowStop} from '../journey/shadow';
 import {LunarShadow,lunarRequest} from './lunarShadow';
 import {LunarShadowModel} from './LunarShadowModel';
 import {Dawn,title as sunriseTitle,requestDawn,explanation as sunriseExplanation} from '../features/mercury/dawn';
@@ -1361,12 +1362,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
     return 'Opening Venus descent. Wait for the probe view.';
   };
-  const openLunar=(query?:string)=>{
+  const openLunar=(query?:string,stop?:ShadowStop)=>{
     if(!session||!flyTo(BODY_BY_ID.get('earth')!,true))return;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const model=new LunarShadow(reducedMotion,virtual,query);
+    if(stop)model.visit(stop,true);
     setExhibit({session,section:model,anchor:trackedHead().clone(),right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return 'Opening the March 2025 lunar eclipse. Wait for scene confirmation.';
@@ -3097,6 +3099,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     demonstrate:(demo,prompt)=>{
       setChapter(undefined);
       controls.show();
+      if(shadowReplay)return shadowReplay.demonstrate(demo);
       if(ice){
         const result=ringDemo(ice.ice,demo);
         if(result)return result;
@@ -3109,17 +3112,21 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
       return controlsRef.current?.sceneReading?.(prompt);
     },
-    here:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
+    here:shadowReplay?shadowReplay.stop:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
       surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance'
         : tidalView && focusId==='io' ? (ioFlex?'io-flex':'io-heat')
         : tidalView && focusId==='europa' ? 'europa-flex' : undefined),
-    visit: target=>{
+    visit: (target,restart)=>{
       holdTravel();
       takeTap();
       setPicker(undefined);
       controls.show();
       if(tideSource)setTides(false);
-      if(target==='plumes')openPlumes();
+      if(isShadowStop(target)){
+        if(shadowReplay)shadowReplay.visit(target,restart);
+        else openLunar(undefined,target);
+      }
+      else if(target==='plumes')openPlumes();
       else if(target==='enceladus-ocean'||target==='europa-ocean')openOcean(target==='enceladus-ocean'?'enceladus':'europa');
       else if(isRingStop(target)){
         if(ice && ice.ice.tabletop===!virtual){
@@ -3143,6 +3150,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const diveEntry = pendingDive && ('Enter ' + (pendingDive === 'europa' ? 'Europa' : 'Enceladus') + ' ocean');
   if(chapter && (!journey.ready || chapter!==journey.stop.scene))setChapter(undefined);
   const readingJourney = journey.ready && chapter===journey.stop.scene && !browsing;
+  const tychoEntry=!!shadowReplay && !virtual && !spaceOn && journey.active && !journey.paused &&
+    journey.id==='standing-in-shadow' && (journey.needsSpace || journey.stop.scene==='shadow-tycho');
   const narration = useJourneyNarration(journey, stella==='on' || stella==='connecting', session);
   const selected=section?.layer;
   const showSectionNotes=section?.notes;
@@ -3157,10 +3166,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
   const sunsetNote=sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
-  const shadowNote=shadowReplay?.note;
+  const shadowNote=readingJourney ? undefined : shadowReplay?.note;
   const card=useMemo(()=>shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
-    (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':''),journey.index,journey.stops.length):undefined,
-    [shadowNote,sunsetNote,dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
+    (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):undefined,
+    [tychoEntry,shadowNote,sunsetNote,dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
   const canJournal = !!session && !active && !departure && !browsing && !sizePair && !ascent &&
     !journey.active && !pass && !rhythm && !visiting?.eclipse && !eclipse && (!spaceOn || virtual);
   const bookmark = surface ? () => titanReturn(location.origin, surface.anchor, surface.clock.value, byVehicle, component, raining)?.href
@@ -3664,6 +3673,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('journey','The Ocean Worlds journey',()=>journey.act('oceans'));
   if(!browsing && !departure && virtual && !active && !surface && (focusId==='europa'||focusId==='enceladus'))
     add('land','Dive under the ice',()=>openOcean(focusId));
+  if(shadowReplay && !journey.active && journey.available)
+    add('journey','Standing in the Shadow journey',()=>journey.act('shadow'));
   if (!ascent && !browsing && journey.available && !departure) {
     if (readingJourney) {
       buttons.length=0;
@@ -3678,7 +3689,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('pause','Pause journey',()=>journey.act('pause'));
       add('stop','End journey',()=>journey.act('finish'));
     } else if (journey.active) {
-      if (!pendingDive) add('journey',journey.ready?'Journey notes':'Resume journey',()=>{
+      if (!pendingDive && !(tychoEntry && journey.stop.scene==='shadow-tycho')) add('journey',journey.ready?'Journey notes':'Resume journey',()=>{
         if(journey.ready){
           setChapter(journey.stop.scene);
           controls.expand(18);
@@ -3700,6 +3711,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     for(const action of book.actions)buttons.push({...action,press:()=>{controls.show(14);action.press();}});
   } else if(canJournal) add('journal','Expedition journal',()=>book.open(!!bookmark));
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
+  else if (tychoEntry && shadowReplay && !browsing) {
+    add('stella','Enter Tycho',()=>{
+      if(!shadowReplay.geometry)return;
+      toggleSpace();
+      shadowReplay.virtual=true;
+      const index=journey.stops.findIndex(s=>s.scene==='shadow-tycho');
+      journey.joinChapter({id:'standing-in-shadow',index});
+      shadowReplay.visit('shadow-tycho');
+    },true,true);
+  }
   else if (pendingDive && diveEntry && !browsing) {
     add('stella', diveEntry, () => {
       if (openOcean(pendingDive, true)) toggleSpace();

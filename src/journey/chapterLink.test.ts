@@ -22,3 +22,13 @@ describe('chapter sharing', () => {
     expect(readChapter('/planets/saturn/moons/enceladus?ocean=1&stop=europa-ocean&journey=ocean-worlds')).toBeUndefined();
   });
 });
+
+it('distinguishes a guided replay from other eclipses and personal viewpoints',()=>{
+  const link='/?scene=eclipse&journey=standing-in-shadow';
+  expect(readChapter(link)).toEqual({id:'standing-in-shadow',index:0});
+  expect(readChapter(link+'&stop=shadow-tycho')).toEqual({id:'standing-in-shadow',index:2});
+  for(const q of ['&viewpoint=1','&stop=ice','&stop=shadow-space&stop=shadow-earth']){
+    expect(readChapter(link+q)).toBeUndefined();
+  }
+  expect(readChapter(link.replace('eclipse','europa-eclipse'))).toBeUndefined();
+});

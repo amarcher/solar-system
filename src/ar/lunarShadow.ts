@@ -12,7 +12,16 @@ import {
 } from '../features/pilot/shadowView';
 import { loadTycho } from '../features/pilot/tycho';
 
-export const maximum = Date.parse('2025-03-14T06:58:00Z');
+import {
+  shadowMaximum,
+  shadowRun,
+  shadowSide,
+  shadowSpeed,
+  runningShadow,
+  type ShadowStop,
+} from '../journey/shadow';
+
+export const maximum = shadowMaximum;
 export function lunarRequest(s: string) {
   return (
     /^(?:hey )?(?:stella,? )?(?:(?:can|could|would) (?:you|we|i) )?(?:please )?(?:show(?: me| us)?|watch|see|play|open) (?:a |the )?(?:total )?lunar eclipse[.!?]*$/i.test(
@@ -49,6 +58,7 @@ export class LunarShadow {
   snapshot = () =>
     [
       this.phase,
+      this.speed,
       this.paused,
       this.paused && this.time,
       this.view.perspective,
@@ -76,15 +86,43 @@ export class LunarShadow {
     }
     this.changed();
   }
+  private until?: number;
+  get speed() {
+    return this.until ? shadowSpeed : eclipseRate;
+  }
+  get stop() {
+    if (!this.geometry || this.loading || this.terrainFailed) return;
+    return this.crater ? 'shadow-tycho' : 'shadow-' + this.view.perspective;
+  }
+  visit(stop: ShadowStop, restart = false) {
+    if (restart) this.seek(maximum, true);
+    this.notes = false;
+    const side = shadowSide(stop);
+    if (side === 'tycho') void this.land();
+    else this.show(side);
+  }
+  demonstrate(demo: string) {
+    const run = shadowRun(demo);
+    if (!run || !this.geometry) return;
+    this.until = run.end;
+    this.time = run.start;
+    this.geometry = shadowGeometry(this.time);
+    this.paused = false;
+    this.changed();
+    return runningShadow;
+  }
   tick(dt: number) {
     if (!this.geometry || this.paused) return;
     const before = this.phase;
-    this.time = this.view.instant(this.time + Math.min(dt, 0.1) * 1000 * eclipseRate);
+    const end = this.until ?? eclipseEnd;
+    this.time = Math.min(end, this.time + Math.min(dt, 0.1) * 1000 * this.speed);
     this.geometry = shadowGeometry(this.time);
-    this.paused = this.time === eclipseEnd;
+    this.paused = this.time === end;
+    if (this.paused) this.until = undefined;
     if (this.paused || before !== this.phase) this.changed();
   }
   seek(time: number, paused: boolean) {
+    this.until = undefined;
     this.time = this.view.instant(time);
     if (this.geometry) this.geometry = shadowGeometry(this.time);
     this.paused = paused;
@@ -132,7 +170,7 @@ export class LunarShadow {
       : '14 March 2025 · ' +
           this.phase +
           ' · ' +
-          (this.paused ? new Date(this.time).toISOString().slice(11, 16) + ' UTC' : '600×') +
+          (this.paused ? new Date(this.time).toISOString().slice(11, 16) + ' UTC' : this.speed + '×') +
           '. Amber marks full shadow, blue partial shadow. Shortened distance, illustrative colors. LRO and NASA Black Marble.';
   }
   brief() {
@@ -140,7 +178,7 @@ export class LunarShadow {
       'Lunar eclipse replay, 14 March 2025. ' +
       this.phase +
       ' across the Moon. ' +
-      (this.paused ? 'Paused' : 'Playing at 600×') +
+      (this.paused ? 'Paused' : 'Playing at ' + this.speed + '×') +
       ' at ' +
       new Date(this.time).toISOString() +
       '. ' +
@@ -171,12 +209,13 @@ export class LunarShadow {
     else if (/^(?:show me |jump to |skip to )?(?:maximum eclipse|totality)$/.test(q))
       this.seek(maximum, true);
     else if (/^(?:replay|restart)(?: the (?:lunar )?eclipse)?$/.test(q)) this.seek(eclipseStart, false);
-    else if (/^(?:pause|play|resume)(?: the (?:lunar )?eclipse)?$/.test(q))
-      this.seek(
-        this.time === eclipseEnd && !q.startsWith('pause') ? eclipseStart : this.time,
-        q.startsWith('pause'),
-      );
-    else if (/^(?:go )?back$/.test(q)) {
+    else if (/^(?:pause|play|resume)(?: the (?:lunar )?eclipse)?$/.test(q)) {
+      if (this.time === eclipseEnd && !q.startsWith('pause')) this.seek(eclipseStart, false);
+      else {
+        this.paused = q.startsWith('pause');
+        this.changed();
+      }
+    } else if (/^(?:go )?back$/.test(q)) {
       back();
       return 'Stepping back.';
     } else return;

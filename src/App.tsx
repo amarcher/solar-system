@@ -11,6 +11,7 @@ import {StudyDialog} from './features/interior/StudyDialog';
 import {isRingStop,ringScene,visitRing,ringDemo,ringChapters,type RingStop} from './journey/rings';
 import {showRain} from './features/rings/rain';
 import {showBreakup} from './features/rings/breakup';
+import { isShadowStop, shadowSide, shadowRun } from './journey/shadow';
 import { linkedJourney } from './journey/routes';
 import {useJourneyNarration} from './journey/useJourneyNarration';
 import {JourneyBar} from './journey/JourneyBar';
@@ -1062,6 +1063,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked:journeyLink,
     demonstrate: (demo,prompt) => {
+      if(shadowRun(demo))return flight?.pilot.runEclipse?.(demo);
       if(interior)return interior.command(prompt,closeInterior);
       if(ringVisit){
         const result=ringDemo(ringVisit,demo);
@@ -1071,8 +1073,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if (demo==='loki') return flight?.pilot.locateHeat?.(prompt);
       return flight?.pilot.sceneReading?.(prompt);
     },
-    here:interior instanceof Plumes?'plumes':interior instanceof Dive?interior.body+'-ocean':ringVisit ? ringScene(ringVisit) : flight?.pilot.activeScene,
-    visit: target => {
+    here:interior instanceof Plumes?'plumes':interior instanceof Dive?interior.body+'-ocean':ringVisit ? ringScene(ringVisit) :
+      flight?.pilot.showEclipse ? 'shadow-'+(flight.pilot.shadowView?.perspective ?? 'tycho') : flight?.pilot.activeScene,
+    visit: (target,restart) => {
       gallery.current?.close();
       sceneChoices.current?.close();
       setToolbarOpen(false);
@@ -1080,6 +1083,23 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if(target==='plumes'){openPlumes();return}
       if(target==='enceladus-ocean'||target==='europa-ocean'){openOcean(target==='enceladus-ocean'?'enceladus':'europa');return}
       closeInterior();
+      if(isShadowStop(target)){
+        closeIce();
+        if(flight?.pilot.showEclipse){
+          flight.pilot.showEclipse(shadowSide(target),restart);
+        }else{
+          const url = new URL('/',location.origin);
+          url.searchParams.set('scene','eclipse');
+          url.searchParams.set('journey','standing-in-shadow');
+          url.searchParams.set('stop',target);
+          history.pushState({fromExplorer:true},'',url);
+          goToSystem();
+          setFlight(null);
+          reenter(n=>n+1);
+          setExpedition('eclipse');
+        }
+        return;
+      }
       if(isRingStop(target)){
         if(ringVisit){visitRing(ringVisit,target);return;}
         history.pushState({},'',navToPath({level:'planet',planetId:'saturn'}));
@@ -1110,7 +1130,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   useEffect(()=>{
     if(journey.active && !journey.ready && !journey.paused)return;
     const url=new URL(location.href);
-    if(journey.active && journey.id==='ocean-worlds' && interior && journey.ready){
+    if(journey.active && journey.id==='standing-in-shadow' && url.searchParams.get('scene')==='eclipse'){
+      url.searchParams.set('journey',journey.id);
+      url.searchParams.set('stop',journey.stop.scene);
+      for(const key of ['viewpoint','shadow','roll'])url.searchParams.delete(key);
+    }else if(journey.active && journey.id==='ocean-worlds' && interior && journey.ready){
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
     }else if(journey.active && (journey.id==='life-of-rings' || (journey.id==='outer-worlds' && journey.stop.scene==='ice')) && ringVisit && url.pathname==='/planets/saturn'){
@@ -1120,7 +1144,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.set('journey',journey.id);
       if(journey.id==='outer-worlds')url.searchParams.delete('stop');
     }else{
-      if(['ocean-worlds','life-of-rings','outer-worlds'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
+      if(['standing-in-shadow','ocean-worlds','life-of-rings','outer-worlds'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
       url.searchParams.delete('journey');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
@@ -1503,7 +1527,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else goToPlanet(id);
   }
   const scenes = canExplore ? (
-    <ScenePicker resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
+    <ScenePicker resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='standing-in-shadow'?'shadow':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
       start={startFlight}
       earthNight={() => {
         setToolbarOpen(false);
@@ -1550,7 +1574,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     )
   );
   const narration = useJourneyNarration(journey, voice.status !== 'off' || tourRunning);
-  const journeyBar=journey.active && journey.available && <JourneyBar journey={journey} narration={narration}/>;
+  const journeyBar=journey.active && journey.available && <JourneyBar key={journey.id+journey.index} journey={journey} narration={narration}/>;
   const stellaButton = voice.agentId && (
     <button
       className={`app__toolbar-btn${voice.status !== 'off' ? ' app__toolbar-btn--voice-on' : ''}${stellaBeckon === 'button' ? ' app__toolbar-btn--beckon' : ''}`}

@@ -46,3 +46,31 @@ it('keeps questions and Europa separate from the replay', () => {
   expect(lunarRequest('What is a lunar eclipse?')).toBe(false);
   expect(lunarRequest('Show me the Europa eclipse')).toBe(false);
 });
+
+it('runs all three demonstrations at one simulated minute per second and holds the endpoint', async () => {
+  const model = new LunarShadow(false, true);
+  await model.init();
+  model.visit('shadow-earth', true);
+  expect(model.time).toBe(maximum);
+  for (const [demo, end] of [
+    ['darken', maximum],
+    ['crossing', maximum],
+    ['daylight', Date.parse('2025-03-14T09:25Z')],
+  ] as const) {
+    model.demonstrate(demo);
+    const start = model.time;
+    model.tick(0.1);
+    expect(model.time).toBe(start + 6000);
+    model.command('pause', () => false);
+    model.visit('shadow-space');
+    model.tick(0.1);
+    expect(model.time).toBe(start + 6000);
+    model.command('resume', () => false);
+    model.tick(0.1);
+    expect(model.time).toBe(start + 12000);
+    model.time = end - 100;
+    model.tick(0.1);
+    expect(model.time).toBe(end);
+    expect(model.paused).toBe(true);
+  }
+});

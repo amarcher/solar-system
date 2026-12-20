@@ -72,6 +72,9 @@ describe('Outer Worlds', () => {
 describe('Guided journeys', () => {
   it('runs a demonstration only by request during a journey', () => {
     expect(journeyRequest('Start the Dance of the Moons', false)).toBe('dance');
+    expect(journeyRequest('Stella, start Standing in the Shadow', false)).toBe('shadow');
+    expect(journeyRequest('What is Standing in the Shadow?', false)).toBeUndefined();
+    expect(journeyRequest('Do not start Standing in the Shadow', false)).toBeUndefined();
     expect(journeyRequest('Can you show me this step?', true)).toBe('demonstrate');
     expect(journeyRequest('Show me this step', false)).toBeUndefined();
     expect(journeyRequest('Do not start the Dance of the Moons', true)).toBeUndefined();

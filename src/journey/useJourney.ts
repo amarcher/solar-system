@@ -20,7 +20,7 @@ export function useJourney({
   stageDive?: (body: 'europa' | 'enceladus') => boolean;
   available: boolean;
   here?: string;
-  visit: (target: Stop) => void;
+  visit: (target: Stop, restart?: boolean) => void;
   linked?: { id: RouteId; index: number };
   demonstrate: (demo: Demo, prompt: string) => string | undefined;
   session?: XRSession | null;
@@ -37,7 +37,7 @@ export function useJourney({
   const index = place.session === session ? place.index : -1;
   const stop: Chapter = stops[index];
   const active = !!stop;
-  const immersive = ['europa', 'ice', 'kraken', 'europa-ocean', 'enceladus-ocean'];
+  const immersive = ['shadow-tycho', 'europa', 'ice', 'kraken', 'europa-ocean', 'enceladus-ocean'];
   const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene) && !(id==='outer-worlds' && previewChapter);
   const present = active && available && here === stop.scene;
   // Give the matching scene a paint before offering an arrival cue. A
@@ -60,7 +60,7 @@ export function useJourney({
   const brief = !active
     ? available
       ? room
-        ? (previewChapter ? 'Offer “start Outer Worlds” to preview Titan in a window. ' : '') + 'Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
+        ? (previewChapter ? 'Offer “start Outer Worlds” to preview Titan in a window. ' : '') + 'Offer “start Standing in the Shadow” for a lunar eclipse. Offer “start The Ocean Worlds”, “start the Dance of the Moons” or “start the Life and Death of Rings” on the room model. Only the visitor can enter space.'
         : invitation
       : ''
     : ready
@@ -75,7 +75,7 @@ export function useJourney({
         '. Use this observation in your own words when guiding. ' +
         narrative +
         (demo ? ' Offer “show me this step” to run this action here: ' + demo.label + '.' : '') +
-        (needsSpace ? ' The next stop is immersive. Select Go to space before advancing.' : '') +
+        (needsSpace ? id==='standing-in-shadow' ? ' Only the visitor can choose Enter Tycho for the crater.' : ' The next stop is immersive. Select Go to space before advancing.' : '') +
         ' Answer questions in place. Wait for “' +
         (last ? 'end journey' : 'next stop') +
         '”, “previous stop” or “pause journey”. Do not move automatically.'
@@ -83,7 +83,9 @@ export function useJourney({
         ' bookmark at ' +
         stop.title +
         '. ' +
-        (place.paused
+        (room && stop.scene==='shadow-tycho' && !place.paused
+          ? 'Wait for the visitor to select Enter Tycho in the room.'
+          : place.paused
           ? 'Journey paused.'
           : 'Wait for the matching view before narrating. Stay with the visitor on detours.') +
         ' Offer “resume journey”.';
@@ -96,7 +98,8 @@ export function useJourney({
     if (!available) return false;
     const scene = routes[link.id].chapters[link.index].scene;
     if (room && immersive.includes(scene)) {
-      if (scene === 'enceladus-ocean' || scene === 'europa-ocean') {
+      if (scene === 'shadow-tycho') visit('shadow-space');
+      else if (scene === 'enceladus-ocean' || scene === 'europa-ocean') {
         if (!stageDive?.(scene === 'europa-ocean' ? 'europa' : 'enceladus')) return false;
       } else return previewChapter?.(scene, link.id) ?? false;
     } else visit(scene);
@@ -117,7 +120,7 @@ export function useJourney({
       return 'Guide paused. Leave the scene and its clock alone. Say “resume journey” to rejoin.';
     }
     const nextId =
-      action === 'oceans'
+      action === 'shadow' ? 'standing-in-shadow' : action === 'oceans'
         ? 'ocean-worlds'
         : action === 'rings'
           ? 'life-of-rings'
@@ -138,11 +141,18 @@ export function useJourney({
       if (immersive.includes(scene) && previewChapter(scene, nextId))
         return 'Outer Worlds preview in the room. Select the star to enter this chapter or Back to cancel. Wait for arrival.';
     }
+    if (room && route.chapters[next].scene==='shadow-tycho') {
+      if (!available) return 'Return to exploration first. No journey movement made.';
+      if (here!=='shadow-space') visit('shadow-space');
+      if (action==='resume') joinChapter({id:nextId,index:next});
+      return 'Only the visitor can enter Tycho. Select the Enter Tycho star to continue.';
+    }
     if (room && immersive.includes(route.chapters[next].scene))
       return 'Choose Go to space first. Only the visitor can switch. Then repeat the request.';
     if (!available) return 'Return to exploration first. No journey movement made.';
     const target = route.chapters[next];
-    if (target.scene !== here || action === 'rings') visit(target.scene);
+    if (action === 'shadow') visit(target.scene, true);
+    else if (target.scene !== here || action === 'rings') visit(target.scene);
     setPlace({ id: nextId, index: next, paused: false, session });
     return (
       route.title +
