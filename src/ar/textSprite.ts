@@ -15,6 +15,13 @@ export function finish(canvas: HTMLCanvasElement): CanvasTexture {
   return texture;
 }
 
+// Quest can stall for hundreds of ms when swapping GPU-backed icon
+// and hint canvases together. Request a CPU-friendly backing for both
+// small, draw-once uploads. Leave animated preview canvases alone.
+export function controlContext(canvas: HTMLCanvasElement) {
+  return canvas.getContext('2d', { willReadFrequently: true })!;
+}
+
 export const LABEL_ASPECT = 4;
 
 /**
@@ -25,7 +32,7 @@ export function createLabelTexture(text: string, { button = false, wide = false 
   const canvas = document.createElement('canvas');
   canvas.width = wide ? 768 : 512;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = wide ? controlContext(canvas) : canvas.getContext('2d')!;
   const room = canvas.width - (button ? 72 : 24);
   let size = 64;
   do ctx.font = `600 ${size}px ${FONT}`;
@@ -58,7 +65,7 @@ export function createFlightHint(action: string): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 192;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = controlContext(canvas);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
