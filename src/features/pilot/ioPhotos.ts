@@ -1,5 +1,4 @@
-// NASA Photojournal JPEGs, unmodified. Keys are JIRAM catalog identifiers,
-// never image coordinates or a claim that both observations are simultaneous.
+// Original NASA Photojournal JPEGs. JRM keys refer to the separate JIRAM catalog.
 export type IoPhoto = {
   instrument: 'io';
   code: string;
@@ -13,7 +12,39 @@ export type IoPhoto = {
   focus: { x: number; y: number; zoom: number };
 };
 
+// Image fractions locate the two published insets, not surface coordinates.
+// The illustrated vent has no corresponding Juno catalog identifier.
+export const plumePhoto: IoPhoto = {
+  code: 'PIA00703',
+  instrument: 'io',
+  src: '/scenes/PIA00703.jpg',
+  source: 'https://science.nasa.gov/photojournal/active-volcanic-plumes-on-io/',
+  label: 'Io’s plumes · Galileo',
+  credit: 'NASA/JPL · PIA00703',
+  description:
+    'Galileo imaged Io on June 28, 1997. The upper inset shows Pillan rising about 140 km against space. In the lower inset, look right of Prometheus for the reddish shadow of its roughly 75 km plume.',
+  focus: { x: 0.799, y: 0.665, zoom: 3 },
+  aspect: 1000 / 800,
+};
+export const pillan = { x: 0.799, y: 0.326, zoom: 3 };
+
+export function plumeInset(message: string) {
+  const text = message
+    .trim()
+    .toLowerCase()
+    .replace(/’/g, "'")
+    .replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:can|could|would) (?:you|we|i) /, '');
+  const target = /^(?:show(?: me| us)?|see|find|zoom (?:in )?(?:on|to)) (?:the )?(.+)$/.exec(text)?.[1];
+  if (!target) return;
+  if (/^(?:pillan(?: patera)?(?:'s)?(?: plume)?|upper inset|taller plume)$/.test(target)) return 'pillan';
+  if (/^(?:prometheus(?:'s|')?(?: plume| shadow)?|lower inset|(?:plume )?shadow)$/.test(target))
+    return 'prometheus';
+}
+
 const plates: Partial<Record<string, IoPhoto>> = {
+  [plumePhoto.code]: plumePhoto,
   JRM207: {
     code: 'JRM207',
     instrument: 'io',
@@ -65,22 +96,44 @@ export function ioPhotoRequest(message: string, photo: IoPhoto) {
     .replace(/[.!?]+$/, '')
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:can|could|would) (?:you|we|i) /, '');
+  if (
+    photo === plumePhoto &&
+    /^(?:show(?: me| us)?|see|open|view) (?:the |a )?(?:real |original )?(?:galileo(?:'s)? |spacecraft )?(?:(?:image|picture|photo) of (?:the |that |this |io's )?(?:volcanic )?plumes?|(?:volcanic )?plumes? (?:image|picture|photo)|real plume)$/.test(
+      text,
+    )
+  )
+    return true;
   const match = text.match(
     /^(?:show(?: me| us)?|see|open|view) (?:the )?(?:real |original )?(?:(juno|galileo|voyager(?: 1)?|spacecraft)(?:'s)? )?(?:image|photo|picture|observation)(?: of (?:this|that)(?: hot ?spot)?)?$/,
   );
+  if (photo === plumePhoto && text.includes('spot')) return false;
   return !!match && (!match[1] || match[1] === 'spacecraft' || photo.label.toLowerCase().includes(match[1]));
 }
 
-export function ioPhotoBrief(photo: IoPhoto, status: 'ready' | 'failed' | 'loading', detail: boolean) {
+export function ioPhotoBrief(
+  photo: IoPhoto,
+  status: 'ready' | 'failed' | 'loading',
+  detail: boolean,
+  inset?: 'pillan' | 'prometheus',
+) {
   if (status === 'loading') return 'Loading ' + photo.label + '. Wait for the image.';
   if (status === 'failed') return 'Spacecraft image unavailable. Offer to go back.';
   return [
     photo.label,
     photo.description,
-    'This is a separate observation from the catalog average.',
+    photo === plumePhoto
+      ? 'A composite using green, violet and near-infrared filters. The illustrated vent is imagined. Offer “show me the shadow” or “show me Pillan”.'
+      : 'This is a separate observation from the catalog average.',
+    inset === 'pillan'
+      ? 'Pillan is enlarged against space.'
+      : inset === 'prometheus'
+        ? 'Prometheus and its shadow are enlarged.'
+        : '',
     detail ? 'Part of the image is enlarged.' : 'The full image is visible.',
     'Offer “back to Io” to return.',
     photo.credit,
     photo.source,
-  ].join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }

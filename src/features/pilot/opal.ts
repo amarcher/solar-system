@@ -1,6 +1,6 @@
 export { redSpot } from './stormScale';
 
-export type JupiterPhotoView = 'full' | 'spot' | 'detail' | 'earth';
+export type JupiterPhotoView = 'full' | 'pillan' | 'spot' | 'detail' | 'earth';
 
 export function jupiterPhotoRequest(message: string, open: boolean) {
   const text = message

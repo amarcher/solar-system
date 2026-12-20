@@ -1,7 +1,7 @@
 import { windSource, type Winds } from './jovianWind';
 import { StormComparison } from './StormComparison';
 import { blueMarble } from './stormScale';
-import type { IoPhoto } from './ioPhotos';
+import { plumePhoto, pillan, type IoPhoto } from './ioPhotos';
 import { useEffect, useRef, useState } from 'react';
 import { jupiterCloudMap } from '../../data/textureManifest';
 import { icons } from './icons';
@@ -59,20 +59,24 @@ export function JupiterPhoto({
   const aspect = plate?.aspect ?? 2;
   // Reserve room for controls outside the scientific figure when fitted.
   const width = plate ? Math.min(size.w, Math.max(1, size.h - 144) * aspect) : Math.min(size.w, size.h * aspect);
+  const focus = view === 'pillan' ? pillan : plate?.focus;
+  // Fit one published inset between the header and credit, including in portrait.
+  const inset = plate === plumePhoto && (view === 'pillan' || view === 'spot');
+  const insetZoom = Math.min(size.w * .92 / .30, Math.max(1, size.h - 150) * aspect / .306) / width;
   const pose =
     view === 'full'
       ? home
-      : view === 'spot'
-        ? plate
-          ? { ...plate.focus, z: Math.max(plate.focus.zoom, Math.min(6, size.w / width * 2)) }
+      : view === 'spot' || view === 'pillan'
+        ? focus
+          ? { ...focus, z: inset ? insetZoom : Math.max(focus.zoom, Math.min(6, size.w / width * 2)) }
           : { ...spot, z: Math.min(10, (Math.min(size.w, size.h) * 8) / width) }
         : detail;
   const bound = (x: number, span: number) => {
     const edge = Math.min(0.5, span / 2);
     return Math.max(edge, Math.min(1 - edge, x));
   };
-  const x = bound(pose.x, size.w / (width * pose.z)),
-    y = bound(pose.y, (size.h * aspect) / (width * pose.z));
+  const x = inset ? pose.x : bound(pose.x, size.w / (width * pose.z)),
+    y = inset ? pose.y : bound(pose.y, (size.h * aspect) / (width * pose.z));
   function move(a: Point, b: Point, k: number) {
     const z = Math.max(1, Math.min(12, pose.z * k));
     if (z === 1) return choose('full');
@@ -159,6 +163,9 @@ export function JupiterPhoto({
               report('failed');
             }}
             style={{
+              clipPath: inset ? view === 'pillan'
+                ? 'inset(17.3% 7.8% 52% 67.6%)'
+                : 'inset(54% 4.8% 21% 64.7%)' : undefined,
               width: width * pose.z,
               left: center.x - x * width * pose.z,
               top: center.y - (y * width * pose.z) / aspect,
@@ -168,11 +175,14 @@ export function JupiterPhoto({
       </div>}
       <header>
         {control('Return to scene', 'back', close)}
-        <strong>{comparing && winds !== 'off' ? (grid === null ? 'Wind unavailable' : 'Wind model') : comparing ? 'Earth for scale' : plate?.label ?? 'Hubble · 2019'}</strong>
+        <strong>{inset ? view === 'pillan' ? 'Pillan' : 'Prometheus' : comparing && winds !== 'off' ? (grid === null ? 'Wind unavailable' : 'Wind model') : comparing ? 'Earth for scale' : plate?.label ?? 'Hubble · 2019'}</strong>
         {comparing && control(winds === 'off' ? 'Show winds' : 'Hide winds', 'wind',
           () => setWind(winds === 'off' ? 'flow' : 'off'))}
         {comparing && grid && !reduced && control(winds === 'flow' ? 'Pause winds' : 'Resume winds',
           winds === 'flow' ? 'pause' : 'play', () => setWind(winds === 'flow' ? 'still' : 'flow'))}
+        {!failed && plate === plumePhoto && view !== 'full' &&
+          control(view === 'pillan' ? 'Prometheus and its shadow' : 'Pillan plume', 'nextStop',
+            () => choose(view === 'pillan' ? 'spot' : 'pillan'))}
         {!failed && !plate && control(comparing ? 'Hide Earth' : 'Compare with Earth', 'lineup',
           () => choose(comparing ? 'spot' : 'earth'))}
         {!failed &&
