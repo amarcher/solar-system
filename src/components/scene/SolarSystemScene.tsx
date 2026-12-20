@@ -268,7 +268,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
           gl.domElement.setAttribute('aria-hidden', 'true');
         }}
       >
-        <FocusedSpaceProvider nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
+        <FocusedSpaceProvider special={!!visit || !!moonFrame} nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
             change resamples the fine detail directly beneath the observer. */}
         {!output && !pilot?.aim.eclipse && <QualityMonitor />}

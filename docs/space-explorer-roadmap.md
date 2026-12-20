@@ -691,3 +691,9 @@ At Earth, tap the globe to mark a site and continue. The browser uses the curren
 The distances and sizes in the overview are compressed. The change to an overhead view is a cut followed by an illustrated descent. The horizon and clouds are illustrative. Quest keeps the room visible with a sky window unless the visitor has entered full space. Reduced motion skips the descent. This journey adds no location or microphone request.
 
 Run `node scripts/check-home.mjs` against a build preview on 4326. The desktop test compares the globe pin with the rendered descent axis. Use `NATIVE=1` for full local readings on a machine with an installed English voice. On the scripted dev server use `HOME_JOURNEY=1 node scripts/check-guide.mjs` and `HOME_JOURNEY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1 XR_SPACE=1`. Verify live conversation, readability and comfort with a wearer separately.
+
+### Planet close-ups
+
+Web and Quest now adjust distant disk sizes in the ordinary focused views. The planet and its moons keep their framing. The heliocentric curves return on the web as the visitor pulls out, and the local lunar path clears a selected Earth site. Surface flights, the phases lesson, mission views and Sky retain their own scales. The headset uses one head-centered radius per globe for both eyes. Touch and ray targets retain padding. Credits and Stella explain that apparent disk sizes are illustrated.
+
+Run `BASE_URL=http://localhost:4326 SHOTS=after node scripts/check-background.mjs` to check the Earth pin in portrait and landscape, the pullback and return at Saturn and Uranus, and picking distant Mars. Check Earth illumination, moon selection and the Long Way Home separately. Verify comfort on hardware.

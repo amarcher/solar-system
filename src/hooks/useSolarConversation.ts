@@ -81,6 +81,7 @@ function buildPlanetContext(planet: Planet, detailsVisible: boolean): string {
     '',
     `[WHAT THE CHILD SEES]`,
     `- The 3D solar system scene in the background with the camera focused on ${planet.name}`,
+    '- The distant Sun and other planets shrink in close-ups. Pull back to see the wider model. Use measurements for size comparisons.',
     detailsVisible ? `- Planet name, category, and key properties displayed` : '- Compact/cinema view hides property cards and moon lists; use these facts as reference, not visible text',
     `- ${planet.atmosphereComposition ? `Atmosphere: ${planet.atmosphereComposition}` : 'No significant atmosphere'}`,
   ];

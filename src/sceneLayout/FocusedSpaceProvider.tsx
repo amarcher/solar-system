@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import type { Moon, NavigationState, Planet } from '../types/celestialBody';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { setPlanetPosition } from '../utils/planetPositions';
+import { getPlanetPosition, setPlanetPosition } from '../utils/planetPositions';
 import { MAX_FOCUS_EXPANSION, advanceFocusSpace, createFocusSpace, focusedParent, localSystemExtent, requiredExpansion } from './focusedSpace';
 import { FocusedSpaceContext } from './useFocusedSpace';
 
-export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActive, children }: {
-  nav: NavigationState; planets: Planet[]; moonsByPlanet: Record<string, Moon[]>; missionActive: boolean; children: ReactNode;
+export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActive, special, children }: {
+  nav: NavigationState; planets: Planet[]; moonsByPlanet: Record<string, Moon[]>; missionActive: boolean; special: boolean; children: ReactNode;
 }) {
   const { mode } = useAstronomy();
   const reducedMotion = useReducedMotion();
@@ -21,6 +21,7 @@ export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActiv
   }, [mode]);
   useFrame(({ camera }, delta) => {
     const space = frame.current;
+    space.background.pullBack(0);
     const id = focusedParent(nav, mode, missionActive);
     const planet = planets.find(p => p.id === id);
     const extent = planet ? localSystemExtent(planet, moonsByPlanet[planet.id] ?? [], mode) : 0;
@@ -40,6 +41,24 @@ export function FocusedSpaceProvider({ nav, planets, moonsByPlanet, missionActiv
       if (Math.abs(camera.far - far) > 0.5) { camera.far = far; camera.updateProjectionMatrix(); }
     }
   }, -3.5);
+  const forward = useRef(new Vector3());
+  // Read the camera after controls and PlanetPullback. The Moon lab and
+  // surface visits have their own optics and presentation scales.
+  useFrame(({ camera }) => {
+    const space = frame.current;
+    const family = special ? null : focusedParent(nav, mode, missionActive);
+    const projection = camera.projectionMatrix.elements;
+    const bg = space.background;
+    bg.begin(family ? bg.reveal : 1, camera.position, family ? camera.getWorldDirection(forward.current) : null,
+      Math.max(projection[0], projection[5]));
+    if (!family || bg.reveal === 1) return;
+    bg.place('sun', space.offset, 2);
+    for (const planet of planets) {
+      if (planet.id === family) continue;
+      const center = getPlanetPosition(planet.id);
+      if (center) bg.place(planet.id, center, planet.visualRadius);
+    }
+  }, -0.4);
   // The context exposes one stable imperative frame store, never React render state.
   // eslint-disable-next-line react-hooks/refs
   return <FocusedSpaceContext.Provider value={frame.current}>{children}</FocusedSpaceContext.Provider>;

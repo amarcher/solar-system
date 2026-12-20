@@ -1,3 +1,4 @@
+import { Background } from './background';
 import { getMoonsByPlanet } from '../data/moons';
 import { Vector3 } from 'three';
 import type { Moon, Planet, NavigationState } from '../types/celestialBody';
@@ -68,12 +69,13 @@ export function requiredExpansion(focusId: string, extent: number, planets: read
   return Math.min(MAX_FOCUS_EXPANSION, Math.max(1, expansion));
 }
 export interface FocusSpace {
+  background: Background;
   scale: number; offset: Vector3; previousScale: number; previousOffset: Vector3;
   focusId: string | null; focusRaw: Vector3; focusPosition: Vector3; clearance: number;
   raw: Map<string, Vector3>; paths: Map<string, OrbitReference>;
 }
 export function createFocusSpace(): FocusSpace {
-  return { scale: 1, offset: new Vector3(), previousScale: 1, previousOffset: new Vector3(), focusId: null,
+  return { background: new Background(), scale: 1, offset: new Vector3(), previousScale: 1, previousOffset: new Vector3(), focusId: null,
     focusRaw: new Vector3(), focusPosition: new Vector3(), clearance: 0, raw: new Map(), paths: new Map() };
 }
 export function applyFocusSpace(space: Pick<FocusSpace, 'scale' | 'offset'>, source: Vector3, target: Vector3): Vector3 {

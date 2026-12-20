@@ -107,6 +107,8 @@ Orrery mode uses true `astronomy-engine` heliocentric ephemeris vectors, then ma
 
 ## Credits
 
+**Illustrated scale.** Explore, the Orrery and the headset model compress distances and enlarge small bodies for visibility. In close-ups, the distant Sun and unrelated planets shrink to keep the local moons and rings clear. Pulling back restores the wider model. Use the diameter comparison to compare sizes.
+
 **[Dragonfly on Titan](/?scene=titan)** places a stationary rotorcraft on an imagined interdune plain. The [mission map](/?observation=dragonfly) shows the [planned landing region](https://science.nasa.gov/blogs/dragonfly/2026/09/02/nasas-dragonfly-gets-wired-up-while-titan-landing-area-is-named/) using imagery credited to NASA / Jason Barnes. The local terrain, spacecraft placement, colors, materials and light are illustrative. The foreground stones draw inspiration from Huygens at another site.
 
 [Dragonfly LV](https://science.nasa.gov/3d-resources/dragonfly/) by Gary Allen Backus / Backus Creative Imaging, provided by NASA. We assembled twelve exterior parts of the 1:23.5 print kit into an approximately life-size model, simplified them and added surface colors, occlusion and a soft projected shadow. The attachment positions are visual fits. To reproduce the model, download the [STL archive](https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/dragonfly/Dragonfly%20%28STL%29.zip), install the dependencies in [the build script](scripts/assets/dragonfly.py), and run `python scripts/assets/dragonfly.py "Dragonfly (STL).zip"` from the repository root.

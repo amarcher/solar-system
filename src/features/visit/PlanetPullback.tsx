@@ -95,6 +95,7 @@ export function PlanetPullback({
           space.scale,
         )
       : 0;
+    space.background.pullBack(amount.current);
     const wide = amount.current > 0.08;
     if (wide !== state.wide) {
       state.wide = wide;

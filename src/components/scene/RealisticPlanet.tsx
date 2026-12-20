@@ -79,6 +79,11 @@ export function RealisticPlanet({ stormGuide, teachingPhases, planet, moons = []
     setPlanetPosition(planet.id, position.x, position.y, position.z);
   }, -3);
 
+  useFrame(() => {
+    if (groupRef.current && !moonFrame && !showMoons)
+      groupRef.current.scale.setScalar(space.background.scale(planet.id));
+  }, -0.3);
+
   return (
     <group ref={groupRef}>
       <PlanetMesh

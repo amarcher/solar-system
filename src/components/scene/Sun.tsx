@@ -1,3 +1,4 @@
+import { useFocusedSpace } from '../../sceneLayout/useFocusedSpace';
 import { exploreGlobeScale } from '../../sceneLayout/systemFraming';
 import { AdditiveBlending, BackSide } from 'three';
 import { GlobeSizing, LabelLayout, leaderStyle } from './labelLayout';
@@ -125,13 +126,16 @@ const fragmentShader = `
 /* ── Component ──────────────────────────────────────────────────────── */
 
 interface SunMeshProps {
+  room?: import('../../sceneLayout/background').Background;
   overview?: boolean;
   onClick?: () => void;
   showLabel?: boolean;
   paused?: boolean;
 }
 
-export function SunMesh({ overview, onClick, showLabel = true, paused = false }: SunMeshProps) {
+export function SunMesh({ room, overview, onClick, showLabel = true, paused = false }: SunMeshProps) {
+  const space = useFocusedSpace();
+  const padding = useRef<Mesh>(null);
   const meshRef = useRef<Mesh>(null);
   const matRef = useRef<ShaderMaterial>(null);
 
@@ -146,8 +150,11 @@ export function SunMesh({ overview, onClick, showLabel = true, paused = false }:
   const leader = labels.leaders.get('sun');
   const labelRef = useLabelBelow(SUN_RADIUS * 1.08, { side });
 
-  useFrame(({ camera }, delta) => {
-    meshRef.current?.parent?.scale.setScalar(overview ? exploreGlobeScale(camera.position.length(), true) : 1);
+  useFrame(({ camera, size }, delta) => {
+    if (padding.current) padding.current.scale.setScalar(
+      Math.max(1e-6, space.background.padding('sun', Math.min(size.width, size.height))),
+    );
+    meshRef.current?.parent?.scale.setScalar(overview ? exploreGlobeScale(camera.position.length(), true) : (room ?? space.background).scale('sun'));
     if (paused) return;
     if (matRef.current) matRef.current.uniforms.uTime.value += delta;
     if (meshRef.current) meshRef.current.rotation.y += delta * 0.05;
@@ -167,6 +174,10 @@ export function SunMesh({ overview, onClick, showLabel = true, paused = false }:
           side={BackSide} blending={AdditiveBlending} transparent depthWrite={false}
           vertexShader={coronaVertex} fragmentShader={coronaFragment}
         />
+      </mesh>}
+      {onClick && !showLabel && <mesh visible={false} ref={padding} userData={{planetHitArea:true,overview:true}}>
+        <sphereGeometry args={[1,16,12]} />
+        <meshBasicMaterial />
       </mesh>}
       <mesh ref={meshRef} userData={{destination:{kind:'sun',id:'sun',name:'Sun'}}}>
         <sphereGeometry args={[SUN_RADIUS, 64, 64]} />
