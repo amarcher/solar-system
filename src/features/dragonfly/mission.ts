@@ -36,13 +36,19 @@ export const canyons = {
 } as const;
 export const canyonBrief =
   'Vid Flumina feeds Ligeia Mare, a different sea from Kraken Mare. Cassini timed radar echoes from the rims and the liquid below. Some channels were 240 to 570 metres deep. That distance runs from the rim down to the liquid surface. The depth of the liquid is a separate question. ';
-export type MapView = 'canyons' | 'branches' | 'huygens' | 'pebbles' | 'survey' | 'aerial' | 'coast' | 'vims' | 'glint' | 'titan' | 'region' | 'selk' | 'polar' | Sea;
+export const sizeBrief = 'The two rotatable shapes illustrate the published widths, about 15 and 4 centimeters. Ruler marks are one centimeter apart. Their depths, hidden sides, textures and separation are imagined. The original photograph is shown separately.';
+export function pebbleCommand(message:string){
+ const text=message.toLowerCase().trim().replace(/[.!?]+$/, '').replace(/^(?:hey )?stella,? /,'').replace(/^(?:can|could) (?:we|you) /,'').replace(/^please /,'');
+ if(/^(?:compare (?:the |their )?(?:sizes|pebbles|stones|rocks)|(?:see|show) (?:me |us )?(?:their |the )?(?:actual |real |true )?sizes?|show (?:me |us )?(?:them|the pebbles|the rocks) (?:at (?:actual|true|real) size|to scale|in 3d))$/.test(text))return 'sizes';
+ if(/^(?:hide (?:the )?(?:models|comparison)|(?:go )?back to (?:the )?photo)$/.test(text))return 'huygens';
+}
+export type MapView = 'sizes' | 'canyons' | 'branches' | 'huygens' | 'pebbles' | 'survey' | 'aerial' | 'coast' | 'vims' | 'glint' | 'titan' | 'region' | 'selk' | 'polar' | Sea;
 export function isRadar(view?: MapView): view is 'polar' | Sea {
   return view === 'polar' || (!!view && Object.hasOwn(seas, view));
 }
 export function mapPlate(view: MapView) {
   if (view === 'canyons' || view === 'branches') return 'canyons';
-  if (view === 'huygens' || view === 'pebbles') return 'huygens';
+  if (view === 'huygens' || view === 'pebbles' || view === 'sizes') return 'huygens';
   if (view === 'coast' || view === 'aerial' || view === 'survey') return 'coast';
   if (view === 'vims' || view === 'glint') return 'vims';
   return isRadar(view) ? 'radar' : 'landing';
@@ -51,7 +57,7 @@ export function parentMap(view: MapView) {
   if (view === 'canyons') return;
   if (view === 'branches') return 'canyons';
   if (view === 'huygens') return;
-  if (view === 'pebbles') return 'huygens';
+  if (view === 'pebbles' || view === 'sizes') return 'huygens';
   if (view === 'aerial' || view === 'survey') return 'coast';
   if (view === 'coast') return 'kraken';
   if (view === 'glint') return 'vims';
@@ -65,8 +71,11 @@ export function mapBrief(view: MapView) {
     return canyonBrief + (view === 'canyons'
       ? 'Trace the dark branches at upper left into the dark sea on the right. Offer “zoom in”. '
       : 'Enlarged channels. Follow the dark branches as they join. Offer “zoom out”. ') + canyons.credit + ' ' + canyons.source;
-  if (view === 'huygens' || view === 'pebbles')
-    return huygensBrief + (view === 'huygens' ? 'Offer “zoom in” for the pebbles.' : 'Enlarged foreground. Offer “zoom out”.') + ' Source ' + huygens.source;
+  if (view === 'huygens' || view === 'pebbles' || view === 'sizes')
+    return huygensBrief + (view === 'sizes'
+      ? sizeBrief + ' Both models use the same scale on screen. Offer “back to the photo”.'
+      : 'Offer “compare the pebbles”. ' + (view === 'huygens'
+        ? 'Offer “zoom in” for the pebbles.' : 'Enlarged foreground. Offer “zoom out”.')) + ' Source ' + huygens.source;
   if (view === 'survey')
     return 'Following an illustrative high-altitude route across Kraken Mare. Cassini radar colors guide the broad shoreline. The light, terrain, flight speed and route are invented. Offer “pause here” to hold or “show the radar” to see the route on Cassini’s mosaic.';
   if (view === 'aerial')
@@ -165,7 +174,9 @@ export function mapCommand(
     if (/^(?:close (?:the )?(?:photo|image|map)|exit|return to (?:the )?flight)$/.test(text)) return 'close';
     return;
   }
-  if (view === 'huygens' || view === 'pebbles') {
+  if (view === 'huygens' || view === 'pebbles' || view === 'sizes') {
+    const comparison=pebbleCommand(text);
+    if(comparison)return comparison;
     if (/^(?:zoom in|get closer|show me the pebbles)$/.test(text)) return 'pebbles';
     if (/^(?:go back|back|zoom out|pull back)$/.test(text)) return 'back';
     if (/^(?:close (?:the )?(?:photo|image)|exit|return to (?:the )?flight)$/.test(text)) return 'close';

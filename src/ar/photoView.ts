@@ -13,7 +13,7 @@ import { jupiterCloudMap } from '../data/textureManifest';
 import { blueMarble } from '../features/pilot/stormScale';
 import { redSpot, jupiterPhotoRequest, photoBrief as opalBrief } from '../features/pilot/opal';
 import { romanOrion, orionBrief } from '../features/atlas/romanOrion';
-import { canyons, canyonBrief, huygens, huygensBrief, mapCommand, mission, source } from '../features/dragonfly/mission';
+import { canyons, canyonBrief, huygens, huygensBrief, sizeBrief, pebbleCommand, mapCommand, mission, source } from '../features/dragonfly/mission';
 import { abell, abellBrief, abellRequest, abellSpots } from '../features/atlas/abell';
 import { Vector3, Vector2 } from 'three';
 import { ROMAN_GALACTIC_CENTER } from "../data/romanGalacticCenter";
@@ -101,7 +101,7 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
   return { winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph ? new RomanSequence() : undefined,
-    playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
+    pebbles:false, playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
 export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
 
@@ -196,7 +196,7 @@ export function photoBrief(view: PhotoView) {
     if (image.instrument === 'disr') {
       if (view.status === 'loading') return 'Loading the Huygens photograph. Wait for confirmation.';
       if (view.status === 'failed') return 'Huygens photograph unavailable. Offer “back”.';
-      return huygensBrief + (view.detail ? 'Detail selected. ' : 'Select a pebble to enlarge it. ') + image.credit + ' ' + image.source;
+      return huygensBrief + (view.pebbles ? sizeBrief+' The models are life-size in the headset. Drag either shape to turn it. Offer “back to the photo”. ' : 'Offer “compare the pebbles”. ') + (view.detail ? 'Detail selected. ' : 'Select a pebble to enlarge it. ') + image.credit + ' ' + image.source;
     }
     if (image.instrument === 'landing') {
       if (view.status === 'loading') return 'Loading Dragonfly map. Wait for confirmation.';
@@ -249,6 +249,10 @@ export function photoBrief(view: PhotoView) {
 export function pointOut(view: PhotoView, message: string): PhotoView | undefined {
   if (view.status !== 'ready') return;
   const text = message.trim().toLowerCase().replace(/^stella,? /, '').replace(/[.?!]+$/, '');
+  if(view.image===huygens){
+    const command=pebbleCommand(text);
+    if(command)return {...view,pebbles:command==='sizes',credits:false};
+  }
   if (/^(?:show|hide) (?:the )?(?:image |photo )?credits$/.test(text))
     return { ...view, credits: text.startsWith('show') };
   if (view.image === orionPair) {

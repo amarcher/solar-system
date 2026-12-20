@@ -2117,6 +2117,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       controls.show();
       return true;
     }
+    if(photo?.pebbles && !toReport){
+      changePhoto({...photo,pebbles:false});
+      controls.show();
+      return true;
+    }
     if (photo?.flyby && !toReport) {
       changePhoto({...photo, flyby:undefined, status:'loading'});
       controls.show();
@@ -3258,7 +3263,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     motion(!photo.flyby.playing,()=>controlFlyby());
     add('replay','Replay flyby',()=>{photo.flyby!.command('replay');changePhoto({...photo});});
   } else if (photo) {
-    add('back', (display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
+    add('back', photo.pebbles?'Back to photo':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
+    if('instrument' in photo.image && photo.image.instrument==='disr' && photo.status==='ready')
+      add('lineup',photo.pebbles?'Hide models':'Compare pebbles',()=>changePhoto({...photo,pebbles:!photo.pebbles,credits:false}),photo.pebbles);
     // Avoid implying that Kraken is the highlighted site on other seas.
     if (photo.image === orion || photo.image === romanOrion)
       add('lineup', 'Compare Hubble and Roman', () => showPhoto('orion-pair',photo.fromReport));

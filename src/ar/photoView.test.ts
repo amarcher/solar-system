@@ -166,6 +166,10 @@ it('keeps a single route position across the radar and relief comparison', async
 it('keeps the Huygens landing photograph separate from both illustrated destinations', () => {
   const view = ready('huygens');
   expect(archiveRequest('Show me the Huygens photo')).toBe('huygens');
+  const pair=pointOut(view,'Compare the pebbles')!;
+  expect(pair.pebbles).toBe(true);
+  expect(photoBrief(pair)).toContain('life-size');
+  expect(pointOut(pair,'Back to the photo')?.pebbles).toBe(false);
   expect(photoBrief(view)).toContain('different site');
   expect(landmark(view)).toBeUndefined();
   expect(titanPhotoSite(view)).toBeUndefined();

@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### The scale of Titan’s pebbles
+
+Open the [Huygens photograph](https://spaceexplorer.tech/?observation=huygens) or [headset view](https://spaceexplorer.tech/ar?observation=huygens). From the Titan dunes, ask Stella “Show me the Huygens photo”. Choose the three shapes or ask “Compare the pebbles”. Drag each model independently. On the web, focus the models and use the arrow keys, Shift with arrows for the smaller one and Home to reset both.
+
+[NASA’s PIA07232 caption](https://science.nasa.gov/resource/first-color-view-of-titans-surface-2/) gives widths of roughly 15 and 4 cm at about 85 cm from the probe. The headset models use those widths in tracking meters. The web display fits both to one scale. Each ruler shows the initial width. The shapes, textures, hidden faces and spacing are illustrative. The 2005 Huygens site is separate from Dragonfly’s planned region.
+
+Run `SHOTS=1 node scripts/check-pebbles.mjs` against the built preview at port 4326. Run `TITAN_READINGS=1` with the scripted web and headset guides to check the dune handoff, measurements and return. Check physical reach and legibility with a wearer.
+
 ### Stella’s opening invitation
 
 Start a conversation from the solar system overview. Stella offers three choices aloud. “Familiar” turns Earth to the night side. “Beautiful” opens the illustrated Kraken Mare coast, through a window in mixed reality. “A little terrifying” visits the volcanic plains of Io or opens Juno’s historical infrared measurements on the floating Io globe in mixed reality. No answer is required. The visitor chooses when to enter full immersion.

@@ -2325,6 +2325,11 @@ try {
     await wait('landed over an artist');
     await say('Show me the Huygens photo');
     await wait('Huygens photographed Titan');
+    await say('Compare the pebbles');
+    await wait('The two rotatable shapes');
+    await p.locator('.dragonfly-map__models canvas').waitFor();
+    await say('Back to the photo');
+    await p.locator('.dragonfly-map__models').waitFor({state:'detached'});
     await say('Zoom in');
     await wait('Enlarged foreground');
     await say('Close the photo');
