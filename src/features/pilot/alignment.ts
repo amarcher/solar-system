@@ -442,6 +442,17 @@ export class ResonanceClock {
   private target?: number;
   private extreme?: 'io-near' | 'io-far';
   private pullStop?: { key: PullPair; quantity: 'pull' | 'tide'; stop: PullStop };
+  get directTideStage() {
+    if (this.pullStop?.quantity !== 'tide' || this.pullStop.key !== 'io-europa') return;
+    return this.held ? this.pullStop.stop : 'approaching';
+  }
+  finishTideApproach() {
+    if (this.directTideStage !== 'approaching' || this.target === undefined) return false;
+    this.current = this.target;
+    this.cue = undefined;
+    this.notify();
+    return true;
+  }
   // Changing the arrows invalidates the label, not the held phase.
   keepTidePair(key?: PullPair) {
     if (this.pullStop?.quantity === 'tide' && this.pullStop.key !== key) this.clearPullStop();

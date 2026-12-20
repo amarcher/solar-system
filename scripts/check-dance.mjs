@@ -27,7 +27,7 @@ try {
     });
     const press = async (name, role = 'button') => {
       if (await p.locator('.journey[data-idle]').count()) {
-        if (touch) await p.touchscreen.tap(15, 300);
+        if (touch) await p.touchscreen.tap(15, 118);
         else await p.mouse.move(52, 57);
       }
       await p.getByRole(role, { name, exact: true })[touch ? 'tap' : 'click']();
@@ -66,6 +66,20 @@ try {
         if (i === 1)
           await p.waitForFunction(() => find('Tide clock io').material.uniforms.highlight.value > 0.01);
         if (i === 3) await p.waitForFunction(() => find('JIRAM 4.8 μm').material.uniforms.chosen.value >= 0);
+        if(i===2 || i===4){
+          const strength=()=>p.evaluate(name=>find(name).material.uniforms.strength.value,mesh);
+          await press('Compare the moons at their closest');
+          await p.getByRole('button',{name:'Compare the moons on opposite sides'}).waitFor({timeout:14000});
+          await shot(i+'-close');
+          assert.equal(await p.locator('.journey[data-idle]').count(),0);
+          assert.ok(await strength()>.999);
+          await press('Compare the moons on opposite sides');
+          if (touch && i === 4) await press('Finish the alignment now');
+          await p.getByRole('button',{name:'Compare the moons at their closest'}).waitFor({timeout:14000});
+          await shot(i+'-far');
+          assert.equal(await p.locator('.journey[data-idle]').count(),0);
+          assert.ok(Math.abs(await strength()-(249300/1092900)**3)<.0001);
+        }
         await shot(i);
         console.log(touch, title, p.url());
         assert.equal(new URL(p.url()).searchParams.get('journey'), 'dance-of-moons');

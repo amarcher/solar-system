@@ -45,6 +45,9 @@ export const demonstrations = {
   replayStretch: { icon: 'replay', label: 'Replay the stretching tracks', prompt: 'Replay one lap of stretching' },
   count: { icon: 'lap', label: 'Count one Ganymede orbit', prompt: 'Play one Ganymede lap' },
   stretch: { icon: 'lap', label: 'Light the stretching tracks', prompt: 'Show me one lap of stretching' },
+  finishTide: { icon: 'alignment', label: 'Finish the alignment now', prompt: 'Finish the alignment now' },
+  closeTide: { icon: 'strongPull', label: 'Compare the moons at their closest', prompt: 'Show the strongest tide' },
+  distantTide: { icon: 'weakPull', label: 'Compare the moons on opposite sides', prompt: 'Show the weakest tide' },
   europaPull: { icon: 'tidal', label: 'Show Europa’s tide on Io', prompt: 'Show Europa’s tide on Io' },
   ioPull: { icon: 'tidal', label: 'Show Io’s tide on Europa', prompt: 'Show Io’s tide on Europa' },
   loki: { icon: 'heat', label: 'Find Loki Patera', prompt: 'Show me Loki Patera' },
@@ -74,8 +77,6 @@ const dance = [
     title: 'Pulling on Io',
     line: 'Imagine standing on the side of Io nearest Europa. Europa pulls you a little harder than it pulls the center of Io. Show that difference and find the arrows on the far side.',
     demo: 'europaPull',
-    discovery:
-      'The far side falls toward Europa more slowly than Io’s center does. That makes its arrow point away. These arrows magnify a tiny tide. Jupiter causes most of Io’s stretching.',
     source: io,
   },
   {
@@ -90,10 +91,8 @@ const dance = [
   {
     scene: 'europa-flex',
     title: 'The return tug',
-    line: 'Now stand back from Europa. Can a smaller world like Io raise a tide here too? Show Io’s pull. Trace a moon around its path and watch where the stretching points.',
+    line: 'Now stand back from Europa. Io is more massive. Does it stretch Europa more strongly in return? Show Io’s pull. Trace a moon around its path and watch where the stretching points.',
     demo: 'ioPull',
-    discovery:
-      'Each moon tugs on the other. The arrows are rescaled for visibility. The big influence is the rhythm the moons maintain together. It keeps Europa flexing under Jupiter’s much stronger pull.',
     source: europa,
   },
   {
