@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### A year of sunsets
+
+Open `/?story=sunsets`, `/?observation=sunsets` or `/ar?observation=sunsets`. Ask Stella “Show me a year of sunsets”, “Show me June”, “Why does it move?” and “Show me December”. Drag across the water, choose a point on the horizon or use the slider. The room view uses a curved panorama. Full VR surrounds the observer. West in the simulation is the initial look direction.
+
+The [NASA December 20, 2026 feature](https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/) describes photographs taken over a year in Santa Monica. The model uses its own dates, the 21st of each month from December 2024 through December 2025. Astronomy Engine computes each sunset for 34.01° N, 118.495° W and a level horizon. Playback interpolates the azimuth between samples. The Sun is enlarged. The sky, sea, headlands and journal cover are rendered illustrations. The original photography stays at its source.
+
+`node scripts/check-sunsets.mjs http://localhost:4326` measures the disc in the rendered frames. Set `SUNSET_FRAMES` to save a 25 fps sequence. Run `SUNSETS=1 node scripts/check-guide.mjs` to check Stella’s interaction and `SUNSETS=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4326` for simulated headset speech. Use `SUNSETS=live` with the headset script while the report is in the current feed.
+
 ### Share a flight with a headset
 
 Use `/?scene=io-plains`, `ganymede-grooves`, `callisto-basin` or `europa`. The headset browser accepts the same scene on `/ar`. A named flight opens at the launch site. A saved viewpoint preserves its own coordinates and heading.

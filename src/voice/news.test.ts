@@ -80,3 +80,12 @@ it('clarifies the ambiguous Coalsack feed only for the verified Cygnus report', 
   expect(newsItems(xml.replace(link, link + 'other/'), now)[0].excerpt).toBe('The Coalsack Nebula.');
   expect(newsItems(xml, Date.parse('2027-01-16'))).toEqual([]);
 });
+
+it('recognizes the solstice feature even with an empty APOD feed description, keeping the publication window',()=>{
+ const link='https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/';
+ const xml=report(link,'2026-12-20').replace('Jupiter &amp; Io','A Year of California Sunsets').replace('Example of a dated report.', '');
+ const items=newsItems(xml,Date.parse('2026-12-21'));
+ expect(items[0].excerpt).toContain('December 2024 to December 2025');
+ expect(newsItems(xml, Date.parse('2026-12-19'))).toHaveLength(0);
+ expect(newsItems(xml, Date.parse('2027-01-22'))).toHaveLength(0);
+});

@@ -14,6 +14,7 @@ import {showBreakup} from './features/rings/breakup';
 import { linkedJourney } from './journey/routes';
 import {JourneyBar} from './journey/JourneyBar';
 import {useJourney} from './journey/useJourney';
+import { SunsetDialog } from './features/sunsets/SunsetDialog';
 import {FlybyDialog} from './features/clipper/FlybyDialog';
 import { useJovianMeeting } from './hooks/useJovianMeeting';
 import { rockyWorld } from './features/pilot/rockyWorld';
@@ -1285,7 +1286,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
       canRestoreLaunch: !!restoreLaunch,
-      activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: currentLift?.brief ?? (interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined)), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
+      activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: currentLift?.brief ?? (interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.sunsets || news.reader?.clip || news.reader?.terra || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined)), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
     onOpenQuasiMoon: openQuasi,
     onSetTides: (enabled) => {
       if (enabled) { goToPlanet('earth'); tides.open(); }
@@ -1580,6 +1581,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
         notice={voice.micError?'Stella could not connect.':undefined}/>}
       {news.atlas ? <AtlasDialog atlas={news.atlas} browse={news.browsePhoto} back={news.back} hangUp={voice.status==='off'?undefined:voice.toggle} /> :
+        news.reader?.sunsets ? <SunsetDialog view={news.reader.sunsets} back={news.back}
+          talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.flyby ? <FlybyDialog view={news.reader.flyby} back={news.back}
           talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.voyager ? <VoyagerDialog view={news.reader.voyager} back={news.back}
@@ -1631,6 +1634,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         ringVisit={ringVisit}
         orbitGuide={orbitGuide}
         key="universe"
+        sunsets={news.reader?.sunsets}
         flyby={news.reader?.flyby}
         voyager={news.reader?.voyager}
         bennu={news.reader?.bennu}
