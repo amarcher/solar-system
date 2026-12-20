@@ -92,7 +92,7 @@ import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading
 import { lander, nearLander, duneHeight } from '../features/pilot/titan';
 import { useCloudSound } from '../features/pilot/cloudSound';
 import { useTitanSound } from '../features/pilot/titanSound';
-import { TitanGround, PrepareKraken } from '../features/pilot/TitanLandscape';
+import { TitanGround, PrepareTitan } from '../features/pilot/TitanLandscape';
 import { circleDragonfly, enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
 import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
@@ -3750,7 +3750,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   return (
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
-      {session && photographic && <PrepareKraken session={session} />}
+      {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
         {ascent && <LaunchHorizon route={ascent}/>}
         {clouds && <JupiterFlight flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
