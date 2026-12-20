@@ -2198,6 +2198,15 @@ try {
       assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Titan surface')),false);
       await press('Back to Saturn');
       await p.waitForFunction(()=>!scene.getObjectByName('Encke Gap'));
+      if(process.env.JUPITER_ARRIVAL)await p.evaluate(()=>{
+        const gl=scene.__r3f.root.getState().gl;
+        const init=gl.initTexture.bind(gl);
+        window.warmed=[];
+        gl.initTexture=t=>{
+          init(t);
+          if(t.image?.width>=1024)warmed.push({frame:draws,map:t,gpu:gl.properties.get(t).__webglTexture});
+        };
+      });
       await say('Resume journey');
       await arrived(2,'Saturn from Encke');
       await say('Show me this step');
@@ -2222,6 +2231,19 @@ try {
       await context('Ride alongside Pan');
       await say('Next stop');
       await arrived(3,'resonance-plane-io');
+      if(process.env.JUPITER_ARRIVAL){
+        await p.waitForFunction(()=>jupiterClouds());
+        const report=await p.evaluate(()=>{
+          const gl=scene.__r3f.root.getState().gl;
+          const globe=scene.getObjectByName('planet-axis-jupiter').children.find(m=>m.userData.destination?.id==='jupiter');
+          const map=gl.properties.get(globe.material).uniforms.opalClouds.value;
+          return {frames:warmed.map(t=>t.frame),reused:warmed.some(t=>t.map===map && t.gpu && t.gpu===gl.properties.get(map).__webglTexture)};
+        });
+        console.log('Stereo arrival',report);
+        assert.ok(report.reused);
+        assert.equal(report.frames.length,6);
+        assert.equal(new Set(report.frames).size,6);
+      }
       await say('Next stop');
       await arrived(4,'Tide portrait io');
       await say('Next stop');
