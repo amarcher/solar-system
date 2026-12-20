@@ -142,7 +142,7 @@ import {
 } from './arPlacement';
 import { SpaceHands } from './SpaceHands';
 import type { OrbitMode } from './arVoice';
-import { photographic } from '../features/pilot/kraken';
+import { coastReady, photographic } from '../features/pilot/kraken';
 import {tidePair,seekTide,reciprocalTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,tideGuide,type TideSource} from '../features/pilot/tideSource';
 import { accelerationAnswer, accelerationRequest, nextPullPair, pairLabel, followsPull, tidalRequest, pullExplanation, pullComparison, pullRequest, type PullPair } from '../features/pilot/pullGuide';
 import { animatePoster, useHeadsetPreview } from './sceneClips';
@@ -828,8 +828,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     Preview | RingRoom | {section:JupiterSection|Plumes|Dive|LunarShadow|Dawn|Descent|Observatory|Sunsets|Seasons|Encounter|BlueDot;anchor:Vector3;right:Vector3;yaw:number} | {clouds:CloudFlight} | {model:Signal;anchor:Vector3;right:Vector3;yaw:number} | {craft:RoomCraft} | {rock:Bennu;anchor:Vector3;right:Vector3;yaw:number;spot?:Saved}
   );
   type Exhibit = ModelExhibit | {session:typeof session;photo: PhotoView;previous?:ModelExhibit;spot?:Saved;sharedShore?:TitanView};
-  const [exhibit,setExhibit]=useState<Exhibit>();
-  const active=session && exhibit?.session===session ? exhibit : undefined;
+  // Keep drawing the current view while PrepareTitan builds the coast. A
+  // replacement exhibit supersedes the request, with no deferred callback
+  // that could pull the visitor away from their next destination.
+  type ShoreRequest =
+    | {kind:'window'; guided?:RouteId}
+    | {kind:'landing'; restore:boolean; passage?:Passage; fromMap?:Landing['fromMap']};
+  type Waiting = {session:typeof session; shore:ShoreRequest; previous?:Exhibit};
+  const [exhibit,setExhibit]=useState<Exhibit | Waiting>();
+  const current = session && exhibit?.session===session ? exhibit : undefined;
+  const waiting = current && 'shore' in current ? current : undefined;
+  const active = current && 'shore' in current ? current.previous : current;
   const clouds = virtual && active && 'clouds' in active ? active.clouds : undefined;
   const display = active && 'photo' in active ? active : undefined;
   const photo = display?.photo;
@@ -1595,8 +1604,19 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setLunar({...visiting,moving,marker:undefined});
     return true;
   };
+  const waitForShore = (shore:ShoreRequest) => {
+    if (!photographic || coastReady()) return false;
+    setExhibit(prev => ({
+      session, shore,
+      previous:prev && prev.session===session ? ('shore' in prev ? prev.previous : prev) : undefined,
+    }));
+    takeTap();
+    controls.show();
+    return true;
+  };
   const land = (site:TitanSite, restore = false, passage?: Passage, fromMap?: Landing['fromMap']) => {
     if (!virtual || !session || !flightRef.current.placed) return false;
+    if (site==='kraken' && waitForShore({kind:'landing', restore, passage, fromMap})) return true;
     setExhibit(undefined);
     controls.show(3);
     setLunar(undefined);
@@ -2029,6 +2049,19 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // front once the viewer has turned or walked away from them.
     const head = trackedHead(roomHead);
     if(portal && head.distanceTo(portal.head)>SAFE_SPOT.radius) setExhibit(undefined);
+    else if (waiting) {
+      // Only resolve in the original session and mode. Use the current
+      // tracked pose and the same safe spot as an immediate arrival.
+      const request = waiting.shore;
+      const outside = spaceOn && Math.hypot(head.x-flight.spot.x,head.z-flight.spot.z)>SAFE_SPOT.radius;
+      if (session?.visibilityState!=='visible' || outside ||
+          (request.kind==='window' ? !canPreview : !virtual)) {
+        setExhibit(waiting.previous);
+      } else if (coastReady()) {
+        if(request.kind==='window') previewWorld('kraken',request.guided);
+        else land('kraken',request.restore,request.passage,request.fromMap);
+      }
+    }
     if (visiting) {
       origin.current.localToWorld(moonEye.copy(head));
       const jupiter = BODY_BY_ID.get('jupiter')!;
@@ -2128,6 +2161,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
   };
   const back = (toReport = false) => {
+    if (waiting) { setExhibit(waiting.previous); controls.show(); return true; }
     if(book.visible){book.close();return true;}
     if (diameters.close()) return true;
     if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!openSky(observed);
@@ -2688,6 +2722,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
     const visibility = () => {
       if (session.visibilityState !== 'visible') {
+        setExhibit(prev=>prev && 'shore' in prev ? prev.previous : prev);
         holdTravel();
         for (const grip of flight.grips.values()) cancelTideHold(grip);
       }
@@ -2725,6 +2760,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (portal && world !== portal.world && guided !== 'outer-worlds') guided = undefined;
     if(!canPreview || !flightRef.current.placed)return false;
     if(world===portal?.world){
+      if(waiting)setExhibit(waiting.previous);
       if (guided !== portal.guided) setExhibit({...portal,guided});
       return true;
     }
@@ -2735,6 +2771,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const pose={session,world,head,yaw,guided};
     setPicker(undefined);
     if(world==='kraken'){
+      if(waitForShore({kind:'window',guided}))return true;
       const anchor=titanAnchor('kraken',head,facing);
       const eye=head.clone().applyQuaternion(anchor.turn).add(anchor.position);
       const window=new ShoreWindow(eye);
@@ -3669,6 +3706,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     });
   } else if (session && !nativeVR && !browsing && !portal && !book.visible)
     add('stella', 'Go to space', toggleSpace);
+  if (waiting) {
+    buttons.length=0;
+    add('back','Cancel Kraken Mare',back,false,true);
+    if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
+  }
   if (session && stella !== 'unavailable') {
     const active = stella === 'on' || stella === 'connecting';
     const icon = stella === 'on' ? 'stop' : stella === 'connecting' ? 'more' : (stella === 'error' || stella === 'blocked') ? 'muted' : 'voice';
@@ -3729,7 +3771,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return true;
     };
     controlsRef.current = {
-      journal:book.command,
+      preparingCoast:!!waiting, journal:book.command,
       clouds,cloudCommand,
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
       journey,diveEntry,ringVisit:portal?undefined:ice?.ice,
@@ -4164,7 +4206,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused

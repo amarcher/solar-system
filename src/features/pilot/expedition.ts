@@ -75,6 +75,7 @@ export function horizonBand(height: number, radius: number) {
 }
 
 export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: FlightSettings) {
+  if (pilot.preparingCoast) return 'Preparing Kraken Mare. The previous scene remains visible. Back cancels the request. Wait for arrival before describing the shore.';
   if (pilot.photoBrief) return pilot.photoBrief;
   const { place, aim } = pilot;
   const name = place.moon ?? place.planet;

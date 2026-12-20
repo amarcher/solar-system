@@ -1,3 +1,4 @@
+import { holdCoast } from './hold-coast.mjs';
 // Exercise the normal flight menus and read the actual terrain camera.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -47,6 +48,29 @@ try {
       await strip.waitFor();
       await p.waitForTimeout(510);
     };
+    if (process.env.EARLY_COAST) {
+      await p.addInitScript(holdCoast);
+      await p.goto('/?scene=titan');
+      await p.waitForTimeout(1500);
+      await show();
+      await press('Kraken Mare');
+      await p.waitForFunction(()=>window.releaseShore);
+      await button('Cancel Kraken Mare').waitFor();
+      assert.equal(await p.evaluate(()=>window.south),undefined);
+      if (touch) await press('Cancel Kraken Mare');
+      else await p.keyboard.press('Escape');
+      await p.evaluate(()=>releaseShore());
+      await p.waitForFunction(()=>performance.getEntriesByName('kraken-coast-ready').length===1);
+      await p.waitForTimeout(450);
+      assert.equal(await p.evaluate(()=>window.south),undefined);
+      await show();
+      await press('Kraken Mare');
+      await p.waitForFunction(()=>window.south !== undefined);
+      assert.deepEqual(errors,[]);
+      console.log('Cancelled cold Kraken switch and returned',touch?'touch':'keyboard');
+      await p.close();
+      continue;
+    }
     await p.goto('/?scene=kraken');
     await p.waitForFunction(() => window.south < -1);
     await menu();

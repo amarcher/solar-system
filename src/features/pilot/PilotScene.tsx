@@ -45,7 +45,7 @@ import { IoOrbitGuide } from './IoOrbitGuide';
 import { nextDiscovery } from '../../voice/discovery';
 import { icons } from './icons';
 import { useCoast } from './useCoast';
-import { photographic } from './kraken';
+import { coastReady, photographic } from './kraken';
 import { glance, isPassage, passages, type FlightControl } from './flightControls';
 import { forcingLabel, forcingBrief, forcingRequest, forcingReading, forcingNote } from './ioForcing';
 import {ioInteriorRequest,ioInteriorBrief,ioInteriorNote,ioInteriorSource} from './ioInterior';
@@ -103,7 +103,7 @@ import { loadPeak } from './peak';
 import { loadTycho } from './tycho';
 import { tychoArrival } from './tychoFlight';
 import { europaObserver, adjustHeight, canFly, landingCruise, launch, duneApproach, landHere } from './flight';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { getPlanetById } from '../../data/planets';
 import { getMoonById } from '../../data/moons';
 
@@ -721,8 +721,33 @@ function Flight({ host, saved }: FlightProps) {
     move(start.place,start.aim);
     close();
   }
+  // Prepare only on demand. The old site stays interactive and supplies
+  // the current clock, camera and Back destination until the handoff.
+  const [pendingShore, setShore] = useState<{source: Entry; map?: MapView}>();
+  const prepared = useCoast(!!pendingShore);
+  const finishShore = useEffectEvent((request: NonNullable<typeof pendingShore>) => {
+    if (request !== pendingShore) return;
+    setShore(undefined);
+    if (request.source !== entry || document.hidden) return;
+    if (request.map) visitTitanMap(request.map);
+    else changeSite(true);
+  });
+  useEffect(() => {
+    if (!pendingShore) return;
+    if (pendingShore.source !== entry || prepared) {
+      finishShore(pendingShore);
+      return;
+    }
+    const cancel = () => { if (document.hidden) setShore(undefined); };
+    document.addEventListener('visibilitychange', cancel);
+    return () => document.removeEventListener('visibilitychange', cancel);
+  }, [pendingShore, prepared, entry]);
   function changeSite(mare: boolean, landing=false) {
     close();
+    if (mare && photographic && !coastReady()) {
+      setShore({source:entry});
+      return;
+    }
     const aim: Aim =
       !mare && (!flying||landing)
         ? duneApproach(instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -734,6 +759,10 @@ function Flight({ host, saved }: FlightProps) {
   }
   function visitTitanMap(view: MapView) {
     close();
+    if (mapPlate(view) !== 'landing' && photographic && !coastReady()) {
+      setShore({source:entry, map:view});
+      return;
+    }
     const reduced = instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const aim = mapPlate(view) === 'landing' ? duneApproach(reduced) : seaView(null, !reduced);
     move({ level: 'surface', planet: 'saturn', moon: 'titan' }, aim, false,
@@ -939,6 +968,10 @@ function Flight({ host, saved }: FlightProps) {
   }
 
   function send(intent: Intent, target?: Destination) {
+    if (pendingShore && (intent==='up' || intent==='back')) {
+      setShore(undefined);
+      return;
+    }
     if (shadow && (intent==='back' || intent==='up')) return perspective('tycho');
     if (chart) {
       if(intent==='back') setChart(undefined);
@@ -1547,6 +1580,10 @@ function Flight({ host, saved }: FlightProps) {
     setPanel(null);
   }
   function sceneReading(question: string) {
+    if (pendingShore && /^(?:cancel|stop|(?:go )?back)[.!?]*$/i.test(question.trim())) {
+      setShore(undefined);
+      return 'Cancelled the Kraken Mare request. Stay here.';
+    }
     const side = eclipse && shadowRequest(question);
     if (side) {
       perspective(side);
@@ -1942,7 +1979,8 @@ function Flight({ host, saved }: FlightProps) {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (cinema) setCinema(false);
+        if (pendingShore) setShore(undefined);
+        else if (cinema) setCinema(false);
         else if (panel && panel !== 'dock' && panel !== 'focus') close();
         else if (shadow) perspective('tycho');
         else if (insideIo) seeIo(false);
@@ -2233,6 +2271,7 @@ function Flight({ host, saved }: FlightProps) {
     markDune: overDunes && !cinema && !paused && !flying && !entry.aim.dragonfly && !entry.aim.descent
       ? (dune: DuneSite, x: number, y: number) => markGround({dune}, x, y) : undefined,
     shadowView: eclipse ? shadow : undefined,
+    preparingCoast: !!pendingShore,
     activeScene: isExpedition(destination) ? destination : undefined,
     discovery,
     showNearby,
@@ -2423,6 +2462,14 @@ function Flight({ host, saved }: FlightProps) {
             <path d="M3 10 21 3l-7 18-3-8zM11 13 21 3"/>
           </svg>
         </button>
+      )}
+      {pendingShore && !panel && (
+        <div className="pilot-panel">
+          {button('back','Cancel Kraken Mare',()=>setShore(undefined))}
+          <svg className="pilot-shore" role="progressbar" aria-label="Preparing Kraken Mare" viewBox="0 0 24 24">
+            <path d={icons.waves} />
+          </svg>
+        </div>
       )}
       {panel && panel !== 'clock' && panel !== 'waypoint' && (
         <FlightPanel key={panel} panel={panel}>

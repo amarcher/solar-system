@@ -81,6 +81,7 @@ export type Pilot = {
   skyFrame?: import('./skyFrame').SkyFrame;
   resumeSky?: boolean;
   shadowView?: import('./shadowView').ShadowView;
+  preparingCoast?: boolean;
   activeScene?: import('./expedition').Expedition;
   discovery?: import('./expedition').Expedition;
   cloudSound?: import('./cloudSound').CloudSound;

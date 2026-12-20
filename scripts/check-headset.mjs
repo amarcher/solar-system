@@ -1,3 +1,4 @@
+import { holdCoast } from './hold-coast.mjs';
 import { journeyVoice } from './journey-voice.mjs';
 import { checkFlightMaps } from './check-flight-maps.mjs';
 import { checkIcePlayback } from './check-ice-playback.mjs';
@@ -156,6 +157,7 @@ try {
       const path = new URL(r.url()).pathname;
       if (path.startsWith('/xr-input/')) fallback.push(path);
     });
+    if (process.env.XR_EARLY_COAST) await p.addInitScript(holdCoast);
     if (process.env.XR_COLD_COAST) await p.addInitScript(mode => {
       const Original = Worker;
       window.Worker = class extends Original {
@@ -237,7 +239,7 @@ try {
       await p.evaluate(() => trigger(0));
     };
     await p.waitForFunction(() => window.xr?.isPresenting && eye.cameras?.length === 2 && draws > 65);
-    await p.waitForTimeout(1250);
+    if (!process.env.XR_EARLY_COAST) await p.waitForTimeout(1250);
     if (process.env.RAIN_LINK || lesson === 'titan') {
       const mark = process.env.XR_COLD_COAST ? 'kraken-coast-fallback' : 'kraken-coast-ready';
       await p.waitForFunction(name => performance.getEntriesByName(name).length > 0, mark);
@@ -245,7 +247,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -515,6 +517,49 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if (process.env.XR_EARLY_COAST) {
+      await p.waitForFunction(()=>window.guide && window.releaseShore);
+      const before = await p.evaluate(()=>draws);
+      await say(room?'Open a window to Kraken Mare':'Show me Kraken Mare');
+      await p.waitForFunction(n=>draws>n+5,before);
+      const waiting=await p.evaluate(()=>({
+        mounted:!!scene.getObjectByName('Titan surface'),
+        cancel:!!panels()['Cancel Kraken Mare'],context:messages.at(-1)?.slice(0,180),
+        elapsed:performance.now(),
+      }));
+      console.log('Worker response held', waiting);
+      assert.equal(waiting.mounted,false);
+      assert.ok(waiting.cancel);
+      assert.match(waiting.context,/Preparing Kraken Mare/);
+      const action=process.env.XR_EARLY_COAST;
+      if(action==='back')await select('Cancel Kraken Mare');
+      if(action==='switch')await say('Open a window to Europa');
+      if(action==='leave')await select('Leave');
+      if(action==='interrupt'){
+        await p.evaluate(()=>device.updateVisibilityState('visible-blurred'));
+        await p.waitForTimeout(140);
+        await p.evaluate(()=>device.updateVisibilityState('visible'));
+      }
+      if(action==='cancel')await say('Cancel');
+      if(action==='leave')await p.waitForFunction(()=>!xr.isPresenting);
+      await p.evaluate(()=>releaseShore());
+      await p.waitForFunction(()=>performance.getEntriesByName('kraken-coast-ready').length===1);
+      if(action==='open'){
+        await p.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
+        if(room)await context('circular window');
+        else await context('Kraken Mare');
+        await p.waitForTimeout(550);
+        assert.ok(await p.evaluate(room=>!!panels()[room?'Enter Kraken Mare':'Fly over Kraken Mare'],room));
+      } else {
+        if(action==='switch')await p.waitForFunction(()=>!!scene.getObjectByName('surface-tiles-europa'));
+        await p.waitForTimeout(650);
+        assert.ok(await p.evaluate(()=>!scene.getObjectByName('Titan surface')&&!panels()['Cancel Kraken Mare']));
+      }
+      assert.deepEqual(guideErrors,[]);
+      console.log('Early Kraken',room?'room':'VR',action,'passed');
+      await browser.close();
+      process.exit(0);
+    }
     if(process.env.XR_LUNAR){
       await p.waitForFunction(()=>window.guide);
       const mesh=name=>p.waitForFunction(name=>!!scene.getObjectByName(name),name);
