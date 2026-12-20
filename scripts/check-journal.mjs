@@ -88,6 +88,7 @@ try {
       await press('Explore scenes');
       await press('Expedition journal');
       await entries.nth(1).waitFor();
+      assert.equal(await page.evaluate(()=>performance.getEntriesByName('kraken-coast-ready').length),1);
       await shot('saved');
       const card = entries.first().locator('a').first();
       const href = await card.getAttribute('href');

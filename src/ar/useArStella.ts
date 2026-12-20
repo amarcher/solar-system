@@ -54,6 +54,7 @@ export interface ArControls {
   clouds?:CloudFlight;
   cloudCommand:(action: CloudAction)=>string;
   skyJourney?:string;
+  preparingCoast?:boolean;
   windowWorld?:WindowWorld;
   guidedWindow?:string;
   diveEntry?:string;
@@ -160,7 +161,7 @@ export interface ArControls {
 }
 
 function atOverview(view: ArControls | null) {
-  return view?.focusId()===null && !view.surface && !view.photo && !view.section &&
+  return view?.focusId()===null && !view.preparingCoast && !view.surface && !view.photo && !view.section &&
     !view.signal && !view.rock && !view.diameterPair && !view.windowWorld && !view.diveEntry &&
     !view.skyJourney && !view.moonSite && !view.craftStatus && !view.journey?.active;
 }
@@ -175,6 +176,7 @@ function headsetLocation(view:ArControls) {
 }
 
 function sceneDescription(id: string | null, view: ArControls | null) {
+  if (view?.preparingCoast) return 'Preparing Kraken Mare. Keep the current view until arrival is confirmed. Back cancels this request. Do not describe the shore yet.';
   if (view?.diameterPair) {
     const {a,b} = view.diameterPair;
     if(view.diameterPair.spaced) return '[Orbital distance] '+distanceReading(view.diameterPair);
@@ -549,6 +551,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           if (selection) {
             turn.begin('nearby');
             conversation.current?.sendContextualUpdate(selection);
+            return;
+          }
+          if(here?.preparingCoast && /^(?:stella,? )?(?:please )?(?:cancel|stop|(?:go )?back|close (?:the )?window)[.!?]*$/i.test(message.trim())){
+            turn.begin('stay');
+            here.back();
+            conversation.current?.sendContextualUpdate('Cancelled the Kraken Mare request. Stay here.');
             return;
           }
           const windowRequest=windowCommand(message,here?.windowWorld);

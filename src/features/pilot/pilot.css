@@ -129,6 +129,22 @@
     padding: 0 4px;
   }
 }
+.pilot-shore {
+  width: 23px;
+  height: 23px;
+  margin-right: 12px;
+  stroke: #ffcf86;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  fill: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pilot-shore { animation: shore-wait 900ms ease-in-out infinite alternate; }
+  @keyframes shore-wait {
+    from { transform: translateY(2px); opacity: .55; }
+    to { transform: translateY(-2px); opacity: 1; }
+  }
+}
 .pilot-terrain {
   position: fixed;
   bottom: 18%;

@@ -2,6 +2,7 @@ import { linkedViewSearch } from '../../utils/sharedView';
 import { storyArchive } from '../../voice/storyArchive';
 import { readPhases } from '../pilot/skyFrame';
 import { readView } from '../pilot/viewpoint';
+import { prepareCoast } from '../pilot/useCoast';
 
 const names = {
   kraken: 'Kraken Mare',
@@ -109,17 +110,27 @@ export function validEntry(value: Entry) {
   );
 }
 
+// A saved Kraken camera must pass the same floor check as a shared link.
+// Inspect only the scene here, leaving all validation to validEntry below.
+function needsShore(entry: Entry) {
+  const path = entry?.path;
+  return typeof path === 'string' && path.startsWith('/?') && path.length <= 800 &&
+    new URLSearchParams(path.slice(1)).get('scene') === 'kraken';
+}
+
 // Each save/remove is a single transaction. No automatic visit log or
 // shared read-modify-write list that can lose another tab's saves.
 export async function journal(change?: { put: Entry } | { remove: string }): Promise<Entry[]> {
+  if (change && 'put' in change && needsShore(change.put)) await prepareCoast();
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const open = indexedDB.open('space-explorer-journal', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('entries', { keyPath: 'path' });
     open.onerror = () => reject(open.error);
     open.onsuccess = () => resolve(open.result);
   });
+  let rows: Entry[];
   try {
-    return await new Promise<Entry[]>((resolve, reject) => {
+    rows = await new Promise<Entry[]>((resolve, reject) => {
       const tx = db.transaction('entries', change ? 'readwrite' : 'readonly');
       const store = tx.objectStore('entries');
       if (change && 'put' in change) {
@@ -128,10 +139,11 @@ export async function journal(change?: { put: Entry } | { remove: string }): Pro
       } else if (change) store.delete(change.remove);
       const read = store.getAll();
       tx.onabort = () => reject(tx.error);
-      tx.oncomplete = () =>
-        resolve((read.result as Entry[]).filter(validEntry).sort((a, b) => b.saved - a.saved));
+      tx.oncomplete = () => resolve(read.result);
     });
   } finally {
     db.close();
   }
+  if (rows.some(needsShore)) await prepareCoast();
+  return rows.filter(validEntry).sort((a, b) => b.saved - a.saved);
 }
