@@ -1,23 +1,25 @@
+import { bedTexture, settleBed } from './sandBed';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   InstancedBufferGeometry,
   InstancedBufferAttribute,
   Float32BufferAttribute,
+  type DataTexture,
   type Mesh,
   type ShaderMaterial,
 } from 'three';
 import type { RotorDrive } from './useRotorDrive';
 import { advanceWash, washPaths, washState } from './washField';
 
-function geometry() {
+function geometry(paths: ReturnType<typeof washPaths>) {
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const start: number[] = [],
     end: number[] = [],
     traits: number[] = [];
-  for (const p of washPaths()) {
+  for (const p of paths) {
     start.push(...p.start.toArray(), p.mid.y);
     end.push(...p.end.toArray(), p.size);
     traits.push(p.phase, p.seed, p.duration, Number(p.fine));
@@ -85,14 +87,29 @@ void main(){
   gl_FragColor=vec4(tint,opacity*profile);
 }`;
 
-export function Downwash({ drive }: { drive: RotorDrive }) {
+export function Downwash({
+  drive,
+  bed,
+}: {
+  drive: RotorDrive;
+  bed: {
+    washMap: { value: DataTexture | null };
+    washLevel: { value: number };
+  };
+}) {
   const mesh = useRef<Mesh<InstancedBufferGeometry, ShaderMaterial>>(null);
-  const paths = useMemo(() => geometry(), []);
+  const tracks = useMemo(washPaths, []);
+  const paths = useMemo(() => geometry(tracks), [tracks]);
   const state = useMemo(() => washState(), []);
   const uniforms = useMemo(() => ({ seconds: { value: 0 }, strength: { value: 0 } }), []);
   useFrame((_, dt) => {
     const flight = drive.flight;
     if (!drive.paused) advanceWash(state, dt, drive.motion.speed, flight?.height ?? 0);
+    if (!drive.paused && state.strength > 0.1) {
+      bed.washMap.value ??= bedTexture(tracks);
+      bed.washLevel.value = settleBed(bed.washLevel.value, state.strength, dt);
+    }
+    if (!drive.marked && bed.washLevel.value > 0.05) drive.setMarked(true);
     const m = mesh.current!;
     m.visible = state.strength > 0.09;
     m.material.uniforms.strength.value = state.strength;

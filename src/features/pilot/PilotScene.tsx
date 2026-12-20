@@ -2578,6 +2578,7 @@ function Flight({ host, saved }: FlightProps) {
               {drive.flight && button('flightPath',drive.guideLabel,drive.toggleGuide,drive.flight.guide)}
               {drive.flight && button(drive.flight.fixed?'fly':'dunes',drive.flight.fixed?'Follow Dragonfly':'Watch from the dunes',()=>drive.watch(!drive.flight!.fixed))}
               {inspectingCraft && !drive.flight && (!paused || drive.running) && button(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running)}
+              {inspectingCraft && drive.compareBed && button('wind',drive.bedLabel,drive.toggleBed,drive.before)}
               {inspectingCraft && drive.running && !drive.flight && !paused &&
                 button('wind',drive.washLabel,drive.toggleWash,!drive.gentle)}
               {lineup ? comparisonButton : !entry.aim.dragonfly && secondAction}

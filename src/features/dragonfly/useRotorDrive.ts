@@ -19,9 +19,19 @@ export function useRotorDrive(
   const [visit, setVisit] = useState({ available, motion: rotorMotion() });
   if (visit.available !== available) setVisit({ available, motion: rotorMotion() });
   const motion = visit.motion;
+  const [marked, setMarked] = useState(false);
+  const [before, setBefore] = useState(false);
+  if ((!available || !launch) && marked) setMarked(false);
   const [gentle, setGentle] = useState(false);
   const [running, setRunning] = useState(false);
   const [flight, setFlight] = useState<ScoutFlight>();
+  if ((!marked || running || flight) && before) setBefore(false);
+  const compareBed = marked && !running && !flight && !!launch;
+  const bedHint = compareBed
+    ? before
+      ? 'Showing the original sand. Say “show the sand marks” to see what changed.'
+      : 'Darker patches and pale streaks illustrate displaced grains. Say “show the original sand” to compare.'
+    : '';
   if ((!available || sampling) && running) setRunning(false);
   if (flight && (!available || !launch)) setFlight(undefined);
   const depart = () => {
@@ -68,6 +78,13 @@ export function useRotorDrive(
   return {
     motion,
     gentle: gentle && running,
+    marked,
+    setMarked,
+    before,
+    compareBed,
+    bedHint,
+    bedLabel: before ? 'Show sand marks' : 'Show original sand',
+    toggleBed: () => setBefore(!before),
     washLabel: gentle ? 'More rotor wash' : 'Less rotor wash',
     toggleWash: () => adjust(!gentle),
     sampling: available && sampling && !flight,
@@ -95,6 +112,14 @@ export function useRotorDrive(
         return watch(true);
       if (flight && /^follow (?:dragonfly|the aircraft|the rotorcraft|it)$/.test(q)) return watch(false);
       const sand = sandRequest(q);
+      if (sand === 'before' || sand === 'after') {
+        if (!compareBed)
+          return 'Inspect Dragonfly on the dunes, test the sand, then stop the rotors to compare.';
+        setBefore(sand === 'before');
+        return sand === 'before'
+          ? 'Showing the original sand. Say “show the sand marks” to return.'
+          : 'Showing the sand marks again. ' + sandNote;
+      }
       if (sand === 'gentle' || sand === 'strong') return adjust(sand === 'gentle');
       if (sand === 'explain')
         return (
