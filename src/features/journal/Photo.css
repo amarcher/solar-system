@@ -40,7 +40,7 @@
   place-items: center;
   grid-template: 100% / 100%;
 }
-.scene-photo canvas {
+.scene-photo :is(canvas, video) {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -61,7 +61,7 @@
   top: 0;
   right: 0;
 }
-.scene-photo a {
+.scene-photo aside a {
   color: #ffda91;
   display: block;
   margin-top: 12px;
@@ -82,7 +82,14 @@
 .scene-photo button:is(:hover, [aria-pressed='true']) {
   background: #263244;
 }
-.scene-photo footer button:last-child {
+.scene-photo footer button[aria-label^='Download'],
+.scene-photo footer button[aria-label='Render MP4'],
+.scene-photo__save {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
   background: #ffcf81;
   color: #121723;
   margin-left: 8px;
