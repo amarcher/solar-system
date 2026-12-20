@@ -5,12 +5,14 @@ import type { Bennu } from './model';
 import './bennu.css';
 
 export function BennuDialog({
+  guide,
   view,
   back,
   stella,
   talking,
   notice,
 }: {
+  guide?: React.ReactNode;
   view: Bennu;
   back: () => void;
   stella?: () => void;
@@ -111,6 +113,7 @@ export function BennuDialog({
         e.preventDefault();
       }}
     >
+      {guide}
       <div
         className="bennu__stage"
         onPointerDown={(e) => {

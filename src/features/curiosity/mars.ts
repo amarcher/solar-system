@@ -67,7 +67,9 @@ export class Panorama {
     };
   };
   snapshot = () => this.note;
+  ready = false;
   report(p: Pose, failed: boolean) {
+    this.ready = !failed;
     const place = this.singing
       ? singingRegion(p)
       : p.x < 460

@@ -12,6 +12,7 @@ import {isRingStop,ringScene,visitRing,ringDemo,ringChapters,type RingStop} from
 import {showRain} from './features/rings/rain';
 import {showBreakup} from './features/rings/breakup';
 import { isShadowStop, shadowSide, shadowRun } from './journey/shadow';
+import { demonstrateFootprint, isFootprintStop } from './journey/footprint';
 import { homeWorld, isHomeStop } from './journey/home';
 import { readChapter } from './journey/chapterLink';
 import { skyCameraAngles } from './astronomy/skyFinder';
@@ -800,7 +801,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   };
   const closeIce = () => setIce(undefined);
   const journeyParams=new URLSearchParams(location.search);
-  const journeyLink=journeyParams.get('journey')==='long-way-home'
+  const journeyLink=['human-footprint','long-way-home'].includes(journeyParams.get('journey')??'')
     ? readChapter(location.pathname+location.search)
     : linkedJourney(journeyParams,expedition);
   const ringLink=useRef(location.pathname==='/planets/saturn' && journeyLink?.id==='life-of-rings'?ringChapters[journeyLink.index]?.scene:undefined);
@@ -1070,11 +1071,23 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
   const framedPlanet=useRef<string|null>(null);
   const [arrivingHome,arriveHome]=useState(journeyLink?.id==='long-way-home' && journeyParams.get('stop')==='home-sky');
+  const rover=news.reader?.panorama;
+  const atHuygens=dragonfly.view && mapPlate(dragonfly.view)==='huygens';
+  const exhibit=atHuygens ? 'huygens' : rover?.id ??
+    (news.reader?.bennu ? 'bennu' : news.reader?.voyager ? 'voyager' : undefined);
+  const observation=(atHuygens ? dragonfly.ready : rover?.ready ?? (news.reader?.bennu ?? news.reader?.voyager)?.status==='ready')
+    ? exhibit : undefined;
   const journey = useJourney({
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked:journeyLink,
     planetReady: scene=>scene==='home-'+framedPlanet.current,
     demonstrate: (demo,prompt) => {
+      if(observation)return demonstrateFootprint(demo,{
+        rover:rover && (action=>rover.move(action)),
+        stones:atHuygens ? ()=>dragonfly.choose('sizes') : undefined,
+        rock:news.reader?.bennu,
+        signal:news.reader?.voyager,
+      });
       if(demo==='figures' && mode==='sky'){
         setShowConstellations(true);
         return 'Constellation figures enabled. Daylight can hide the stars.';
@@ -1089,14 +1102,32 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if (demo==='loki') return flight?.pilot.locateHeat?.(prompt);
       return flight?.pilot.sceneReading?.(prompt);
     },
-    here:interior instanceof Plumes?'plumes':interior instanceof Dive?interior.body+'-ocean':ringVisit ? ringScene(ringVisit) :
+    here:observation ?? (interior instanceof Plumes?'plumes':interior instanceof Dive?interior.body+'-ocean':ringVisit ? ringScene(ringVisit) :
       flight?.pilot.showEclipse ? 'shadow-'+(flight.pilot.shadowView?.perspective ?? 'tycho') : flight?.pilot.activeScene ??
-      (skyHome() ? 'home-sky' : worldDock && !flight ? 'home-'+world.id : undefined),
+      (skyHome() ? 'home-sky' : worldDock && !flight ? 'home-'+world.id : undefined)),
     visit: (target,restart) => {
       gallery.current?.close();
       sceneChoices.current?.close();
       setToolbarOpen(false);
       setFactsFor(null);
+      if(isFootprintStop(target)){
+        closeInterior();
+        closeIce();
+        setFlight(null);
+        setExpedition(null);
+        dragonfly.close();
+        news.close();
+        if(location.pathname!=='/' || (location.search && journeyParams.get('journey')!=='human-footprint')){
+          history.pushState({fromExplorer:true},'','/');
+          goToSystem();
+        }
+        if(target==='huygens')dragonfly.choose('huygens');
+        else if(target==='perseverance')news.openPerseverance();
+        else if(target==='curiosity')news.openCuriosity();
+        else if(target==='bennu')news.openBennu();
+        else news.openVoyager();
+        return;
+      }
       if(isHomeStop(target)){
         closeInterior();
         closeIce();
@@ -1182,9 +1213,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   },[arrivingHome,engineReady]);
   const homeEarth=journey.ready && journey.stop.scene==='home-earth';
   useEffect(()=>{
-    if(journey.active && !journey.ready && !journey.paused)return;
+    if(journey.active && !journey.ready && !journey.paused && journey.id!=='human-footprint')return;
     const url=new URL(location.href);
-    if(journey.active && journey.id==='long-way-home' && isHomeStop(journey.stop.scene)){
+    if(journey.id==='human-footprint' && journey.active && exhibit===journey.stop.scene){
+      url.searchParams.set('observation',exhibit);
+      url.searchParams.set('journey',journey.id);
+    }else if(journey.active && journey.id==='long-way-home' && isHomeStop(journey.stop.scene)){
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
     }else if(journey.active && journey.id==='standing-in-shadow' && url.searchParams.get('scene')==='eclipse'){
@@ -1205,7 +1239,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.delete('journey');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[journey.active,journey.ready,journey.paused,journey.id,journey.stop,ringVisit,interior]);
+  },[journey.active,journey.ready,journey.paused,journey.id,journey.stop,ringVisit,interior,exhibit]);
   const voice = useSolarConversation({
     onWorldScenes: () => {
       if (flight?.pilot.showNearby) return flight.pilot.showNearby();
@@ -1584,7 +1618,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else goToPlanet(id);
   }
   const scenes = canExplore ? (
-    <ScenePicker pale={()=>openBlueDot()} resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='long-way-home'?'home':id==='standing-in-shadow'?'shadow':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
+    <ScenePicker pale={()=>openBlueDot()} resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='human-footprint'?'footprint':id==='long-way-home'?'home':id==='standing-in-shadow'?'shadow':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
       start={startFlight}
       earthNight={() => {
         setToolbarOpen(false);
@@ -1673,7 +1707,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   );
   return (
     <div data-sky-idle={skyIdle || undefined} data-overview={dock || undefined} data-world={worldDock ? world.id : undefined} data-visiting={!!visiting || undefined} data-moon-scene={lab !== null || undefined} className={`app${cinemaMode ? ' app--cinema' : ''}`} data-nav-level={nav.level}>
-      {!ringVisit && !interior && journeyBar}
+      {!ringVisit && !interior && !observation && journeyBar}
       {ringVisit && <EdgeDialog guide={journeyBar} view={ringVisit} back={closeIce} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/>}
       {interior && <StudyDialog guide={journeyBar} dive={atEnceladus?()=>openOcean('enceladus'):undefined} model={interior} back={closeInterior} talking={voice.status!=='off'}
@@ -1683,7 +1717,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         hangUp={voice.status!=='off' ? voice.toggle : undefined}/>}
       {opal.dialog && <JupiterPhoto {...opal.dialog} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined} />}
-      {dragonfly.view && <DragonflyMap coastMemory={dragonfly.coastMemory} key={mapPlate(dragonfly.view)} flyover={dragonfly.flyover} report={dragonfly.report} view={dragonfly.view} choose={dragonfly.choose} back={dragonfly.back} land={dragonfly.land}
+      {dragonfly.view && <DragonflyMap guide={journeyBar} coastMemory={dragonfly.coastMemory} key={mapPlate(dragonfly.view)} flyover={dragonfly.flyover} report={dragonfly.report} view={dragonfly.view} choose={dragonfly.choose} back={dragonfly.back} land={dragonfly.land}
         talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
         notice={voice.micError?'Stella could not connect.':undefined}/>}
       {news.atlas ? <AtlasDialog atlas={news.atlas} browse={news.browsePhoto} back={news.back} hangUp={voice.status==='off'?undefined:voice.toggle} /> :
@@ -1691,12 +1725,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.flyby ? <FlybyDialog view={news.reader.flyby} back={news.back}
           talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
-        news.reader?.voyager ? <VoyagerDialog view={news.reader.voyager} back={news.back}
+        news.reader?.voyager ? <VoyagerDialog guide={journeyBar} view={news.reader.voyager} back={news.back}
           talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
-        news.reader?.bennu ? <BennuDialog view={news.reader.bennu} back={news.back}
+        news.reader?.bennu ? <BennuDialog guide={journeyBar} view={news.reader.bennu} back={news.back}
           talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
           notice={voice.micError ? 'Stella could not connect.' : undefined}/> :
-        news.reader && <NewsReader news={news} talk={voice.agentId && stella.available ? voice.toggle : undefined} hangUp={voice.status==='off'?undefined:voice.toggle}  />}
+        news.reader && <NewsReader guide={journeyBar} news={news} talk={voice.agentId && stella.available ? voice.toggle : undefined} hangUp={voice.status==='off'?undefined:voice.toggle}  />}
       {!expedition && <>
       {!dock && !visiting && !quasiOpen && !cinemaMode && mode === 'artistic' && (
         <header className="app-header">

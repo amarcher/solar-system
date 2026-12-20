@@ -5,6 +5,7 @@ import { homePath, isHomeStop } from './home';
 export type ChapterLink = { id: RouteId; index: number };
 
 function destination(id: RouteId, scene: Stop) {
+  if (id === 'human-footprint') return '/?observation='+scene;
   if (isHomeStop(scene)) return homePath(scene);
   if (id === 'standing-in-shadow') return '/?scene=eclipse&stop='+scene;
   if (id === 'life-of-rings') return '/planets/saturn?stop=' + scene;
@@ -28,7 +29,7 @@ export function readChapter(path: string | null): ChapterLink | undefined {
   const [route, search] = path.split('#')[0].split('?');
   const q = new URLSearchParams(search);
   if (q.has('viewpoint')) return;
-  const keys = ['journey', 'scene', 'stop', 'rings', 'plumes', 'ocean'];
+  const keys = ['journey', 'scene', 'stop', 'rings', 'plumes', 'ocean', 'observation'];
   if (keys.some(key => q.getAll(key).length > 1)) return;
   const link = linkedJourney(q, q.get('scene'));
   if (!link) return;

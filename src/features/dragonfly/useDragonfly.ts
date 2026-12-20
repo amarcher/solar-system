@@ -122,6 +122,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
   }
   const brief = view && describe(view);
   return {
+    ready: !!view && loaded?.plate === mapPlate(view) && loaded.status === "ready",
     coastMemory: {handle, initial: crop},
     view,
     choose,

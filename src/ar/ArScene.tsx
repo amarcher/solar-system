@@ -43,6 +43,7 @@ import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWor
 import { ShoreWindow } from '../features/pilot/aperture';
 import { routes, type RouteId, type Stop } from '../journey/routes';
 import {useJourney} from '../journey/useJourney';
+import { demonstrateFootprint, isFootprintStop } from '../journey/footprint';
 import { homeWorld, isHomeStop } from '../journey/home';
 import {useJourneyNarration} from '../journey/useJourneyNarration';
 import {useDotNarration} from '../features/dot/useDotNarration';
@@ -3130,6 +3131,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return previewWorld(scene==='ice'?'rings':scene,route);
   };
   const [homeArrival,setHomeArrival]=useState<Observatory>();
+  const atHuygens=photo && 'instrument' in photo.image && photo.image.instrument==='disr';
+  const exhibitStop=photo?.status==='ready' ? (atHuygens?'huygens':photo.rover?.id) :
+    rock?.status==='ready' ? 'bennu' : signal?.model.status==='ready' ? 'voyager' : undefined;
   const journey = useJourney({
     previewChapter: canPreview ? previewChapter : undefined,
     planetReady: scene=>scene==='home-'+flightRef.current.targetId && flightRef.current.elapsed>=FLIGHT_SECONDS,
@@ -3138,6 +3142,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     demonstrate:(demo,prompt)=>{
       setChapter(undefined);
       controls.show();
+      if(exhibitStop)return demonstrateFootprint(demo,{
+        rover:photo?.rover && (action=>photo.rover?.go(action,reducedMotion)),
+        stones:atHuygens ? ()=>changePhoto({...photo,pebbles:true,credits:false}) : undefined,
+        rock:rock ?? undefined,
+        signal:signal?.model,
+      });
       if(demo==='figures' && lookout){
         lookout.lines=true;
         lookout.changed();
@@ -3156,17 +3166,22 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
       return controlsRef.current?.sceneReading?.(prompt);
     },
-    here:lookout?.ready?'home-sky':shadowReplay?shadowReplay.stop:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
+    here:exhibitStop ?? (lookout?.ready?'home-sky':shadowReplay?shadowReplay.stop:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
       surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance'
         : tidalView && focusId==='io' ? (ioFlex?'io-flex':'io-heat')
-        : tidalView && focusId==='europa' ? 'europa-flex' : chartOpen && !ascent && !browsing && focusId ? 'home-'+focusId : undefined),
+        : tidalView && focusId==='europa' ? 'europa-flex' : chartOpen && !ascent && !browsing && focusId ? 'home-'+focusId : undefined)),
     visit: (target,restart)=>{
       holdTravel();
       takeTap();
       setPicker(undefined);
       controls.show();
       if(tideSource)setTides(false);
-      if(isHomeStop(target)){
+      if(isFootprintStop(target)){
+        if(target==='bennu')openBennu();
+        else if(target==='voyager')openSignal();
+        else showPhoto(target);
+      }
+      else if(isHomeStop(target)){
         if(target==='home-sky'){
           if(!virtual || reducedMotion)openSky();
           else setHomeArrival(new Observatory(earthPin && earthPin.session===session ? siteFromNormal(earthPin.normal) : undefined));
@@ -3749,6 +3764,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('journey','The Ocean Worlds journey',()=>journey.act('oceans'));
   if(!browsing && !departure && virtual && !active && !surface && (focusId==='europa'||focusId==='enceladus'))
     add('land','Dive under the ice',()=>openOcean(focusId));
+  if(chartOpen && focusId==='mars' && !journey.active && journey.available)
+    add('journey','The Human Footprint journey',()=>journey.act('footprint'));
   if(chartOpen && focusId==='neptune' && !journey.active && journey.available)
     add('journey','The Long Way Home journey',()=>journey.act('home'));
   if(shadowReplay && !journey.active && journey.available)

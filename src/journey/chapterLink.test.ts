@@ -40,3 +40,13 @@ it('restores the local sky without copying an observer or changing the planet of
   expect(readChapter('/planets/saturn?stop=home-neptune&journey=long-way-home')).toBeUndefined();
   expect(readChapter(sky+'&scene=orbit')).toBeUndefined();
 });
+
+it('keeps robot visits distinct from standalone observations and other destinations',()=>{
+  const url='/?observation=huygens&journey=human-footprint';
+  expect(readChapter(url)).toEqual({id:'human-footprint',index:2});
+  for(const extra of ['&observation=voyager','&story=terra','&atlas=orion','&rings=1']){
+    expect(readChapter(url+extra)).toBeUndefined();
+  }
+  expect(readChapter('/?observation=huygens')).toBeUndefined();
+  expect(readChapter(url.replace('huygens','sunsets'))).toBeUndefined();
+});

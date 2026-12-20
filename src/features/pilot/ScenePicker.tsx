@@ -170,7 +170,7 @@ export function ScenePicker({
           {moonUrl && journey && (Object.keys(routes) as RouteId[]).map(id=>{
             const {title,chapters}=routes[id];
             return <a key={id} className="scene-picker__journey" data-route={id}
-              href={id==='long-way-home'?chapterPath({id,index:0}):id==='standing-in-shadow'?'/?scene=eclipse&journey=standing-in-shadow':id==='ocean-worlds'?'/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds':id==='life-of-rings'?'/planets/saturn?journey=life-of-rings':'/?scene='+chapters[0].scene+'&journey='+id}
+              href={id==='human-footprint'||id==='long-way-home'?chapterPath({id,index:0}):id==='standing-in-shadow'?'/?scene=eclipse&journey=standing-in-shadow':id==='ocean-worlds'?'/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds':id==='life-of-rings'?'/planets/saturn?journey=life-of-rings':'/?scene='+chapters[0].scene+'&journey='+id}
               aria-label={title+' journey'}
               onClick={event=>{
                 if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;

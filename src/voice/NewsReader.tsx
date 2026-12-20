@@ -39,10 +39,12 @@ function StoryModel({ id, open }: { id: 'voyager' | 'bennu' | 'inside-io'; open:
 }
 
 export function NewsReader({
+  guide,
   news,
   talk,
   hangUp,
 }: {
+  guide?: React.ReactNode;
   talk?: () => void;
   hangUp?: () => void;
   news: ReturnType<typeof useNewsReader>;
@@ -89,6 +91,7 @@ export function NewsReader({
         if (e.key === 'ArrowLeft') step(-1);
       }}
     >
+      {guide}
       {reader.clip ? (
         <ObservationClip control={news.clipControl} report={news.clipStatus} talk={talk} hangUp={hangUp} back={news.back} />
       ) : reader.terra ? (
