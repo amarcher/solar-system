@@ -2,7 +2,7 @@ import { contactBrief, contactSeconds, contactSource } from './contact';
 import { RingSun, shadowCredit } from './ringSun';
 import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
-import { panBrief, showPan } from './pan';
+import { panBrief, showPan, panCredit, plateReading, plateRequest, type PanPlate } from './pan';
 import { advanceOpening, smoothOpening } from '../pilot/aperture';
 import { ringFrames, saturnBands } from '../../data/ringBands';
 
@@ -53,6 +53,7 @@ export class RingVisit {
   openRain(visible = true) {
     this.approach = 1;
     this.study = undefined;
+    this.plate=undefined;
     this.pan = false;
     this.rain = new RingRain();
     this.rain.visible = visible;
@@ -69,9 +70,21 @@ export class RingVisit {
   }
   openStudy() {
     this.rain = undefined;
+    this.plate=undefined;
     this.pan = false;
     this.approach = 1;
     this.study = new Breakup(this.paused, () => this.change?.());
+    this.change?.();
+  }
+  plate?:PanPlate;
+  photograph(open=true) {
+    if(!this.pan)return;
+    this.plate=open ? {status:'loading',close:false,notes:false}:undefined;
+    this.change?.();
+  }
+  magnifyPan(close=!this.plate?.close){
+    if(this.plate?.status!=='ready'||this.plate.close===close)return;
+    this.plate.close=close;
     this.change?.();
   }
   pan = false;
@@ -87,6 +100,7 @@ export class RingVisit {
     this.rain = undefined;
     this.approach = 1;
     this.study = undefined;
+    this.plate=undefined;
     this.pan = open;
     this.change?.();
   }
@@ -139,12 +153,14 @@ export class RingVisit {
   brief() {
     if (this.rain) return '[Ring rain] ' + this.rain.brief() + (this.paused ? ' Paused.' : ' Moving.');
     if (this.study) return this.study.brief();
+    if(this.plate)return plateReading(this.plate)+' '+panCredit+
+      (this.plate.status==='ready'?'. Offer “back to the model” or “zoom in”.':'. Offer “back to the model”.');
     if (this.pan)
       return (
         panBrief +
         (this.gravity ? ' Pan’s gravity on.' : ' Pan’s gravity off. The dim moon marks its position.') +
         (this.paused ? ' Ice paused.' : ' Ice moving.') +
-        ' Select Pan to switch its gravity off or on. Offer “turn off Pan’s gravity”, “turn it back on”, “pause” or “resume”.' +
+        ' The luminous grains are motion guides. Select Pan to switch its gravity off or on. Offer “show me Cassini’s photograph of Pan”. Offer “turn off Pan’s gravity”, “turn it back on”, “pause” or “resume”.' +
         (this.tabletop
           ? ' This is a tabletop model. Back returns to Saturn.'
           : ' Back returns to the ring ice.')
@@ -216,12 +232,27 @@ export class RingVisit {
       Math.sign(this.target - this.height) *
       Math.min(Math.abs(this.target - this.height), reduced ? Infinity : step * 3);
   }
-  command(message: string, back: () => void) {
+  command(message: string, back: () => void): string | undefined {
     const q = message
       .toLowerCase()
       .trim()
       .replace(/[.!?]+$/, '')
       .replace(/^(?:stella,? |please )/, '');
+    if(this.pan && plateRequest(q)){
+      if(!this.plate||this.plate.status==='failed')this.photograph();
+      return this.brief();
+    }
+    if(this.plate) {
+      if(/^(?:go )?back to (?:the )?(?:ring ice|ice|rings|saturn|orbit)$/.test(q)){
+        this.photograph(false);
+        return this.command(q,back);
+      }
+      if(/^(?:go )?back(?: to (?:the model|pan|pan[’']s wakes|the wakes))?$/.test(q))this.photograph(false);
+      else if(/^(?:zoom in|closer|find pan|show me pan up close)$/.test(q))this.magnifyPan(true);
+      else if(/^(?:zoom out|whole photo|show both views)$/.test(q))this.magnifyPan(false);
+      else if(!/^(?:what|where|why|how|is |are )/.test(q))return;
+      return this.brief();
+    }
     if (showRain(q)) {
       if (this.rain) this.setPaths(true);
       else this.openRain();
@@ -292,7 +323,7 @@ export class RingVisit {
         return 'Returning to Saturn.';
       }
       if (
-        /^(?:what (?:is (?:this|pan)|are (?:these|those)|happens)|why (?:is |are |do |does )|where (?:are we|is pan)|how (?:wide|big|fast)|is (?:this|pan)|are (?:these|those))/.test(
+        /^(?:what (?:makes |causes |is (?:this|pan)|are (?:these|those)|happens)|why (?:is |are |do |does )|where (?:are we|is pan)|how (?:wide|big|fast)|is (?:this|pan)|are (?:these|those))/.test(
           q,
         )
       )

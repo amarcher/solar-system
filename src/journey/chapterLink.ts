@@ -42,6 +42,9 @@ export function readChapter(path: string | null): ChapterLink | undefined {
   if (route !== body && !(route === '/' && target.has('scene'))) return;
   if (link.id === 'standing-in-shadow' && !q.has('stop')) target.delete('stop');
   if (link.id === 'life-of-rings' && !q.has('stop')) target.delete('stop');
+  // A copied browser address at Pan still launches the parent ice chapter
+  // in the headset, where entering the immersive scene requires consent.
+  if (link.id === 'outer-worlds' && scene === 'ice' && q.get('pan') === '1') target.delete('rings');
   if (scene === 'plumes' && q.has('stop')) target.set('stop', scene);
   for (const key of keys.slice(1)) {
     if (target.get(key) !== q.get(key)) return;

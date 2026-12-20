@@ -8,7 +8,7 @@ export interface TextureVariant {
 export interface TextureAsset {
   id: string;
   bodyId?: string;
-  kind: 'diffuse' | 'lights' | 'clouds' | 'sky' | 'rock' | 'polar';
+  kind: 'diffuse' | 'lights' | 'clouds' | 'sky' | 'rock' | 'polar' | 'photograph';
   variants: readonly TextureVariant[];
   provenance: {
     status: 'verified' | 'pending';
@@ -148,6 +148,16 @@ function solarSystemScopeAsset(bodyId: keyof typeof solarSystemScopeFiles): Text
 
 const uranianMoonIds = ['miranda', 'ariel', 'titania', 'oberon', 'umbriel'] as const;
 
+export const panCassini: TextureAsset = {
+  id: 'cassini-pan', bodyId: 'pan', kind: 'photograph',
+  variants: [{path: '/textures/cassini/PIA07528.jpg', width: 1003, height: 739, detailOnly: true}],
+  provenance: {
+    status: 'verified', credit: 'NASA/JPL/Space Science Institute',
+    sourceUrl: 'https://science.nasa.gov/resource/revealing-pans-influence/', licenseUrl: NASA_TERMS,
+    notes: 'Cassini PIA07528, 18 May 2005. Two processed views of one exposure. Original JPEG with optional in-view magnification of Pan.',
+  },
+};
+
 export const enceladusSouth: TextureAsset = {
   id: 'enceladus-south', bodyId: 'enceladus', kind: 'polar',
   variants: [{path: '/textures/cassini/enceladus-south.jpg', width: 2048, height: 2048, detailOnly: true}],
@@ -198,6 +208,7 @@ export const textureManifest: readonly TextureAsset[] = [
   },
   earthNightMap,
   enceladusSouth,
+  panCassini,
   jupiterCloudMap,
   ...(Object.keys(solarSystemScopeFiles) as (keyof typeof solarSystemScopeFiles)[]).map(solarSystemScopeAsset),
   ...Object.entries(publicDomainMaps).map(([bodyId, map]): TextureAsset => ({

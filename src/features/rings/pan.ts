@@ -39,9 +39,28 @@ export function streamline(offset: number, gravity = true) {
 }
 
 export const panBrief =
-  'You’re moving with Pan in Saturn’s Encke Gap. The amber inner ice overtakes Pan. Pan overtakes the blue outer ice. Each pass gives the ice a gravitational tug. Watch for ripples ahead of Pan on the inner edge and behind it on the outer edge. Both views start with the gap open and Saturn’s gravity on. This illustration enlarges Pan and the ripples, compresses the length of the rings and speeds up time. Ice particles pass freely through one another.';
+  'You’re moving with Pan in Saturn’s Encke Gap. The amber inner ice overtakes Pan. Pan overtakes the blue outer ice. With Pan’s gravity on, each pass nudges the ice. Ripples appear ahead of Pan on the inner edge and behind it on the outer edge. Both views start with the gap open and Saturn’s gravity on. This illustration enlarges Pan and the ripples, compresses the length of the rings and speeds up time. Ice particles pass freely through one another.';
 export function showPan(message: string) {
   return /^(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you) )?(?:show(?: me| us)?|see|visit|go to|take me to|explore) (?:the )?(?:pan(?:['’]s (?:gravity|wake|wakes|waves))?|(?:moon )?pan in (?:the )?encke gap|ring wakes|wakes of pan)[.!?]?$/i.test(
     message.trim(),
+  );
+}
+
+export const panSource = 'https://science.nasa.gov/resource/revealing-pans-influence/';
+export const panCredit = 'Cassini · 18 May 2005 · PIA07528 · NASA/JPL/Space Science Institute';
+export const panPhotoLabel = 'See Cassini’s photograph of Pan';
+export const panReturn = 'Back to Pan’s wakes';
+export type PanPlate = { status: 'loading' | 'ready' | 'failed'; close: boolean; notes: boolean };
+export function plateReading(plate: PanPlate) {
+  if (plate.status === 'loading') return 'Loading Cassini’s photograph of Pan.';
+  if (plate.status === 'failed')
+    return 'Cassini’s photograph is unavailable. The illustrated model remains visible.';
+  return plate.close
+    ? 'That bright speck is Pan. Follow the faint diagonal stripes leading away from the gap. Pan’s gravity shifts the orbits of passing particles, bunching them into wakes.'
+    : 'One Cassini exposure, processed two ways. Find Pan just right of center in each dark gap. The upper view brings out fine ringlets. The lower one reveals wakes.';
+}
+export function plateRequest(q: string) {
+  return /^(?:can (?:we|you) )?(?:show(?: me| us)?|see|open) (?:the )?(?:real |cassini[’']s? )?(?:photo(?:graph)?|image|picture)(?: of (?:pan|the wakes|the encke gap))?$/.test(
+    q,
   );
 }

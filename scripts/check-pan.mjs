@@ -43,6 +43,28 @@ try {
     await tap();
     await p.waitForTimeout(1100);
     assert.ok(paused.equals(await image()), 'did not restore held model');
+    await press('See Cassini’s photograph of Pan');
+    await p.getByRole('button',{name:'Find Pan in the photograph'}).waitFor();
+    await p.waitForTimeout(250);
+    const full=await image();
+    assert.ok(!paused.equals(full));
+    if(process.env.SHOTS)await p.screenshot({path:'/tmp/pan-photo-'+touch+'.jpg',quality:95});
+    if(touch){
+      const session=await p.context().newCDPSession(p);
+      const pinch=(type,span)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:span?
+        [-1,1].map((sign,id)=>({id,x:width/2+sign*span,y:height/2})):[]});
+      await pinch('touchStart',40);
+      await pinch('touchMove',90);
+      await pinch('touchEnd',0);
+      await session.detach();
+      await p.getByRole('button',{name:'Show both views'}).waitFor();
+    }else await press('Find Pan in the photograph');
+    await p.waitForTimeout(300);
+    assert.ok(!full.equals(await image()));
+    if(process.env.SHOTS)await p.screenshot({path:'/tmp/pan-close-'+touch+'.jpg',quality:95});
+    await press('Back to Pan’s wakes');
+    await p.waitForTimeout(300);
+    assert.ok(paused.equals(await image()),'photo changed the held ring view');
     await press('Resume drift');
     await p.waitForTimeout(400);
     assert.ok(!paused.equals(await image()), 'motion did not resume');

@@ -14,6 +14,13 @@ describe('chapter sharing', () => {
       });
     });
   }
+  it('reopens the Pan comparison as the Saturn chapter without mixing destinations',()=>{
+    const link='/planets/saturn?journey=outer-worlds&stop=ice&pan=1';
+    expect(readChapter(link)).toEqual({id:'outer-worlds',index:1});
+    for(const suffix of ['&pan=1','&rings=1','&breakup=1','&scene=kraken','&stop=ice']){
+      expect(readChapter(link+suffix)).toBeUndefined();
+    }
+  });
   it('keeps the existing gallery entrances and rejects conflicting destinations', () => {
     expect(readChapter('/planets/saturn?journey=life-of-rings')).toEqual({id:'life-of-rings',index:0});
     expect(readChapter('/?scene=resonance&journey=dance-of-moons')).toEqual({id:'dance-of-moons',index:0});

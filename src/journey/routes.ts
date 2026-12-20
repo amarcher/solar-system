@@ -26,6 +26,8 @@ export const demonstrations = {
   dark: { icon: 'light', label: 'See without the probe lamp', prompt: 'Turn off the lamp' },
   wide: { icon: 'weakPull', label: 'See the wide orbit after three hours', prompt: 'Show me the end' },
   tear: { icon: 'stretch', label: 'Trace the breakup', prompt: 'Follow two pieces' },
+  modelPan: { icon: 'gravity', label: 'Return to the wake experiment', prompt: 'Back to the model' },
+  restorePan: { icon: 'gravity', label: 'Bring back the wakes', prompt: 'Turn on Pan’s gravity' },
   shepherd: { icon: 'gravity', label: 'Compare the wakes without Pan', prompt: 'Turn off Pan’s gravity' },
   descend: { icon: 'land', label: 'Go down to the ice', prompt: 'Descend' },
   paths: { icon: 'rain', label: 'Trace charged grains', prompt: 'Show the paths' },
@@ -188,7 +190,12 @@ export function linkedJourney(query: URLSearchParams, scene?: string | null) {
     if(index>=0)return {id,index} as const;
     return;
   }
-  if (id === 'outer-worlds' && query.get('rings') === '1' && query.get('stop') === 'ice' && !scene) scene = 'ice';
+  if (id === 'outer-worlds' && query.get('stop') === 'ice' && !scene) {
+    const mode = query.has('pan') ? 'pan' : 'rings';
+    if (query.has('breakup') || query.has('scene') || (mode === 'pan' && query.has('rings')) ||
+        query.getAll(mode).length !== 1 || query.get(mode) !== '1' || query.getAll('stop').length !== 1) return;
+    scene = 'ice';
+  }
   if (id === 'life-of-rings') scene = query.get('stop') ?? scene ?? ringChapters[0].scene;
   if (id === 'ocean-worlds' && !scene)
     scene = query.get('plumes') === '1' ? 'plumes' : query.get('ocean') === '1' ? query.get('stop') : null;

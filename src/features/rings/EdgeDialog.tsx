@@ -4,7 +4,7 @@ import { breakupBrief, breakupLabel, minutes, type Breakup } from './breakup';
 import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
-import { panBrief } from './pan';
+import { panSource, panBrief, panCredit, panPhotoLabel, panReturn, plateReading } from './pan';
 import { contactSource } from './contact';
 import { edgeBrief, type RingVisit } from './edge';
 import './edge.css';
@@ -49,7 +49,7 @@ export function EdgeDialog({
 }) {
   const { study, diagram } = view;
   const approaching = view.approach < 1;
-  const leave = () => (view.diagram ? view.setPan(false) : back());
+  const leave = () => (view.plate ? view.photograph(false) : view.diagram ? view.setPan(false) : back());
   const dialog = useRef<HTMLDialogElement>(null);
   const dragged = useRef(false);
   const start = useRef([0, 0]);
@@ -69,6 +69,7 @@ export function EdgeDialog({
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       event.stopPropagation();
+      if(view.plate){view.magnifyPan(event.deltaY<0);return;}
       if (view.diagram)
         view.diagram.zoom = Math.min(3, Math.max(0.65, view.diagram.zoom * Math.exp(-event.deltaY * 0.0015)));
       else if (view.approach === 1) {
@@ -111,6 +112,7 @@ export function EdgeDialog({
       </svg>
     </button>
   );
+  const pinchStart = useRef(0);
   const span = () => {
     const [a, b] = fingers.current.values();
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
@@ -130,6 +132,7 @@ export function EdgeDialog({
         e.stopPropagation();
         if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return;
         if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
+        if (view.plate) return;
         if (e.key === ' ') {
           if (study) study.play();
           else view.command(view.paused ? 'play' : 'pause', back);
@@ -149,6 +152,7 @@ export function EdgeDialog({
       <div
         className="ice-view__sky"
         onClick={(e) => {
+          if(view.plate){if(!dragged.current)view.magnifyPan();return;}
           if (
             diagram &&
             (study
@@ -167,6 +171,7 @@ export function EdgeDialog({
           start.current = [e.clientX, e.clientY];
           e.currentTarget.setPointerCapture(e.pointerId);
           fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          pinchStart.current = span();
         }}
         onLostPointerCapture={(e) => fingers.current.delete(e.pointerId)}
         onPointerMove={(e) => {
@@ -176,6 +181,15 @@ export function EdgeDialog({
             scale = 1.4 / Math.min(innerHeight, innerWidth);
           if (Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 5)
             dragged.current = true;
+          if (view.plate) {
+            p.x = e.clientX;
+            p.y = e.clientY;
+            if (prev && pinchStart.current && Math.abs(span() - pinchStart.current) > 20) {
+              view.magnifyPan(span() > pinchStart.current);
+              pinchStart.current = 0;
+            }
+            return;
+          }
           if (diagram) {
             if (fingers.current.size === 1) {
               diagram.yaw += (e.clientX - p.x) * scale;
@@ -200,7 +214,7 @@ export function EdgeDialog({
       />
       {view.opening === 1 && guide}
       <header>
-        {button('back', diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
+        {button('back', view.plate ? panReturn : diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
         {!approaching && !diagram && view.opening===1 &&
           button(view.sun.shadow?'light':'occultation',view.sun.label,()=>view.selectShadow())}
         {voice && button('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
@@ -235,11 +249,11 @@ export function EdgeDialog({
             </>
           ) : view.pan ? (
             <>
-              {panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
+              {view.plate ? <>{plateReading(view.plate)} {panCredit}</> : <>{panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
               enlarged up to 19× and along-orbit distances divided by six. One second represents about 1.85
-              hours.
+              hours. The bright grains trace the ice flow.</>}
               <a
-                href="https://science.nasa.gov/resource/revealing-pans-influence/"
+                href={panSource}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -264,7 +278,12 @@ export function EdgeDialog({
           </a>
         </aside>
       )}
-      {view.rain ? (
+      {view.plate ? (
+        <footer>
+          {view.plate.status==='ready' ? button('lens',view.plate.close?'Show both views':'Find Pan in the photograph',()=>view.magnifyPan())
+            : <span role="status">{plateReading(view.plate)}</span>}
+        </footer>
+      ) : view.rain ? (
         <footer>
           {button('rain', view.rain.visible ? 'Hide the paths' : 'Show the paths', () =>
             view.setPaths(!view.rain?.visible),
@@ -292,6 +311,7 @@ export function EdgeDialog({
       ) : (
         view.opening === 1 && (
           <footer>
+            {view.pan && button('photo',panPhotoLabel,()=>view.photograph())}
             {view.pan
               ? button('gravity', view.gravity ? 'Turn off Pan’s gravity' : 'Restore Pan’s gravity', () =>
                   view.togglePull(),

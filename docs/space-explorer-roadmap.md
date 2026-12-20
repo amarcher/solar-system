@@ -334,6 +334,10 @@ Run `REVISITS=1 node scripts/check-inside-jupiter.mjs <preview-origin>` for desk
 
 ## The Life and Death of Rings
 
+[Ride with Pan](https://spaceexplorer.tech/planets/saturn?pan=1&stop=ice&journey=outer-worlds) in Outer Worlds. The amber and blue highlights follow model ice inside and outside the Encke Gap. Select Pan to compare the same flow without the moon’s pull. Both models assume an open gap. Notes and Stella follow the gravity switch. Back returns to the ice, Next continues straight to Jupiter. Copy chapter and headset handoffs start at the ice. Reloading the Pan address in the browser opens the comparison.
+
+Use the camera or ask “Show me Cassini’s photograph of Pan”. The lens centers on Pan in the lower of two processings of a single exposure. Back returns to the model with the same play state. [NASA/JPL/Space Science Institute, PIA07528](https://science.nasa.gov/resource/revealing-pans-influence/) · 18 May 2005 · [unmodified JPEG](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/p/PIA07528.jpg) · SHA-256 a0b745a476adaaf978b026b75e93d693153a3395d7ab5fe96235dcce5893c5ab. Check-pan compares paused frames before and after inspecting the photograph. Check-journey, check-journey-voice and XR_JOURNEY exercise the experiment and onward route.
+
 Open the journey in Explore scenes, ask Stella to “Start the Life and Death of Rings”, or share `/planets/saturn?journey=life-of-rings`. Each stop has a shareable URL and a demonstration. Compare the same ice pile at two distances, trace the breakup, turn off Pan’s gravity, descend into the A ring and follow charged grains back to Saturn. Room visitors choose Go to space before entering the ice. Pause the guide independently of the simulation.
 
 The breakup tests one possible origin. The [ring rain](https://science.nasa.gov/solar-system/planets/saturn/rings-of-saturn/nasa-research-reveals-saturn-is-losing-its-rings-at-worst-case-scenario-rate/) illustration follows a centered dipole to Saturn’s oblate atmosphere. The glow and timing help show direction. It predicts neither particle flux nor a disappearance date.
@@ -357,7 +361,7 @@ Run GUIDED_COUNT=1 BASE_URL=http://localhost:4324 node scripts/check-orbit-count
 [Begin at Jupiter](https://spaceexplorer.tech/?scene=resonance&journey=dance-of-moons), select The Dance of the Moons in Explore scenes or ask Stella to “Start the Dance of the Moons”. Each stop waits for the visitor. Copy the address at any of these six stops to share that chapter. Jupiter keeps its simulation between views.
 
 - Count one Ganymede orbit, light the stretching tracks, isolate Europa’s tide on Io, find Loki in Juno’s heat map, reverse the tide experiment and explore Europa’s illustrated ice.
-- Use the amber action beside the dots, open Journey notes in XR or say “Show me this step”. Reopen notes after a demonstration for a follow-up observation. Outer Worlds also offers methane rain and a detour to Pan’s wakes. Resume returns to the ring ice.
+- Use the amber action beside the dots, open Journey notes in XR or say “Show me this step”. Reopen notes after a demonstration for a follow-up observation. Outer Worlds also offers methane rain and an in-chapter comparison of Pan’s wakes. Back returns to the ring ice.
 - In mixed reality the first five stops work on the room model. Select Go to space before advancing to the ice. Visitors control pace and can leave at any stop.
 - Desktop and touch checks live in `scripts/check-dance.mjs` and `scripts/check-journey.mjs`. Run the XR_JOURNEY headset check with DANCE=1 for simulated VR and room entry. Verify unaided discovery, spoken interruptions and comfortable hand use with a wearer before considering this release-tested on Quest.
 
