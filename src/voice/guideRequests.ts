@@ -191,7 +191,7 @@ export function guideRequest(message: string, immersive: boolean, parent?: strin
   if (flight && /^(?:kraken mare|(?:titan's (?:methane |liquid methane )?|(?:liquid )?methane )(?:seas?|oceans?|waves))(?: on titan)?$/.test(flight[1]))
     return 'kraken';
   if (terrain) {
-    if ((flight && terrain === 'io') || /^(?:io's (?:lava|volcanic plains|lava flows|surface)|(?:lava|volcanic plains|lava flows|surface) (?:of|on) io)$/.test(terrain)) return 'io-plains';
+    if ((flight && terrain === 'io') || /^(?:io's (?:lava|volcanic plains|lava flows|surface|(?:volcanic )?plumes?)|(?:lava|volcanic plains|lava flows|surface|(?:volcanic )?plumes?) (?:of|on) io)$/.test(terrain)) return 'io-plains';
     if ((flight && terrain === 'ganymede') || /^(?:ganymede's (?:grooves|grooved ice|surface)|(?:grooves|grooved ice|surface) (?:of|on) ganymede)$/.test(terrain)) return 'ganymede-grooves';
     if ((flight && terrain === 'callisto') || /^(?:callisto's (?:impact basin|craters|surface)|(?:impact basin|craters|surface) (?:of|on) callisto)$/.test(terrain)) return 'callisto-basin';
   }

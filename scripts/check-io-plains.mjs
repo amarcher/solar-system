@@ -81,7 +81,35 @@ try {
   console.log(metrics);
   // The orbit clock and local flight are independent on Io. Stop both.
   await p.keyboard.press('f');
+  // Hover over the same ground. A plume should keep moving until time stops.
+  const plumeChange = () => p.evaluate(async () => {
+    const source = document.querySelector('[data-solar-canvas] canvas');
+    const canvas = document.createElement('canvas');
+    canvas.width = 110;
+    canvas.height = 100;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let before;
+    for (let i = 0; i <= 60; i++) {
+      window.clockMs += 1000 / 30;
+      await new Promise(requestAnimationFrame);
+      if (i !== 30 && i !== 60) continue;
+      ctx.drawImage(source, 165, 115, 110, 100, 0, 0, 110, 100);
+      const data = ctx.getImageData(0, 0, 110, 100).data;
+      if (!before) { before = data; continue; }
+      let blue = 0, delta = 0;
+      for (let j = 2; j < data.length; j += 4) {
+        blue += data[j] - data[j - 2];
+        delta += Math.abs(data[j] - before[j]);
+      }
+      return { blue: blue / 11000, delta: delta / 11000 };
+    }
+  });
+  const active = await plumeChange();
   await p.keyboard.press('Space');
+  const frozen = await plumeChange();
+  console.log('Canopy', {active, frozen});
+  assert.ok(active.blue > 25 && active.delta > 4, 'expected moving blue plume in hover');
+  assert.ok(frozen.blue > 25 && frozen.delta < 0.1, 'plume vanished or moved while paused');
   const paused = await p.evaluate(async () => {
     const source = document.querySelector('[data-solar-canvas] canvas');
     const canvas = document.createElement('canvas');

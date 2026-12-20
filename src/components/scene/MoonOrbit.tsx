@@ -1,3 +1,4 @@
+import { IoPlume } from '../../features/pilot/IoPlume';
 import { HeadsetTrack } from '../../sceneLayout/HeadsetTrack';
 import { ganymedeBalance } from './ganymedeBalance';
 import { galilean } from '../../features/pilot/galileanSky';
@@ -430,6 +431,7 @@ export function MoonOrbit({ disk, insideIo, countClock, pointed, tideSource, tid
           {slice && <IoSection radius={visualRadius} slice={slice}/>}
           {participant && tidalArrows && <TidalArrows field={tideSource} radius={visualRadius} ink={tideInk} />}
           {participant === 'io' && ioHeat && <IoHeat mapRef={ioMap} selected={hotSpot} radius={visualRadius}/>}
+          {landing && lighting && moon.id==='io' && <IoPlume radius={visualRadius} paused={paused} />}
           {landing && lighting && (moon.id==='moon'||galilean(moon.id)) && <MoonTerrain blendIce={moon.id==='europa' && !!guides} id={moon.id} lighting={lighting} radius={visualRadius}/>}
           {landing && !lighting && moon.id==='europa' && <IceField radius={visualRadius}/>}
           {!irregularGeo && <sphereGeometry args={[visualRadius, parentRadius || selected ? 128 : 24, parentRadius || selected ? 96 : 24, lighting && moon.id==='moon' ? Math.PI : 0]} />}

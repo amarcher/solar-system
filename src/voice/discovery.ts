@@ -28,7 +28,7 @@ export function nextDiscovery(
 }
 
 const cues: Record<Expedition, string> = {
-  'io-plains': 'Look for glowing cracks. These imagined lava flows illustrate the heat released on Io. Juno measurements are available in the separate heat map.',
+  'io-plains': 'Look for the plume left of Jupiter at the start of the flight. The eruption and lava flows are imagined. Juno measurements are available in the separate heat map.',
   'ganymede-grooves': 'Look for bright grooves crossing darker ground. This landscape illustrates the contrast on Ganymede.',
   'callisto-basin': 'Look for the raised rim of the impact basin. These craters are illustrative.',
   kraken:

@@ -1,3 +1,4 @@
+import { ioPlainsSite } from './ioEruption';
 import { useJournal } from '../journal/useJournal';
 import {sandStudy,sandNote} from '../dragonfly/washField';
 import {scoutFlight,scoutNote} from '../dragonfly/scout';
@@ -20,7 +21,6 @@ import { rainAnswer, rainSource, drySky, wetSky, weatherChange } from './titanRa
 import { compareMist, fogSource, hazeSource } from './titanMist';
 import { TideProfile } from './TideProfile';
 import { craftReading, hardware, sampleNote, type CraftPart } from '../dragonfly/parts';
-import { Vector3 } from 'three';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { inspectFrom, showPart } from '../dragonfly/inspection';
 import { newsQuery, newsTopic } from '../../voice/newsTopic';
@@ -251,7 +251,7 @@ function LunarReplay({ host, saved }: FlightProps) {
 function startFlyover(flyover: Flyover, reduced: boolean): Entry {
   const moon = flyoverWorld[flyover];
   const cruise = moon === 'io'
-    ? siteCruise(moon, new Vector3(-.194662, .364677, .910559).normalize())
+    ? siteCruise(moon, ioPlainsSite())
     : launch(moon);
   cruise.moving = !reduced;
   cruise.tilt = 1;
@@ -2630,7 +2630,11 @@ function Flight({ host, saved }: FlightProps) {
                 )}
                 {place.ioOrigin && <small className="pilot-note">
                   Started at {place.ioOrigin.name} · {place.ioOrigin.code}. Juno measured infrared emission here.
-                  Local terrain and lava are an artist’s impression.
+                </small>}
+                {world === 'io' && place.level === 'surface' && <small className="pilot-note">
+                  Illustrated lava and terrain. Imagined vent, enhanced color and 60× playback.
+                  {' '}Plume height inspired by{' '}
+                  <a href="https://science.nasa.gov/image-article/apod-2002-june-22-io-the-prometheus-plume/" target="_blank" rel="noreferrer">Galileo at Prometheus</a>.
                 </small>}
                 {(pass || abovePass) && (
                   <small className="pilot-note">

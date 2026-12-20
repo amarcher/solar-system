@@ -4223,8 +4223,13 @@ try {
           await say('Show me Io and Europa lining up');
           await context('Held at Io and Europa conjunction.');
         }
-        await say('Land on '+name);
+        const plume = name === 'Io' && process.env.MOON_LIFT === 'direct';
+        await say(plume ? 'Show me the plume on Io' : 'Land on '+name);
         await context('[VR · '+name+'] Hovering');
+        if (plume) {
+          await say('How high is that plume?');
+          await context('Answer in place. Galileo saw a plume');
+        }
         await p.waitForTimeout(600);
         const sample=()=>p.evaluate(id=>{
           const group=scene.getObjectByName('surface-tiles-'+id);

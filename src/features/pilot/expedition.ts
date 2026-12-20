@@ -140,7 +140,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     if (place.ioOrigin) scene += ' Started at the coordinates of ' + place.ioOrigin.name + ' (' + place.ioOrigin.code + '). Juno measured infrared emission here. The visitor can move away from that position.';
     const target = name === 'io' ? 'Europa' : 'Io';
     scene += ' — '+(aim.cruise?.moving?'Flying over ':'Looking out from ')+skyNames[name]+
-      '. The local terrain and lighting are an artist’s impression. '+(name==='io'?'The glowing fissures are imagined and do not mark measured hot spots. For the cause, offer “show me Io flex” and wait for consent. Offer “show me Io’s hot spots” to compare with historical Juno measurements from orbit. ':'')+'Motion is accelerated. Offer “start flying”, “hover”, “which moons are above the horizon?”, “look at '+target+'” or “look back at Jupiter”. A turn stays at this site and releases the camera.';
+      '. The local terrain and lighting are an artist’s impression. '+(name==='io'?'The lava and plume near the default plains launch are imagined. Look left of Jupiter at launch. Elsewhere the plume may be out of sight. Its height is inspired by Galileo’s roughly 72 km plume at Prometheus, with enhanced color and 60× speed. For the cause, offer “show me Io flex” and wait for consent. Offer “show me Io’s hot spots” to compare with historical Juno measurements from orbit. ':'')+'Motion is accelerated. Offer “start flying”, “hover”, “which moons are above the horizon?”, “look at '+target+'” or “look back at Jupiter”. A turn stays at this site and releases the camera.';
   }
   if (name === 'europa' && place.level === 'surface')
     scene +=

@@ -122,7 +122,11 @@ export type IoAnswer = { scene: 'io-flex' | 'io-heat'; answer: string };
 export function ioSurfaceAnswer(message: string): IoAnswer | undefined {
   const text = query(message, true);
   if (!text) return;
-  if (/^(?:why (?:lava|is io (?:so )?volcanic|does io have (?:so many )?volcanoes|is there lava(?: here)?|are there (?:so many )?volcanoes(?: here)?)|what (?:heats io|powers (?:the |these )?volcanoes)|where does (?:the|this) heat come from)$/.test(text))
+  if (/^(?:what(?: is|'s)|how (?:high|tall|big) is|tell me about|is) (?:that |this |the )?(?:volcanic )?plume(?: real| live)?$/.test(text))
+    return { scene: 'io-heat', answer: 'Galileo saw a plume rise about 72 kilometers over Prometheus on Io. Our imagined eruption borrows its height. The colors are enhanced and the grains move 60 times faster. Try “Show me Io’s hot spots” for Juno’s measurements.' };
+  if (/^why (?:does (?:it|the plume|that plume)|do (?:the |those )?grains) fall back(?: down)?$/.test(text))
+    return { scene: 'io-flex', answer: 'Io’s gravity slows the rising grains. They keep moving sideways as they fall, spreading into a canopy. Try “Show me Io flex” to see what powers the eruption.' };
+  if (/^(?:why (?:lava|is io (?:so )?volcanic|does io have (?:so many )?volcanoes|is there lava(?: here)?|are there (?:so many )?volcanoes(?: here)?)|what (?:heats io|powers (?:the |these |that |this )?(?:volcanoes|plume|eruption))|where does (?:the|this) heat come from)$/.test(text))
     return { scene: 'io-flex', answer: 'Europa and Ganymede tug on Io in rhythm, keeping its orbit slightly oval. Jupiter stretches Io more up close. The repeated flexing heats the rock inside and fuels volcanoes. Try “Show me Io flex”.' };
   if (/^(?:is (?:this|that|the) (?:lava|glow|eruption) real|are (?:these|those|the) (?:cracks|fissures|lava flows|volcanoes) real|is (?:this|that) (?:live|a real eruption)|is (?:io|this volcano) erupting (?:right )?now)$/.test(text))
     return { scene: 'io-heat', answer: 'The glowing cracks here are imagined. Juno recorded infrared light from hot spots on Io, but those measurements cannot tell us what is erupting right now. Try “Show me Io’s hot spots”.' };

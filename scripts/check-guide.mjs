@@ -1863,6 +1863,8 @@ try {
   }
   if (process.env.IO_CAUSE) {
     await wait('Flying over Io');
+    await say('How high is that plume?');
+    await wait('Answer in place. Galileo saw a plume');
     await say('Why is Io volcanic?');
     await wait('Answer in place. Europa and Ganymede');
     await tool('explore_scene', { scene: 'io-flex' });

@@ -86,7 +86,11 @@ it('answers from measured data without turning a question into a command', () =>
 
 
 it('offers a causal illustration separately from measured infrared observations', () => {
-  for (const question of ['Why lava?', 'Why is there lava here?', 'Stella, why is Io volcanic?', 'What powers Io’s volcanoes?']) {
+  for (const question of ['How high is that plume?', 'Is this plume real?', 'What’s that plume?']) {
+    expect(ioSurfaceAnswer(question)?.answer).toContain('72 kilometers');
+  }
+  expect(ioSurfaceAnswer('Why do the grains fall back?')?.answer).toContain('gravity');
+  for (const question of ['What powers that plume?', 'Why lava?', 'Why is there lava here?', 'Stella, why is Io volcanic?', 'What powers Io’s volcanoes?']) {
     const result = ioSurfaceAnswer(question);
     expect(result?.scene).toBe('io-flex');
     expect(result?.answer).toContain('Europa and Ganymede');
