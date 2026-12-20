@@ -84,7 +84,9 @@ const ice = `
    gl_FragColor=vec4(rgb,min(1.,ice.a*gain));
    #include <colorspace_fragment>
  }`;
-function Globe({ model }: { model: Seasons }) {
+// Only the comparison changes the display pole. The ephemeris stays
+// intact, including the slight departures from a fixed orbital plane.
+function Globe({ model, press }: Props) {
   const map = usePlanetTexture(model.world),
     bands = useRingTexture(model.world);
   const frame = ringFrame(model.world);
@@ -110,11 +112,25 @@ function Globe({ model }: { model: Seasons }) {
     [map, bands, frame, model.world, lights],
   );
   const inv = useMemo(() => new Quaternion(), []);
-  useFrame(() => {
+  const reference = useRef<Group>(null);
+  const mix = useRef(Number(model.upright));
+  const target = useMemo(() => new Quaternion(), []);
+  const normal = useMemo(() => new Vector3(), []);
+  useFrame((_, dt) => {
     if (!globe.current || !model.data) return;
     const { pole } = model.frame;
     const sunlight = model.frame.sunlight.clone();
-    globe.current.quaternion.setFromUnitVectors(up, pole);
+    const axis = globe.current.quaternion.setFromUnitVectors(up, pole);
+    if (reference.current) reference.current.quaternion.copy(axis);
+    const delta = model.reduced ? 1 : Math.min(0.08, dt) / 0.72;
+    mix.current = MathUtils.clamp(mix.current + (model.upright ? delta : -delta), 0, 1);
+    if (mix.current > 0) {
+      // Project the orbit normal perpendicular to the instantaneous radius.
+      // Geographic north stays north. Uranus retains its retrograde spin.
+      normal.copy(model.data.orbit.normal).projectOnPlane(sunlight).normalize();
+      target.setFromUnitVectors(up, normal);
+      axis.slerp(target, MathUtils.smoothstep(mix.current, 0, 1));
+    }
     sunlight.applyQuaternion(inv.copy(globe.current.quaternion).invert());
     if (surfaceRef.current) {
       surfaceRef.current.uniforms.sunDir.value.copy(sunlight);
@@ -123,47 +139,71 @@ function Globe({ model }: { model: Seasons }) {
     ringRef.current?.uniforms.sunDir.value.copy(sunlight);
   });
   return (
-    <group ref={globe} name="Seasonal axis">
-      <mesh name="Seasonal planet">
-        <sphereGeometry args={[1, 96, 64]} />
-        <shaderMaterial
-          key={model.world + (map?.uuid ?? '') + (lights?.uuid ?? '')}
-          ref={surfaceRef}
-          vertexShader={bodyVertex}
-          fragmentShader={surface}
-          uniforms={params}
-        />
-      </mesh>
-      {bands && (
-        <mesh name="Seasonal rings" rotation-x={Math.PI / 2}>
-          <ringGeometry args={[params.innerR.value, params.outerR.value, 256]} />
-          <shaderMaterial
-            key={bands.uuid}
-            ref={ringRef}
-            vertexShader={bodyVertex}
-            fragmentShader={ice}
-            side={DoubleSide}
+    <>
+      {model.upright && (
+        <group ref={reference} name="Natural pole reference">
+          <Line
+            points={[
+              [0, 1.01, 0],
+              [0, 1.48, 0],
+            ]}
+            color="#addbff"
+            lineWidth={2}
+            dashed
+            dashSize={0.065}
+            gapSize={0.045}
             transparent
-            depthWrite={false}
+            opacity={0.88}
+          />
+          <mesh position-y={1.48}>
+            <sphereGeometry args={[0.039, 16, 12]} />
+            <meshBasicMaterial color="#addbff" toneMapped={false} />
+          </mesh>
+        </group>
+      )}
+      <group ref={globe} name="Seasonal axis">
+        <mesh name="Seasonal planet">
+          <sphereGeometry args={[1, 96, 64]} />
+          <shaderMaterial
+            key={model.world + (map?.uuid ?? '') + (lights?.uuid ?? '')}
+            ref={surfaceRef}
+            vertexShader={bodyVertex}
+            fragmentShader={surface}
             uniforms={params}
           />
         </mesh>
-      )}
-      <Line
-        points={[
-          [0, -1.42, 0],
-          [0, 1.48, 0],
-        ]}
-        color="#daeaff"
-        transparent
-        opacity={0.7}
-        lineWidth={1.6}
-      />
-      <mesh position-y={1.48}>
-        <sphereGeometry args={[0.054, 16, 12]} />
-        <meshBasicMaterial color="#ffbf5b" toneMapped={false} />
-      </mesh>
-    </group>
+        {bands && (
+          <mesh name="Seasonal rings" rotation-x={Math.PI / 2}>
+            <ringGeometry args={[params.innerR.value, params.outerR.value, 256]} />
+            <shaderMaterial
+              key={bands.uuid}
+              ref={ringRef}
+              vertexShader={bodyVertex}
+              fragmentShader={ice}
+              side={DoubleSide}
+              transparent
+              depthWrite={false}
+              uniforms={params}
+            />
+          </mesh>
+        )}
+        <Line
+          points={[
+            [0, -1.42, 0],
+            [0, 1.48, 0],
+          ]}
+          color="#daeaff"
+          transparent
+          opacity={0.7}
+          lineWidth={1.6}
+        />
+        <mesh position-y={1.48}>
+          <Target index={6} radius={0.19} press={press} />
+          <sphereGeometry args={[0.054, 16, 12]} />
+          <meshBasicMaterial color="#ffbf5b" toneMapped={false} />
+        </mesh>
+      </group>
+    </>
   );
 }
 type Props = { model: Seasons; press?: (index: number) => void };
@@ -271,7 +311,7 @@ function Year({ model, press }: Props) {
         </mesh>
         <group ref={planet} scale={model.world === 'earth' ? 0.244 : 0.172} name="Seasonal position">
           <Target index={4} radius={1.04} press={press} />
-          <Globe model={model} />
+          <Globe key={model.world} model={model} press={press} />
         </group>
       </group>
     </group>

@@ -3,7 +3,19 @@ import { preload } from '../../astronomy/AstronomyService';
 import { geometry, orbitPath, seasonBoundaries, type SeasonalWorld } from './orbit';
 
 export const worlds = ['uranus', 'saturn', 'earth'] as const;
-export const title = 'A year on Uranus';
+export function seasonWorld(id?: string | null) {
+  return worlds.find((world) => world === id);
+}
+
+export function seasonLaunch(path: string, search: string) {
+  const params = new URLSearchParams(search);
+  if (params.get('seasons') !== '1' || params.getAll('seasons').length !== 1) return;
+  const world = seasonWorld(/^\/planets\/([a-z]+)$/.exec(path)?.[1]);
+  if (world === 'earth' && (params.get('pale') === '1' || params.get('sky') === 'tonight')) return;
+  if (world === 'saturn' && params.get('rings') === '1') return;
+  return world;
+}
+
 export const credit =
   'A dated orbit and geographic poles. The worlds, haze, ring widths, Sun and spin speeds are illustrative. The amber tip marks geographic north. Each comparison plays one local year in the same time.';
 export const source = 'https://science.nasa.gov/helio-and-you-seasons-on-earth-mars-and-beyond/';
@@ -23,6 +35,25 @@ export function seasonRequest(message: string, local = false) {
     (local && /^(?:show(?: me)?|play|see|watch) (?:the )?(?:seasons|a year)$/.test(q))
   );
 }
+function namedExperiment(q: string) {
+  const named = q.match(
+    /^(?:(?:remove|turn off|take away) (earth|saturn|uranus)['’]s? (?:axial )?tilt|(earth|saturn|uranus) without (?:its |the )?tilt)$/,
+  );
+  return seasonWorld(named?.[1] ?? named?.[2]);
+}
+
+export function seasonEntry(message: string, local = false) {
+  const q = clean(message);
+  const experiment = namedExperiment(q.replace(/^show(?: me| us)? /, ''));
+  if (experiment) return { world: experiment, upright: true };
+  const target = q.match(
+    /^(?:show(?: me| us)?|watch|play|open|see|explore) (?:the )?(?:seasons (?:of|on)|a year on) (earth|saturn|uranus)$/,
+  );
+  const world = seasonWorld(target?.[1]);
+  if (world) return { world, upright: false };
+  if (seasonRequest(message, local)) return { world: 'uranus' as const, upright: false };
+}
+
 function calculate(world: SeasonalWorld) {
   const times = seasonBoundaries(world);
   const orbit = orbitPath(world, times);
@@ -31,10 +62,26 @@ function calculate(world: SeasonalWorld) {
 }
 const cache = new Map<SeasonalWorld, ReturnType<typeof calculate>>();
 export class Seasons {
-  world: SeasonalWorld = 'uranus';
+  world: SeasonalWorld;
+  readonly origin: SeasonalWorld;
   data?: ReturnType<typeof calculate>;
   failed = false;
   notes = false;
+  upright = false;
+  get tiltLabel() {
+    return this.upright ? 'Restore natural tilt' : 'Straighten the axis';
+  }
+  setUpright(value: boolean) {
+    if (!this.data || value === this.upright) return;
+    this.upright = value;
+    this.changed();
+  }
+  get comparison() {
+    return (
+      'What if the axis stood upright? The Sun stays over the equator. The dotted line marks the natural pole. The four dates still follow the real orbit.' +
+      (this.world === 'uranus' ? ' Uranus still spins backwards.' : '')
+    );
+  }
   paused: boolean;
   close = false;
   target = 0.42;
@@ -50,7 +97,8 @@ export class Seasons {
     };
   }
   select(index: number) {
-    if (index === 4) this.toggle();
+    if (index === 6) this.setUpright(!this.upright);
+    else if (index === 4) this.toggle();
     else if (index === 5) {
       this.close = false;
       this.changed();
@@ -62,7 +110,13 @@ export class Seasons {
   get nextName() {
     return this.next[0].toUpperCase() + this.next.slice(1);
   }
-  constructor(reduced: boolean) {
+  get originName() {
+    return this.origin[0].toUpperCase() + this.origin.slice(1);
+  }
+  constructor(reduced: boolean, origin: SeasonalWorld = 'uranus', upright = false) {
+    this.origin = origin;
+    this.world = origin;
+    this.upright = upright;
     this.reduced = reduced;
     this.paused = reduced;
   }
@@ -79,6 +133,7 @@ export class Seasons {
       !!this.data,
       this.failed,
       this.notes,
+      this.upright,
       this.paused,
       this.close,
       this.paused ? this.fraction : this.quarter,
@@ -118,10 +173,11 @@ export class Seasons {
     if (!this.data) return this.failed ? 'Orbit data unavailable' : 'Loading orbit';
     const at = this.frame;
     const date = new Date(at.time).toISOString().slice(0, 10);
-    const angle = Math.abs(at.latitude);
+    const angle = this.upright ? 0 : Math.abs(at.latitude);
     return (
       this.name +
       ' · ' +
+      (this.upright ? 'Upright experiment · ' : '') +
       date +
       ' · ' +
       (angle < 0.05
@@ -130,7 +186,9 @@ export class Seasons {
     );
   }
   compare(world: SeasonalWorld) {
-    if (this.data) this.install(world);
+    if (!this.data || world === this.world) return;
+    this.upright = false;
+    this.install(world);
   }
   private install(world: SeasonalWorld) {
     const q = this.quarter;
@@ -181,6 +239,17 @@ export class Seasons {
   }
   brief(live = false) {
     if (!this.data) return this.reading;
+    if (this.upright) {
+      return (
+        '[Planetary seasons] ' +
+        (this.paused || live ? this.reading : this.name) +
+        '. Hypothetical upright axis. ' +
+        this.comparison +
+        ' There is no seasonal shift of sunlight between hemispheres. Distance from the Sun can still change. ' +
+        (this.paused ? 'Paused. ' : 'Playing. ') +
+        'Offer “restore natural tilt”. Selecting another world restores its natural tilt.'
+      );
+    }
     return (
       '[Planetary seasons] ' +
       (this.paused || live ? this.reading : this.name) +
@@ -200,16 +269,30 @@ export class Seasons {
       (this.world === 'uranus'
         ? 'Uranus turns backwards. The spin axis points opposite the marked geographic north pole. During each polar summer the Sun stays up for decades at that pole. '
         : '') +
-      ' At equinox the Sun is directly above the equator. At a solstice the Sun reaches its greatest angular distance from the equator. Offer “northern summer”, “equinox”, “compare Earth”, “compare Saturn”, “closer”, “whole orbit” or “resume”.'
+      ' At equinox the Sun is directly above the equator. At a solstice the Sun reaches its greatest angular distance from the equator. Offer “straighten the axis”, “northern summer”, “equinox”, “compare Earth”, “compare Saturn”, “closer”, “whole orbit” or “resume”.'
     );
   }
   command(message: string, back: () => unknown) {
-    const q = clean(message).replace(/^(?:show(?: me)?|go to|jump to|stop at) (?:the )?/, '');
-    if (/^(?:go )?back(?: to uranus)?$/.test(q)) {
+    const q = clean(message).replace(/^(?:show(?: me| us)?|go to|jump to|stop at) (?:the )?/, '');
+    if (/^(?:go )?back$/.test(q) || q === 'back to ' + this.origin || q === 'go back to ' + this.origin) {
       back();
-      return 'Returning to Uranus.';
+      return 'Returning to ' + this.originName + '.';
     }
     if (!this.data) return this.reading;
+    const straighten =
+      /^(?:(?:straighten|stand up) (?:the |its )?(?:spin )?axis|(?:remove|turn off|take away) (?:the |its )?(?:axial )?tilt|(?:zero|no) tilt|(?:it |the planet )?without (?:its |the )?tilt)$/.test(
+        q,
+      );
+    const restore =
+      /^(?:(?:restore|bring back|reset) (?:the |its )?(?:natural |real |axial )?tilt|put (?:the |its )?tilt back|tilt it back)$/.test(
+        q,
+      );
+    const named = namedExperiment(q);
+    if (straighten || restore || named) {
+      if (named) this.compare(named);
+      this.setUpright(!restore);
+      return this.brief(true);
+    }
     const compare = q.match(/^(?:compare (?:with |to )?|switch to )(uranus|saturn|earth)$/);
     if (compare) this.compare(compare[1] as SeasonalWorld);
     else if (
@@ -221,8 +304,8 @@ export class Seasons {
     else if (/^(?:southern summer|northern winter|winter solstice|southern solstice)$/.test(q)) this.stop(0);
     else if (/^(?:(?:spring|northern spring|first) )?equinox$/.test(q)) this.stop(1);
     else if (/^(?:autumn|fall|second) equinox$/.test(q)) this.stop(3);
-    else if (q === 'next season') this.step(1);
-    else if (q === 'previous season') this.step(-1);
+    else if (q === 'next season' || q === 'next reference date') this.step(1);
+    else if (q === 'previous season' || q === 'previous reference date') this.step(-1);
     else if (/^(?:pause|stop|freeze)$/.test(q)) this.paused = true;
     else if (/^(?:play|resume|continue)$/.test(q)) this.paused = false;
     else if (/^(?:closer|zoom in|close up)$/.test(q)) this.close = true;

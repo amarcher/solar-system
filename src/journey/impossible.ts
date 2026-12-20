@@ -107,6 +107,7 @@ export function demonstrateImpossible(model: unknown, demo: Demo, reduced: boole
     return model.brief();
   }
   if (demo === 'solstice' && model instanceof Seasons && model.data) {
+    model.setUpright(false);
     if (model.world !== 'uranus') model.compare('uranus');
     model.close = false;
     model.stop(2);

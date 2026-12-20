@@ -288,9 +288,9 @@ export function WorldScenes({
                 <img src="/scenes/neptune-pass.jpg" alt=""/>
                 <span>Voyager 2 at Neptune</span>
               </button>}
-              {seasons && <button type="button" className="world-scenes__shot" data-scene-id="seasons" data-scene-title="A year on Uranus" onClick={()=>choose(seasons)}>
-                <img src="/scenes/uranus-year.jpg" alt=""/>
-                <span>A year on Uranus</span>
+              {seasons && <button type="button" className="world-scenes__shot" data-scene-id="seasons" data-scene-title={"A year on "+world.name} onClick={()=>choose(seasons)}>
+                <img src={world.id==='earth'?'/scenes/apollo17-earth.jpg':world.id==='saturn'?'/scenes/ring-rain.jpg':'/scenes/uranus-year.jpg'} alt=""/>
+                <span>A year on {world.name}</span>
               </button>}
               {descent && <button type="button" className="world-scenes__shot" data-scene-id="descent" data-scene-title="Descent to Venus" onClick={()=>choose(descent)}>
                 <img src="/scenes/venus-descent.jpg" alt=""/>

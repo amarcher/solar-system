@@ -317,12 +317,25 @@ try {
       await wait('26.7° N');
       await say('Compare Earth');
       await wait('23.4° N');
+      await say('Remove Earth’s tilt');
+      await wait('Hypothetical upright axis');
+      await say('Where is the Sun?');
+      await wait('Sun over equator');
+      await say('Restore natural tilt');
+      await wait('23.4° N');
       await say('Equinox');
       await wait('Sun over equator');
       await say('Go back');
       await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
       assert.equal(new URL(p.url()).pathname,'/planets/uranus');
       assert.deepEqual(errors,[]);
+      await say('Show me Earth without its tilt');
+      await wait('Hypothetical upright axis');
+      await say('Restore the tilt');
+      await wait('Earth comparison follows');
+      await say('Go back');
+      await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
+      assert.equal(new URL(p.url()).pathname,'/planets/earth');
       console.log('Stella planetary seasons and back');
     }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,180))));throw e}
     await browser.close();
