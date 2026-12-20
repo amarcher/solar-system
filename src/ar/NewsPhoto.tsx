@@ -4,6 +4,7 @@ import { melasPlate, reliefCaption } from './melasModel';
 import { loadMelas } from '../features/pilot/melas';
 import { RoverArc } from './RoverArc';
 import { fornax, fornaxSpan } from '../features/atlas/fornax';
+import {Pebbles} from '../features/dragonfly/Pebbles';
 import { huygens } from '../features/dragonfly/mission';
 import { KrakenRelief } from './KrakenRelief';
 import { useFrame } from '@react-three/fiber';
@@ -134,7 +135,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     return () => { live = false; texture.dispose(); };
   }, [image, player, report, comparison]);
 
-  const height = image === abell ? 1.16 : 1.51;
+  const height = image === abell ? 1.16 : frame ? 1.30 : 1.51;
   const creditHeight = 1.28 * attribution.image.height / attribution.image.width;
   const width = clipper || gold ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
   const scale = comparison ? stormScale(width, height) : undefined;
@@ -171,6 +172,8 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
   });
 
   return <group position={view.anchor} rotation-y={view.yaw}>
+    {view.pebbles && <group position={[.17,-.035,.75]} rotation-y={-.2}><Pebbles/></group>}
+    <group position-x={view.pebbles?-.37:0}>
     {view.relief?.grid && <MelasRelief view={{...view.relief,grid:view.relief.grid}} press={select}/>}
     {map && view.coast && <KrakenRelief map={map} coast={view.coast} press={()=>select(new Vector2(.5,.5))} finish={finishRoute}/>}
     {map && view.rover && <RoverArc view={view.rover} preview={map} pointer={pointer}/>}
@@ -248,9 +251,10 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
       <planeGeometry args={[1.28, creditHeight]} />
       <meshBasicMaterial map={attribution} transparent depthWrite={false} toneMapped={false} />
     </mesh>}
-    {(!map || !view.rover) && <mesh position-y={comparison ? height / 2 + .075 : view.relief?.grid ? .45 : map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
+    {(!map || !view.rover) && <mesh position-y={frame ? (view.credits ? -height / 2 - .066 : height / 2 + .075) : comparison ? height / 2 + .075 : view.relief?.grid ? .45 : map ? (view.coast ? .76 : -height / 2 - .066) : 0} raycast={() => {}}>
       <planeGeometry args={[.88, .88 / 6]} />
       <meshBasicMaterial map={credit} transparent depthWrite={false} toneMapped={false} />
     </mesh>}
+    </group>
   </group>;
 }

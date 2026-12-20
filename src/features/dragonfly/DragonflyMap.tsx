@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
+import {PebblePanel} from './Pebbles';
 import { Coast, type CoastControl } from './Coast';
 import { canyons, huygens, coastSource, isRadar, radarSource, vimsSource, seas, type Sea, source, type MapView } from './mission';
 import './map.css';
@@ -85,7 +86,8 @@ export function DragonflyMap({
     };
   }, [aerial, guiding, ready, failed, notice]);
   const channels = view === 'canyons' || view === 'branches';
-  const surface = view === 'huygens' || view === 'pebbles';
+  const sizes = view==='sizes';
+  const surface = view === 'huygens' || view === 'pebbles' || sizes;
   const frame = huygens.frame;
   const radar = isRadar(view);
   const vims = view === 'vims' || view === 'glint';
@@ -127,7 +129,7 @@ export function DragonflyMap({
       <header>
         {control(
           'back',
-          channels ? (view === 'branches' ? 'Show full image' : 'Close image') : surface ? (view === 'pebbles' ? 'Show full photo' : 'Close photo') : vims
+          channels ? (view === 'branches' ? 'Show full image' : 'Close image') : surface ? (sizes ? 'Back to photo' : view === 'pebbles' ? 'Show full photo' : 'Close photo') : vims
             ? global
               ? 'Close photo'
               : 'Show full photo'
@@ -258,6 +260,7 @@ export function DragonflyMap({
               ))}
           </div>
         )}
+        {sizes && ready && !failed && <PebblePanel/>}
         {failed && <p role="alert">{vims || surface ? 'Image unavailable' : 'Map unavailable'}</p>}
         {!failed && !ready && <p role="status">Loading Titan…</p>}
       </div>
@@ -271,6 +274,7 @@ export function DragonflyMap({
           ↗
         </a>
         {notice && <span role="alert">{notice}</span>}
+        {surface && ready && !failed && control(sizes?'photo':'lineup',sizes?'Hide models':'Compare pebbles', () => choose(sizes?'huygens':'sizes'))}
         {aerial && ready && control(guiding ? 'pause' : 'play', guiding ? 'Pause coastal flight' : 'Follow Kraken Mare coastline', toggleRoute)}
         {view === 'coast' && ready && control('sunrise', 'Tilt into illustrated aerial view', () => choose('aerial'))}
         {view === 'ligeia' && control('photo', 'Vid Flumina canyons', () => choose('canyons'))}

@@ -229,20 +229,22 @@ export default function ArApp() {
   // Handle each link once after placement. A chapter owns its destination,
   // even when the path also names a planet.
   const [sizes] = useState(() => readDiameterLink(linkedPath ?? ('/ar' + location.search)));
-  const [sunsetLink] = useState(() => {
+  const [observationLink] = useState(() => {
     const address = linkedPath ?? '/ar'+location.search;
     const [path,query] = address.split('#')[0].split('?');
     const values = new URLSearchParams(query).getAll('observation');
-    return ['/', '/ar', '/ar/'].includes(path) && values.length===1 && values[0]==='sunsets';
+    if (!['/', '/ar', '/ar/'].includes(path) || values.length!==1) return;
+    if (values[0]==='sunsets' || values[0]==='huygens') return values[0];
   });
-  const linked = useRef(sunsetLink ? 'sunsets' : moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath));
+  const linked = useRef(observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath)));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
       if (!linked.current || !controls.current) return;
-      const study=sunsetLink?'sunsets':linkedStudy(linkedPath);
+      const study=observationLink==='sunsets'?'sunsets':linkedStudy(linkedPath);
       const opened = sizes ? controls.current.showDiameters?.(sizes)
         : chapter ? controls.current.openChapter?.(chapter)
+        : observationLink==='huygens' ? controls.current.showPhoto('huygens')
         : study ? controls.current.openStudy(study,linkedPath?.split('?')[1])
         : controls.current.flyTo(linked.current);
       if (!opened) return;
@@ -251,7 +253,7 @@ export default function ArApp() {
       clearInterval(timer);
     }, 250);
     return () => clearInterval(timer);
-  }, [active, chapter, sizes, sunsetLink]);
+  }, [active, chapter, sizes, observationLink]);
 
   // Leaving the room is leaving the app: in the headset the page behind the session is never shown,
   // so staying on it would strand the viewer in an empty room with nothing to press.
@@ -301,7 +303,7 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">{sunsetLink ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          <h1 className="ar-page__title">{observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route.href}>
             {route.label}
           </a>}
@@ -312,7 +314,7 @@ export default function ArApp() {
             </p>
           ) : (
             <>
-              <p className="ar-page__text">{sunsetLink ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink
+              <p className="ar-page__text">{observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink
                 ? 'Hover above the site in VR or find the gold marker on the moon in your room.'
                 : eclipseLink
                 ? 'In VR, press play to watch Io eclipse the Sun over Europa’s ice. In your room, follow Io’s shadow to the gold dot on Europa. Sizes and distances are illustrated.'

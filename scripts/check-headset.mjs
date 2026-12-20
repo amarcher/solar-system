@@ -4689,6 +4689,19 @@ try {
       await p.waitForTimeout(500);
       await say('Show me the Huygens photo');
       await context('Huygens photographed Titan');
+      await say('Compare the pebbles');
+      await context('The models are life-size');
+      await p.waitForFunction(()=>scene.getObjectByName('Huygens size comparison'));
+      const sizes=await p.evaluate(()=>[15,4].map(width=>{
+        const mesh=scene.getObjectByName('Huygens model '+width+' cm');
+        mesh.geometry.computeBoundingBox();
+        const bounds=mesh.geometry.boundingBox;
+        const point=x=>eye.parent.worldToLocal(mesh.localToWorld(scene.position.clone().set(x,0,0)));
+        return point(bounds.min.x).distanceTo(point(bounds.max.x));
+      }));
+      assert.ok(Math.abs(sizes[0]-.15)<.00001 && Math.abs(sizes[1]-.04)<.00001,JSON.stringify(sizes));
+      await say('Back to the photo');
+      await p.waitForFunction(()=>!scene.getObjectByName('Huygens size comparison'));
       await p.waitForTimeout(400);
       const frame=await p.evaluate(()=>{
         const photo=scene.getObjectByName('Telescope photograph');

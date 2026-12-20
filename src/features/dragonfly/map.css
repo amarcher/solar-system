@@ -337,3 +337,29 @@
 @media (prefers-reduced-motion: no-preference) {
   .dragonfly-map__channels img { transition: transform .55s ease; }
 }
+
+[data-view='sizes'] .dragonfly-map__stage {
+  background: radial-gradient(ellipse at 67% 45%, #281c14, #07080b 58%, #020306);
+}
+[data-view='sizes'] .dragonfly-map__huygens {
+  position: absolute;
+  right: 62%;
+  width: min(35cqw, 47cqh);
+}
+.dragonfly-map__models {
+  position:absolute;
+  inset: 0 2% 0 40%;
+  touch-action:none;
+  cursor:grab;
+}
+.dragonfly-map__models:active { cursor: grabbing; }
+@container (aspect-ratio < 1) {
+  [data-view='sizes'] .dragonfly-map__huygens {
+    right:auto;
+    top:0;
+    height:47cqh;
+    width: auto;
+  }
+  .dragonfly-map__models { inset: 48% 3% 0; }
+}
+.dragonfly-map__models:focus-visible { outline: 2px solid #ffd58d; outline-offset: -3px; }
