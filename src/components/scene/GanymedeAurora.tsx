@@ -10,7 +10,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 const vertex = `
 uniform float seconds;
 uniform float magnification;
-varying vec4 curtain;
+centroid varying vec4 curtain;
 void main(){
   float pole = gl_InstanceID % 2 == 0 ? 1. : -1.;
   float a = uv.x * 6.2831853;
@@ -33,9 +33,11 @@ void main(){
 
 const fragment = `
 uniform float seconds;
-varying vec4 curtain;
+centroid varying vec4 curtain;
 void main(){
-  float h = curtain.y;
+  // At grazing angles an MSAA pixel center can lie outside the thin strip.
+  // Sample inside coverage and bound the exponential to keep NaNs out of bloom.
+  float h = clamp(curtain.y, 0., 1.);
   float t = seconds*.48;
   float a = curtain.x + .013*h;
   float fold = sin(5.*a + t) + .55*sin(13.*a - t);
