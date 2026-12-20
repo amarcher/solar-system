@@ -1,3 +1,4 @@
+import { auroraRequest, useAuroraStudy, goldGuide } from '../features/pilot/auroraStudy';
 import { DiameterDisplay, moonRuler } from '../voice/diameterPair';
 import { DiameterView } from '../components/scene/DiameterView';
 import { useFramePace } from './useFramePace';
@@ -942,6 +943,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const moon = virtual && session && lunar?.session === session ? lunar : undefined;
   const visiting = portal?.world==='europa' ? portal.moon : moon && !signal && !photo && !rock ? moon : undefined;
   const lift = visiting?.lift;
+  const aurora = useAuroraStudy(focusId==='ganymede' && !visiting && !rhythm);
   const canLift = !!visiting && !portal && !visiting.eclipse && resonant(visiting.anchor.id);
   const onMoon = !!visiting;
   const scene = useThree(state=>state.scene);
@@ -3788,6 +3790,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (flyTo(BODY_BY_ID.get('jupiter')!)) setOrbits('eccentric');
       });
       if (focusId !== 'ganymede') add('transit', 'Io transit', openPass);
+      else add('waves', aurora.label, aurora.toggle, aurora.compare);
     }
     if (rhythm) {
       if (tidalView && focusId === 'io')
@@ -4007,7 +4010,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       focusId: () => portal ? (portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa') : focusId,
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
       lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
-      gravity: tidalView ? (canMap ? hideTideMap ? 'Orbit map hidden. Offer “show the orbit map”. ' : mapHint : '') + 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity, acceleration) : undefined,
+      gravity: aurora.compare ? goldGuide + ' Offer “hide the gold trace” to return.' : tidalView ? (canMap ? hideTideMap ? 'Orbit map hidden. Offer “show the orbit map”. ' : mapHint : '') + 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity, acceleration) : undefined,
       section:globe?.section,rock,openBennu,signal:signal?.model,openSignal,
       photo,
       reducedWinds: reducedMotion,
@@ -4146,6 +4149,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       },
       sceneReading: question => {
         if(lift)return;
+        if (!active && !browsing && !surface && !visiting) {
+          const light=aurora.answer(question);
+          if(light)return light;
+          if(auroraRequest(question,false)==='open'){
+            if(!flyTo(BODY_BY_ID.get('ganymede')!))return 'Wait for placement.';
+            setOrbits('all');
+            return 'Opening Ganymede’s illustrated polar auroras. Wait for the scene update.';
+          }
+        }
         const size=jupiterDisk?.command(question);
         if(size)return size;
         const map = canMap && mapRequest(question);
@@ -4424,7 +4436,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -4717,7 +4729,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             headsetSpectrum={planet.id === 'saturn' && moonsOf === 'saturn'
               ? { infrared: focusId === 'titan' && infrared, reducedMotion, displayedIR, displayed: setDisplayedIR }
               : undefined}
-            roomAurora={focusId === "ganymede" && !visiting && !lift && !rhythm}
+            roomAurora={aurora.focused ? aurora.compare ? 'compare' : 'normal' : undefined}
             selectedMoonId={lift ? undefined : focusId === 'moon' || focusId === 'titan' || (rhythm && focusId && resonant(focusId)) ? focusId : undefined}
             tideSource={tideSource}
             tidalArrows={tidalView && tides && planet.id === 'jupiter'}

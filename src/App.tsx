@@ -1,3 +1,4 @@
+import { auroraRequest } from './features/pilot/auroraStudy';
 import {Descent,route as venusRoute,requestDescent} from './features/venus/descent';
 import {restoreStudy} from './features/interior/studyLink';
 import {BlueDot,dotRequest} from './features/dot/model';
@@ -570,6 +571,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(readExpedition()){
       const url=new URL(location.href);
       url.searchParams.delete('scene');
+      if(url.searchParams.get('compare')==='aurora')url.searchParams.delete('compare');
       url.searchParams.delete('clouds');
       url.searchParams.delete('terrain');
       url.searchParams.delete('melas');
@@ -951,6 +953,19 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     return 'Opening '+view.title+'. Wait for arrival.';
   };
   const tryLandscape=(message:string)=>{
+    const polarLight = auroraRequest(message,world?.id==='ganymede');
+    if(canExplore && !expedition && !interior && !wideOrbit && !cinemaMode && !gallery.current?.open &&
+        (polarLight==='open' || polarLight==='compare')){
+      sceneChoices.current?.close();
+      closeIce();
+      const comparison = polarLight==='compare' ? '&compare=aurora' : '';
+      history.pushState({fromExplorer:true},'', '/planets/jupiter/moons/ganymede?scene=orbit'+comparison);
+      goToMoon('jupiter','ganymede');
+      setFactsFor(null);
+      setToolbarOpen(false);
+      setExpedition('orbit');
+      return 'Opening Ganymede’s illustrated polar auroras. Wait for the scene update.';
+    }
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof BlueDot)&&dotRequest(message))return openBlueDot();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Passage)&&passageRequest(message,atNeptune))return openEncounter();
     const year=seasonEntry(message,atUranus);

@@ -3888,13 +3888,22 @@ try {
       process.exit(0);
     }
     if (process.env.XR_AURORA) {
-      await p.evaluate(() => guide.clientTools.navigate_to_moon({ name: 'Ganymede' }));
+      await say('Show me the auroras on Ganymede');
       await context('ultraviolet auroras');
       await p.waitForFunction(() => {
         const ribbons = scene.getObjectByName('ganymede-aurora');
         return ribbons?.parent.userData.destination.id === 'ganymede' && eye.cameras.length === 2 &&
           ribbons.material.uniforms.seconds.value > .25;
       });
+      await say('What if there were no ocean?');
+      await context('gold trace follows');
+      await p.waitForFunction(()=>scene.getObjectByName('ganymede-aurora')?.count===6);
+      await say('Hide the gold trace');
+      await p.waitForFunction(()=>scene.getObjectByName('ganymede-aurora')?.count===4);
+      await say('Show controls');
+      await p.waitForFunction(()=>panels()['Compare without an ocean']);
+      await select('Compare without an ocean');
+      await p.waitForFunction(()=>scene.getObjectByName('ganymede-aurora')?.count===6);
       await say('Show me orbital resonance');
       await p.waitForFunction(() => scene.getObjectByName('resonance-plane-ganymede') &&
         !scene.getObjectByName('ganymede-aurora'));

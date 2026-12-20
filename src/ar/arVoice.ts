@@ -1,3 +1,4 @@
+import { studyHint } from '../features/pilot/auroraStudy';
 import { auroraBrief } from '../data/ganymedeAurora';
 import {insideHint} from '../features/interior/jupiter';
 import { earthNightMap } from '../data/textureManifest';
@@ -142,7 +143,7 @@ export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMod
         ? ['Select a point on the globe to mark it. The land icon opens the marked spot or a preset view if none is marked. Offer “find a spot with Jupiter on the horizon” to mark a location. Wait for an explicit request.']
         : []),
       ...(focusId === 'io' && !rhythm ? ['The stretch icon opens Io’s tides. Use the volcano icon there to see Juno readings. The orbit icon opens the three-moon resonance.'] : []),
-      ...(focusId === 'ganymede' ? [ganymedeMapNote, rhythm ? '' : auroraBrief] : []),
+      ...(focusId === 'ganymede' ? [ganymedeMapNote, rhythm ? '' : auroraBrief + ' ' + studyHint] : []),
       ...(focusId === 'titan' ? [
         titanIR ? 'Cassini infrared selected. The warm-tinted 938 nm image reveals the surface beneath the haze. Offer “bring the haze back”.'
           : 'Illustrated visible haze hides the ground. Offer “show me Titan in infrared” to see the Cassini surface mosaic.',
