@@ -784,8 +784,52 @@ try {
           await section();
           await p.waitForTimeout(1800);
           await p.screenshot({path:'/tmp/io-stereo.jpg',quality:95});
+          const mapState=()=>p.evaluate(()=>{
+            const map=scene.getObjectByName('Tide map');
+            const u=map.children[0].material.uniforms;
+            return {anchor:map.position.toArray(),turn:map.quaternion.toArray(),
+              focus:u.focus.value,source:u.source.value,moons:u.moon.value.map(v=>v.toArray())};
+          });
+          await say('Hide the orbit map');
+          await p.waitForFunction(()=>!scene.getObjectByName('Tide map'));
+          await say('Show the orbit map');
+          await p.waitForFunction(()=>scene.getObjectByName('Tide map')?.visible);
+          await say('Explain the orbit map');
+          await context('Io in amber');
+          const initialMap=await mapState();
+          assert.equal(initialMap.focus,0);
+          await p.evaluate(()=>device.position.x+=.12);
+          await p.waitForTimeout(400);
+          const leaning=await mapState();
+          assert.deepEqual(leaning.anchor,initialMap.anchor);
+          assert.deepEqual(leaning.turn,initialMap.turn);
+          await p.evaluate(()=>device.position.x-=.12);
+          const dot=async(id,hold,hand=false)=>{
+            await p.waitForFunction(([id,hand])=>{
+              aimAt('Tide dot '+id,0,hand);
+              return scene.getObjectByName('Tide map').children[0].material.uniforms.hover.value===
+                ['io','europa','ganymede','jupiter'].indexOf(id);
+            },[id,hand],{timeout:4500});
+            const squeeze=value=>p.evaluate(([hand,v])=>hand?device.hands.right.updatePinchValue(v):trigger(v),[hand,value]);
+            await squeeze(1);
+            await p.waitForTimeout(hold?850:130);
+            await squeeze(0);
+            await p.waitForTimeout(240);
+          };
+          await say('Resume');
+          await dot('europa',true);
+          await p.waitForFunction(()=>!!scene.getObjectByName('europa tidal field'));
+          const pairedMap=await mapState();
+          assert.equal(pairedMap.source,1);
+          assert.notDeepEqual(pairedMap.moons,initialMap.moons);
+          await say('Hide controls');
+          await p.waitForTimeout(850);
+          await p.screenshot({path:'/tmp/io-tide-map.png'});
+          await dot('europa',true);
+          await p.waitForFunction(()=>!scene.getObjectByName('europa tidal field'));
           await say('Close the cutaway');
           await p.waitForFunction(()=>!scene.getObjectByName('Io mantle'));
+          await say('Show controls');
           await press('Inside Io');
           await section();
           await say('What are those glowing seams?');
@@ -814,6 +858,25 @@ try {
           await p.waitForFunction(()=>!scene.getObjectByName('Io mantle'));
           await say('Show me inside Io');
           await section();
+          const hands=!!process.env.HAND;
+          if(hands){
+            await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point'});
+            await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand));
+          }
+          await dot('europa',true,hands);
+          await say('Pause');
+          await p.waitForTimeout(450);
+          const stopped=await mapState();
+          assert.equal(stopped.source,1);
+          await dot('europa',false,hands);
+          await p.waitForFunction(()=>scene.getObjectByName('Tide map')?.visible && scene.getObjectByName('io tidal field'));
+          const reverse=await mapState();
+          assert.equal(reverse.focus,1);
+          assert.equal(reverse.source,0);
+          assert.deepEqual(reverse.moons,stopped.moons);
+          await dot('jupiter',false,hands);
+          await p.waitForFunction(()=>!scene.getObjectByName('Tide map'));
+          if(hands)await p.evaluate(()=>{device.primaryInputMode='controller'});
           await press('Back to my room');
           assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
           assert.deepEqual(guideErrors,[]);

@@ -420,6 +420,12 @@ The pink arcs show the ratio of the two accelerations due to mutual gravity. The
 
 Use the gravity browser check and the PACE branches of the web and headset guide checks. Verify angle preservation, order of the masses, live estimates at both extrema, shared links, and the return to equal forces.
 
+### Following a tide in Quest
+
+Open [Io’s cutaway in Quest](https://spaceexplorer.tech/ar?launch=app&link=%2F%3Fscene%3Dio-flex%26section%3Dio). The orbit map sits beside the moon in the room and in space. Amber, cyan and violet mark Io, Europa and Ganymede. The map shares the web diagram’s illustrative spacing, enlarged eccentricities and deformation. It follows the staged resonance clock, including slow motion, scrubbing, and the loss of orbital eccentricity when tugs are disabled.
+
+Hold the cyan dot for half a second to see Europa’s tide on Io. The mint line identifies the source. The gold links show neighboring alignments. Select the cyan dot briefly to follow Europa with Io as the source. Select Jupiter at the center to return to the overview. Ask Stella to explain, hide or show the orbit map. The IO_SECTION XR check tests pointing, a hold during playback, a paused role swap and return. Add HAND=1 for a pinch in full VR. Check reach, comfort and legibility in both eyes with a wearer.
+
 ### Io without resonant tugs
 
 [Open Io’s interior](https://spaceexplorer.tech/?scene=io-flex&section=io). Ask Stella “Turn off resonant tugs”, “How much eccentricity is left?” and “Restore resonant tugs”. The broken chain in More or the headset controls starts the same comparison. Resume if paused. The inset, the body and the gold seams use one changing eccentricity. Pause, speed and copied snapshots include the experiment. A scrub or a seek lets visitors examine other phases at the current eccentricity. Closing the section or choosing circular orbits clears the experiment.

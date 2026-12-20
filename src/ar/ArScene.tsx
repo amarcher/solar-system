@@ -102,6 +102,8 @@ import { transitRadius } from '../features/pilot/ioTransit';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
 import { forcingLabel, forcingBrief, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
 import {ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
+import { TideMap } from './TideMap';
+import { mapHint, mapRequest } from '../features/pilot/orbitInset';
 import {resonant} from '../features/pilot/resonance';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -274,7 +276,7 @@ const pointAt = (target: object, inspect = false, control = false) => ({
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
  * drag of the selected resonant moon or the whole scene if it moves first.
  */
-type Tap = { id: string; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+type Tap = { id: string; tideMap?: boolean; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
 const pinch = { pendingTap: null as Tap | null, onButton: false };
 const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
@@ -2075,7 +2077,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       press:(band:RingContact)=>holdTap({id:ringId,band}),
     };
   },[ringId]);
-  const tap = ({id,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+  const tap = ({id,tideMap,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
     if (sizePair || diameter) {
       if (sizePair && diameter && (diameter===sizePair.a.id || diameter===sizePair.b.id)) {
         const target=BODY_BY_ID.get(diameter);
@@ -2184,6 +2186,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       const { source, target } = tideSource;
       if (resonance(source === 'io' ? 'io-flex' : source))
         setField({ target: source, source: target });
+      return;
+    }
+    if (tideMap) {
+      if (tidalView && (resonant(id) || id==='jupiter')) {
+        if (id===focusId) return;
+        resonance(id==='io' ? 'io-flex' : id);
+      }
       return;
     }
     if (id===focusId) back();
@@ -2763,8 +2772,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
   const choices = choicesFor(focusId);
   const scope = pickerScope(focusId, choices);
+  const [hideTideMap,setHideTideMap] = useState(false);
   const compact = !!scope && picker === scope;
   const browsing = compact || !!(sea && !active && surface?.browsing);
+  const canMap = session && tidalView && !inspecting && !photo && !browsing && !sizePair;
   function pointedChoice() {
     const target = aimedControl;
     return target && 'previewScope' in target && target.previewScope === scope && 'label' in target
@@ -3435,7 +3446,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       focusId: () => portal ? (portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa') : focusId,
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
       lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
-      gravity: tidalView ? 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity, acceleration) : undefined,
+      gravity: tidalView ? (canMap ? hideTideMap ? 'Orbit map hidden. Offer “show the orbit map”. ' : mapHint : '') + 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity, acceleration) : undefined,
       section:globe?.section,rock,openBennu,signal:signal?.model,openSignal,
       photo,
       reducedWinds: reducedMotion,
@@ -3541,6 +3552,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       sceneReading: question => {
         const size=jupiterDisk?.command(question);
         if(size)return size;
+        const map = canMap && mapRequest(question);
+        if (map) {
+          const hide=map==='hide' || map==='dismiss';
+          if (map!=='explain') setHideTideMap(hide);
+          if (hide || (map==='explain' && hideTideMap)) return 'Orbit map hidden. Say “show the orbit map” to restore it.';
+          return mapHint;
+        }
         const forcing = insideIo && forcingRequest(question);
         if (forcing) {
           if (visibleOrbits === 'circular') return 'Restore eccentric orbits first. The circular comparison holds all three tracks round.';
@@ -3805,7 +3823,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, roomPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -3817,6 +3835,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
       {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
+        {canMap && !hideTideMap && <TideMap
+          clock={clock} focus={focusId} source={tides ? tideSource?.source ?? 'jupiter' : undefined}
+          head={trackedHead} anchor={()=>flightRef.current.elapsed >= FLIGHT_SECONDS ? flightRef.current.to.anchor : undefined}
+          press={id=>holdTap({id,tideMap:true})}/>}
         {sizePair && <DiameterView room pair={sizePair} display={diameters}
           select={body=>holdTap({id:'diameter',diameter:body.id})}/>}
         {ascent && <LaunchHorizon route={ascent}/>}

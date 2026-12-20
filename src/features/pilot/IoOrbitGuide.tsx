@@ -3,23 +3,10 @@ import type { ResonanceClock } from './alignment';
 import { relativeTide } from './moonReading';
 import { phaseAt } from './orbitDrag';
 import { beats, conjunctionStrength, type ResonantMoon } from './resonance';
+import { insetMoons as moons, insetRadius as radius, insetSize as size, insetPairs as pairs, insetDistance as distance } from './orbitInset';
 import './IoOrbitGuide.css';
 
 const tau = Math.PI * 2;
-const moons = ['io', 'europa', 'ganymede'] as const;
-const radius = { io: 35, europa: 54, ganymede: 73 };
-const size = { io: 6.6, europa: 5, ganymede: 5.4 };
-const pairs = [
-  ['io', 'europa'],
-  ['europa', 'ganymede'],
-] as const;
-
-// These rings use diagram spacing. Preserve each orbit's true longitude,
-// including Europa's reversed apsides and the transition to circles.
-function distance(id: ResonantMoon, angle: number, e: number) {
-  return (radius[id] * (1 - e * e)) / (1 + e * Math.cos(angle - beats[id].peri));
-}
-
 const names = { io: 'Io', europa: 'Europa', ganymede: 'Ganymede' };
 
 export function IoOrbitGuide({
