@@ -14,7 +14,7 @@ import { voyagerReport } from '../data/voyager';
 import { voyagerRequest } from '../features/voyager/model';
 import { changePeriod, newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
 import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from '../voice/junoStory';
-import { archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
+import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOffer, cassiniOpening, archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
 import { newsBrief, recentNews, type NewsItem } from '../voice/news';
 import { publicationAnswer, newsFollowUp, newsWorlds, returnToReport } from '../voice/newsWorlds';
 
@@ -46,6 +46,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
       story.archived === 'juno-io' ? junoOffer : '',
       story.archived === 'dragonfly' && photo ? landingOffer : '',
+      story.archived === 'cassini-glint' && photo ? cassiniOffer : '',
       story.link === marsReport.link && photo ? 'Offer “show me the panorama” to see Mishe Mokwa with Curiosity or “show me Singing Canyon” for Perseverance.' : '',
       story.link === bennuReport.link ? 'Offer “show me Bennu” to inspect the asteroid or “show me the sample site” to see Nightingale.' : '',
       story.link === voyagerReport.link
@@ -118,6 +119,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       return answer;
     }
     const juno = junoStoryRequest(message);
+    const cassini = cassiniStoryRequest(message);
     if (headlines && items.length) {
       const action = headlineTurn(message,index,items.length);
       if (action) {
@@ -129,18 +131,19 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         answer = Promise.resolve(action.error ?? describe());
         return answer;
       }
-      if (!keep || requested || juno || dragonflyStoryRequest(message)) items = [];
+      if (!keep || requested || juno || cassini || dragonflyStoryRequest(message)) items = [];
       else if (!changePeriod(message) && !newsTopic(message, focusId) && !wantsStoryArchive(message)) return;
     }
     headlines = false;
-    if (juno || wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
+    if (juno || cassini || wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
       photo?.();
       snapshot = undefined;
       period = undefined;
       saved = undefined;
       offered = undefined;
       index = 0;
-      items = storyArchive(juno ? 'Juno' : dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      items = storyArchive(cassini ? 'Cassini' : juno ? 'Juno' : dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      if (cassini && items[0]?.archived !== 'cassini-glint') items = [];
       if (juno && items[0]?.archived !== 'juno-io') items = [];
       if (dragonflyStoryRequest(message) && items[0]?.archived !== 'dragonfly') items = [];
       answer = Promise.resolve(items.length ? describe() : 'No archived stories available for this date.');
@@ -195,6 +198,16 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items = [];
         return answer = Promise.resolve(junoOpening);
       }
+    }
+    if (story.archived === 'cassini-glint') {
+      const evidence = glintAnswer(message);
+      if (evidence) return answer = Promise.resolve('Answer in place. ' + evidence);
+    }
+    if (photo && story.archived === 'cassini-glint' && reflectionRequest(message)) {
+      if (!photo('vims')) return Promise.resolve('The Cassini image is unavailable. Stay with the story.');
+      saved = items;
+      items = [];
+      return answer = Promise.resolve(cassiniOpening);
     }
     if (photo && story.archived === 'dragonfly' && landingMapRequest(message)) {
       if (!photo('landingMap')) return Promise.resolve('The landing map is unavailable. Stay with the story.');
@@ -310,5 +323,5 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     }
     return answer;
   }
-  return { begin, open, viewingDragonfly: () => items[index]?.archived === 'dragonfly', viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingGold: () => items[index]?.link === goldReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
+  return { begin, open, viewingCassini: () => items[index]?.archived === 'cassini-glint', viewingDragonfly: () => items[index]?.archived === 'dragonfly', viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingGold: () => items[index]?.link === goldReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
 }

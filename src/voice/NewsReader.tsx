@@ -191,8 +191,15 @@ export function NewsReader({
                     <span>▶ Roman · 8 s<small>NASA, JPL, Caltech/IPAC, STScI</small></span>
                   </button>
                 )}
+                {news.isCassini && (
+                  <button type="button" className="news-reader__model" onClick={news.openTitanImage}
+                    aria-label="See Cassini’s reflection on Kraken Mare">
+                    <img src="/scenes/PIA18432.jpg" alt="" />
+                    <span>See the glint ↗<small>NASA / JPL-Caltech / Univ. Arizona / Univ. Idaho</small></span>
+                  </button>
+                )}
                 {news.isDragonfly && (
-                  <button type="button" className="news-reader__model" onClick={news.openLandingMap}
+                  <button type="button" className="news-reader__model" onClick={news.openTitanImage}
                     aria-label="Open Dragonfly landing map">
                     <img src="/scenes/ahmakiq.webp" alt="" draggable={false} />
                     <span>Landing map ↗<small>NASA / Jason Barnes</small></span>
@@ -324,7 +331,7 @@ export function NewsReader({
                   <img src="/scenes/curiosity.webp" alt="" />
                   <img src="/scenes/bennu.webp" alt="" />
                 </span>
-                NASA archive{archiveHint(reader.topic) && (/^(Io|Juno)$/i.test(reader.topic ?? '') ? ' · Juno (2024)' : ' · Dragonfly (2026)')} <span aria-hidden="true">→</span>
+                NASA archive{archiveHint(reader.topic) && (/^(Io|Juno)$/i.test(reader.topic ?? '') ? ' · Juno (2024)' : /^(Cassini|Kraken Mare)$/i.test(reader.topic ?? '') ? ' · Cassini (2014)' : ' · Dragonfly (2026)')} <span aria-hidden="true">→</span>
               </button>
             )}
           </div>

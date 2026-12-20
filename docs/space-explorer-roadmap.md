@@ -517,3 +517,11 @@ Run `SHOTS=1 node scripts/check-ring-ice.mjs http://localhost:4326` and inspect 
 A repeat descent at Encke could miss hundreds of milliseconds immediately after changing the action pair. Moving the same ice without rebuilding the controls was smooth. In short USB Quest 3 trials, requesting a readback-friendly 2D canvas for just the icon or just its label still left stalls above 250 ms. Requesting it for both reduced most repeated gaps to 13–22 ms. First changes and wake can still be slower. This is a browser hint, with no changes to the WebGL scene or animated posters.
 
 The XR_RING_ICE headset check inspects the actual icon and hint before and after descent. For hardware verification, enter from the ring window, wait for arrival, then compare the longest XR frame intervals around repeated rise and descent commands. Record the first transition separately from warmed playback. These short scripted checks do not establish sustained performance while wearing the headset or casting.
+
+### From Cassini’s sunglint to Kraken Mare
+
+Open `/?story=cassini-glint` on the web or ask Stella to “open the Cassini story” on web or Quest. Ask to see the reflection, find the glint and fly over Kraken Mare. In the headset, entering immersion needs a deliberate choice. “Back to the image” restores the close view. “Back to the story” returns to the archive. A search for current Cassini or Kraken Mare news can suggest this historical report separately.
+
+[NASA PIA18432](https://science.nasa.gov/resource/specular-spectacular/) is a near-infrared mosaic acquired August 21, 2014 and published October 30. The flight uses an imagined sea surface and different light. Ask “Why is it so bright?” or “Can we see the waves?” while looking at the image.
+
+Run GLINT_STORY=1 with check-guide.mjs and check-headset.mjs using the local scripted Stella setup. Include ROOM_GUIDE=1 for the room handoff. Run check-story-archive.mjs with BASE_URL pointing to the production preview to visit each archive entry with touch and mouse. This last check simulates feed failure and local recovery.

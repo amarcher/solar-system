@@ -226,7 +226,7 @@ try {
     await p.waitForTimeout(1250);
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -2333,6 +2333,31 @@ try {
       assert.deepEqual(guideErrors,[]);
       await browser.close();
       process.exit(0);
+    }
+    if (process.env.GLINT_STORY) {
+      await p.waitForFunction(()=>window.guide);
+      await say('Open the Cassini story');
+      await context('Cassini caught sunlight bouncing');
+      await say('Show me the reflection');
+      await context('Titan · Near infrared');
+      await say('Find the glint');
+      await context('saturated Cassini');
+      await say('Why is it so bright?');
+      await context('Kraken Mare acted like a mirror');
+      await p.waitForFunction(()=>scene.getObjectByName('Telescope photograph')?.material.map);
+      await say('Fly over Kraken Mare');
+      if (room) await context('Select the star icon');
+      else {
+        await context('back to the map');
+        await p.waitForFunction(()=>scene.getObjectByName('Titan surface')?.visible);
+        await say('Take me back to the image');
+        await context('saturated Cassini');
+      }
+      await say('Back to the story');
+      await context('Cassini caught sunlight bouncing');
+      assert.deepEqual(guideErrors,[]);
+      console.log(room?'AR':'VR','Cassini archive → infrared → glint → story passed');
+      await browser.close(); process.exit(0);
     }
     if (process.env.JUNO_STORY) {
       await p.waitForFunction(()=>window.guide);

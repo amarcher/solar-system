@@ -24,6 +24,13 @@ try {
       if (url.pathname === '/api/astronomy-news') {
         requests++;
         if (down) return route.fulfill({status:503, json:[]});
+        // Local Vite preview has no serverless API. Simulate feed recovery
+        // separately from the real, bundled archive.
+        if (['localhost','127.0.0.1'].includes(base.hostname))
+          return route.fulfill({json: [{
+            title: 'Test report', link: 'https://science.nasa.gov/', excerpt: '',
+            published: new Date().toISOString().slice(0,10),
+          }]});
       }
       return route.continue();
     });
@@ -46,11 +53,13 @@ try {
     await press('NASA archive');
     const seen = new Set();
     const headline = reader.getByRole('link');
-    for (let i=0; i<12; i++) {
+    const total = Number((await reader.locator('footer span').innerText()).split('/')[1]);
+    assert.ok(total >= 14);
+    for (let i=0; i<total; i++) {
       await reader.getByText('NASA archive', {exact:true}).waitFor();
       const link = await headline.getAttribute('href');
       const published = await reader.locator('time').getAttribute('datetime');
-      assert.match(link,/^https:\/\/(www|science)\.nasa\.gov\//);
+      assert.match(link,/^https:\/\/(www|science|www\.jpl)\.nasa\.gov\//);
       assert.ok(Date.parse(published)<=Date.now());
       assert.ok(!seen.has(link));
       seen.add(link);
@@ -108,6 +117,19 @@ try {
         await press('Play Roman coronagraph sequence');
         await p.waitForFunction(()=>document.querySelector('.roman-clip video')?.readyState>=2);
         await press('Back to story');
+      } else if (link.includes('/specular-spectacular/')) {
+        await press('See Cassini’s reflection on Kraken Mare');
+        await press('Zoom to the sunglint');
+        await press('Fly over Kraken Mare');
+        await p.waitForURL(/scene=kraken/);
+        await p.goBack();
+        await p.getByRole('button',{name:'Fly over Kraken Mare'}).waitFor();
+        await press('Show full photo');
+        await press('Close photo');
+      } else if (link.includes('jovian-moons-volcanic-rage')) {
+        await press('Look inside Io');
+        await p.waitForURL(/section=io/);
+        await p.goBack();
       } else if (link.includes('/blogs/dragonfly/')) {
         await reader.locator('.news-reader__model img').evaluate(img=>img.decode());
         await shot('dragonfly');
@@ -130,7 +152,7 @@ try {
         await press(link.includes('bennu') ? 'Explore Bennu in 3D' : 'Send a signal to Voyager');
         await press('Back to report');
       } else {
-        await reader.locator('.news-reader__comparison img').evaluate(img => img.decode());
+        await reader.locator('.news-reader__comparison img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
         await reader.locator('.news-reader__comparison').click();
         await press('Back to story');
       }
@@ -141,6 +163,7 @@ try {
       console.log(touch ? 'Touch' : 'Mouse', published, await headline.innerText());
       await press('Next story');
     }
+    assert.ok(seen.has('https://science.nasa.gov/resource/specular-spectacular/'));
     assert.equal(await headline.getAttribute('href'), [...seen][0]);
     down = false;
     await press('Check latest news');

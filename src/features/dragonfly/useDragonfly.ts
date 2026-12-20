@@ -1,13 +1,13 @@
 import { returnToReport } from '../../voice/newsWorlds';
 import type { CoastMemory } from './Coast';
 import { useEffect, useRef, useState } from 'react';
-import { mapPlate, parentMap, mapBrief, mapCommand, type MapView } from './mission';
+import { glintAnswer, mapPlate, parentMap, mapBrief, mapCommand, type MapView } from './mission';
 
 function initial(): MapView | undefined {
   const url = new URL(location.href);
   if (url.searchParams.get('observation') === 'vid-flumina' && !url.searchParams.has('atlas')) return 'canyons';
   if (url.searchParams.get('observation') === 'huygens' && !url.searchParams.has('atlas')) return 'huygens';
-  if (url.searchParams.get('observation') === 'sunglint' && !url.searchParams.has('atlas')) return 'vims';
+  if (url.searchParams.get('observation') === 'sunglint' && !url.searchParams.has('atlas')) return history.state?.cassiniStory && history.state?.glintCrop ? 'glint' : 'vims';
   if (url.searchParams.get('observation') === 'survey' && !url.searchParams.has('atlas'))
     return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey';
   if (url.searchParams.get('observation') === 'aerial' && !url.searchParams.has('atlas')) return 'aerial';
@@ -53,7 +53,8 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     choose(undefined);
   }
   function leaveStoryMap() {
-    if (history.state?.dragonflyStory && new URL(location.href).searchParams.get('observation') === 'dragonfly') {
+    const image = new URL(location.href).searchParams.get('observation');
+    if ((history.state?.dragonflyStory && image === 'dragonfly') || (history.state?.cassiniStory && image === 'sunglint')) {
       history.back();
       return true;
     }
@@ -67,7 +68,11 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
   }
   function flyover() {
     const pose = handle.current?.pose;
-    close();
+    if (history.state?.cassiniStory && new URL(location.href).searchParams.get('observation') === 'sunglint') {
+      history.replaceState({...history.state, glintCrop:view === 'glint'}, '');
+      choose(undefined);
+      report(undefined);
+    } else close();
     if (view === 'coast' || view === 'aerial' || view === 'survey') remember(pose);
     if (view) visitSea(view === 'survey' ? 'aerial' : view);
   }
@@ -80,7 +85,11 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     if (view) descend(view);
   }
   function follow(message: string) {
-    if (view && returnToReport(message) && leaveStoryMap()) return 'Returning to the archived Dragonfly report.';
+    if (view && returnToReport(message) && leaveStoryMap()) return history.state?.cassiniStory ? 'Returning to the archived Cassini report.' : 'Returning to the archived Dragonfly report.';
+    if (view === 'glint' || view === 'vims') {
+      const evidence = glintAnswer(message);
+      if (evidence) return 'Answer in place. ' + evidence;
+    }
     const next = mapCommand(message, view);
     if (!next) return;
     if ((view === 'coast' || view === 'aerial' || view === 'survey') && ((next === view && /(?:zoom in|get closer)[.!?]?$/i.test(message.trim())) || (next === 'back' && /zoom out[.!?]?$/i.test(message.trim())))) {
@@ -102,7 +111,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
         back();
         return describe(parent);
       }
-      if (leaveStoryMap()) return 'Returning to the archived Dragonfly report.';
+      if (leaveStoryMap()) return history.state?.cassiniStory ? 'Returning to the archived Cassini report.' : 'Returning to the archived Dragonfly report.';
       close();
       return 'Closed the map.';
     }

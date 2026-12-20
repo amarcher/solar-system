@@ -7,13 +7,13 @@ const now = Date.parse('2026-12-17T18:00Z');
 
 it('keeps the release date separate from observation time and the fresh feed', () => {
   const stories = storyArchive('Mars', now);
-  expect(new Set(stories.map(item => item.link)).size).toBe(13);
+  expect(new Set(stories.map(item => item.link)).size).toBe(14);
   expect(stories[0].published).toBe('2026-12-08');
   expect(stories[0].excerpt).toContain('2025');
   expect(newsBrief(stories)).toContain('Never present it as current news');
-  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name', 'How Juno looked inside Io without landing']);
-  expect(storyArchive(undefined, Date.parse('2025-01-01')).map(s=>s.archived)).toEqual(['juno-io']);
-  expect(storyArchive(undefined, Date.parse('2024-12-11'))).toEqual([]);
+  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name', 'How Juno looked inside Io without landing', 'Cassini caught sunlight bouncing off a sea on Titan']);
+  expect(storyArchive(undefined, Date.parse('2025-01-01')).map(s=>s.archived)).toEqual(['juno-io', 'cassini-glint']);
+  expect(storyArchive(undefined, Date.parse('2014-10-29'))).toEqual([]);
 });
 
 it('only opens the archive on explicit requests', () => {
@@ -96,4 +96,34 @@ it('keeps Juno evidence, an unavailable cutaway and a return separate from live 
   expect(visit).toHaveBeenCalledWith('inside-io');
   expect(await guide.begin('Back to the story',false)).toBe(story);
   expect(load).toHaveBeenCalledTimes(1);
+});
+
+it('offers Cassini only as a dated alternative and keeps evidence questions in the story', async () => {
+  const load = vi.fn(async () => []);
+  const photo = vi.fn(() => true);
+  const visit = vi.fn(() => false);
+  const news = headsetNews(visit, load, photo);
+  const missing = await news.begin('Any news about Kraken Mare?', true);
+  expect(missing).toContain('feed is unavailable');
+  expect(missing).toContain('October 30, 2014');
+  expect(photo.mock.calls.flat().filter(Boolean)).toEqual([]);
+  const archived = await news.begin('Open the Cassini story', false);
+  expect(archived).toContain('NASA archive');
+  expect(archived).toContain('show me the reflection');
+  expect(await news.begin('When was the image taken?', false, true)).toContain('August 21, 2014');
+  expect(await news.begin('Does this prove there are waves?', false, true)).toContain('cannot resolve');
+  expect(visit).not.toHaveBeenCalled();
+  expect(photo.mock.calls.flat().filter(Boolean)).toEqual([]);
+  await news.begin('Show me the reflection', false);
+  expect(photo).toHaveBeenLastCalledWith('vims');
+  expect(await news.begin('Back to the story', false)).toContain('Cassini caught sunlight');
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+it('does not turn a mention or negation into a Cassini visit', () => {
+  const photo = vi.fn(() => true);
+  const news = headsetNews(() => false, async () => [], photo);
+  for (const text of ['Do not open the Cassini story', 'What was the Cassini story?', 'Show me the reflection'])
+    expect(news.begin(text, false)).toBeUndefined();
+  expect(photo).not.toHaveBeenCalled();
 });

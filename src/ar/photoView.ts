@@ -212,6 +212,7 @@ export function photoBrief(view: PhotoView) {
       radar ? 'Cassini radar of Titan’s north, 2004–2013. Dark blue and black mark liquid. Offer “find Kraken Mare”, “find Ligeia Mare”, “find Punga Mare” or “show me the coastline of Kraken Mare” for a closer radar crop.'
         : 'Cassini VIMS, August 21, 2014. The Sun was 40 degrees above Kraken Mare. Offer “find the glint”.',
       view.marker ?? (view.detail ? 'The visitor enlarged a detail.' : 'Full image.'),
+      view.fromReport ? 'Offer “back to the story”.' : '',
       'Historical observation. The illustrated flight has invented shores and different light. Say “next photo” to switch instruments or “back” to return.', image.source,
     ].join(' ');
   }
