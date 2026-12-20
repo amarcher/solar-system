@@ -1,3 +1,4 @@
+import { auroraPhoto, auroraPhotoBrief, asksAuroraPhoto, backToAurora } from './auroraPhoto';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useWindGrid, windBrief, windRequest, type Winds } from './jovianWind';
 import { plumeInset, plumePhoto, ioPhotoRequest, ioPhotoBrief, type IoPhoto } from './ioPhotos';
@@ -8,11 +9,11 @@ export function useJupiterPhoto(
   enabled: boolean,
   clockContinues: boolean,
   dismissControls: () => void,
-  selected?: IoPhoto,
+  selected?: IoPhoto | typeof auroraPhoto,
   startWithEarth = false,
   startWind = false,
 ) {
-  const [plate, setPlate] = useState<IoPhoto>();
+  const [plate, setPlate] = useState<IoPhoto | typeof auroraPhoto>();
   const [view, choose] = useState<JupiterPhotoView | undefined>(startWithEarth ? 'earth' : undefined);
   const reduced = useReducedMotion();
   const [wind, setWind] = useState<Winds>(startWind ? 'flow' : 'off');
@@ -25,13 +26,13 @@ export function useJupiterPhoto(
     setPlate(undefined);
     choose(undefined);
   }
-  function show(next: JupiterPhotoView, image?: IoPhoto) {
+  function show(next: JupiterPhotoView, image?: IoPhoto | typeof auroraPhoto) {
     if (!enabled) return;
     if (!view || image !== plate || (next === 'earth') !== (view === 'earth')) report('loading');
     setPlate(image);
     if (next !== 'earth' || view !== 'earth') setWind('off');
     if (next === 'earth') setPosition(1);
-    if (!image || image === plumePhoto) dismissControls();
+    if (!image || image === plumePhoto || image === auroraPhoto) dismissControls();
     choose(next);
   }
   function select(next: JupiterPhotoView) {
@@ -43,7 +44,7 @@ export function useJupiterPhoto(
   const brief =
     enabled && view
       ? plate
-        ? ioPhotoBrief(plate, status, view !== 'full', plate === plumePhoto
+        ? plate.instrument === 'stis' ? auroraPhotoBrief(status, view !== 'full') : ioPhotoBrief(plate, status, view !== 'full', plate === plumePhoto
             ? view === 'pillan' ? 'pillan' : view === 'spot' ? 'prometheus' : undefined
             : undefined)
         : photoBrief(view, status, clockContinues) +
@@ -51,7 +52,11 @@ export function useJupiterPhoto(
       : undefined;
   function answer(message: string) {
     if (!enabled) return;
-    if (!view && selected && ioPhotoRequest(message, selected)) {
+    if (!view && selected?.instrument === 'stis' && asksAuroraPhoto(message)) {
+      show('full', selected);
+      return auroraPhotoBrief('loading', false);
+    }
+    if (!view && selected?.instrument === 'io' && ioPhotoRequest(message, selected)) {
       show('full', selected);
       return ioPhotoBrief(selected, 'loading', false);
     }
@@ -64,8 +69,10 @@ export function useJupiterPhoto(
     }
     const next = jupiterPhotoRequest(message, !!view);
     if (view && plate) {
-      if (next === 'close' || /^(?:(?:go |take me )?back|return) to io[.!?]*$/i.test(message.trim())) {
+      const ganymede = plate.instrument === 'stis';
+      if (next === 'close' || (ganymede ? backToAurora(message) : /^(?:(?:go |take me )?back|return) to io[.!?]*$/i.test(message.trim()))) {
         close();
+        if (ganymede) return 'Returned to Ganymede’s illustrated auroras.';
         return plate === plumePhoto ? 'Returned to the illustrated surface of Io.' : 'Returned to the selected hot spot on Io.';
       }
       const inset = plate === plumePhoto && plumeInset(message);
@@ -76,7 +83,7 @@ export function useJupiterPhoto(
       const zoom = /^(?:zoom in|get closer)[.!?]*$/i.test(message.trim());
       if (next === 'full' || zoom) {
         choose(zoom ? 'spot' : 'full');
-        return ioPhotoBrief(plate, status, zoom);
+        return ganymede ? auroraPhotoBrief(status, zoom) : ioPhotoBrief(plate, status, zoom);
       }
       return brief;
     }

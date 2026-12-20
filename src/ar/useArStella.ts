@@ -35,6 +35,7 @@ import {voyagerRequest,type Signal} from '../features/voyager/model';
 import { nextDiscovery, discoveryBrief } from '../voice/discovery';
 import { browseJourneys, menuBrief } from './journeyGallery';
 import { controlRequest } from './headsetControls';
+import { auroraPhoto, asksAuroraPhoto, backToAurora } from '../features/pilot/auroraPhoto';
 import { ioPhoto, ioPhotoRequest, plumePhoto } from '../features/pilot/ioPhotos';
 import { portraitBrief, ioReadingAnswer, requestedSite, type IoSite } from '../features/pilot/ioHeat';
 import {isAlignment, isOrbitPace, type OrbitPace, type AlignmentRequest} from '../features/pilot/alignment';
@@ -717,6 +718,15 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return;
           }
           const focus = view?.focusId();
+          if (view && focus === 'ganymede' && !view.photo && asksAuroraPhoto(message) && view.showPhoto(auroraPhoto.code)) {
+            turn.begin('atlas');
+            return;
+          }
+          if (view?.photo?.image === auroraPhoto && backToAurora(message)) {
+            turn.begin('atlas');
+            view.back();
+            return;
+          }
           const siteCode = view?.moonSite === 'io' ? plumePhoto.code : view?.observation?.site.code;
           const plate = ioPhoto(siteCode);
           if (view && !view.photo && siteCode && plate && ioPhotoRequest(message, plate) && view.showPhoto(siteCode)) {

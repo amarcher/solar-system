@@ -28,6 +28,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { inspectFrom, showPart } from '../dragonfly/inspection';
 import { newsQuery, newsTopic } from '../../voice/newsTopic';
 import { StormGuide } from './stormGuide';
+import { auroraPhoto, auroraPhotoLabel } from './auroraPhoto';
 import { ioPhoto, plumePhoto } from './ioPhotos';
 import { JupiterPhoto } from './JupiterPhoto';
 import { useJupiterPhoto } from './useJupiterPhoto';
@@ -676,8 +677,9 @@ function Flight({ host, saved }: FlightProps) {
   const observationNote = hotSpot && ioObservation(hotSpot);
   const readingSite = showingHeat ? selected?.hotSpot : undefined;
   const onIo = watchSky && world === 'io';
+  const atAuroras = place.level==='orbit' && world==='ganymede' && !comparing;
   const spacecraft = onIo ? plumePhoto : ioPhoto(readingSite?.code);
-  const opal = useJupiterPhoto(place.level !== 'system' && place.planet === 'jupiter', false, close, spacecraft,
+  const opal = useJupiterPhoto(place.level !== 'system' && place.planet === 'jupiter', false, close, atAuroras ? auroraPhoto : spacecraft,
     host.start === 'europa' && new URLSearchParams(location.search).get('compare') === 'red-spot',
     host.start === 'europa' && new URLSearchParams(location.search).get('wind') === '1');
   const photo = opal.dialog;
@@ -719,7 +721,7 @@ function Flight({ host, saved }: FlightProps) {
   const titan = world === 'titan' && place.level === 'surface';
   const [startComparison] = useState(() => host.start === 'orbit' &&
     new URLSearchParams(location.search).get('compare') === 'aurora');
-  const aurora = useAuroraStudy(place.level==='orbit' && world==='ganymede' && !comparing, startComparison);
+  const aurora = useAuroraStudy(atAuroras, startComparison);
   useEffect(() => {
     const url = new URL(location.href);
     if (aurora.compare && url.searchParams.get('scene') === 'orbit' && orbitAt(url.pathname)?.moon === 'ganymede')
@@ -2657,7 +2659,7 @@ function Flight({ host, saved }: FlightProps) {
                 {entry.aim.mare && !entry.aim.shoreRun && button('brightest', 'Look at the reflection', () => flightControl('look-glint'))}
                 {onIo && button('plume', 'Galileo’s image of Io’s plumes', () => opal.show('full', plumePhoto))}
                 {place.level !== 'system' && place.planet === 'jupiter' &&
-                  button('photo', 'Hubble map of Jupiter', () => opal.show('full'))}
+                  (atAuroras ? button('photo', auroraPhotoLabel, () => opal.show('full', auroraPhoto)) : button('photo', 'Hubble map of Jupiter', () => opal.show('full')))}
                 {world==='titan' && host.dragonfly && !related.includes('radar') && button('radar','Cassini radar',()=>{close();host.dragonfly?.('polar')})}
                 {world==='titan' && host.dragonfly && !related.includes('radar') && button('photo','Dragonfly landing map',()=>{close();host.dragonfly?.('titan')})}
                 {canLandHere && !related.includes('kraken') && switchSite}

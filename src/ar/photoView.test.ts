@@ -316,3 +316,13 @@ it('plays the Cassini polar mosaics without crossing into the Titan or Roman arc
   expect(pointOut(close, 'What is that storm?')).toBeUndefined();
   expect(archiveRequest('Next photo', close)).toBeUndefined();
 });
+
+it('keeps the STIS composite separate from Jupiter and reports loading failures truthfully', () => {
+  const image = ready('ganymede-stis');
+  expect(photoBrief(image)).toContain('March 12, 2015');
+  expect(photoBrief(image)).toContain('Galileo');
+  expect(photoBrief({...image, status:'failed'})).toContain('unavailable');
+  expect(photoBrief({...image, status:'loading'})).not.toContain('visible');
+  expect(photoBrief(pointOut(image,'Zoom in')!)).toContain('detail is enlarged');
+  expect(photoBrief(ready('opal'))).not.toContain('Ganymede');
+});

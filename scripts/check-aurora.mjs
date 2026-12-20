@@ -32,7 +32,13 @@ try {
         };
       });
     });
-    await p.goto('/planets/jupiter/moons/ganymede?scene=orbit');
+    await p.goto('/?story=ganymede-aurora');
+    const open = p.getByRole('button', { name: 'Open Ganymede’s aurora model' });
+    await open.locator('img').evaluate((img) => img.decode());
+    if (process.env.FRAMES) await p.screenshot({ path: process.env.FRAMES + '-story-' + mobile + '.jpg' });
+    if (mobile) await open.tap();
+    else await open.click();
+    await p.waitForURL('**/planets/jupiter/moons/ganymede?scene=orbit');
     await p.waitForFunction(() => window.ribbon);
     await p.waitForTimeout(1800);
     const frames = [];
@@ -101,6 +107,23 @@ try {
     await p.waitForFunction(
       () => window.ribbon?.count === 6 && ribbon.material.uniforms.magnification.value > 2.95,
     );
+    const press = async (name) => (mobile ? button(name).tap() : button(name).click());
+    if (!(await button('More').isVisible())) {
+      if (mobile) await p.touchscreen.tap(32, 90);
+      else await p.keyboard.press('m');
+    }
+    await press('More');
+    await press('Hubble’s image of Ganymede’s auroras');
+    const plate = p.locator('img[src$="ganymede-stis.jpg"]');
+    await plate.waitFor();
+    await plate.evaluate((img) => img.decode());
+    assert.equal(await plate.evaluate((img) => img.naturalWidth), 1400);
+    if (process.env.FRAMES) await p.screenshot({ path: process.env.FRAMES + '-stis-' + mobile + '.jpg' });
+    await press('Zoom in');
+    await press('Full image');
+    await press('Return to scene');
+    await plate.waitFor({ state: 'detached' });
+    assert.equal(await p.evaluate(() => ribbon.count), 6);
     assert.deepEqual(errors, []);
     await p.close();
   }

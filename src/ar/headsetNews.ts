@@ -15,6 +15,7 @@ import { releasePhotoRequest, reportImage } from '../features/atlas/targets';
 import { voyagerReport } from '../data/voyager';
 import { voyagerRequest } from '../features/voyager/model';
 import { newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
+import { auroraStoryRequest, auroraModelRequest, auroraOpening, auroraOffer } from '../data/ganymedeAurora';
 import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from '../voice/junoStory';
 import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOffer, cassiniOpening, archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
 import { newsBrief, recentNews, type NewsItem } from '../voice/news';
@@ -47,6 +48,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         '. The model has not moved. No news panel or telescope photo is visible.',
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
       story.link === sunsetReport.link ? sunsetOffer : '',
+      story.archived === 'ganymede-aurora' ? auroraOffer : '',
       story.archived === 'juno-io' ? junoOffer : '',
       story.archived === 'dragonfly' && photo ? landingOffer : '',
       story.archived === 'cassini-glint' && photo ? cassiniOffer : '',
@@ -127,6 +129,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       answer = Promise.resolve(describe());
       return answer;
     }
+    const aurora = auroraStoryRequest(message);
     const juno = junoStoryRequest(message);
     const cassini = cassiniStoryRequest(message);
     if (snapshot && !saved) {
@@ -140,7 +143,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         return answer;
       }
     }
-    if (headlines && items.length && !juno && !cassini && !dragonflyStoryRequest(message)) {
+    if (headlines && items.length && !aurora && !juno && !cassini && !dragonflyStoryRequest(message)) {
       const action = headlineTurn(message,index,items);
       if (action) {
         if (action.page !== undefined) index = action.page;
@@ -155,14 +158,15 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       else if (!newsTopic(message, focusId) && !wantsStoryArchive(message)) return;
     }
     headlines = false;
-    if (juno || cassini || wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
+    if (aurora || juno || cassini || wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
       photo?.();
       snapshot = undefined;
       period = undefined;
       saved = undefined;
       offered = undefined;
       index = 0;
-      items = storyArchive(cassini ? 'Cassini' : juno ? 'Juno' : dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      items = storyArchive(aurora ? 'Ganymede' : cassini ? 'Cassini' : juno ? 'Juno' : dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      if (aurora && items[0]?.archived !== 'ganymede-aurora') items = [];
       if (cassini && items[0]?.archived !== 'cassini-glint') items = [];
       if (juno && items[0]?.archived !== 'juno-io') items = [];
       if (dragonflyStoryRequest(message) && items[0]?.archived !== 'dragonfly') items = [];
@@ -193,6 +197,12 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       }
       if (!keep && !saved) snapshot = undefined;
       return;
+    }
+    if (story.archived === 'ganymede-aurora' && auroraModelRequest(message)) {
+      if (!visit('ganymede')) return answer = Promise.resolve('The aurora model is unavailable. Stay with the story.');
+      saved = items;
+      items = [];
+      return answer = Promise.resolve(auroraOpening);
     }
     if (story.archived === 'juno-io') {
       const evidence = junoEvidence(message);

@@ -1,6 +1,7 @@
 import { windSource, type Winds } from './jovianWind';
 import { StormComparison } from './StormComparison';
 import { blueMarble } from './stormScale';
+import type { auroraPhoto } from './auroraPhoto';
 import { plumePhoto, pillan, type IoPhoto } from './ioPhotos';
 import { useEffect, useRef, useState } from 'react';
 import { jupiterCloudMap } from '../../data/textureManifest';
@@ -31,7 +32,7 @@ export function JupiterPhoto({
   report: (status: 'ready' | 'failed') => void;
   voice?: () => void;
   talking: boolean;
-  plate?: IoPhoto;
+  plate?: IoPhoto | typeof auroraPhoto;
   position: number;
   winds: Winds;
   setWind: (state: Winds) => void;

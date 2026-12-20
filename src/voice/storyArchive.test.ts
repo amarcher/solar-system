@@ -7,12 +7,12 @@ const now = Date.parse('2026-12-17T18:00Z');
 
 it('keeps the release date separate from observation time and the fresh feed', () => {
   const stories = storyArchive('Mars', now);
-  expect(new Set(stories.map(item => item.link)).size).toBe(14);
+  expect(new Set(stories.map(item => item.link)).size).toBe(15);
   expect(stories[0].published).toBe('2026-12-08');
   expect(stories[0].excerpt).toContain('2025');
   expect(newsBrief(stories)).toContain('Never present it as current news');
-  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name', 'How Juno looked inside Io without landing', 'Cassini caught sunlight bouncing off a sea on Titan']);
-  expect(storyArchive(undefined, Date.parse('2025-01-01')).map(s=>s.archived)).toEqual(['juno-io', 'cassini-glint']);
+  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name', 'How Juno looked inside Io without landing', 'Why Ganymede’s auroras hint at an ocean', 'Cassini caught sunlight bouncing off a sea on Titan']);
+  expect(storyArchive(undefined, Date.parse('2025-01-01')).map(s=>s.archived)).toEqual(['juno-io', 'ganymede-aurora', 'cassini-glint']);
   expect(storyArchive(undefined, Date.parse('2014-10-29'))).toEqual([]);
 });
 
@@ -126,4 +126,11 @@ it('does not turn a mention or negation into a Cassini visit', () => {
   for (const text of ['Do not open the Cassini story', 'What was the Cassini story?', 'Show me the reflection'])
     expect(news.begin(text, false)).toBeUndefined();
   expect(photo).not.toHaveBeenCalled();
+});
+
+it('offers Ganymede only after the Hubble release and keeps its archive context', () => {
+  expect(storyArchive('Ganymede', Date.parse('2015-03-11')).some(s=>s.archived==='ganymede-aurora')).toBe(false);
+  const report = storyArchive('Ganymede', Date.parse('2015-03-12'))[0];
+  expect(report.archived).toBe('ganymede-aurora');
+  expect(newsBrief([report])).toContain('Never present it as current news');
 });
