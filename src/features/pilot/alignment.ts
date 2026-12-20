@@ -94,6 +94,10 @@ function modelLongitude(id: ResonantMoon, time: number, circular: boolean, ioFra
   const longitude = laplace(id, time);
   if (circular) return longitude;
   const e = displayEccentricity(id) * (id === 'io' ? ioFraction : 1);
+  return orbitalAngle(id, longitude, e);
+}
+function orbitalAngle(id: ResonantMoon, longitude: number, e: number) {
+  if (!e) return longitude;
   const mean = longitude - beats[id].peri;
   const anomaly = trueAnomaly(solveElliptic(mean, e), e);
   // Keep full revolutions, including when true anomaly crosses ±π.
@@ -268,9 +272,25 @@ export class ResonanceClock {
   }
   // Map a nearby phase back onto the counted timeline. A moon may
   // cross longitude zero without starting a fresh count.
+  private draggedSeconds = 0;
   scrubPhase(phase: number) {
-    if (!this.lap) return this.scrub(phase, true);
-    this.scrubPortrait(this.lap.elapsed + phase - this.current);
+    const delta = phase - this.current;
+    if (!this.lap) {
+      this.draggedSeconds += delta;
+      return this.scrub(phase, true);
+    }
+    const elapsed = this.lap.elapsed;
+    this.scrubPortrait(elapsed + delta);
+    this.draggedSeconds += this.lap.elapsed - elapsed;
+  }
+  // Signed angle traveled since grabbing the map. Use the same changing
+  // eccentricity as the cutaway. A filled track means one orbit or more.
+  mapSweep(id: ResonantMoon) {
+    if (Math.abs(this.draggedSeconds) < 1e-7) return 0;
+    const e = this.figures[id].eccentricity;
+    const start = laplace(id, this.current - this.draggedSeconds);
+    const end = laplace(id, this.current);
+    return MathUtils.clamp(orbitalAngle(id, end, e) - orbitalAngle(id, start, e), -2*Math.PI, 2*Math.PI);
   }
   scrubPortrait(time: number) {
     if (!this.lap) return this.scrub(time, true);
@@ -600,6 +620,7 @@ export class ResonanceClock {
     if (!this.dragging) return;
     if (this.lap?.elapsed === cycleSeconds) this.manual = true;
     this.dragging = false;
+    this.draggedSeconds = 0;
     this.drop++;
     this.notify();
   }

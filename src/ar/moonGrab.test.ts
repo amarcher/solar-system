@@ -4,7 +4,7 @@ import { moonOrbitPoint, moonOrbitShape } from '../astronomy/moonOrbitShape';
 import { getMoonById } from '../data/moons';
 import { ResonanceClock } from '../features/pilot/alignment';
 import { laplace, teachingOrbit } from '../features/pilot/resonance';
-import { grabFocusedMoon, grabMoon, grabPortrait } from './moonGrab';
+import { grabFocusedMoon, grabMapMoon, grabMoon, grabPortrait } from './moonGrab';
 
 it('tracks an eccentric orbit through the cycle boundary on a rotated, scaled tabletop', () => {
   const moon = getMoonById('ganymede')!;
@@ -95,4 +95,83 @@ it('scrubs half a focused lap per diameter across a rotated view without moving 
     clock.advance(.1);
     expect(clock.current).toBeCloseTo(31.1);
   }
+});
+
+function aimAtMap() {
+  const origin = new Group();
+  origin.position.set(5, -2, 1);
+  origin.scale.setScalar(15);
+  origin.rotation.y = -.42;
+  const map = new Group();
+  origin.add(map);
+  map.position.set(.45, 1.9, -1.3);
+  map.rotation.set(.1, -.3, .15);
+  map.scale.setScalar(.0035);
+  origin.updateMatrixWorld();
+  function aim(x: number, y: number) {
+    const position = new Vector3(.2, 1.3, -.2);
+    const dir = origin.worldToLocal(map.localToWorld(new Vector3(x,y,0))).sub(position).normalize();
+    const orientation = new Quaternion().setFromUnitVectors(new Vector3(0,0,-1),dir);
+    return {transform: {position, orientation}} as unknown as XRPose;
+  }
+  return {origin, map, aim};
+}
+
+it('keeps a controlled pinch on the tilted inset through zero and preserves the lap count', () => {
+  const {origin, map, aim} = aimAtMap();
+  const clock = new ResonanceClock();
+  clock.current = 31;
+  clock.playLap();
+  clock.pause();
+  const drag = grabMapMoon('ganymede', map, origin, clock, aim(71,-14))!;
+  expect(drag(aim(71,-13))).toBe(false);
+  expect(clock.scrubbing).toBe(false);
+  expect(drag(aim(68,0))).toBe(true);
+  expect(clock.lapElapsed).toBeCloseTo(1);
+  drag(aim(0,0));
+  expect(clock.lapElapsed).toBeCloseTo(1);
+  drag(aim(0,75));
+  expect(clock.lapElapsed).toBeCloseTo(9);
+  clock.endScrub();
+  clock.advance(.1);
+  expect(clock.current).toBeCloseTo(8);
+  expect(clock.held).toBe(true);
+});
+
+it('uses the moving dot’s eccentric orbit and only interrupts playback during an actual drag', () => {
+  const {origin, map, aim} = aimAtMap();
+  const clock = new ResonanceClock();
+  clock.figures.europa.eccentricity = .085;
+  const drag = grabMapMoon('europa', map, origin, clock, aim(-50,0))!;
+  expect(drag(aim(-51,-2))).toBe(false);
+  clock.advance(.1);
+  expect(clock.current).toBeCloseTo(.1);
+  drag(aim(0,-50));
+  const E = Math.acos(.085);
+  const expected = (E - .085*Math.sin(E))*8/Math.PI;
+  expect(clock.current).toBeCloseTo(expected);
+  clock.advance(.1);
+  expect(clock.current).toBeCloseTo(expected);
+  clock.endScrub();
+  clock.advance(.1);
+  expect(clock.current).toBeCloseTo(expected+.1);
+});
+
+it('traces 4:2:1 from the grab point, reverses across zero and clears on release', () => {
+  const clock = new ResonanceClock();
+  clock.current = 31;
+  clock.scrubPhase(35);
+  expect(clock.mapSweep('io')).toBeCloseTo(Math.PI);
+  expect(clock.mapSweep('europa')).toBeCloseTo(Math.PI/2);
+  expect(clock.mapSweep('ganymede')).toBeCloseTo(Math.PI/4);
+  clock.scrubPhase(-2);
+  expect(clock.mapSweep('io')).toBeCloseTo(-Math.PI/4);
+  clock.endScrub();
+  expect(clock.mapSweep('io')).toBe(0);
+  clock.playLap();
+  clock.scrubPhase(28);
+  expect(clock.mapSweep('io')).toBe(0);
+  clock.scrubPhase(42);
+  expect(clock.mapSweep('io')).toBeCloseTo(2*Math.PI);
+  expect(clock.mapSweep('europa')).toBeCloseTo(1.5*Math.PI);
 });

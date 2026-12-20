@@ -132,7 +132,13 @@ export default function ArApp() {
   const [sceneSearch] = useState(() => chapter ? '' : installedView(linkedPath) ?? location.search);
   const [eclipseLink] = useState(()=>new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined);
   const [titan] = useState(() => titanView(sceneSearch));
-  const [lesson] = useState(() => jupiterLesson(sceneSearch));
+  const [lesson] = useState(() => {
+    // A plain /ar scene link has no shell to supply its initial moon phase.
+    if (!linkedPath && !new URLSearchParams(sceneSearch).has('viewpoint')) {
+      return jupiterLesson(installedView('/ar' + sceneSearch) ?? '');
+    }
+    return jupiterLesson(sceneSearch);
+  });
   const active = useSyncExternalStore(store.subscribe, inSession);
   const [route,setRoute] = useState<WebReturn>();
   useEffect(()=>{ if(active) setRoute(undefined); },[active]);

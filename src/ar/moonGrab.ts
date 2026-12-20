@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Ray, Vector3, type Object3D } from 'three';
+import { phaseAt } from '../features/pilot/orbitDrag';
 import { moonOrbitPoint } from '../astronomy/moonOrbitShape';
 import type { ResonanceClock } from '../features/pilot/alignment';
 import { beats, cycleSeconds, laplace, resonant } from '../features/pilot/resonance';
@@ -123,6 +124,44 @@ export function grabFocusedMoon(
     // A tap candidate may have rested on the moving globe for a while.
     time ??= clock.portraitTime;
     clock.scrubPortrait(time + period * Math.max(-1, Math.min(1, dx / (4 * radius))));
+    return true;
+  };
+}
+
+// The orbit map faces the observer, independently of the system's tilt.
+// Intersect in map units so a seated viewer, a controller and a pinch all
+// use the same angular clock as a finger on the screen diagram.
+export function grabMapMoon(
+  id: keyof ResonanceClock['figures'],
+  map: Object3D,
+  origin: Object3D,
+  clock: ResonanceClock,
+  pose: XRPose,
+) {
+  const transform = new Matrix4();
+  const ray = new Ray();
+  const rotation = new Quaternion();
+  const point = new Vector3();
+  const project = (sample: XRPose) => {
+    ray.origin.copy(sample.transform.position);
+    ray.direction.set(0, 0, -1).applyQuaternion(rotation.copy(sample.transform.orientation));
+    ray.applyMatrix4(transform.copy(map.matrixWorld).invert().multiply(origin.matrixWorld));
+    if (ray.direction.z >= -.1 || ray.origin.z <= 0) return false;
+    ray.at(-ray.origin.z / ray.direction.z, point);
+    return true;
+  };
+  if (!project(pose)) return;
+  const start = point.clone();
+  let dragging = false;
+  return (sample: XRPose) => {
+    if (!project(sample)) return dragging;
+    if (!dragging && point.distanceToSquared(start) < 36) return false;
+    dragging = true;
+    // Ignore Jupiter's disk. Longitude is unstable near the center.
+    if (point.lengthSq() >= 18 * 18) {
+      const angle = Math.atan2(point.y, point.x);
+      clock.scrubPhase(phaseAt(id, clock.current, angle, clock.figures[id].eccentricity));
+    }
     return true;
   };
 }
