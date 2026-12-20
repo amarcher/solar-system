@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
+import { journeyVoice } from './journey-voice.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 const baseURL = process.env.BASE_URL || 'http://localhost:4318';
@@ -91,6 +92,67 @@ try {
       else await p.mouse.click(viewport.width - 30, viewport.height - 44);
       await tap('More');
     };
+    if (process.env.GUIDED_COUNT) {
+      await p.addInitScript(journeyVoice,'local');
+      const route=touch?'dance-of-moons':'outer-worlds';
+      const notes='About this stop · '+(touch?'Three clocks':'Jupiter’s rhythm');
+      await p.goto('/?scene=resonance&journey='+route);
+      await p.waitForFunction(()=>window.system);
+      await frames(35);
+      const wake=async()=>{
+        if(touch)await p.touchscreen.tap(12,260);
+        else await p.mouse.move(35,35);
+      };
+      await tap(notes);
+      await tap('Narrate journey');
+      const spoken=async text=>p.waitForFunction(t=>readings.at(-1)?.text.includes(t),text);
+      await spoken('Ganymede');
+      await tap('Count one Ganymede orbit');
+      await tap(notes);
+      const cue=async text=>p.waitForFunction(t=>document.querySelector('.journey__caption')?.textContent.includes(t),text);
+      await cue('Each filled dot');
+      await spoken('Each filled dot');
+      assert.deepEqual(await frames(162),[2,1,0]);
+      await cue('at least half');
+      await spoken('at least half');
+      assert.deepEqual(await frames(162),[4,2,1]);
+      assert.deepEqual(await marks(),[2,1]);
+      await cue('Four laps for Io');
+      await spoken('Four laps for Io');
+      await wake();
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/guide-count-'+touch+'.jpg',quality:96});
+      await tap('Revisit Io and Europa’s first meeting');
+      await frames(25);
+      assert.equal((await marks())[0],1);
+      await p.waitForFunction(()=>system.getObjectByName('Gravity toward io')?.material.uniforms.force.value>.99);
+      await tap(notes);
+      await cue('Io and Europa line up');
+      await spoken('Io and Europa line up');
+      assert.ok(await p.evaluate(()=>readings.length===5 && readings.slice(0,-1).every(r=>r.canceled)));
+      assert.ok(await p.evaluate(()=>{
+        const notes=document.querySelector('.journey__caption').getBoundingClientRect();
+        return ['io','europa'].every(id=>{
+          const moon=system.getObjectByName('resonance-plane-'+id).children.find(o=>o.isGroup);
+          const point=moon.getWorldPosition(moon.position.clone()).project(countEye);
+          const x=(point.x+1)*innerWidth/2,y=(1-point.y)*innerHeight/2;
+          return x<notes.left-15 || x>notes.right+15 || y<notes.top-15 || y>notes.bottom+15;
+        });
+      }),'Notes cover the aligned moons');
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/guide-held-'+touch+'.jpg',quality:96});
+      await tap('Replay the counted orbit');
+      assert.deepEqual(await frames(5),[0,0,0]);
+      await tap('Next stop');
+      await tap('Light the stretching tracks');
+      await tap('About this stop · '+(touch?'A tide in rock':'A tide in solid rock'));
+      await frames(162);
+      await cue('one brightening track');
+      await frames(162);
+      await cue('Four turns for Io');
+      assert.deepEqual(errors,[]);
+      console.log(route,'count, meeting, pull, replay and stretch matched');
+      await p.close();
+      continue;
+    }
     if (process.env.PAIR_LINK) {
       await p.goto('/?scene=resonance&pull=europa-ganymede&lap=16&viewpoint=1,0,0,1,1,16,0,0,0');
       await p.waitForFunction(() => window.system);

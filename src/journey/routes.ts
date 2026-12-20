@@ -32,6 +32,9 @@ export const demonstrations = {
   rain: { icon: 'rain', label: 'Start a methane shower', prompt: 'Make it rain' },
   angular: { icon:'angular', label:'Compare Jupiter’s apparent size', prompt:'Compare Jupiter’s apparent size' },
   pan: { icon: 'gravity', label: 'Explore Pan’s wakes', prompt: 'Show me Pan’s wakes' },
+  meeting: { icon: 'alignment', label: 'Revisit Io and Europa’s first meeting', prompt: 'Show me the first Io and Europa alignment' },
+  replayCount: { icon: 'replay', label: 'Replay the counted orbit', prompt: 'Replay this lap' },
+  replayStretch: { icon: 'replay', label: 'Replay the stretching tracks', prompt: 'Replay one lap of stretching' },
   count: { icon: 'lap', label: 'Count one Ganymede orbit', prompt: 'Play one Ganymede lap' },
   stretch: { icon: 'lap', label: 'Light the stretching tracks', prompt: 'Show me one lap of stretching' },
   europaPull: { icon: 'tidal', label: 'Show Europa’s tide on Io', prompt: 'Show Europa’s tide on Io' },
@@ -47,10 +50,8 @@ const dance = [
   {
     scene: 'resonance',
     title: 'Three clocks',
-    line: 'Pick the outermost of these three moons, Ganymede. Before it gets back here, how many times will Io pass its starting point? Start a count and follow the gold dots.',
+    line: 'Pick the outermost of these three moons, Ganymede. Before it gets back here, how many times will Io pass its starting point? Start a count and follow the dots under each moon.',
     demo: 'count',
-    discovery:
-      'One lap for Ganymede, two for Europa, four for Io. Their gravity keeps this rhythm going. Over many orbits, repeated tugs also keep the paths slightly oval. Try tracing a moon backward.',
     source: europa,
   },
   {
@@ -58,8 +59,6 @@ const dance = [
     title: 'A tide in rock',
     line: 'Watch the moon edges against the dashed circles. As a moon swings closer to Jupiter, the difference in gravity across it grows. Light the tracks to see which moon changes shape fastest.',
     demo: 'stretch',
-    discovery:
-      'Each track lights as its moon widens. The light shows timing, not heat. We enlarged the stretch and matched the moons in size. Try circular paths. What happens to the changing bulges?',
     source: io,
   },
   {

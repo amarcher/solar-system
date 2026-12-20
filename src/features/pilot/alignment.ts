@@ -243,6 +243,17 @@ export class ResonanceClock {
     if (!this.held || this.dragging || !events.includes(this.current)) return;
     return this.current === events[1] ? 'europa-ganymede' : 'io-europa';
   }
+  // Coarse milestones for guides. Sampling never schedules a second clock.
+  lapStage = () => {
+    if (!this.lap) return;
+    if (this.dragging) return 'scrubbing';
+    if (this.lap.elapsed === cycleSeconds) return 'complete';
+    if (this.heldPair) return this.heldPair;
+    return this.lap.elapsed >= cycleSeconds / 2 ? 'second' : 'first';
+  };
+  get lightingTracks() {
+    return !!this.lap?.light;
+  }
   get lapElapsed() {
     return this.lap?.elapsed;
   }
@@ -634,13 +645,17 @@ export class ResonanceClock {
     }
     if (this.lap) {
       const lap = this.lap;
+      const beforeHalf = lap.elapsed < cycleSeconds / 2;
       lap.elapsed += dt;
       if (lap.elapsed >= cycleSeconds - 1e-8) {
         lap.elapsed = cycleSeconds;
         this.current = lap.start;
         this.manual = true;
         this.notify();
-      } else this.current = wrap(lap.start + lap.elapsed);
+      } else {
+        this.current = wrap(lap.start + lap.elapsed);
+        if (beforeHalf && lap.elapsed >= cycleSeconds / 2) this.notify();
+      }
       return;
     }
     if (this.target === undefined) {

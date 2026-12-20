@@ -20,7 +20,7 @@ export const stops = [
     scene: 'resonance',
     title: 'Jupiter’s rhythm',
     demo: 'count',
-    line: 'Follow Ganymede, the outermost of these three moons. In one of its laps, Europa goes around twice and Io goes around four times. Their repeated gravitational tugs help keep this rhythm.',
+    line: 'Follow Ganymede on the outer track. How many times will Io circle Jupiter before Ganymede gets back here? Start a count and watch the dots fill in.',
     source: 'https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/',
   },
   {

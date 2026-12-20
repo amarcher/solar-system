@@ -1090,6 +1090,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const observation=(atHuygens ? dragonfly.ready : rover?.ready ?? (news.reader?.bennu ?? news.reader?.voyager)?.status==='ready')
     ? exhibit : undefined;
   const journey = useJourney({
+    moonClock:flight?.pilot.alignmentClock, circular:flight?.pilot.circular,
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked:journeyLink,
     planetReady: scene=>scene==='home-'+framedPlanet.current,

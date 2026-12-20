@@ -350,6 +350,10 @@ On the scripted dev server at port 4324, run `node scripts/check-chapter-links.m
 
 ## The Dance of the Moons
 
+[Count a lap at Jupiter](https://spaceexplorer.tech/planets/jupiter?scene=resonance&journey=outer-worlds) in Outer Worlds or The Dance of the Moons. Select the amber orbit or ask Stella “Show me this step”. Notes, optional device narration and Stella follow the simulated count through the halfway mark and the final hold. At the end, the same action revisits the first recorded Io and Europa alignment and reveals their mutual pull. Select replay to start the same lap again. The next chapter uses the same clock for the exaggerated stretching tracks. Each journey waits for the visitor to advance.
+
+Run GUIDED_COUNT=1 BASE_URL=http://localhost:4324 node scripts/check-orbit-count.mjs for both chapters with a scripted device voice. Run DANCE=1 GUIDED_COUNT=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324 for the immersive guide. Repeat with ROOM_GUIDE=1 XR_SPACE=1 for the room.
+
 [Begin at Jupiter](https://spaceexplorer.tech/?scene=resonance&journey=dance-of-moons), select The Dance of the Moons in Explore scenes or ask Stella to “Start the Dance of the Moons”. Each stop waits for the visitor. Copy the address at any of these six stops to share that chapter. Jupiter keeps its simulation between views.
 
 - Count one Ganymede orbit, light the stretching tracks, isolate Europa’s tide on Io, find Loki in Juno’s heat map, reverse the tide experiment and explore Europa’s illustrated ice.

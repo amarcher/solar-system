@@ -2053,6 +2053,18 @@ try {
           if(i===1){
             await press('Journey notes');
             await press('Count one Ganymede orbit');
+            if(process.env.GUIDED_COUNT){
+              await context('Each filled dot');
+              const cue=text=>p.waitForFunction(t=>messages.at(-1)?.includes(t),text,{timeout:50000});
+              await cue('at least half');
+              await cue('Four laps for Io');
+              await say('Show me this step');
+              await context('Io and Europa line up');
+              await p.waitForFunction(()=>scene.getObjectByName('Gravity toward io')?.material.uniforms.force.value>.99);
+              if(process.env.SHOTS)await p.screenshot({path:'/tmp/meeting-'+room+'.jpg',quality:96});
+              await say('Show me this step');
+              await context('Each filled dot');
+            }
           }else if(i<6)await say('Show me this step');
           if(i===2)await p.waitForFunction(()=>scene.getObjectByName('Tide clock io')?.material.uniforms.highlight.value>.01);
           if(i===3)await p.waitForFunction(()=>!!scene.getObjectByName('europa tidal field'));

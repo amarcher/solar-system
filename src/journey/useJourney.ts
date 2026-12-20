@@ -1,3 +1,5 @@
+import { useLapGuide } from './lapGuide';
+import type { ResonanceClock } from '../features/pilot/alignment';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { ChapterLink } from './chapterLink';
 import { destination, startingRoute, invitation, journeyRequest, type Action } from './outerWorlds';
@@ -5,6 +7,7 @@ import { routes, demonstrations, type Demo, type Chapter, type RouteId, type Sto
 
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
+  moonClock, circular,
   planetReady,
   available: exploring,
   here,
@@ -16,6 +19,8 @@ export function useJourney({
   stageDive,
   session,
 }: {
+  moonClock?: ResonanceClock;
+  circular?: boolean;
   room?: boolean;
   previewChapter?: (scene: Stop, route: RouteId) => boolean;
   stageDive?: (body: 'europa' | 'enceladus') => boolean;
@@ -63,8 +68,10 @@ export function useJourney({
   }, [place, present, session]);
   const ready = present && paint === place && !place.paused;
   const last = index === stops.length - 1;
-  const demo = ready && stop.demo ? demonstrations[stop.demo] : undefined;
-  const narrative = ready ? (shown === place && stop.discovery ? stop.discovery : stop.line) : undefined;
+  const lap = useLapGuide(ready ? stop.demo : undefined, moonClock, circular);
+  const actionId = ready ? lap?.action ?? stop.demo : undefined;
+  const demo = actionId ? demonstrations[actionId] : undefined;
+  const narrative = ready ? lap?.line ?? (shown === place && stop.discovery ? stop.discovery : stop.line) : undefined;
   const brief = !active
     ? available
       ? room
@@ -116,8 +123,12 @@ export function useJourney({
   }
   function act(action: Action) {
     if (action === 'demonstrate') {
-      if (!ready || !demo || !stop.demo) return 'No demonstration ready here. Stay with the visitor.';
-      const result = demonstrate(stop.demo, demo.prompt);
+      if (!ready || !demo || !actionId) return 'No demonstration ready here. Stay with the visitor.';
+      const result = demonstrate(actionId, demo.prompt);
+      if (actionId === 'meeting' && moonClock?.heldPair === 'io-europa' && result) {
+        const pull = demonstrate(actionId, 'Show me their pull');
+        return result + (pull ? ' ' + pull : '');
+      }
       if (!result) return 'The demonstration is unavailable in this view.';
       setShown(place);
       return result;

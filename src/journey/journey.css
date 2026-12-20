@@ -127,3 +127,22 @@
     transform: none;
   }
 }
+
+/* Keep both halves of Jupiter's orbit visible while reading the count. */
+@media (min-aspect-ratio: 4/3) and (min-width: 900px) {
+  .journey[data-scene="resonance"] .journey__caption {
+    left: calc(50% - 50vw + max(16px, env(safe-area-inset-left)));
+    transform: none;
+    width: min(28vw, 342px);
+  }
+}
+@media (max-aspect-ratio: 2/3) and (max-width: 620px) {
+  .journey[data-scene="resonance"] .journey__caption {
+    top: auto;
+    bottom: calc(140px + env(safe-area-inset-top) + env(safe-area-inset-bottom) - 100dvh);
+    max-height: 30dvh;
+    font-size: 15px;
+    line-height: 1.35;
+    padding: 12px 16px 4px;
+  }
+}

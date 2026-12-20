@@ -56,6 +56,7 @@ export function JourneyBar({
       ref={container}
       className="journey"
       data-route={journey.id}
+      data-scene={ready ? stop.scene : undefined}
       aria-label={journey.title + ' journey'}
       data-reading={(reading && ready) || undefined}
     >
