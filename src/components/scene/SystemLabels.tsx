@@ -24,7 +24,7 @@ const LABEL_PASS_INTERVAL_MS = 100;
  * the camera gives them room.
  */
 export function SystemLabels({
-  orbitGuide,
+  orbitGuide, onPlanetClick, onMoonClick,
   planets,
   explore,
   overview,
@@ -33,6 +33,8 @@ export function SystemLabels({
   children,
 }: {
   orbitGuide?: RefObject<PointOrbit | null>;
+  onPlanetClick: (id: string) => void;
+  onMoonClick: (parent: string, id: string) => void;
   planets: Planet[];
   explore: boolean;
   overview: boolean;
@@ -176,7 +178,11 @@ export function SystemLabels({
   return (
     <GlobeSizing.Provider value={overview ? sizing : null}>
       <MoonSizing.Provider value={parent ? sizing : null}>
-        {pair && <DiameterView pair={pair} close={diameters.close} toggle={diameters.toggleDistance}/>}
+        {pair && <DiameterView pair={pair} display={diameters} select={body=>{
+          diameters.close();
+          if ('parentPlanetId' in body) onMoonClick(body.parentPlanetId,body.id);
+          else if (body.id !== parent?.id) onPlanetClick(body.id);
+        }}/>}
         <LabelLayout.Provider value={enabled ? layout : defaults}>{children}</LabelLayout.Provider>
       </MoonSizing.Provider>
     </GlobeSizing.Provider>

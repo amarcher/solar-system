@@ -3128,6 +3128,38 @@ try {
         await p.screenshot({path:room?'/tmp/beam-room.png':'/tmp/beam-vr.png'});
       }
       await p.waitForFunction(()=>scene.getObjectByName('Light travel time')?.material.uniforms.direction.value===-1);
+      if(process.env.PAIR_FOCUS){
+        const action=async fn=>{
+          const before=await p.evaluate(()=>draws);
+          await p.evaluate(fn);
+          await p.waitForFunction(n=>draws>n+6,before);
+        };
+        await action(()=>aimAt('Compare target earth'));
+        await say('What am I pointing at?');
+        await context('pointed to Earth in the comparison');
+        await action(()=>trigger(1));
+        await action(()=>device.controllers.right.position.x+=.12);
+        await action(()=>trigger(0));
+        const spin=await p.evaluate(()=>scene.getObjectByName('Diameter earth')?.material.uniforms.turn.value);
+        assert.ok(Math.abs(spin)>.04, 'Earth drag '+spin);
+        if(process.env.HAND){
+          await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point'});
+          await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand));
+          await action(()=>aimAt('Compare target moon',0,true));
+          await action(()=>device.hands.right.updatePinchValue(1));
+          await action(()=>device.hands.right.updatePinchValue(0));
+        }else{
+          await action(()=>aimAt('Compare target moon'));
+          await action(()=>trigger(1));
+          await action(()=>trigger(0));
+        }
+        await p.waitForFunction(()=>!scene.getObjectByName('Relative diameters')&&scene.getObjectByName('target-moon'));
+        await p.waitForFunction(()=>Math.abs(scene.getObjectByName('target-moon').scale.x/eye.parent.scale.x-.35)<.004);
+        assert.deepEqual(guideErrors,[]);
+        console.log(room?'AR':'VR','pointing, rotation, and focus on the Moon passed');
+        await browser.close();
+        process.exit(0);
+      }
       await say('Bring them together');
       await p.waitForFunction(()=>!scene.getObjectByName('Light travel time')?.visible);
       await say('Back to orbits');

@@ -190,6 +190,7 @@ type Grip = {
   turnStart: Quaternion;
   turnNow: Quaternion;
   placed: boolean;
+  diameter?: {id:string; right:Vector3; direction:Vector3; last:number};
   tideHold?: { target: string; source: string; since: number };
 };
 
@@ -273,7 +274,7 @@ const pointAt = (target: object, inspect = false, control = false) => ({
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
  * drag of the selected resonant moon or the whole scene if it moves first.
  */
-type Tap = { id: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+type Tap = { id: string; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
 const pinch = { pendingTap: null as Tap | null, onButton: false };
 const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
@@ -2074,7 +2075,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       press:(band:RingContact)=>holdTap({id:ringId,band}),
     };
   },[ringId]);
-  const tap = ({id,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+  const tap = ({id,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+    if (sizePair || diameter) {
+      if (sizePair && diameter && (diameter===sizePair.a.id || diameter===sizePair.b.id)) {
+        const target=BODY_BY_ID.get(diameter);
+        if (target) flyTo(target);
+      }
+      return;
+    }
     if(portrait){
       if(id==='dot-photo')portrait.step(1);
       return;
@@ -2237,13 +2245,39 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     let first: Grip | null = null;
     let second: Grip | null = null;
     for (const [source, grip] of flight.grips) {
-      const pose = frame.getPose(source.gripSpace ?? source.targetRaySpace, space);
+      const pose = frame.getPose(sizePair ? source.targetRaySpace : source.gripSpace ?? source.targetRaySpace, space);
       if (!pose) { cancelTideHold(grip); flight.regrip = true; return; }
       grip.now.copy(pose.transform.position);
       grip.turnNow.copy(pose.transform.orientation);
       if (!grip.placed) { grip.start.copy(grip.now); grip.turnStart.copy(grip.turnNow); grip.placed = true; }
       const moving = grip.now.distanceTo(grip.start) > DRAG_START_METERS
         || (flight.grips.size > 1 && grip.turnNow.angleTo(grip.turnStart) > DRAG_START_TURN);
+      if (sizePair) {
+        // Handle a comparison locally. Never drag or scrub the hidden orrery.
+        const id=pinch.pendingTap?.diameter;
+        if (flight.grips.size !== 1 || session?.visibilityState !== 'visible') {
+          takeTap();
+          flight.dragging=true;
+          return;
+        }
+        if (id && !grip.diameter) {
+          // Store an owned axis. The scene's heading vector is reused every frame.
+          const right=new Vector3(1,0,0).applyQuaternion(camera.quaternion);
+          grip.diameter={id,right,direction:new Vector3(),last:0};
+        }
+        const handle=grip.diameter;
+        if (!handle) return;
+        const {right,direction}=handle;
+        const ray=direction.set(0,0,-1).applyQuaternion(grip.turnNow).dot(right)
+          -direction.set(0,0,-1).applyQuaternion(grip.turnStart).dot(right);
+        const x=grip.now.dot(right)-grip.start.dot(right)+.65*ray;
+        if (!flight.dragging && !moving && Math.abs(ray)<.08) return;
+        flight.dragging=true;
+        takeTap();
+        diameters.turn(handle.id,(handle.last-x)/1.1);
+        handle.last=x;
+        return;
+      }
       // A brief press still travels. Holding the original hit selects its
       // tide even if the moon moves away from the ray as time advances.
       const id = pinch.pendingTap?.id;
@@ -2378,7 +2412,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   useFrame(({ gl }) => {
     if(photo || visiting || (surface && !signal)) return;
     if (!clouds && !ice && !portal) dragWithHands(gl, flightRef.current);
-    if(active)return;
+    if(active || sizePair)return;
     touchWithFingers(gl, flightRef.current, live.scale);
   }, -1);
 
@@ -3778,7 +3812,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     <GraphicsQualityContext.Provider value={HEADSET_QUALITY}>
       {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
-        {sizePair && <DiameterView room pair={sizePair} close={diameters.close}/>}
+        {sizePair && <DiameterView room pair={sizePair} display={diameters}
+          select={body=>holdTap({id:'diameter',diameter:body.id})}/>}
         {ascent && <LaunchHorizon route={ascent}/>}
         {clouds && <JupiterFlight flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}

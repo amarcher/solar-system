@@ -262,7 +262,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
         {/* Planets and rings shade each other analytically without shadow maps. */}
         <EarthSiteContext.Provider value={earthPicker}>
         <MeetingPair.Provider value={meeting}>
-        <SystemLabels orbitGuide={orbitGuide} parent={moonChart} overview={overviewLighting && !visit && !moonFrame && mode!=='sky'} explore={mode === 'artistic'} planets={planets} enabled={showLabels && !visit && !moonFrame && mode !== 'sky' && (!isZoomedIn || !!moonChart)}>
+        <SystemLabels onPlanetClick={onPlanetClick} onMoonClick={onMoonClick} orbitGuide={orbitGuide} parent={moonChart} overview={overviewLighting && !visit && !moonFrame && mode!=='sky'} explore={mode === 'artistic'} planets={planets} enabled={showLabels && !visit && !moonFrame && mode !== 'sky' && (!isZoomedIn || !!moonChart)}>
         <DeferTextures.Provider value={!!covered}>
         <group visible={!covered}>
         {!visit && !moonFrame && mode !== 'sky' && (

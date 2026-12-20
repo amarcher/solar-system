@@ -41,3 +41,35 @@ it('opens known pairs without overriding other shared scenes',()=>{
   for(const path of ['/?diameters=earth,earth','/ar?diameters=moon,unknown','/?scene=titan&diameters=moon,io','/planets/earth?diameters=earth,moon'])
     expect(readDiameterLink(path)).toBeUndefined();
 });
+
+it('identifies the comparison target, then focuses the confirmed world even after the pointer moves',()=>{
+  const display=new DiameterDisplay();
+  const guide=createOrbitGuide('jupiter',()=>'',()=> 'io',display);
+  const session={};
+  const say=(message:string)=>guide(message,session);
+  say('Show Earth and the Moon side by side');
+  display.pointers.aim(1,'moon');
+  expect(say('What am I pointing at?')).toContain('3474 km');
+  expect(say('Tell me about it')).toContain('Keep the comparison in view');
+  display.pointers.aim(1,'earth');
+  expect(say('Take me there')).toMatchObject({visit:{id:'moon'}});
+  expect(display.snapshot()).toBeUndefined();
+  expect(display.pointers.read()).toBeUndefined();
+  say('Show Earth and the Moon side by side');
+  expect(say('What am I pointing at?')).toContain('No globe');
+  display.pointers.aim(1,'moon');
+  display.pointers.aim(2,'earth');
+  expect(say("What's that?")).toContain('Two different');
+  expect(say('Take me there')).toContain('Ask which world');
+});
+
+it('keeps rotations local to a globe and preserves them through distance changes',()=>{
+  const display=new DiameterDisplay();
+  display.show(readDiameterLink('/?diameters=earth,moon')!);
+  display.turn('moon',.25);
+  display.toggleDistance();
+  expect(display.rotation('moon')).toBe(.25);
+  expect(display.rotation('earth')).toBe(0);
+  display.close();
+  expect(display.rotation('moon')).toBe(0);
+});

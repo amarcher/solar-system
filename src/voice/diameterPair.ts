@@ -1,3 +1,4 @@
+import { OrbitPointers } from './orbitPointers';
 import { moons } from '../data/moons';
 import { planets } from '../data/planets';
 
@@ -48,6 +49,12 @@ export function requestedPair(command: string, previous?: DiameterPair) {
 // conversation memory so a tap or Escape also updates the spoken controls.
 export class DiameterDisplay {
   private current?: DiameterPair;
+  pointers = new OrbitPointers();
+  private readonly turns = new Map<string, number>();
+  turn(id:string, delta:number) {
+    this.turns.set(id,this.rotation(id)+delta);
+  }
+  rotation(id:string) { return this.turns.get(id) ?? 0; }
   private readonly listeners = new Set<() => void>();
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -55,6 +62,8 @@ export class DiameterDisplay {
   };
   snapshot = () => this.current;
   show = (pair: DiameterPair) => {
+    this.pointers = new OrbitPointers();
+    if (this.current?.a !== pair.a || this.current.b !== pair.b) this.turns.clear();
     this.current = pair;
     this.listeners.forEach(fn => fn());
   };
@@ -64,6 +73,8 @@ export class DiameterDisplay {
   };
   close = () => {
     if (!this.current) return false;
+    this.pointers = new OrbitPointers();
+    this.turns.clear();
     this.current = undefined;
     this.listeners.forEach(fn => fn());
     return true;

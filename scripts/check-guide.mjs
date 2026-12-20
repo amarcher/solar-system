@@ -1321,7 +1321,13 @@ try {
         await p.keyboard.press('Escape');
         await p.locator('.diameter-return').waitFor({state:'detached'});
         await compare('Show Earth and Jupiter side by side','earth');
-        await p.getByRole('button',{name:'Return to orbits'}).click();
+        await p.getByRole('button',{name:'Focus Earth in orbit'}).hover();
+        const pointed=await p.evaluate(()=>{
+          session.onMessage({source:'user',message:'What am I pointing at?'});
+          return updates.at(-1);
+        });
+        assert.match(pointed,/pointed to Earth in the comparison/);
+        await p.getByRole('button',{name:'Return to orbits'}).click({position:{x:32,y:40}});
         await p.locator('.diameter-return').waitFor({state:'detached'});
         assert.equal(p.url(),before);
       }
