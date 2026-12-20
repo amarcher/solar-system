@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Listen with the notes closed
+
+Start [Outer Worlds](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds). Select the chapter dots or Journey notes in the headset and choose the speaker. The notes close. Narration uses the device’s installed English voice and follows each stop you choose. When a demonstration reveals a new observation, the reader speaks it. The current dot becomes a speaker on screen. In XR the journey icon lights up. Reopen the notes to stop narration. No call or microphone is needed. Without a local English voice, notes remain available.
+
+The reader waits on detours and pauses. Returning to the stop restarts its line. Starting Stella, hiding the app, changing journeys or leaving the headset session clears the opt-in. A shared link opens silently. Test the controls with scripts/check-journey-voice.mjs. Set NATIVE=1 on a machine with an installed English voice to verify actual utterance events. JOURNEY_VOICE=1 in check-guide tests the handoff to scripted Stella. Add JOURNEY_VOICE=1 to the OUTER_SILENT headset check to test all five chapters with a simulated local voice. Check voice availability, audibility, pronunciation and comfort on each target device.
+
 ### Turn Jupiter’s moons by hand
 
 Open [Inside Io](https://spaceexplorer.tech/?scene=io-flex&section=io) or [the headset cutaway](https://spaceexplorer.tech/ar?scene=io-flex&section=io). On the small orbit map drag the violet moon through one turn. Count four passes by amber Io and two by cyan Europa. Try just a quarter turn on circular paths. The three tracks brighten by one, half and one quarter of an orbit. A fully lit path means one orbit or more. Reverse the gesture to undo the sweep. Releasing clears the arcs and preserves play or pause. A counted lap stays within its endpoints.
@@ -320,7 +326,7 @@ Check `node scripts/check-io-section.mjs` on the production preview and `IO_SECT
 [Start at Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds) or open Explore scenes and select Outer Worlds. Copying the gallery link always shares the start. In the headset, choose the route icon from the room overview or in space. In the room, select the star in the Titan preview to enter. Back closes the preview. In either app say “start the Outer Worlds journey” to Stella. Each stop waits for a choice.
 
 - The five stops connect the sea, free-orbiting ice, Jupiter’s orbital rhythm, tidal heating and the ice on Europa. Sources are linked in the web notes. The banner is an in-app capture of the illustrative ring scene.
-- Use the arrows or say “next stop” and “previous stop”. Select the dots on screen or Journey notes in space for the observation. Read aloud uses an installed English device voice when available outside a conversation. Text stays available without speech support.
+- Use the arrows or say “next stop” and “previous stop”. Select the dots on screen or Journey notes in space for the observation. Narrate journey uses an installed English device voice when available outside a conversation. Text stays available without speech support.
 - “Pause journey” leaves the simulation alone. “Resume journey” keeps the current view if still at the stop. After a detour it restores the chapter’s scene, without restoring exact camera position. “End journey” leaves you in the last view. The bookmark lasts for the current page or XR session.
 - The app handles recognized commands locally and sends contextual cues to Stella. These cues depend on scene state plus two animation frames, with a texture-ready signal for Saturn. They cannot guarantee exact spoken wording, asset completion or voice availability. No automatic flight, paid narration or changes to the hosted agent.
 

@@ -1,3 +1,4 @@
+import { journeyVoice } from './journey-voice.mjs';
 import { checkFlightMaps } from './check-flight-maps.mjs';
 import { checkIcePlayback } from './check-ice-playback.mjs';
 import { prepareAudioTest } from './check-stella-audio.mjs';
@@ -120,6 +121,7 @@ try {
     });
     const room=!!process.env.ROOM_GUIDE;
     await p.addInitScript({ content: runtime + '\n;(' + install.toString() + ')('+ !room +')' });
+    if (process.env.JOURNEY_VOICE) await p.addInitScript(journeyVoice,'local');
     const audio = process.env.XR_AUDIO ? await prepareAudioTest(p) : null;
     if (!audio) await p.addInitScript(() =>
       Object.defineProperty(navigator, 'mediaDevices', {
@@ -456,8 +458,23 @@ try {
       await p.waitForTimeout(750);
       if(process.env.XR_CAPTURE)await p.screenshot({path:process.env.XR_CAPTURE+'-window.jpg'});
       await press('Enter Kraken Mare');
+      const lines=['light break','water ice','Ganymede','outlines','ridges'];
+      let count=0;
       for(const mesh of ['Titan surface','Saturn from Encke','resonance-plane-io','Tide portrait io','surface-tiles-europa']){
         await p.waitForFunction(name=>!!scene.getObjectByName(name) && panels()['Journey notes'],mesh);
+        if (process.env.JOURNEY_VOICE) {
+          if (!count) {
+            assert.equal(await p.evaluate(()=>readings.length),0);
+            await press('Journey notes');
+            await press('Narrate journey');
+          }
+          await p.waitForFunction(i=>readings[i]?.starts===1,count);
+          const all=await p.evaluate(()=>readings);
+          assert.equal(all.length,count+1);
+          assert.ok(all[count].text.includes(lines[count]) && all[count].local);
+          assert.ok(all.slice(0,-1).every(r=>r.canceled));
+          console.log('Local narration',lines[count++]);
+        }
         if(mesh==='surface-tiles-europa')break;
         if(mesh==='Saturn from Encke'){
           await press('Journey notes');
@@ -470,6 +487,7 @@ try {
       await press('Journey notes');
       await press('End journey');
       await p.waitForFunction(()=>!panels()['Journey notes'] && !panels()['End journey']);
+      if(process.env.JOURNEY_VOICE)await p.waitForFunction(()=>readings.length===5 && readings.every(r=>r.canceled));
       assert.ok(await p.evaluate(()=>!window.guide && !!scene.getObjectByName('surface-tiles-europa')));
       assert.deepEqual(guideErrors,[]);
       console.log('All five stops without starting a call');

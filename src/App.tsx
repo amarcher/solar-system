@@ -12,6 +12,7 @@ import {isRingStop,ringScene,visitRing,ringDemo,ringChapters,type RingStop} from
 import {showRain} from './features/rings/rain';
 import {showBreakup} from './features/rings/breakup';
 import { linkedJourney } from './journey/routes';
+import {useJourneyNarration} from './journey/useJourneyNarration';
 import {JourneyBar} from './journey/JourneyBar';
 import {useJourney} from './journey/useJourney';
 import { siteSunsetRequest } from './features/sunsets/model';
@@ -1548,7 +1549,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       </button>
     )
   );
-  const journeyBar=journey.active && journey.available && <JourneyBar journey={journey} talking={voice.status!=='off'}/>;
+  const narration = useJourneyNarration(journey, voice.status !== 'off' || tourRunning);
+  const journeyBar=journey.active && journey.available && <JourneyBar journey={journey} narration={narration}/>;
   const stellaButton = voice.agentId && (
     <button
       className={`app__toolbar-btn${voice.status !== 'off' ? ' app__toolbar-btn--voice-on' : ''}${stellaBeckon === 'button' ? ' app__toolbar-btn--beckon' : ''}`}

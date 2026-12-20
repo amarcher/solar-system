@@ -1,3 +1,4 @@
+import { journeyVoice } from './journey-voice.mjs';
 import { checkNewsTool } from './check-news-tool.mjs';
 import { checkPortraitGuide } from './check-portrait-guide.mjs';
 import {ringPoint} from './ring-point.mjs';
@@ -52,6 +53,27 @@ try {
       if (detail.isScene) window.scenes.push(detail);
     });
   });
+  if(process.env.JOURNEY_VOICE){
+    await p.addInitScript(journeyVoice,'local');
+    await p.goto('/?scene=kraken&journey=outer-worlds',{waitUntil:'networkidle'});
+    const press=name=>p.getByRole('button',{name,exact:true}).first().click();
+    await press('About this stop · Kraken Mare');
+    await press('Narrate journey');
+    await p.waitForFunction(()=>readings[0]?.starts);
+    await p.keyboard.press('v');
+    await press('Talk to Stella');
+    await p.waitForFunction(()=>window.session && readings[0].canceled);
+    await p.evaluate(()=>session.onMessage({source:'user',message:'Next stop'}));
+    await p.getByRole('button',{name:'About this stop · Saturn’s rings'}).waitFor();
+    await p.waitForTimeout(700);
+    assert.equal(await p.evaluate(()=>readings.length),1);
+    await press('About this stop · Saturn’s rings');
+    assert.equal(await p.getByRole('button',{name:'Narrate journey'}).count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('Local speech yielded to Stella, who moved the visitor to Saturn without competing narration');
+    await browser.close();
+    process.exit(0);
+  }
   if(process.env.WELCOME){
     for(const [request,cue] of [['Familiar','Turning toward Earth’s night side'],['The second one','Kraken Mare, Titan'],['Somewhere a little terrifying','Flying over Io']]){
       await p.goto('/',{waitUntil:'networkidle'});
