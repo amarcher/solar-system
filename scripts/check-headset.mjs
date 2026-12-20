@@ -1827,8 +1827,21 @@ try {
         await say('Show me Pan’s wakes');
         await checkPan(false);
       }
+      // Both textures change on descent. Exercising only the visible
+      // icon misses the hint canvas that stalls the Quest render loop.
+      const checkControlPair = async label => {
+        const pair = await p.evaluate(name => ['Control icon', 'Control hint'].map(kind => {
+          const canvas = scene.getObjectsByProperty('name', kind)
+            .map(m => m.material.map)
+            .find(map => (kind === 'Control icon' ? map.name : map.image._label) === name)?.image;
+          return canvas?.getContext('2d').getContextAttributes().willReadFrequently;
+        }), label);
+        assert.deepEqual(pair, [true, true], label);
+      };
+      await checkControlPair('Descend to ring plane');
       await press('Descend to ring plane');
       await p.waitForFunction(()=>scene.getObjectByName('A ring ice').parent.position.y===0);
+      await checkControlPair('Rise above the rings');
       await say('pause');
       const elapsed = () => p.evaluate(()=>scene.getObjectByName('A ring ice').material.uniforms.elapsed.value);
       await p.waitForTimeout(400);

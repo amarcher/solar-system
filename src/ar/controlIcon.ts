@@ -1,5 +1,5 @@
 import { icons } from '../features/pilot/icons';
-import { finish } from './textSprite';
+import { controlContext, finish } from './textSprite';
 
 const paths = {
   ...icons,
@@ -25,7 +25,7 @@ export type ControlIcon = keyof typeof paths;
 export function controlIcon(icon: ControlIcon, label: string, selected: boolean) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 160;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = controlContext(canvas);
   const ink = '#0b1323',
     gold = '#ffcb7e';
   const active = icon === 'stop' ? '#ff897d' : gold;
