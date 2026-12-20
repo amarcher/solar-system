@@ -20,7 +20,7 @@ export const homeChapters = [
   {
     scene: 'home-saturn',
     title: 'A clock made of ice',
-    line: 'Eighty minutes. The wait has halved since Uranus. Turn Saturn’s rings edge on. What looked like one solid disk is a crowd of icy objects in orbit.',
+    line: 'About eighty minutes. The wait has roughly halved since Uranus. Turn Saturn’s rings edge on. What looked like one solid disk is a crowd of icy objects in orbit.',
     listen:
       'Pick a spot near the inside of the bright rings and imagine leaving a tiny flag on one piece of ice. Now leave another flag near the outside. Which one gets around first? The inside flag has a shorter trip, and the pull of Saturn is stronger there. It moves faster, too. Even if the two flags start side by side along a straight line from Saturn, that line will bend. The rings in this view blend the pieces together. Try tracing those two paths with your fingers. Along that same line, imagine a third flag, this time riding a moon beyond the main rings. Which of the three flags would take longest to come back?',
     source: 'https://science.nasa.gov/saturn/facts/',

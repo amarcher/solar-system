@@ -1,3 +1,4 @@
+import { LightPanel } from './LightPanel';
 import { auroraRequest, useAuroraStudy, goldGuide } from '../features/pilot/auroraStudy';
 import { DiameterDisplay, moonRuler } from '../voice/diameterPair';
 import { DiameterView } from '../components/scene/DiameterView';
@@ -3290,6 +3291,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     ? focusId : undefined;
   const diveEntry = pendingDive && ('Enter ' + (pendingDive === 'europa' ? 'Europa' : 'Enceladus') + ' ocean');
   if(chapter && (!journey.ready || chapter!==journey.stop.scene))setChapter(undefined);
+  const [previousFlash,rememberFlash]=useState(journey.flash);
+  if(previousFlash!==journey.flash){
+    rememberFlash(journey.flash);
+    if(journey.flash)setChapter(undefined);
+  }
   const readingJourney = journey.ready && chapter===journey.stop.scene && !browsing;
   const tychoEntry=!!shadowReplay && !virtual && !spaceOn && journey.active && !journey.paused &&
     journey.id==='standing-in-shadow' && (journey.needsSpace || journey.stop.scene==='shadow-tycho');
@@ -3883,6 +3889,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           controls.expand(18);
         }else journey.act('resume');
       }, journey.ready && !!narration?.enabled);
+      if(journey.flash && journey.demo)add(journey.demo.icon,journey.demo.label,()=>journey.act('demonstrate'));
       if(journey.ready&&!journey.last&&!journey.needsSpace)add('nextPhoto','Next stop',()=>journey.act('next'));
       if(!journey.ready)add('close','End journey',()=>journey.act('finish'));
     } else if (overview) add('journey','Guided journeys',openJourneys);
@@ -4445,7 +4452,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -4600,6 +4607,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <ringGeometry args={[SAFE_SPOT.radius - 0.02, SAFE_SPOT.radius, 64]} />
           <meshBasicMaterial ref={spotMaterial} color="#7fb4ff" transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
+        {journey.flash && !book.visible && !browsing && !card && <LightPanel flash={journey.flash} select={world=>{
+          pressedButton(true);
+          journey.selectLight(world);
+        }} place={panel=>{
+          panel.visible=flightRef.current.placed;
+          panel.position.copy(flightRef.current.bar);
+          panel.position.y+=.16;
+          panel.up.copy(live.up);
+        }}/> }
         {book.card && <Panel texture={book.card} size={.29} aspect={1024/432} place={panel=>{
           placeControl(panel);
           panel.pointerEvents='none';

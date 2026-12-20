@@ -1,3 +1,4 @@
+import { LightStrip } from './LightStrip';
 import { JournalButton } from '../features/journal/access';
 import { CopyView } from '../features/pilot/CopyView';
 import { chapterPath } from './chapterLink';
@@ -17,6 +18,11 @@ export function JourneyBar({
   const { act, ready, stop, stops, demo, index, last, narrative } = journey;
   const container = useRef<HTMLElement>(null);
   const [reading, read] = useState(false);
+  const [previousFlash,rememberFlash]=useState(journey.flash);
+  if(previousFlash!==journey.flash){
+    rememberFlash(journey.flash);
+    if(journey.flash)read(false);
+  }
   useEffect(() => {
     let timer = 0;
     const bar = container.current;
@@ -54,6 +60,8 @@ export function JourneyBar({
     </button>
   );
   return (
+    <>
+    {journey.flash && !reading && <LightStrip flash={journey.flash} select={journey.selectLight} />}
     <nav
       ref={container}
       className="journey"
@@ -133,5 +141,6 @@ export function JourneyBar({
         </div>
       )}
     </nav>
+    </>
   );
 }

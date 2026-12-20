@@ -1,3 +1,5 @@
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { Sunlight, sunlightRequest, solarLine, sunlightSource } from './sunlight';
 import { useTideGuide } from './tideGuide';
 import type { TideSource } from '../features/pilot/tideSource';
 import { titanCue, type TitanView } from './titanGuide';
@@ -9,6 +11,8 @@ import type { ChapterLink } from './chapterLink';
 import { destination, startingRoute, invitation, journeyRequest, type Action } from './outerWorlds';
 import { routes, demonstrations, type Demo, type Chapter, type RouteId, type Stop } from './routes';
 
+const sendLight = { icon: 'light', label: 'Send a flash from the Sun', prompt: 'Send a flash' } as const;
+const hideLight = { icon: 'occultation', label: 'Hide the flash', prompt: 'Hide the flash' } as const;
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
   moonClock, circular, panView, titanView, tideSource,
@@ -96,10 +100,16 @@ export function useJourney({
   const tide = useTideGuide(ready ? stop.demo : undefined, moonClock, tideSource);
   const live = titan ?? tide;
   const actionId = ready ? (live ? live.action : cue?.action ?? stop.demo) : undefined;
-  const demo = actionId ? demonstrations[actionId] : undefined;
+  const reduced = useReducedMotion();
+  const canFlash = ready && id === 'long-way-home' && !inSky;
+  const [flash, setFlash] = useState<Sunlight>();
+  if (flash && (!canFlash || flash.scene !== stop.scene || flash.reduced !== reduced)) setFlash(undefined);
+  const demo = canFlash
+    ? flash ? hideLight : sendLight
+    : actionId ? demonstrations[actionId] : undefined;
   const followScene = id === 'outer-worlds' && stop?.scene === 'kraken';
   const narrative = ready
-    ? live?.line ?? cue?.line ?? (shown === place && stop.discovery && !followScene ? stop.discovery : stop.line)
+    ? flash ? solarLine(reduced) : live?.line ?? cue?.line ?? (shown === place && stop.discovery && !followScene ? stop.discovery : stop.line)
     : undefined;
   const brief = !active
     ? available
@@ -118,7 +128,8 @@ export function useJourney({
         stopTitle +
         '. Use this observation in your own words when guiding. ' +
         narrative +
-        (demo ? ' Offer “show me this step” to run this action here: ' + demo.label + '.' : '') +
+        (canFlash ? flash ? ' Offer “Where is the flash?” or “Hide the flash”.' : ' Offer “Send a flash from the Sun”.' : '') +
+        (demo && !canFlash ? ' Offer “show me this step” to run this action here: ' + demo.label + '.' : '') +
         (needsSpace ? id==='standing-in-shadow' ? ' Only the visitor can choose Enter Tycho for the crater.' : ' The next stop is immersive. Select Go to space before advancing.' : '') +
         ' Answer questions in place. Wait for “' +
         (last ? 'end journey' : 'next stop') +
@@ -150,8 +161,13 @@ export function useJourney({
     joinChapter(link);
     return true;
   }
+  function light(show: boolean) {
+    setFlash(show ? new Sunlight(stop.scene, reduced) : undefined);
+    return show ? solarLine(reduced) : 'Light comparison closed. Stay on this planet.';
+  }
   function act(action: Action) {
     if (action === 'demonstrate') {
+      if (canFlash) return light(!flash);
       if (!ready || !demo || !actionId) return 'No demonstration ready here. Stay with the visitor.';
       if (actionId === 'finishTide') return moonClock?.finishTideApproach()
         ? moonClock.snapshot() : 'The approach is no longer running.';
@@ -204,7 +220,20 @@ export function useJourney({
       '. Wait for arrival confirmation. No further navigation tools needed.'
     );
   }
+  function selectLight(world:string) {
+    if(!canFlash || !flash)return;
+    const target=stops.findIndex(s=>s.scene==='home-'+world);
+    if(target===index)return light(!reduced);
+    if(target>=0 && openChapter({id,index:target}))return title+' requested '+stops[target].title+'. Wait for arrival.';
+  }
   function command(message: string) {
+    if (canFlash) {
+      const request = sunlightRequest(message);
+      if (typeof request==='object' && flash)return selectLight(request.id);
+      if (request === 'play') return light(true);
+      if (request === 'hide' && flash) return light(false);
+      if (request === 'read' && flash) return flash.report();
+    }
     const action = journeyRequest(message, active);
     if (action) return act(action);
   }
@@ -225,7 +254,9 @@ export function useJourney({
     narrative,
     stopTitle,
     onDunes,
-    source: titan?.source ?? tide?.source ?? wake?.source ?? stop?.source,
+    flash,
+    selectLight,
+    source: flash ? sunlightSource : titan?.source ?? tide?.source ?? wake?.source ?? stop?.source,
     act,
     command,
     needsSpace,
