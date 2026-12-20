@@ -3100,6 +3100,22 @@ try {
         return [a.scale.x/b.scale.x,...a.parent.position.toArray(),...a.parent.quaternion.toArray()];
       });
       const sizeView=await readPair();
+      await p.waitForFunction(()=>scene.getObjectByName('Comparison rings saturn')?.material.uniforms.pole.value.y>.3);
+      await say('Show the rings face-on');
+      await p.waitForFunction(()=>scene.getObjectByName('Comparison rings saturn')?.material.uniforms.pole.value.y>.99);
+      await say('Show the rings edge-on');
+      await p.waitForFunction(()=>scene.getObjectByName('Comparison rings saturn')?.material.uniforms.pole.value.y===0);
+      const move = async fn=>{
+        const before=await p.evaluate(()=>draws);
+        await p.evaluate(fn);
+        await p.waitForFunction(n=>draws>n+6,before);
+      };
+      await move(()=>aimAt('Compare target saturn'));
+      await move(()=>trigger(1));
+      await move(()=>device.controllers.right.position.y-=.1);
+      await move(()=>trigger(0));
+      await p.waitForFunction(()=>scene.getObjectByName('Comparison rings saturn')?.material.uniforms.pole.value.y>.3);
+      await move(()=>device.controllers.right.position.y+=.1);
       if(process.env.SHOTS){
         await p.waitForTimeout(600);
         await p.screenshot({path:room?'/tmp/size-room.png':'/tmp/size-vr.png'});

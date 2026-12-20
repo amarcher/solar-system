@@ -16,7 +16,7 @@ type Props = ComparisonAction & {frame: DistanceFrame; index:number};
 export function ScreenTarget({frame,index,display,select}:Props) {
   const gl=useThree(s=>s.gl);
   const target=useRef<HTMLButtonElement>(null);
-  const last=useRef({diameter:0,x:0,y:0});
+  const last=useRef({diameter:0,x:0,y:0,opening:0});
   const action=useRef(select);
   const body=frame.items[index].body;
   useLayoutEffect(()=>{action.current=select;},[select]);
@@ -27,14 +27,20 @@ export function ScreenTarget({frame,index,display,select}:Props) {
     target.current=button;
     last.current.diameter=0;
     button.className='comparison-target';
+    const item=frame.items[index];
+    if (item.extent>item.radius) {
+      const band=document.createElement('span');
+      band.style.cssText='position:absolute;left:50%;top:50%;border-radius:50%;';
+      button.append(band);
+    }
     button.setAttribute('aria-label','Focus '+body.name+' in orbit');
     const aim=(e:PointerEvent)=>display.pointers.aim(e.pointerId,body.id,5000);
     button.onpointerenter=aim;
     button.onpointerleave=e=>display.pointers.leave(e.pointerId,body.id);
-    let press: {pointer:number;x:number;y:number;last:number;dragged:boolean}|undefined;
+    let press: {pointer:number;x:number;y:number;last:number;lastY:number;dragged:boolean}|undefined;
     button.onpointerdown=e=>{
       if (!e.isPrimary || e.button!==0) return;
-      press={pointer:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,dragged:false};
+      press={pointer:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,lastY:e.clientY,dragged:false};
       button.setPointerCapture(e.pointerId);
     };
     button.onpointermove=e=>{
@@ -43,6 +49,8 @@ export function ScreenTarget({frame,index,display,select}:Props) {
       if (!press.dragged && Math.hypot(e.clientX-press.x,e.clientY-press.y)<7)return;
       press.dragged=true;
       display.turn(body.id,(press.last-e.clientX)/(Math.PI*Math.max(96,frame.scale*frame.items[index].radius)));
+      display.tip(body.id,2*(e.clientY-press.lastY)/Math.max(96,frame.scale*frame.items[index].radius));
+      press.lastY=e.clientY;
       press.last=e.clientX;
     };
     button.onpointercancel=()=>{press=undefined;};
@@ -61,7 +69,15 @@ export function ScreenTarget({frame,index,display,select}:Props) {
     const offset=item.x*frame.scale/2;
     const x=offset*Math.cos(frame.angle), y=-offset*Math.sin(frame.angle);
     const prev=last.current;
-    if (diameter===prev.diameter && x===prev.x && y===prev.y) return;
+    const opening=display.opening(body.id);
+    if (diameter===prev.diameter && x===prev.x && y===prev.y && opening===prev.opening) return;
+    const band=button.firstElementChild as HTMLElement | null;
+    if (band) {
+      band.style.width=item.extent*frame.scale+'px';
+      band.style.height=Math.max(12,item.extent*frame.scale*Math.abs(Math.sin(opening)))+'px';
+      band.style.transform='translate(-50%,-50%)';
+    }
+    prev.opening=opening;
     prev.x=x;
     prev.y=y;
     prev.diameter=diameter;

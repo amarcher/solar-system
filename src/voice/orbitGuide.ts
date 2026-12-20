@@ -1,4 +1,4 @@
-import { moonRuler, distanceReading, distanceRequest, requestedPair, type DiameterDisplay } from './diameterPair';
+import { ringReading, moonRuler, distanceReading, distanceRequest, requestedPair, type DiameterDisplay } from './diameterPair';
 import { moons } from '../data/moons';
 import { planets } from '../data/planets';
 
@@ -59,7 +59,7 @@ function compareDiameters(a: World, b: World, scale = false, spaced = false) {
   return 'Compare diameters in place. ' + large.name + ' is about ' + large.diameter +
     ' km across. ' + small.name + ' is about ' + small.diameter + ' km across. ' +
     relative + (scale
-      ? ' Showing ' + a.name + ' on the left and ' + b.name + ' on the right, as spheres with proportional diameters. ' + (spaced ? 'The gap shows the reference distance.' : 'The gap is illustrative.') + ' Rings omitted. Say “back to orbits” to return.'
+      ? ' Showing ' + a.name + ' on the left and ' + b.name + ' on the right, as spheres with proportional diameters. ' + (spaced ? 'The gap shows the reference distance.' : 'The gap is illustrative.') + ringReading({a,b}) + ' Say “back to orbits” to return.'
       : ' The model enlarges small worlds for visibility. Offer “show them to scale”. Do not infer size from the view or move the camera.');
 }
 
@@ -82,6 +82,8 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
       return trace(id);
     };
     const command = normalize(message);
+    const orientation = display?.orientRings(command);
+    if (orientation) return orientation;
     const distance = display && distanceRequest(command,visible ?? pair);
     if (display && distance) {
       const reading = distanceReading(distance);

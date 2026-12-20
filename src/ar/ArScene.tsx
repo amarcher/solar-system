@@ -190,7 +190,7 @@ type Grip = {
   turnStart: Quaternion;
   turnNow: Quaternion;
   placed: boolean;
-  diameter?: {id:string; right:Vector3; direction:Vector3; last:number};
+  diameter?: {id:string; right:Vector3; direction:Vector3; last:number; lastY:number; up:Vector3};
   tideHold?: { target: string; source: string; since: number };
 };
 
@@ -2263,7 +2263,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (id && !grip.diameter) {
           // Store an owned axis. The scene's heading vector is reused every frame.
           const right=new Vector3(1,0,0).applyQuaternion(camera.quaternion);
-          grip.diameter={id,right,direction:new Vector3(),last:0};
+          grip.diameter={id,right,direction:new Vector3(),last:0,lastY:0,up:new Vector3(0,1,0).applyQuaternion(camera.quaternion)};
         }
         const handle=grip.diameter;
         if (!handle) return;
@@ -2271,10 +2271,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const ray=direction.set(0,0,-1).applyQuaternion(grip.turnNow).dot(right)
           -direction.set(0,0,-1).applyQuaternion(grip.turnStart).dot(right);
         const x=grip.now.dot(right)-grip.start.dot(right)+.65*ray;
-        if (!flight.dragging && !moving && Math.abs(ray)<.08) return;
+        const pitch=direction.set(0,0,-1).applyQuaternion(grip.turnNow).dot(handle.up)
+          -direction.set(0,0,-1).applyQuaternion(grip.turnStart).dot(handle.up);
+        const y=grip.now.dot(handle.up)-grip.start.dot(handle.up)+.65*pitch;
+        if (!flight.dragging && !moving && Math.max(Math.abs(ray),Math.abs(pitch))<.08) return;
         flight.dragging=true;
         takeTap();
         diameters.turn(handle.id,(handle.last-x)/1.1);
+        diameters.tip(handle.id,(handle.lastY-y)*5);
+        handle.lastY=y;
         handle.last=x;
         return;
       }

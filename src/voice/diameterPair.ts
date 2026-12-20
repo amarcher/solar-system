@@ -1,3 +1,5 @@
+import { ringFrame } from '../data/ringBands';
+import { planetRingOuterMultiplier } from '../utils/planetExtent';
 import { OrbitPointers } from './orbitPointers';
 import { moons } from '../data/moons';
 import { planets } from '../data/planets';
@@ -10,14 +12,15 @@ function resolve(name: string) {
   return worlds.find(body => body.name.toLowerCase() === name || body.id === name);
 }
 
-// The gap is a layout choice. Only the two globe diameters share a physical scale.
+// The gap is a layout choice. The globe diameters and ring radii share a physical scale.
 // Normalize the larger radius to one, and center the combined silhouette.
 export function pairLayout({a,b}: DiameterPair) {
   const max = Math.max(a.diameter, b.diameter);
   const left = a.diameter / max, right = b.diameter / max;
+  const l = left * planetRingOuterMultiplier(a.id), r = right * planetRingOuterMultiplier(b.id);
   return [
-    { body: a, radius: left, x: -right - .15 },
-    { body: b, radius: right, x: left + .15 },
+    { body: a, radius: left, extent: l, x: -r - .15 },
+    { body: b, radius: right, extent: r, x: l + .15 },
   ];
 }
 
@@ -50,6 +53,23 @@ export function requestedPair(command: string, previous?: DiameterPair) {
 export class DiameterDisplay {
   private current?: DiameterPair;
   pointers = new OrbitPointers();
+  private readonly openings = new Map<string, number>();
+  opening(id: string) {
+    return this.openings.get(id) ?? (id === 'saturn' ? .39 : id === 'uranus' ? .74 : 0);
+  }
+  tip(id: string, radians: number) {
+    if (ringFrame(id)) this.openings.set(id, Math.max(-Math.PI/2, Math.min(Math.PI/2, this.opening(id) + radians)));
+  }
+  orientRings(command: string) {
+    if (!this.current) return;
+    const request = /^(?:show(?: me| us)?|see|turn|tilt) (?:(saturn|uranus)(?:'s|')? |the |both |their )?rings (edge|face)[ -]?on$/.exec(command);
+    if (!request) return;
+    const worlds = [this.current.a,this.current.b].filter(b => ringFrame(b.id) && (!request[1] || request[1] === b.id));
+    if (!worlds.length) return;
+    for (const w of worlds) this.openings.set(w.id,request[2]==='edge'?0:Math.PI/2);
+    return 'Showing the rings of ' + worlds.map(w=>w.name).join(' and ') + ' ' + request[2] +
+      '-on from the front of the comparison. These are thin illustrative planes. The globe diameters stay fixed.';
+  }
   private readonly turns = new Map<string, number>();
   turn(id:string, delta:number) {
     this.turns.set(id,this.rotation(id)+delta);
@@ -63,7 +83,10 @@ export class DiameterDisplay {
   snapshot = () => this.current;
   show = (pair: DiameterPair) => {
     this.pointers = new OrbitPointers();
-    if (this.current?.a !== pair.a || this.current.b !== pair.b) this.turns.clear();
+    if (this.current?.a !== pair.a || this.current.b !== pair.b) {
+      this.turns.clear();
+      this.openings.clear();
+    }
     this.current = pair;
     this.listeners.forEach(fn => fn());
   };
@@ -75,6 +98,7 @@ export class DiameterDisplay {
     if (!this.current) return false;
     this.pointers = new OrbitPointers();
     this.turns.clear();
+    this.openings.clear();
     this.current = undefined;
     this.listeners.forEach(fn => fn());
     return true;
@@ -93,6 +117,13 @@ export function moonRuler({a,b}: DiameterPair) {
   return {planet, moon, km, seconds:km / 299792.458, widths:km / planet.diameter};
 }
 
+export function ringReading({a,b}: DiameterPair) {
+  if (!ringFrame(a.id) && !ringFrame(b.id)) return '';
+  return ' Compare globe diameters excluding rings. Main ring radii use the same scale. Tilt and brightness are illustrated.' +
+    ([a,b].some(w=>w.id==='uranus') ? ' The narrow rings of Uranus are widened.' : '') +
+    ' Drag vertically or say “show the rings edge-on” or “show the rings face-on”.';
+}
+
 export function distanceReading(pair: DiameterPair) {
   const ruler = moonRuler(pair);
   if (!ruler) return;
@@ -102,7 +133,7 @@ export function distanceReading(pair: DiameterPair) {
     ' ' + planet.name + ' diameters. Sizes and distance share one scale. The actual distance varies. ' +
     'Light takes about ' + +seconds.toPrecision(3) + ' seconds each way in vacuum. ' +
     'When visible, ticks are one planet diameter apart. The gold pulse represents light, with a short pause at each end. Its glow is enlarged. ' +
-    'Motion can be reduced. Offer “bring them together” or “back to orbits”.';
+    ringReading(pair) + ' Motion can be reduced. Offer “bring them together” or “back to orbits”.';
 }
 
 export function distanceRequest(command:string, pair?:DiameterPair) {

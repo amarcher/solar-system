@@ -18,6 +18,8 @@ Run `ORBIT_GUIDE=1 node scripts/check-guide.mjs http://localhost:4324` and `XR_G
 
 ### Comparing diameters
 
+Compare [Saturn and Uranus](https://spaceexplorer.tech/?diameters=saturn,uranus). Drag a globe or its rings vertically, or ask Stella to “show the rings edge-on” and then “show Saturn’s rings face-on”. Check that globe widths stay fixed, the far arc disappears behind the globe and the near arc passes over it. In Quest lean to see the ring plane from a second viewpoint. The ring openings are chosen for illustration and do not represent a dated observation or axial tilts. Check the grip sensitivity with a wearer.
+
 Ask “Show them to scale” after a comparison, or “Show Earth and Jupiter side by side.” The browser uses orthographic portraits to preserve relative widths. The room and VR use two spheres with centers placed in the same plane 90 cm ahead. Drag either globe horizontally to turn it independently. Select one with a click, tap, pinch or trigger to focus it in orbit. Keyboard users can tab to a globe and press Enter. Keep the globe under the pointer and ask “What’s that?” for identification. To dismiss both portraits without traveling, tap empty space on screen, press Escape, choose the arrow in Quest or say “Back to orbits.”
 
 Open [Earth and Jupiter](https://spaceexplorer.tech/?diameters=earth,jupiter), [Earth and the Moon](https://spaceexplorer.tech/?diameters=earth,moon) or [Europa and Ganymede in XR](https://spaceexplorer.tech/ar?diameters=europa,ganymede). The two IDs give left and right order. The spherical shapes, lighting, spin and gap are illustrative. Extremely small bodies may be smaller than a pixel. Use the regular orbit chart for enhanced visibility.
