@@ -2154,6 +2154,15 @@ try {
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Rotor exposure')?.visible));
       await say('Pause flight');
       await wait('Scouting flight paused');
+      await say('Show the flight path');
+      await wait('The solid line traces');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Dragonfly flight path')));
+      await say('How high is Dragonfly?');
+      await wait('meters above the dunes');
+      await say('How far has it flown?');
+      await wait('meters along its curved path');
+      await say('Hide the flight path');
+      await wait('Flight path hidden');
       await say('Watch from the dunes');
       await wait('Watching from the dunes.');
       await say('Follow Dragonfly');

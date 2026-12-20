@@ -12,6 +12,7 @@ export const parkedPose = new Quaternion()
 
 export function scoutFlight(bearing: number, fixed: boolean) {
   return {
+    guide: false,
     bearing,
     fixed,
     seconds: 0,

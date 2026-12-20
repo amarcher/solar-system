@@ -5531,6 +5531,12 @@ try {
           await at(t);
           const sample=await read();
           assert.deepEqual(sample.eyes,before.eyes);
+          if(t>=7)assert.ok(await p.evaluate(()=>{
+            const u=scene.getObjectByName('Dragonfly flight path').material.uniforms;
+            const craft=scene.getObjectByName('Dragonfly LV');
+            return u.elapsed.value===craft.material.uniforms.scoutTime.value &&
+              eye.cameras.every(cam=>u.skid.value.clone().project(cam).distanceTo(craft.position.clone().project(cam))<1e-6);
+          }));
           assert.ok(sample.clip.every(([x,y,z])=>Math.abs(x)<.8 && Math.abs(y)<.8 && z<1));
           console.log(sample.t,sample.point,sample.clip[0]);
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/dragonfly-vr-'+t+'.jpg',quality:95});
@@ -5541,6 +5547,12 @@ try {
         await p.waitForTimeout(600);
         const still=await read();
         const grains=await wash();
+        await say('Show the flight path');
+        await p.waitForFunction(()=>scene.getObjectByName('Dragonfly flight path'));
+        await say('How high is Dragonfly?');
+        await context('meters above the dunes');
+        await say('How fast is it flying?');
+        await context('meters per second');
         await p.waitForTimeout(600);
         assert.deepEqual(await read(),still);
         assert.deepEqual(await wash(),grains);

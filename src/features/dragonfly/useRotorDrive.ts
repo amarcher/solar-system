@@ -1,3 +1,4 @@
+import { guideNote, guideRequest, scoutReading } from './scoutGuide';
 import { sandNote, sandRequest } from './washField';
 import { useState } from 'react';
 import { scoutNote, scoutRequest, type ScoutFlight } from './scout';
@@ -32,6 +33,11 @@ export function useRotorDrive(
     setFlight(launch());
     return 'Starting the scouting flight. ' + scoutNote;
   };
+  function showGuide(guide: boolean) {
+    if (!flight) return 'Start a scouting flight beside Dragonfly on Titan first.';
+    if (flight.guide !== guide) setFlight({ ...flight, guide });
+    return guide ? guideNote : 'Flight path hidden.';
+  }
   const watch = (fixed: boolean) => {
     if (!flight) return;
     if (!reframe) return 'In VR the visitor stays on the dunes and can turn their head to follow Dragonfly.';
@@ -67,6 +73,8 @@ export function useRotorDrive(
     sampling: available && sampling && !flight,
     flight,
     depart,
+    guideLabel: flight?.guide ? 'Hide flight path' : 'Show flight path',
+    toggleGuide: () => showGuide(!flight?.guide),
     watch,
     touchdown: () => setFlight(undefined),
     running: running || !!flight,
@@ -79,6 +87,10 @@ export function useRotorDrive(
         .trim()
         .replace(/[.!?]+$/, '')
         .replace(/^(?:stella,? )?(?:(?:can|could|would) (?:you|we) )?(?:please )?/, '');
+      const guide = guideRequest(q);
+      if (guide !== undefined) return showGuide(guide);
+      const reading = scoutReading(q, flight, paused);
+      if (reading) return reading;
       if (flight && /^(?:watch|look|see it|watch dragonfly) from (?:the )?(?:ground|dunes)$/.test(q))
         return watch(true);
       if (flight && /^follow (?:dragonfly|the aircraft|the rotorcraft|it)$/.test(q)) return watch(false);

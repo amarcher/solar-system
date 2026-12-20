@@ -3635,7 +3635,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const returning = byVehicle || !!surface.trail?.length;
     add(surface.dune || returning || surface.fromMap ? 'back' : 'up',
       surface.dune ? 'Cancel marker' : returning ? 'Back to my spot' : surface.fromMap ? 'Back to map' : 'Back to model', back);
-    if (drive.flight)motion(scoutHeld,()=>holdScout(!scoutHeld));
+    if (drive.flight){
+      motion(scoutHeld,()=>holdScout(!scoutHeld));
+      add('flightPath',drive.guideLabel,drive.toggleGuide,drive.flight.guide);
+    }
     else if (byVehicle) {
       add('fly','Fly Dragonfly',drive.depart);
       add(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running);
