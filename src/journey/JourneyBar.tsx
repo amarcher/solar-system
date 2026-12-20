@@ -105,7 +105,7 @@ export function JourneyBar({
       {button('End journey', 'M6 6l12 12M6 18 18 6', () => act('finish'))}
       {reading && ready && (
         <div className="journey__caption" role="status">
-          <a href={stop.source} target="_blank" rel="noreferrer">
+          <a href={journey.source} target="_blank" rel="noreferrer">
             {stop.title} ↗
           </a>
           {narrative}

@@ -1,8 +1,34 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ringDemo, wakeCue } from '../../journey/rings';
 import { RingVisit } from './edge';
 import { duration, halfGap, showPan, steps, streamline } from './pan';
 
 describe('Pan and the Encke wakes', () => {
+  it('keeps the same comparison while inspecting the actual Cassini observation', () => {
+    const v = new RingVisit(false),
+      back = vi.fn();
+    ringDemo(v, 'pan');
+    v.advance(0.05, false);
+    ringDemo(v, wakeCue(v.gravity).action);
+    expect(v.gravity).toBe(false);
+    expect(v.command('Show me Cassini’s photograph of Pan', back)).toContain('Loading Cassini');
+    v.plate!.status = 'ready';
+    expect(v.command('Find Pan', back)).toContain('bright speck');
+    expect(v.plate?.close).toBe(true);
+    expect(v.brief()).toContain('PIA07528');
+    v.advance(0.05, false);
+    expect(v.panTime).toBe(0.1);
+    ringDemo(v, wakeCue(v.gravity, v.plate).action);
+    expect(v.plate).toBeUndefined();
+    expect(v.gravity).toBe(false);
+    expect(wakeCue(v.gravity).action).toBe('restorePan');
+    v.command('Turn it back on', back);
+    expect(wakeCue(v.gravity).action).toBe('shepherd');
+    v.photograph();
+    v.command('Back to the ring ice', back);
+    expect(v.diagram).toBeUndefined();
+    expect(back).not.toHaveBeenCalled();
+  });
   it('recovers circular shear when only Saturn acts', () => {
     expect(halfGap).toBe(161);
     for (const z of [-halfGap, halfGap]) {

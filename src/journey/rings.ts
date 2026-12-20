@@ -1,3 +1,4 @@
+import { panSource, plateReading, type PanPlate } from '../features/rings/pan';
 import type { RingVisit } from '../features/rings/edge';
 import { rainSource } from '../features/rings/rain';
 
@@ -25,10 +26,10 @@ export const ringChapters = [
     scene: 'ring-pan',
     title: 'The shepherd',
     demo: 'shepherd',
-    source: 'https://science.nasa.gov/resource/revealing-pans-influence/',
-    line: 'Now visit a real gap in the rings. You’re moving alongside Pan. The inside lane overtakes the moon. Pan overtakes the outside lane. Find the ripples, then switch off Pan’s pull.',
+    source: panSource,
+    line: 'Ride alongside Pan. Amber ice overtakes the moon. Pan overtakes the blue ice. Follow the bright grains past Pan. What makes the edges ripple?',
     discovery:
-      'Pan’s tugs make waves along both edges. Tap Pan to bring them back. The model starts with the gap open, so it shows how Pan disturbs the passing ice. The moon and waves are enlarged.',
+      'With Pan’s pull switched off, the ripples disappear. Saturn still pulls on the ice, so the lanes keep sliding past each other. Both versions start with the gap open.',
   },
   {
     scene: 'ice',
@@ -77,7 +78,26 @@ export function ringScene(view: RingVisit) {
   if (view.study) return view.study.status === 'ready' ? view.study.chapter : undefined;
   return view.ready ? 'ice' : undefined;
 }
+// Pan is a change of scale inside the Outer Worlds ice chapter. Both
+// routes read the actual switch, including taps on Pan and voice commands.
+const shepherd = ringChapters[2];
+export function wakeCue(gravity: boolean, plate?: PanPlate) {
+  if (plate) return { source: shepherd.source, action: 'modelPan' as const, line: plateReading(plate) };
+  return {
+    source: shepherd.source,
+    action: gravity ? shepherd.demo : ('restorePan' as const),
+    line: gravity ? shepherd.line : shepherd.discovery,
+  };
+}
 export function ringDemo(view: RingVisit, demo: string) {
+  if (demo === 'modelPan' && view.plate) {
+    view.photograph(false);
+    return view.brief();
+  }
+  if (demo === 'pan' && !view.diagram) {
+    view.setPan(true);
+    return view.brief();
+  }
   if (demo === 'wide' && view.study) {
     view.study.compare(true);
     view.study.seek(180);
@@ -89,8 +109,8 @@ export function ringDemo(view: RingVisit, demo: string) {
     view.study.replay();
     return view.brief();
   }
-  if (demo === 'shepherd' && view.pan) {
-    view.togglePull(false);
+  if ((demo === 'shepherd' || demo === 'restorePan') && view.pan) {
+    view.togglePull(demo === 'restorePan');
     return view.brief();
   }
   if (demo === 'descend' && !view.diagram) return view.command('descend', () => {});

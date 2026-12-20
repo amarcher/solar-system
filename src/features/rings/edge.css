@@ -13,6 +13,8 @@
   padding: 0;
   overflow: hidden;
   border: none;
+  /* The entire stage receives initial focus. Keep focus rings on its controls. */
+  outline: none;
   color: #eff5ff;
   background: transparent;
   font:

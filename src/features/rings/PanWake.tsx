@@ -101,7 +101,18 @@ void main(){
   float tracer=exp(-.36*abs(d-10.))+.43*exp(-.28*abs(d-72.));
   float tip=fract(-time*.27+step(42.,d)*.5+.02)-.02;
   float pulse=exp(-max(0.,tip)*13.)*smoothstep(-.02,0.,tip);
-  ice+=hue*tracer*(.58+9.*pulse);
+  // Tag matching groups of grains on the same integrated edge lane.
+  // Their heads travel at exactly the texture drift rate. The opposite
+  // belt is rotated by pi, so the two tags meet abreast of Pan.
+  float along=mod(time+3.4+6.,12.)-6.;
+  vec2 delta=vec2(42.75*along,d-10.);
+  float core=length(delta);
+  float aa=clamp(fwidth(core),.6,3.);
+  float tag=1.-smoothstep(7.-aa,7.+aa,core);
+  float tail=exp(-abs(delta.y)*.16+min(delta.x,0.)*.016)*(1.-smoothstep(0.,9.,delta.x));
+  ice+=hue*tracer*(.38+2.*pulse);
+  ice*=1.-.82*exp(-abs(core-11.)*.25);
+  ice+=hue*(tail*5.+1.8*exp(-core*.065))+vec3(6.)*tag;
   ice+=hue*glow*pow(fleck,6.)*1.45;
   float fade=(1.-smoothstep(710.,954.,abs(lane.z)))*(1.-smoothstep(195.,680.,d));
   gl_FragColor=vec4(ice,fade);

@@ -71,38 +71,40 @@ try {
       await read(4, 'water ice');
       if (process.env.SHOTS) await p.screenshot({ path: '/tmp/narrate-rings-' + mode + '.jpg', quality: 95 });
       await press('Explore Pan’s wakes');
-      await p.waitForFunction(() => readings[3].canceled);
-      await press('Resume journey');
-      await read(5, 'water ice');
+      await read(5, 'Ride alongside Pan');
+      await press('Compare the wakes without Pan');
+      await read(6, 'ripples disappear');
+      await press('Bring back the wakes');
+      await read(7, 'Ride alongside Pan');
       await press('Next stop');
-      await read(6, 'Ganymede');
+      await read(8, 'Ganymede');
       await press('Next stop');
-      await read(7, 'outlines');
+      await read(9, 'outlines');
       await press('Next stop');
-      await read(8, 'ridges');
+      await read(10, 'ridges');
       await press('About this stop · A hidden ocean');
       await press('Stop journey narration');
-      await p.waitForFunction(() => readings[7].canceled);
+      await p.waitForFunction(() => readings[9].canceled);
       assert.equal(await p.locator('.journey__dots svg[data-here]').count(), 0);
       await press('Previous stop');
       await p.waitForTimeout(800);
-      assert.equal(await p.evaluate(() => readings.length), 8);
+      assert.equal(await p.evaluate(() => readings.length), 10);
       if (!touch) {
         const notes = p.getByRole('button', { name: 'About this stop · A tide in solid rock' });
         if ((await notes.getAttribute('aria-expanded')) !== 'true') await notes.click();
         await press('Narrate journey');
-        await read(9, 'outlines');
+        await read(11, 'outlines');
         await p.evaluate(() => {
           Object.defineProperty(document, 'hidden', { value:true, configurable:true });
           document.dispatchEvent(new Event('visibilitychange'));
         });
-        await p.waitForFunction(() => readings[8].canceled);
+        await p.waitForFunction(() => readings[10].canceled);
         await p.evaluate(() => {
           delete document.hidden;
           document.dispatchEvent(new Event('visibilitychange'));
         });
         await p.waitForTimeout(400);
-        assert.equal(await p.evaluate(() => readings.length), 9);
+        assert.equal(await p.evaluate(() => readings.length), 11);
         assert.equal(await p.locator('.journey__dots svg[data-here]').count(), 0);
       }
       await press('End journey');

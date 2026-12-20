@@ -4,6 +4,7 @@ import { ApproachSheet } from './ApproachSheet';
 import { approachFrame } from './approach';
 import {RingRainModel} from './RingRainModel';
 import { IceMoon } from './IceMoon';
+import { PanPhoto } from './PanPhoto';
 import { PanWake } from './PanWake';
 import { useMemo, useRef, useEffect } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
@@ -266,7 +267,10 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: () => void }) {
   if (view.pan)
     return (
       <group key="pan" pointerEvents="auto" name="Encke Gap">
-        <PanWake view={view} tap={tap} />
+        <group visible={view.plate?.status!=='ready'}>
+          <PanWake view={view} tap={tap} />
+        </group>
+        {view.plate && <PanPhoto view={view} plate={view.plate} tap={tap}/>}
       </group>
     );
   return (
@@ -444,7 +448,8 @@ function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
   camera.aspect = aspect;
   camera.fov = aspect < 0.9 ? 86 : 65;
   if (view.diagram) {
-    camera.fov = (2 * Math.atan((aspect < 0.9 ? 0.82 : 0.58) / view.diagram.zoom) * 180) / Math.PI;
+    const span = view.plate?.status==='ready' ? Math.max(.53,.54/aspect) : (aspect < 0.9 ? 0.82 : 0.58) / view.diagram.zoom;
+    camera.fov = (2 * Math.atan(span) * 180) / Math.PI;
     camera.rotation.set(0, 0, 0);
   } else camera.rotation.set(view.pitch, view.angle, 0, 'YXZ');
   camera.updateProjectionMatrix();

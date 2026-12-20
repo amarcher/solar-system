@@ -1,3 +1,4 @@
+import { wakeCue } from './rings';
 import { useLapGuide } from './lapGuide';
 import type { ResonanceClock } from '../features/pilot/alignment';
 import { useEffect, useEffectEvent, useState } from 'react';
@@ -7,7 +8,7 @@ import { routes, demonstrations, type Demo, type Chapter, type RouteId, type Sto
 
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
-  moonClock, circular,
+  moonClock, circular, panView,
   planetReady,
   available: exploring,
   here,
@@ -21,6 +22,7 @@ export function useJourney({
 }: {
   moonClock?: ResonanceClock;
   circular?: boolean;
+  panView?: Pick<import('../features/rings/edge').RingVisit,'gravity'|'plate'>;
   room?: boolean;
   previewChapter?: (scene: Stop, route: RouteId) => boolean;
   stageDive?: (body: 'europa' | 'enceladus') => boolean;
@@ -49,7 +51,9 @@ export function useJourney({
   const available = exploring || inSky || exhibit;
   const immersive = ['shadow-tycho', 'europa', 'ice', 'kraken', 'europa-ocean', 'enceladus-ocean'];
   const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene) && !(id==='outer-worlds' && previewChapter);
-  const present = active && available && here === stop.scene;
+  const atPan = here === 'ring-pan' && panView !== undefined &&
+    (stop?.scene === 'ring-pan' || (id === 'outer-worlds' && stop?.scene === 'ice'));
+  const present = active && available && (here === stop.scene || atPan);
   // Give the matching scene a paint before offering an arrival cue. A
   // detour cancels the pending cue and never triggers automatic navigation.
   const framed = useEffectEvent(() =>
@@ -69,9 +73,11 @@ export function useJourney({
   const ready = present && paint === place && !place.paused;
   const last = index === stops.length - 1;
   const lap = useLapGuide(ready ? stop.demo : undefined, moonClock, circular);
-  const actionId = ready ? lap?.action ?? stop.demo : undefined;
+  const wake = atPan ? wakeCue(panView.gravity,panView.plate) : undefined;
+  const cue = wake ?? lap;
+  const actionId = ready ? cue?.action ?? stop.demo : undefined;
   const demo = actionId ? demonstrations[actionId] : undefined;
-  const narrative = ready ? lap?.line ?? (shown === place && stop.discovery ? stop.discovery : stop.line) : undefined;
+  const narrative = ready ? cue?.line ?? (shown === place && stop.discovery ? stop.discovery : stop.line) : undefined;
   const brief = !active
     ? available
       ? room
@@ -164,7 +170,7 @@ export function useJourney({
     if (!available) return 'Return to exploration first. No journey movement made.';
     const target = route.chapters[next];
     if (action === 'shadow') visit(target.scene, true);
-    else if (target.scene !== here || action === 'rings') visit(target.scene);
+    else if (action === 'rings' || (target.scene !== here && !(action === 'resume' && atPan))) visit(target.scene);
     setPlace({ id: nextId, index: next, paused: false, session });
     return (
       route.title +
@@ -192,6 +198,7 @@ export function useJourney({
     stop,
     brief,
     narrative,
+    source: wake?.source ?? stop?.source,
     act,
     command,
     needsSpace,

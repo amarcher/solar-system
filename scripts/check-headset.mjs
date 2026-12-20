@@ -2200,6 +2200,26 @@ try {
       await p.waitForFunction(()=>!scene.getObjectByName('Encke Gap'));
       await say('Resume journey');
       await arrived(2,'Saturn from Encke');
+      await say('Show me this step');
+      await context('Ride alongside Pan');
+      await p.waitForFunction(()=>scene.getObjectByName('Inner wake')?.material.uniforms.pull.value===1);
+      await say('Show me this step');
+      await context('ripples disappear');
+      await p.waitForFunction(()=>scene.getObjectByName('Inner wake')?.material.uniforms.pull.value===0);
+      await press('Journey notes');
+      await press('Bring back the wakes');
+      await p.waitForFunction(()=>scene.getObjectByName('Inner wake')?.material.uniforms.pull.value===1);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/outer-pan-'+room+'.jpg',quality:94});
+      if(room)await say('Show me Cassini’s photograph of Pan');
+      else await press('See Cassini’s photograph of Pan');
+      await context('One Cassini exposure');
+      await p.waitForFunction(()=>scene.getObjectByName('Cassini PIA07528')?.material.map.image.width===1003);
+      await press('Find Pan in the photograph');
+      await context('That bright speck');
+      await p.waitForFunction(()=>scene.getObjectByName('Cassini PIA07528')?.material.map.repeat.x<.4);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/pan-close-xr-'+room+'.jpg',quality:94});
+      await press('Back to Pan’s wakes');
+      await context('Ride alongside Pan');
       await say('Next stop');
       await arrived(3,'resonance-plane-io');
       await say('Next stop');
@@ -5966,7 +5986,7 @@ try {
         const names=(await caches.keys()).filter(k=>k.startsWith('space-explorer-room-'));
         const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
         const posters=['earth-night','io-heat','io-plains','kraken','ring-ice','inside-io','titan'].every(id=>paths.some(u=>u.pathname==='/scenes/'+id+'.webp'));
-        const exhibits=['/models/ice-moon.bin','/textures/cassini/enceladus-south.jpg','/data/blue-dot.json',
+        const exhibits=['/models/ice-moon.bin','/textures/cassini/enceladus-south.jpg', '/textures/cassini/PIA07528.jpg','/data/blue-dot.json',
           '/data/PIA23645.jpg','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
           '/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',

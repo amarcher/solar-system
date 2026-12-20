@@ -1090,6 +1090,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const observation=(atHuygens ? dragonfly.ready : rover?.ready ?? (news.reader?.bennu ?? news.reader?.voyager)?.status==='ready')
     ? exhibit : undefined;
   const journey = useJourney({
+    panView:ringVisit?.pan ? ringVisit : undefined,
     moonClock:flight?.pilot.alignmentClock, circular:flight?.pilot.circular,
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked:journeyLink,
@@ -1113,7 +1114,6 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         const result=ringDemo(ringVisit,demo);
         if(result)return result;
       }
-      if (demo==='pan') return ringVisit?.command(prompt,closeIce);
       if (demo==='loki') return flight?.pilot.locateHeat?.(prompt);
       return flight?.pilot.sceneReading?.(prompt);
     },
@@ -1493,7 +1493,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     },
     onGoBack: () => {
       if (polar.visible) return polar.close();
-      if (ringVisit) { if(ringVisit.diagram)ringVisit.setPan(false);else closeIce(); return; }
+      if (ringVisit) { if(ringVisit.plate)ringVisit.photograph(false);else if(ringVisit.diagram)ringVisit.setPan(false);else closeIce(); return; }
       if(interior){if(interior instanceof Seasons && interior.leaveCoast())return;closeInterior();return;}
       if (opal.dialog) {opal.close();return;}
       if(flight?.pilot.closeChoices){flight.pilot.closeChoices();return;}

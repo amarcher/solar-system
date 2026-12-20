@@ -32,7 +32,8 @@ try {
         if (!s.isScene) return;
         s.onAfterRender = () => {
           if (s.getObjectByName('Methane shower')) window.raining = true;
-          if (s.getObjectByName('Inner wake')) window.wake = true;
+          const wake = s.getObjectByName('Inner wake');
+          if (wake) window.wake = wake.material.uniforms;
           const ice = s.getObjectByName('A ring ice');
           if (ice) window.iceTime = ice.material.uniforms.elapsed.value;
           const coast = s.children.find((o) => o.material?.uniforms?.mare?.value)?.material.uniforms;
@@ -94,8 +95,22 @@ try {
     await chapter('Saturn’s rings', 'A ring ice');
     assert.equal(new URL(p.url()).searchParams.get('rings'),'1');
     await press('Explore Pan’s wakes');
-    await p.waitForFunction(() => window.wake);
+    await p.waitForFunction(() => window.wake?.pull.value===1);
+    await press('Compare the wakes without Pan');
+    await p.waitForFunction(() => wake.pull.value===0);
+    await press('Bring back the wakes');
+    await p.waitForFunction(() => wake.pull.value===1);
+    await press('About this stop · Saturn’s rings');
+    await press('Pause journey');
     await press('Resume journey');
+    await p.getByRole('button',{name:'Compare the wakes without Pan'}).waitFor();
+    await p.reload();
+    await p.waitForFunction(()=>window.wake?.pull.value===1);
+    await chapter('Saturn’s rings');
+    await press('See Cassini’s photograph of Pan');
+    await p.getByRole('button',{name:'Find Pan in the photograph'}).waitFor();
+    await press('Return to the wake experiment');
+    await press('Back to ring ice');
     await chapter('Saturn’s rings', 'A ring ice');
     await press('Back to Saturn');
     await press('Resume journey');
