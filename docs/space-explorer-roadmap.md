@@ -2,6 +2,10 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Lunar globe detail
+
+Compare the Moon with Io, rotate the pair and focus on the Moon. Craters should catch the light across the terminator in the comparison and close globe views. [LRO imagery and derived slopes](assets/public-domain-maps.md#lunar-globe) replace the streaked polar texture. The poles remain softer than the equator. Blocking the optional slopes request should leave an intact color globe. The separate Tycho landing retains its own terrain.
+
 The first showcase should let someone stand beside Dragonfly, skim Kraken Mare, travel among Saturn’s ice particles and discover why Jupiter’s moons flex, all in one visit. Begin with an invitation. Wait for a deliberate action before hiding the room or starting motion. Every stop needs a way back.
 
 ## Point and ask

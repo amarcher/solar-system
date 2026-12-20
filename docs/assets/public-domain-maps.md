@@ -2,6 +2,10 @@
 
 Resolved on 2026-09-28. This supersedes the open questions in [legacy-moon-provenance.md](legacy-moon-provenance.md). Every body texture now has a verified, liberally licensed source. Maps under "personal non-commercial use only" terms were replaced rather than kept under an informal permission, because the page loads AdSense.
 
+## Lunar globe
+
+The Moon has since moved from Solar System Scope to the [NASA CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) by Ernie Wright (USRA), NASA SVS and the LRO instrument teams. Store [LROC color](<https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_2k.jpg>) unchanged as `public/textures/2k/lro_moon_diffuse.jpg`. Download the [LOLA 16 pixels per degree elevation grid](<https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/ldem_16_uint.tif>) outside the repo and run `node scripts/assets/lunar-slopes.mjs /path/to/ldem_16_uint.tif` from the repo root. The script checks the source SHA-256 and writes a gzip-compressed 2048 × 1024 RGBA8 tangent normal field, south row first. The inventory test checks the decoded bytes and orientation. The renderer exaggerates the horizontal components by 2.5×.
+
 ## How origins were identified
 
 For each bundled file, candidate originals were downloaded and compared: sha256 first, then the mean absolute difference (MAD) per channel at 256×128 Lanczos, testing longitude rolls, left-right mirroring and vertical flips. A MAD under about 1 on the 0–255 scale is a downscale of the same image.
@@ -10,7 +14,7 @@ For each bundled file, candidate originals were downloaded and compared: sha256 
 
 | Body | Old file's actual origin | Match | Terms | Result |
 | --- | --- | --- | --- | --- |
-| Mercury, Venus (surface), Mars, Jupiter, Saturn, Neptune, Sun, Earth, Moon | Solar System Scope `2k_*.jpg` | byte-identical | CC BY 4.0 | **Kept**, credited per file |
+| Mercury, Venus (surface), Mars, Jupiter, Saturn, Neptune, Sun, Earth | Solar System Scope `2k_*.jpg` | byte-identical | CC BY 4.0 | **Kept**, credited per file |
 | Io | Steve Albers `io_rgb_cyl.jpg` | MAD 0.3 | “personal non-commercial use only” | Replaced |
 | Europa | Albers `europa_rgb_cyl_juno.png` | MAD 0.3 | non-commercial | Replaced |
 | Ganymede | Albers `ganymede_4k.jpg` (modified Björn Jónsson map) | MAD 0.2 | non-commercial | Replaced |

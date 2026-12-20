@@ -1,14 +1,39 @@
 import { loadRoomMap, disposeMap } from './roomTexture';
 import { saturnBands, uranusBands, ringFrames } from '../data/ringBands';
 import { createContext, useContext, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { TextureLoader, Texture, SRGBColorSpace, CanvasTexture, RepeatWrapping } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, TextureLoader, Texture, SRGBColorSpace, CanvasTexture, RepeatWrapping } from 'three';
 import { estimateTextureBytes, getBodyTexture, earthNightMap, jupiterCloudMap } from '../data/textureManifest';
 import type { TextureSelection } from '../data/textureManifest';
 import { createTextureStore } from './textureStore';
 
+const lunarSlopes='/data/lola-slopes-v1.bin';
+
+// Optional, linear tangent-space data. Keep it out of the color decoder
+// and use the same reference-counted cache and idle budget as body maps.
+async function loadLunarSlopes(url:string) {
+  const response=await fetch(url);
+  if (!response.ok || !response.body) throw Error('Lunar slopes unavailable');
+  const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+  const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+  if(bytes.length!==2048*1024*4) throw Error('Incomplete lunar slopes');
+  const map=new DataTexture(bytes,2048,1024);
+  map.name='LOLA lunar slopes';
+  map.wrapS=RepeatWrapping;
+  map.magFilter=LinearFilter;
+  map.minFilter=LinearMipmapLinearFilter;
+  map.generateMipmaps=true;
+  map.needsUpdate=true;
+  return map;
+}
+
+export function useLunarSlopes(active:boolean) {
+  return useTexturePath(active && typeof DecompressionStream!=='undefined' ? lunarSlopes : '');
+}
+
 const loader = new TextureLoader();
 const textureStore = createTextureStore<Texture>({
   load: async (url) => {
+    if (url.endsWith(lunarSlopes)) return loadLunarSlopes(url);
     const room = typeof document !== 'undefined' && document.getElementById('root')?.dataset.page === 'room';
     const load = () => loader.loadAsync(url);
     const texture = await (room ? loadRoomMap(url, load) : load());

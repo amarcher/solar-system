@@ -50,7 +50,7 @@ const GRAY_FILL = 'Areas without imagery are plain gray; no terrain was invented
 
 // Byte-identical Solar System Scope downloads (CC BY 4.0), verified 2026-09-21/28.
 const solarSystemScopeFiles = {
-  earth: '2k_earth_daymap', moon: '2k_moon', mercury: '2k_mercury', venus: '2k_venus_surface', mars: '2k_mars',
+  earth: '2k_earth_daymap', mercury: '2k_mercury', venus: '2k_venus_surface', mars: '2k_mars',
   jupiter: '2k_jupiter', saturn: '2k_saturn', uranus: '2k_uranus', neptune: '2k_neptune', sun: '2k_sun',
 } as const;
 
@@ -184,6 +184,18 @@ export const earthNightMap: TextureAsset = {
 };
 
 export const textureManifest: readonly TextureAsset[] = [
+  {
+    id: 'moon-diffuse', bodyId:'moon', kind:'diffuse',
+    variants: [{path:'/textures/2k/lro_moon_diffuse.jpg',width:2048,height:1024}],
+    provenance: {
+      status:'verified', credit:'NASA Scientific Visualization Studio, Ernie Wright (USRA), LRO LROC and LOLA teams',
+      sourceUrl:'https://science.nasa.gov/svs/cgi-moon-kit/',
+      licenseUrl:'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+      notes:'Unmodified lroc_color_2k.jpg. Additional surface normals derived from ldem_16_uint.tif with scripts/assets/lunar-slopes.mjs.',
+    },
+    coverage:'The camera mosaic covers 70° north to 70° south. NASA filled the polar regions with lower-resolution laser reflectance data.',
+    displayNote:'Color and small gaps were adjusted by NASA for display. Close globe views amplify the shading of measured slopes to bring out crater rims.',
+  },
   earthNightMap,
   enceladusSouth,
   jupiterCloudMap,

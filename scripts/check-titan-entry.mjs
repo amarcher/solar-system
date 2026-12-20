@@ -47,8 +47,8 @@ try {
       await page.locator('[data-follow="europa"]').waitFor();
     } else if (scene === 'eclipse') {
       await page.getByRole('slider',{name:'Eclipse time'}).waitFor();
-      assert.ok(maps.some(path=>path.endsWith('/moon_diffuse.jpg')));
-      assert.ok(maps.every(path=>/\/(moon_|earth_|BlackMarble_)/.test(path)),maps.join(', '));
+      assert.ok(maps.some(path=>path.endsWith('/lro_moon_diffuse.jpg')));
+      assert.ok(maps.every(path=>/\/(lro_moon_|earth_|BlackMarble_)/.test(path)),maps.join(', '));
       const mars = loaded('mars_diffuse.jpg');
       await button('Back').tap();
       await mars;

@@ -60,7 +60,7 @@ it('retains ordinary loaders for unrelated images, moon layers and unavailable c
   const { context, transfer } = canvas();
   const t = startingMap();
   const original = t.image;
-  prepareRoomMap(t, '/textures/2k/moon_diffuse.jpg');
+  prepareRoomMap(t, '/textures/2k/lro_moon_diffuse.jpg');
   prepareRoomMap(startingMap(1024), url);
   prepareRoomMap(t, '/news/earth_diffuse.jpg');
   expect(context.drawImage).not.toHaveBeenCalled();
@@ -117,7 +117,7 @@ it('keeps the original loader on decode failure and skips unrelated maps', async
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('image')));
   vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(Error('decode failed')));
   expect(await loadRoomMap(path, fallback)).toBe(t);
-  expect(await loadRoomMap('/textures/2k/moon_diffuse.jpg', fallback)).toBe(t);
+  expect(await loadRoomMap('/textures/2k/lro_moon_diffuse.jpg', fallback)).toBe(t);
   vi.stubGlobal('createImageBitmap', undefined);
   expect(await loadRoomMap(path, fallback)).toBe(t);
   expect(fetch).toHaveBeenCalledOnce();

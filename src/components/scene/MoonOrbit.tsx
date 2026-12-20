@@ -26,7 +26,7 @@ import './SceneLabels.css';
 import { Color, Quaternion, Vector3, SphereGeometry } from 'three';
 import type { BufferAttribute, Group, Mesh, MeshStandardMaterial, ShaderMaterial } from 'three';
 import type { Moon } from '../../types/celestialBody';
-import { usePlanetTexture } from '../../utils/textures';
+import { usePlanetTexture, useLunarSlopes } from '../../utils/textures';
 import { getPlanetPosition, setMoonPosition } from '../../utils/planetPositions';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { useLabelBelow } from './useLabelBelow';
@@ -179,6 +179,7 @@ export function MoonOrbit({ disk, insideIo, countClock, pointed, tideSource, tid
   const lastPass = useRef<number | undefined>(undefined);
   const angleRef = useRef((hashString(moon.id) / 4294967296) * Math.PI * 2);
   const { settings } = useGraphicsQuality();
+  const relief = useLunarSlopes(moon.id==='moon' && (selected && !landing));
   const diffuseMap = usePlanetTexture(moon.id, { detail: selected || (!!lighting && !!landing), maxWidth: settings.bodyWidth });
   const moonColor = MOON_COLORS[moon.id] || '#aaaaaa';
 
@@ -199,7 +200,7 @@ export function MoonOrbit({ disk, insideIo, countClock, pointed, tideSource, tid
       mat.map = diffuseMap;
       mat.needsUpdate = true;
     }
-  }, [diffuseMap]);
+  }, [diffuseMap,relief]);
 
   // Derive a visual radius from real diameter, clamped for visibility.
   // Divisor of 25000 keeps moons visually smaller than their parent planet
@@ -435,6 +436,8 @@ export function MoonOrbit({ disk, insideIo, countClock, pointed, tideSource, tid
             emissive={participant ? '#e3eaff' : fill ? tintColor : '#000000'}
             emissiveMap={participant || fill ? diffuseMap : null}
             emissiveIntensity={participant ? .13 : fill ? .38 : 0}
+            normalMap={relief}
+            normalScale={[2.5,2.5]}
             map={diffuseMap}
             color={tintColor}
             roughness={0.75}
