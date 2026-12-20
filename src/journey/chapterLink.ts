@@ -1,8 +1,11 @@
 import { linkedJourney, routes, type RouteId, type Stop } from './routes';
 
+import { homePath, isHomeStop } from './home';
+
 export type ChapterLink = { id: RouteId; index: number };
 
 function destination(id: RouteId, scene: Stop) {
+  if (isHomeStop(scene)) return homePath(scene);
   if (id === 'standing-in-shadow') return '/?scene=eclipse&stop='+scene;
   if (id === 'life-of-rings') return '/planets/saturn?stop=' + scene;
   if (scene === 'ice') return '/planets/saturn?rings=1&stop=ice';

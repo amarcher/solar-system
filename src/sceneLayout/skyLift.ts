@@ -70,6 +70,15 @@ export class SkyLift {
     this.finish = finish;
     this.change = change;
   }
+  // Start on the same overhead view as a completed climb. The observer
+  // frame remains the destination throughout the descent.
+  arrive() {
+    this.height = 1;
+    this.tilt = 1;
+    this.marker = true;
+    this.move('down');
+    this.start = { azimuth: this.origin.azimuth, polar: Math.PI / 2, zoom: 1 };
+  }
   get brief() {
     return (
       '[Above Earth] ' +

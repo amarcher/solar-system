@@ -14,7 +14,11 @@ export function useJourneyNarration(journey: Journey, interrupted: boolean, sess
   if (selected && (!enabled || !voice)) select(undefined);
 
   const stop = useCallback(() => select(undefined), []);
-  useSpokenCue(enabled, voice, narrative, stop, session);
+  const reading =
+    narrative && narrative === journey.stop.line && journey.stop.listen
+      ? narrative + ' ' + journey.stop.listen
+      : narrative;
+  useSpokenCue(enabled, voice, reading, stop, session);
 
   if (!allowed || !voice) return;
   return {

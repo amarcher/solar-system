@@ -129,6 +129,7 @@ interface SolarSystemSceneProps {
   deviceHeadingRef?: React.RefObject<number | null>;
   devicePitchRef?: React.RefObject<number | null>;
   /** Sky mode: turn the view toward this point. */
+  framedPlanet?: React.RefObject<string | null>;
   earthPicker?: EarthPicker;
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
   skyLift?: import('../../sceneLayout/skyLift').SkyLift;
@@ -183,7 +184,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, deferOrbitMaps, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -394,7 +395,7 @@ function SceneCanvas({ recorder, recordLabels, interior, ringVisit, deferOrbitMa
             recorder={recorder} labels={recordLabels} constellations={showConstellations}
           />
         ) : (
-          <CameraRig locate={earthPicker?.locate && !!earthPicker.site} meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
+          <CameraRig framedPlanet={framedPlanet} locate={earthPicker?.locate && !!earthPicker.site} meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
         )}
 
         {/* Suspend the orbit pass while a local scene owns the frame. Remounting it on each return allocates new GPU targets. */}

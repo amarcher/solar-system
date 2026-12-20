@@ -32,3 +32,11 @@ it('distinguishes a guided replay from other eclipses and personal viewpoints',(
   }
   expect(readChapter(link.replace('eclipse','europa-eclipse'))).toBeUndefined();
 });
+
+it('restores the local sky without copying an observer or changing the planet of a chapter',()=>{
+  const sky=chapterPath({id:'long-way-home',index:5});
+  expect(sky).toBe('/?stop=home-sky&journey=long-way-home');
+  expect(readChapter('/planets/earth'+sky.slice(1))).toBeUndefined();
+  expect(readChapter('/planets/saturn?stop=home-neptune&journey=long-way-home')).toBeUndefined();
+  expect(readChapter(sky+'&scene=orbit')).toBeUndefined();
+});

@@ -1,9 +1,11 @@
 import { sources } from '../features/ocean/dive';
 import { ringChapters, type RingStop } from './rings';
 import { shadowChapters, shadowChapter } from './shadow';
+import { homeChapters, type HomeStop } from './home';
 import { stops } from './outerWorlds';
 
 export const demonstrations = {
+  figures: { icon: 'starFigure', label: 'Trace the constellations', prompt: 'Show constellations' },
   darken: {icon:'occultation',label:'Watch the Moon turn copper',prompt:'Watch the Moon turn copper'},
   crossing: {icon:'circleOrbit',label:'Trace the Moon into shadow',prompt:'Trace the Moon into shadow'},
   daylight: {icon:'sunrise',label:'Watch sunlight return',prompt:'Watch sunlight return'},
@@ -119,6 +121,7 @@ const oceans = [
   },
 ] as const;
 export type Stop =
+  | HomeStop
   | (typeof oceans)[number]['scene']
   | (typeof shadowChapters)[number]['scene']
   | RingStop
@@ -128,11 +131,13 @@ export type Chapter = {
   scene: Stop;
   title: string;
   line: string;
+  listen?: string;
   source: string;
   demo?: Demo;
   discovery?: string;
 };
 export const routes = {
+  'long-way-home': { title: 'The Long Way Home', chapters: homeChapters },
   'standing-in-shadow': {title:'Standing in the Shadow',chapters:shadowChapters},
   'ocean-worlds': { title: 'The Ocean Worlds', chapters: oceans },
   'life-of-rings': { title: 'The Life and Death of Rings', chapters: ringChapters },
@@ -142,6 +147,12 @@ export const routes = {
 export type RouteId = keyof typeof routes;
 export function linkedJourney(query: URLSearchParams, scene?: string | null) {
   const id = query.get('journey');
+  if (id === 'long-way-home') {
+    if (query.has('scene') || query.has('viewpoint') || query.getAll('stop').length > 1 || query.getAll('journey').length !== 1) return;
+    const index = homeChapters.findIndex(s => s.scene === (query.get('stop') ?? scene));
+    if (index >= 0) return { id, index } as const;
+    return;
+  }
   if (id === 'standing-in-shadow') {
     const target = scene === 'eclipse' ? shadowChapter(query) : !query.has('scene') ? scene : undefined;
     const index = shadowChapters.findIndex(chapter=>chapter.scene===target);
