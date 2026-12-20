@@ -26,6 +26,7 @@ import { benchmarkMode } from '../../performance/benchmark';
 import type CameraControlsImpl from 'camera-controls';
 
 interface CameraRigProps {
+  framedPlanet?: React.RefObject<string | null>;
   meeting?: Pair;
   locate?: boolean;
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
@@ -86,7 +87,7 @@ function frameTitan(controls: CameraControlsImpl, moon: Vector3, distance: numbe
   flyTo(controls, eye.toArray(), moon.toArray(), animate);
 }
 
-export function CameraRig({ locate, meeting, skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
+export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
   const space = useFocusedSpace();
   const layoutScratch = useRef({ shift: new Vector3(), target: new Vector3(), end: new Vector3() });
   const controlsRef = useRef<CameraControlsImpl>(null);
@@ -503,6 +504,10 @@ export function CameraRig({ locate, meeting, skyTrip, onWide, nav, planets, orre
   // Drei updates controls at -1. Keep compact moon close-ups clear of their parent
   // before rendering, preserving both its current zoom and any fly-in endpoint.
   useFrame(() => {
+    if (framedPlanet) {
+      framedPlanet.current = nav.level === 'planet' && (settled.current || reducedMotion) &&
+        trackingPlanetId.current === nav.planetId && flyInDone.current ? nav.planetId : null;
+    }
     if (mode !== 'orrery' || nav.level !== 'moon' || orreryMissionId) return;
     const controls = controlsRef.current;
     const parentPosition = getPlanetPosition(nav.planetId);

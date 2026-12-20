@@ -93,3 +93,11 @@ describe('Guided journeys', () => {
     expect(linkedJourney(new URLSearchParams('journey=other'), 'europa')).toBeUndefined();
   });
 });
+
+it('starts the home journey only on a deliberate request',()=>{
+  expect(journeyRequest('Stella, take me the long way home!',false)).toBe('home');
+  expect(journeyRequest('Could we start The Long Way Home?',false)).toBe('home');
+  expect(journeyRequest('Go home',false)).toBeUndefined();
+  expect(journeyRequest('What is The Long Way Home?',false)).toBeUndefined();
+  expect(destination(4,'home',6)).toBe(0);
+});

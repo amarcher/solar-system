@@ -163,6 +163,31 @@ try {
     } finally {console.log(await p.evaluate(()=>updates.slice(-3).map(u=>u.slice(0,150))))}
     await browser.close();process.exit(0);
   }
+  if (process.env.HOME_JOURNEY) {
+    await p.goto('/',{waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    try{
+      await say('Stella, start The Long Way Home');
+      for(let n=1;n<=6;n++){
+        await wait('The Long Way Home '+n+' of 6');
+        if(n===3){
+          await say('Pause journey');
+          await wait('Journey paused');
+          await say('Resume journey');
+          await wait('The Long Way Home 3 of 6');
+        }
+        if(n<6)await say('Next stop');
+      }
+      await say('End journey');
+      await p.locator('.journey').waitFor({state:'detached'});
+      await p.getByRole('button',{name:'Find in sky'}).waitFor();
+      assert.deepEqual(errors,[]);
+    }finally{console.log(await p.evaluate(()=>updates.slice(-3).map(u=>u.slice(-230))))}
+    await browser.close();process.exit(0);
+  }
   if (process.env.SHADOW_JOURNEY) {
     await p.goto('/',{waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

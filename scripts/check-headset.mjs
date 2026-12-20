@@ -560,6 +560,27 @@ try {
       await browser.close();
       process.exit(0);
     }
+    if(process.env.HOME_JOURNEY){
+      await p.waitForFunction(()=>window.guide);
+      await p.evaluate(()=>window.keepHeadsetScene=true);
+      try{
+      await say('Stella, start The Long Way Home');
+      for(let n=1;n<=6;n++){
+        await context('The Long Way Home '+n+' of 6');
+        if(n===3){
+          await say('Pause journey');
+          await context('Journey paused');
+          await say('Resume journey');
+          await context('The Long Way Home 3 of 6');
+        }
+        if(n<6)await say('Next stop');
+      }
+      await say('End journey');
+        await p.waitForFunction(name=>!!scene.getObjectByName(name),room?'Earth sky window':'Observer horizon');
+        assert.deepEqual(guideErrors,[]);
+      }finally{console.log(await p.evaluate(()=>messages.slice(-3).map(s=>s.slice(-230))))}
+      await browser.close();process.exit(0);
+    }
     if(process.env.SHADOW_JOURNEY){
       await p.waitForFunction(()=>window.guide);
       try{

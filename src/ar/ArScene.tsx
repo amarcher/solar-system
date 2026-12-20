@@ -43,6 +43,7 @@ import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWor
 import { ShoreWindow } from '../features/pilot/aperture';
 import { routes, type RouteId, type Stop } from '../journey/routes';
 import {useJourney} from '../journey/useJourney';
+import { homeWorld, isHomeStop } from '../journey/home';
 import {useJourneyNarration} from '../journey/useJourneyNarration';
 import {useDotNarration} from '../features/dot/useDotNarration';
 import {journeyCard,probeStrip} from './textSprite';
@@ -114,7 +115,7 @@ import {ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
 import { TideMap } from './TideMap';
 import { mapHint, mapRequest } from '../features/pilot/orbitInset';
 import {resonant} from '../features/pilot/resonance';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { XROrigin, useXR } from '@react-three/xr';
 import { linkedPath, note } from './launch';
@@ -3115,13 +3116,20 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (scene !== 'ice' && scene !== 'kraken' && scene !== 'europa') return false;
     return previewWorld(scene==='ice'?'rings':scene,route);
   };
+  const [homeArrival,setHomeArrival]=useState<Observatory>();
   const journey = useJourney({
     previewChapter: canPreview ? previewChapter : undefined,
+    planetReady: scene=>scene==='home-'+flightRef.current.targetId && flightRef.current.elapsed>=FLIGHT_SECONDS,
     stageDive: body => flyTo(BODY_BY_ID.get(body)!),
     session, available: !!session && (virtual || !spaceOn && !portal), room:!virtual,
     demonstrate:(demo,prompt)=>{
       setChapter(undefined);
       controls.show();
+      if(demo==='figures' && lookout){
+        lookout.lines=true;
+        lookout.changed();
+        return 'Constellation figures enabled. Daylight can hide the stars.';
+      }
       if(shadowReplay)return shadowReplay.demonstrate(demo);
       if(ice){
         const result=ringDemo(ice.ice,demo);
@@ -3135,17 +3143,23 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
       return controlsRef.current?.sceneReading?.(prompt);
     },
-    here:shadowReplay?shadowReplay.stop:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
+    here:lookout?.ready?'home-sky':shadowReplay?shadowReplay.stop:plumes?'plumes':dive?dive.body+'-ocean':ice ? ringScene(ice.ice) : active ? undefined :
       surface?.site ?? visiting?.anchor.id ?? (lineup ? 'tide-lineup' : rhythm && focusId==='jupiter' ? 'resonance'
         : tidalView && focusId==='io' ? (ioFlex?'io-flex':'io-heat')
-        : tidalView && focusId==='europa' ? 'europa-flex' : undefined),
+        : tidalView && focusId==='europa' ? 'europa-flex' : chartOpen && !ascent && !browsing && focusId ? 'home-'+focusId : undefined),
     visit: (target,restart)=>{
       holdTravel();
       takeTap();
       setPicker(undefined);
       controls.show();
       if(tideSource)setTides(false);
-      if(isShadowStop(target)){
+      if(isHomeStop(target)){
+        if(target==='home-sky'){
+          if(!virtual || reducedMotion)openSky();
+          else setHomeArrival(new Observatory(earthPin && earthPin.session===session ? siteFromNormal(earthPin.normal) : undefined));
+        }else flyTo(BODY_BY_ID.get(homeWorld(target))!);
+      }
+      else if(isShadowStop(target)){
         if(shadowReplay)shadowReplay.visit(target,restart);
         else openLunar(undefined,target);
       }
@@ -3165,6 +3179,32 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       else visitMoon(target);
     },
   });
+  // Prepare the local horizon while Earth stays in view. Passthrough
+  // stays a window. Only full space can surround the visitor with sky.
+  const enterHome=useEffectEvent((model:Observatory)=>{
+    setHomeArrival(undefined);
+    if(journey.stop?.scene!=='home-sky'||journey.paused||!session)return;
+    const gaze=heading().clone();
+    model.yaw=Math.atan2(-gaze.x,-gaze.z);
+    const target=model.target;
+    if(!virtual || reducedMotion || !target || !model.ready)return openSky(model);
+    const body=BODY_BY_ID.get(target.id);
+    if(!body || !flyTo(body,true))return openSky(model);
+    const flight=flightRef.current;
+    const route=descend(skyAscent(model,target.id));
+    route.marker=true;
+    route.progress=stopProgress;
+    flight.elapsed=FLIGHT_SECONDS*stopProgress;
+    flight.to.anchor.copy(flight.head).addScaledVector(route.direction,FOCUS_PLACEMENT.distance);
+    skyOffset.copy(flight.to.turn).invert().multiply(route.stars);
+    saveSky({session,model,id:target.id,route});
+  });
+  useEffect(()=>{
+    if(!homeArrival)return;
+    let live=true;
+    void homeArrival.start().then(()=>{if(live)enterHome(homeArrival)});
+    return ()=>{live=false};
+  },[homeArrival,session]);
   // Shared dives start with the moon in the visitor's room. Only a
   // deliberate controller selection replaces the room with the ocean.
   const pendingDive = !virtual && !active && !spaceOn && journey.active && !journey.paused &&
@@ -3332,7 +3372,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if(lookout.up.length>1)add('pinpoint','Next sky object',()=>lookout.next());
       if(virtual && !reducedMotion && lookout.target)add('climb','Rise above Earth',()=>launchSky(lookout.selected,true));
       if(lookout.target)add('fly','Fly to '+skyTitle(lookout.selected),()=>launchSky(lookout.selected));
-      add('lineup',lookout.lines?'Hide constellations':'Show constellations',()=>{lookout.lines=!lookout.lines;lookout.changed()},lookout.lines);
+      add('starFigure',lookout.lines?'Hide constellations':'Show constellations',()=>{lookout.lines=!lookout.lines;lookout.changed()},lookout.lines);
       add('info',lookout.notes?'Hide sky notes':'About this sky',()=>{lookout.notes=!lookout.notes;lookout.changed()});
     }
   } else if(descent){
@@ -3594,7 +3634,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
     if(session&&observed&&!active)add('window','Return to my sky',()=>returnSky());
     if(chartOpen&&sunsetSite)add('sunrise','A year of sunsets here',()=>openSunsets(sunsetSite));
-    if(chartOpen&&focusId==='earth')add('window',earthPin?.session===session?'Sky from this spot':'Tonight’s sky · Greenwich',()=>openSky());
+    if(chartOpen&&focusId==='earth')add('window',earthPin?.session===session?'Sky from this spot':'Tonight’s sky · Greenwich',()=>journey.ready && journey.stop.scene==='home-earth'?journey.act('next'):openSky());
     if(session && focusId==='earth')add('radio','Voyager 1',openSignal);
     if(session && !active && (focusId==='enceladus'||focusId==='saturn'))add('plume',plumeTitle,()=>openPlumes());
     if(chartOpen && focusId==='earth')add('occultation','Lunar eclipse',()=>openLunar());
@@ -3696,9 +3736,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('journey','The Ocean Worlds journey',()=>journey.act('oceans'));
   if(!browsing && !departure && virtual && !active && !surface && (focusId==='europa'||focusId==='enceladus'))
     add('land','Dive under the ice',()=>openOcean(focusId));
+  if(chartOpen && focusId==='neptune' && !journey.active && journey.available)
+    add('journey','The Long Way Home journey',()=>journey.act('home'));
   if(shadowReplay && !journey.active && journey.available)
     add('journey','Standing in the Shadow journey',()=>journey.act('shadow'));
-  if (!ascent && !browsing && journey.available && !departure) {
+  if (!ascent && !browsing && journey.available && !journey.arriving && !departure) {
     if (readingJourney) {
       buttons.length=0;
       add('close','Close journey notes',()=>setChapter(undefined));

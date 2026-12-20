@@ -62,3 +62,23 @@ it('fits portrait views and distinguishes rising from a rise prediction', () => 
   expect(liftRequest('When does Jupiter rise?')).toBeUndefined();
   expect(liftRequest('Mark my launch site')).toBe('mark');
 });
+
+it('arrives over the chosen site and hands back the local horizon exactly once', async () => {
+  const finish = vi.fn();
+  const view = new SkyLift(frame, finish, vi.fn());
+  view.arrive();
+  expect(view.marker).toBe(true);
+  expect(view.height).toBe(1);
+  const first = view.advance(frame, 0, false)!;
+  const rotation = new Quaternion();
+  view.orient(rotation, first.azimuth, first.polar);
+  expect(new Vector3(0, 0, -1).applyQuaternion(rotation).y).toBeCloseTo(-1);
+  for (let i = 0; i < 200; i++) {
+    const before = view.height;
+    view.advance(first, 1 / 60, false);
+    expect(view.height).toBeLessThanOrEqual(before);
+  }
+  await Promise.resolve();
+  expect(view.height).toBe(0);
+  expect(finish).toHaveBeenCalledExactlyOnceWith(null);
+});

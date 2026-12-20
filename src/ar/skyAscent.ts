@@ -12,14 +12,16 @@ export function skyRadius(id: string) {
 
 // Keep the local horizon level in tracking space. The scene comes to the
 // visitor along one sightline. Neither eye nor the head is animated.
-export function skyAscent(model: Observatory, id: string, gaze: Vector3, stop = false) {
+export function skyAscent(model: Observatory, id: string, gaze?: Vector3, stop = false) {
   const target = model.up.find((b) => b.id === id)!;
   const yaw = model.yaw + model.bearing * MathUtils.DEG2RAD;
   const direction = target.direction.clone().applyAxisAngle(vertical, yaw);
-  const aim = gaze.clone().normalize();
+  const aim = gaze?.clone().normalize();
   // A button or spoken request can name something behind the visitor.
   // Only preserve the sky bearing when the light is already in view.
-  if (direction.dot(aim) < 0.78) direction.copy(aim);
+  // A journey arriving from Earth has no outgoing gaze to preserve.
+  // Keep its actual sky direction even if the visitor looks straight down.
+  if (aim && direction.dot(aim) < 0.78) direction.copy(aim);
   const stars = new Quaternion()
     .setFromAxisAngle(vertical, yaw)
     .multiply(

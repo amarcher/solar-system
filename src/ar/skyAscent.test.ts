@@ -29,6 +29,7 @@ it('preserves the departing compass, sun altitude and selected light before fram
   for (const target of model.up) {
     const gaze = target.direction.clone().applyAxisAngle(up, bearing);
     const route = skyAscent(model, target.id, gaze);
+    expect(descend(skyAscent(model,target.id)).direction.distanceTo(gaze)).toBeLessThan(1e-8);
     expect(route.direction.distanceTo(gaze)).toBeLessThan(1e-8);
     const equator = new Vector3(0, 0, -1)
       .applyAxisAngle(new Vector3(1, 0, 0), -23.44 * MathUtils.DEG2RAD)

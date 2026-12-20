@@ -19,7 +19,7 @@ import { ACESFilmicToneMapping } from 'three';
 import { ArScene, type WebReturn } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
 import { readChapter } from '../journey/chapterLink';
-import { routes } from '../journey/routes';
+import { linkedJourney, routes } from '../journey/routes';
 import { linkedBodyId, linkedStudy } from './arLink';
 import { finishLaunch, retryOnFirstFrame, subscribeLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
@@ -130,7 +130,11 @@ export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
   const vrSupported = useXRSessionModeSupported('immersive-vr');
   const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
-  const [chapter] = useState(() => readChapter(linkedPath ?? (new URLSearchParams(location.search).get('journey')==='standing-in-shadow' ? '/'+location.search : null)));
+  const [chapter] = useState(() => {
+    const params=new URLSearchParams(location.search);
+    if(!linkedPath && params.get('journey')==='long-way-home')return linkedJourney(params);
+    return readChapter(linkedPath ?? (params.get('journey')==='standing-in-shadow' ? '/'+location.search : null));
+  });
   // Even building a default Kraken pose samples the floor. Resolve the raw
   // destination first so the XR grant and the first frame needn't wait for it.
   const [coastLink] = useState(() => !chapter &&

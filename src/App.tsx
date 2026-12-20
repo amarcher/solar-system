@@ -12,6 +12,9 @@ import {isRingStop,ringScene,visitRing,ringDemo,ringChapters,type RingStop} from
 import {showRain} from './features/rings/rain';
 import {showBreakup} from './features/rings/breakup';
 import { isShadowStop, shadowSide, shadowRun } from './journey/shadow';
+import { homeWorld, isHomeStop } from './journey/home';
+import { readChapter } from './journey/chapterLink';
+import { skyCameraAngles } from './astronomy/skyFinder';
 import { linkedJourney } from './journey/routes';
 import {useJourneyNarration} from './journey/useJourneyNarration';
 import {JourneyBar} from './journey/JourneyBar';
@@ -56,7 +59,7 @@ import { sourceRequest } from './features/pilot/tideSource';
 import {flexScenes,describeFlight,isExpedition,orbitAt,type Expedition,type FlightSettings} from './features/pilot/expedition';
 import { VisitControls } from './features/visit/VisitControls';
 import { planetVisit, readVisit, writeVisit, type Visit } from './features/visit/model';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffectEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { useSkyShadow } from './hooks/useSkyShadow';
@@ -796,7 +799,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     return view;
   };
   const closeIce = () => setIce(undefined);
-  const journeyLink=linkedJourney(new URLSearchParams(location.search),expedition);
+  const journeyParams=new URLSearchParams(location.search);
+  const journeyLink=journeyParams.get('journey')==='long-way-home'
+    ? readChapter(location.pathname+location.search)
+    : linkedJourney(journeyParams,expedition);
   const ringLink=useRef(location.pathname==='/planets/saturn' && journeyLink?.id==='life-of-rings'?ringChapters[journeyLink.index]?.scene:undefined);
   const linkedStudy=useRef(location.pathname==='/planets/saturn' && new URLSearchParams(location.search).get('breakup')==='1');
   const linkedRings = useRef(location.pathname === '/planets/saturn' && new URLSearchParams(location.search).get('rings')==='1');
@@ -1059,10 +1065,20 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   // A detour can change the pilot's scene without changing host.start.
   // Re-entering that chapter must create a fresh pilot in this case too.
   const [journeyEntry, reenter] = useState(0);
+  function skyHome(){
+    return mode==='sky' && engineReady && !currentLift && !shadow.kind && !cinemaMode;
+  }
+  const framedPlanet=useRef<string|null>(null);
+  const [arrivingHome,arriveHome]=useState(journeyLink?.id==='long-way-home' && journeyParams.get('stop')==='home-sky');
   const journey = useJourney({
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked:journeyLink,
+    planetReady: scene=>scene==='home-'+framedPlanet.current,
     demonstrate: (demo,prompt) => {
+      if(demo==='figures' && mode==='sky'){
+        setShowConstellations(true);
+        return 'Constellation figures enabled. Daylight can hide the stars.';
+      }
       if(shadowRun(demo))return flight?.pilot.runEclipse?.(demo);
       if(interior)return interior.command(prompt,closeInterior);
       if(ringVisit){
@@ -1074,12 +1090,27 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return flight?.pilot.sceneReading?.(prompt);
     },
     here:interior instanceof Plumes?'plumes':interior instanceof Dive?interior.body+'-ocean':ringVisit ? ringScene(ringVisit) :
-      flight?.pilot.showEclipse ? 'shadow-'+(flight.pilot.shadowView?.perspective ?? 'tycho') : flight?.pilot.activeScene,
+      flight?.pilot.showEclipse ? 'shadow-'+(flight.pilot.shadowView?.perspective ?? 'tycho') : flight?.pilot.activeScene ??
+      (skyHome() ? 'home-sky' : worldDock && !flight ? 'home-'+world.id : undefined),
     visit: (target,restart) => {
       gallery.current?.close();
       sceneChoices.current?.close();
       setToolbarOpen(false);
       setFactsFor(null);
+      if(isHomeStop(target)){
+        closeInterior();
+        closeIce();
+        setFlight(null);
+        setExpedition(null);
+        if(target==='home-sky'){
+          if(!engineReady)setMode('orrery');
+          arriveHome(true);
+        }else{
+          if(mode==='sky')setMode('orrery');
+          goToPlanet(homeWorld(target),target==='home-earth'?'night':undefined);
+        }
+        return;
+      }
       if(target==='plumes'){openPlumes();return}
       if(target==='enceladus-ocean'||target==='europa-ocean'){openOcean(target==='enceladus-ocean'?'enceladus':'europa');return}
       closeInterior();
@@ -1127,10 +1158,36 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       setExpedition(target);
     },
   });
+  const enterHomeSky=useEffectEvent(()=>{
+    arriveHome(false);
+    if(journey.paused || journey.stop?.scene!=='home-sky')return;
+    const site=earthSite ?? observer;
+    const now=new Date();
+    const plan=tonightPlan(now,site);
+    const {at,dark,target}=typeof plan==='string'?{at:now,dark:true,target:undefined}:plan;
+    if(earthSite)visitSite(site);
+    showTonight(at,dark,target);
+    if(reducedMotion)return;
+    const [azimuth,polar]=skyCameraAngles(target ?? {azimuth:0,altitude:20},0);
+    const view=new SkyLift({azimuth,polar,zoom:1,site,time:at.getTime(),selected:target?.id??null,
+      constellations:showConstellations,labels:showLabels},()=>{
+      setLift(undefined);
+      aimTonight(target);
+    },()=>updateLift(n=>n+1));
+    view.arrive();
+    setLift(view);
+  });
+  useEffect(()=>{
+    if(arrivingHome && engineReady)enterHomeSky();
+  },[arrivingHome,engineReady]);
+  const homeEarth=journey.ready && journey.stop.scene==='home-earth';
   useEffect(()=>{
     if(journey.active && !journey.ready && !journey.paused)return;
     const url=new URL(location.href);
-    if(journey.active && journey.id==='standing-in-shadow' && url.searchParams.get('scene')==='eclipse'){
+    if(journey.active && journey.id==='long-way-home' && isHomeStop(journey.stop.scene)){
+      url.searchParams.set('journey',journey.id);
+      url.searchParams.set('stop',journey.stop.scene);
+    }else if(journey.active && journey.id==='standing-in-shadow' && url.searchParams.get('scene')==='eclipse'){
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
       for(const key of ['viewpoint','shadow','roll'])url.searchParams.delete(key);
@@ -1144,7 +1201,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.set('journey',journey.id);
       if(journey.id==='outer-worlds')url.searchParams.delete('stop');
     }else{
-      if(['standing-in-shadow','ocean-worlds','life-of-rings','outer-worlds'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
+      if(['long-way-home','standing-in-shadow','ocean-worlds','life-of-rings','outer-worlds'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
       url.searchParams.delete('journey');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
@@ -1423,7 +1480,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const worldScenes = worldDock && !wideOrbit && (
     <WorldScenes pale={atHomePlanet?openBlueDot:undefined} encounter={atNeptune?openEncounter:undefined} seasons={atUranus?openSeasons:undefined} descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} hexagon={polar.open} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
-    })} tonight={openTonight} sunsets={sunsetsHere} restoreLaunch={restoreLaunch} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
+    })} tonight={homeEarth ? ()=>{journey.act('next');return undefined;} : openTonight} sunsets={sunsetsHere} restoreLaunch={restoreLaunch} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />
   );
   const currentMission = nav.level === 'mission'
@@ -1527,7 +1584,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else goToPlanet(id);
   }
   const scenes = canExplore ? (
-    <ScenePicker pale={()=>openBlueDot()} resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='standing-in-shadow'?'shadow':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
+    <ScenePicker pale={()=>openBlueDot()} resuming={journey.active?journey.id:undefined} journey={journey.available ? id=>journey.act(journey.active && journey.id===id?'resume':id==='long-way-home'?'home':id==='standing-in-shadow'?'shadow':id==='ocean-worlds'?'oceans':id==='life-of-rings'?'rings':id==='dance-of-moons'?'dance':'start') : undefined} dialog={gallery} choice={galleryChoice} show={openGallery}
       start={startFlight}
       earthNight={() => {
         setToolbarOpen(false);
@@ -1574,7 +1631,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     )
   );
   const narration = useJourneyNarration(journey, voice.status !== 'off' || tourRunning);
-  const journeyBar=journey.active && journey.available && <JourneyBar key={journey.id+journey.index} journey={journey} narration={narration}/>;
+  const journeyBar=journey.active && journey.available && !journey.arriving && <JourneyBar key={journey.id+journey.index} journey={journey} narration={narration}/>;
   const stellaButton = voice.agentId && (
     <button
       className={`app__toolbar-btn${voice.status !== 'off' ? ' app__toolbar-btn--voice-on' : ''}${stellaBeckon === 'button' ? ' app__toolbar-btn--beckon' : ''}`}
@@ -1724,10 +1781,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         deviceOrientation={deviceOrientation.active}
         deviceHeadingRef={deviceOrientation.headingRef}
         devicePitchRef={deviceOrientation.pitchRef}
+        framedPlanet={journey.active && journey.id==='long-way-home'?framedPlanet:undefined}
         earthPicker={worldDock && world.id === 'earth' && !wideOrbit && !cinemaMode ? {
           site: earthSite,
           locate: locating,
-          select: (site, x, y) => { if (showWorldScenes()) mark({view: nav, site, x, y}); },
+          select: (site, x, y) => { if (homeEarth || showWorldScenes()) mark({view: nav, site, x, y, locate:homeEarth}); },
         } : undefined}
         skyLift={currentLift}
         skyTarget={skyTarget}
