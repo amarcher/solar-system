@@ -526,6 +526,42 @@ try {
         assert.ok(!await p.evaluate(()=>!!panels()['Close journeys']));
         if(room)assert.ok(await p.evaluate(()=>!panels()['Back to my room']));
         assert.deepEqual(guideErrors,[]);
+        if(process.env.XR_CHAPTER_JOURNAL){
+          const reveal=async()=>{
+            await p.evaluate(()=>device.quaternion.set(-Math.sin(.26),0,0,Math.cos(.26)));
+            await p.waitForTimeout(450);
+            await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+          };
+          await reveal();
+          await pick('Next stop');
+          const venus = room ? 'Venus probe window' : 'Venus descent';
+          await p.waitForFunction(name=>scene.getObjectByName(name) && panels()['Journey notes'],venus);
+          if(process.env.XR_BROWSE_VOICE){
+            await p.evaluate(()=>guide.onMessage({source:'user',message:'Stella, save this chapter.'}));
+          }else{
+            await pick('Journey notes');
+            await pick('Save chapter to journal');
+          }
+          await pick('Save on this headset');
+          await p.waitForFunction(()=>!panels()['Save on this headset'] && panels()['Close journal']);
+          await pick('Close journal');
+          await p.evaluate(()=>xr.getSession().end());
+          await p.waitForTimeout(850);
+          await p.reload();
+          if(!process.env.XR_SPACE)await enter.click();
+          await p.waitForFunction(()=>window.xr?.isPresenting && draws>75);
+          await p.evaluate(()=>window.keepHeadsetScene=true);
+          if(hand){
+            await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point'});
+            await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand));
+          }
+          await reveal();
+          await pick('Expedition journal');
+          await pick('Visit saved chapter');
+          await p.waitForFunction(name=>scene.getObjectByName(name) && panels()['Journey notes'],venus);
+          if(room)assert.ok(!await p.evaluate(()=>panels()['Back to my room']));
+          console.log('Chapter confirmed and revisited in a fresh session');
+        }
         console.log('Journey pictures, switching, dismissal and Mercury passed',hand?'hand':'controller',room?'room':'VR');
       }finally{console.log(await p.evaluate(()=>[Object.keys(panels()),window.messages?.slice(-2).map(s=>s.slice(0,140))]))}
       await browser.close();process.exit(0);

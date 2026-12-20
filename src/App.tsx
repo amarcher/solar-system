@@ -1004,6 +1004,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(interior)url.searchParams.set(key,'1');
     else {
       url.searchParams.delete(key);
+      if(key==='pale')url.searchParams.delete('chapter');
       if(key==='pale'||key==='encounter'||key==='seasons')url.searchParams.delete('moment');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
@@ -1347,6 +1348,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return runFlightAction(flight.pilot, action);
     },
     scene: {
+      portraitChapter: interior instanceof BlueDot ? () => interior.data ? interior.chapter : undefined : undefined,
       journey,
       startPlanetFlight: !canExplore || interior || news.reader || news.atlas || opal.brief || dragonfly.brief
         ? undefined : expedition ? flight?.pilot.startPlanetFlight : planet => {

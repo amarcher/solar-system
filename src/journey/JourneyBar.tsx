@@ -1,3 +1,4 @@
+import { JournalButton } from '../features/journal/access';
 import { CopyView } from '../features/pilot/CopyView';
 import { chapterPath } from './chapterLink';
 import type { useJourneyNarration } from './useJourneyNarration';
@@ -108,6 +109,7 @@ export function JourneyBar({
           </a>
           {narrative}
           <div>
+            <JournalButton target={{ chapter: { id: journey.id, index } }} />
             {button('Pause journey', 'M8 5v14M16 5v14', () => act('pause'))}
             <CopyView
               key={journey.id + index}

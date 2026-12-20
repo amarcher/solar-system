@@ -1,3 +1,4 @@
+import { bookmarkPath } from '../../journey/bookmark';
 import { addAfterEffect } from '@react-three/fiber';
 import { lazy, Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import type { Entry } from './entries';
@@ -52,7 +53,7 @@ export function JournalProvider({ children }: { children: ReactNode }) {
       draft:
         'link' in target
           ? capture(target.link)
-          : Promise.resolve({ path: '/?story=' + target.story, saved: Date.now() }),
+          : Promise.resolve({ path: 'chapter' in target ? bookmarkPath(target.chapter) : '/?story=' + target.story, saved: Date.now() }),
     });
   }, []);
   return (
@@ -76,7 +77,7 @@ export function JournalButton({ target }: { target?: Request }) {
   const label = target
     ? 'story' in target
       ? 'Save story to journal'
-      : 'Save view to journal'
+      : 'chapter' in target ? 'Save chapter to journal' : 'Save view to journal'
     : 'Expedition journal';
   return (
     <button

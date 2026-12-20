@@ -3298,6 +3298,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     : undefined;
   function restoreSite(site:Site){
     if(!session || !canJournal || !flightRef.current.placed)return false;
+    if(site.chapter){
+      if(surface || returnSite || portal)return false;
+      return site.chapter.id==='pale'
+        ? !!openBlueDot(site.entry.path.split('?')[1])
+        : journey.openChapter(site.chapter);
+    }
     const target=site.moon?.id ?? 'titan';
     if(!flyTo(BODY_BY_ID.get(target)!,true))return false;
     // Only this deliberate star press can enter space from the room.
@@ -3320,11 +3326,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show(3);
     return true;
   }
+  const currentChapter = browsing || departure || ascent ? undefined
+    : portrait?.data ? {id:'pale' as const,index:portrait.chapter}
+    : journey.ready ? {id:journey.id,index:journey.index} : undefined;
   const book=useSiteJournal(session,virtual,canJournal,bookmark,restoreSite,()=>{
+    if(portrait && !portrait.paused)portrait.command('pause',back);
     holdTravel();
     controls.collapse();
     controls.show(14);
-  });
+  },currentChapter,!surface && !returnSite && !portal);
   const buttons: BarAction[] = [];
   const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
     buttons.push({ icon, label, press, selected, fixed });
@@ -3386,6 +3396,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(portrait.notes)portrait.command('pause',back);
         else portrait.changed();
       });
+      if(portrait.notes && currentChapter)add('bookmark','Save chapter to journal',book.proposeChapter);
       if(dotListen)add(dotListen.enabled?'soundOff':'narrate',dotListen.label,dotListen.toggle,dotListen.enabled);
     }
   } else if(encounter){
@@ -3817,6 +3828,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }, narration.enabled);
       if (journey.demo) add(journey.demo.icon,journey.demo.label,()=>journey.act('demonstrate'));
       if (!journey.last && !journey.needsSpace) add('nextPhoto','Next stop',()=>journey.act('next'));
+      if(currentChapter)add('bookmark','Save chapter to journal',book.proposeChapter);
       add('pause','Pause journey',()=>journey.act('pause'));
       add('stop','End journey',()=>journey.act('finish'));
     } else if (journey.active) {

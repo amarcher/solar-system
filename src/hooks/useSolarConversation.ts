@@ -1,3 +1,4 @@
+import { saveChapterRequest } from '../journey/bookmark';
 import { useJournal } from '../features/journal/useJournal';
 import {hint as descentHint} from '../features/venus/descent';
 import {hint as dawnHint} from '../features/mercury/dawn';
@@ -683,6 +684,19 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
               turn.begin('stay');
               openJournal();
               convRef.current?.sendContextualUpdate('Opening the local journal. Let the visitor choose an entry. You cannot read saved entries.');
+              return;
+            }
+            if (saveChapterRequest(m.message ?? '')) {
+              turn.begin('stay');
+              const route = state.journey;
+              const portrait = state.portraitChapter?.();
+              const chapter = portrait !== undefined
+                ? { id: 'pale' as const, index: portrait }
+                : route?.ready ? { id: route.id, index: route.index } : undefined;
+              if (chapter) openJournal({ chapter });
+              convRef.current?.sendContextualUpdate(chapter
+                ? 'Opening the private journal. Only the visitor can confirm saving this chapter.'
+                : 'Visit a guided journey stop before saving a chapter.');
               return;
             }
             const guided = m.message && !lunarRef.current.active && state.journey?.command(m.message);
