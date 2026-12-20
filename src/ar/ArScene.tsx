@@ -43,6 +43,7 @@ import {journeyCard,probeStrip} from './textSprite';
 import { RingIce } from '../features/rings/RingIce';
 import { showPan } from '../features/rings/pan';
 import { enterEdge, flyThroughRings, RingVisit } from '../features/rings/edge';
+import { useSiteJournal, type Site } from './siteJournal';
 import { moonReturn, type moonView } from './moonView';
 import { SkyFrame } from '../features/pilot/skyFrame';
 import { stretchLapRequest } from '../features/pilot/portraitGuide';
@@ -780,7 +781,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // A visit belongs to the session it began in; starting or ending a session returns to the room.
   const [visit, setVisit] = useState<{ id: string; session: typeof session } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
-  type Lunar = {session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
+  type Lunar = {meanSky?:boolean;session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
   type RingRoom = {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}};
   type Preview = Placement & { guided?: RouteId } & (
     {world:'kraken';site:Landing;window:ShoreWindow} |
@@ -919,7 +920,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   if(entry && !entering)setEntry(undefined);
   const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
   const watchingEuropa = portal?.world==='europa';
-  const jupiterDisk = useJupiterDisk(!portal && !visiting?.eclipse ? visiting?.anchor.id : undefined, !!moonLink?.meanSky && visiting?.anchor.id===moonLink.id);
+  const jupiterDisk = useJupiterDisk(!portal && !visiting?.eclipse ? visiting?.anchor.id : undefined, visiting?.meanSky ?? (!!moonLink?.meanSky && visiting?.anchor.id===moonLink.id));
   const windSound = useCloudSound(clouds ? 'jupiter' : undefined, stella === 'on' || stella === 'connecting', !!clouds?.paused);
   const [soundRight] = useState(() => new Vector3());
   const [soundEye] = useState(() => new Vector3());
@@ -1895,6 +1896,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // A level gaze can still mean a controller is aiming at the microphone.
     const aimingMic = !!aimedControl && 'mic' in aimedControl && aimedControl.mic === true;
     controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!visiting || !!clouds, byVehicle, aimingMic);
+    if (book.visible && controls.opacity < .03) book.close();
     if (picker && (!compact || controls.opacity < .03)) setPicker(undefined);
     if (surface?.browsing && controls.opacity < .03) setLanding({ ...surface, browsing: false });
     const level = forward.setY(0).lengthSq() > 0.1;
@@ -1983,6 +1985,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show();
   };
   const back = (toReport = false) => {
+    if(book.visible){book.close();return true;}
     if (diameters.close()) return true;
     if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!openSky(observed);
     if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
@@ -2078,6 +2081,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
   },[ringId]);
   const tap = ({id,tideMap,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+    if (book.visible) { book.close(); return; }
     if (sizePair || diameter) {
       if (sizePair && diameter && (diameter===sizePair.a.id || diameter===sizePair.b.id)) {
         const target=BODY_BY_ID.get(diameter);
@@ -2919,6 +2923,40 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const card=useMemo(()=>dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote?journeyCard(yearTitle,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):readingJourney && journey.narrative ? journeyCard(journey.stop.title,journey.narrative+(journey.needsSpace?' Choose Go to space to continue.':''),journey.index,journey.stops.length):undefined,
     [dotNote,passNote,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stop,journey.needsSpace,journey.index,journey.stops.length]);
+  const canJournal = !!session && !active && !departure && !browsing && !sizePair && !ascent &&
+    !journey.active && !pass && !rhythm && !visiting?.eclipse && !eclipse && (!spaceOn || virtual);
+  const bookmark = surface ? () => titanReturn(location.origin, surface.anchor, surface.clock.value, byVehicle, component, raining)?.href
+    : returnSite && returnFrame ? () => moonReturn(location.origin,returnSite.id,returnSite.cruise,returnFrame,jupiterDisk?.natural)?.href
+    : undefined;
+  function restoreSite(site:Site){
+    if(!session || !canJournal || !flightRef.current.placed)return false;
+    const target=site.moon?.id ?? 'titan';
+    if(!flyTo(BODY_BY_ID.get(target)!,true))return false;
+    // Only this deliberate star press can enter space from the room.
+    if(!virtual)toggleSpace();
+    holdTravel();
+    takeTap();
+    setHoveredId(null);
+    setOrbits('all');
+    flightRef.current.elapsed=FLIGHT_SECONDS;
+    const head=trackedHead(), facing=heading();
+    if(site.moon){
+      const moon=site.moon;
+      setLunar({session,anchor:moon.enter(head,facing),moving:false,meanSky:!!moon.meanSky,
+        shared:{frame:moon.frame(),paused:true}});
+    }else{
+      const visit=linkedLanding(site.titan,head,facing);
+      setLanding(visit);
+      if(site.titan.inspection?.part)setMark({model:visit.anchor,part:site.titan.inspection.part});
+    }
+    controls.show(3);
+    return true;
+  }
+  const book=useSiteJournal(session,virtual,canJournal,bookmark,restoreSite,()=>{
+    holdTravel();
+    controls.collapse();
+    controls.show(14);
+  });
   const buttons: BarAction[] = [];
   const add = (icon: ControlIcon, label: string, press: () => void, selected = false, fixed = false) =>
     buttons.push({ icon, label, press, selected, fixed });
@@ -3383,12 +3421,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (moonRuler(sizePair)) add(sizePair.spaced?'contractPair':'expandPair',
       sizePair.spaced?'Bring worlds together':'Show orbital distance',diameters.toggleDistance);
   }
+  if (book.visible) {
+    buttons.length=0;
+    for(const action of book.actions)buttons.push({...action,press:()=>{controls.show(14);action.press();}});
+  } else if(canJournal) add('journal','Expedition journal',()=>book.open(!!bookmark));
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
   else if (pendingDive && diveEntry && !browsing) {
     add('stella', diveEntry, () => {
       if (openOcean(pendingDive, true)) toggleSpace();
     });
-  } else if (session && !nativeVR && !browsing && !portal)
+  } else if (session && !nativeVR && !browsing && !portal && !book.visible)
     add('stella', 'Go to space', toggleSpace);
   if (session && stella !== 'unavailable') {
     const active = stella === 'on' || stella === 'connecting';
@@ -3397,7 +3439,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
   if (session) add('exit', 'Leave', onLeave, false, true);
 
-  const {primary,secondary} = headsetRows(buttons, byVehicle, !focusId && !active && !surface);
+  // Keep the requested book's arrows, confirmation and cancel together.
+  // The general toolbar would hide some of them inside More in passthrough.
+  const {primary,secondary} = book.visible
+    ? {primary:buttons,secondary:[] as BarAction[]}
+    : headsetRows(buttons, byVehicle, !focusId && !active && !surface);
   if (secondary.length) {
     const slot = primary.findIndex(b => b.icon === 'voice' || b.icon === 'muted' || b.icon === 'stop' || b.icon === 'exit');
     primary.splice(slot < 0 ? primary.length : slot, 0, {
@@ -3422,6 +3468,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   useEffect(() => {
     tapRef.current = tap;
     terrainTap.current = event => {
+      if (book.visible) return false;
       if (!visiting && (surface?.site !== 'titan' || surface.anchor.motion !== 'ground' || signal || byVehicle || browsing)) return false;
       const space = xr.getReferenceSpace();
       if (!space) return false;
@@ -3445,6 +3492,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return true;
     };
     controlsRef.current = {
+      journal:book.command,
       clouds,cloudCommand,
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
       journey,diveEntry,ringVisit:portal?undefined:ice?.ice,
@@ -4001,7 +4049,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <ringGeometry args={[SAFE_SPOT.radius - 0.02, SAFE_SPOT.radius, 64]} />
           <meshBasicMaterial ref={spotMaterial} color="#7fb4ff" transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
-        {card && <Panel texture={card} size={strip ? .096 : .26} aspect={strip ? 7 : 3} place={panel=>{
+        {book.card && <Panel texture={book.card} size={.29} aspect={1024/432} place={panel=>{
+          placeControl(panel);
+          panel.pointerEvents='none';
+          panel.position.copy(flightRef.current.bar);
+          panel.position.y+=.435;
+        }}/>}
+        {!book.visible && card && <Panel texture={card} size={strip ? .096 : .26} aspect={strip ? 7 : 3} place={panel=>{
           placeControl(panel);
           panel.pointerEvents='none';
           panel.position.copy(flightRef.current.bar);

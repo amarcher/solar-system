@@ -47,6 +47,7 @@ import { moonVisitRequest, FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, 
 
 /** What the scene lets the voice guide do. */
 export interface ArControls {
+  journal?:(message:string)=>string|undefined;
   clouds?:CloudFlight;
   cloudCommand:(action: CloudAction)=>string;
   skyJourney?:string;
@@ -491,6 +492,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           const hold = keepView(message);
           turn.begin(hold ? 'stay' : undefined);
           const here = controls.current;
+          const journal=here?.journal?.(message);
+          if(journal){
+            turn.begin('stay');
+            conversation.current?.sendContextualUpdate(journal);
+            return;
+          }
           const weather = cloudAction(message, !!here?.clouds, here?.focusId());
           if (weather && here) {
             turn.begin('stay');

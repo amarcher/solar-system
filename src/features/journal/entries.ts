@@ -14,6 +14,15 @@ const names = {
   'tide-lineup': 'Comparing tides',
 } as const;
 
+export const sitePosters = {
+  kraken: 'kraken',
+  titan: 'titan',
+  io: 'io-plains',
+  europa: 'europa',
+  ganymede: 'ganymede-grooves',
+  callisto: 'callisto-basin',
+} as const;
+
 const covers: Record<string, string> = {
   sn2023ono: 'sn2023ono.jpg',
   curiosity: 'curiosity.webp',
@@ -57,7 +66,12 @@ export function destination(path: string): Destination | undefined {
     if (params.has('skySize') && params.get('skySize') !== 'mean') return;
     if (moon && scene === 'orbit' && readView('orbit', search, moon)) {
       params.set('moon', moon);
-      return { title: moon[0].toUpperCase() + moon.slice(1), room: '/ar?' + params };
+      const poster = sitePosters[moon as keyof typeof sitePosters];
+      return {
+        title: moon[0].toUpperCase() + moon.slice(1),
+        room: '/ar?' + params,
+        cover: '/scenes/' + poster + '.webp',
+      };
     }
     if (!moon && scene === 'eclipse' && readView('eclipse', search)) return { title: names.eclipse };
     return;
@@ -76,6 +90,7 @@ export function destination(path: string): Destination | undefined {
         ? 'Inside Io'
         : names[scene as keyof typeof names],
     room: '/ar' + safe,
+    ...(scene === 'kraken' || scene === 'titan' ? { cover: '/scenes/' + sitePosters[scene] + '.webp' } : {}),
   };
 }
 
