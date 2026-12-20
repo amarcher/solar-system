@@ -23,8 +23,8 @@ try {
     // Sample a central strip of the larger world. Its map rotates, while
     // the fallback color, limb shading and star field remain stationary.
     const clip = touch ? {x:92,y:388,width:105,height:84} : {x:578,y:290,width:160,height:150};
-    const sample = async () => {
-      const png = await page.screenshot({clip});
+    const sample = async (area=clip) => {
+      const png = await page.screenshot({clip:area});
       return page.evaluate(async data=>{
         const image = new Image();
         image.src='data:image/png;base64,'+data;
@@ -112,6 +112,38 @@ try {
       await page.waitForURL('**/planets/jupiter/moons/europa');
     }
     await exit.waitFor({state:'detached'});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto(new URL('/?diameters=saturn,uranus',base).href);
+    const saturn=page.getByRole('button',{name:'Focus Saturn in orbit'});
+    await saturn.waitFor();
+    await page.waitForTimeout(1300);
+    const box=await saturn.boundingBox();
+    const d=box.width, cx=box.x+d/2, cy=box.y+d/2;
+    // This patch sits in empty sky above the tilted rings, then in the
+    // B ring once a vertical drag opens the plane.
+    const patch={x:Math.round(cx-.1*d),y:Math.round(cy-.92*d),width:Math.round(.2*d),height:Math.round(.09*d)};
+    const mean=async()=>{const values=await sample(patch);return values.reduce((a,b)=>a+b,0)/values.length};
+    const baseline=await mean();
+    const x=cx-.86*d;
+    if(touch){
+      const client=await page.context().newCDPSession(page);
+      const drag=(type,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x,y}]:[]});
+      await drag('touchStart',cy);
+      for(let i=1;i<=8;i++)await drag('touchMove',cy+i*.078*d);
+      await drag('touchEnd');
+    }else{
+      await page.mouse.move(x,cy);
+      await page.mouse.down();
+      await page.mouse.move(x,cy+.62*d,{steps:10});
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(350);
+    assert.deepEqual(await saturn.boundingBox(),box);
+    const delta=await mean()-baseline;
+    console.log(touch?'touch':'mouse','opening Saturn rings',delta);
+    assert.ok(delta>40);
+    await page.mouse.click(x,cy);
+    await page.waitForURL('**/planets/saturn');
     assert.deepEqual(errors,[]);
     await page.close();
   }

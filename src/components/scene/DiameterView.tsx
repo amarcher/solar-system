@@ -3,7 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, DoubleSide, type Group, type Mesh, type ShaderMaterial, Vector2, Vector3 } from 'three';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { usePlanetTexture, useTexturePath, useLunarSlopes } from '../../utils/textures';
+import { usePlanetTexture, useTexturePath, useLunarSlopes, useRingTexture } from '../../utils/textures';
+import { ringFrame } from '../../data/ringBands';
 import { DistanceBeam } from './DistanceBeam';
 import { DistanceFrame } from './moonDistance';
 import { type DiameterPair } from '../../voice/diameterPair';
@@ -23,7 +24,56 @@ void main() {
   #endif
 }`;
 
+// The comparison uses the same viewing plane for both bodies. The room
+// mesh also rotates in 3D so either eye can see behind the planet.
+const illumination = `
+const vec3 lightDir = normalize(vec3(-.60,.39,.89));
+#ifdef BANDS
+  uniform sampler2D bands;
+  uniform vec2 bounds;
+  uniform vec2 pole;
+  vec4 bandAt(float r) {
+    float u = (r-bounds.x)/(bounds.y-bounds.x);
+    return texture2D(bands,vec2(clamp(u,0.,1.),.5))*step(0.,u)*step(u,1.);
+  }
+#endif
+`;
+
+const bandVertex = `
+uniform vec2 fit, pole;
+uniform vec3 placement;
+varying vec3 point;
+void main() {
+  point = vec3(position.x,position.y*pole.y,-position.y*pole.x);
+  #ifdef ROOM
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+  #else
+    gl_Position = vec4((point.xy*placement.z+placement.xy)*fit,0.,1.);
+  #endif
+}`;
+
+const bandFragment = `
+${illumination}
+varying vec3 point;
+void main() {
+  #ifndef ROOM
+    // Screen portraits have no depth buffer. Hide the far arc behind the disk.
+    if(point.z < 0. && dot(point.xy,point.xy)<1.) discard;
+  #endif
+  vec4 sampleBand=bandAt(length(point));
+  float approach=max(0.,-dot(point,lightDir));
+  float clearance=length(point+lightDir*approach);
+  float sunlit=smoothstep(.98,1.02,clearance);
+  float incidence=abs(dot(pole,lightDir.yz));
+  vec3 ice=sampleBand.rgb*(.07+sunlit*(.72+.72*incidence));
+  // Keep Uranus's fine lines legible at phone and headset sizes.
+  float alpha=1.-pow(1.-sampleBand.a,bounds.x>1.5 ? 14. : 2.4);
+  gl_FragColor=vec4(ice,alpha);
+  #include <colorspace_fragment>
+}`;
+
 const fragment = `
+${illumination}
 varying vec3 local;
 uniform sampler2D surfaceMap;
 #ifdef LUNAR_SLOPES
@@ -37,16 +87,32 @@ uniform float phase, turn;
 uniform vec3 glow;
 void main() {
   vec3 n = normalize(local);
-  vec2 uv = vec2(fract(.5-atan(n.z,n.x)*.159154943 + phase + turn), .5+asin(clamp(n.y,-1.,1.))*.318309886);
-  vec3 rock = mapped ? texture2D(surfaceMap,uv).rgb : base;
-  if (cloudCover) rock = mix(rock,vec3(.96),.82*texture2D(clouds,uv).r);
+  vec3 axis = n;
+  #ifdef BANDS
+    axis.yz = vec2(dot(n.yz,pole),dot(n.yz,vec2(-pole.y,pole.x)));
+  #endif
+  vec2 uv = vec2(fract(.5-atan(axis.z,axis.x)*.159154943 + phase + turn), .5+asin(clamp(axis.y,-1.,1.))*.318309886);
+  // Longitude jumps by a full turn at the map seam. Keep that jump out
+  // of the mip footprint, especially where a tipped pole faces the viewer.
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  dx.x -= round(dx.x);
+  dy.x -= round(dy.x);
+  vec3 rock = mapped ? textureGrad(surfaceMap,uv,dx,dy).rgb : base;
+  if (cloudCover) rock = mix(rock,vec3(.96),.82*textureGrad(clouds,uv,dx,dy).r);
   vec3 facing = n;
   #ifdef LUNAR_SLOPES
     vec3 east = vec3(n.z,0.,-n.x)/max(length(n.xz),.0001);
-    vec3 slope = texture2D(slopes,uv).rgb*2.-1.;
+    vec3 slope = textureGrad(slopes,uv,dx,dy).rgb*2.-1.;
     facing = normalize(n*slope.z+2.5*(east*slope.x+cross(n,east)*slope.y));
   #endif
-  float sun = dot(facing,normalize(vec3(-.60,.39,.89)));
+  float sun = dot(facing,lightDir);
+  #ifdef BANDS
+    // Trace from the surface toward the same light used for the ice.
+    float incidence=dot(pole,lightDir.yz);
+    float along=-dot(n.yz,pole)*sign(incidence)/max(.001,abs(incidence));
+    float opacity=bandAt(length(n+along*lightDir)).a;
+    sun*=1.-step(0.,along)*min(.94,opacity*1.45);
+  #endif
   vec3 lit = rock*(.026+1.04*pow(max(sun,0.),.65));
   lit += glow*pow(1.-abs(n.z),3.)*(.08+.65*max(sun,0.));
   // Roll off the brightest cloud bands before the screen bloom pass.
@@ -54,22 +120,28 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function Portrait({index,room,frame,display}: Pick<ComparisonAction,'display'> & {index:number;room:boolean;frame:DistanceFrame}) {
+function Portrait({index,room,frame,display,select}: ComparisonAction & {index:number;room:boolean;frame:DistanceFrame}) {
   const {body, radius} = frame.items[index];
   const globe=useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
   const map = usePlanetTexture(body.id);
+  const bands = useRingTexture(body.id);
+  const limits = ringFrame(body.id);
+  const ring = useRef<Mesh>(null);
+  const ice = useRef<ShaderMaterial>(null);
   const relief = useLunarSlopes(body.id==='moon');
   const clouds = useTexturePath(body.id==='earth'?'/textures/2k/earth_clouds.jpg':'');
   const reducedMotion = useReducedMotion();
   const uniforms = useMemo(()=>({
+    bands:{value:bands},pole:{value:new Vector2(1,0)},
+    bounds:{value:limits ? new Vector2(limits.inner/limits.radius,limits.outer/limits.radius) : new Vector2()},
     placement:{value:new Vector3(0,0,radius)}, fit:{value:new Vector2()},
     clouds:{value:clouds}, cloudCover:{value:!!clouds},
     slopes:{value:relief},surfaceMap:{value:map}, mapped:{value:!!map},
     base:{value:new Color('color' in body ? body.color : '#beb6a6')},
     glow:{value:new Color(body.id==='earth'?'#57baff':body.id==='titan'?'#ffc071':'#818992')},
     turn:{value:0}, phase:{value:body.id==='earth' ? .22 : body.id==='jupiter' ? .09 : 0},
-  }),[body,map,clouds,radius,relief]);
+  }),[body,map,clouds,radius,relief,limits,bands]);
   useFrame(({size},dt)=>{
     // Slow display turn, independent of simulation time and physical spin.
     if (!material.current) return;
@@ -77,6 +149,14 @@ function Portrait({index,room,frame,display}: Pick<ComparisonAction,'display'> &
     material.current.uniforms.turn.value=display.rotation(body.id);
     const x = frame.items[index].x;
     if (globe.current) globe.current.position.x=x;
+    if (ring.current && ice.current) {
+      const opening=display.opening(body.id);
+      ring.current.rotation.x=opening-Math.PI/2;
+      const pole=material.current.uniforms.pole.value.set(Math.cos(opening),Math.sin(opening));
+      ice.current.uniforms.pole.value.copy(pole);
+      ice.current.uniforms.placement.value.set(x*Math.cos(frame.angle),x*Math.sin(frame.angle),radius);
+      ice.current.uniforms.fit.value.set(frame.scale/size.width,frame.scale/size.height);
+    }
     if (room) return;
     material.current.uniforms.placement.value.set(x*Math.cos(frame.angle),x*Math.sin(frame.angle),radius);
     const scale=frame.scale;
@@ -85,9 +165,21 @@ function Portrait({index,room,frame,display}: Pick<ComparisonAction,'display'> &
   return <mesh ref={globe} name={'Diameter '+body.id} scale={radius}
     renderOrder={301} frustumCulled={false} raycast={()=>{}}>
     <sphereGeometry args={[1,96,64]}/>
-    <shaderMaterial key={`${map?.uuid}-${clouds?.uuid}-${relief?.uuid}`} ref={material} uniforms={uniforms} defines={{...(room?{ROOM:1}:{}),...(relief?{LUNAR_SLOPES:1}:{})}}
+    <shaderMaterial key={`${map?.uuid}-${clouds?.uuid}-${relief?.uuid}`} ref={material} uniforms={uniforms} defines={{...(room?{ROOM:1}:{}),...(relief?{LUNAR_SLOPES:1}:{}),...(bands?{BANDS:1}:{})}}
       transparent={!room} depthTest={room} depthWrite={room} toneMapped={false}
       vertexShader={vertex} fragmentShader={fragment}/>
+    {limits && bands && <mesh ref={ring} name={'Comparison rings '+body.id}
+      frustumCulled={false} renderOrder={302}
+      onPointerMove={room ? e=>{e.stopPropagation();display.pointers.aim(e.pointerId,body.id);} : undefined}
+      onPointerOut={room ? e=>display.pointers.leave(e.pointerId,body.id) : undefined}
+      onPointerDown={room ? e=>{e.stopPropagation();select(body);} : undefined}>
+      <ringGeometry args={[limits.inner/limits.radius,limits.outer/limits.radius,256]}/>
+      {/* Rebind both programs on cold map arrival so the renderer reads
+          the same updated pole vector when the visitor tips the globe. */}
+      <shaderMaterial key={map?.uuid} ref={ice} uniforms={uniforms} defines={{BANDS:1,...(room?{ROOM:1}:{})}}
+        side={DoubleSide} forceSinglePass transparent depthTest={room} depthWrite={false}
+        toneMapped={false} vertexShader={bandVertex} fragmentShader={bandFragment}/>
+    </mesh>}
   </mesh>;
 }
 
@@ -168,7 +260,7 @@ export function DiameterView({pair,room=false,display,select}: ComparisonAction 
           }`}/>
     </mesh>}
     {frame.ruler && <DistanceBeam frame={frame} room={room}/>}
-    {frame.items.map((item,index)=><Portrait key={item.body.id} index={index} frame={frame} room={room} display={display}/>)}
+    {frame.items.map((item,index)=><Portrait key={item.body.id} index={index} frame={frame} room={room} display={display} select={select}/>)}
     {frame.items.map((item,index)=><Target key={'hit-'+item.body.id} index={index}
       frame={frame} display={display} select={select}/>)}
   </group>;

@@ -28,7 +28,7 @@ it('shows a pair only by request and keeps relative travel deliberate',()=>{
   expect(say('Take me to the larger one')).toMatchObject({visit:{id:'jupiter'}});
   expect(display.snapshot()).toBeUndefined();
   off();
-  expect(say('Show Earth and the Moon side by side')).toContain('Rings omitted');
+  expect(say('Show Earth and the Moon side by side')).toContain('spheres with proportional diameters');
   expect(say('Back to orbits')).toContain('Closed');
   expect(changed).toHaveBeenCalledTimes(2);
   for(const text of ['Do not show them to scale','Show Io and Io to scale','Show Io and Unknown to scale','Show them to scale'])
@@ -72,4 +72,30 @@ it('keeps rotations local to a globe and preserves them through distance changes
   expect(display.rotation('earth')).toBe(0);
   display.close();
   expect(display.rotation('moon')).toBe(0);
+});
+
+it('keeps room for both ring systems and tips them independently on an explicit request',()=>{
+  const display=new DiameterDisplay();
+  const guide=createOrbitGuide(undefined,()=>'',undefined,display);
+  const session={};
+  const say=(message:string)=>guide(message,session);
+  expect(say('Show Saturn and Uranus side by side')).toContain('Main ring radii');
+  const [a,b]=pairLayout(display.snapshot()!);
+  expect(a.extent/a.radius).toBeCloseTo(144643.2/60268);
+  expect(b.extent/b.radius).toBeCloseTo(51800/25559);
+  expect(b.x-b.extent-a.x-a.extent).toBeCloseTo(.3);
+  expect(a.x-a.extent).toBeCloseTo(-b.x-b.extent);
+  expect(say('Show both rings edge-on')).toContain('edge-on');
+  expect(display.opening('saturn')).toBe(0);
+  expect(display.opening('uranus')).toBe(0);
+  expect(say('Can we see Saturn’s rings face on?')).toContain('face-on');
+  expect(display.opening('saturn')).toBe(Math.PI/2);
+  expect(display.opening('uranus')).toBe(0);
+  say('Do not show the rings edge on');
+  expect(display.opening('saturn')).toBe(Math.PI/2);
+  display.tip('saturn',-4);
+  expect(display.opening('saturn')).toBe(-Math.PI/2);
+  display.close();
+  expect(display.orientRings('show the rings face on')).toBeUndefined();
+  expect(display.opening('saturn')).toBeCloseTo(.39);
 });

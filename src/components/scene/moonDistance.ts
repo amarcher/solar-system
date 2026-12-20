@@ -36,14 +36,15 @@ export class DistanceFrame {
     const t = this.progress**2*(3-2*this.progress);
     const [a,b] = this.items;
     this.distance = this.close * Math.pow(this.far / this.close, t);
-    a.x = (a.radius - b.radius - this.distance)/2;
+    a.x = (a.extent - b.extent - this.distance)/2;
     b.x = a.x + this.distance;
-    this.span = (this.distance + a.radius + b.radius)/2;
+    this.span = (this.distance + a.extent + b.extent)/2;
     // Open along the long axis of a portrait viewport. Keep both globes upright.
     this.angle = width < height*.8 ? -Math.PI/2*t : 0;
-    const x = Math.max(Math.abs(a.x*Math.cos(this.angle))+a.radius,Math.abs(b.x*Math.cos(this.angle))+b.radius);
-    const y = Math.max(Math.abs(a.x*Math.sin(this.angle))+a.radius,Math.abs(b.x*Math.sin(this.angle))+b.radius);
-    this.scale = Math.min(.84*width/x,(.56+.12*t)*height/y);
+    const x = Math.max(Math.abs(a.x*Math.cos(this.angle))+a.extent,Math.abs(b.x*Math.cos(this.angle))+b.extent);
+    const y = Math.max(Math.abs(a.x*Math.sin(this.angle))+a.extent,Math.abs(b.x*Math.sin(this.angle))+b.extent);
+    const rings = a.extent > a.radius || b.extent > b.radius;
+    this.scale = Math.min(.84*width/x,(rings ? .74 : .56+.12*t)*height/y);
     this.fade = Math.max(0,(t-.45)/.55);
     if (this.progress < 1 || !this.ruler || reduced) {
       this.elapsed = 0;
