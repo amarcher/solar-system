@@ -74,13 +74,44 @@ try {
       await collapse.tap();
       await expand.waitFor();
       assert.ok(!new URL(page.url()).searchParams.has('spacing'));
-      await page.touchscreen.tap(width/2,height/2);
+      await page.touchscreen.tap(32,40);
     } else {
       assert.equal(await expand.count(),0);
       await page.keyboard.press('Escape');
     }
     await exit.waitFor({state:'detached'});
     assert.equal(new URL(page.url()).search,'');
+    await page.goto(new URL('/?diameters='+ids+(touch?'&spacing=orbit':''),base).href);
+    await exit.waitFor();
+    const target=page.getByRole('button',{name:touch?'Focus The Moon in orbit':'Focus Jupiter in orbit'});
+    await target.waitFor();
+    await page.waitForTimeout(1700);
+    if(touch){
+      const box=await target.boundingBox();
+      assert.ok(box.width>=44 && box.y>height*.72, JSON.stringify(box));
+      await target.tap();
+      await page.waitForURL('**/planets/earth/moons/moon');
+    }else{
+      const box=await target.boundingBox();
+      const x=box.x+box.width/2, y=box.y+box.height/2;
+      const before=await sample();
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+140,y,{steps:9});
+      await page.mouse.up();
+      await page.waitForTimeout(160);
+      assert.ok(await target.isVisible(),'a drag must not travel');
+      const after=await sample();
+      const diff=after.reduce((total,v,i)=>total+Math.abs(v-before[i]),0)/after.length;
+      console.log('Turning Jupiter',diff);
+      assert.ok(diff>8);
+      await target.click();
+      await page.waitForURL('**/planets/jupiter');
+      await page.goto(new URL('/?diameters=europa,ganymede',base).href);
+      await page.getByRole('button',{name:'Focus Europa in orbit'}).press('Enter');
+      await page.waitForURL('**/planets/jupiter/moons/europa');
+    }
+    await exit.waitFor({state:'detached'});
     assert.deepEqual(errors,[]);
     await page.close();
   }

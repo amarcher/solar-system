@@ -44,49 +44,7 @@ const discoveries = new Map([
   ['titan', 'On Titan, liquid methane can fall as rain and feed rivers and seas.'],
 ]);
 
-// A transcript may arrive after the visitor lowers their hand. Only
-// remember a deliberate, unambiguous point, never a passing intersection.
-export class OrbitPointers {
-  private readonly rays = new Map<number, { id: string; since: number; until: number }>();
-  private released?: { id: string; until: number };
-
-  aim(pointer: number, id: string, lifetime = 600) {
-    this.released = undefined;
-    const current = this.rays.get(pointer);
-    const now = performance.now();
-    if (current?.id === id && now < current.until) {
-      current.until = now + lifetime;
-      return;
-    }
-    this.rays.set(pointer, { id, since: now, until: now + lifetime });
-  }
-  leave(pointer: number, id: string) {
-    const ray = this.rays.get(pointer);
-    if (ray?.id !== id) return;
-    const now = performance.now();
-    this.rays.delete(pointer);
-    for (const other of this.rays.values()) {
-      if (other.id !== id && now < other.until) {
-        // If both hands drop together, event order cannot choose a winner.
-        other.since = now;
-        return;
-      }
-    }
-    if (now < ray.until && now - ray.since >= 300)
-      this.released = { id, until: now + 1500 };
-  }
-  read() {
-    const now = performance.now();
-    const hits = new Set<string>();
-    for (const [pointer, ray] of this.rays) {
-      if (now >= ray.until) this.rays.delete(pointer);
-      else hits.add(ray.id);
-    }
-    if (hits.size > 1) return [...hits];
-    if (hits.size) return hits.values().next().value;
-    if (this.released && now < this.released.until) return this.released.id;
-  }
-}
+export { OrbitPointers } from './orbitPointers';
 
 function chartWorld(id: string | undefined, parent: string | undefined) {
   return parent ? moons.find(m => m.id === id && m.parentPlanetId === parent)
@@ -131,6 +89,19 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
       display.show({a:distance.a,b:distance.b,spaced:true});
       return reading;
     }
+    const identify = /^(?:what(?:'s| is) (?:this|that)(?: one| planet| moon)?|what (?:moon|planet|world) is (?:this|that)|what am i pointing (?:at|to)|identify (?:this|that)(?: one)?)$/.test(command);
+    if (display && visible && identify) {
+      const id = display.pointers.read();
+      if (Array.isArray(id)) return 'Two different targets. Ask them to lower one hand. Stay here.';
+      const body = [visible.a, visible.b].find(world => world.id === id);
+      if (body) {
+        last = {body,session,until:now+45000};
+        return 'They pointed to ' + body.name + ' in the comparison. Its catalog diameter is about ' +
+          body.diameter + ' km. Offer “take me there” to focus it in orbit. Stay here for now.';
+      }
+      if (!/^(?:what's|what is) (?:that|this)$/.test(command))
+        return 'No globe confirmed. Ask them to point again. Keep the comparison open.';
+    }
     if (visible?.spaced && /^(?:how (?:far apart are they|long does (?:it|light) take)|what(?: is|'s) (?:that|this|the pulse)|what am i looking at)$/.test(command))
       return distanceReading(visible);
     const requested = display && (visible && /^(?:bring them (?:back )?together|close the gap|back to sizes)$/.test(command)
@@ -155,6 +126,10 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
       return named;
     }
     const travel = /^(?:take (?:me|us) there|go there|fly (?:me |us )?there|visit (?:it|that one)|focus on (?:it|that one)|zoom in on (?:it|that one))$/.test(command);
+    if (display && travel && previous && visible && (previous === visible.a || previous === visible.b)) {
+      display.close();
+      return {visit:previous};
+    }
     if (pair) {
       const choice = /^(?:take (?:me|us) to|fly to|go to|visit|focus on|zoom in on) the (bigger|larger|smaller) one$/.exec(command);
       if (choice && pair.a.diameter !== pair.b.diameter) {
@@ -169,7 +144,7 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
     }
     if (visible && /^(?:what(?:'s| is) (?:this|that)|what am i looking at|which (?:one )?is (?:on the )?(?:left|right))$/.test(command))
       return compareDiameters(visible.a, visible.b, true, visible.spaced);
-    if (pointing && /^which (?:one |of (?:these|those|the) two )?is (?:bigger|larger|smaller|wider)$/.test(command)) {
+    if (!visible && pointing && /^which (?:one |of (?:these|those|the) two )?is (?:bigger|larger|smaller|wider)$/.test(command)) {
       const hit = pointing();
       const ids = Array.isArray(hit) ? hit : [previous?.id, hit];
       const a = chartWorld(ids[0], parent);
@@ -183,7 +158,7 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
       trace(a.id, b.id);
       return compareDiameters(a, b);
     }
-    if (pointing && /^(?:what(?:'s| is) (?:this|that)(?: one| planet| moon)?|what (?:moon|planet|world) is (?:this|that)|what am i pointing (?:at|to)|identify (?:this|that)(?: one)?)$/.test(command)) {
+    if (!visible && pointing && identify) {
       const id = pointing();
       if (Array.isArray(id)) return 'Two different targets. Ask them to lower one hand and point with the other. Do not guess or move.';
       const body = chartWorld(id, parent);
@@ -193,7 +168,7 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
         ' Offer “tell me about it” or “take me there” to focus it.';
     }
     if (!previous) return;
-    if (inquire) {
+    if (inquire && !visible) {
       const browse = /^(?:show(?: me| us)?|open|browse|see) (?:the )?scenes (?:there|on (?:it|that one)|for (?:it|that one))$/.test(command);
       if (browse || /^what (?:can (?:we|i) (?:see|do|explore)|scenes are) there$/.test(command)) {
         const reply = inquire(previous.id, browse);
@@ -204,8 +179,8 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
     if (travel) return { visit: previous };
     const rhythm = ['io','europa','ganymede'].includes(previous.id);
     if (rhythm && /^(?:show(?: me| us)?|see|watch) (?:the|that|their) (?:rhythm|pattern|resonance)$/.test(command))
-      return { rhythm: true };
-    if (/^(?:show (?:me |us )?(?:it |that one )?again|point it out again|trace its orbit|highlight it again)$/.test(command))
+      { display?.close(); return { rhythm: true }; }
+    if (!visible && /^(?:show (?:me |us )?(?:it |that one )?again|point it out again|trace its orbit|highlight it again)$/.test(command))
       return orbitRequest('point out ' + previous.id, parent, indicate);
     if (!/^(?:tell (?:me|us) (?:more )?about (?:it|that one)|what(?:'s| is) (?:it|that one) like|how big is it|how long (?:is its (?:orbit|year)|does it take to (?:orbit|go around|make one orbit)))$/.test(command))
       return;
@@ -218,7 +193,10 @@ export function createOrbitGuide(parent: string | undefined, trace: (id: string,
     // https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/
     const link = rhythm ? ' For each lap Ganymede makes, Europa makes about two and Io four. Offer “show me that rhythm”.' : '';
     const detail = command.startsWith('how ') ? '' : discoveries.get(previous.id);
-    const cue = indicate(previous.id);
+    // A comparison can include a moon outside the hidden orbit chart.
+    // Keep the referent without tracing an invisible orbit behind the globes.
+    if (visible) last = {body:previous,session,until:now+45000};
+    const cue = visible ? 'Keep the comparison in view.' : indicate(previous.id);
     return 'Answer about ' + previous.name + ' in place. It is about ' + previous.diameter +
       ' km across and takes about ' + period + ' to orbit ' + center + '. Use the real values, never infer them from the animation.' +
       (detail ? ' ' + detail : '') + link + ' ' + cue +

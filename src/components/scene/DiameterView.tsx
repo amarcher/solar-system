@@ -1,3 +1,4 @@
+import { RoomTarget, ScreenTarget, type ComparisonAction } from './ComparisonTarget';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, DoubleSide, type Group, type Mesh, type ShaderMaterial, Vector2, Vector3 } from 'three';
@@ -29,11 +30,11 @@ uniform sampler2D clouds;
 uniform bool cloudCover;
 uniform vec3 base;
 uniform bool mapped;
-uniform float phase;
+uniform float phase, turn;
 uniform vec3 glow;
 void main() {
   vec3 n = normalize(local);
-  vec2 uv = vec2(fract(.5-atan(n.z,n.x)*.159154943 + phase), .5+asin(clamp(n.y,-1.,1.))*.318309886);
+  vec2 uv = vec2(fract(.5-atan(n.z,n.x)*.159154943 + phase + turn), .5+asin(clamp(n.y,-1.,1.))*.318309886);
   vec3 rock = mapped ? texture2D(surfaceMap,uv).rgb : base;
   if (cloudCover) rock = mix(rock,vec3(.96),.82*texture2D(clouds,uv).r);
   float sun = dot(n,normalize(vec3(-.60,.39,.89)));
@@ -44,7 +45,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function Portrait({index,room,frame}: {index:number;room:boolean;frame:DistanceFrame}) {
+function Portrait({index,room,frame,display}: Pick<ComparisonAction,'display'> & {index:number;room:boolean;frame:DistanceFrame}) {
   const {body, radius} = frame.items[index];
   const globe=useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
@@ -57,12 +58,13 @@ function Portrait({index,room,frame}: {index:number;room:boolean;frame:DistanceF
     surfaceMap:{value:map}, mapped:{value:!!map},
     base:{value:new Color('color' in body ? body.color : '#beb6a6')},
     glow:{value:new Color(body.id==='earth'?'#57baff':body.id==='titan'?'#ffc071':'#818992')},
-    phase:{value:body.id==='earth' ? .22 : body.id==='jupiter' ? .09 : 0},
+    turn:{value:0}, phase:{value:body.id==='earth' ? .22 : body.id==='jupiter' ? .09 : 0},
   }),[body,map,clouds,radius]);
   useFrame(({size},dt)=>{
     // Slow display turn, independent of simulation time and physical spin.
     if (!material.current) return;
     if (!reducedMotion) material.current.uniforms.phase.value += Math.min(dt,.05)*.006;
+    material.current.uniforms.turn.value=display.rotation(body.id);
     const x = frame.items[index].x;
     if (globe.current) globe.current.position.x=x;
     if (room) return;
@@ -81,9 +83,11 @@ function Portrait({index,room,frame}: {index:number;room:boolean;frame:DistanceF
 
 // Keep the two centers in one plane in the room, anchored once at arm's
 // length. Moving the head then gives normal stereo parallax.
-export function DiameterView({pair,room=false,close,toggle}: {
-  pair:DiameterPair; room?:boolean; close:()=>void; toggle?:()=>void;
+export function DiameterView({pair,room=false,display,select}: ComparisonAction & {
+  pair:DiameterPair; room?:boolean;
 }) {
+  const {close,toggleDistance:toggle}=display;
+  const Target=room?RoomTarget:ScreenTarget;
   const group=useRef<Group>(null);
   const {gl,camera}=useThree();
   const {a,b,spaced} = pair;
@@ -138,7 +142,7 @@ export function DiameterView({pair,room=false,close,toggle}: {
       exit.remove();
     };
   },[room,gl,camera,close]);
-  return <group ref={group} name="Relative diameters" pointerEvents="none">
+  return <group ref={group} name="Relative diameters">
     {!room && <mesh frustumCulled={false} renderOrder={300} raycast={()=>{}}>
       <planeGeometry args={[2,2]}/>
       <shaderMaterial transparent depthTest={false} depthWrite={false} side={DoubleSide} forceSinglePass
@@ -154,6 +158,8 @@ export function DiameterView({pair,room=false,close,toggle}: {
           }`}/>
     </mesh>}
     {frame.ruler && <DistanceBeam frame={frame} room={room}/>}
-    {frame.items.map((item,index)=><Portrait key={item.body.id} index={index} frame={frame} room={room}/>)}
+    {frame.items.map((item,index)=><Portrait key={item.body.id} index={index} frame={frame} room={room} display={display}/>)}
+    {frame.items.map((item,index)=><Target key={'hit-'+item.body.id} index={index}
+      frame={frame} display={display} select={select}/>)}
   </group>;
 }
