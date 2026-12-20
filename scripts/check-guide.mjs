@@ -216,6 +216,16 @@ try {
       await say('Stella, start '+title);
       for(let n=1;n<=count;n++){
         await wait(title+' '+n+' of '+count);
+        if(count===6 && n===1){
+          await say('Send a flash from the Sun');
+          await wait('One flash spreads');
+          await p.waitForSelector('.journey-light');
+          await p.waitForTimeout(1500);
+          await say('Where is the flash?');
+          await wait('Jupiter is next');
+          await say('Hide the flash');
+          await p.waitForSelector('.journey-light',{state:'detached'});
+        }
         if(count===5 && n===1){
           await say('Show me this step');
           await wait(robots?'Perseverance left those paired tracks':'Follow the Sun from its first peek');

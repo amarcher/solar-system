@@ -677,6 +677,22 @@ try {
       await say('Stella, start '+title);
       for(let n=1;n<=count;n++){
         await context(title+' '+n+' of '+count);
+        if(count===6 && n===1){
+          await say('Send a flash from the Sun');
+          await context('One flash spreads');
+          await p.waitForFunction(()=>scene.getObjectByName('Sunlight travel')?.material.uniforms.cursor.value>95);
+          if(process.env.SHOTS) await p.screenshot({path:'/tmp/home-light-'+room+'.jpg',quality:95});
+          await say('Where is the flash?');
+          await context('Jupiter is next');
+          // Point at Uranus on the strip and jump to its chapter.
+          await p.evaluate(()=>aimAt('Sunlight travel',0,false,.22,[.086,.031,0]));
+          await p.waitForTimeout(350);
+          await p.evaluate(()=>trigger(1));
+          await p.waitForTimeout(160);
+          await p.evaluate(()=>trigger(0));
+          await p.waitForFunction(()=>!scene.getObjectByName('Sunlight travel'));
+          continue;
+        }
         if(count===5 && n===1){
           await say('Show me this step');
           await context(robots?'Perseverance left those paired tracks':'Follow the Sun from its first peek');

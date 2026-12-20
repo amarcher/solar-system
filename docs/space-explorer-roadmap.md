@@ -800,6 +800,12 @@ Run scripts/check-journal.mjs and add XR_CHAPTER_JOURNAL=1 to the headset journe
 
 ### The Long Way Home
 
+At any of the five planet stops choose the Sun icon (inside Journey notes in a headset) or ask Stella “Send a flash from the Sun”. Follow one pulse for about 25 seconds. Ask “Where is the flash?” during playback. Select another planet on the strip to jump to that chapter. Select the current planet to replay, or to close the static comparison with reduced motion.
+
+The strip compares radii, not a planetary alignment. It uses the app’s representative orbital distances, [JPL’s light time per AU](https://ssd.jpl.nasa.gov/astro_par.html) and ten minutes per playback second. Planet icons are enlarged and arrival times rounded to minutes. The pulse is independent of the scene clock. Shared chapter links open without it.
+
+Run `node scripts/check-sunlight.mjs` on the 4326 preview for painted arrival times, replay, touch, reduced motion and travel to the Earth sky. The scripted `HOME_JOURNEY=1` checks cover Stella on the web and controller selection in both headset modes.
+
 [Start at Neptune](https://spaceexplorer.tech/planets/neptune?stop=home-neptune&journey=long-way-home), choose Explore scenes or ask Stella to “start The Long Way Home”. On Quest the journey icon is available at Neptune. Follow the decreasing travel time of sunlight through Uranus, Saturn and Jupiter to Earth. Each stop waits for its camera to settle. Open the dots for the short observation, source, share link and optional installed English voice. In the headset use Journey notes. Use Next stop when ready. Pause journey leaves the sky clock alone. Resume journey returns from a detour.
 
 At Earth, tap the globe to mark a site and continue. The browser uses the current observer if there is no mark. Quest uses a marked site from the session or Greenwich. A shared chapter link contains no coordinates and cannot enable narration. A [shared last stop](https://spaceexplorer.tech/?stop=home-sky&journey=long-way-home) uses the recipient’s sky. When needed the clock advances to the next crossing of −12° solar altitude within a day. If there is no crossing, keep the current time. Ask to “show me this step” or select the connected stars to trace constellation figures.
