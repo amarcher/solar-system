@@ -823,6 +823,20 @@ try {
     await p.mouse.click(565,317);
     const coords=await p.locator('.world-scenes__coords').innerText();
     const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    if(process.env.SITE_SUNSETS){
+      await say('Show me a year of sunsets from here');
+      const dialog=p.locator('dialog.sunset[open]');
+      await dialog.getByText(coords,{exact:true}).waitFor();
+      await say('Show me June');
+      await dialog.locator('footer span').filter({hasText:/June 21/}).waitFor();
+      await say('Go back');
+      await dialog.waitFor({state:'hidden'});
+      assert.equal(await p.locator('dialog[open]').count(),0);
+      assert.deepEqual(errors,[]);
+      console.log('Stella opened the marked sunset panorama, selected June and returned.');
+      await browser.close();
+      process.exit(0);
+    }
     await say('Would the sky look different from there?');
     await p.waitForTimeout(250);
     assert.ok(await p.locator('dialog.world-scenes').isVisible());

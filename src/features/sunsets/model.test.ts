@@ -25,3 +25,37 @@ it('keeps explanations stationary, respects reduced motion and ends on the last 
   expect(view.date).toBe('December 21, 2025');
   expect(view.playing).toBe(false);
 });
+
+it('calculates local solar dates, including the opposite hemisphere and date line', async () => {
+  for (const [latitude, longitude] of [
+    [34.01, -118.495],
+    [-33.86, 151.2],
+    [0, 179.99],
+    [0, -179.99],
+  ]) {
+    const view = new Sunsets(true, { latitude, longitude, elevation: 0 }, 2025);
+    await view.ready;
+    expect(view.status).toBe('ready');
+    view.seek(6);
+    expect(view.bearing).toBeGreaterThan(290);
+    if (latitude === 34.01) view.samples.forEach((value, i) => expect(value).toBeCloseTo(azimuths[i], 3));
+    expect(view.brief()).not.toContain(String(longitude));
+    expect(view.nearest((view.bearing - 270) / view.span)).toEqual(6);
+  }
+});
+it('shows gaps in Tromsø without drawing or selecting fictitious sunsets', async () => {
+  const view = new Sunsets(true, { latitude: 69.65, longitude: 18.96, elevation: 0 }, 2026);
+  await view.ready;
+  expect(view.reading).toContain('Polar night');
+  expect(view.light).toBe(0);
+  expect(view.command('Show me June', () => {})).toContain('Polar day');
+  expect(view.light).toBe(0);
+  expect(view.span).toBeGreaterThan(86);
+  for (let i = 0; i <= 120; i++) {
+    view.seek(i / 10);
+    if (view.notice) expect(view.light).toBe(0);
+  }
+  expect(view.command('Show me March', () => {})).toContain('west');
+  expect(view.light).toBe(1);
+  for (const x of [-0.4, 0, 0.4]) expect(typeof view.samples[view.nearest(x)]).toBe('number');
+});

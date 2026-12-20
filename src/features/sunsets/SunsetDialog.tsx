@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { formatObserver } from '../../astronomy/earthSite';
 import { sunsetReport } from '../../data/sunsets';
 import { icons } from '../pilot/icons';
-import { type Sunsets, sunsetTitle, nearestSunset } from './model';
+import { type Sunsets, sunsetTitle } from './model';
 import '../bennu/bennu.css';
 import './sunset.css';
 
@@ -60,7 +61,7 @@ export function SunsetDialog({
       ref={ref}
       aria-label={sunsetTitle}
       className="bennu sunset"
-      data-pinned={info || talking || undefined}
+      data-pinned={info || talking || !!view.notice || undefined}
       onCancel={(e) => {
         e.preventDefault();
         if (info) show(false);
@@ -95,13 +96,13 @@ export function SunsetDialog({
             Math.abs(start.current.x - e.clientX) < 4 &&
             Math.abs(e.clientY - innerHeight * 0.565) < 42
           )
-            view.seek(nearestSunset(e.clientX / innerWidth - 0.5));
+            view.seek(view.nearest(e.clientX / innerWidth - 0.5));
         }}
         onLostPointerCapture={() => (start.current = null)}
       />
       <header>
-        {button('Back to the story', 'back', back)}
-        <strong>Santa Monica</strong>
+        {button(view.site ? 'Back to Earth' : 'Back to the story', 'back', back)}
+        <strong>{view.site ? formatObserver(view.site) : 'Santa Monica'}</strong>
         {stella &&
           button(talking ? 'End conversation' : 'Talk to Stella', talking ? 'stop' : 'voice', stella)}
         {button('About the sunsets', 'info', () => show(!info))}
@@ -113,7 +114,7 @@ export function SunsetDialog({
           () => view.toggle(),
         )}
         <label>
-          <span>{view.playing ? 'Dec 2024 → Dec 2025' : view.reading}</span>
+          <span>{view.notice ?? (view.playing ? view.range : view.reading)}</span>
           <input
             aria-label="Month"
             aria-valuetext={view.date}
@@ -127,15 +128,21 @@ export function SunsetDialog({
       </footer>
       {info && (
         <aside>
-          Facing west, north is on your right. Each dot marks a sunset on the 21st of a month, from December
-          2024 to December 2025. Earth’s tilt moves the sunset about 57° along this horizon.
-          <br />
-          <br />
-          Calculated directions for a level horizon. Illustrated coast and enlarged Sun.
-          <a href="/ar?observation=sunsets">Open in a headset ↗</a>
-          <a href={sunsetReport.link} target="_blank" rel="noreferrer">
-            NASA · Original photograph ↗
-          </a>
+          {view.site ? (
+            view.detail
+          ) : (
+            <>
+              Facing west, north is on your right. Each dot marks a sunset on the 21st of a month, from
+              December 2024 to December 2025. Earth’s tilt moves the sunset about 57° along this horizon.
+              <br />
+              <br />
+              Calculated directions for a level horizon. Illustrated coast and enlarged Sun.
+              <a href="/ar?observation=sunsets">Open in a headset ↗</a>
+              <a href={sunsetReport.link} target="_blank" rel="noreferrer">
+                NASA · Original photograph ↗
+              </a>
+            </>
+          )}
         </aside>
       )}
     </dialog>

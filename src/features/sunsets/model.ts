@@ -1,3 +1,5 @@
+import type { ObserverLocation } from '../../astronomy/types';
+import { sunsetSamples, type Sample } from './site';
 import { sunsetReport } from '../../data/sunsets';
 
 // Astronomy Engine, sunset of the 21st local day, Dec 2024 through Dec 2025.
@@ -29,20 +31,49 @@ export function sunsetRequest(message: string) {
   );
 }
 
-// Horizontal offset as a fraction of the 86° window, centered on west.
-export const sunsetX = (bearing: number) => (bearing - 270) / 86;
-export function nearestSunset(x: number) {
-  let best = 0;
-  for (let i = 1; i < 12; i++)
-    if (Math.abs(sunsetX(azimuths[i]) - x) < Math.abs(sunsetX(azimuths[best]) - x)) best = i;
-  return best;
+export function siteSunsetRequest(message: string) {
+  return /^(?:stella,? )?(?:(?:can|could) (?:we|you) )?(?:please )?(?:see|open|watch|play|show(?: me| us)?) (?:a year of |the )?sunsets (?:here|there|from (?:here|there|this (?:spot|site|location)))[.!?]?$/i.test(
+    message.trim(),
+  );
 }
+
+// Signed angular distance from west, including sunsets just past north.
+const offset = (az: number) => ((az + 270) % 360) - 180;
 export class Sunsets {
   month = 0;
   playing: boolean;
   notes = false;
   private listeners = new Set<() => void>();
-  constructor(reduced: boolean) {
+  samples: Sample[] = azimuths;
+  span = 86;
+  stops = azimuths.map((a) => offset(a) / 86);
+  status: 'loading' | 'ready' | 'failed' = 'ready';
+  readonly ready?: Promise<void>;
+  readonly site?: ObserverLocation;
+  readonly year: number;
+  constructor(reduced: boolean, site?: ObserverLocation, year = site ? new Date().getUTCFullYear() : 2025) {
+    this.site = site;
+    this.year = year;
+    if (site) {
+      this.status = 'loading';
+      this.samples = [];
+      this.stops = Array(13).fill(10);
+      this.ready = sunsetSamples(site, year)
+        .then((samples) => {
+          this.samples = samples;
+          this.span = Math.max(
+            86,
+            ...samples.map((a) => (typeof a === 'number' ? 3 * Math.abs(offset(a)) : 0)),
+          );
+          this.stops = samples.map((a) => (typeof a === 'number' ? offset(a) / this.span : 10));
+          this.status = 'ready';
+        })
+        .catch(() => {
+          this.status = 'failed';
+          this.playing = false;
+        })
+        .finally(() => this.changed());
+    }
     this.playing = !reduced;
   }
   subscribe = (cb: () => void) => {
@@ -51,7 +82,7 @@ export class Sunsets {
       this.listeners.delete(cb);
     };
   };
-  snapshot = () => [this.playing ? this.index : this.month, this.playing, this.notes].join('/');
+  snapshot = () => [this.status, this.playing ? this.index : this.month, this.playing, this.notes].join('/');
   changed() {
     this.listeners.forEach((cb) => cb());
   }
@@ -59,13 +90,52 @@ export class Sunsets {
     return Math.round(this.month);
   }
   get date() {
-    return months[this.index % 12] + ' 21, ' + (this.index ? '2025' : '2024');
+    return months[this.index % 12] + ' 21, ' + (this.index ? this.year : this.year - 1);
+  }
+  nearest(x: number) {
+    let best = this.index,
+      distance = Infinity;
+    this.stops.forEach((stop, i) => {
+      if (stop !== 10 && Math.abs(stop - x) < distance) {
+        best = i;
+        distance = Math.abs(stop - x);
+      }
+    });
+    return best;
+  }
+  get range() {
+    return 'Dec ' + (this.year - 1) + ' → Dec ' + this.year;
+  }
+  get notice() {
+    if (this.status !== 'ready')
+      return this.status === 'failed' ? 'Could not load sunset data' : 'Calculating sunsets…';
+    const sample = this.samples[this.index];
+    if (typeof sample === 'string') return this.date + ' · No sunset · ' + sample;
+  }
+  get light() {
+    const i = Math.floor(this.month),
+      f = this.month - i;
+    if (typeof this.samples[this.index] !== 'number') return 0;
+    if (typeof this.samples[i] !== 'number') return 2 * f - 1;
+    if (i < 12 && typeof this.samples[i + 1] !== 'number') return 1 - 2 * f;
+    return 1;
   }
   get bearing() {
-    const i = Math.floor(this.month);
-    return azimuths[i] + ((azimuths[i + 1] ?? azimuths[i]) - azimuths[i]) * (this.month - i);
+    const i = Math.floor(this.month),
+      a = this.samples[i],
+      b = this.samples[i + 1];
+    const start = typeof a === 'number' ? offset(a) : typeof b === 'number' ? offset(b) : 0;
+    return 270 + start + (typeof b === 'number' ? offset(b) - start : 0) * (this.month - i);
+  }
+  get detail() {
+    return (
+      'Facing west, north is on your right. Dots mark sunsets on the 21st of each month (' +
+      this.range +
+      ', local solar dates). Level horizon at sea level. The coast, sky colors and enlarged Sun are illustrative.'
+    );
   }
   get reading() {
+    if (this.notice) return this.notice;
     const delta = this.bearing - 270;
     return (
       (this.month === this.index ? this.date : 'Between samples') +
@@ -91,13 +161,21 @@ export class Sunsets {
     }
   }
   tick(dt: number) {
-    if (!this.playing) return;
+    if (!this.playing || this.status !== 'ready') return;
     const prev = this.index;
     this.month = Math.min(12, this.month + Math.min(0.1, dt) * 0.8);
     if (this.month === 12) this.seek(12);
     else if (prev !== this.index) this.changed();
   }
   brief() {
+    if (this.site)
+      return [
+        'Sunsets at the selected Earth site.',
+        this.notice ??
+          (this.playing ? 'Playing a year with interpolated motion between sunsets.' : this.reading),
+        this.detail,
+        'Try “show me June” or “show me December”.',
+      ].join(' ');
     return [
       'Santa Monica, California, facing west. South is left. North is right.',
       this.playing
@@ -120,7 +198,7 @@ export class Sunsets {
       .replace(/ solstice$/, '');
     const month = months.findIndex((m) => m.toLowerCase() === target);
     if (month >= 0) this.seek(month);
-    else if (target === 'december 2025') this.seek(12);
+    else if (target === 'december ' + this.year) this.seek(12);
     else if (q === 'next month' || q === 'previous month')
       this.seek(this.index + (q === 'next month' ? 1 : -1));
     else if (q === 'pause' || q === 'pause the sunsets') this.seek(this.month);
@@ -132,13 +210,15 @@ export class Sunsets {
         q,
       )
     )
-      return 'Earth keeps its axis tilted as it goes around the Sun. In June our northern half leans toward the Sun, so the Sun sets farther north. In December it leans away. From this beach the two sunset directions are about 57 degrees apart.';
+      return this.site
+        ? 'Earth’s axis stays tilted as Earth circles the Sun. Sunsets shift northward toward June and southward toward December. Near the poles the Sun can stay above or below the horizon all day.'
+        : 'Earth keeps its axis tilted as it goes around the Sun. In June our northern half leans toward the Sun, so the Sun sets farther north. In December it leans away. From this beach the two sunset directions are about 57 degrees apart.';
     else if (
       /^(?:how far (?:does it move|apart are they)|what are (?:those|the) dots|is this (?:real|a photo))$/.test(
         q,
       )
     )
-      return this.brief() + ' The extremes are about 57 degrees apart.';
+      return this.brief() + (this.site ? '' : ' The extremes are about 57 degrees apart.');
     else if (/^(?:go )?back$/.test(q)) {
       back();
       return 'Closing the sunset comparison.';
