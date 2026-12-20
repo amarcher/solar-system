@@ -478,6 +478,25 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if(process.env.WELCOME){
+      await p.waitForFunction(()=>window.guide);
+      assert.match(await p.evaluate(()=>guide.overrides.agent.firstMessage),/familiar.*beautiful.*terrifying/);
+      const choice=process.env.WELCOME;
+      await say(choice);
+      assert.match(await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Mars'})),/already handled/);
+      if(choice==='Beautiful'){
+        if(room)await p.waitForFunction(()=>messages.some(m=>m.includes('still in their room')&&m.includes('Enter Kraken Mare')));
+        else await p.waitForFunction(()=>!!scene.getObjectByName('Titan surface'));
+      }else if(choice==='Familiar'){
+        await p.waitForFunction(()=>messages.some(m=>m.includes('Turning the model toward Earth')));
+      }else await p.waitForFunction(name=>!!scene.getObjectByName(name),room?'JIRAM 4.8 μm':'surface-tiles-io');
+      await p.waitForTimeout(2400);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/arrival-'+room+'-'+choice+'.jpg',quality:95});
+      assert.deepEqual(guideErrors,[]);
+      console.log(room?'AR':'VR',choice,await p.evaluate(()=>messages.at(-1).slice(0,110)));
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.XR_CLOUD) {
       await p.waitForFunction(()=>!!window.guide);
       const open = () => say('Fly through Jupiter’s clouds');

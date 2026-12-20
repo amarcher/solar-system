@@ -3,6 +3,7 @@ import {hint as descentHint} from '../features/venus/descent';
 import {hint as dawnHint} from '../features/mercury/dawn';
 import {hint as plumeHint} from '../features/plumes/model';
 import {insideHint} from '../features/interior/jupiter';
+import {welcome,welcomeConversation} from '../voice/welcome';
 import { observationCommand, sceneSuggestions, spokenSuggestion } from '../voice/suggestions';
 import { earthNightMap } from '../data/textureManifest';
 import { ioReadingAnswer } from '../features/pilot/ioHeat';
@@ -225,7 +226,7 @@ function buildFirstMessage(nav: NavigationState, canExplore = false): string | u
         (canExplore ? ' Say “surprise me” for a new view.' : '');
     }
     case 'system':
-      return canExplore ? 'Hi, I’m Stella. Where shall we go? You can name a world or say “surprise me”.' : undefined;
+      return canExplore ? welcome : undefined;
     case 'mission': {
       const mission = getMissionById(nav.missionId);
       if (!mission) return undefined;
@@ -574,8 +575,13 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     let currentNews:Promise<string>|undefined;
     const scenes=createSceneTools(()=>sceneRef.current,()=>sceneHandlersRef.current);
 
+    const atOverview = (state: SceneVoiceState) =>
+      state.canExplore && state.nav.level === 'system' && !state.expedition && !state.atlas &&
+      !sceneHandlersRef.current.onCloseNews && !lunarRef.current.active && !state.missionActive &&
+      !document.querySelector('dialog[open]') && !(state.mode === 'orrery' && state.rubin.visible);
     const navAtStart = latestNavRef.current;
-    const firstMessage = sceneRef.current.atlas || sceneRef.current.expedition ? 'Hi, I’m Stella. What caught your eye here?' : tidesRef.current ? 'Hi! We’re exploring why Earth has tides. Let’s look at how gravity pulls differently across our planet.' : navAtStart.level === 'sun' && !sceneRef.current.detailsVisible ? 'Hi! I’m Stella. You’re exploring the Sun. What would you like to know about our star?' : buildFirstMessage(navAtStart, sceneRef.current.canExplore);
+    const firstMessage = sceneRef.current.atlas || sceneRef.current.expedition ? 'Hi, I’m Stella. What caught your eye here?' : tidesRef.current ? 'Hi! We’re exploring why Earth has tides. Let’s look at how gravity pulls differently across our planet.' : navAtStart.level === 'sun' && !sceneRef.current.detailsVisible ? 'Hi! I’m Stella. You’re exploring the Sun. What would you like to know about our star?' : buildFirstMessage(navAtStart, navAtStart.level==='system' ? atOverview(sceneRef.current) : sceneRef.current.canExplore);
+    const greet = welcomeConversation(firstMessage === welcome);
     if (navAtStart.level !== 'system') {
       pendingNavRef.current = navAtStart;
     }
@@ -641,6 +647,17 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
           if (m.source === 'user') {
             session.userTurns++;
             const state=sceneRef.current;
+            currentNews=undefined;
+            const opening=greet(m.message ?? '', atOverview(state)?'screen':undefined);
+            if(opening && opening.kind!=='window'){
+              turn.begin('discover');
+              suggestions.clear();
+              const answer=opening.kind==='open'
+                ? scenes.explore_scene({scene:opening.scene})+' '+opening.cue
+                : opening.message;
+              convRef.current?.sendContextualUpdate(answer);
+              return;
+            }
             const atTitan = !state.expedition && state.nav.level === 'moon' && state.nav.moonId === 'titan';
             const focus = state.expedition ? state.flightWorld : state.mode === 'sky' ? undefined
               : state.nav.level === 'moon' ? state.nav.moonId
@@ -650,7 +667,6 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
               : topic ? 'news' : nearbyRequest(m.message) ? 'nearby'
               : terrainRequest(m.message, focus, !state.expedition) ?? cloudRequest(m.message, focus) ?? earthRequest(m.message, focus === 'earth' && !state.expedition) ?? titanRequest(m.message, atTitan) ?? guideRequest(m.message, !!state.expedition, state.surfaceParent, state.transit);
             turn.begin(m.message && keepView(m.message) ? 'stay' : undefined);
-            currentNews=undefined;
             const journal = document.querySelector<HTMLDialogElement>('dialog.logbook[open]');
             if (journal) {
               turn.begin('stay');
