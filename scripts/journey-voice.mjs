@@ -34,7 +34,13 @@ export function journeyVoice(mode) {
       u.addEventListener('end', () => (record.ended = true));
       u.addEventListener('error', (e) => (record.error = e.error));
       speak(u);
-    } else record.starts++;
+    } else {
+      record.starts++;
+      window.finishReading = () => {
+        record.ended = true;
+        u.onend?.();
+      };
+    }
   };
   synth.cancel = () => {
     if (active) active.canceled = true;

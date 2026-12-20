@@ -53,7 +53,7 @@ try {
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/scenes-' + touch + '.jpg' });
     const gallery = page.locator('.scene-picker');
     assert.equal(await gallery.locator('.scene-picker__shot').count(), 20);
-    assert.equal(await gallery.locator('.scene-picker__journey').count(), 5);
+    assert.equal(await gallery.locator('.scene-picker__journey').count(), 6);
     assert.ok(
       !requests.some((path) => path.endsWith('galactic_center_2k.jpg') || path.endsWith('heic0601a.jpg')),
     );
@@ -62,7 +62,8 @@ try {
     const hrefs = await gallery
       .getByRole('link')
       .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href')));
-    assert.equal(new Set(hrefs).size, 25);
+    assert.equal(new Set(hrefs).size, 26);
+    assert.ok(hrefs.includes('/planets/earth?pale=1'));
     assert.ok(hrefs.includes('/?scene=eclipse&journey=standing-in-shadow'));
     assert.ok(hrefs.includes('/planets/earth?shot=night'));
     assert.deepEqual(await gallery.locator('.scene-picker__shot').evaluateAll(nodes=>nodes.slice(0,3).map(n=>n.dataset.sceneId)),['earth-night','kraken','io-plains']);
@@ -73,6 +74,12 @@ try {
     await page.locator('.scene-picker').waitFor({ state: 'hidden' });
     await picker();
     assert.ok(hrefs.includes('/?observation=bennu'));
+    await press(/A Pale Blue Dot journey/);
+    await page.getByRole('dialog', { name: 'A Pale Blue Dot' }).waitFor();
+    await press('Back to Earth');
+    await page.goBack();
+    await page.waitForURL(base.href);
+    await picker();
     await press(/City lights/);
     await page.waitForURL('**/planets/earth?shot=night');
     await button('Explore scenes at Earth').waitFor();

@@ -210,7 +210,7 @@ Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local serv
 
 [Start with Voyager 1’s photograph](https://spaceexplorer.tech/planets/earth?pale=1). The journey retraces the Jupiter and Saturn encounters, then follows the sightline back to Earth. At the Earth–Moon stop, the three circles reveal the actual spacing in Earth diameters. The link icon saves the comparison. On Quest, open the journey at Earth or ask Stella for A Pale Blue Dot.
 
-The 61-second overview has nine visitor-paced stops, optional local readings and context for live questions. [Source, scale and verification notes](../src/features/dot/README.md) distinguish the historical image from the reconstruction. Measure unaided discovery and headset comfort before treating this as a finished guided tour.
+Choose the journey in Explore scenes or use the link above. The silent overview lasts 61 seconds. On devices with an installed English voice, the speaker holds each of nine views for its reading and then flies to the next. Reduced motion cuts directly between stops. Skip with the arrows or interrupt with Pause, Info, the ruler or a question for Stella. Tap the speaker again to start the current reading over. The final view stays at Earth. [Source, scale and verification notes](../src/features/dot/README.md) distinguish the historical image from the reconstruction. Measure unaided discovery and headset comfort before treating this as a finished guided tour.
 
 ## Share a moment
 

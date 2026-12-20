@@ -143,6 +143,28 @@ export class BlueDot {
   failed = false;
   photoReady = false;
   elapsed = 0;
+  guide: 'silent' | 'reading' | 'moving' = 'silent';
+  narrate() {
+    if (!this.data || !this.photoReady || this.failed) return;
+    this.guide = 'reading';
+    this.notes = false;
+    this.paused = false;
+    this.changed();
+  }
+  stopGuide = () => {
+    if (this.guide === 'silent') return;
+    this.guide = 'silent';
+    this.paused = true;
+    this.changed();
+  };
+  finishReading(index: number) {
+    if (this.guide !== 'reading' || index !== this.chapter) return;
+    if (this.ruler || this.elapsed === length) return this.stopGuide();
+    if (this.reduced) {
+      this.elapsed = chapters[index + 1][0];
+    } else this.guide = 'moving';
+    this.changed();
+  }
   paused: boolean;
   notes = false;
   target = 0;
@@ -188,6 +210,7 @@ export class BlueDot {
   snapshot = () =>
     [
       this.paused,
+      this.guide,
       this.notes,
       this.ruler,
       !!this.data,
@@ -213,14 +236,20 @@ export class BlueDot {
   }
   advance(dt: number) {
     if (this.paused || !this.data || !this.photoReady || this.failed) return;
+    if (this.guide === 'reading') return;
     const index = this.chapter;
-    this.elapsed = Math.min(length, this.elapsed + Math.min(dt, 0.1));
-    if (this.elapsed === length) this.paused = true;
+    const destination = this.guide === 'moving' ? chapters[index + 1][0] : length;
+    this.elapsed = Math.min(destination, this.elapsed + Math.min(dt, 0.1));
+    if (this.elapsed === destination) {
+      if (this.guide === 'moving') this.guide = 'reading';
+      else this.paused = true;
+    }
     if (index !== this.chapter || this.elapsed === length) this.changed();
   }
   seek(value: number) {
     if (!Number.isFinite(value)) return;
     this.ruler = false;
+    this.guide = 'silent';
     this.elapsed = MathUtils.clamp(value, 0, length);
     this.paused = true;
     this.changed();
@@ -228,6 +257,7 @@ export class BlueDot {
   compare() {
     const on = !this.ruler;
     this.reset();
+    this.guide = 'silent';
     this.elapsed = 48;
     this.paused = true;
     this.ruler = on;
@@ -235,7 +265,11 @@ export class BlueDot {
   }
   step(dir: number) {
     if (this.chapter === chapters.length - 1 && dir > 0) this.reset();
-    this.seek(chapters[(this.chapter + dir + chapters.length) % chapters.length][0]);
+    const next = chapters[(this.chapter + dir + chapters.length) % chapters.length][0];
+    if (this.guide === 'silent') return this.seek(next);
+    this.ruler = false;
+    this.elapsed = next;
+    this.narrate();
   }
   drag(yaw: number, pitch = this.pitch) {
     this.target = yaw;
@@ -268,8 +302,11 @@ export class BlueDot {
       back();
       return 'Returning to Earth.';
     }
-    if (/^(?:pause|stop|freeze)$/.test(q)) this.paused = true;
-    else if (/^(?:play|continue|resume|replay|restart)$/.test(q)) {
+    if (/^(?:pause|stop|freeze)$/.test(q)) {
+      this.guide = 'silent';
+      this.paused = true;
+    } else if (/^(?:play|continue|resume|replay|restart)$/.test(q)) {
+      this.guide = 'silent';
       if (this.elapsed === length || q.startsWith('replay') || q === 'restart') {
         this.elapsed = 0;
         this.reset();
@@ -297,6 +334,7 @@ export class BlueDot {
       this.seek(33);
     } else if (/^(?:take me home|fly home|go home|bring me home)$/.test(q)) {
       this.reset();
+      this.guide = 'silent';
       this.elapsed = 33;
       this.paused = false;
     } else if (/^(?:show(?: me)?|see) (?:the )?(?:earth and moon|earth and the moon|moon)$/.test(q)) {

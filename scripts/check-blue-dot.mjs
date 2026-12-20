@@ -1,4 +1,5 @@
 // Exercise the real renderer, scene picker, replay, scale and link restoration.
+import { journeyVoice } from './journey-voice.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 const baseURL = process.env.BASE_URL || 'http://localhost:4326';
@@ -22,6 +23,7 @@ try {
     });
     p.setDefaultTimeout(15000);
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
+    await p.addInitScript(journeyVoice, 'controlled');
     await p.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {
         value: { writeText: async (value) => (window.clip = value) },
@@ -112,6 +114,30 @@ try {
       assert.ok(home.home && !home.ruler && Math.hypot(home.earthX, home.earthY) < 1e-6);
       await press('Original photograph');
       await p.waitForFunction(() => !dotState.home && dotState.zoom === 1);
+      assert.equal(await p.evaluate(() => readings.length), 0);
+      await press('Narrate journey');
+      await p.waitForFunction(() => readings.length === 1);
+      await press('Next stop');
+      await p.waitForFunction(() => readings.length === 2);
+      assert.ok(await p.evaluate(() => readings[0].canceled && readings[1].text.startsWith('That blue')));
+      await press('About A Pale Blue Dot');
+      await p.waitForFunction(() => readings[1].canceled);
+      await p.keyboard.press('Escape');
+      await press('Original photograph');
+      await press('Narrate journey');
+      for (let i = 0; i < 9; i++) {
+        await p.waitForFunction((n) => readings.length === n, i + 3, { timeout: 35000 });
+        const cue = await shot('cue-' + i);
+        if (i === 0) assert.equal(cue.zoom, 1);
+        if (i === 1) assert.equal(cue.zoom, 10);
+        if (i === 8) assert.ok(cue.home);
+        await p.evaluate(() => finishReading());
+      }
+      await p.getByRole('button', { name: 'Narrate journey' }).waitFor();
+      assert.ok(await p.evaluate(() => {
+        const cues = readings.slice(2);
+        return new Set(cues.map(c => c.text)).size === 9 && cues.every(c => c.local && !c.canceled && c.ended);
+      }));
       await press('Back to Earth');
       await p.waitForFunction(() => !location.search.includes('pale') && !location.search.includes('moment'));
       assert.deepEqual(errors, []);

@@ -8,7 +8,7 @@ import {
   credit as passCredit,
   title as passTitle,
 } from '../neptune/passage';
-import { useReading } from '../../journey/useReading';
+import { useDotNarration } from '../dot/useDotNarration';
 import {
   BlueDot,
   credit as photoCredit,
@@ -191,7 +191,7 @@ export function StudyDialog({
   );
   const plume = model instanceof Plumes ? model : undefined;
   const portrait = model instanceof BlueDot ? model : undefined;
-  const listen = useReading(!talking && portrait?.paused ? portrait.narration : undefined);
+  const listen = useDotNarration(portrait, talking);
   const flight = model instanceof Passage ? model : undefined;
   const year = model instanceof Seasons ? model : undefined;
   const descent = model instanceof Descent ? model : undefined;
@@ -349,9 +349,9 @@ export function StudyDialog({
           {(model instanceof BlueDot || model instanceof Passage || model instanceof Seasons) &&
             model.data && <CopyView link={() => studyLink(model, location.origin)} />}
           {listen &&
-            button('soundHigh', 'Read aloud', () => {
+            button(listen.enabled ? 'soundOff' : 'soundHigh', listen.label, () => {
               read(false);
-              listen();
+              listen.toggle();
             })}
           {voice &&
             button(talking ? 'stop' : 'voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
