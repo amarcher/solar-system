@@ -4326,10 +4326,40 @@ try {
       };
       await say('Compare the moons’ tides');
       await context('[Tidal comparison]');
+      if (process.env.TIDE_SOUND) {
+        await say('Show controls');
+        await p.evaluate(()=>{
+          const connect=GainNode.prototype.connect;
+          GainNode.prototype.connect=function(dest,...rest){
+            if(dest===this.context.destination){
+              window.ear=this.context.createAnalyser();
+              connect.call(this,ear);
+            }
+            return connect.call(this,dest,...rest);
+          };
+        });
+        await p.waitForFunction(()=>panels()['More controls'] || panels()['Enable illustrated tide sounds']);
+        if (await p.evaluate(()=>!panels()['Enable illustrated tide sounds'])) await select('More controls');
+        await select('Enable illustrated tide sounds');
+        await say('What am I hearing?');
+        await context('Io is the high note');
+      }
       await say('Play one Ganymede lap');
       await context('Counting one Ganymede lap');
       await say('Hide controls');
       await p.waitForTimeout(3300);
+      if (process.env.TIDE_SOUND) {
+        const peak=await p.evaluate(()=>{
+          const data=new Float32Array(ear.fftSize);
+          ear.getFloatTimeDomainData(data);
+          return Math.max(...data);
+        });
+        console.log(mode,'tide peak',peak);
+        assert(peak>.0001);
+        await say('Stop the music');
+        await context('tide sounds off');
+        await p.waitForFunction(()=>ear.context.state==='closed');
+      }
       await p.screenshot({path:'/tmp/'+mode+'-lineup.jpg',quality:95});
       const first = await read();
       assert.deepEqual(first.map(v=>v.count),[0,0,0]);

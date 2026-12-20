@@ -19,6 +19,7 @@ import { tideGuide } from './tideSource';
 import { pullExplanation } from './pullGuide';
 import { forcingBrief } from './ioForcing';
 import { ioInteriorBrief, ioInteriorHint } from './ioInterior';
+import { tideMusic, tideHint } from './tideSound';
 import { resonant, sweepBrief } from './resonance';
 import { alignmentBrief, pausedGeometry } from './alignment';
 import { titanReadingBrief } from './titanReading';
@@ -87,6 +88,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
 
   if (place.feature === 'tide-lineup' && pilot.alignmentClock)
     return '[Tidal comparison] Portraits are equal in size by default. Order across or down: Io, Europa, Ganymede. Fixed light and orientation. Shapes are exaggerated independently, so compare timing only. ' +
+      (pilot.tideSound ? tideMusic : tideHint) + ' ' +
       (pilot.cinema ? 'Guides hidden. ' : 'Dashes mark equal-volume spheres. Gold, blue and violet dots show orbital longitude around Jupiter. ') +
       (pilot.circular ? 'Circular comparison. Shapes stay steady as the dots orbit.' : 'Oval orbits. In one violet lap Io stretches four times, Europa twice, Ganymede once. The moons help maintain eccentricity and Jupiter drives the flexing.') +
       ' ' + (pilot.cinema ? '' : portraitHint + ' ') + portraitBrief(!!pilot.portraitHeat) + ' ' +
@@ -252,6 +254,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene +=
       ' — Io (gold), Europa (blue) and Ganymede (violet) make 4, 2 and 1 circuits. ' + (pilot.startRise?'Offer “rise from Europa” for a staged ascent. ':'') +
       (pilot.cinema ? '' : 'Gold links mark neighboring conjunctions. ' + (place.moon ? '' : sweepBrief)) +
+      (pilot.tideSound ? tideMusic : tideHint) + ' ' +
       'This is a staged illustration with exaggerated orbit shapes and deformation, and brightened shadows. ' +
       (pilot.circular
         ? 'Circular comparison. Same rhythm, constant distance for each moon, steady tidal bulge. Only eccentricity-driven flexing is modeled. Say “restore eccentric orbits” to compare.'

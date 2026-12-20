@@ -110,6 +110,7 @@ import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading
 import { lander, nearLander, duneHeight } from '../features/pilot/titan';
 import { useLightning } from '../features/pilot/lightning';
 import { useCloudSound } from '../features/pilot/cloudSound';
+import { useTideSound, tideMusic, tideHint } from '../features/pilot/tideSound';
 import { useTitanSound } from '../features/pilot/titanSound';
 import { TitanGround, PrepareTitan } from '../features/pilot/TitanLandscape';
 import { circleDragonfly, enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
@@ -1121,6 +1122,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const pace=useSyncExternalStore(clock.subscribe,clock.pace);
   const gesture=useSyncExternalStore(clock.subscribe,clock.gesture);
   const countable = !!lineup || overviewGravity || tidalView;
+  const tideSound = useTideSound(!!session && countable && !signal, stella === 'on' || stella === 'connecting', false);
   // Keep the same counted clock overhead on a surface visit and across
   // temporary exhibits, even while the orbit markers are hidden.
   useEffect(()=>{ if (!rhythm) clock.clearLap(); },[rhythm,clock]);
@@ -3826,6 +3828,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (countable) {
         if (clock.counting) add('replay', 'Replay this lap', () => clock.playLap('replay'));
         else add('lap', 'Play one Ganymede lap', () => clock.playLap());
+        if (session && !signal) add(tideSound.icon, tideSound.label, tideSound.cycle, tideSound.enabled);
       }
       if (lineup && (!reducedMotion || clock.counting)) motion(clock.held,()=>clock.held ? clock.release() : clock.pause());
       else if (clock.held && (!reducedMotion || clock.counting)) add('play', 'Resume', () => clock.release());
@@ -4250,6 +4253,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         }
         const shadows = chartOpen && !browsing && ringAnswer(question,focusId ?? undefined,system.current);
         if (shadows) return shadows;
+        const music = tideSound.answer(question);
+        if (music) return music;
         if (countable && oneLapRequest(question)) return clock.playLap(question);
         const tally = countable && clock.lapReading(question);
         if (tally) return tally;
@@ -4397,7 +4402,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         });
         if (rhythm) return clock.answer(question, focusId ?? undefined, reducedMotion, 'orbit', overviewGravity ? gravity : undefined);
       },
-      paceStatus: rhythm ? clock.paceBrief() : '',
+      paceStatus: rhythm ? clock.paceBrief() + (countable ? ' ' + (tideSound.enabled ? tideMusic : tideHint) : '') : '',
       alignment:rhythm?alignment:'',
       geometry: rhythm && (clock.held || reducedMotion) && !clock.scrubbing
         ? pausedGeometry(clock.current, visibleOrbits === 'circular', clock.ioForcing?.fraction) : '',
@@ -4440,7 +4445,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -4724,6 +4729,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             moons={drawsMoons(planet.id) ? (pass || eclipse ? transitMoons : getMoonsByPlanet(planet.id)) : undefined}
             showMoons={drawsMoons(planet.id)}
             showMoonLabels={false}
+            tideSound={planet.id === 'jupiter' && tideSound.enabled ? tideSound : undefined}
             alignmentClock={rhythm && planet.id==='jupiter'?clock:undefined}
             circularOrbits={visibleOrbits==='circular'}
             ioMap={planet.id==='jupiter' ? ioMap : undefined}

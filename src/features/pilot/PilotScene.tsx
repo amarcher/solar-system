@@ -7,6 +7,7 @@ import {scoutFlight,scoutNote} from '../dragonfly/scout';
 import {useRotorDrive,rotorNote} from '../dragonfly/useRotorDrive';
 import { useLightning, lightningSource } from './lightning';
 import { useCloudSound } from './cloudSound';
+import { useTideSound } from './tideSound';
 import { useTitanSound } from './titanSound';
 import { lunarArt } from './lunarGuide';
 import { TychoCredit } from './TychoCredit';
@@ -732,6 +733,7 @@ function Flight({ host, saved }: FlightProps) {
   const lightning=useLightning(cloudFlight && world==='jupiter',reducedMotion);
   const windSound=useCloudSound(cloudFlight && !host.mapOpen && !photo && !chart ? world : undefined, !!host.talking, paused);
   const setRain=(enabled:boolean)=>setShower(weatherChange(shower,enabled,seaClock.value,paused||reducedMotion));
+  const tideSound = useTideSound(countable && !host.mapOpen && !photo && !chart, !!host.talking, paused);
   const titanSound = useTitanSound(titan && !host.mapOpen && !photo && !chart, !!host.talking, paused);
   const inspectingCraft=titan && !!entry.aim.dragonfly && modelReady;
   const drive=useRotorDrive(inspectingCraft,paused,entry.aim.dragonfly?.part==='skids',()=>identifyPart('rotors'),()=>{
@@ -1700,6 +1702,8 @@ function Flight({ host, saved }: FlightProps) {
       }) ?? portraitReading(question, portraitHeat, setPortraitHeat);
       if (answer) return answer;
     }
+    const music = tideSound.answer(question);
+    if (music) return music;
     if (countable && oneLapRequest(question)) return playLap(question);
     const tally = countable && clock.lapReading(question);
     if (tally) return tally;
@@ -2346,6 +2350,7 @@ function Flight({ host, saved }: FlightProps) {
     lightning:lightning.storm,
     cloudSound: windSound.enabled ? windSound : undefined,
     drive: inspectingCraft?drive:undefined,
+    tideSound: tideSound.enabled ? tideSound : undefined,
     titanSound: titanSound.enabled ? titanSound : undefined,
     titanMeter: titan ? titanMeter : undefined,
     seaClock, shower,
@@ -2622,6 +2627,7 @@ function Flight({ host, saved }: FlightProps) {
                 {comparing && world==='io' && button('interior',insideIo?'Close cutaway':'Inside Io',()=>seeIo(!insideIo),insideIo)}
                 {(tideSource || !flexing || circular) && heatButton}
                 {showingHeat && button('brightest','Brightest hot spot on Io',()=>visitReading(brightest))}
+                {countable && button(tideSound.icon, tideSound.label, tideSound.cycle, tideSound.enabled)}
                 {countable && (clock.counting
                   ? button('replay', 'Replay this lap', () => playLap('replay'))
                   : button('lap', 'Play one Ganymede lap', () => playLap()))}

@@ -90,6 +90,7 @@ export type Pilot = {
   lightning?: import('./lightning').JovianLightning;
   cloudSound?: import('./cloudSound').CloudSound;
   drive?:import('../dragonfly/useRotorDrive').RotorDrive;
+  tideSound?: ReturnType<typeof import('./tideSound').useTideSound>;
   titanSound?: ReturnType<typeof import('./titanSound').useTitanSound>;
   titanMeter?: import('./titanReading').TitanMeter;
   choosePreview?: (message: string) => string | undefined;
