@@ -1,3 +1,4 @@
+import { spiral, spiralBrief } from './spiral';
 import { fornax, fornaxBrief, fornaxOffset, fornaxSpan } from './fornax';
 import { romanOrion, orionBrief } from './romanOrion';
 import { abell, abellBrief } from './abell';
@@ -99,6 +100,7 @@ export function mosaicFor(id: string) {
   if (id === 'orion-pair') return orionPair;
   if (id === 'abell-3128') return abell;
   if (id === 'northern-coalsack') return northern;
+  if (id === 'ngc1365') return spiral;
   if (id === 'sn2023ono') return supernova;
   return id === 'galactic-center' ? roman : id === 'orion' ? orion : undefined;
 }
@@ -161,6 +163,11 @@ export function exposureBrief(state: Exposure, image?: Mosaic) {
         '. Source ' +
         northern.source
       );
+  }
+  if (image === spiral) {
+    if (state === 'loading') return '[Sky map] Opening a separate Webb infrared image of NGC 1365 from 2022. Wait for confirmation.';
+    if (state === 'photo') return '[Sky map] ' + spiralBrief + ' Offer “find the galaxy center” or “show me the spiral arm”. Credit ' + spiral.credit + '. Source ' + spiral.source;
+    return '[Sky map] Webb image unavailable. The field is marked.';
   }
   if (image === supernova) {
     if (state === 'loading') return '[Sky map] Loading the Hubble image of SN 2023ono.';

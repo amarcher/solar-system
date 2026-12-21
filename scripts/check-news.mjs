@@ -125,7 +125,8 @@ try {
         await press('Back to story');
         assert.equal(await anchor.getAttribute('href'),item.link);
       }
-      const model = reader.locator('.news-reader__model');
+      // The sunset simulator shares the card styling, but has no hover video.
+      const model = reader.locator('.news-reader__model:not([aria-label="A year of sunsets"])');
       if (await model.count()) {
         await model.locator('img').evaluate((img) => img.decode());
         if (!touch) {
@@ -183,6 +184,11 @@ try {
         if (touch) await photo.tap();
         else await photo.click();
         await p.locator('dialog.atlas footer').waitFor();
+        if (item.link.includes('ngc-1365-the-great-barred-spiral-galaxy')) {
+          assert.match(await p.locator('.atlas header span').innerText(), /NGC 1365 · Webb/);
+          assert.equal(await p.locator('.atlas footer a').first().getAttribute('href'),
+            'https://science.nasa.gov/asset/webb/ngc-1365-miri-image/');
+        }
         if (item.link.includes('darker-side-of-star-formation')) {
           await p.getByRole('dialog', {name: 'Northern Coalsack sky map'}).waitFor();
           await p.waitForTimeout(1900);

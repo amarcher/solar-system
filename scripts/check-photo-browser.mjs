@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
 const browser = await chromium.launch({channel:'chrome',args:process.platform==='darwin'?['--use-angle=metal']:[]});
-const origin = 'http://localhost:4318';
+const origin = process.argv[2] ?? 'http://localhost:4318';
 try {
   for (const touch of [false,true]) {
     const p = await browser.newPage({baseURL:origin,hasTouch:touch,isMobile:touch,
@@ -78,6 +78,16 @@ try {
     await loaded('northern-coalsack');
     await press('Next photo');
     await loaded('sn2023ono');
+    await press('Next photo');
+    await loaded('ngc1365');
+    const galaxy = await frame();
+    await press('Explore next spiral detail');
+    await p.waitForTimeout(touch ? 200 : 2300);
+    const center = await frame();
+    assert.ok(!center.equals(galaxy));
+    await press('Explore next spiral detail');
+    await p.waitForTimeout(touch ? 200 : 2300);
+    assert.ok(!center.equals(await frame()));
     await press('Next photo');
     await loaded('abell-3128');
     const wide = await frame();

@@ -7902,6 +7902,14 @@ try {
       await click('Supernova');
       await page.waitForFunction(()=>!!scene.getObjectByName('Telescope landmark'));
       await click('Next photo');
+      await check('ngc1365.png');
+      await click('Galaxy center');
+      await panel('Spiral arm');
+      await click('Spiral arm');
+      await panel('Galaxy center');
+      await page.waitForFunction(()=>!!scene.getObjectByName('Telescope landmark'));
+      await shot(mode+'-webb-arm');
+      await click('Next photo');
       await check('cluster.webp');
       await click('Gravitational lens');
       await panel('Jellyfish galaxy');

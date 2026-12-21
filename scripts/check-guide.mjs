@@ -2930,6 +2930,22 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.WEBB_SPIRAL) {
+    await say('Space news about NGC 1365');
+    await wait('separate 2022 infrared observation');
+    await say('Show me the Webb image');
+    await wait('August 13, 2022');
+    await say('Find the galaxy center');
+    await wait('bright center lies along the bar');
+    await say('Show me the spiral arm');
+    await wait('thin shells around darker cavities');
+    await say('Back to the story');
+    await p.getByRole('button',{name:'Open NGC 1365 · Webb'}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Webb story, archival photo, both landmarks and return passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.HEADLINES) {
     if (process.env.HEADLINES.endsWith('names')) {
       await checkNamedHeadlines(p,say,false);

@@ -360,3 +360,18 @@ it('maps held-out stars to their Roman centroids and keeps all four corners on t
     expect(px > 0 && px < 1913 && py > 0 && py < 2000).toBe(true);
   }
 });
+
+it('keeps the APOD distinct from the related Webb observation and frames each feature', () => {
+  const field = reportField('The Great Barred Spiral Galaxy', '')!;
+  expect(field.id).toBe('ngc1365');
+  expect(archiveRequest('Show me Webb’s image of NGC 1365')).toBe(field.id);
+  expect(archiveRequest('Show me Webb’s image of Orion')).toBeUndefined();
+  expect(mosaicRequest('Show me the Hubble image', field)).toBeUndefined();
+  const atlas = Atlas.fromPhoto(field);
+  atlas.setExposure('photo');
+  for (const x of [1351 / 2026 - 0.5, 609 / 2026 - 0.5, 0]) {
+    atlas.locateTarget();
+    atlas.camera(1.6, performance.now() + 2500, true);
+    expect(atlas.plate.x).toBeCloseTo(x);
+  }
+});

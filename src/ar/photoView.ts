@@ -1,3 +1,4 @@
+import { spiral, spiralBrief, spiralRequest, spiralSpots } from '../features/atlas/spiral';
 import { isSelk, selkRadar, selkDetails, selkBrief } from '../features/dragonfly/selk';
 import { windRequest, type Winds } from '../features/pilot/jovianWind';
 import { goldBrief, goldCommand, goldCredit, goldInfrared, goldReport, goldVisible } from '../voice/escapade';
@@ -259,11 +260,11 @@ export function photoBrief(view: PhotoView) {
   return [
     '[Headset photo] ' + view.image.label + '. Credit ' + view.image.credit + '.',
     'Enlarged flat telescope image, not the actual angular size or a 3D reconstruction.',
-    image === fornax ? fornaxBrief + " " + fornaxProcessing : image === romanOrion ? orionBrief : image === abell ? abellBrief : image.telescope === 'Roman' ? 'Infrared mosaic with assigned colors. The black hole itself is unresolved.' : '',
+    image === spiral ? spiralBrief : image === fornax ? fornaxBrief + " " + fornaxProcessing : image === romanOrion ? orionBrief : image === abell ? abellBrief : image.telescope === 'Roman' ? 'Infrared mosaic with assigned colors. The black hole itself is unresolved.' : '',
     image === romanOrion || image === mosaicFor('orion') ? orionOffer : '',
     !view.fromReport ? 'Archive photograph. Do not describe it as a current news image.' : '',
     view.image === mosaicFor('orion') ? 'The Orion Nebula mosaic includes ground-based imagery. The Trapezium stars illuminate the nebula.' :
-    view.marker ?? (image === abell || image === fornax || image === romanOrion ? '' : view.image === supernova ? 'Offer “where is the supernova?”' :
+    view.marker ?? (image === spiral ? 'Offer “find the galaxy center” or “show me the spiral arm”.' : image === abell || image === fornax || image === romanOrion ? '' : view.image === supernova ? 'Offer “where is the supernova?”' :
       view.image === northern ? 'Offer “show me the first globule”.' : 'Offer “where is Sagittarius A star?”'),
     view.detail ? 'A detail is enlarged. Select again for the full frame.' : 'Point and select a detail to enlarge it.',
     view.fromReport ? 'Offer “back to the story” to hear the report.' : '',
@@ -366,6 +367,12 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
     const target = pinpoint(view.image.instrument === 'radar', text);
     return target && {...view, credits:false, ...target};
   }
+  if (view.image === spiral) {
+    const index = spiralRequest(message);
+    if (index === undefined) return;
+    const spot = spiralSpots[index];
+    return {...view, marker:'The gold ring marks the '+spot.name.toLowerCase()+'. '+spot.brief, credits:false, detail:new Vector2(.5+spot.x,.5-spot.y/spiral.ratio)};
+  }
   if (view.image === fornax) {
     const galaxy=fornaxRequest(message);
     if (galaxy === undefined) return;
@@ -414,6 +421,7 @@ export function landmark(view: PhotoView) {
     if (view.marker && view.feature === 'Ligeia Mare') return 'Punga Mare';
     return 'Kraken Mare';
   }
+  if (view.image === spiral) return spiralSpots[view.marker && view.detail && view.detail.x > .5 ? 1 : 0].name;
   if (view.image === fornax) return fornaxSpots[view.galaxy === 0 ? 1 : 0].name;
   if (view.image === abell) return abellSpots[view.galaxy === 0 ? 1 : 0].name;
   if (view.image === northern) return view.marker ? 'Other globule' : 'First globule';

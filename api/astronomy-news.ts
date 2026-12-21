@@ -1,3 +1,4 @@
+import { spiralReport } from '../src/data/ngc1365.js';
 import { sunsetReport } from '../src/data/sunsets.js';
 import { fornaxReport } from '../src/data/fornax.js';
 import {voyagerReport} from '../src/data/voyager.js';
@@ -26,6 +27,7 @@ function field(item: string, name: string) {
 
 // RSS descriptions may end mid-sentence. Keep completed sentences only.
 function summary(text: string) {
+  text = text.replace(/(?:^|\s)The post .+? appeared first on NASA(?: Science)?\s*\.\s*$/i, '').trim();
   const sentences = text.split(/(?<=[.!?])\s+(?!\d)/);
   let excerpt = '';
   for (const sentence of sentences) {
@@ -36,6 +38,14 @@ function summary(text: string) {
     if (excerpt.length >= 120 && !/\b(?:Dr|Mr|Ms|Prof|U\.S|e\.g|i\.e)\.$/.test(excerpt)) break;
   }
   return excerpt;
+}
+function bodySummary(item: string, link: string) {
+  if (!link.includes('/image-article/apod-')) return summary(field(item, 'content:encoded').slice(0, 1200));
+  // APOD embeds navigation and credits around a single explanation.
+  // Skip the page furniture even if NASA changes the template.
+  const paragraph = item.split('<content:encoded>')[1]?.split('</content:encoded>')[0]
+    ?.match(/<strong>Explanation:\s*<\/strong>([\s\S]*?)<\/p>/i)?.[1];
+  return paragraph ? summary(field('<p>' + paragraph + '</p>', 'p').replace(/\s+([.,!?])/g, '$1').slice(0, 1200)) : '';
 }
 export function newsItems(xml: string, now = Date.now()) {
   const articles = [];
@@ -54,6 +64,7 @@ export function newsItems(xml: string, now = Date.now()) {
     if (!title || title.length > 200 || !Number.isFinite(date) || date > now || now - date > 30 * 86400000)
       continue;
     const excerpt =
+      (link === spiralReport.link && spiralReport.excerpt) ||
       (link === sunsetReport.link && sunsetReport.excerpt) ||
       (link === fornaxReport.link && fornaxReport.excerpt) ||
       (link === voyagerReport.link && voyagerReport.excerpt) ||
@@ -61,7 +72,7 @@ export function newsItems(xml: string, now = Date.now()) {
       (link === northernRelease && northernSummary) ||
       (link === supernovaRelease && supernovaSummary) ||
       summary(field(item, 'description')) ||
-      summary(field(item, 'content:encoded').slice(0, 1200));
+      bodySummary(item, link);
     if (
       !/\b(voyager|dragonfly|bennu|earth|sun|lunar|moons?|planet\w*|asteroid\w*|comet\w*|exoplanet\w*|solar|stars?|stellar|starlight|mercury|venus|mars|martian|jupiter|saturn|uranus|neptune|pluto|titan|europa|enceladus|webb|hubble|galax\w+|black hole|cosmic|supernova|nebula|space telescope|universe)\b/i.test(
         title + ' ' + excerpt,
