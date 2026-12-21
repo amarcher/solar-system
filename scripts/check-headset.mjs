@@ -6426,7 +6426,16 @@ try {
           console.log(sample.t,sample.point,sample.clip[0]);
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/dragonfly-vr-'+t+'.jpg',quality:95});
         };
+        await say('Show the rotors');
+        await context('Blue follows one upper blade tip');
         await observe(3);
+        assert.ok(await p.evaluate(()=>{
+          const paths=scene.getObjectByName('Rotor paths');
+          const exposure=scene.getObjectByName('Rotor exposure');
+          return paths.visible && paths.material.uniforms.angle.value===exposure.material.uniforms.angle.value;
+        }));
+        await say('Hide the rotor tracks');
+        await p.waitForFunction(()=>!scene.getObjectByName('Rotor paths').visible);
         assert.equal((await wash())[0],true);
         await say('Pause flight');
         await p.waitForTimeout(600);

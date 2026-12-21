@@ -1,5 +1,5 @@
 import type { CraftPart } from './parts';
-import { guideNote, guideRequest, scoutReading } from './scoutGuide';
+import { guideNote, guideRequest, rotorBalance, rotorKey, rotorTrackRequest, scoutReading } from './scoutGuide';
 import { sandNote, sandRequest } from './washField';
 import { useState } from 'react';
 import { seekRequest, seekScout } from './scoutSeek';
@@ -30,6 +30,8 @@ export function useRotorDrive(
   const [landed, setLanded] = useState(false);
   if (landed && (!available || sampling || running)) setLanded(false);
   const [flight, setFlight] = useState<ScoutFlight>();
+  const [traceRotors, setTraceRotors] = useState(false);
+  if (!flight && traceRotors) setTraceRotors(false);
   if ((!marked || running || flight) && before) setBefore(false);
   const compareBed = marked && !running && !flight && !!launch;
   const bedHint = compareBed
@@ -111,6 +113,7 @@ export function useRotorDrive(
     sampling: available && part === 'skids' && !flight,
     detecting: available && part === 'dragns' && !flight,
     flight,
+    traceRotors,
     depart,
     seek,
     guideLabel: flight?.guide ? 'Hide flight path' : 'Show flight path',
@@ -144,6 +147,12 @@ export function useRotorDrive(
         .trim()
         .replace(/[.!?]+$/, '')
         .replace(/^(?:stella,? )?(?:(?:can|could|would) (?:you|we) )?(?:please )?/, '');
+      const tracks = rotorTrackRequest(q);
+      if (available && tracks === 'explain') return rotorBalance;
+      if (flight && tracks) {
+        setTraceRotors(tracks === 'show');
+        return tracks === 'show' ? rotorKey + ' ' + rotorBalance : 'Rotor tracks hidden.';
+      }
       if (flight && setHeld) {
         if (
           /^(?:pause|stop|hold) (?:the flight |dragonfly )?at (?:the |its )?(?:highest point|top of the loop)$/.test(

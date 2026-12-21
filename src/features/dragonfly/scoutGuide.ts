@@ -3,7 +3,23 @@ import { pad, sampleScout, scoutDuration, scoutFlight, type ScoutFlight } from '
 export const guideNote =
   'The solid line traces the flight so far. Dashes show the rest of the loop. Select a point on the line to pause there. The marks below Dragonfly are one meter apart, starting at the sand. The ground ring is two meters across. This is a simulated flight.';
 export const flightCue =
-  'Offer “show the flight path” or “how high is Dragonfly?”. Select the line or say “show me the highest point”, “jump to 10 seconds” or “show the landing” to pause there. “Pause at the highest point” waits for the top during the climb. “Cancel the stop” keeps flying. Use only the latest simulated reading for the aircraft.';
+  'Offer “show the flight path” or “how high is Dragonfly?”. Select the line or say “show me the highest point”, “jump to 10 seconds” or “show the landing” to pause there. “Pause at the highest point” waits for the top during the climb. “Cancel the stop” keeps flying. “Show the rotors” traces their opposite spins without moving the camera. “Hide the rotor tracks” clears them. Use only the latest simulated reading for the aircraft.';
+
+// NASA Ames, Marshall et al. (2024), p. 2
+// https://rotorcraft.arc.nasa.gov/Publications/files/marshall-et-al-2024.pdf#page=2
+export const rotorBalance =
+  'Dragonfly has four pairs of rotors. Each rotor tries to twist the body the other way. Spinning its partner in reverse helps balance that twist while both lift the craft.';
+export const rotorKey =
+  'Blue follows one upper blade tip on each arm. Amber follows a lower tip the other way. The colors and speed are illustrative. Say “hide the rotor tracks” to clear them.';
+
+export function rotorTrackRequest(q: string) {
+  if (/^(?:why (?:do|are) (?:the |its |dragonfly['’]s )?(?:rotors|blades|they) (?:spin|spinning|turn|turning|rotate|rotating) (?:(?:in )?opposite (?:directions|ways)|the other way)|why doesn['’]t (?:dragonfly|the body|it) spin(?: around)?)$/.test(q))
+    return 'explain';
+  if (/^(?:show|trace|highlight|point out|light up)(?: me| us)? (?:how |which way )?(?:the |its |dragonfly['’]s )?(?:(?:rotors|blades|propellers)(?: spin| turn| rotate)?|rotor (?:tracks|paths|directions))$/.test(q))
+    return 'show';
+  if (/^(?:hide|clear|remove|turn off) (?:the |its |dragonfly['’]s )?rotor (?:tracks|paths|guide|highlight|directions)$/.test(q))
+    return 'hide';
+}
 
 export function guideRequest(q: string) {
   const match =

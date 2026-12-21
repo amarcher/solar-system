@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Follow a blade tip in flight
+
+Ask Stella “Show me the rotors” during Dragonfly’s scouting loop. Follow a blue tip above an amber one, then ask “Why do they spin in opposite directions?” [NASA’s rotor study](https://rotorcraft.arc.nasa.gov/Publications/files/marshall-et-al-2024.pdf#page=2) describes how the pairs balance torque on the lander. The colors, handedness and slow spin are illustrative.
+
+The tracks stay with the vehicle as you pause, pick another point or resume. Say “Hide the rotor tracks” to clear just this guide. To see the motion without a microphone, select **Spin the rotors** beside the parked craft.
+
 ### Watch Dragonfly lift off
 
 [Inspect the rotors on Titan](https://spaceexplorer.tech/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1). Choose **Fly Dragonfly** or ask Stella to launch a scouting flight. Watch for the paired rotors turning in opposite directions as sand lifts around the skids. The blade speed, direction and exposure are illustrative. Pause the flight or select a point along its path to inspect the aircraft.

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { pad, sampleScout, scoutFlight, scoutDuration } from './scout';
-import { guideRequest, scoutDistance, scoutReading } from './scoutGuide';
+import { guideRequest, rotorTrackRequest, scoutDistance, scoutReading } from './scoutGuide';
 
 it('separates questions about the visitor, the rotors and the aircraft', () => {
   expect(guideRequest('show me the flight path')).toBe(true);
@@ -41,4 +41,15 @@ it('measures the replay without advancing the current flight', () => {
     expect(scoutDistance(f)).toBeGreaterThan(45);
     expect(scoutReading('how fast is the aircraft moving', f, false)).toContain('0.0 meters per second');
   }
+});
+
+it('distinguishes flight rotor tracks from navigation, power and the route', () => {
+  expect(rotorTrackRequest('show me the rotors')).toBe('show');
+  expect(rotorTrackRequest('show us how the blades turn')).toBe('show');
+  expect(rotorTrackRequest("highlight dragonfly's propellers")).toBe('show');
+  expect(rotorTrackRequest('hide the rotor tracks')).toBe('hide');
+  expect(rotorTrackRequest('why do they spin in opposite directions')).toBe('explain');
+  expect(rotorTrackRequest('why doesn’t dragonfly spin')).toBe('explain');
+  for (const q of ['stop the rotors', 'turn off the rotors', 'show the flight path', 'show the landing'])
+    expect(rotorTrackRequest(q)).toBeUndefined();
 });
