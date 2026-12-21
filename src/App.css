@@ -58,6 +58,28 @@ dialog[open] img[data-titan-entry] {
   background: center / cover var(--arrival-image), linear-gradient(#805438, #ce9964 45%, #68442c);
 }
 
+/* The first camera frames are different compositions on tall screens. */
+/* Match tideLayout's spacing cap of .86 / .312 on very wide screens. */
+[data-flight-entry="tide-lineup"] {
+  --arrival-image: url('/scenes/arrival/tide-lineup.webp');
+  --flight-size: min(100%, 275dvh) auto;
+}
+[data-flight-entry="eclipse"] { --arrival-image: url('/scenes/arrival/eclipse.webp'); }
+@media (aspect-ratio < 1) {
+  [data-flight-entry="tide-lineup"] {
+    --arrival-image: url('/scenes/arrival/tide-lineup-portrait.webp');
+    --flight-size: auto min(100%, 275vw);
+  }
+  [data-flight-entry="eclipse"] { --arrival-image: url('/scenes/arrival/eclipse-portrait.webp'); }
+}
+#root[data-flight-entry]:empty,
+[data-solar-canvas] > [data-flight-entry] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: center / var(--flight-size, cover) no-repeat var(--arrival-image), radial-gradient(ellipse at center, #233144, #070707 65%);
+}
+
 /* Keep Gale's ridge registered with the first Mastcam frame. Only the
    shared link and the open Mars gallery should warm this photograph. */
 #root[data-gale-entry]:empty { min-height: 100dvh; }

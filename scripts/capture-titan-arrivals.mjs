@@ -11,7 +11,8 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
 });
 try {
-  for (const name of ['coast', 'dunes', 'reduced-dunes']) {
+  const flights = !!process.env.FLIGHT_ENTRY;
+  for (const name of flights ? ['eclipse', 'tide-lineup'] : ['coast', 'dunes', 'reduced-dunes']) {
     for (const portrait of [false, true]) {
       const page = await browser.newPage({
         viewport: portrait ? { width: 540, height: 1080 } : { width: 1440, height: 810 },
@@ -20,26 +21,26 @@ try {
       await page.route('**/*', (route) =>
         new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort(),
       );
-      await page.addInitScript(() => {
+      await page.addInitScript((flights) => {
         const request = window.requestAnimationFrame.bind(window);
         let covered = false;
         window.requestAnimationFrame = (render) =>
           request((time) => {
             render(time);
-            if (document.querySelector('[data-solar-canvas] > [data-titan-entry]')) {
+            if (document.querySelector(flights ? '[data-solar-canvas] > [data-flight-entry]' : '[data-solar-canvas] > [data-titan-entry]')) {
               covered = true;
               return;
             }
             if (!covered || window.arrival) return;
             const canvas = document.querySelector('[data-solar-canvas] canvas');
             if (!canvas) return;
-            const sample = new OffscreenCanvas(1, 1).getContext('2d');
-            sample.drawImage(canvas, 0, 0, 1, 1);
-            if (sample.getImageData(0, 0, 1, 1).data[0] > 40)
+            const sample = new OffscreenCanvas(64, 36).getContext('2d');
+            sample.drawImage(canvas, 0, 0, 64, 36);
+            if (sample.getImageData(0, 0, 64, 36).data.some((value, index) => index % 4 === 0 && value > 80))
               window.arrival = canvas.toDataURL('image/webp', 0.89);
           });
-      });
-      const scene = name === 'coast' ? 'kraken' : 'titan';
+      }, flights);
+      const scene = flights ? name : name === 'coast' ? 'kraken' : 'titan';
       await page.goto(new URL('/?scene=' + scene, base).href, { waitUntil: 'domcontentloaded' });
       const frame = await page.waitForFunction(() => window.arrival);
       const url = await frame.jsonValue();

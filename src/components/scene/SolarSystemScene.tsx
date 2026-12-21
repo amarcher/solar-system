@@ -33,7 +33,7 @@ import { TideLineup } from '../../features/pilot/TideLineup';
 import { VisitRig } from '../../features/visit/VisitRig';
 import type { Visit } from '../../features/visit/model';
 import { PrepareArrival, PrepareJupiter } from './PrepareJupiter';
-import { DeferTextures } from '../../utils/textures';
+import { DeferTextures, usePlanetTexture } from '../../utils/textures';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { MoonFrame } from '../../features/moonLab/scene';
 import { Canvas, events, useThree, useFrame } from '@react-three/fiber';
@@ -55,7 +55,7 @@ import { AstronomyCtx, useAstronomy } from '../../astronomy/useAstronomy';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { benchmarkEnabled } from '../../performance/benchmark';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
-import { GraphicsRecovery, RecoveryCover, RestoredFrame, type GraphicsState } from './GraphicsRecovery';
+import { GraphicsRecovery, RecoveryCover, AfterFirstFrame, type GraphicsState } from './GraphicsRecovery';
 import { QualityMonitor } from '../../performance/QualityMonitor';
 import { InlineTidesOverlay } from '../../lessons/tides/InlineTidesOverlay';
 import type { TidesState } from '../../lessons/tides/model';
@@ -192,6 +192,20 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
+// Subscribe to the same cached maps as the three portraits during cold
+// entry only. If a texture fails, release to the interactive color fallback.
+function LineupOpening({ ready }: { ready: () => void }) {
+  const io = usePlanetTexture('io');
+  const europa = usePlanetTexture('europa');
+  const ganymede = usePlanetTexture('ganymede');
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const timeout = setTimeout(() => setExpired(true), 1800);
+    return () => clearTimeout(timeout);
+  }, []);
+  return expired || (io && europa && ganymede) ? <AfterFirstFrame ready={ready} /> : null;
+}
+
 function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
@@ -199,6 +213,10 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   // Keep the simulation mounted behind direct links. Only defer maps on
   // first entry, so a return from orbit never discards already visible maps.
   const [initialEntry, setInitialEntry] = useState(!!entryScene);
+  // These cold links suppress the orbit scene while the flight module or
+  // Tycho heights load. Hand off only once the new camera has drawn.
+  const [opening, setOpening] = useState(entryScene === 'tide-lineup' || entryScene === 'eclipse' ? entryScene : undefined);
+  if (opening && opening !== entryScene) setOpening(undefined);
   const deferOrbitMaps = !!entryScene;
   const pilot = visit?.settings.pilot;
   const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
@@ -298,7 +316,10 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         }}
       >
         <GraphicsRecovery change={setGraphics} />
-        {graphics === 'restoring' && <RestoredFrame change={setGraphics} />}
+        {graphics === 'restoring' && <AfterFirstFrame ready={() => setGraphics('ready')} />}
+        {opening && visit && graphics === 'ready' && (lineup
+          ? <LineupOpening ready={() => setOpening(undefined)} />
+          : <AfterFirstFrame ready={() => setOpening(undefined)} />)}
         <EntryIce.Provider value={entryIce}>
         <FocusedSpaceProvider special={!!visit || !!moonFrame} nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
@@ -458,6 +479,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         </EntryIce.Provider>
       </Canvas>
       {graphics !== 'ready' && <RecoveryCover titan={onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined} />}
+      {graphics === 'ready' && opening && opening === entryScene && <div aria-hidden="true" data-flight-entry={opening} />}
       {graphics === 'ready' && poster && <div aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>
         <Photo path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {

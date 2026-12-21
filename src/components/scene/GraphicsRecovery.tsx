@@ -31,12 +31,12 @@ export function GraphicsRecovery({ change }: { change: (state: GraphicsState) =>
 
 // Mount with the rebuilt effects. Wait through their first render and the
 // later local terrain passes before exposing the canvas again.
-export function RestoredFrame({ change }: { change: (state: GraphicsState) => void }) {
+export function AfterFirstFrame({ ready }: { ready: () => void }) {
   const pending = useRef(0);
   useFrame(({ gl }) => {
     if (pending.current) return;
     pending.current = requestAnimationFrame(() => {
-      if (!gl.getContext().isContextLost()) change('ready');
+      if (!gl.getContext().isContextLost()) ready();
     });
   });
   useLayoutEffect(() => () => {
