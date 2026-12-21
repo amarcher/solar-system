@@ -2,12 +2,13 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { BufferAttribute, BufferGeometry } from 'three';
 
 // Matches scripts/assets/prepare-bennu.mjs. Convert from centimeters to meters.
-export async function loadShape(signal: AbortSignal) {
-  const response = await fetch('/scenes/bennu-ola.bin', { signal });
+export async function loadShape(signal: AbortSignal, preview = false) {
+  const response = await fetch(preview ? '/scenes/bennu-preview.bin' : '/scenes/bennu-ola.bin', { signal });
   if (!response.ok) throw Error('Bennu model unavailable');
   const data = await response.arrayBuffer();
   const [n, m, v, f] = new Uint32Array(data, 0, 4);
-  if (n !== 295639 || m !== 1773960 || data.byteLength !== 16 + v + f) throw Error('Invalid Bennu model');
+  const expected = preview ? n === 6139 && m === 35982 : n === 295639 && m === 1773960;
+  if (!expected || data.byteLength !== 16 + v + f) throw Error('Invalid Bennu model');
   await MeshoptDecoder.ready;
   signal.throwIfAborted();
   const packed = new Int16Array(n * 4),

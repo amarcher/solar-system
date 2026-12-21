@@ -1,3 +1,4 @@
+import { useBennuShape } from './useBennuShape';
 import { rockFinish } from './rockFinish';
 import { createPortal, useFrame } from '@react-three/fiber';
 import { useMemo, useEffect, useRef } from 'react';
@@ -19,41 +20,16 @@ export function BennuLayer({ view }: { view: Bennu }) {
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), []);
   const local = useMemo(() => new Scene(), []);
   const eye = useMemo(() => new PerspectiveCamera(40, 1, 5, 2200), []);
+  useBennuShape(view, rock);
   useEffect(() => {
-    const cancel = new AbortController();
-    const mesh = rock.current!;
     const light = sun.current!;
-    import('./geometry')
-      .then(({ loadShape }) => loadShape(cancel.signal))
-      .then((shape) => {
-        if (cancel.signal.aborted) {
-          shape.dispose();
-          return;
-        }
-        mesh.geometry.dispose();
-        mesh.geometry = shape;
-        mesh.visible = true;
-        view.status = 'ready';
-        view.changed();
-      })
-      .catch(() => {
-        if (!cancel.signal.aborted) {
-          view.status = 'failed';
-          view.changed();
-        }
-      });
-    return () => {
-      cancel.abort();
-      mesh.geometry.dispose();
-      light.shadow.dispose();
-    };
-  }, [view]);
+    return () => light.shadow.dispose();
+  }, []);
   useFrame(({ gl, size }, dt) => {
     const mesh = rock.current,
       lamp = sun.current;
     if (!mesh || !lamp) return;
-    if (mesh.visible) view.advance(Math.min(0.06, dt));
-    if (!view.paused && mesh.visible) view.yaw += Math.min(0.06, dt) * 0.095;
+    if (mesh.visible) view.tick(dt);
     mesh.rotation.set(view.pitch - Math.PI / 2, 0, view.yaw, 'XYZ');
     const offset = view.light - bearing.current;
     bearing.current =

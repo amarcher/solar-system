@@ -992,6 +992,12 @@ Run `BASE_URL=http://localhost:4326 SHOTS=after node scripts/check-background.mj
 
 Use `SHOTS=1 node scripts/check-footprint.mjs` on the production preview at 4326. Use `NATIVE=1` to time the installed English voice. On a scripted development server run `FOOTPRINT_JOURNEY=1 node scripts/check-guide.mjs` and `FOOTPRINT_JOURNEY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1 XR_SPACE=1`. Check the [headset chapter link](https://spaceexplorer.tech/ar?launch=app&link=%2F%3Fobservation%3Dperseverance%26journey%3Dhuman-footprint) with a wearer for readability, hand targeting and live voice.
 
+### Turn Bennu as it loads
+
+[Explore Bennu](https://spaceexplorer.tech/?observation=bennu) or ask Stella to show Bennu from the NASA report. Drag to turn it and reverse the light. The browser and headset request two simplifications of the same OSIRIS-REx OLA v21 surface together. The 42,466-byte mesh lets you explore while waiting for the higher resolution model. If only the small mesh loads, Stella describes the limited resolution. Nightingale requires the detailed geometry. The visual treatment and credits are under Info.
+
+Run `node scripts/assets/prepare-bennu-preview.mjs` after regenerating the full mesh. Test the production preview with `node scripts/check-bennu.mjs http://localhost:4331`. On a scripted voice server run `BENNU=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1`. Both tests delay the large mesh while interacting with the preview.
+
 ### Offline robot exhibits on Quest
 
 After an online installation of the current room has completed, all five Human Footprint stops can open without a connection. The verified cache includes the two Mars overviews and the Bennu and Voyager models, about 5.3 MiB extra. Fine panorama tiles still stream on demand. The view stays softer offline and requests full detail for the current crop when the browser reports a connection again.
