@@ -1965,6 +1965,9 @@ try {
       await say('How far has Callisto gone?');
       await wait('outside the inner three');
       await wait('about 21% of an orbit');
+      await say('Pause after three Io orbits');
+      await wait('Paused after 3 Io orbits');
+      await wait('about 32% of an orbit');
       await say('Hide Callisto');
       await wait('count is unchanged');
       assert.deepEqual(errors, []);

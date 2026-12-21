@@ -181,11 +181,21 @@ export function oneLapRequest(message: string) {
 export class ResonanceClock {
   private lap?: { start: number; elapsed: number; light?: boolean; callisto?: boolean };
   comparingCallisto = () => !!this.lap?.callisto;
+  stopAtIoReturn(count: number) {
+    if (!Number.isInteger(count) || count < 1 || count > beats.io.turns || this.scrubbing) return;
+    if (!this.lap) this.playLap();
+    this.compareCallisto(true);
+    this.selectSweep(count * cycleSeconds / beats.io.turns);
+    this.pause(true);
+    return 'Paused after ' + count + (count === 1 ? ' Io orbit. ' : ' Io orbits. ') +
+      callistoReading(this.lapElapsed);
+  }
   compareCallisto(show: boolean) {
     if (!this.lap) return 'Start a counted lap first.';
+    this.previewSweep();
     this.lap.callisto = show;
     this.notify();
-    return show ? 'The mint arc runs from the hollow start marker to Callisto. Its starting direction is illustrative. ' + callistoReading(this.lap.elapsed)
+    return show ? 'The mint arc starts at the hollow marker. Each dot marks one more Io orbit. Drag Callisto to scrub the lap. Its starting direction is illustrative. ' + callistoReading(this.lap.elapsed)
       : 'Hidden the comparison. The count is unchanged.';
   }
   get counting() {
@@ -296,7 +306,9 @@ export class ResonanceClock {
     this.restoreSnapshot(phase, elapsed, this.rate);
   }
   sweepPreview = -1;
-  previewSweep(fraction = -1) {
+  callistoPreview = -1;
+  previewSweep(fraction = -1, callistoTime = -1) {
+    this.callistoPreview = callistoTime;
     this.sweepPreview = fraction;
   }
   selectSweep(time: number) {

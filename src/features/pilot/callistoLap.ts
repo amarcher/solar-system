@@ -7,6 +7,17 @@ import { cycleSeconds } from './resonance';
 const fraction = getMoonById('ganymede')!.orbitalPeriod / getMoonById('callisto')!.orbitalPeriod;
 export const callistoTurns = (elapsed: number) => (elapsed / cycleSeconds) * fraction;
 
+const orbitNumber: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+};
+
 export function callistoRequest(text: string) {
   const command = text
     .toLowerCase()
@@ -15,6 +26,14 @@ export function callistoRequest(text: string) {
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:can|could|would) (?:we|you) /, '')
     .replace(/^please /, '');
+  const mark =
+    /^(?:pause|stop|jump to|go to|show me) (?:after )?([1-4]|one|two|three|four) io (?:orbits?|laps?)$/.exec(
+      command,
+    ) ??
+    /^(?:pause at|stop at|jump to|go to|show me) (?:the )?(first|second|third|fourth) (?:mint|callisto) (?:dot|mark)$/.exec(
+      command,
+    );
+  if (mark) return orbitNumber[mark[1]] ?? Number(mark[1]);
   if (
     /^(?:add|include|compare|show|show me|bring in) callisto(?: too| to (?:the |this )?(?:count|lap)| with ganymede)?$/.test(
       command,
@@ -25,7 +44,7 @@ export function callistoRequest(text: string) {
 }
 
 export const callistoBrief =
-  ' Callisto is visible on the mint comparison track. The hollow bead marks its illustrative starting point. Drag one of the inner three to change the time. ';
+  ' Callisto is visible on the mint comparison track. The hollow bead marks its illustrative starting point. Select a mint dot for each completed Io orbit or drag Callisto along that arc to change the time. Offer “Pause after two Io orbits”. ';
 
 export function callistoReading(elapsed?: number) {
   return (
