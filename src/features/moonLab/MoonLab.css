@@ -1,4 +1,3 @@
-.app[data-moon-scene] > :not([data-solar-canvas],.lunar,.app__scene-loading) { visibility: hidden; }
 .lunar {
   --gold: #ffca77;
   width: 100%; height: 100%; max-width: none; max-height: none;

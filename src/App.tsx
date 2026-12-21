@@ -118,7 +118,28 @@ import './features/quasiMoon/quasiMoon.css';
 import { moonHash, readMoonScene, type MoonFrame } from './features/moonLab/scene';
 import { getHorizontalPosition, nextHighMoon, preload } from './astronomy/AstronomyService';
 
-const MoonLab = lazy(() => import('./features/moonLab/MoonLab'));
+type MoonPresentation = typeof import('./features/moonLab/presentation');
+function MoonPending({ failed, back }: { failed: boolean; back: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="app__moon-pending" aria-label="Opening Moon phases"
+      onCancel={event => { event.preventDefault(); back(); }}>
+      <button type="button" onClick={back} aria-label="Back" title="Back">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        </svg>
+      </button>
+      {failed ? <span role="alert">Moon phases unavailable</span> :
+        <span role="status" aria-label="Finding the Moon" className="app__scene-loading-spinner" />}
+    </dialog>
+  );
+}
+
 const QuasiMoonPanel = lazy(() => import('./features/quasiMoon/QuasiMoonPanel'));
 
 // Read before useNavigation normalizes the URL to /.
@@ -144,11 +165,23 @@ const emptySection=()=>'';
 
 function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null) => void }) {
   const [moonGround, setMoonGround] = useState(false);
+  const [lunar, setLunar] = useState<MoonPresentation | 'failed'>();
+  const openingMoon = lab !== null;
+  useEffect(() => {
+    if (!openingMoon) return;
+    let cancelled = false;
+    import('./features/moonLab/presentation').then(
+      presentation => { if (!cancelled) setLunar(presentation); },
+      () => { if (!cancelled) setLunar('failed'); },
+    );
+    return () => { cancelled = true; };
+  }, [openingMoon]);
   const moonFrame = useRef<MoonFrame | null>(null);
   const [quasiOpen, setQuasiOpen] = useState(false);
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
   const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef, locatingOnGlobe } = useAstronomy();
+  const moon = openingMoon && engineReady && lunar !== 'failed' ? lunar : undefined;
   const moments = useSkyMoments(frame => {
     if (deviceOrientation.active) deviceOrientation.stop();
     setMoonJump(null);
@@ -1859,18 +1892,18 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
 
       {/* Orrery/Sky positions come from the lazy-loaded astronomy engine —
           without this the first paint is a black void with no explanation. */}
-      {!quasiOpen && mode !== 'artistic' && !engineReady && (
+      {!quasiOpen && !openingMoon && mode !== 'artistic' && !engineReady && (
         <div className="app__scene-loading" role="status">
           <span className="app__scene-loading-spinner" aria-hidden="true" />
           Calculating planet positions…
         </div>
       )}
 
-      {lab !== null && engineReady && (
-        <Suspense fallback={<div className="app__scene-loading" role="status">Finding the Moon…</div>}>
-          <MoonLab onGround={setMoonGround} onStopVoice={voice.status === 'off' ? undefined : voice.toggle} frameRef={moonFrame} key={lab} initialTime={lab} onClose={closeLab} onSky={seeMoon} />
-        </Suspense>
-      )}
+      {lab !== null && (moon ? (
+        <moon.Controls onGround={setMoonGround} onStopVoice={voice.status === 'off' ? undefined : voice.toggle} frameRef={moonFrame} key={lab} initialTime={lab} onClose={closeLab} onSky={seeMoon} />
+      ) : (
+        <MoonPending failed={lunar === 'failed'} back={closeLab} />
+      ))}
       {visiting && currentPlanet && !cinemaMode && lab === null &&
         <VisitControls planet={currentPlanet} planets={planets} visit={visiting} change={setVisit}
           select={id => {
@@ -1898,7 +1931,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         bennu={news.reader?.bennu}
         atlas={news.atlas}
         onWide={setWideOrbit}
-        visit={leavingShore ? {planet:getPlanetById('saturn')!,settings:leavingShore,navigate:()=>{}} : flight && scenePlanet ? {planet:scenePlanet, settings:flight,navigate:()=>{}} : visiting && currentPlanet && lab === null ? {
+        visit={leavingShore ? {planet:getPlanetById('saturn')!,settings:leavingShore,navigate:()=>{}} : flight && scenePlanet ? {planet:scenePlanet, settings:flight,navigate:()=>{}} : visiting && currentPlanet && !moon ? {
           planet: currentPlanet,
           settings: visiting,
           navigate: target => {
@@ -1913,7 +1946,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           },
         } : undefined}
         moonGround={moonGround}
-        moonFrame={lab !== null ? moonFrame : undefined}
+        moonFrame={moon ? { state: moonFrame, camera: <moon.Camera frame={moonFrame} /> } : undefined}
         quasiMoon={quasiOpen ? quasiPlayback : null}
         tides={tides.state}
         planets={planets}
