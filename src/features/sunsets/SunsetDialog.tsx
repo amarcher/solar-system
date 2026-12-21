@@ -105,6 +105,12 @@ export function SunsetDialog({
         <strong>{view.site ? formatObserver(view.site) : 'Santa Monica'}</strong>
         {stella &&
           button(talking ? 'End conversation' : 'Talk to Stella', talking ? 'stop' : 'voice', stella)}
+        {view.canCompare &&
+          button(
+            view.comparing ? 'Show one sunset' : 'Compare June and December',
+            view.comparing ? 'sunrise' : 'sunsetPair',
+            () => view.compare(!view.comparing),
+          )}
         {button('About the sunsets', 'info', () => show(!info))}
       </header>
       <footer>
@@ -115,20 +121,22 @@ export function SunsetDialog({
         )}
         <label>
           <span>{view.notice ?? (view.playing ? view.range : view.reading)}</span>
-          <input
-            aria-label="Month"
-            aria-valuetext={view.date}
-            type="range"
-            min={0}
-            max={12}
-            value={view.index}
-            onChange={(e) => view.seek(+e.target.value)}
-          />
+          {!view.comparing && (
+            <input
+              aria-label="Month"
+              aria-valuetext={view.date}
+              type="range"
+              min={0}
+              max={12}
+              value={view.index}
+              onChange={(e) => view.seek(+e.target.value)}
+            />
+          )}
         </label>
       </footer>
       {info && (
         <aside>
-          {view.site ? (
+          {view.site || view.comparing ? (
             view.detail
           ) : (
             <>
@@ -137,6 +145,10 @@ export function SunsetDialog({
               <br />
               <br />
               Calculated directions for a level horizon. Illustrated coast and enlarged Sun.
+            </>
+          )}
+          {!view.site && (
+            <>
               <a href="/ar?observation=sunsets">Open in a headset ↗</a>
               <a href={sunsetReport.link} target="_blank" rel="noreferrer">
                 NASA · Original photograph ↗

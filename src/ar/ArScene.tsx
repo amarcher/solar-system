@@ -3324,7 +3324,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const oceanSound = useOceanSound(virtual ? dive : undefined, stella==='on'||stella==='connecting'||!!narration?.enabled);
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
-  const sunsetNote=sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
+  const sunsetNote=sunsets?.comparing && sunsets.notes ? sunsets.detail : sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
   const plate=ice?.ice.plate;
   const plateNote=plate && (plate.notes||plate.status==='failed') ? plateReading(plate)+' '+panCredit : undefined;
   const shadowNote=readingJourney ? undefined : shadowReplay?.note;
@@ -3461,6 +3461,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('previousPhoto','Previous month',()=>sunsets.seek(sunsets.index-1));
     motion(!sunsets.playing,()=>sunsets.toggle());
     add('nextPhoto','Next month',()=>sunsets.seek(sunsets.index+1));
+    if(sunsets.canCompare)add('sunsetPair',sunsets.comparing?'Show one sunset':'Compare June and December',()=>sunsets.compare(!sunsets.comparing),sunsets.comparing);
     add('info',sunsets.notes?'Hide sunset notes':'About the sunsets',()=>{sunsets.notes=!sunsets.notes;sunsets.changed()});
   } else if(year){
     add('back',year.coast!==undefined?'Back to orbit':'Back to '+year.originName,back);

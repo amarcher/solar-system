@@ -3208,6 +3208,13 @@ try {
         assert.ok(await sky()>.33);
         await say('Why does it move?');
         await update('57 degrees apart');
+        await say('Compare June and December');
+        await update('57.3 degrees');
+        await p.waitForFunction(()=>scene.getObjectByName('Sunset panorama')?.material.uniforms.comparing.value);
+        if (process.env.SUNSET_CAPTURE) {
+          await p.waitForTimeout(550);
+          await p.screenshot({path:process.env.SUNSET_CAPTURE});
+        }
         await say('Show me December');
         await update('28.0° south');
         await p.waitForTimeout(500);
