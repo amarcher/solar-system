@@ -1629,6 +1629,12 @@ try {
     await wait('long thin shadow');
     await say('Zoom in');
     await p.getByRole('button',{name:'Show the full shadow photograph'}).waitFor();
+    await say('Show me Daphnis’s waves in 3D');
+    await wait('Sun 1.5°');
+    await say('Raise the Sun');
+    await wait('Sun 18°');
+    await say('Back to the photograph');
+    await p.getByRole('button',{name:'Show the full shadow photograph'}).waitFor();
     await say('Back to the model');
     await p.getByRole('button',{name:'Back to ring ice'}).waitFor();
     assert.deepEqual(errors,[]);

@@ -4,7 +4,7 @@ import { orbitComparison, breakupBrief, breakupLabel, minutes, type Breakup } fr
 import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
-import { panSource, panBrief, ringPhotos, panPhotoLabel, panReturn, plateReading } from './pan';
+import { waveLabel, waveReturn, panSource, panBrief, ringPhotos, panPhotoLabel, panReturn, plateReading } from './pan';
 import { contactSource } from './contact';
 import { edgeBrief, type RingVisit } from './edge';
 import './edge.css';
@@ -49,7 +49,7 @@ export function EdgeDialog({
 }) {
   const { study, diagram } = view;
   const approaching = view.approach < 1;
-  const leave = () => study?.paired ? study.showBoth(false) : (view.plate ? view.photograph(false) : view.diagram ? view.setPan(false) : back());
+  const leave = () => study?.paired ? study.showBoth(false) : (view.plate ? view.leavePlate() : view.diagram ? view.setPan(false) : back());
   const dialog = useRef<HTMLDialogElement>(null);
   const swipe = useRef(false);
   const photo = view.plate && ringPhotos[view.plate.photo];
@@ -71,7 +71,7 @@ export function EdgeDialog({
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      if(view.plate){view.magnifyPan(event.deltaY<0);return;}
+      if(view.plate && !view.waves){view.magnifyPan(event.deltaY<0);return;}
       if (view.diagram)
         view.diagram.zoom = Math.min(3, Math.max(0.65, view.diagram.zoom * Math.exp(-event.deltaY * 0.0015)));
       else if (view.approach === 1) {
@@ -134,7 +134,7 @@ export function EdgeDialog({
         e.stopPropagation();
         if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return;
         if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
-        if (view.plate) {
+        if (view.plate && !view.waves) {
           if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             e.preventDefault();
             view.turnPhoto(e.key === 'ArrowRight' ? 1 : -1);
@@ -160,7 +160,7 @@ export function EdgeDialog({
       <div
         className="ice-view__sky"
         onClick={(e) => {
-          if(view.plate){if(!dragged.current)view.magnifyPan();return;}
+          if(view.plate && !view.waves){if(!dragged.current)view.magnifyPan();return;}
           if (study) {
             if (dragged.current) return;
             const hit = study.pick?.(e.clientX, e.clientY);
@@ -174,6 +174,7 @@ export function EdgeDialog({
             !dragged.current
           ) {
             if (view.rain) view.setPaths(!view.rain.visible);
+            else if (view.waves) view.exploreWaves(!view.waves.high);
             else view.togglePull();
           }
         }}
@@ -186,7 +187,7 @@ export function EdgeDialog({
           pinchStart.current = span();
         }}
         onPointerUp={(e) => {
-          if (!view.plate || !swipe.current) return;
+          if (view.waves || !view.plate || !swipe.current) return;
           const dx = e.clientX - start.current[0];
           if (Math.abs(dx) > Math.max(48, 1.5 * Math.abs(e.clientY - start.current[1]))) {
             dragged.current = true;
@@ -201,7 +202,7 @@ export function EdgeDialog({
             scale = 1.4 / Math.min(innerHeight, innerWidth);
           if (Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 5)
             dragged.current = true;
-          if (view.plate) {
+          if (view.plate && !view.waves) {
             p.x = e.clientX;
             p.y = e.clientY;
             if (prev && pinchStart.current && Math.abs(span() - pinchStart.current) > 20) {
@@ -234,8 +235,8 @@ export function EdgeDialog({
       />
       {view.opening === 1 && guide}
       <header>
-        {button('back', study?.paired ? study.pairLabel : view.plate ? panReturn : diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
-        {view.plate?.status === 'ready' && <span className="ice-view__caption" aria-live="polite">{photo?.title}</span>}
+        {button('back', study?.paired ? study.pairLabel : view.waves ? waveReturn : view.plate ? panReturn : diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
+        {!view.waves && view.plate?.status === 'ready' && <span className="ice-view__caption" aria-live="polite">{photo?.title}</span>}
         {!approaching && !diagram && view.opening===1 &&
           button(view.sun.shadow?'light':'occultation',view.sun.label,()=>view.selectShadow())}
         {study?.status === 'ready' && !study.paired && button('bothOrbits', study.pairLabel, () => study.showBoth())}
@@ -272,15 +273,15 @@ export function EdgeDialog({
             </>
           ) : view.pan ? (
             <>
-              {view.plate ? <>{plateReading(view.plate)} {photo?.credit}</> : <>{panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
+              {view.plate ? <>{plateReading(view.plate)} {!view.waves && photo?.credit}</> : <>{panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
               enlarged up to 19× and along-orbit distances divided by six. One second represents about 1.85
               hours. The bright grains trace the ice flow.</>}
               <a
-                href={photo?.source ?? panSource}
+                href={view.waves ? ringPhotos.shadows.source : photo?.source ?? panSource}
                 target="_blank"
                 rel="noreferrer"
               >
-                Cassini · {photo?.title ?? 'Pan’s wakes'} ↗
+                Cassini · {view.waves ? ringPhotos.shadows.title : photo?.title ?? 'Pan’s wakes'} ↗
               </a>
               {(!view.plate || view.plate.photo === 'pan') && <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">
                 JPL · Pan’s gravity ↗
@@ -301,8 +302,11 @@ export function EdgeDialog({
           </a>
         </aside>
       )}
-      {view.plate ? (
+      {view.waves ? (
+        <footer>{button(view.waves.high ? 'sunrise' : 'light', view.waveAction, () => view.exploreWaves(!view.waves?.high))}</footer>
+      ) : view.plate ? (
         <footer>
+          {view.plate.photo !== 'pan' && button('sunrise', waveLabel, () => view.exploreWaves())}
           {button('previousPhoto', ringPhotos[view.adjacentPhoto(-1)].title, () => view.turnPhoto(-1))}
           {view.plate.status === 'ready' && photo
             ? button('lens', view.plate.close ? photo.full : photo.focus, () => view.magnifyPan())

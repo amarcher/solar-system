@@ -30,7 +30,7 @@ import {Enceladus} from '../features/plumes/Enceladus';
 import {Plumes,plumeRequest,title as plumeTitle} from '../features/plumes/model';
 import {namedSection,enterSection,requestedLayer,JupiterSection,insideTitle,illustrated,sections,names,type Layer} from '../features/interior/jupiter';
 import {JupiterModel} from '../features/interior/JupiterModel';
-import {panPhotoLabel,panReturn,ringPhotos,daphnisRequest,plateReading} from '../features/rings/pan';
+import {waveLabel,waveReturn,panPhotoLabel,panReturn,ringPhotos,daphnisRequest,plateReading} from '../features/rings/pan';
 import {isRingStop,ringScene,visitRing,ringDemo,type RingStop} from '../journey/rings';
 import {showRain} from '../features/rings/rain';
 import {breakupLabel,showBreakup} from '../features/rings/breakup';
@@ -2230,7 +2230,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (diameters.close()) return true;
     if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!returnSky();
     if(ice?.ice.study?.paired){ice.ice.study.showBoth(false);controls.show();return true;}
-    if(ice?.ice.plate){ice.ice.photograph(false);controls.show();return true;}
+    if(ice?.ice.plate){ice.ice.leavePlate();controls.show();return true;}
     if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
     if(shadowReplay && (shadowReplay.crater||shadowReplay.loading||shadowReplay.view.perspective==='earth')){
       shadowReplay.show('space');controls.show();return true;
@@ -3326,11 +3326,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const plumeNotes=plumes?.notes?plumes.note:undefined;
   const sunsetNote=sunsets?.comparing && sunsets.notes ? sunsets.detail : sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
   const plate=ice?.ice.plate;
-  const plateNote=plate && (plate.notes||plate.status==='failed') ? plateReading(plate)+' '+ringPhotos[plate.photo].credit : undefined;
+  const plateNote=plate && (plate.notes||plate.status==='failed') ? plateReading(plate)+(plate.waves?'':' '+ringPhotos[plate.photo].credit) : undefined;
   const shadowNote=readingJourney ? undefined : shadowReplay?.note;
-  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stopTitle,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):plateNote?journeyCard('Pan',plateNote):shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote && year?journeyCard('A year on '+year.name,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
+  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stopTitle,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):plateNote?journeyCard(plate?.photo==='pan'?'Pan':'Daphnis',plateNote):shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote && year?journeyCard('A year on '+year.name,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):undefined,
-    [plateNote,tychoEntry,shadowNote,sunsetNote,dotNote,passNote,year,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stopTitle,journey.needsSpace,journey.index,journey.stops.length]);
+    [plate?.photo,plateNote,tychoEntry,shadowNote,sunsetNote,dotNote,passNote,year,yearNote,skyNote,strip,venusNotes,dawnNotes,diveNotes,plumeNotes,selected,showSectionNotes,readingJourney,journey.narrative,journey.stopTitle,journey.needsSpace,journey.index,journey.stops.length]);
   const canJournal = !!session && !active && !departure && !browsing && !sizePair && !ascent &&
     !journey.active && !pass && !rhythm && !visiting?.eclipse && !eclipse && (!spaceOn || virtual);
   const bookmark = surface ? () => titanReturn(location.origin, surface.anchor, surface.clock.value, byVehicle, component, raining)?.href
@@ -3397,7 +3397,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
     const view = ice.ice;
-    add('back',view.study?.paired?view.study.pairLabel:view.plate?panReturn:view.diagram && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
+    add('back',view.study?.paired?view.study.pairLabel:view.waves?waveReturn:view.plate?panReturn:view.diagram && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
     const study=view.study;
     if(view.approach<1){
       add('nextPhoto','Skip approach',()=>view.command('skip approach',back));
@@ -3415,10 +3415,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }else if(view.plate){
       const plate=view.plate;
       const photo = ringPhotos[plate.photo];
+      if (view.waves) {
+        add(view.waves.high?'sunrise':'light',view.waveAction,()=>view.exploreWaves(!view.waves?.high));
+      } else {
+      if (plate.photo!=='pan') add('sunrise',waveLabel,()=>view.exploreWaves());
       add('previousPhoto', ringPhotos[view.adjacentPhoto(-1)].title, () => view.turnPhoto(-1));
       if(plate.status==='ready')add('lens',plate.close?photo.full:photo.focus,()=>view.magnifyPan());
       add('nextPhoto', ringPhotos[view.adjacentPhoto(1)].title, () => view.turnPhoto(1));
-      add('info','Cassini photo notes',()=>{plate.notes=!plate.notes;view.change?.()},plate.notes);
+      }
+      add('info',view.waves?'Wave model notes':'Cassini photo notes',()=>{plate.notes=!plate.notes;view.change?.()},plate.notes);
     }else if(view.pan){
       add('photo',panPhotoLabel,()=>view.photograph());
       add('gravity',view.gravity?'Turn off Pan’s gravity':'Restore Pan’s gravity',()=>view.togglePull(),view.gravity);
@@ -4591,7 +4596,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <RoomDragonfly drive={drive} sound={miniatureSound.enabled?miniatureSound.render:undefined} part={component} key={craftId} craft={craft} report={setCraftStatus}/>
         </group>}
         {ice && <group position={ice.anchor} rotation-y={ice.yaw}>
-          <RingIce view={ice.ice} tap={(wide)=>{pressedButton(true);if(ice.ice.plate)ice.ice.magnifyPan();else if(ice.ice.rain)ice.ice.setPaths(!ice.ice.rain.visible);else if(ice.ice.study)ice.ice.study.compare(wide);else ice.ice.togglePull()}}/>
+          <RingIce view={ice.ice} tap={(wide)=>{pressedButton(true);if(ice.ice.waves)ice.ice.exploreWaves(!ice.ice.waves.high);else if(ice.ice.plate)ice.ice.magnifyPan();else if(ice.ice.rain)ice.ice.setPaths(!ice.ice.rain.visible);else if(ice.ice.study)ice.ice.study.compare(wide);else ice.ice.togglePull()}}/>
         </group>}
         {globe && portrait && <group name="Blue dot exhibit" position={globe.anchor} rotation-y={globe.yaw} scale={.66}>
           <DotModel model={portrait} xr tap={()=>holdTap({id:'dot-photo'})}/>

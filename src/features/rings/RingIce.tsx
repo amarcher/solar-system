@@ -8,6 +8,7 @@ import { approachFrame } from './approach';
 import {RingRainModel} from './RingRainModel';
 import { IceMoon } from './IceMoon';
 import { PanPhoto } from './PanPhoto';
+import { DaphnisWaves } from './DaphnisWaves';
 import { PanWake } from './PanWake';
 import { useMemo, useRef, useEffect } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
@@ -280,10 +281,11 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: (wide?: boolean)
   if (view.pan)
     return (
       <group key="pan" pointerEvents="auto" name="Encke Gap">
-        <group visible={!view.showingPhoto}>
+        <group visible={!view.waves && !view.showingPhoto}>
           <PanWake view={view} tap={tap} />
         </group>
-        {view.plate && <PanPhoto view={view} plate={view.plate} tap={tap}/>}
+        {view.plate && <group visible={!view.waves}><PanPhoto view={view} plate={view.plate} tap={tap}/></group>}
+        {view.waves && <DaphnisWaves view={view} waves={view.waves} tap={tap}/>}
       </group>
     );
   return (

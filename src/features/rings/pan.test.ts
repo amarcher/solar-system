@@ -4,6 +4,37 @@ import { RingVisit } from './edge';
 import { duration, halfGap, showPan, steps, streamline } from './pan';
 
 describe('Pan and the Encke wakes', () => {
+  it('changes illumination without resetting the camera, photo crop or Pan experiment', () => {
+    const view = new RingVisit(false);
+    const say = (q: string) => view.command(q, vi.fn());
+    say('Show me Daphnis');
+    const plate = view.plate!;
+    view.finishPhoto(plate, 'ready');
+    view.magnifyPan(true);
+    say('Show me Daphnis’s waves in 3D');
+    expect(view.showingPhoto).toBe(false);
+    expect(wakeCue(true, plate).source).toContain('rippling-shadows');
+    say('Look along the rings');
+    say('Zoom in');
+    expect(say('Raise the Sun')).toContain('18°');
+    expect(view.diagram).toMatchObject({ tilt: 0.17, zoom: 1.5, high: true });
+    expect(say('Lower the Sun')).toContain('1.5°');
+    say('Back');
+    expect(view.showingPhoto).toBe(true);
+    expect(view.plate).toBe(plate);
+    expect(plate.close).toBe(true);
+    say('Back');
+    expect(view.diagram).toBe(view);
+    expect(view.zoom).toBe(1);
+    expect(say('Show me Daphnis in 3D')).toContain('PIA11654');
+    view.finishPhoto(view.plate!, 'failed');
+    expect(view.brief()).toContain('1.5°');
+    expect(say('Back to the photograph')).toContain('unavailable');
+    say('Lower the Sun');
+    say('Back to Saturn');
+    expect(view.waves).toBeUndefined();
+  });
+
   it('keeps the same comparison while inspecting the actual Cassini observation', () => {
     const v = new RingVisit(false),
       back = vi.fn();

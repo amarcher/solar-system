@@ -2597,6 +2597,21 @@ try {
         await say('Zoom in');
         await p.waitForFunction(()=>scene.getObjectByName('Cassini PIA11654')?.material.map.repeat.x < .4);
         if(process.env.SHOTS)await p.screenshot({path:'/tmp/ring287/shadows-xr-'+inRoom+'.png'});
+        await press('Explore Daphnis’s waves in 3D');
+        await context('Sun 1.5°');
+        const sunlight=high=>p.waitForFunction(high=>{
+          const slope=scene.getObjectByName('Daphnis')?.material.uniforms.slope.value;
+          return high?slope>.32:slope>0&&slope<.027;
+        },high);
+        await sunlight(false);
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/ring288/low-xr-'+inRoom+'.png'});
+        await say('Raise the Sun');
+        await context('Sun 18°');
+        await sunlight(true);
+        await press('Lower the Sun');
+        await sunlight(false);
+        await press('Back to the photograph');
+        await p.waitForFunction(()=>!scene.getObjectByName('Daphnis')&&scene.getObjectByName('Cassini PIA11654')?.material.map.repeat.x < .4);
         await press('Back to Pan’s wakes');
         assert.equal(await read(),held);
         await say('Resume');

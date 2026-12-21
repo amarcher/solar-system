@@ -82,7 +82,7 @@ export function ringScene(view: RingVisit) {
 // routes read the actual switch, including taps on Pan and voice commands.
 const shepherd = ringChapters[2];
 export function wakeCue(gravity: boolean, plate?: PanPlate) {
-  if (plate) return { source: ringPhotos[plate.photo].source, action: 'modelPan' as const, line: plateReading(plate) };
+  if (plate) return { source: ringPhotos[plate.waves ? 'shadows' : plate.photo].source, action: 'modelPan' as const, line: plateReading(plate) };
   return {
     source: shepherd.source,
     action: gravity ? shepherd.demo : ('restorePan' as const),
