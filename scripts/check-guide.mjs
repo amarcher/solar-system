@@ -1936,6 +1936,18 @@ try {
   }
   if (process.env.ORBIT_COUNT) {
     await wait('Ganymede (violet)');
+    if (process.env.SPLIT_LINE) {
+      await say('Show me all three moons in a line');
+      await wait('Held at Europa opposite Io and Ganymede.');
+      await say('Can all three line up on the same side?');
+      await wait('timing of their orbits');
+      await say('Show me Io on the other side');
+      await wait('Held at Europa and Ganymede conjunction.');
+      assert.deepEqual(errors, []);
+      console.log('Split alignment passed');
+      await browser.close();
+      process.exit(0);
+    }
     if(process.env.SWEEP){
       await say('What are those bright trails?');
       await wait('Each bright trail spans the same time');

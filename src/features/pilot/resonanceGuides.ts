@@ -44,7 +44,7 @@ export function resonanceGuides() {
   };
 }
 export type Guides = ReturnType<typeof resonanceGuides>;
-export function useGuideInk(guides: Guides, id: ResonantMoon | 'link', strength: number) {
+export function useGuideInk(guides: Guides, id: ResonantMoon | 'link' | 'split', strength: number) {
   const size = useThree(state => state.size);
   const gl = useThree(state => state.gl);
   return useMemo(() => ({
@@ -52,7 +52,7 @@ export function useGuideInk(guides: Guides, id: ResonantMoon | 'link', strength:
     preview: guides.preview,
     disks: { value: guides.disks },
     jupiter: { value: guides.jupiter },
-    tint: { value: new Color(id === 'link' ? '#ffcc7a' : beats[id].color) },
+    tint: { value: new Color(id === 'split' ? '#c7e4ff' : id === 'link' ? '#ffcc7a' : beats[id].color) },
     strength: { value: strength },
     viewport: { value: new Vector2(size.width, size.height) },
     stereo: { value: gl.xr.isPresenting },
@@ -66,6 +66,10 @@ attribute float side;
 #endif
 varying vec3 point;
 varying float across;
+#ifdef SPLIT
+varying float alongLine;
+uniform float repeats;
+#endif
 #ifdef RECORD
 varying float recordUV;
 uniform float count;
@@ -91,6 +95,9 @@ void main(){
   #endif
   #ifdef LINK
     across=uv.x*2.-1.;
+    #ifdef SPLIT
+      alongLine=uv.y*repeats;
+    #endif
   #endif
   vec4 center=projectionMatrix*viewMatrix*world;
   #ifdef RECORD
@@ -110,6 +117,10 @@ void main(){
 export const guideFragment = `
 varying vec3 point;
 varying float across;
+#ifdef SPLIT
+varying float alongLine;
+uniform float repeats;
+#endif
 uniform vec3 tint;
 uniform float strength;
 #ifdef RECORD
@@ -159,6 +170,12 @@ void main(){
       fade*=max(mark,thread*ends)*smoothstep(1.6,3.3,span/size);
     #else
       fade*=.24*exp(-4.*d)+.76*exp(-15.*d);
+      #ifdef SPLIT
+        // Anchor dashes in the scene so the two eyes see the same gaps.
+        float dash=abs(fract(alongLine)-.5);
+        float edge=min(.19,fwidth(dash));
+        fade*=1.-smoothstep(.30-edge,.31+edge,dash);
+      #endif
     #endif
   #endif
   #ifdef TRACK

@@ -60,6 +60,10 @@ export function alignmentCommand(text: string): AlignmentRequest | undefined {
     /^(?:show (?:me|us)|see|pause (?:at|on)|stop (?:at|on)|skip to|go to|watch|freeze (?:at|on)) (?:the )?/,
     '',
   );
+  if (/^(?:show (?:me|us)|see|watch) (?:all )?(?:three moons|io europa and ganymede) (?:in a (?:straight )?line|lin(?:e|ing) up)(?: across jupiter)?$/.test(command))
+    return 'opposite-sides';
+  if (/^(?:show (?:me|us)|see) (io|europa) (?:alone )?on the other side(?: of jupiter)?$/.test(command))
+    return command.includes(' io ') ? 'europa-ganymede' : 'opposite-sides';
   if (/^(?:io and europa|europa and io|europa and ganymede|ganymede and europa) on opposite sides(?: of jupiter)?$/.test(subject))
     return 'opposite-sides';
   const extreme = subject.match(
@@ -219,6 +223,15 @@ export class ResonanceClock {
   }
   lapReading(question: string) {
     const text = question.toLowerCase().replace(/[.!?,]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey )?stella /, '');
+    const questionText = text.replace(/’/g, "'");
+    if (
+      /^what (?:is|does) (?:that|the) dashed line(?: mean| show)?$/.test(text) ||
+      /^(?:do|can|will) (?:all three(?: moons)?|they all|io europa and ganymede) (?:ever )?(?:line up|align)(?: on the same side(?: of jupiter)?)?$/.test(text) ||
+      /^why (?:can't|don't) (?:they|all three(?: moons)?) (?:all )?line up(?: on the same side)?$/.test(questionText)
+    )
+      return 'They can form a straight line across Jupiter. In the orbital overview the dashed line marks that split. ' +
+        'Their 4:2:1 rhythm and the timing of their orbits keep all three from lining up on the same side. ' +
+        'When Europa and Ganymede meet, Io is across Jupiter. The model makes this exact. Offer “Show me Io on the other side”.';
     const revisit = text.match(/^(?:take (?:me|us) back to|go back to|revisit|show (?:me|us)) (?:the )?(first|last|latest|previous) (io and europa|europa and ganymede) (?:alignment|conjunction|meeting)$/);
     if (revisit) {
       if (this.dragging) return 'Release the moon before revisiting a conjunction.';
@@ -701,7 +714,7 @@ export function alignmentBrief(status: string) {
     ? ' This compares attraction at fixed mean orbital radii. Ask how hard the pair is pulling. Jupiter drives the tidal flexing.'
     : ' Wait for the stop before comparing the forces.');
   if (status.includes('Europa opposite')) return status + (status.startsWith('Held')
-    ? ' Jupiter is between Europa and the other two. Gravity still acts. Ask “How hard are Io and Europa pulling on each other?” then offer “align Io and Europa” and compare again.'
+    ? ' Jupiter is between Europa and the other two. All three form a line across Jupiter. Their Laplace resonance prevents a triple conjunction on the same side. Offer “Show me Io on the other side”. Gravity still acts. Ask “How hard are Io and Europa pulling on each other?” then offer “align Io and Europa” and compare again.'
     : ' Wait for the stop before comparing the pulls.');
   if (status.includes('Io’s ')) {
     if (status.startsWith('Approaching')) return status + ' Wait for the stop before describing the shape.';
@@ -713,6 +726,8 @@ export function alignmentBrief(status: string) {
       ' The deformation is exaggerated. Eruptions are not synchronized to this stop.'
     );
   }
+  if (status.startsWith('Held at Europa and Ganymede conjunction.'))
+    return status + ' Europa and Ganymede lie in one direction. Io is across Jupiter in this model. In the unobstructed overview the solid gold link marks the pair and the dashed extension points to Io. Offer “Show me Europa on the other side”.';
   if (status.startsWith('Approaching'))
     return status + ' Wait for confirmation before explaining the alignment.';
   return (
