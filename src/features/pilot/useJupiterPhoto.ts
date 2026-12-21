@@ -1,3 +1,4 @@
+import { apollo, apolloBrief, apolloCommand } from './apollo';
 import { auroraPhoto, auroraPhotoBrief, asksAuroraPhoto, backToAurora } from './auroraPhoto';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useWindGrid, windBrief, windRequest, type Winds } from './jovianWind';
@@ -5,15 +6,17 @@ import { jiram, lokiInset, plumeInset, plumePhoto, ioPhotoRequest, ioPhotoBrief,
 import { useState } from 'react';
 import { jupiterPhotoRequest, photoBrief, type JupiterPhotoView } from './opal';
 
+export type PhotoPlate = IoPhoto | typeof auroraPhoto | typeof apollo;
+
 export function useJupiterPhoto(
   enabled: boolean,
   clockContinues: boolean,
   dismissControls: () => void,
-  selected?: IoPhoto | typeof auroraPhoto,
+  selected?: PhotoPlate,
   startWithEarth = false,
   startWind = false,
 ) {
-  const [plate, setPlate] = useState<IoPhoto | typeof auroraPhoto>();
+  const [plate, setPlate] = useState<PhotoPlate>();
   const [view, choose] = useState<JupiterPhotoView | undefined>(startWithEarth ? 'earth' : undefined);
   const reduced = useReducedMotion();
   const [wind, setWind] = useState<Winds>(startWind ? 'flow' : 'off');
@@ -21,18 +24,18 @@ export function useJupiterPhoto(
   const grid = useWindGrid(view === 'earth' && winds !== 'off');
   const [position, setPosition] = useState(1);
   const [status, report] = useState<'loading' | 'ready' | 'failed'>('loading');
-  if (!enabled && view) choose(undefined);
+  if (view && (!enabled || (plate === apollo) !== (selected === apollo))) choose(undefined);
   function close() {
     setPlate(undefined);
     choose(undefined);
   }
-  function show(next: JupiterPhotoView, image?: IoPhoto | typeof auroraPhoto) {
+  function show(next: JupiterPhotoView, image?: PhotoPlate) {
     if (!enabled) return;
     if (!view || image !== plate || (next === 'earth') !== (view === 'earth')) report('loading');
     setPlate(image);
     if (next !== 'earth' || view !== 'earth') setWind('off');
     if (next === 'earth') setPosition(1);
-    if (!image || image === plumePhoto || image === auroraPhoto) dismissControls();
+    if (!image || image === apollo || image === plumePhoto || image === auroraPhoto) dismissControls();
     choose(next);
   }
   function select(next: JupiterPhotoView) {
@@ -44,7 +47,8 @@ export function useJupiterPhoto(
   const brief =
     enabled && view
       ? plate
-        ? plate.instrument === 'stis' ? auroraPhotoBrief(status, view !== 'full') : ioPhotoBrief(plate, status, view !== 'full', plate.focus === jiram
+        ? plate.instrument === 'hasselblad' ? apolloBrief(status, view === 'full' || view === 'spot' ? view : 'detail')
+        : plate.instrument === 'stis' ? auroraPhotoBrief(status, view !== 'full') : ioPhotoBrief(plate, status, view !== 'full', plate.focus === jiram
             ? view === 'voyager' ? 'voyager' : view === 'spot' ? 'juno' : undefined
             : plate === plumePhoto
             ? view === 'pillan' ? 'pillan' : view === 'spot' ? 'prometheus' : undefined
@@ -54,6 +58,16 @@ export function useJupiterPhoto(
       : undefined;
   function answer(message: string) {
     if (!enabled) return;
+    if (selected === apollo) {
+      const next = apolloCommand(message, !!view);
+      if (next === 'close') {
+        close();
+        return 'Closed the Apollo 11 photograph. Back at the Moon.';
+      }
+      if (!next) return brief;
+      show(next, apollo);
+      return apolloBrief(view ? status : 'loading', next);
+    }
     if (!view && selected?.instrument === 'stis' && asksAuroraPhoto(message)) {
       show('full', selected);
       return auroraPhotoBrief('loading', false);
@@ -71,6 +85,7 @@ export function useJupiterPhoto(
     }
     const next = jupiterPhotoRequest(message, !!view);
     if (view && plate) {
+      if (plate.instrument === 'hasselblad') return;
       const ganymede = plate.instrument === 'stis';
       if (next === 'close' || (ganymede ? backToAurora(message) : /^(?:(?:go |take me )?back|return) to io[.!?]*$/i.test(message.trim()))) {
         close();

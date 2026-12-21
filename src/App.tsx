@@ -34,6 +34,7 @@ import { nearby, titles } from './features/pilot/worldShortcuts';
 import { WorldPeek } from './features/pilot/WorldPeek';
 import {VoyagerDialog} from './features/voyager/VoyagerDialog';
 import { JupiterPhoto } from './features/pilot/JupiterPhoto';
+import { apollo, apolloCommand } from './features/pilot/apollo';
 import { useJupiterPhoto } from './features/pilot/useJupiterPhoto';
 import { StormGuide } from './features/pilot/stormGuide';
 import {DragonflyMap} from './features/dragonfly/DragonflyMap';
@@ -921,10 +922,13 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const atMercury=!!worldDock && world.id==='mercury' && !wideOrbit && !cinemaMode;
   const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;
   const storm = useMemo(() => atJupiter ? new StormGuide() : undefined, [atJupiter]);
-  const opal = useJupiterPhoto(atJupiter, true, () => {
+  const atMoon = !!worldDock && world.id === 'moon' && !wideOrbit && !cinemaMode;
+  const linkedApollo = useRef(useMemo(() => location.pathname === '/planets/earth/moons/moon' &&
+    new URLSearchParams(location.search).get('observation') === apollo.code, []));
+  const opal = useJupiterPhoto(atJupiter || atMoon, true, () => {
     sceneChoices.current?.close();
     setToolbarOpen(false);
-  });
+  }, atMoon ? apollo : undefined);
   const atEnceladus=!!worldDock&&world.id==='enceladus'&&!wideOrbit&&!cinemaMode;
   const atHomePlanet=!!worldDock&&world.id==='earth'&&!wideOrbit&&!cinemaMode;
   const atNeptune=!!worldDock&&world.id==='neptune'&&!wideOrbit&&!cinemaMode;
@@ -1082,6 +1086,13 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       linkedDive.current=false;linkedPlumes.current=false;openOcean(atEuropa?'europa':'enceladus');
     }
     if(atEnceladus&&linkedPlumes.current){linkedPlumes.current=false;openPlumes()}
+    if (atMoon && linkedApollo.current) {
+      linkedApollo.current = false;
+      opal.show('full', apollo);
+      const url = new URL(location.href);
+      url.searchParams.delete('observation');
+      history.replaceState(history.state, '', url);
+    }
     if(atJupiter && linkedInterior.current){
       linkedInterior.current=false;
       openInterior();
@@ -1113,6 +1124,18 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
+    if ((nav.level === 'system' || atHomePlanet) && canExplore && !wideOrbit && !cinemaMode &&
+      !expedition && !factsOpen && !gallery.current?.open && apolloCommand(message, false)) {
+      sceneChoices.current?.close();
+      linkedApollo.current = true;
+      history.pushState({fromExplorer:true}, '', '/planets/earth/moons/moon');
+      goToMoon('earth', 'moon');
+      return 'Opening the Apollo 11 photograph at the Moon. Wait for the image.';
+    }
+    if (atMoon && !factsOpen && !gallery.current?.open) {
+      const reply = opal.answer(message);
+      if (reply) return reply;
+    }
     const landscape=tryLandscape(message);if(landscape)return landscape;
     if((atEnceladus||nav.level==='system'&&canExplore&&!wideOrbit&&!cinemaMode)&&!gallery.current?.open&&plumeRequest(message,atEnceladus))return openPlumes(message);
     if(nav.level==='system' && canExplore && !wideOrbit && !cinemaMode && !gallery.current?.open && namedSection(message)){
@@ -1671,7 +1694,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes pale={atHomePlanet?openBlueDot:undefined} encounter={atNeptune?openEncounter:undefined} seasons={yearOrigin?()=>openSeasons(undefined,yearOrigin):undefined} descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} odyssey={()=>news.openOdyssey('full',true)} galeSunset={()=>sequence.open('gale-sunset')} hexagon={sequence.open} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
+    <WorldScenes apollo={atMoon ? () => opal.show('full', apollo) : undefined} pale={atHomePlanet?openBlueDot:undefined} encounter={atNeptune?openEncounter:undefined} seasons={yearOrigin?()=>openSeasons(undefined,yearOrigin):undefined} descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} interior={atJupiter?()=>openInterior():undefined} odyssey={()=>news.openOdyssey('full',true)} galeSunset={()=>sequence.open('gale-sunset')} hexagon={sequence.open} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
     })} tonight={homeEarth ? ()=>{journey.act('next');return undefined;} : openTonight} sunsets={sunsetsHere} restoreLaunch={restoreLaunch} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />

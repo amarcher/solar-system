@@ -139,6 +139,24 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.APOLLO) {
+    await p.goto('/',{waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    await say('Show me the Apollo 11 photo');
+    await p.getByRole('button',{name:'Find Neil Armstrong'}).waitFor();
+    await say('Where is Neil Armstrong?');
+    await p.getByRole('button',{name:'Full image'}).waitFor();
+    await p.waitForFunction(()=>updates.some(t=>t.includes('Centered on the visor')));
+    await say('Back to the Moon');
+    await p.locator('.jupiter-photo').waitFor({state:'detached'});
+    assert.equal(new URL(p.url()).pathname,'/planets/earth/moons/moon');
+    assert.deepEqual(errors,[]);
+    console.log('Apollo 11 voice entry, reflection and return to Moon passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.ODYSSEY) {
     const { checkOdyssey } = await import('./check-odyssey.mjs');
     await p.goto('/',{waitUntil:'networkidle'});

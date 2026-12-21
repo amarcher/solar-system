@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Vector2, Vector3 } from 'three';
-import { photoVisitRequest, titanPhotoSite, adjacentPhoto, archive, archiveRequest, landmark, landmarkOffset, panDetail, photoBrief, photoView, pointOut } from './photoView';
+import { photoVisitRequest, titanPhotoSite, adjacentPhoto, archive, archiveRequest, landmark, landmarkOffset, panDetail, photoBrief, photoView, pointOut, detailSpan } from './photoView';
 
 function ready(id: string) {
   const view = photoView(id, new Vector3(), new Vector3(0,0,-1))!;
@@ -389,4 +389,19 @@ it('isolates Odyssey from Titan navigation and converts image fractions to textu
   expect(pointOut(peak,'Where is Curiosity?')).toBeUndefined();
   expect(pointOut(view,'Show the dunes')!.detail?.x).toBeGreaterThan(.8);
   expect(archiveRequest('Show the dunes')).not.toBe('odyssey');
+});
+
+it('finds Armstrong in Aldrin’s visor and only describes a centered reflection while it stays there', () => {
+  const view = ready('apollo11');
+  expect(archiveRequest('Can we see the Apollo 11 photo?')).toBe('apollo11');
+  expect(archiveRequest('When was Apollo 11?')).toBeUndefined();
+  expect(archiveRequest('Find Neil Armstrong')).toBeUndefined();
+  expect(photoBrief({...view,status:'failed'})).toContain('could not load');
+  expect(pointOut(view, 'Do not zoom in')).toBeUndefined();
+  const visor = pointOut(view, 'Where is Neil Armstrong?')!;
+  expect(detailSpan(visor)).toBeCloseTo(1/7);
+  expect(visor.detail!.y).toBeCloseTo(1-445/5067);
+  expect(photoBrief(visor)).toContain('Centered on the visor');
+  expect(photoBrief({...visor,detail:new Vector2(.3,.4)})).toContain('framed a crop');
+  expect(pointOut(visor, 'full photo')?.detail).toBeUndefined();
 });
