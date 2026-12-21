@@ -584,6 +584,14 @@ The [conversion script](../scripts/assets/jupiter_wind.py) checks the v1 HDF5 gr
 
 Run the wind unit tests, `scripts/check-jupiter-winds.mjs`, `scripts/check-jupiter-lens.mjs`, `scripts/check-jupiter-clouds.mjs` and OPAL web and headset checks. Desktop, portrait touch, missing data, reduced motion, stereo simulation, pause and return were checked. Physical headset frame pacing and the legibility of the finest trails need wearer feedback.
 
+### Beneath Saturn’s rings in VR
+
+In space, focus Saturn and choose the wind icon under More, or ask Stella “Fly through Saturn’s clouds”. The visit opens in a stationary hover at 30° south facing the equator. Ask “What is that dark gap?” to identify the Cassini Division. Start flying to see the arc rise as you approach the equator. Turn toward the Sun without steering, hover to choose another course, or go back to Saturn. Entering space from a room still requires the visitor’s choice.
+
+Both eyes intersect the planet’s equatorial plane using the same [PDS ring radii](https://pds-rings.seti.org/saturn/saturn_rings_table.html) and band texture as the orbital model. Saturn is spherical here. Cloud shapes, lighting, opacity, atmospheric extinction, speed and illustrated sound are artistic. The Sun has a fixed direction and the ring shadow on the clouds is omitted.
+
+For the stereo and scripted guide checks use `XR_CLOUD=1 WORLD=Saturn XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with the guide test server. Add `ROOM_GUIDE=1 XR_SOUND=1` to check room consent and wind. These runs simulate the headset and voice transport.
+
 ### The ice giants in VR
 
 Choose Go to space, focus Neptune or Uranus and select the wind icon. Or ask Stella “Fly through Neptune’s clouds”. Each visit begins in a stationary hover. Face the horizon and start flying, then look around without changing course. Hover to pick a different direction. Back returns to the selected planet. The room boundary still applies. In the browser, open [Neptune](https://spaceexplorer.tech/planets/neptune?scene=orbit&clouds=1) or [Uranus](https://spaceexplorer.tech/planets/uranus?scene=orbit&clouds=1).

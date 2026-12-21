@@ -796,7 +796,7 @@ try {
     if (process.env.XR_CLOUD) {
       await p.waitForFunction(()=>!!window.guide);
       const planet = process.env.WORLD || 'Jupiter';
-      assert.ok(['Jupiter','Uranus','Neptune'].includes(planet));
+      assert.ok(['Jupiter','Saturn','Uranus','Neptune'].includes(planet));
       const visit = 'Visit ' + planet + ' clouds';
       await p.evaluate(name => { window.cloudMesh = () => scene.getObjectByName(name + ' cloud flight'); }, planet);
       const open = () => say('Fly through ' + planet + '’s clouds');
@@ -820,6 +820,11 @@ try {
         if(process.env.SHOTS)await p.screenshot({path:'/tmp/xr-'+(planet==='Jupiter'?'jove':planet)+'-'+(room?'room':'vr')+id+'.jpg',quality:95});
       };
       await capture('entry');
+      if (planet === 'Saturn') {
+        await say('What is that dark gap?');
+        await context('Cassini Division');
+        assert.deepEqual((await read()).eye, initial.eye);
+      }
       if (planet !== 'Jupiter') assert.ok(await p.evaluate(() => !panels()['Show lightning']));
       if (planet === 'Jupiter' && process.env.XR_LIGHTNING) {
         await say('Show me lightning');

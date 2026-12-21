@@ -13,6 +13,27 @@ varying vec3 point;
 uniform mat3 skyFrame;
 varying vec3 offset;
 #endif
+#ifdef SATURN
+uniform sampler2D ringBands;
+uniform vec2 ringWindow;
+// Intersect the equator in planet radii. The nearby cloud field uses
+// exaggerated eye separation, but the rings are effectively at infinity.
+vec3 ringSky(vec3 sky,vec3 ray,float h){
+ float t=-eye.y*sign(ray.y)/max(.00001,abs(ray.y));
+ vec3 q=eye+t*ray;
+ float u=(length(q)-ringWindow.x)/(ringWindow.y-ringWindow.x);
+ // Filter before masking to keep texture derivatives valid at the edges.
+ vec4 ice=texture2D(ringBands,vec2(u,.5));
+ float coverage=smoothstep(.01,.22,h)*smoothstep(.0,.006,abs(eye.y));
+ if(t<=0. || u<0. || u>1.)return sky;
+ float clearance=length(q+max(0.,-dot(q,sun))*sun);
+ float lit=smoothstep(.988,1.012,clearance);
+ float face=mix(.32,1.,smoothstep(-.01,.01,eye.y*sun.y));
+ vec3 color=mix(vec3(.035,.046,.082),sqrt(ice.rgb)*vec3(1.25,1.2,1.13)*face,lit);
+ float opacity=1.-pow(max(.001,1.-ice.a),1.15/max(.18,abs(ray.y)));
+ return mix(sky,color,coverage*opacity);
+}
+#endif
 float noise(vec3 p){return texture(field,p/64.).r;}
 float billows(vec3 p){
  float a=.53*noise(p);
@@ -103,6 +124,9 @@ void main(){
  haze=mix(zenith,haze,alpha);
  float glare=1.-mu;
  haze+=vec3(1.,.94,.84)*(.21*exp(-glare*650.)+1.9*exp(-glare*48000.));
+ #ifdef SATURN
+ haze=ringSky(haze,dir,h);
+ #endif
  alpha=1.;
  #endif
  vec3 rgb=haze;

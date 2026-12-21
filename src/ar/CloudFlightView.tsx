@@ -8,20 +8,27 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   Vector4,
+  Vector2,
+  type Texture,
   WebGLRenderTarget,
 } from 'three';
 import { jovianClouds } from '../features/pilot/jovianClouds';
 import { cloudLayers, cloudUniforms } from '../features/pilot/cloudLayers';
+import { ringFrames } from '../data/ringBands';
+import { useRingTexture } from '../utils/textures';
 import type { CloudFlight } from './cloudFlight';
 
 // Bound the volume pass independently of headset resolution. Each eye
 // supplies its own view and asymmetric projection. Only the atmosphere
 // goes through the soft reconstruction, never the controller or dock.
-function cloudPass(flight: CloudFlight) {
+function cloudPass(flight: CloudFlight, rings?: Texture) {
   const target = new WebGLRenderTarget(512, 512, { depthBuffer: false });
   const viewport = new Vector4();
   const camera = new Camera();
+  const { inner, outer, radius } = ringFrames.saturn;
   const uniforms = {
+    ringBands: { value: rings },
+    ringWindow: { value: new Vector2(inner / radius, outer / radius) },
     eye: { value: flight.eye },
     sun: { value: flight.sun },
     skyFrame: { value: flight.frame },
@@ -34,7 +41,7 @@ function cloudPass(flight: CloudFlight) {
     radiance: { value: target.texture },
   };
   const shader = new ShaderMaterial({
-    defines: flight.world === 'neptune' ? { TRACKED: 1, NEPTUNE: 1 } : { TRACKED: 1 },
+    defines: rings ? { TRACKED: 1, SATURN: 1 } : flight.world === 'neptune' ? { TRACKED: 1, NEPTUNE: 1 } : { TRACKED: 1 },
     uniforms,
     depthTest: false,
     depthWrite: false,
@@ -88,7 +95,8 @@ export function CloudFlightView({
   lightning?: import('../features/pilot/lightning').JovianLightning;
   sound?: import('../features/pilot/cloudSound').CloudSound;
 }) {
-  const pass = useMemo(() => cloudPass(flight), [flight]);
+  const rings = useRingTexture(flight.world === 'saturn' ? 'saturn' : '');
+  const pass = useMemo(() => cloudPass(flight, rings), [flight, rings]);
   useEffect(() => () => pass.dispose(), [pass]);
   const head = useMemo(() => ({ rotation: new Matrix3(), pose: new Matrix4() }), []);
   useFrame(({ gl, camera }, dt) => {

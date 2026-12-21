@@ -1,3 +1,4 @@
+import { ringFrames, saturnBands } from '../data/ringBands';
 import { describe, it, expect } from 'vitest';
 import { Vector3 } from 'three';
 import { CloudFlight, cloudAction } from './cloudFlight';
@@ -61,11 +62,11 @@ describe('Jupiter cloud flight', () => {
     expect(cloudAction('Start flying', false)).toBeUndefined();
     expect(cloudAction('Don’t start flying', true)).toBeUndefined();
     expect(cloudAction('Why do the clouds rise?', true)).toBeUndefined();
-    expect(cloudAction('Fly through Saturn’s clouds', true)).toBeUndefined();
+    expect(cloudAction('Fly through Saturn’s rings', true)).toBeUndefined();
   });
 });
 
-describe.each(['uranus', 'neptune'] as const)('%s cloud flight', world => {
+describe.each(['saturn', 'uranus', 'neptune'] as const)('%s cloud flight', world => {
   it('starts still, names the world and leaves Jovian lightning behind', () => {
     const visit = new CloudFlight(new Vector3(), east, false, world);
     expect(visit.brief()).toContain('[VR · ' + visit.name + ' clouds] Hovering');
@@ -78,4 +79,25 @@ describe.each(['uranus', 'neptune'] as const)('%s cloud flight', world => {
     expect(cloudAction('Why do the clouds move on ' + world + '?', false, world)).toBeUndefined();
     expect(cloudAction('Please don’t fly into ' + world + '’s clouds', false, world)).toBeUndefined();
   });
+});
+
+it('places the Cassini Division ahead at entry and higher as we fly north', () => {
+  const flight = new CloudFlight(new Vector3(), east, false, 'saturn');
+  const elevation = (km: number) => {
+    const sight = new Vector3(0, 0, km / ringFrames.saturn.radius).sub(flight.eye);
+    const local = sight.normalize().applyMatrix3(flight.frame.clone().transpose());
+    expect(local.x).toBeGreaterThan(0);
+    expect(local.z).toBeCloseTo(0);
+    return Math.asin(local.y) * 180 / Math.PI;
+  };
+  const [inner, outer] = saturnBands['Cassini Division'];
+  const initial = elevation(inner);
+  expect(initial).toBeGreaterThan(34);
+  expect(elevation(outer)).toBeLessThan(37);
+  expect(elevation(saturnBands['A ring'][1])).toBeLessThan(42);
+  flight.command('fly', east);
+  tick(flight);
+  expect(elevation(inner)).toBeGreaterThan(initial);
+  expect(flight.ringReading('What is that gap?')).toContain('Cassini Division');
+  expect(flight.ringReading('How fast is the wind?')).toBeUndefined();
 });
