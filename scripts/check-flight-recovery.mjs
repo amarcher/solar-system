@@ -37,7 +37,15 @@ try {
     const button = (name) => page.getByRole('button', { name, exact: true });
     const press = (loc) => (mobile ? loc.tap() : loc.click());
     const open = async () => {
-      await press(button('Explore scenes'));
+      await page.locator('.overview').waitFor({ state: 'attached' });
+      // Software rendering can outlast the dock's idle timer on return.
+      if (mobile) {
+        if (await page.locator('.overview[data-idle]').count()) await page.touchscreen.tap(80, 100);
+        await press(button('Explore scenes'));
+      } else {
+        await page.keyboard.press('Tab');
+        await button('Explore scenes').press('Enter');
+      }
       await press(page.locator('.scene-picker [data-scene-id="kraken"]'));
     };
     const gallery = scenario === 'gallery' || scenario === 'cancel';
