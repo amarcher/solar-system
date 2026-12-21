@@ -1571,6 +1571,15 @@ try {
       assert.ok(await active());
       assert.match(await say('How far apart are they?'),/Io and Europa.*center to center/);
       assert.ok(await active());
+      assert.match(await say('Where is the third moon?'),/current Orrery time.*Ganymede.*°/);
+      const next=await say('Show me the next one');
+      console.log(next);
+      assert.match(next,/Playing the approach.*Io and Europa.*Ganymede/);
+      assert.notEqual(next.match(/Ganymede is (ahead|behind)/)?.[1],launch.match(/Ganymede is (ahead|behind)/)?.[1]);
+      await p.waitForTimeout(350);
+      assert.match(await say('Show me the other pair'),/Europa and Ganymede.*Io is nearly opposite/);
+      await p.waitForTimeout(350);
+      assert.match(await say('Where is Io?'),/current Orrery time.*Io is/);
       assert.match(await say('Restore my time'),/Restored the previous Orrery/);
       await p.waitForTimeout(450);
       assert.equal(await active(),false);

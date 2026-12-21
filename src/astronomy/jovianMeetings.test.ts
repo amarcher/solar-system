@@ -1,6 +1,6 @@
 import { beforeAll, it, expect } from 'vitest';
 import { preload } from './AstronomyService';
-import { meetingRequest, nextMeeting, meetingDistance, separation, pairs } from './jovianMeetings';
+import { meetingRequest, nextMeeting, meetingDistance, separation, thirdLongitude, pairs } from './jovianMeetings';
 import { referencePole, moonOrbitShape, moonOrbitPoint } from './moonOrbitShape';
 import { getMoonById } from '../data/moons';
 import { sampleGalileanOrbit } from './galileanOrbit';
@@ -30,11 +30,18 @@ it.each(['inner', 'outer'] as const)('finds successive %s meetings in the render
       expect(a.angleTo(b)).toBeLessThan(1e-6);
       expect(meetingDistance(pair, t)).toBeGreaterThan(pair === 'inner' ? 220000 : 370000);
       expect(meetingDistance(pair, t)).toBeLessThan(pair === 'inner' ? 270000 : 430000);
+      const angle = thirdLongitude(pair, t);
+      expect(Math.abs(angle)).toBeCloseTo(pair === 'inner' ? 90 : 180, -1);
+      if (i && pair === 'inner') expect(angle * thirdLongitude(pair, start)).toBeLessThan(0);
       start = t;
     }
   }
 });
 it('distinguishes forecasts and playback and leaves unspecified pairs alone', () => {
+  expect(meetingRequest('Show me the next one')).toBeUndefined();
+  expect(meetingRequest('Do not show the other pair', 'inner')).toBeUndefined();
+  expect(meetingRequest('Where is Io?', 'inner')).toBeUndefined();
+  expect(meetingRequest('Where is Io?', 'outer')).toEqual({ action: 'locate', pair: 'outer' });
   expect(meetingRequest('When will Europa and Io line up?')).toEqual({ action: 'predict', pair: 'inner' });
   expect(meetingRequest('Show us the next Europa and Ganymede alignment')).toEqual({
     action: 'watch',
