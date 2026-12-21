@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // Reconstruct the original full cell lists and compare both stereo buffers
 // on consecutive frames at a fixed pose. Nothing in the app toggles culling.
 export async function checkTitanVisibility(page, site) {
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async site => {
     const ground = scene.getObjectByName('Titan surface');
     const fields = [];
     const grids = [];
@@ -43,7 +43,7 @@ export async function checkTitanVisibility(page, site) {
     const original = scene.onBeforeRender,
       after = scene.onAfterRender;
 
-    const grab = (full) =>
+    const grab = (full, shift = 0) =>
       new Promise((resolve) => {
         scene.onBeforeRender = function (renderer, s, c, ...rest) {
           original.call(this, renderer, s, c, ...rest);
@@ -53,6 +53,7 @@ export async function checkTitanVisibility(page, site) {
           });
           for (const o of hidden) o.visible = false;
           for (const [uniform, value] of fixed) uniform.value = value;
+          uniforms.gridCenter.value.addScalar(shift);
           if (full === true)
             for (const { g, all } of grids) {
               g.index.array.set(all);
@@ -77,6 +78,7 @@ export async function checkTitanVisibility(page, site) {
             gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
             return out;
           });
+          uniforms.gridCenter.value.subScalar(shift);
           if (full === true)
             for (const { g, saved, count } of grids) {
               g.index.array.set(saved);
@@ -100,6 +102,32 @@ export async function checkTitanVisibility(page, site) {
     const actual = await grab(false),
       reference = await grab(true),
       empty = await grab('empty');
+    // Hold the eyes still across a half-metre terrain snap. In the central
+    // patch the very same world knots and gravel should shade every pixel.
+    if (site === 'underfoot') {
+      const shifted = await grab(false, -1e-6);
+      const bed = ground.children[1].material;
+      const shader = bed.vertexShader;
+      bed.vertexShader = shader.replace('stoneLight=cobbleLight(p,sunlit);', 'stoneLight=1.;')
+        .replace('if(r>=.003){', 'if(false){');
+      bed.needsUpdate = true;
+      const plain = await grab(false);
+      bed.vertexShader = shader;
+      bed.needsUpdate = true;
+      const samples = actual.map((pixels, k) => {
+        const {z:w,w:h} = eye.cameras[k].viewport;
+        let shaded = 0, changed = 0, lit = 0;
+        for (let y = Math.floor(h*.3); y < h*.7; y++)
+          for (let x = Math.floor(w*.3); x < w*.7; x++) {
+            const i = (y*w+x)*4;
+            if (pixels[i] > 20) lit++;
+            if (plain[k][i]-pixels[i] > 4) shaded++;
+            if (Math.abs(shifted[k][i]-pixels[i]) > 2) changed++;
+          }
+        return {lit, shaded, changed};
+      });
+      return {samples};
+    }
     const eyes = actual.map((data, k) => {
       let changes = 0,
         lit = 0,
@@ -128,8 +156,16 @@ export async function checkTitanVisibility(page, site) {
       submitted: triangles(false),
       full: triangles(true),
     };
-  });
+  }, site);
   console.log('Titan visibility', site, JSON.stringify(result));
+  if (site === 'underfoot') {
+    assert.equal(result.samples.length, 2);
+    for (const { lit, shaded, changed } of result.samples) {
+      assert.ok(lit > 10000 && shaded > 100);
+      assert.ok(changed < 10);
+    }
+    return;
+  }
   const turned = site.startsWith('turn');
   assert.equal(result.grids.length, site === 'shore' || turned ? 2 : 1);
   for (const grid of result.grids)
