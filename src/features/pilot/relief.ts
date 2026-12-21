@@ -180,22 +180,28 @@ function jovianGround(p: Vector3, id: 'io' | 'callisto' | 'ganymede', color: Col
     const wall = 1 - smooth(Math.abs(r - 0.009), 0.0003, 0.0024);
     const depression = 1 - smooth(r, 0.004, 0.0088);
     const rim = Math.max(wall, smooth(relief, 0.00004, 0.00055));
+    // Eroded ice stands above a darker mantle in irregular clusters.
+    const remnants = smooth(rubble + .27 * ridges, .55, .91);
+    const knobs = remnants * smooth(field(p, 1130) + .3 * rubble, .46, .98);
     color
       .copy(oldIce)
-      .lerp(brokenIce, 0.82 * rim)
+      .lerp(brokenIce, Math.max(0.82 * rim, knobs))
       .multiplyScalar(0.29 + 0.56 * rubble + 0.42 * broad + Math.max(-0.2, relief * 310));
-    return base + 0.00142 * broad + 1.18 * relief + 0.0012 * wall - 0.00142 * depression;
+    return base + 0.00142 * broad + 1.18 * relief + 0.0012 * wall - 0.00142 * depression + .00023 * knobs;
   }
   // Grooved bands cross darker impact terrain. Vary the direction of
   // the grooves across domains, keeping their phase continuous.
   const band = smooth(field(p, 34) + 0.17 * ridges, 0.31, 0.5);
   const fault = (0.68 * x + y - 0.31 * z + 0.005 * broad + 0.00068 * ridges) * 1340;
   const rib = 0.5 + 0.5 * Math.cos(fault + 0.62 * Math.sin(0.31 * fault));
+  // Smaller, interrupted sets of ridges run along the broad swells.
+  const rift = Math.abs(Math.sin(2.24 * fault + 1.84 * rubble + 1.34 * ridges));
+  const ledge = band * (1 - rift) * smooth(rubble + .25 * broad, .18, .76);
   color
     .copy(darkIce)
-    .lerp(brokenIce, band * (0.38 + 0.52 * rib))
+    .lerp(brokenIce, band * (0.31 + 0.43 * rib) + .23 * ledge)
     .multiplyScalar(0.61 + 0.6 * rubble + Math.max(-0.24, relief * 255));
-  return base + 0.0013 * broad + 0.00116 * band * rib + relief * (1 - 0.75 * band);
+  return base + 0.0013 * broad + 0.00105 * band * rib + .00019 * ledge + relief * (1 - 0.75 * band);
 }
 const original = new Color();
 const body = new Vector3();
@@ -407,8 +413,8 @@ let ioFineIndices: Uint16BufferAttribute | undefined;
 export function buildTile(tile: Tile, radius: number, id: TerrainId, coarse?: BufferGeometry) {
   const steps = coarse ? fineSegments : segments;
   const { face, u, v, key } = tile;
-  const volcanic = id === 'io' || rockyWorld(id);
-  const vertex = (volcanic ? clinker : block).attributes.position;
+  const shapedRocks = id !== 'moon' && id !== 'europa';
+  const vertex = (shapedRocks ? clinker : block).attributes.position;
   const n = steps + 1,
     count = n * n;
   const positions = new Float32BufferAttribute(new Float32Array((count + rockCount * vertex.count) * 3), 3);
@@ -429,7 +435,7 @@ export function buildTile(tile: Tile, radius: number, id: TerrainId, coarse?: Bu
       positions.setXYZ(i, p.x, p.y, p.z);
       colors.setXYZ(i++, color.r, color.g, color.b);
     }
-  const tris = volcanic
+  const tris = shapedRocks
     ? coarse ? (ioFineIndices ??= gridIndices(fineSegments, clinker)) : (ioIndices ??= gridIndices(segments, clinker))
     : coarse ? (fineIndices ??= gridIndices(fineSegments)) : indices;
   const base = new Vector3(),
@@ -449,7 +455,7 @@ export function buildTile(tile: Tile, radius: number, id: TerrainId, coarse?: Bu
     const angle = rand(seed) * 6.28;
     const breadth = .52 + .43 * rand(seed * 31);
     const height = .63 + .24 * rand(seed * 17);
-    if (volcanic) {
+    if (shapedRocks) {
       along.set(0, 1, 0);
       if (Math.abs(normal.y) > .98) along.set(1, 0, 0);
       along.cross(normal).normalize().applyAxisAngle(normal, angle);
@@ -457,7 +463,7 @@ export function buildTile(tile: Tile, radius: number, id: TerrainId, coarse?: Bu
     }
     for (let j = 0; j < vertex.count; j++) {
       p.fromBufferAttribute(vertex, j);
-      if (volcanic) {
+      if (shapedRocks) {
         // A canted cap, chipped shoulders and a wide buried foot. Keep
         // relief below the flight clearance even for the largest slab.
         const chip = .8 + .3 * rand(seed * 151 + j);

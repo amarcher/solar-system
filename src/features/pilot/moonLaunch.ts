@@ -8,8 +8,8 @@ import { siteUp } from './relief';
 export const moonFraming = {
   io: { yaw: .19, pitch: -.48, clearance: .00078 },
   europa: { yaw: 0, pitch: 0, clearance: .00068 },
-  ganymede: { yaw: .52, pitch: -.82, clearance: .0035 },
-  callisto: { yaw: -.12, pitch: -.85, clearance: .0038 },
+  ganymede: { yaw: .52, pitch: -.28, clearance: .0035 },
+  callisto: { yaw: -.12, pitch: -.33, clearance: .0038 },
 };
 
 export function moonLaunch(id: Companion, headset: boolean) {

@@ -32,6 +32,7 @@ import { gale, galeAnswer, sunsetHint } from '../features/curiosity/sunset';
 import { hexagonHint } from '../features/rings/hexagon';
 import { goldPair, clipperPair, terraPair, opal, photoVisitRequest, titanPhotoSite, archiveRequest, photoBrief, type PhotoView } from './photoView';
 import { flyoverIds, flyoverWorld, isFlyover } from '../features/pilot/expedition';
+import { galileoContext } from '../features/pilot/galileoTerrain';
 import { galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
 import {voyagerRequest,type Signal} from '../features/voyager/model';
 import { discoveries, finishedDiscoveries, nextDiscovery, discoveryBrief } from '../voice/discovery';
@@ -244,6 +245,7 @@ function describeView(id: string | null, view: ArControls | null) {
     (view.moonMarker ? ' Terrain marked. Offer “Can I see Jupiter from there?” for a preview without moving. Select the icon or say “fly there” to step to the marker. Say “cancel marker” to stay.'
       : view.moonMoving ? '' : ' Select nearby terrain to mark a destination.') +
     (view.moonReturn ? ' Say “back to my spot” for the previous surface viewpoint.' : '') +
+    galileoContext(view.moonSite) +
     (view.moonSite === 'io' ? ' The lava and plume near the default plains launch are imagined. Look left of Jupiter at launch. Elsewhere the plume may be out of sight. The 72 km illustration uses enhanced color and 60× speed. Galileo measured roughly 75 km at Prometheus. Offer “show me Galileo’s photo of the plume” to compare. Offer “show me Io flex” to explain the heat, then “back to my spot” to return in hover.' : '') +
     (view.ioOrigin ? ' Started at the coordinates of ' + view.ioOrigin.name + ' (' + view.ioOrigin.code + '). Juno measured infrared emission there.' : '') +
     ' Offer “show me the original Hubble map” for Jupiter’s clouds. This is an artist’s impression with exaggerated terrain. The sky follows the accelerated model. Jupiter may be behind you or below the horizon. Offer “where is Jupiter?” or “which moons are above the horizon?” for the current viewpoint. Ask “What’s blocking the Sun?” about simulated eclipses. Face a disk and ask “What am I looking at?” to identify it by head direction. Say “go back to orbit” to leave.' +

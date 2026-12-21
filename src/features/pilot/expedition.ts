@@ -1,3 +1,4 @@
+import { galileoContext } from './galileoTerrain';
 import { MoonShadow, shadowHint, stagedHint } from './moonShadow';
 import { goldGuide, studyHint } from './auroraStudy';
 import { auroraBrief } from '../../data/ganymedeAurora';
@@ -151,6 +152,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene += ' The previous viewpoint is saved. Offer “take me back to my spot” to restore it.';
   if (galilean(name) && name !== 'europa' && place.level === 'surface') {
     if (place.ioOrigin) scene += ' Started at the coordinates of ' + place.ioOrigin.name + ' (' + place.ioOrigin.code + '). Juno measured infrared emission here. The visitor can move away from that position.';
+    scene += galileoContext(name);
     const target = name === 'io' ? 'Europa' : 'Io';
     scene += ' — '+(aim.cruise?.moving?'Flying over ':'Looking out from ')+skyNames[name]+
       '. The local terrain and lighting are an artist’s impression. '+(name==='io'?'The lava and plume near the default plains launch are imagined. Look left of Jupiter at launch. Elsewhere the plume may be out of sight. The 72 km illustration uses enhanced color and 60× speed. Galileo measured roughly 75 km at Prometheus. Offer “show me Galileo’s photo of the plume” to compare. For the cause, offer “show me Io flex” and wait for consent. Offer “show me Io’s hot spots” to compare with historical Juno measurements from orbit. ':'')+'Motion is accelerated. Offer “start flying”, “hover”, “which moons are above the horizon?”, “look at '+target+'” or “look back at Jupiter”. A turn stays at this site and releases the camera.';

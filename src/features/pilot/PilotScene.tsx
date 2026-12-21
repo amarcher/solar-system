@@ -3,6 +3,7 @@ import { callistoRequest } from './callistoLap';
 import { isSelk, selkAnswer } from '../dragonfly/selk';
 import { auroraRequest, useAuroraStudy, goldGuide } from './auroraStudy';
 import { auroraNote, auroraSource } from '../../data/ganymedeAurora';
+import { terrainExample } from './galileoTerrain';
 import { moonLaunch } from './moonLaunch';
 import { useJournal } from '../journal/useJournal';
 import {sandStudy,sandNote} from '../dragonfly/washField';
@@ -288,6 +289,12 @@ function startFlyover(flyover: Flyover, reduced: boolean): Entry {
     aim.yaw = .43;
     aim.zoom = 1.1;
   }
+  // Keep Jupiter inside a narrow frame and leave room below for the terrain.
+  // Only a fresh web arrival uses this crop. Saved views keep their bearings.
+  if (innerWidth < innerHeight && (moon === 'ganymede' || moon === 'callisto')) {
+    aim.yaw = moon === 'ganymede' ? .075 : .02;
+    aim.pitch = moon === 'ganymede' ? -.41 : -.46;
+  }
   aim.cruise.moving = !reduced;
   return {
     step: 0,
@@ -568,6 +575,7 @@ function Flight({ host, saved }: FlightProps) {
   );
   const [selected, select] = useState<Destination | undefined>(() => sharedSite
     ? { kind: 'moon', id: 'io', name: 'Io', hotSpot: sharedSite } : undefined);
+  const geology = place.level === 'surface' && selected && selected.id === place.moon ? terrainExample(selected.id) : undefined;
   const [suggestions] = useState(sceneSuggestions);
   const [message, setMessage] = useState<string | IoAnswer | TitanAnswer | {scene: Nearby; answer: string}>('');
   const [listening, setListening] = useState(false);
@@ -2933,6 +2941,8 @@ function Flight({ host, saved }: FlightProps) {
                     {selected.id === 'ganymede' && place.level === 'orbit'
                       ? <>{auroraNote} {aurora.compare && goldGuide} <a href={auroraSource} target="_blank" rel="noreferrer">NASA · Hubble</a>{' '}</>
                       : <>Artist’s impression of {skyNames[selected.id]}’s surface. Relief and lighting are illustrative.</>}
+                    {geology && <> {geology.observation}{' '}
+                      <a href={geology.source} target="_blank" rel="noreferrer">Galileo · {geology.reference}</a>{' '}</>}
                     {selected.id==='io' && ' Glowing fissures are imagined, separate from Juno measurements.'}
                     {!jupiterDisk?.natural && ' Jupiter and the moons are enlarged. ' }
                     <a href={'https://science.nasa.gov/jupiter/jupiter-moons/'+selected.id+'/facts/'}
