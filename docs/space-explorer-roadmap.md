@@ -24,7 +24,7 @@ Open [the spatial model](https://spaceexplorer.tech/ar?scene=eclipse&shadow=spac
 
 In VR choose Look from Tycho and look up. Resume to watch the Sun emerge. The Sun, Earth and their separation are magnified together eightfold. This is a stationary overlook using 128 m Tycho elevation samples. Surface detail, the atmospheric rim and exposure are illustrative. Terrain lighting uses the actual solar direction and local solar coverage, without terrain cast shadows. Back returns to the model at the same time.
 
-Run XR_LUNAR=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs against a Vite dev server with VITE_ELEVENLABS_AGENT_ID=local-scripted-session. Repeat with ROOM_GUIDE=1 XR_SPACE=1. Stereo emulation covers Stella requests, viewpoint continuity and room boundaries. Physical Quest comfort, frame timing, casting and live speech still need a headset pass.
+Run XR_LUNAR=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs against a Vite dev server with VITE_ELEVENLABS_AGENT_ID=local-scripted-session. Repeat with ROOM_GUIDE=1 XR_SPACE=1. Stereo emulation covers Stella requests, viewpoint continuity and room boundaries. The eclipse check delays Earth, cloud, night-light and Moon images until totality. It reads the compiled shader bindings and samples both worlds in each eye before and after the downloads, with the eclipse paused. Set SHOTS=1 to save the space and Earth views. Physical Quest comfort, frame timing, casting and live speech still need a headset pass.
 
 ### Listen with the notes closed
 

@@ -1,3 +1,4 @@
+import { checkEclipseMaps } from './check-eclipse-maps.mjs';
 import { checkTitanVisibility } from './check-titan-visibility.mjs';
 import { holdCoast } from './hold-coast.mjs';
 import { checkNamedHeadlines } from './check-named-headlines.mjs';
@@ -133,7 +134,11 @@ try {
         },
       }),
     );
-    await p.route('**/*', (route) => {
+    const delayedMoon = Promise.withResolvers();
+    await p.route('**/*', async (route) => {
+      if (process.env.XR_LUNAR && /\/(earth_diffuse|earth_clouds|lro_moon_diffuse|BlackMarble_[^/]+)\.jpg$/.test(route.request().url())) {
+        await delayedMoon.promise;
+      }
       const url = new URL(route.request().url());
       if (url.origin !== guide.origin) {
         audio?.external.push(url.hostname);
@@ -744,9 +749,12 @@ try {
       await mesh('Shadow Earth');
       await say('Show me totality');
       await context('06:58');
+      await checkEclipseMaps(p, delayedMoon.resolve);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/eclipse-space-'+room+'.png'});
       const held=await offset();
       await say('Show me the Moon from Earth');
       await p.waitForFunction(()=>!scene.getObjectByName('Shadow Earth'));
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/eclipse-moon-'+room+'.png'});
       assert.deepEqual(await offset(),held);
       await say('Show me the eclipse from Tycho');
       if(room){
