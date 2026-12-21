@@ -1983,6 +1983,32 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.JUPITER_SHADOW) {
+    // The same frozen Explore orbits, changing just Jupiter’s position
+    // around the Sun. Europa's shadow crosses the disk in the first view.
+    for (const [jupiter, expected] of [
+      ['tom2y', 'Europa was casting a shadow at 6 o’clock about 40%'],
+      ['i0000', 'no Galilean moon’s shadow was centered'],
+    ]) {
+      const phases = '1' + '00000'.repeat(4) + jupiter + '00000'.repeat(5) +
+        '90000' + '00000' + '90000' + 'r0000' + '00000'.repeat(6);
+      await p.goto('/planets/jupiter/moons/europa?scene=orbit&viewpoint=1,0,0,0.21,0,1&skySize=mean&phases=' + phases,
+        { waitUntil: 'networkidle' });
+      await p.keyboard.press('v');
+      await p.getByRole('button', { name: 'Talk to Stella' }).click();
+      await wait('mean apparent size');
+      const initial = p.url();
+      await say('What’s that dark spot on Jupiter?');
+      await wait('Answer in place. When you asked, ' + expected);
+      console.log(await p.evaluate(() => updates.findLast(m => m.startsWith('Answer in place.'))));
+      const reply = await p.evaluate(() => session.clientTools.navigate_to_planet({ name: 'Jupiter' }));
+      assert.match(reply, /^No change made/);
+      assert.equal(p.url(), initial);
+    }
+    assert.deepEqual(errors, []);
+    await browser.close();
+    process.exit(0);
+  }
   await p.goto(process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
   await p.locator('.pilot').waitFor({ state: 'attached' });
   await p.keyboard.press('v');
