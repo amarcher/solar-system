@@ -80,7 +80,7 @@ const SETTING = [
 /** What the child is looking at right now, for the guide. */
 export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMode='all',alignment='',transit='',surface?:TitanSite,seaPaused=false,observation?:{site:IoSite;visible:boolean;arriving?:boolean},savedSite?:TitanSite,titanMotion:import('./titanSite').TitanMotion='ground',titanIR=false,ioFlex=false,spaceOn=false):string {
   const rhythm = orbits!=='all' && !!focusId && (focusId==='jupiter' || resonant(focusId));
-  const controls = 'Offer “surprise me” to choose one scene or “show me nearby scenes” to reveal available icons. Point at an icon briefly to see its name. The exit arrow stays available. Select the three dots, look down, pinch or click in empty space, or say “show controls” to reveal extra actions. ';
+  const controls = 'Offer “show me something I haven’t seen before” to skip stops visited since launch, “surprise me” to choose one scene or “show me nearby scenes” to reveal available icons. Point at an icon briefly to see its name. The exit arrow stays available. Select the three dots, look down, pinch or click in empty space, or say “show controls” to reveal extra actions. ';
   const motion={
     flight:'Flying over the dunes on a fixed heading. Looking around does not steer. Select empty space to hover. Offer “hover” or “land here”.',
     hover:'Hovering over the dunes. Face a direction and say “start flying” to set a new course, or “land here”.',

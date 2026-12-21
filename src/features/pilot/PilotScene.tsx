@@ -49,7 +49,7 @@ import { TideGestures } from './TideGestures';
 import { resonant } from './resonance';
 import { EuropaRise, riseLabel, riseLink, riseRequest } from './europaRise';
 import { IoOrbitGuide } from './IoOrbitGuide';
-import { nextDiscovery } from '../../voice/discovery';
+import { discoveries, finishedDiscoveries, nextDiscovery } from '../../voice/discovery';
 import { icons } from './icons';
 import { shadowChapter, shadowSide, shadowMaximum, shadowSpeed, shadowRun, runningShadow } from '../../journey/shadow';
 import { useCoast } from './useCoast';
@@ -630,7 +630,9 @@ function Flight({ host, saved }: FlightProps) {
     openNearby(related[index]);
     return 'Opening ' + choices[index] + '. Wait for confirmation before describing it.';
   }
-  const discovery = nextDiscovery('screen', isExpedition(destination) ? destination : undefined, world);
+  const activeScene = isExpedition(destination) ? destination : undefined;
+  const discovery = nextDiscovery('screen', activeScene, world);
+  useEffect(() => { discoveries.visit(activeScene); }, [activeScene]);
   useEffect(() => {
     if (direct || !destination) return;
     const url = new URL(location.href);
@@ -1886,7 +1888,9 @@ function Flight({ host, saved }: FlightProps) {
     const topic = newsTopic(text, place.level === 'system' ? undefined : place.moon ?? place.planet);
     const request = topic ? 'news' : guideRequest(text, true, watchSky ? place.planet : undefined, pass || abovePass || europaPass)
       ?? commandShortcut(text);
-    const guide = isExpedition(accepted) ? accepted : request === 'discover' ? discovery : request;
+    const guide = isExpedition(accepted) ? accepted : request === 'discover' ? discovery
+      : request === 'unseen' ? discoveries.fresh('screen', discovery, activeScene) : request;
+    if (request === 'unseen' && !guide) { setMessage(finishedDiscoveries); return; }
     if (place.level === 'orbit' && landingTarget.site && parsed?.[0] === 'land' &&
         (!parsed[1] || parsed[1].id === landingTarget.id)) return send('land', landingTarget);
     if (guide === 'news') {

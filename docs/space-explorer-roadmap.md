@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Show me something I haven’t seen before
+
+[Start at the dunes](https://spaceexplorer.tech/?scene=titan), ask Stella “Show me Kraken Mare”, then “Take me somewhere new”. The next stop is Europa because you already saw the dunes. You can also press V and type each request. “Surprise me” and “Show me another scene” still follow the regular route.
+
+Only the current page remembers which discovery scenes were active. Cancelling a request before arrival leaves the destination available. Each mode has its own route. Room mode stays in the room. When all stops on a route have been visited, the camera stays put and Stella can offer a repeat. Reloading clears this memory.
+
+Run UNSEEN=1 with check-guide.mjs or check-headset.mjs on the scripted Stella server. For the headset set XR_GUIDE to that server and add ROOM_GUIDE=1 to test the floating model. DISCOVER=1 with check-guide.mjs exercises the full screen route and the duplicate navigation guard at the last stop.
+
 ### Standing in the Shadow · guided journey
 
 Choose the copper Moon in Explore scenes or say “Start Standing in the Shadow”. [Earth](https://spaceexplorer.tech/?scene=eclipse&journey=standing-in-shadow), [space](https://spaceexplorer.tech/?scene=eclipse&journey=standing-in-shadow&stop=shadow-space) and [Tycho](https://spaceexplorer.tech/?scene=eclipse&journey=standing-in-shadow&stop=shadow-tycho) open paused at 06:58 UTC. Choose Next or Previous to compare perspectives at the current time. Resume journey returns from a detour. Use the chapter dots for notes, a clean chapter link, and optional narration when a local English voice is available. Stella takes over when a live conversation begins.

@@ -1854,6 +1854,27 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.UNSEEN) {
+    // Enter the dunes without Stella, then ask for a new place from the sea.
+    await p.goto('/?scene=titan');
+    await p.locator('.pilot').waitFor({state:'attached'});
+    await p.keyboard.press('v');
+    await p.getByRole('button', {name:'Talk to Stella'}).click();
+    await wait('organic dunes');
+    await say('Show me Kraken Mare');
+    await wait('Kraken Mare, Titan');
+    await p.waitForURL(url => url.searchParams.get('scene') === 'kraken');
+    await p.waitForTimeout(1500);
+    await say('Show me something I haven’t seen before');
+    await wait('Preparing europa.');
+    assert.match(await p.evaluate(() => session.clientTools.explore_scene({scene:'discover'})), /already handled/);
+    await wait('Europa’s ice.');
+    await p.waitForURL(url => url.searchParams.get('scene') === 'europa');
+    assert.deepEqual(errors, []);
+    console.log('Initial Titan visit skipped from Kraken Mare, confirmed Europa');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.DIRECT_TIDE) {
     await p.goto('/');
     await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
@@ -3408,6 +3429,7 @@ try {
     for (const [id, cue] of [
       ['europa', 'Europa’s ice.'],
       ['io-transit', 'Staged Io transit'],
+      ['europa-eclipse', 'Staged solar eclipse on Europa'],
       ['resonance', 'Drag a moon along its orbit'],
       ['tide-lineup', '[Tidal comparison]'],
       ['io-flex', 'The dashed outline'],
@@ -3434,6 +3456,11 @@ try {
       console.log('Confirmed discovery', id);
       seen.add(id);
     }
+    const last = p.url();
+    await say('Take me somewhere new');
+    await wait('visited every stop');
+    assert.match(await tool('go_back',{}), /already handled/);
+    assert.equal(p.url(), last);
     assert.deepEqual(errors, []);
   }
   await say('How far is Saturn from the Sun?');
@@ -3579,7 +3606,7 @@ try {
   await say('Restore eccentric orbits.');
   await wait('Restoring the exaggerated eccentric orbits');
   await say('Show me the eclipse from the Moon.');
-  await wait('Peak slope, telephoto.');
+  await wait('Central peak slope, telephoto lens.');
   assert.match(await tool('navigate_to_moon', { name: 'Moon' }), /already handled/);
   await say('Pause');
   await wait('Requested pause');
@@ -3589,6 +3616,8 @@ try {
   await slider.focus();
   await p.keyboard.press('Home');
   for (let i = 0; i < 5; i++) await p.keyboard.press('PageUp');
+  // Halfway through the longer replay is now 07:00. Sample 06:50 as in check-eclipse.
+  for (let i = 0; i < 10; i++) await p.keyboard.press('ArrowLeft');
   await wait('Totality · paused at 06:50:00 UTC');
   // Measure the illuminated limb in actual WebGL frames at the same instant.
   const diameter = async (name) => {

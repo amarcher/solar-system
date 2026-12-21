@@ -8,7 +8,7 @@ import { ringHint } from '../components/scene/ringShadow';
 import { pullExplanation, type PullPair } from '../features/pilot/pullGuide';
 import { orbitHint, type PointOrbit } from './orbitGuide';
 import { isSkyTurn } from '../features/pilot/galileanSky';
-import { nextDiscovery, discoveryBrief } from './discovery';
+import { discoveries, finishedDiscoveries, nextDiscovery, discoveryBrief } from './discovery';
 import { isFlightControl, type FlightControl } from '../features/pilot/flightControls';
 import { isAlignment, isOrbitPace, type OrbitPace, type AlignmentRequest } from '../features/pilot/alignment';
 import { isLensRequest, type LensRequest } from '../features/pilot/optics';
@@ -113,10 +113,12 @@ export function createSceneTools(read: () => SceneVoiceState, handlers: () => Sc
       if(isSkyTurn(scene)||isOrbitPace(scene)||isFlightControl(scene)||isAlignment(scene)||isLensRequest(scene)||scene==='transit-above'||scene==='transit-ice'||scene==='look-parent'||scene==='shore'||scene==='return-dragonfly'||scene==='inspect-dragonfly'||scene==='touchdown'||scene==='circular'||scene==='eccentric'||scene==='fly'||scene==='hover'||scene==='pause'||scene==='play')return handlers().onFlightAction?.(scene)??'Open an immersive scene first.';
       const open=handlers().onExpedition;
       if(!read().canExplore||!open)return 'Finish the current experience and return to Explore or Orrery first.';
-      if(scene==='discover'){
-        const {nav, discovery}=read();
+      if(scene==='discover' || scene==='unseen'){
+        const {nav, discovery, activeScene}=read();
         const world=nav.level==='moon'?nav.moonId:nav.level==='planet'?nav.planetId:undefined;
-        const next=discovery ?? nextDiscovery('screen', undefined, world);
+        const start=discovery ?? nextDiscovery('screen', activeScene, world);
+        const next=scene==='unseen' ? discoveries.fresh('screen',start,activeScene) : start;
+        if (!next) return finishedDiscoveries;
         open(next);
         return 'Preparing '+next+'. '+discoveryBrief(next);
       }

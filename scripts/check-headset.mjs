@@ -254,7 +254,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -2840,6 +2840,28 @@ try {
       assert.ok(await p.evaluate(() => xr.isPresenting && eye.cameras.length === 2));
       assert.deepEqual(guideErrors, []);
       console.log(room ? 'AR' : 'VR', 'Spoken selection kept the stereo scene active');
+      await browser.close();
+      process.exit(0);
+    }
+    if (process.env.UNSEEN) {
+      await p.waitForFunction(() => window.guide);
+      await say('Show me how Jupiter stretches Io');
+      await context('The dashed outline marks a sphere');
+      await p.waitForFunction(() => scene.getObjectByName('Io equal-volume reference') && !scene.getObjectByName('JIRAM 4.8 μm'));
+      await p.waitForTimeout(3500);
+      await say('Compare the tides');
+      await context('[Tidal comparison]');
+      await p.waitForFunction(() => scene.getObjectByName('Tide portrait europa')?.material.map);
+      await p.waitForTimeout(3500);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/before-fresh-'+room+'.png'});
+      await say('Stella, take us somewhere we’ve never been to before');
+      assert.match(await p.evaluate(()=>guide.clientTools.explore_scene({scene:'discover'})), /already handled/);
+      await context('266 hot spots mapped');
+      await p.waitForFunction(() => scene.getObjectByName('JIRAM 4.8 μm') && !scene.getObjectByName('Tide comparison'));
+      await p.waitForTimeout(4100);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/after-fresh-'+room+'.png'});
+      assert.deepEqual(guideErrors, []);
+      console.log(room ? 'Room' : 'VR', 'Skipped the visited Io flexing view, confirmed Juno');
       await browser.close();
       process.exit(0);
     }
@@ -6365,6 +6387,7 @@ try {
       'Illustrated organic dunes',
       '[VR · Europa]',
       '[Io transit]',
+      'Staged solar eclipse on Europa',
       '4:2:1 illustration',
       '[Tidal comparison]',
       'The dashed outline marks a sphere',

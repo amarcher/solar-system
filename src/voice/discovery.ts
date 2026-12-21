@@ -27,6 +27,28 @@ export function nextDiscovery(
   return route[0];
 }
 
+// One running page, shared by manual navigation, typed commands and Stella.
+// Only committed destinations count. Looking for a candidate never consumes it.
+export function discoveryHistory() {
+  const seen = new Set<Expedition>();
+  return {
+    visit(scene?: Expedition) {
+      if (scene) seen.add(scene);
+    },
+    fresh(platform: keyof typeof routes, start: Expedition, current?: Expedition) {
+      const route = routes[platform];
+      const first = Math.max(0, route.indexOf(start));
+      for (let i = 0; i < route.length; i++) {
+        const candidate = route[(first + i) % route.length];
+        if (candidate !== current && !seen.has(candidate)) return candidate;
+      }
+    },
+  };
+}
+
+export const discoveries = discoveryHistory();
+export const finishedDiscoveries = 'We’ve visited every stop on this discovery route in this view. Say “surprise me” to revisit one.';
+
 const cues: Record<Expedition, string> = {
   'io-plains': 'Look for the plume left of Jupiter at the start of the flight. The eruption and lava flows are imagined. Juno measurements are available in the separate heat map.',
   'ganymede-grooves': 'Look for bright grooves crossing darker ground. This landscape illustrates the contrast on Ganymede.',

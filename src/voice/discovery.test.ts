@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { expeditions, type Expedition } from '../features/pilot/expedition';
 import { createTurnGuard, guideRequest, keepView } from './guideRequests';
-import { nextDiscovery } from './discovery';
+import { discoveryHistory, nextDiscovery } from './discovery';
 
 it.each(['Stella, surprise me!', 'Show us something amazing.', 'Can we see another scene?', 'Next scene'])(
   'interprets an explicit invitation: %s',
@@ -59,4 +59,48 @@ it.each(['ar', 'vr'] as const)('connects tidal flexing to Juno measurements in %
   expect(nextDiscovery(platform, undefined, 'io')).toBe('io-flex');
   expect(nextDiscovery(platform, 'tide-lineup')).toBe('io-flex');
   expect(nextDiscovery(platform, 'io-flex')).toBe('io-heat');
+});
+
+it.each([
+  'Stella, show me something I haven’t seen before.',
+  'Could we see a place we have not visited yet?',
+  'Take me somewhere I’ve never been.',
+  'Show us something new!',
+])('distinguishes requests for unvisited scenes from continuing the route: %s', message => {
+  const request = guideRequest(message, true);
+  expect(request).toBe('unseen');
+  const turn = createTurnGuard();
+  turn.begin(request);
+  expect(turn.duplicate('go_back')).toBe(true);
+  expect(turn.duplicate('explore_scene')).toBe(true);
+});
+
+it.each([
+  'What haven’t we seen before?',
+  'Don’t show me something new',
+  'Never take me somewhere new',
+  'Show me something I haven’t seen before and then go home',
+  'Show me something new later',
+])('keeps refusals and questions in place: %s', message => {
+  expect(guideRequest(message, false)).toBeUndefined();
+});
+
+it('only skips confirmed visits, across modes, until a new page starts', () => {
+  const history = discoveryHistory();
+  history.visit('titan');
+  expect(history.fresh('screen', 'titan', 'kraken')).toBe('europa');
+  expect(history.fresh('vr', 'titan')).toBe('europa');
+  expect(history.fresh('ar', 'titan')).toBe('io-transit');
+  history.visit('io-transit');
+  expect(history.fresh('ar', 'io-transit')).toBe('europa-eclipse');
+  expect(discoveryHistory().fresh('screen', 'titan')).toBe('titan');
+});
+
+it.each(['screen','ar','vr'] as const)('wraps once and leaves the camera alone at exhaustion in %s', platform => {
+  const history = discoveryHistory();
+  for (const scene of expeditions) if (scene !== 'io-transit') history.visit(scene);
+  expect(history.fresh(platform, 'io-heat')).toBe('io-transit');
+  expect(history.fresh(platform, 'io-heat', 'io-transit')).toBeUndefined();
+  history.visit('io-transit');
+  expect(history.fresh(platform, 'io-heat')).toBeUndefined();
 });
