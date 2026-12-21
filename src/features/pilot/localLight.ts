@@ -1,3 +1,4 @@
+import { solarShadow } from '../../components/scene/solarShadow';
 import { rockMaterial } from './rockMaterial';
 import { rockyWorld } from './rockyWorld';
 import { heights, datedShadow } from './datedLight';
@@ -227,6 +228,7 @@ export function localLight(planet: Planet, ice?: import('three').Data3DTexture) 
   }
   return {
     update,
+    parent,
     sun,
     planet: material('planet'),
     satellite: material('satellite'),
@@ -243,13 +245,9 @@ const declarations = `
  uniform float terrainTravel;
  uniform vec3 solarDirection, airTint, bounceTint;
  uniform vec4 localParent,localMoons[4];
+ ${solarShadow}
  float sunlightPast(vec4 blocker) {
-   vec3 delta=blocker.xyz-localPoint;
-   float depth=dot(delta,solarDirection);
-   if(depth<=0. || blocker.w<=0.) return 1.;
-   float distanceToAxis=length(delta-depth*solarDirection);
-   float soft=min(blocker.w*.55,depth*.009+blocker.w*.035);
-   return smoothstep(blocker.w-soft,blocker.w+soft,distanceToAxis);
+   return solarVisibility(blocker,localPoint,solarDirection);
  }
 `;
 const planetLight = `

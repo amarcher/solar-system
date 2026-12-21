@@ -456,6 +456,9 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
           />
         </mesh>
 
+        {moon.id === 'titan' && !!parentRadius && lighting && (
+          <TitanHaze flight={lighting} mapped={false} radius={visualRadius} selected={false} />
+        )}
         {moon.id === 'titan' && !parentRadius && (selected || chart || headsetSpectrum) && <TitanHaze headset={headsetSpectrum} mapped={!!diffuseMap} radius={visualRadius} selected={selected} />}
 
         {/* Enlarged invisible hit area */}

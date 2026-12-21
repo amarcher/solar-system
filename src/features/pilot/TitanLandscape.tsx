@@ -1301,6 +1301,7 @@ function useTitanResources(native?: TrackedSite) {
     },
     [uniforms],
   );
+  const bed = useRef<Mesh>(null);
   const rainMesh=useRef<Mesh>(null);
   const drops=useMemo(()=>dropGeometry(stereo && photographic),[stereo]);
   const dry = useRef<Group>(null);
@@ -1349,7 +1350,7 @@ function useTitanResources(native?: TrackedSite) {
     const sweep = native.mare ? speed * nominalExposure : 0;
     uniforms.travel.value.set(sweep * course.x, sweep * course.z);
   });
-  return { uniforms, rocks, gravel, distant, dry, wet, bank, talus, drops, rainMesh };
+  return { uniforms, rocks, gravel, distant, bed, dry, wet, bank, talus, drops, rainMesh };
 }
 function stoneField(radius: number, detail: number) {
   const geo = new InstancedBufferGeometry();
@@ -1575,6 +1576,7 @@ function TitanMeshes({
   rocks,
   gravel,
   distant,
+  bed,
   dry,
   wet,
   bank,
@@ -1610,7 +1612,7 @@ function TitanMeshes({
           depthFunc={overlay ? AlwaysDepth : LessEqualDepth}
         />
       </mesh>
-      <mesh raycast={ignoreRaycast} renderOrder={overlay?-14:-1} frustumCulled={false}>
+      <mesh ref={bed} raycast={ignoreRaycast} renderOrder={overlay?-14:-1} frustumCulled={false}>
         <planeGeometry args={dunes ? [1, 1, 128, 128] : stereoSea ? [1,1,192,192] : [1, 1, 384, 384]} />
         <shaderMaterial
           uniforms={uniforms}
@@ -1784,8 +1786,15 @@ export function TitanLandscape({
       return;
     }
     const mare = !!view.current.mare;
-    if (resources.dry.current) resources.dry.current.visible = !mare;
-    if (resources.wet.current) resources.wet.current.visible = mare;
+    // A single sky pass fades through opaque mist. Drawing the bed, sea
+    // and cliffs with the same partial alpha stacks their silhouettes over
+    // the orbital globe even though the mist has hidden all surface detail.
+    const cloudBase = 0.22;
+    const belowClouds = amount >= cloudBase;
+    uniforms.alpha.value = MathUtils.smoothstep(amount, 0, cloudBase);
+    if (resources.bed.current) resources.bed.current.visible = belowClouds;
+    if (resources.dry.current) resources.dry.current.visible = belowClouds && !mare;
+    if (resources.wet.current) resources.wet.current.visible = belowClouds && mare;
     const x = cruise?.east ?? 0,
       z = cruise?.south ?? 0;
     updateSite(uniforms, x, z, mare, view.current.paused ? 0 : dt, clock, view.current.inspection?.part,shower,false,drive?.before);
@@ -1860,9 +1869,8 @@ export function TitanLandscape({
         eye.matrix.elements[2], mare, uniforms.seconds.value, amount < .95,uniforms.rain.value,drive?.motion);
     }
     eye.updateProjectionMatrix();
-    uniforms.alpha.value = MathUtils.smoothstep(amount, 0, 0.24);
     const entryHaze = !mare && cruise ? 0.38 * MathUtils.smoothstep(cruise.height, 7, 39) : 0;
-    uniforms.mist.value = 1 - (1 - entryHaze) * MathUtils.smoothstep(amount, 0.22, 0.76);
+    uniforms.mist.value = 1 - (1 - entryHaze) * MathUtils.smoothstep(amount, cloudBase, 0.76);
     // The ring scene draws at priority 10. Keep the outgoing live coast
     // over it until the circular opening reaches the corners.
     if(crossing){
