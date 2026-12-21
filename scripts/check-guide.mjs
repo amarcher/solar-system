@@ -674,6 +674,38 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.DRAGNS) {
+    const link = 'https://science.nasa.gov/directorates/smd/nasas-dragonfly-gears-up-to-probe-titan-element-by-element/';
+    await p.clock.setFixedTime(new Date('2026-12-21T12:00Z'));
+    await p.route('**/api/astronomy-news', r=>r.fulfill({json:[{
+      title:'NASA’s Dragonfly Gears Up to Probe Titan, Element by Element', published:'2026-12-18', link,
+      excerpt:'Engineers on Earth installed DraGNS on Dragonfly.',
+    }]}));
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const story=p.getByRole('button',{name:'See how DraGNS works'});
+    await say('Any Dragonfly news?');
+    await story.waitFor();
+    await story.click();
+    const signals=()=>p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('DraGNS signals')?.instanceColor));
+    await signals();
+    await say('Show me the drill');
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Titan grains')?.instanceColor));
+    await say('Show me the detectors');
+    await signals();
+    await say('Back to the story');
+    await story.waitFor();
+    await say('Show me that instrument');
+    await signals();
+    await p.goBack();
+    await story.waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Dragonfly news, detectors, drill and story return passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.NEWS_WORLDS) {
     const link='https://science.nasa.gov/earth/earth-observatory/a-gold-view-of-the-blue-planet/';
     const date='2026-12-18';

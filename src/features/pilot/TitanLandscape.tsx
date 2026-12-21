@@ -6,6 +6,7 @@ import {bedWidth} from '../dragonfly/sandBed';
 import {Downwash} from '../dragonfly/Downwash';
 import {FlightDiscs} from '../dragonfly/FlightDiscs';
 import type {RotorDrive} from '../dragonfly/useRotorDrive';
+import { DetectorPath } from '../dragonfly/DetectorPath';
 import { SamplePath } from '../dragonfly/SamplePath';
 import { RotorPaths } from '../dragonfly/RotorPaths';
 import {windowFragment, type ShoreWindow} from './aperture';
@@ -1559,6 +1560,7 @@ function Dragonfly({
     >
       {drive?.flight && <FlightDiscs flight={drive.flight}/> }
       {drive?.sampling && <SamplePath paused={drive.paused} eye={eye} />}
+      {drive?.detecting && <DetectorPath paused={drive.paused} eye={eye} />}
       <RotorPaths drive={drive} eye={eye} focus={uniforms.craftFocus} />
       <shaderMaterial
         vertexColors

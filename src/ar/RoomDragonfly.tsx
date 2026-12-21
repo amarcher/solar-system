@@ -1,4 +1,5 @@
 import type {RotorDrive} from '../features/dragonfly/useRotorDrive';
+import { DetectorPath } from '../features/dragonfly/DetectorPath';
 import { SamplePath } from '../features/dragonfly/SamplePath';
 import { RotorPaths } from '../features/dragonfly/RotorPaths';
 import { partIds, type CraftPart } from '../features/dragonfly/parts';
@@ -82,6 +83,7 @@ export function RoomDragonfly({
       >
         <mesh ref={mesh} name="Room rotorcraft" visible={false} position-y={-0.8}>
           {drive.sampling && <SamplePath paused={drive.paused} />}
+          {drive.detecting && <DetectorPath paused={drive.paused} />}
           <RotorPaths drive={drive} focus={focus} />
           <meshStandardMaterial onBeforeCompile={shader => roomFinish(focus,shader)} vertexColors side={DoubleSide} metalness={0.24} roughness={0.49} />
         </mesh>

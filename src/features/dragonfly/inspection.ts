@@ -18,6 +18,7 @@ export function inspectFrom(aim: Aim): Inspection | undefined {
 export function showPart(view: Inspection, part: CraftPart): Inspection {
   const side = Math.sin(view.yaw - lander.yaw) >= 0 ? 1 : -1;
   const yaw = lander.yaw + side * (part === 'rotors' ? 0.65 : Math.PI / 2);
+  if (part === 'dragns') return { framing: true, part, yaw, elevation: 0.16, zoom: 0.82 };
   if (part === 'skids') return { framing: true, part, yaw, elevation: 0.12, zoom: 0.94 };
   if (part === 'rotors') return { framing: true, part, yaw, elevation: 1.22, zoom: 1 };
   // Look down the length of the vehicle so the folded dish fits even

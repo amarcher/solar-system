@@ -7,7 +7,7 @@ import { galilean } from './galileanSky';
 import { groundHeight } from './relief';
 import { eclipseAim, eclipseEnd, eclipseStart } from './eclipse';
 import type { Host } from './expedition';
-import { inspectFrom } from '../dragonfly/inspection';
+import { inspectFrom, showPart } from '../dragonfly/inspection';
 import { launch } from './flight';
 import type { Aim, Place } from './model';
 import { moonRates, type MoonRate } from './alignment';
@@ -166,6 +166,15 @@ export function readView(start: Host['start'], search: string, moon?: string): V
   }
   const params = new URLSearchParams(search);
   const data = params.get('viewpoint');
+  if (data === null && start === 'titan' && params.get('part') === 'dragns') {
+    // Story shortcut. Preserve the visitor's own camera on shared views.
+    const cruise = { ...launch('titan'), east: 3, south: 6, height: 12, moving: false, tilt: 1 };
+    const aim: Aim = { yaw: .28, pitch: 0, zoom: 1, cruise };
+    const inspection = inspectFrom(aim);
+    if (!inspection) return;
+    aim.dragonfly = showPart(inspection, 'dragns');
+    return { aim, seaTime: 18, paused: false };
+  }
   if (!data || data.length > 200 || !/^1(?:,-?\d+(?:\.\d+)?)+$/.test(data)) return;
   const [, yaw, pitch, zoom, ...rest] = data.split(',').map(Number);
   if (
@@ -282,7 +291,7 @@ export function readView(start: Host['start'], search: string, moon?: string): V
         return;
       aim.dragonfly = { yaw: angle, elevation, zoom: scale };
       const part = params.get('part');
-      if (part === 'antenna' || part === 'rotors' || part === 'skids') aim.dragonfly.part = part;
+      if (part === 'antenna' || part === 'rotors' || part === 'skids' || part === 'dragns') aim.dragonfly.part = part;
     }
     return { ...(mare && params.get('rain')==='1'?{rain:true}:{}),aim: { ...aim, mare, grounded: !!grounded, cruise }, seaTime, paused: !!paused };
   }

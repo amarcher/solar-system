@@ -1,3 +1,4 @@
+import { detectorReport } from '../src/data/dragns.js';
 import { spiralReport } from '../src/data/ngc1365.js';
 import { sunsetReport } from '../src/data/sunsets.js';
 import { fornaxReport } from '../src/data/fornax.js';
@@ -7,7 +8,8 @@ import { northernRelease, northernSummary } from '../src/data/northernCoalsack.j
 import { supernovaRelease, supernovaSummary } from '../src/data/supernova.js';
 // Fixed RSS endpoints. A single center outage should not take down the other feeds.
 const sources = [
-  'https://science.nasa.gov/feed/',
+  // Science publishes only ten items per page, sometimes several pages a day.
+  ...[1, 2, 3, 4, 5].map(page => 'https://science.nasa.gov/feed/' + (page === 1 ? '' : '?paged=' + page)),
   'https://www.nasa.gov/centers-and-facilities/jpl/feed/',
   'https://www.nasa.gov/centers-and-facilities/goddard/feed/',
 ];
@@ -55,15 +57,16 @@ export function newsItems(xml: string, now = Date.now()) {
     const link = field(item, 'link');
     const date = Date.parse(field(item, 'pubDate'));
     if (
-      !/^https:\/\/(science|www)\.nasa\.gov\/(?:missions|solar-system|universe|earth|image-article|news-release|science-research|solar-system-exploration)\//.test(
+      (link !== detectorReport.link && !/^https:\/\/(science|www)\.nasa\.gov\/(?:missions|solar-system|universe|earth|image-article|news-release|science-research|solar-system-exploration)\//.test(
         link,
-      ) ||
+      )) ||
       seen.has(link)
     )
       continue;
     if (!title || title.length > 200 || !Number.isFinite(date) || date > now || now - date > 30 * 86400000)
       continue;
     const excerpt =
+      (link === detectorReport.link && detectorReport.excerpt) ||
       (link === spiralReport.link && spiralReport.excerpt) ||
       (link === sunsetReport.link && sunsetReport.excerpt) ||
       (link === fornaxReport.link && fornaxReport.excerpt) ||

@@ -18,6 +18,7 @@ import { voyagerReport } from '../data/voyager';
 import { voyagerRequest } from '../features/voyager/model';
 import { newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
 import { auroraStoryRequest, auroraModelRequest, auroraOpening, auroraOffer } from '../data/ganymedeAurora';
+import { detectorReport, detectorOffer, detectorRequest, detectorOpening } from '../data/dragns';
 import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from '../voice/junoStory';
 import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOffer, cassiniOpening, archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
 import { newsBrief, recentNews, type NewsItem } from '../voice/news';
@@ -51,6 +52,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
       story.link === sunsetReport.link ? sunsetOffer : '',
       story.archived === 'ganymede-aurora' ? auroraOffer : '',
+      story.link === detectorReport.link ? detectorOffer : '',
       story.archived === 'juno-io' ? junoOffer : '',
       story.archived === 'dragonfly' && photo ? landingOffer : '',
       story.archived === 'cassini-glint' && photo ? cassiniOffer : '',
@@ -176,7 +178,8 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       return answer;
     }
     if (saved && returnToReport(message)) {
-      photo?.();
+      if (saved[index]?.link === detectorReport.link) visit('close-dragns');
+      else photo?.();
       items = saved;
       saved = undefined;
       offered = undefined;
@@ -205,6 +208,12 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       saved = items;
       items = [];
       return answer = Promise.resolve(auroraOpening);
+    }
+    if (story.link === detectorReport.link && detectorRequest(message)) {
+      if (!visit('dragns')) return answer = Promise.resolve('The model is unavailable here. Stay with the story.');
+      saved = items;
+      items = [];
+      return answer = Promise.resolve(detectorOpening);
     }
     if (story.archived === 'juno-io') {
       const evidence = junoEvidence(message);

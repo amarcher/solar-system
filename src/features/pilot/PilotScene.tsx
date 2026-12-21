@@ -26,7 +26,7 @@ import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
 import { rainAnswer, rainSource, drySky, wetSky, weatherChange } from './titanRain';
 import { compareMist, fogSource, hazeSource } from './titanMist';
 import { TideProfile } from './TideProfile';
-import { craftReading, hardware, sampleNote, type CraftPart } from '../dragonfly/parts';
+import { craftReading, hardware, detectorNote, sampleNote, type CraftPart } from '../dragonfly/parts';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { inspectFrom, showPart } from '../dragonfly/inspection';
 import { newsQuery, newsTopic } from '../../voice/newsTopic';
@@ -742,7 +742,7 @@ function Flight({ host, saved }: FlightProps) {
   const tideSound = useTideSound(countable && !host.mapOpen && !photo && !chart, !!host.talking, paused);
   const titanSound = useTitanSound(titan && !host.mapOpen && !photo && !chart, !!host.talking, paused);
   const inspectingCraft=titan && !!entry.aim.dragonfly && modelReady;
-  const drive=useRotorDrive(inspectingCraft,paused,entry.aim.dragonfly?.part==='skids',()=>identifyPart('rotors'),()=>{
+  const drive=useRotorDrive(inspectingCraft,paused,entry.aim.dragonfly?.part,()=>identifyPart('rotors'),()=>{
     const view=entry.aim.dragonfly!;
     if(reducedMotion){
       // A stationary wide view with room above the pad for liftoff.
@@ -2610,6 +2610,8 @@ function Flight({ host, saved }: FlightProps) {
               {drive.flight && button('flightPath',drive.guideLabel,drive.toggleGuide,drive.flight.guide)}
               {drive.flight && button(drive.flight.fixed?'fly':'dunes',drive.flight.fixed?'Follow Dragonfly':'Watch from the dunes',()=>drive.watch(!drive.flight!.fixed))}
               {inspectingCraft && !drive.flight && (!paused || drive.running) && button(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running)}
+              {(drive.sampling || drive.detecting) && button('lens', drive.detecting ? 'Show the drill' : 'Show DraGNS detectors',
+                () => identifyPart(drive.detecting ? 'skids' : 'dragns', true))}
               {inspectingCraft && drive.compareBed && button('wind',drive.bedLabel,drive.toggleBed,drive.before)}
               {inspectingCraft && drive.running && !drive.flight && !paused &&
                 button('wind',drive.washLabel,drive.toggleWash,!drive.gentle)}
@@ -2914,7 +2916,7 @@ function Flight({ host, saved }: FlightProps) {
                 )}
                 {selected.id === 'titan' && !entry.aim.mare && (
                   <small className="pilot-note">
-                    {entry.aim.dragonfly && (drive.flight?scoutNote:drive.sampling?sampleNote:rotorNote)+' '}
+                    {entry.aim.dragonfly && (drive.flight?scoutNote:drive.detecting?detectorNote:drive.sampling?sampleNote:rotorNote)+' '}
                     {entry.aim.dragonfly && (drive.running || entry.aim.dragonfly.part==='rotors') && <>
                       {sandNote}{' '}<a href={sandStudy} target="_blank" rel="noreferrer">APL · Sand experiment concept</a>{' · '}
                     </>}

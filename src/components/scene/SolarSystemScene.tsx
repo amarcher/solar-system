@@ -243,9 +243,20 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   // Hold the matching landscape over the orbit view on every new launch.
   // A live pilot handles its own moon-to-moon flights without this cover.
   const target = entryScene === 'kraken' || entryScene === 'titan' ? entryScene : undefined;
+  const landscapeCover = useRef<HTMLDivElement>(null);
   const [arrival, setArrival] = useState(target);
   const poster = !visit ? target : onTitan && arrival === target ? arrival : undefined;
   if (poster !== arrival) setArrival(poster);
+  function revealLandscape() {
+    const cover = landscapeCover.current;
+    const remove = () => setArrival(current => current === poster ? undefined : current);
+    // Inspection links open beside the craft. Blend from the wide dune
+    // poster only once the terrain pass has actually drawn the landing site.
+    if (!cover || !pilot?.aim.dragonfly || !cover.animate) return remove();
+    if (cover.getAnimations().length) return;
+    const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+    fade.onfinish = remove;
+  }
   const showLabels = requestedLabels && !covered && !poster && !opening;
   const deferring = !!(initialEntry && deferOrbitMaps && (covered || lineup || lunarLighting));
   useEffect(() => {
@@ -435,7 +446,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
 
-        {visit ? <VisitRig onLandscapeDrawn={poster ? () => setArrival(current => current === poster ? undefined : current) : undefined} composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
+        {visit ? <VisitRig onLandscapeDrawn={poster ? revealLandscape : undefined} composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
           moonFrame.camera
         ) : mode === 'sky' ? (
           <TerrestrialRig
@@ -481,7 +492,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
       </Canvas>
       {graphics !== 'ready' && <RecoveryCover titan={onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined} />}
       {graphics === 'ready' && opening && <div aria-hidden="true" data-flight-entry={opening} />}
-      {graphics === 'ready' && poster && <div aria-hidden="true" data-titan-entry={poster} />}
+      {graphics === 'ready' && poster && <div key={poster} ref={landscapeCover} aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>
         <Photo path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {
           if (manual) return location.replace(photoPath);

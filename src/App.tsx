@@ -648,7 +648,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   },[expedition]);
   const sequence = usePlanetSequence();
   const canExplore=!sequence.visible && canOpenLab && mode!=='sky' && !visiting;
-  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain' | 'inside-io', stop?: NamedStop, site?: IoSite, pair?: PullPair, tide?: ReturnType<typeof sourceRequest>) => {
+  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain' | 'inside-io' | 'dragns', stop?: NamedStop, site?: IoSite, pair?: PullPair, tide?: ReturnType<typeof sourceRequest>) => {
     if (!canExplore) return;
     const url=new URL(location.href);
     url.searchParams.delete('viewpoint');
@@ -667,7 +667,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     url.searchParams.delete('melas');
     if (next === 'terrain') url.searchParams.set('terrain','1');
     else url.searchParams.delete('terrain');
-    const scene = next === 'clouds' || next === 'terrain' ? 'orbit' : next === 'inside-io' ? 'io-flex' : next;
+    if (next === 'dragns') url.searchParams.set('part','dragns');
+    const scene = next === 'dragns' ? 'titan' : next === 'clouds' || next === 'terrain' ? 'orbit' : next === 'inside-io' ? 'io-flex' : next;
     const fromJuno = next === 'inside-io' && url.searchParams.get('story') === 'juno-io';
     if (fromJuno) url.searchParams.delete('story');
     const fromLandingMap = next === 'titan' && history.state?.dragonflyStory && url.searchParams.get('observation') === 'dragonfly';
@@ -686,7 +687,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('pull');
     if (stop) url.searchParams.set('alignment', stop);
     else url.searchParams.delete('alignment');
-    history.pushState({...history.state,fromExplorer:true,dragonflyStory:!!fromLandingMap,cassiniStory:!!fromGlint,junoStory:fromJuno},'',url);
+    history.pushState({...history.state,fromExplorer:true,detectorStory:next==='dragns',dragonflyStory:!!fromLandingMap,cassiniStory:!!fromGlint,junoStory:fromJuno},'',url);
     setFactsFor(null);setToolbarOpen(false);setFlight(null);setExpedition(scene);
   }, [canExplore]);
   const openIoSite = (message: string) => {
@@ -724,7 +725,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     canExplore ? () => {
       if (expedition==='io-flex') reenter(n=>n+1);
       openFlight('inside-io');
-    } : undefined, canExplore && !wideOrbit && !cinemaMode ? () => openAurora(false, true) : undefined);
+    } : undefined, canExplore && !wideOrbit && !cinemaMode ? () => openAurora(false, true) : undefined,
+    canExplore ? () => {
+      if (expedition==='titan') reenter(n=>n+1);
+      openFlight('dragns');
+    } : undefined);
   const { backToReport } = news;
   const handleClose = useCallback(() => {
     if (backToReport() || returnToSky()) return;
@@ -1402,6 +1407,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         if (history.state?.auroraStory && history.state?.fromExplorer && expedition==='orbit' && returnToReport(message)) {
           history.back();
           return 'Returning to the 2015 Ganymede report.';
+        }
+        if (history.state?.detectorStory && expedition==='titan' && returnToReport(message)) {
+          history.back();
+          return 'Returning to the Dragonfly instrument report.';
         }
         if (history.state?.junoStory && history.state?.fromExplorer && expedition==='io-flex') {
           if (returnToReport(message)) {
