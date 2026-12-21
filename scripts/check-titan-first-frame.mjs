@@ -7,9 +7,14 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
 });
 try {
-  for (const scene of ['kraken', 'titan', 'journey']) {
+  for (const [scene, entry, path] of [
+    ['flyover', 'kraken', '/planets/saturn?pilot=1&moon=titan&shot=kraken&fly=1&look=photo'],
+    ['landing', 'titan', '/planets/saturn?pilot=1&moon=titan&land=1'],
+    ['kraken', 'kraken', '/?scene=kraken'],
+    ['titan', 'titan', '/?scene=titan'],
+    ['journey', 'kraken', '/?scene=kraken&journey=outer-worlds'],
+  ]) {
     const journey = scene === 'journey';
-    const entry = journey ? 'kraken' : scene;
     const page = await browser.newPage({
       baseURL: base.href,
       viewport: { width: 960, height: 540 },
@@ -27,9 +32,10 @@ try {
       if (url.pathname.includes('/PilotScene')) await waiting;
       return route.continue();
     });
-    await page.goto(journey ? '/?scene=kraken&journey=outer-worlds' : '/?scene=' + entry, {
+    await page.goto(path, {
       waitUntil: 'domcontentloaded',
     });
+    assert.equal(await page.locator('#root').getAttribute('data-titan-entry'), entry);
     const poster = page.locator('[data-solar-canvas] > [data-titan-entry="' + entry + '"]');
     await poster.waitFor({ timeout: 8000 });
     await page.locator('[data-solar-canvas] canvas').waitFor();

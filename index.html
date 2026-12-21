@@ -114,7 +114,13 @@
     <div id="root"></div>
     <script>
       // Start the same backdrop before React and WebGL have loaded.
-      const arrival = new URLSearchParams(location.search).get('scene');
+      const entryQuery = new URLSearchParams(location.search);
+      let arrival = entryQuery.get('scene');
+      // Older shared flyovers describe the landing in pilot parameters.
+      if (!arrival && entryQuery.get('pilot') === '1' && entryQuery.get('moon') === 'titan') {
+        if (entryQuery.get('shot') === 'kraken') arrival = 'kraken';
+        else if (entryQuery.has('land') || entryQuery.has('fly')) arrival = 'titan';
+      }
       if (arrival === 'kraken' || arrival === 'titan') {
         document.getElementById('root').dataset.titanEntry = arrival;
       }
