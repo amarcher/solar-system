@@ -33,7 +33,7 @@ export function commandShortcut(text: string): GuideRequest | undefined {
 
 // Shared by the command box, browser dictation and Stella's client tools.
 // Dispatch only against the current pilot so a site is never guessed.
-export function runFlightAction(pilot: Pilot, action: Exclude<GuideRequest, Expedition | 'news' | 'discover'>): string {
+export function runFlightAction(pilot: Pilot, action: Exclude<GuideRequest, Expedition | 'news' | 'discover' | 'unseen'>): string {
   const place = pilot.place;
   if(action==='jupiter-horizon') return pilot.markHorizon?.() ?? 'First focus a Galilean moon in ordinary orbit view.';
   if (action === 'orbit' || action === 'return-site')

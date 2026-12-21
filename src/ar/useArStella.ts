@@ -34,7 +34,7 @@ import { goldPair, clipperPair, terraPair, opal, photoVisitRequest, titanPhotoSi
 import { flyoverIds, flyoverWorld, isFlyover } from '../features/pilot/expedition';
 import { galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
 import {voyagerRequest,type Signal} from '../features/voyager/model';
-import { nextDiscovery, discoveryBrief } from '../voice/discovery';
+import { discoveries, finishedDiscoveries, nextDiscovery, discoveryBrief } from '../voice/discovery';
 import { browseJourneys, menuBrief } from './journeyGallery';
 import { controlRequest } from './headsetControls';
 import { auroraPhoto, asksAuroraPhoto, backToAurora } from '../features/pilot/auroraPhoto';
@@ -179,7 +179,9 @@ function headsetLocation(view:ArControls) {
   const surface = view.moonSite === 'europa' ? 'europa' :
     flyoverIds.find(id => flyoverWorld[id] === view.moonSite);
   const current = view.eclipsePaused !== undefined ? 'europa-eclipse' : surface ?? view.surface ?? (view.lineup ? 'tide-lineup' : view.transit ? 'io-transit' :
-    view.orbits !== 'all' ? (world === 'io' ? (view.ioFlex ? 'io-flex' : 'io-heat') : 'resonance') : undefined);
+    view.orbits === 'all' ? undefined :
+    world === 'io' ? (view.ioFlex ? 'io-flex' : 'io-heat') :
+    world === 'europa' ? 'europa-flex' : world === 'ganymede' ? 'ganymede-flex' : 'resonance');
   return {world,current} as const;
 }
 
@@ -411,11 +413,14 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           if (already) return sceneDescription('titan', view);
           return 'Switching the floating Titan globe. Wait for confirmation of its wavelength.';
         }
-        if (scene === 'discover') {
+        if (scene === 'discover' || scene === 'unseen') {
           const view = controls.current;
           if (!view) return UNSUPPORTED_REPLY;
           const {world,current} = headsetLocation(view);
-          const next = nextDiscovery(view.virtual ? 'vr' : 'ar', current, world);
+          const platform = view.virtual ? 'vr' : 'ar';
+          const start = nextDiscovery(platform, current, world);
+          const next = scene === 'unseen' ? discoveries.fresh(platform, start, current) : start;
+          if (!next) return finishedDiscoveries;
           const result = explore(next);
           return result === UNSUPPORTED_REPLY ? result : result + ' ' + discoveryBrief(next);
         }
@@ -905,7 +910,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             conversation.current?.sendContextualUpdate(explore(request));
             return;
           }
-          if (request==='return-dragonfly'||request==='inspect-dragonfly'||request==='discover' || request==='titan'||request==='kraken'||(controls.current?.virtual && (request==='orbit'||request==='return-site'))||(controls.current?.surface && (request==='pause'||request==='play'))||request==='io-transit'||(controls.current?.transit && (request==='pause'||request==='play'))||isOrbitPace(request)||((request==='slower'||request==='faster')&&controls.current&&controls.current.orbits!=='all')||isAlignment(request)||((request==='pause'||request==='play') && controls.current && controls.current.orbits!=='all')||request==='tide-lineup'||request==='io-flex'||request==='europa-flex'||request==='ganymede-flex'||request==='io-heat'||request==='resonance'||request==='circular'||request==='eccentric') {
+          if (request==='return-dragonfly'||request==='inspect-dragonfly'||request==='discover'||request==='unseen' || request==='titan'||request==='kraken'||(controls.current?.virtual && (request==='orbit'||request==='return-site'))||(controls.current?.surface && (request==='pause'||request==='play'))||request==='io-transit'||(controls.current?.transit && (request==='pause'||request==='play'))||isOrbitPace(request)||((request==='slower'||request==='faster')&&controls.current&&controls.current.orbits!=='all')||isAlignment(request)||((request==='pause'||request==='play') && controls.current && controls.current.orbits!=='all')||request==='tide-lineup'||request==='io-flex'||request==='europa-flex'||request==='ganymede-flex'||request==='io-heat'||request==='resonance'||request==='circular'||request==='eccentric') {
             turn.begin(request);
             conversation.current?.sendContextualUpdate(explore(request));
           }
@@ -952,7 +957,9 @@ export function useArStella(controls: RefObject<ArControls | null>) {
 
   /** Tell Stella what the child is looking at now. */
   const describe = useCallback((focusId: string | null) => {
-    try { conversation.current?.sendContextualUpdate(sceneDescription(focusId, controls.current)); }
+    const view = controls.current;
+    if (view && !view.preparingCoast && !view.windowWorld) discoveries.visit(headsetLocation(view).current);
+    try { conversation.current?.sendContextualUpdate(sceneDescription(focusId, view)); }
     catch (error) { console.error('[stella] context update failed:', error); }
   }, [controls]);
 
