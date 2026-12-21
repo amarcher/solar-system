@@ -1,3 +1,4 @@
+import { tideNormal, tideSiteAt, tideSiteRequest, tideSites } from './tideSites';
 import { expect, it } from 'vitest';
 import { Vector3, Vector4 } from 'three';
 import { JupiterDisk } from './jupiterDisk';
@@ -43,4 +44,16 @@ it.each(galileans)('reads the observer on %s, independent of visual scale', (sit
 it('leaves orbital demonstrations and other moons to their existing handlers', () => {
   expect(localTideRequest("show me europa's tide on io")).toBeUndefined();
   expect(localTideRequest('compare tides')).toBeUndefined();
+});
+
+it('resolves the same sites by voice and headset ray without moving on questions or negations', () => {
+  for (const site of tideSites) {
+    expect(tideSiteRequest('Stella, please ' + site.name + '.')).toBe(site);
+    expect(tideSiteAt(site.x / 512, 1 - site.y / 512)).toBe(site);
+    expect(tideNormal(site).length()).toBe(1);
+  }
+  expect(tideSiteAt(.5, .5)).toBeUndefined();
+  expect(tideSiteRequest('Don’t take me to the far side')).toBeUndefined();
+  expect(tideSiteRequest('What is on the near side?')).toBeUndefined();
+  expect(tideSiteRequest('Visit the far side of the Moon')).toBeUndefined();
 });

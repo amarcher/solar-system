@@ -1,3 +1,4 @@
+import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from './tideSites';
 import { callistoRequest } from './callistoLap';
 import { isSelk, selkAnswer } from '../dragonfly/selk';
 import { auroraRequest, useAuroraStudy, goldGuide } from './auroraStudy';
@@ -114,13 +115,14 @@ import { loadHorizons, sunriseAim, advanceSunrise } from './sunrise';
 import { loadPeak } from './peak';
 import { loadTycho } from './tycho';
 import { tychoArrival } from './tychoFlight';
-import { europaObserver, adjustHeight, canFly, landingCruise, launch, duneApproach, landHere } from './flight';
+import { siteCruise, europaObserver, adjustHeight, canFly, landingCruise, launch, duneApproach, landHere } from './flight';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { getPlanetById } from '../../data/planets';
 import { getMoonById } from '../../data/moons';
 
 import type { Destination } from '../visit/picking';
 import {
+  surfacePitch,
   canFrameOrbit,
   nextOrbitZoom,
   orbitContextZoom,
@@ -868,9 +870,12 @@ function Flight({ host, saved }: FlightProps) {
           setPlayedMoons(playedMoons);
         } });
       } else if (place.planet === 'jupiter' && next.planet === 'jupiter') {
+        const originalSite = fromSite && next === place ? location.href : undefined;
         // Back restores the presentation (including a hidden outline) while
         // a shared orbital clock continues through the change of viewpoint.
         stack.current.push({ entry, restore: () => {
+          if (originalSite && new URL(originalSite).searchParams.has('viewpoint'))
+            history.replaceState(history.state, '', originalSite);
           if (next.ioOrigin && selected?.hotSpot) {
             select(selected);
             setPanel('focus');
@@ -1716,6 +1721,8 @@ function Flight({ host, saved }: FlightProps) {
     }
     const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
     if (shadowAction) return showMoonShadow(shadowAction);
+    const tideSite = jupiterDisk?.tideVisible && tideSiteRequest(question);
+    if (tideSite) return visitTideSite(tideSite);
     const observation = jupiterDisk?.command(question, () => { setCinema(false); close(); });
     if (observation) return observation;
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
@@ -2137,6 +2144,7 @@ function Flight({ host, saved }: FlightProps) {
       // The dock and journey notes keep focus for keyboard users. Preserve
       // native Space/Enter while allowing letter shortcuts such as V for Stella.
       if (e.target instanceof HTMLButtonElement && !e.target.closest('.tide-gestures') &&
+          !(e.target.closest('.local-tide') && (e.key === 'ArrowDown' || /^[a-z]$/i.test(e.key))) &&
           !(e.target.closest('.pilot-panel[data-panel="dock"], .journey') && /^[a-z]$/.test(e.key))) return;
       if (lineup && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
@@ -2377,6 +2385,15 @@ function Flight({ host, saved }: FlightProps) {
     aim.cruise = { ...cruise, orientation: [...cruise.orientation], moving: true, speed: 0 };
     return { ...aim, hop: planHop(aim, world, site) };
   }
+  function visitTideSite(site: TideSite) {
+    if (!jupiterDisk) return;
+    const id = jupiterDisk.site;
+    const cruise = siteCruise(id, tideNormal(site));
+    const pitch = (site.id === 'near' ? 1.51 : 0.06) - surfacePitch(true, 0, id);
+    move(place, { ...neutral(), cruise, pitch }, true);
+    close();
+    return tideArrival(site);
+  }
   function flyToWaypoint(target: Waypoint) {
     if ('dune' in target) return flyDunes(target.dune);
     if (!watchSky || !galilean(world)) return 'Choose a site on a Galilean moon first.';
@@ -2496,7 +2513,7 @@ function Flight({ host, saved }: FlightProps) {
           pilot,
         }}
       />
-      {jupiterDisk?.tideVisible && !cinema && <LocalTide disk={jupiterDisk}/>}
+      {jupiterDisk?.tideVisible && !cinema && <LocalTide disk={jupiterDisk} visit={visitTideSite}/>}
       {lineup && <TideGestures cinema={cinema} clock={clock} focus={followPortrait} menu={()=>send('menu')} hide={close}/>}
       {comparing && resonant(world) && !cinema && !hotSpot && (
         <IoOrbitGuide interior={insideIo && !circular} source={tidalArrows ? tideSource?.source ?? 'jupiter' : undefined} clock={clock} focus={world}

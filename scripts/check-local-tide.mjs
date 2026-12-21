@@ -41,7 +41,10 @@ try {
           });
           if (!bodies[site] || !bodies.jupiter) return;
           const center = bodies[site].getWorldPosition(eye.position.clone());
-          const axis = bodies.jupiter.getWorldPosition(eye.position.clone()).sub(center).normalize();
+          const axis = bodies.jupiter
+            .getWorldPosition(eye.position.clone())
+            .sub(center)
+            .normalize();
           window.cosine = eye.position.clone().sub(center).normalize().dot(axis);
         };
       });
@@ -76,6 +79,24 @@ try {
       await page.screenshot({
         path: process.env.SHOTS + '/after' + scene + (mobile ? 'phone' : '') + '.png',
       });
+    for (const [name, expected] of [
+      ['near side', 1],
+      ['dividing line', 0],
+      ['far side', -1],
+    ]) {
+      await press('Visit the ' + name);
+      await page.waitForFunction((x) => Math.abs(window.cosine - x) < 0.001, expected);
+      const actual = await check();
+      assert.ok(Math.abs(actual - expected) < 0.001);
+      if (process.env.SHOTS)
+        await page.screenshot({
+          path: process.env.SHOTS + '/' + site + '-' + expected + '.png',
+        });
+    }
+    for (const expected of [0, 1, start]) {
+      await page.keyboard.press('ArrowDown');
+      await page.waitForFunction((x) => Math.abs(window.cosine - x) < 0.001, expected);
+    }
     if (site === 'europa') {
       await page.keyboard.press('f');
       for (const key of 'eeeeewww') await page.keyboard.press(key);

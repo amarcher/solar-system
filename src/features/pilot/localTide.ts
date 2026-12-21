@@ -11,7 +11,7 @@ export function localTide(cosine: number) {
 }
 
 export const tideKey =
-  'In this cross-section Jupiter is on the right. The white dot tracks your site on the upper half as you fly. Arrows show how Jupiter pulls compared with the moon’s center. Lengths are relative within each moon. The diagram shows tidal acceleration. Ground motion depends on the material below.';
+  'In this cross-section Jupiter is on the right. The white dot tracks your site on the upper half as you fly. Choose a blue circle or say “take me to the near side”, “visit the far side” or “go to the dividing line”. Say “back to my spot” to return. Arrows show how Jupiter pulls compared with the moon’s center. Lengths are relative within each moon. The diagram shows tidal acceleration. Ground motion depends on the material below.';
 export const tideHint = 'Offer “show the local tide” for a live cross-section at your feet.';
 
 export function tideReading(name: string, cosine?: number) {

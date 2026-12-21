@@ -1,3 +1,4 @@
+import { tideSites } from './tideSites';
 import { localTide } from './localTide';
 
 // One cross-section for the browser and both headset eyes. Repaint only
@@ -92,6 +93,17 @@ export function tideDrawing(canvas: HTMLCanvasElement) {
     circle(216, 256, 5);
     c.fillStyle = '#ccdeee';
     c.fill();
+    for (const { x, y } of tideSites) {
+      circle(x, y, 27);
+      c.fillStyle = '#04142588';
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = '#9aeaff';
+      c.stroke();
+      circle(x, y, 8);
+      c.fillStyle = '#a6eeff';
+      c.fill();
+    }
     for (let i = 0; i < 12; i++) {
       const theta = (i * tau) / 12;
       // Fade neighboring arrows under the moving site instead of popping.

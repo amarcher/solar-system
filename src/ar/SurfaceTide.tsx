@@ -1,3 +1,4 @@
+import { tideSiteAt, type TideSite } from '../features/pilot/tideSites';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CanvasTexture, Mesh, SRGBColorSpace, Vector3 } from 'three';
@@ -11,10 +12,12 @@ export function SurfaceTide({
   disk,
   head,
   heading,
+  select,
 }: {
   disk: JupiterDisk;
   head: () => Vector3;
   heading: () => Vector3;
+  select: (site: TideSite | undefined) => void;
 }) {
   const panel = useRef<Mesh>(null);
   const placed = useRef(false);
@@ -44,7 +47,16 @@ export function SurfaceTide({
     state.update(disk.siteCosine);
   });
   return (
-    <mesh ref={panel} name="Local tide" renderOrder={350} raycast={() => {}}>
+    <mesh
+      ref={panel}
+      name="Local tide"
+      renderOrder={350}
+      onPointerDown={(e) => {
+        if (!e.uv || Math.hypot(e.uv.x - 0.5, e.uv.y - 0.5) > 0.49) return;
+        e.stopPropagation();
+        select(tideSiteAt(e.uv.x, e.uv.y));
+      }}
+    >
       <planeGeometry args={[0.45, 0.45]} />
       <meshBasicMaterial
         map={state.map}

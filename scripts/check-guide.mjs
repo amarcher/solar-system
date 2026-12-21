@@ -2014,6 +2014,13 @@ try {
       await p.locator('.local-tide').waitFor();
       await say('Which way is Jupiter pulling here?');
       await wait('Answer in place. On Europa you’re');
+      await say('Take me to the far side');
+      await wait('On the far side. Jupiter is beneath us');
+      await p.waitForTimeout(700);
+      await say('Which way is Jupiter pulling here?');
+      await wait('Jupiter pulls the center more strongly than this far side');
+      await say('Back to my spot');
+      await p.waitForTimeout(800);
       await say('Hide the local tide');
       await p.locator('.local-tide').waitFor({state:'detached'});
       assert.equal(p.url(), initial);
