@@ -2,7 +2,7 @@ import { MathUtils, Matrix4, Matrix3, Quaternion, Vector3 } from 'three';
 import { namedFlight, cloudRequest } from '../voice/guideRequests';
 import { weather } from '../features/pilot/cloudWorld';
 
-export const cloudNames = { jupiter: 'Jupiter', neptune: 'Neptune', uranus: 'Uranus' } as const;
+export const cloudNames = { jupiter: 'Jupiter', saturn: 'Saturn', neptune: 'Neptune', uranus: 'Uranus' } as const;
 type FlightWorld = keyof typeof cloudNames;
 export function hasCloudFlight(id?: string | null): id is FlightWorld {
   return !!id && Object.hasOwn(cloudNames, id);
@@ -60,8 +60,11 @@ export class CloudFlight {
     this.anchor = anchor;
     this.reduced = reduced;
     const yaw = Math.atan2(forward.x, -forward.z);
+    // Face north from 30° south so the main rings clear the horizon.
+    const latitude = world === 'saturn' ? -Math.PI / 6 : 0;
+    if (world === 'saturn') this.sun.set(-.84, -.38, .38).normalize();
     this.turn
-      .setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
+      .setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2 - latitude)
       .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw));
     this.advance(0);
   }
@@ -99,6 +102,11 @@ export class CloudFlight {
 
   get name() { return cloudNames[this.world]; }
 
+  ringReading(question: string) {
+    if (this.world !== 'saturn' || !/\b(rings?|gap|dark lane|division|cassini)\b/i.test(question)) return;
+    return 'The dark lane between the bright B ring and the outer A ring is the Cassini Division. It contains narrow rings too. The rings circle Saturn’s equator, so their arc changes as you fly. We use measured ring radii with artistic brightness and simulated lighting.';
+  }
+
   brief() {
     return (
       '[VR · ' + this.name + ' clouds] ' +
@@ -110,7 +118,8 @@ export class CloudFlight {
           : this.height > 0.024
             ? ' Above the main cloud banks.'
             : ' Among the clouds.') +
-      ' ' + weather[this.world].brief + ' This is an artist’s impression. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”.' +
+      ' ' + weather[this.world].brief +
+      (this.world === 'saturn' ? ' You arrived facing the equator from 30 degrees south. Ask about the dark lane between the rings.' : '') + ' This is an artist’s impression. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”.' +
       (this.world === 'jupiter' ? ' Offer “show lightning” for an illustrated glow and “hide lightning” to clear it.'
         : ' The distant Sun is drawn as a small glint enlarged for visibility.') +
       ' Face a direction before starting. Looking around never steers. The visitor can enable imagined wind with the speaker icon, or ask to mute it.' +
