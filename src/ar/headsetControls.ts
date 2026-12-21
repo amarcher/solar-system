@@ -85,7 +85,7 @@ export function headsetRows<T extends {icon:string; fixed?:boolean}>(buttons:T[]
     if (b.icon==='journey'||['up','back'].includes(b.icon) || (!hasBack && b.icon==='home')) return 1;
     if (['fly','hover','land','alignment','play'].includes(b.icon)) return 2;
     if (b.icon === 'passages') return 3;
-    if (['resonance','waves','lens','home'].includes(b.icon)) return 4;
+    if (['resonance','waves','lens','home','core','mantle','surface'].includes(b.icon)) return 4;
     return 5;
   };
   // In passthrough the additional room shortcut can split the left/right pair.

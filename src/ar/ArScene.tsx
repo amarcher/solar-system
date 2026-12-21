@@ -1,5 +1,5 @@
 import { angleHint, orbitAngleRequest, frameOrbits } from './resonanceAngle';
-import { haumea } from '../data/haumea';
+import { haumea, layers } from '../data/haumea';
 import { odyssey, odysseyCommand } from '../features/curiosity/odyssey';
 import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from '../features/pilot/tideSites';
 import type { PortraitDial } from '../features/pilot/portraitDial';
@@ -94,7 +94,7 @@ import { StormGuide } from '../features/pilot/stormGuide';
 import { NewsPhoto } from './NewsPhoto';
 import { coastView } from './cassini';
 import { earthSlide, stormScale } from '../features/pilot/stormScale';
-import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, lokiPanel, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
+import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, nextHaumeaLayer, lokiPanel, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
 import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
 import { OrbitPointers, orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
 import { liftPhase, moonLift } from './moonLift';
@@ -3731,8 +3731,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
     } else if (photo.image === haumea) {
       if (photo.status === 'ready') {
-        add('lens','Possible icy mantle',()=>changePhoto(pointOut(photo,'show the mantle')!));
-        add('home','Illustrated surface',()=>changePhoto(pointOut(photo,'show the surface')!));
+        const layer = nextHaumeaLayer(photo);
+        const focus = (id: keyof typeof layers) => {
+          const spot = layers[id];
+          changePhoto({...photo, credits:false, detail:new Vector2(spot.x, 1-spot.y)});
+        };
+        add(layer,layer === 'core' ? 'Core' : layers[layer].name,()=>focus(layer));
+        if (!photo.detail) add('mantle',layers.mantle.name,()=>focus('mantle'));
       }
     } else if (photo.image === odyssey) {
       if (photo.status === 'ready') add('land', 'Open Curiosity panorama', () => showPhoto('curiosity', photo.fromReport));

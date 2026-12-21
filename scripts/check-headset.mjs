@@ -6838,11 +6838,23 @@ try {
       await page.goto('/ar?launch=app&link=' + encodeURIComponent('/?observation=haumea'));
       await page.waitForFunction(() => window.xr?.isPresenting && !!panels()['Possible icy mantle']);
       const crop = () => page.evaluate(() => scene.getObjectByName('Telescope photograph').material.map.offset.toArray());
+      const captureLayer = async name => {
+        if (!process.env.SHOTS) return;
+        await page.waitForTimeout(650);
+        await page.screenshot({path:'/tmp/haumea-controller-'+name+'.png'});
+      };
+      await captureLayer('full');
       await pressController('Core');
       await page.waitForFunction(() => !!panels()['Full image']);
       const core = await crop();
       await pressController('Possible icy mantle');
       await page.waitForFunction(x=>scene.getObjectByName('Telescope photograph').material.map.offset.x<x,core[0]);
+      await captureLayer('ice');
+      await pressController('Illustrated surface');
+      await page.waitForFunction(x=>scene.getObjectByName('Telescope photograph').material.map.offset.x>x,core[0]);
+      await pressController('Core');
+      await page.waitForFunction(()=>!!panels()['Possible icy mantle']);
+      assert.deepEqual(await crop(),core);
       await pressController('Full image');
       await page.waitForFunction(() => !!panels()['Core']);
       assert.deepEqual(await crop(),[0,0]);

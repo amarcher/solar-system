@@ -125,6 +125,13 @@ it('keeps both Dragonfly steps next to Back with room and microphone controls', 
   expect(primary.map(b => b.icon)).toEqual(['back','previousPhoto','nextPhoto','room','stop','exit']);
 });
 
+it.each([['core','mantle'],['mantle','lens'],['surface','lens'],['core','lens']])(
+  'keeps Haumea %s and %s together when voice and space are available',(a,b)=>{
+    const buttons=['back',a,b,'info','stella','voice','exit'].map(icon=>({icon,fixed:icon==='exit'}));
+    expect(headsetRows(buttons).primary.map(x=>x.icon)).toEqual(['back',a,b,'voice','exit']);
+  },
+);
+
 it('offers the scene gallery on arrival without expanding the control row',()=>{
   const buttons=['window','photo','play','passages','lap','journey','stella','voice','exit'].map(icon=>({icon,fixed:icon==='exit'}));
   const {primary,secondary}=headsetRows(buttons,false,true);
