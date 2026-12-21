@@ -405,3 +405,19 @@ it('finds Armstrong in Aldrin’s visor and only describes a centered reflection
   expect(photoBrief({...visor,detail:new Vector2(.3,.4)})).toContain('framed a crop');
   expect(pointOut(visor, 'full photo')?.detail).toBeUndefined();
 });
+
+it('opens Haumea as artwork and confines layer commands to the cutaway', () => {
+  expect(archiveRequest('Stella, show me inside Haumea')).toBe('haumea');
+  expect(archiveRequest('Find the core')).not.toBe('haumea');
+  const view = ready('haumea');
+  expect(photoBrief(view)).toContain('Artist’s concept');
+  expect(photoBrief(view)).toContain('uncertain');
+  const ice = pointOut(view,'Show me the icy mantle')!;
+  expect(ice.detail?.toArray()).toEqual([.224,1-.404]);
+  expect(photoBrief(ice)).toContain('Possible icy mantle');
+  expect(pointOut(ice,'Zoom out')?.detail).toBeUndefined();
+  expect(pointOut(view,'Find Mount Sharp')).toBeUndefined();
+  view.status = 'failed';
+  expect(photoBrief(view)).toContain('unavailable');
+  expect(pointOut(view,'Find the core')).toBeUndefined();
+});

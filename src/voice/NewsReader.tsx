@@ -10,7 +10,8 @@ import { ScenePreview } from '../features/pilot/ScenePreview';
 import { useScenePreview } from '../features/pilot/useScenePreview';
 import { useStorySwipe } from './useStorySwipe';
 import { Terra } from './TerraComparison';
-import { Odyssey } from '../features/curiosity/OdysseyPlate';
+import { marsPlate, haumeaPlate } from './imagePlates';
+import { ImagePlate } from '../features/curiosity/OdysseyPlate';
 import { odyssey } from '../features/curiosity/odyssey';
 import { Curiosity } from '../features/curiosity/Curiosity';
 import { ClipperEarth } from './ClipperEarth';
@@ -73,7 +74,7 @@ export function NewsReader({
       className={
         reader.terra
           ? 'news-reader news-reader--terra'
-          : reader.panorama || reader.odyssey
+          : reader.panorama || reader.odyssey || reader.haumea
             ? 'news-reader news-reader--mars'
             : comparing
               ? 'news-reader news-reader--clipper'
@@ -89,7 +90,7 @@ export function NewsReader({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (reader.clip || comparing || reader.terra || reader.panorama || reader.odyssey) return;
+        if (reader.clip || comparing || reader.terra || reader.panorama || reader.odyssey || reader.haumea) return;
         if (e.key === 'ArrowRight') step(1);
         if (e.key === 'ArrowLeft') step(-1);
       }}
@@ -108,8 +109,11 @@ export function NewsReader({
         />
       ) : reader.panorama ? (
         <Curiosity backLabel={reader.odyssey ? 'Back to Odyssey' : undefined} key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
+      ) : reader.haumea ? (
+        <ImagePlate key="haumea" image={haumeaPlate} focus={reader.haumea.focus} change={news.openHaumea}
+          report={news.haumeaLoaded} failed={reader.haumea.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
       ) : reader.odyssey ? (
-        <Odyssey fromMars={reader.odyssey.fromMars} focus={reader.odyssey.focus} change={news.openOdyssey} rover={news.openCuriosity}
+        <ImagePlate key="odyssey" image={marsPlate} fromMars={reader.odyssey.fromMars} focus={reader.odyssey.focus} change={news.openOdyssey} rover={news.openCuriosity}
           report={news.odysseyLoaded} failed={reader.odyssey.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
       ) : reader.split !== undefined ? (
         <ClipperEarth
@@ -235,6 +239,12 @@ export function NewsReader({
                   >
                     <img src="/scenes/terra/preview.jpg" alt="Gulf Coast seen by Terra" />
                     <span>2000 ↔ 2026 · NASA Earth Observatory / Lauren Dauphin</span>
+                  </button>
+                )}
+                {news.isHaumea && (
+                  <button type="button" className="news-reader__photo" aria-label="Explore Haumea’s interior" onClick={()=>news.openHaumea()}>
+                    <img src={haumeaPlate.src} alt={haumeaPlate.alt} />
+                    <span>Inside Haumea · Artist’s concept ↗</span>
                   </button>
                 )}
                 {news.isOdyssey && (

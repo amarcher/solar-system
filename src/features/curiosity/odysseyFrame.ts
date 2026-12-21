@@ -2,20 +2,24 @@ import { odysseySpots, type OdysseyFocus } from './odyssey';
 
 type Point = { x: number; y: number };
 type Frame = Point & { zoom: number };
-export type OdysseyView = OdysseyFocus | (Frame & { animate?: boolean });
-export type Size = { width: number; height: number };
+export type ImageView<K extends string> = K | 'full' | (Frame & { animate?: boolean });
+export type OdysseyView = ImageView<OdysseyFocus>;
+export type Size = { width: number; height: number; aspect?: number; subjectWidth?: number };
 
-export function fitImage({ width, height }: Size) {
-  const aspect = 3021 / 1515;
-  const w = Math.min(width, height * aspect);
+export function fitImage({ width, height, subjectWidth = 1, aspect = 3021 / 1515 }: Size) {
+  const w = Math.min(width / subjectWidth, height * aspect);
   return { width: w, height: w / aspect };
 }
 
 // Coordinates are fractions of the photograph, never the letterboxed stage.
 export function frame(view: OdysseyView, size: Size): Frame {
+  return imageFrame(view, size, odysseySpots);
+}
+
+export function imageFrame<K extends string>(view: ImageView<K>, size: Size, spots: Record<K, Point>): Frame {
   if (view === 'full') return { x: 0.5, y: 0.5, zoom: 1 };
   const fit = fitImage(size);
-  const target = typeof view === 'string' ? odysseySpots[view] : view;
+  const target = typeof view === 'string' ? spots[view as K] : view;
   const zoom =
     typeof view === 'string'
       ? Math.min(6, Math.max(3, (1.7 * size.height) / fit.height))

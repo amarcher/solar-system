@@ -11,7 +11,8 @@ import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './co
 import type { ClipControl } from './ObservationClip';
 import { abellRequest, abellSpots } from '../features/atlas/abell';
 import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, terraReport, terraHome, type TerraPose } from './terra';
-import type { OdysseyView } from '../features/curiosity/odysseyFrame';
+import { haumeaCommand, haumeaOffer, haumeaReport, haumeaBrief, layers } from '../data/haumea';
+import type { ImageView, OdysseyView } from '../features/curiosity/odysseyFrame';
 import { odysseyBrief, odysseyBridge, odysseyCommand, odysseyOffer, odysseyReport, odysseySpots } from '../features/curiosity/odyssey';
 import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
 import { voyagerReport } from '../data/voyager';
@@ -62,6 +63,7 @@ type Reader = {
   terra?: TerraPose;
   terraFailed?: boolean;
   panorama?: Panorama;
+  haumea?: { focus: ImageView<keyof typeof layers>; status: 'loading' | 'ready' | 'failed' };
   odyssey?: { focus: OdysseyView; fromMars?: boolean; status: 'loading' | 'ready' | 'failed' };
   flyby?: Flyby;
   sunsets?: Sunsets;
@@ -81,6 +83,8 @@ function reportFromUrl(): Reader | null {
     const index = items.findIndex(item => item.archived === story);
     if (index >= 0) return { items, index };
   }
+  if (query.get('observation') === 'haumea' && !query.has('atlas'))
+    return { items: [haumeaReport], index: 0, haumea: {focus:'full',status:'loading'} };
   if (query.get('observation') === 'odyssey' && !query.has('atlas'))
     return { items: [odysseyReport], index: 0, odyssey: {focus:'full',status:'loading'} };
   if (query.get('observation') === 'escapade' && !query.has('atlas'))
@@ -119,18 +123,18 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   const openJournal = useJournal();
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
-    if (reader?.odyssey || reader?.sunsets || reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
+    if (reader?.haumea || reader?.odyssey || reader?.sunsets || reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
       return;
     const url = new URL(location.href);
     if (
-      ['odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+      ['haumea','odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
       url.searchParams.delete('observation');
       history.replaceState(history.state, '', url);
     }
-  }, [reader?.sunsets,reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama, reader?.odyssey]);
+  }, [reader?.sunsets,reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama, reader?.haumea, reader?.odyssey]);
   // A detour keeps one verified feed in memory, never in the URL or storage.
   const detail = useRef<{ origin: string; destination: string } | null>(null);
   // Only the immediate destination should redirect the detail close button.
@@ -368,6 +372,19 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     setReader(isTerra && reader ? { ...reader, terra } : { items: [terraReport], index: 0, terra });
     return terraBrief(terra);
   }
+  const isHaumea = visible?.link === haumeaReport.link;
+  function openHaumea(focus: ImageView<keyof typeof layers> = 'full') {
+    pending.current = null;
+    setAtlas(null);
+    const source = isHaumea && reader ? reader : { items:[haumeaReport], index:0 };
+    const status = isHaumea && reader?.haumea ? reader.haumea.status : 'loading';
+    setReader({ ...source, haumea:{focus,status} });
+    return status === 'loading' ? 'Loading Haumea artwork. Wait for confirmation.'
+      : status === 'failed' ? 'Haumea artwork unavailable.' : haumeaBrief;
+  }
+  function haumeaLoaded(failed: boolean) {
+    setReader(r => r?.haumea ? {...r,haumea:{...r.haumea,status:failed?'failed':'ready'}} : r);
+  }
   const isOdyssey = visible?.link === odysseyReport.link;
   function openOdyssey(focus: OdysseyView = 'full', fromMars = reader?.odyssey?.fromMars) {
     pending.current = null;
@@ -473,6 +490,10 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         : terraBrief(reader.terra)
       : !atlas && reader?.panorama
         ? reader.panorama.brief + ' ' + framing + (isOdyssey ? ' ' + odysseyBridge : '')
+        : !atlas && reader?.haumea
+          ? reader.haumea.status === 'loading' ? 'Loading Haumea artwork. Wait for confirmation.'
+            : reader.haumea.status === 'failed' ? 'Haumea artwork unavailable. Offer Back.'
+            : haumeaBrief + (typeof reader.haumea.focus === 'object' ? ' Free crop.' : reader.haumea.focus === 'full' ? ' Full cutaway.' : ' Enlarged ' + layers[reader.haumea.focus].name + '.')
         : !atlas && reader?.odyssey
           ? reader.odyssey.status === 'loading' ? 'Loading Odyssey’s Mars images. Wait for confirmation.'
             : reader.odyssey.status === 'failed' ? 'Odyssey images unavailable. Offer Back.'
@@ -503,6 +524,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (debut ? ' '+romanChoices : '') +
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
                       (isTerra ? ' ' + terraDates + ' Offer “compare the images” to explore the Gulf Coast with Terra.' : '') +
+                      (isHaumea ? ' ' + haumeaOffer : '') +
                       (isOdyssey ? ' ' + odysseyOffer : '') +
                       (isCuriosity
                         ? ' Offer “show me the panorama” to look across Valle Grande with Curiosity or “show me Singing Canyon” for Perseverance.'
@@ -522,6 +544,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
     else if (!atlas && reader?.terra) setReader({ ...reader, terra: undefined, terraFailed: undefined });
     else if (!atlas && reader?.panorama) setReader({ ...reader, panorama: undefined });
+    else if (!atlas && reader?.haumea) setReader({...reader,haumea:undefined});
     else if (!atlas && reader?.odyssey?.fromMars) close();
     else if (!atlas && reader?.odyssey) setReader({...reader,odyssey:undefined});
     else if (!atlas && voyager && reader) setReader({ ...reader, voyager: undefined });
@@ -547,6 +570,13 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   }
   function follow(message: string) {
     if (!atlas) {
+      if (isHaumea && visible && reader?.haumea && (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim()))) {
+        back();
+        return newsBrief([visible]) + ' ' + haumeaOffer;
+      }
+      const layer = haumeaCommand(message,isHaumea);
+      if (layer) return openHaumea(layer);
+      if (isHaumea && !reader?.haumea && releasePhotoRequest(message)) return openHaumea();
       if (isOdyssey && visible && reader && (reader.odyssey || reader.panorama)) {
         if (returnToReport(message)) {
           setReader({...reader,panorama:undefined,odyssey:undefined});
@@ -650,7 +680,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       clipControl.current?.run(clip==='open'?'replay':clip);
       return 'Requested ' + clip + ' for Beta Carinae. Wait for the updated playback state.';
     }
-    if (!atlas && reader?.feed && !reader.odyssey && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
+    if (!atlas && reader?.feed && !reader.haumea && !reader.odyssey && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
         !reader.sunsets && reader.split === undefined && !voyager && !bennu) {
       const next = refineHeadlines(message, reader.feed, reader.items?.[reader.index], !!reader.headlines, reader.topic, reader.period);
       if (next) {
@@ -882,7 +912,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     comparisonUnavailable,
     isTerra,
     compareTerra,
-    isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
+    isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
     openCuriosity, openPerseverance,
     isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
     openVoyager,

@@ -40,3 +40,13 @@ it('limits zoom and keeps the photograph in frame when the user pans past the ed
   expect(edge.y).toBeCloseTo(1 - phone.height / (16 * fitImage(phone).height));
   expect(manipulate(edge, phone, center, center, 0.001)).toEqual(frame('full', phone));
 });
+
+it('keeps the whole silhouette and the gesture anchor on a portrait cutaway', () => {
+  const size = { ...phone, aspect:16/9, subjectWidth:.72 };
+  const fit = fitImage(size);
+  expect(fit.width / fit.height).toBeCloseTo(16/9);
+  expect(.34 * fit.width).toBeLessThan(phone.width / 2);
+  const at = {x:-.276 * fit.width, y:0};
+  const result = manipulate(frame('full',size),size,at,at,2);
+  expect(result.x + at.x / (fit.width * result.zoom)).toBeCloseTo(.224);
+});
