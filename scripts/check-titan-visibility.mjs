@@ -102,3 +102,53 @@ export async function checkTitanVisibility(page, site) {
     assert.equal(changes, 0);
   }
 }
+
+// Sample the rendered horizon in both eyes before the XR framebuffer is discarded.
+// Synchronous readback is for visibility checks only, never for measuring cadence.
+export async function checkTitanFlight(page) {
+  const result = await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const after = scene.onAfterRender;
+        const grid = scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value;
+        const start = grid.clone();
+        const frames = [];
+        const timeout = setTimeout(() => {
+          scene.onAfterRender = after;
+          reject(new Error('Stereo flight stalled at frame ' + frames.length));
+        }, 20000);
+        scene.onAfterRender = function (renderer, s, c, ...rest) {
+          after.call(this, renderer, s, c, ...rest);
+          if (c !== eye) return;
+          const gl = renderer.getContext();
+          frames.push(
+            eye.cameras.map(({ viewport: { x, y, z: w, w: h } }) => {
+              const strip = new Uint8Array(w * 4);
+              gl.readPixels(x, y + Math.floor(h / 2), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+              let lit = 0;
+              for (let i = 0; i < strip.length; i += 4) if (strip[i] > 25 && strip[i + 3] > 240) lit++;
+              return lit / w;
+            }),
+          );
+          if (frames.length === 180) {
+            clearTimeout(timeout);
+            scene.onAfterRender = after;
+            resolve({ frames, travel: grid.distanceTo(start) });
+          }
+        };
+      }),
+  );
+  console.log(
+    'Kraken stereo frames',
+    result.frames.length,
+    'travel',
+    result.travel,
+    'minimum lit horizon fraction per eye',
+    [0, 1].map((i) => Math.min(...result.frames.map((row) => row[i]))),
+  );
+  assert.ok(result.travel > 0, 'No flight during stereo capture');
+  for (const [frame, eyes] of result.frames.entries()) {
+    assert.equal(eyes.length, 2);
+    eyes.forEach((lit, i) => assert.ok(lit > 0.1, 'Dark Kraken horizon at frame ' + frame + ', eye ' + i));
+  }
+}

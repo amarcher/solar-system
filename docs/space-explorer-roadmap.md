@@ -582,7 +582,9 @@ Run `node scripts/check-pan.mjs http://localhost:4326` and the existing ring ice
 
 Direct links to [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) and [Dragonfly](https://spaceexplorer.tech/?scene=titan) hold their gallery artwork over the deferred orbits until the first opaque terrain render. The artwork is an illustration and can show a different angle from a saved viewpoint. The headset uses its own renderer.
 
-Run `BASE_URL=http://localhost:4326 node scripts/check-titan-first-frame.mjs` against the built preview. It delays the pilot module, checks for stray labels and examines Chrome compositor frames through the handoff. The separate `check-titan-entry.mjs` covers touch navigation, saved views and texture budgets. A clean browser recording cannot rule out dropped frames on a headset or cast.
+Run `BASE_URL=http://localhost:4326 node scripts/check-titan-first-frame.mjs` against the built preview. It delays the pilot module, checks for stray labels and examines Chrome compositor frames through the handoff. The same run keeps recording through the methane shower, the Dragonfly landing, the sample demonstration, Saturn’s rings and the return to sea. Dark frames are indexed by journey action. The separate `check-titan-entry.mjs` covers touch navigation, saved views and texture budgets.
+
+Run `TITAN_FRAMES=1 TITAN_ONLY=1 node scripts/check-headset.mjs http://localhost:4326` to check the center row of each simulated eye for 180 consecutive renders as the Kraken flight begins. The synchronous pixel reads affect timing. A clean browser recording cannot rule out dropped frames on a headset or cast.
 
 ### Methane showers over Kraken Mare
 
