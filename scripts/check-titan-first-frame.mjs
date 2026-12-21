@@ -8,6 +8,10 @@ const browser = await chromium.launch({
 });
 try {
   for (const [scene, entry, path] of [
+    ['eclipse', 'eclipse', '/?scene=eclipse'],
+    ['eclipse-phone', 'eclipse', '/?scene=eclipse'],
+    ['lineup', 'tide-lineup', '/?scene=tide-lineup'],
+    ['lineup-phone', 'tide-lineup', '/?scene=tide-lineup'],
     ['gallery', 'kraken', '/'],
     ['gallery-phone', 'titan', '/'],
     ['flyover', 'kraken', '/planets/saturn?pilot=1&moon=titan&shot=kraken&fly=1&look=photo'],
@@ -20,6 +24,8 @@ try {
     ['stationary-phone', 'titan', '/?scene=titan'],
     ['journey', 'kraken', '/?scene=kraken&journey=outer-worlds'],
   ]) {
+    const flight = entry === 'eclipse' || entry === 'tide-lineup';
+    const attribute = flight ? 'data-flight-entry' : 'data-titan-entry';
     const gallery = scene.startsWith('gallery');
     const journey = scene === 'journey';
     const portrait = scene.endsWith('-phone');
@@ -43,6 +49,9 @@ try {
       if (url.origin !== base.origin) return route.abort();
       if (url.pathname.startsWith('/scenes/arrival/')) covers.add(url.pathname);
       if (url.pathname.includes('/PilotScene')) await waiting;
+      // A late third map used to flash solid colors between the still and live moons.
+      if (entry === 'tide-lineup' && url.pathname.endsWith('/ganymede_diffuse.jpg'))
+        await page.waitForTimeout(530);
       return route.continue();
     });
     await page.goto(path, {
@@ -74,13 +83,23 @@ try {
         await open();
       }
     } else {
-      assert.equal(await page.locator('#root').getAttribute('data-titan-entry'), entry);
+      assert.equal(await page.locator('#root').getAttribute(attribute), entry);
     }
-    const poster = page.locator('[data-solar-canvas] > [data-titan-entry="' + entry + '"]');
+    const poster = page.locator('[data-solar-canvas] > [' + attribute + '="' + entry + '"]');
     await poster.waitFor({ timeout: 8000 });
     await page.locator('[data-solar-canvas] canvas').waitFor();
     await page.waitForTimeout(400);
     assert.equal(await poster.isVisible(), true);
+    if (flight) {
+      const expected = '/scenes/arrival/' + entry + (portrait ? '-portrait' : '') + '.webp';
+      assert.deepEqual([...covers], [expected]);
+      await poster.evaluate(async (el, path) => {
+        if (!getComputedStyle(el).backgroundImage.includes(path)) throw Error('Wrong opening view');
+        const image = new Image();
+        image.src = path;
+        await image.decode();
+      }, expected);
+    }
     assert.equal(await page.locator('.scene-label:visible').count(), 0);
     // Capture the compositor including DOM, terrain and HUD. A discarded
     // WebGL back buffer can read as black even when the display is fine.
@@ -127,7 +146,7 @@ try {
     await cdp.send('Page.stopScreencast');
     assert.ok(frames.length > 3);
     const { dark, jump, amber } = await page.evaluate(
-      async ({ frames, entryEnd, orbitEnd }) => {
+      async ({ frames, entryEnd, orbitEnd, flight }) => {
         let amber = 0;
         let previous;
         let jump = 0;
@@ -158,11 +177,11 @@ try {
             for (let p = 0; p < center.length; p += 4) color += center[p] - center[p + 2];
             if (color / 48 > 50) amber++;
           }
-          if (lit < 80 * 45 * (orbitEnd && i >= entryEnd ? 0.025 : 0.1)) dark.push(i);
+          if (lit < 80 * 45 * (flight || (orbitEnd && i >= entryEnd) ? 0.025 : 0.1)) dark.push(i);
         }
         return { dark, jump, amber };
       },
-      { frames, entryEnd: stages[1]?.start ?? frames.length, orbitEnd: stages.find(s => s.name === 'descent')?.start },
+      { frames, flight, entryEnd: stages[1]?.start ?? frames.length, orbitEnd: stages.find(s => s.name === 'descent')?.start },
     );
     console.log(scene, {
       frames: frames.length, amber,
