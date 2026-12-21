@@ -1838,8 +1838,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       <WorldPeek scope={holdScope} open={inspectWorld}>
       <SolarSystemScene
         prepareJupiter={journey.prepareJupiter}
-        deferOrbitMaps={expedition === 'kraken' || expedition === 'titan' ||
-          expedition === 'tide-lineup' || expedition === 'eclipse'}
+        entryScene={expedition === 'kraken' || expedition === 'titan' ||
+          expedition === 'tide-lineup' || expedition === 'eclipse' ? expedition : undefined}
         meeting={meetings.pair}
         stormGuide={storm}
         interior={interior}

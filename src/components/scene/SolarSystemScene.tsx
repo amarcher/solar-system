@@ -104,7 +104,7 @@ interface SolarSystemSceneProps {
   interior?: import('../../features/interior/jupiter').JupiterSection|Plumes|Dive|Dawn|Descent|Seasons|Passage|BlueDot;
   ringVisit?: import('../../features/rings/edge').RingVisit;
   prepareJupiter?: boolean;
-  deferOrbitMaps?: boolean;
+  entryScene?: 'kraken' | 'titan' | 'tide-lineup' | 'eclipse';
   meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
@@ -186,13 +186,15 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, deferOrbitMaps, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   // Keep the simulation mounted behind direct links. Only defer maps on
   // first entry, so a return from orbit never discards already visible maps.
-  const [initialEntry, setInitialEntry] = useState(!!deferOrbitMaps);
+  const [entry] = useState(entryScene);
+  const [initialEntry, setInitialEntry] = useState(!!entry);
+  const deferOrbitMaps = !!entryScene;
   const pilot = visit?.settings.pilot;
   const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
     ? location.pathname + location.search.slice(0, -'&compose=photo'.length) : undefined);
@@ -203,6 +205,12 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const lineup = site?.feature === 'tide-lineup' ? pilot?.alignmentClock : undefined;
   const lunarLighting = pilot?.aim.sunrise || pilot?.aim.dated;
   const covered = initialEntry && deferOrbitMaps && (!visit || (site?.level === 'surface' && site.moon === 'titan'));
+  // A direct Titan link hides the orbits before the pilot module arrives.
+  // Keep the poster until the local terrain pass has actually drawn.
+  const [landscapeDrawn, setLandscapeDrawn] = useState(false);
+  const poster = covered && !landscapeDrawn && entry === entryScene &&
+    (entry === 'kraken' || entry === 'titan') ? entry : null;
+  const showLabels = requestedLabels && !covered;
   const deferring = !!(initialEntry && deferOrbitMaps && (covered || lineup || lunarLighting));
   useEffect(() => {
     if (initialEntry && !deferring) setInitialEntry(false);
@@ -383,7 +391,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
 
-        {visit ? <VisitRig composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
+        {visit ? <VisitRig onLandscapeDrawn={poster ? () => setLandscapeDrawn(true) : undefined} composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
           <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
         ) : mode === 'sky' ? (
           <TerrestrialRig
@@ -425,6 +433,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>
       </Canvas>
+      {poster && <div aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>
         <Photo path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {
           if (manual) return location.replace(photoPath);

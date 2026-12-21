@@ -1717,11 +1717,13 @@ export function TitanGround(site: TrackedSite) {
 }
 
 export function TitanLandscape({
+  onLandscapeDrawn,
   crossing,
   sound,
   view,
   clock, shower,drive,
 }: {
+  onLandscapeDrawn?: () => void;
   drive?:RotorDrive;
   shower?:Shower;
   crossing?:import('../rings/edge').RingVisit;
@@ -1872,6 +1874,7 @@ export function TitanLandscape({
       gl.autoClear = false;
       gl.clearDepth();
       gl.render(local, eye);
+      if (uniforms.alpha.value === 1) onLandscapeDrawn?.();
     } finally {
       gl.autoClear = auto;
     }

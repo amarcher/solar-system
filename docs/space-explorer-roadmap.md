@@ -570,6 +570,12 @@ The illustrated moon takes its equatorial ridge from [Cassini’s close views](h
 
 Run `node scripts/check-pan.mjs http://localhost:4326` and the existing ring ice check. With the local scripted guide use XR_RING_ICE=1 XR_PAN=1 in the headset check, also with ROOM_GUIDE=1 XR_SPACE=1 and PAN_HAND=1. Browser and touch checks compare actual held frames and round trips. Simulated stereo checks cover both input methods, voice, room and immersive use. Verify real headset alignment and wearer comprehension of the colored streams separately.
 
+### Arriving on Titan
+
+Direct links to [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) and [Dragonfly](https://spaceexplorer.tech/?scene=titan) hold their gallery artwork over the deferred orbits until the first opaque terrain render. The artwork is an illustration and can show a different angle from a saved viewpoint. The headset uses its own renderer.
+
+Run `BASE_URL=http://localhost:4326 node scripts/check-titan-first-frame.mjs` against the built preview. It delays the pilot module, checks for stray labels and examines Chrome compositor frames through the handoff. The separate `check-titan-entry.mjs` covers touch navigation, saved views and texture budgets. A clean browser recording cannot rule out dropped frames on a headset or cast.
+
 ### Methane showers over Kraken Mare
 
 [Open the rainy flight](https://spaceexplorer.tech/?scene=kraken&rain=1) or at Kraken Mare say “Make it rain”. On screen or in the immersive Quest visit, the rain cloud in More switches the weather. Hover, look down toward the liquid and watch for spreading rings. Ask “Does it rain on Titan?” or “Stop the rain”. The speaker adds soft patter to the wind and shoreline. The clear visit stays dry by default. Shared viewpoints carry the chosen weather and sea clock. The brief weather transition itself is not saved. The installed Quest link opens a Cassini map in the room. Choose Go to space and then Hover over Kraken Mare to enter the shared view. Back to map restores the original plate. Check with `RAIN_LINK=1 XR_JOURNEY=1 XR_SPACE=1 ROOM_GUIDE=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs`.
