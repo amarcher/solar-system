@@ -1,19 +1,20 @@
 import { useEffect, useRef } from 'react';
-import { ObservationClip } from '../../voice/ObservationClip';
-import './polar.css';
+import { ObservationClip } from './ObservationClip';
+import './PlanetSequence.css';
 
-export function PolarWeather(props: Parameters<typeof ObservationClip>[0]) {
+export function PlanetSequence(props: Parameters<typeof ObservationClip>[0]) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const node = dialog.current!;
     node.showModal();
+    if (node.querySelector('[data-gale]')) node.focus();
     return () => node.close();
   }, []);
   return (
     <dialog
       ref={dialog}
       className="news-reader polar-weather"
-      aria-label="Saturn’s hexagon"
+      aria-label={props.sequence?.mars ? 'Sunset on Mars' : 'Saturn’s hexagon'}
       onCancel={(e) => {
         e.preventDefault();
         props.back();

@@ -5,6 +5,7 @@ import { loadMelas } from '../features/pilot/melas';
 import { RoverArc } from './RoverArc';
 import { fornax, fornaxSpan } from '../features/atlas/fornax';
 import {Pebbles} from '../features/dragonfly/Pebbles';
+import { gale } from '../features/curiosity/sunset';
 import { hexagon } from '../features/rings/hexagon';
 import { huygens } from '../features/dragonfly/mission';
 import { KrakenRelief } from './KrakenRelief';
@@ -140,9 +141,9 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     return () => { live = false; texture.dispose(); };
   }, [image, player, report, comparison]);
 
-  const height = image === abell ? 1.16 : frame || polar ? 1.30 : 1.51;
+  const height = image === abell ? 1.16 : frame || polar || image === gale ? 1.30 : 1.51;
   const creditHeight = 1.28 * attribution.image.height / attribution.image.width;
-  const width = clipper || gold ? height : frame ? height*frame.width/frame.height : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
+  const width = clipper || gold ? height : frame ? height*frame.width/frame.height : image === gale ? height*gale.aspect : player ? height : map?.image instanceof HTMLImageElement ? height * map.image.width / map.image.height : 1;
   const scale = comparison ? stormScale(width, height) : undefined;
 
   // Magnify at the chosen UV without changing either eye's projection.
@@ -256,13 +257,13 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
       <ringGeometry args={image === opal ? [.287, .294, 96] : [.057, .063, 64]} />
       <meshBasicMaterial color="#ffcf75" toneMapped={false} />
     </mesh>}
-    {view.credits && <mesh name="Photo attribution" position={frame || polar || gold ? [0, (height + creditHeight) / 2 + .04, 0] : view.relief ? [0,.61,.02] : view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
+    {view.credits && <mesh name="Photo attribution" position={frame || polar || image === gale || gold ? [0, (height + creditHeight) / 2 + .04, 0] : view.relief ? [0,.61,.02] : view.rover ? [0, -.32, .17] : view.coast ? [0, .18, .15] : [0, -.42, .004]} raycast={() => {}}>
       <planeGeometry args={[1.28, creditHeight]} />
       <meshBasicMaterial map={attribution} transparent depthWrite={false} toneMapped={false} />
     </mesh>}
     {/* Keep the title above the image, clear of the headset controls.
         Some credit cards occupy that same space while open. */}
-    {(!map || !view.rover) && !(view.credits && (frame || polar || gold)) &&
+    {(!map || !view.rover) && !(view.credits && (frame || polar || image === gale || gold)) &&
       <mesh name="Photo title" position-y={view.relief?.grid ? .45 : map ? (view.coast ? .76 : height / 2 + .075) : 0} raycast={() => {}}>
       <planeGeometry args={[.88, .88 / 6]} />
       <meshBasicMaterial map={credit} transparent depthWrite={false} toneMapped={false} />

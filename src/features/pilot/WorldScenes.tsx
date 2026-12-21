@@ -27,7 +27,7 @@ export function WorldScenes({
   terra,
   curiosity, perseverance,
   dragonfly,
-  ringVisit,breakup,hexagon,
+  ringVisit,breakup,hexagon,galeSunset,
   survey,
   pale, encounter, seasons, descent, dawn, dive, plumes, interior, jupiterMap,
   compare,
@@ -60,6 +60,7 @@ export function WorldScenes({
   ringVisit: () => void;
   breakup:()=>void;
   hexagon:()=>void;
+  galeSunset:()=>void;
   survey: () => void;
   pale?:()=>void;
   encounter?:()=>void;
@@ -280,6 +281,10 @@ export function WorldScenes({
           </header>
           {(choices.length>0 || pale || encounter || seasons || descent || dawn || dive || plumes) && (
             <div className="world-scenes__gallery">
+              {world.id==='mars' && <button type="button" className="world-scenes__shot" data-scene-id="gale-sunset" data-scene-title="Sunset on Mars" onClick={()=>choose(galeSunset)}>
+                <img src="/scenes/gale-sunset.jpg" alt=""/>
+                <span>Sunset on Mars</span>
+              </button>}
               {pale && <button type="button" className="world-scenes__shot" data-scene-id="pale" data-scene-title="A Pale Blue Dot" onClick={()=>choose(pale)}>
                 <img src="/scenes/pale.jpg" alt=""/>
                 <span>A Pale Blue Dot</span>

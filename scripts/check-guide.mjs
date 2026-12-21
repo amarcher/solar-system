@@ -2133,6 +2133,18 @@ try {
   }
   if (process.env.CORONAGRAPH) {
     await p.waitForFunction(()=>window.session);
+    await say('Show me a sunset on Mars');
+    await wait('Four Curiosity photographs');
+    await say('Why is the sky blue?');
+    await wait('The Sun itself has not turned blue');
+    await say('Is this real time?');
+    await wait('playback lasts eight seconds');
+    await say('Show me the blue glow');
+    await wait('Magnified view of the ridge');
+    await say('Show me the last frame');
+    await wait('Holding the last frame');
+    await say('Back');
+    await p.locator('[data-gale]').waitFor({state:'detached'});
     await say('Show me Saturn’s hexagon');
     await p.locator('.polar-frames video').waitFor();
     await wait('Eight false-color mosaics');

@@ -3637,6 +3637,52 @@ try {
       const mode = room ? 'AR' : 'VR';
       try {
         await p.emulateMedia({reducedMotion:'reduce'});
+        const frame = async (which) => {
+          await say('Show me the ' + which + ' frame');
+          await context('Holding the ' + which + ' frame');
+          await p.waitForTimeout(160);
+          return p.evaluate(() => new Promise(resolve => {
+            const mesh = scene.getObjectByName('Telescope photograph');
+            const eyes = [];
+            mesh.onAfterRender = (renderer, _, cam) => {
+              const gl = renderer.getContext();
+              const {x,y,z:w,w:h} = cam.viewport;
+              const center = mesh.getWorldPosition(scene.position.clone()).project(cam);
+              const pixels = new Uint8Array(128*128*4);
+              gl.readPixels(x+(1+center.x)*w/2-64,y+(1+center.y)*h/2-64,128,128,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+              eyes[eye.cameras.indexOf(cam)] = Array.from(pixels.filter((_,i) => i%4===1));
+              if (eyes[0] && eyes[1]) {
+                mesh.onAfterRender = () => {};
+                resolve(eyes);
+              }
+            };
+          }));
+        };
+        await say('Show me a sunset on Mars');
+        await context('Four Curiosity photographs');
+        await p.waitForFunction(()=> {
+          const plate = scene.getObjectByName('Telescope photograph');
+          const video = plate?.material.map?.image;
+          return video?.paused && video.currentTime===0 &&
+            Math.abs(plate.geometry.parameters.width / plate.geometry.parameters.height - 1344/1080)<.001;
+        });
+        if (process.env.GALE_SHOT) await p.screenshot({path:process.env.GALE_SHOT});
+        await say('Why is the sky blue?');
+        await context('The Sun itself has not turned blue');
+        const dusk = await frame('last');
+        const sunUp = await frame('first');
+        const delta = sunUp.map((eye,i) => eye.filter((v,j) => Math.abs(v-dusk[i][j])>10).length);
+        console.log(mode, 'Gale sunset changed pixels per eye',delta);
+        assert.ok(delta.every(n=>n>500));
+        await say('Show me the blue glow');
+        await context('Magnified view of the ridge');
+        await say('Show me the last frame');
+        await p.waitForFunction(()=> {
+          const map = scene.getObjectByName('Telescope photograph')?.material.map;
+          return map?.image.currentTime===7 && map.image.paused && Math.abs(map.repeat.x-1/3)<.001;
+        });
+        await say('Replay');
+        await p.waitForFunction(()=>scene.getObjectByName('Telescope photograph')?.material.map.image.currentTime<2);
         await say('Show me Saturn’s hexagon');
         await context('Eight false-color mosaics');
         await say('Show me the pale storm');
@@ -3670,27 +3716,6 @@ try {
         await p.waitForTimeout(140);
         await p.evaluate(() => trigger(0));
         await p.waitForFunction(() => clip().paused && clip().currentTime < 7);
-        const frame = async (which) => {
-          await say('Show me the ' + which + ' frame');
-          await context('Holding the ' + which + ' frame');
-          await p.waitForTimeout(160);
-          return p.evaluate(() => new Promise(resolve => {
-            const mesh = screenMesh();
-            const eyes = [];
-            mesh.onAfterRender = (renderer, _, cam) => {
-              const gl = renderer.getContext();
-              const {x,y,z:w,w:h} = cam.viewport;
-              const center = mesh.getWorldPosition(scene.position.clone()).project(cam);
-              const pixels = new Uint8Array(128*128*4);
-              gl.readPixels(x+(1+center.x)*w/2-64,y+(1+center.y)*h/2-64,128,128,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-              eyes[eye.cameras.indexOf(cam)] = Array.from(pixels.filter((_,i) => i%4===1));
-              if (eyes[0] && eyes[1]) {
-                mesh.onAfterRender = () => {};
-                resolve(eyes);
-              }
-            };
-          }));
-        };
         const first = await frame('first');
         const last = await frame('last');
         const changed = first.map((eye,i) => eye.filter((v,j) => Math.abs(v-last[i][j])>10).length);
