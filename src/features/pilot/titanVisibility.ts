@@ -3,6 +3,7 @@ import {
   InstancedBufferAttribute,
   Matrix4,
   Vector3,
+  type BufferGeometry,
   type InstancedBufferGeometry,
   type PerspectiveCamera,
 } from 'three';
@@ -71,6 +72,64 @@ const fields = {
   talus: [2.5, 7.5, 0.65],
 } as const;
 
+// Horizontal coordinates of the knots in marineTerrain, waveVertex and
+// XR_DUNES. Each axis is monotone. Snapping the inner knots can displace
+// them by at most one metre per axis, included in the bounds below.
+function reach(i: number, segments: number) {
+  const g = Math.abs(i);
+  if (segments === 144) {
+    const q = i / 72;
+    return q * (10 + 790 * q * q);
+  }
+  if (segments === 192) {
+    const rim = Math.max(g - 64, 0) / 32;
+    return Math.sign(i) * (g * 0.25 + Math.max(g - 48, 0) * 0.75 + rim ** 3 * 668);
+  }
+  const rim = Math.max(g - 32, 0) / 32;
+  return Math.sign(i) * (g * 0.125 + rim * rim * (32 + rim * rim * 660));
+}
+
+// Partition only the index list. Keep every vertex, cell diagonal and
+// normal in the shader's original coordinate system, with one draw per eye.
+function partition(geometry: BufferGeometry) {
+  const index = geometry.index;
+  if (!index || !(index.array instanceof Uint16Array)) return;
+  const n = Math.sqrt(index.count / 6);
+  if (n !== 128 && n !== 144 && n !== 192) return;
+  const size = 8;
+  const tiles = [];
+  const data = new Uint16Array(index.count);
+  let offset = 0;
+  for (let row = 0; row < n; row += size) {
+    const top = reach(n / 2 - row, n);
+    const bottom = reach(n / 2 - row - size, n);
+    for (let col = 0; col < n; col += size) {
+      const left = reach(col - n / 2, n);
+      const right = reach(col + size - n / 2, n);
+      const start = offset;
+      for (let r = row; r < row + size; r++) {
+        const first = (r * n + col) * 6;
+        data.set(index.array.subarray(first, first + size * 6), offset);
+        offset += size * 6;
+      }
+      const x = (left + right) / 2,
+        z = (top + bottom) / 2;
+      const radius = Math.hypot(right - left, top - bottom) / 2 + (n === 144 ? 0.01 : 1.5);
+      tiles.push({
+        x,
+        z,
+        radius,
+        padded: radius + 0.04 + 0.035 * Math.hypot(x, z),
+        indices: data.subarray(start, offset),
+        visible: true,
+        next: true,
+      });
+    }
+  }
+  index.setUsage(DynamicDrawUsage);
+  return { index, tiles };
+}
+
 export class TitanVisibility {
   private left = new Footprint();
   private right = new Footprint();
@@ -81,6 +140,51 @@ export class TitanVisibility {
     if (!this.stereo) return;
     this.left.update(eyes[0], origin);
     this.right.update(eyes[1], origin);
+  }
+
+  grid() {
+    let current: BufferGeometry | undefined;
+    let cache: ReturnType<typeof partition>;
+    return (geometry: BufferGeometry | undefined, x: number, z: number) => {
+      if (!geometry) return;
+      if (current !== geometry) {
+        current = geometry;
+        cache = partition(geometry);
+      }
+      if (!cache) return;
+      const { index, tiles } = cache;
+      // Keep a small guard band around both eyes. A missing visible tile
+      // always forces a rebuild. A few extra tiles can stay resident through
+      // head jitter instead of uploading both grids on every small turn.
+      let missing = false,
+        extra = 0;
+      for (const tile of tiles) {
+        const a = x + tile.x,
+          b = z + tile.z;
+        const required =
+          !this.stereo ||
+          this.left.includes(a, b, tile.radius) ||
+          this.right.includes(a, b, tile.radius);
+        if (required && !tile.visible) missing = true;
+        tile.next =
+          required ||
+          this.left.includes(a, b, tile.padded) ||
+          this.right.includes(a, b, tile.padded);
+        if (!tile.next && tile.visible) extra++;
+      }
+      if (!missing && extra <= tiles.length * 0.045) return;
+      let length = 0;
+      for (const tile of tiles) {
+        tile.visible = tile.next;
+        if (!tile.visible) continue;
+        index.array.set(tile.indices, length);
+        length += tile.indices.length;
+      }
+      geometry.setDrawRange(0, length);
+      index.clearUpdateRanges();
+      index.addUpdateRange(0, length);
+      index.needsUpdate = true;
+    };
   }
 
   field(geometry: InstancedBufferGeometry, kind: keyof typeof fields) {

@@ -6,7 +6,20 @@ export async function checkTitanVisibility(page, site) {
   const result = await page.evaluate(async () => {
     const ground = scene.getObjectByName('Titan surface');
     const fields = [];
+    const grids = [];
     ground.traverseVisible(({ geometry: g }) => {
+      if (g?.type === 'PlaneGeometry' && [128, 144, 192].includes(g.parameters.widthSegments)) {
+        const size = g.parameters.widthSegments;
+        const original = new g.constructor(1, 1, size, size);
+        grids.push({
+          g,
+          size,
+          all: original.index.array,
+          saved: g.index.array.slice(),
+          count: Math.min(g.drawRange.count, g.index.count),
+        });
+        original.dispose();
+      }
       if (!g?.attributes.cell || g.attributes.cell.itemSize !== 2) return;
       const cell = g.attributes.cell;
       const all = [];
@@ -40,6 +53,13 @@ export async function checkTitanVisibility(page, site) {
           });
           for (const o of hidden) o.visible = false;
           for (const [uniform, value] of fixed) uniform.value = value;
+          if (full === true)
+            for (const { g, all } of grids) {
+              g.index.array.set(all);
+              g.index.clearUpdateRanges();
+              g.index.needsUpdate = true;
+              g.setDrawRange(0, all.length);
+            }
           if (full)
             for (const f of fields) {
               f.cell.array.set(f.all);
@@ -57,6 +77,13 @@ export async function checkTitanVisibility(page, site) {
             gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
             return out;
           });
+          if (full === true)
+            for (const { g, saved, count } of grids) {
+              g.index.array.set(saved);
+              g.index.clearUpdateRanges();
+              g.index.needsUpdate = true;
+              g.setDrawRange(0, count);
+            }
           if (full)
             for (const f of fields) {
               f.cell.array.set(f.saved);
@@ -91,14 +118,29 @@ export async function checkTitanVisibility(page, site) {
       }
       return { lit, changes, peak, control };
     });
-    return { eyes, submitted: triangles(false), full: triangles(true) };
+    return {
+      eyes,
+      grids: grids.map(({ size, count, all }) => ({
+        size,
+        submitted: count / 3,
+        full: all.length / 3,
+      })),
+      submitted: triangles(false),
+      full: triangles(true),
+    };
   });
   console.log('Titan visibility', site, JSON.stringify(result));
+  const turned = site.startsWith('turn');
+  assert.equal(result.grids.length, site === 'shore' || turned ? 2 : 1);
+  for (const grid of result.grids)
+    assert.ok(
+      grid.submitted > 0 && (turned ? grid.submitted <= grid.full : grid.submitted < grid.full),
+    );
   assert.equal(result.eyes.length, 2);
-  assert.ok(result.submitted > 0 && result.submitted < 0.7 * result.full);
+  assert.ok(result.submitted > 0 && result.submitted < (turned ? 1 : 0.7) * result.full);
   for (const { changes, lit, control } of result.eyes) {
     assert.ok(lit > 5000);
-    assert.ok(control > 100, 'Removing all stones must visibly affect each eye');
+    if (!turned) assert.ok(control > 100, 'Removing all stones must visibly affect each eye');
     assert.equal(changes, 0);
   }
 }
@@ -110,7 +152,8 @@ export async function checkTitanFlight(page) {
     () =>
       new Promise((resolve, reject) => {
         const after = scene.onAfterRender;
-        const grid = scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value;
+        const grid =
+          scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value;
         const start = grid.clone();
         const frames = [];
         const timeout = setTimeout(() => {
@@ -126,7 +169,8 @@ export async function checkTitanFlight(page) {
               const strip = new Uint8Array(w * 4);
               gl.readPixels(x, y + Math.floor(h / 2), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, strip);
               let lit = 0;
-              for (let i = 0; i < strip.length; i += 4) if (strip[i] > 25 && strip[i + 3] > 240) lit++;
+              for (let i = 0; i < strip.length; i += 4)
+                if (strip[i] > 25 && strip[i + 3] > 240) lit++;
               return lit / w;
             }),
           );
@@ -149,6 +193,8 @@ export async function checkTitanFlight(page) {
   assert.ok(result.travel > 0, 'No flight during stereo capture');
   for (const [frame, eyes] of result.frames.entries()) {
     assert.equal(eyes.length, 2);
-    eyes.forEach((lit, i) => assert.ok(lit > 0.1, 'Dark Kraken horizon at frame ' + frame + ', eye ' + i));
+    eyes.forEach((lit, i) =>
+      assert.ok(lit > 0.1, 'Dark Kraken horizon at frame ' + frame + ', eye ' + i),
+    );
   }
 }

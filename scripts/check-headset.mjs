@@ -8667,7 +8667,7 @@ try {
         scene.getObjectByName('Titan surface').traverseVisible(mesh => {
           if (!mesh.isMesh) return;
           const g = mesh.geometry;
-          count += (g.index?.count ?? g.attributes.position.count) * (g.instanceCount ?? 1) / 3;
+          count += Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position.count) * (g.instanceCount ?? 1) / 3;
         });
         return count;
       });
@@ -8675,7 +8675,16 @@ try {
       assert.ok(trianglesPerEye > 0 && trianglesPerEye < 240000, 'Kraken stereo terrain budget');
       await page.waitForFunction(()=>!panels()['Back to model'] && panels().Leave);
       await shot('shore');
-      if(process.env.STONE_VISIBILITY)await checkTitanVisibility(page,'shore');
+      if(process.env.STONE_VISIBILITY) {
+        await checkTitanVisibility(page,'shore');
+        for (const yaw of [1.3, -2.5, Math.PI, 0]) {
+          await page.evaluate(yaw => {
+            device.quaternion.set(0, Math.sin(yaw/2), 0, Math.cos(yaw/2));
+          }, yaw);
+          await page.waitForTimeout(350);
+          await checkTitanVisibility(page,'turn '+yaw);
+        }
+      }
       assert.ok(Math.abs(sea.pos[0]+26)<.002 && Math.abs(sea.pos[2]-246)<.002);
       await page.evaluate(()=>device.quaternion.set(-Math.sin(.17),0,0,Math.cos(.17)));
       await panel('Back to model');
