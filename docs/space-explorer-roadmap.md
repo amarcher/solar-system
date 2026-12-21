@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Find the photographer at Tranquility Base
+
+From the Moon’s scene gallery open [Apollo 11](https://spaceexplorer.tech/planets/earth/moons/moon?observation=apollo11). Tap Buzz Aldrin’s visor or ask Stella “Where is Neil Armstrong?” Pan to the gold footpad, then say “full photo”. On [Quest](https://spaceexplorer.tech/ar?observation=apollo11) point at the visor or use the lens. This is a photograph at the landing site, separate from the Tycho terrain model. [NASA identifies the reflection](https://starchild.gsfc.nasa.gov/docs/StarChild/space_level2/aldrin.html). The app scales the full scan of AS11-40-5903 to 3584 pixels wide, loading it on demand.
+
+Use `node scripts/check-apollo.mjs` and `XR_BOOT=1 APOLLO=1 node scripts/check-headset.mjs http://localhost:4331` on a production preview. Set APOLLO=1 in check-guide.mjs and check-headset.mjs with XR_GUIDE pointing to the scripted dev server for voice checks. Add ROOM_GUIDE=1 for simulated mixed reality.
+
 ### Fly over the outer Galilean moons
 
 Open [Ganymede](https://spaceexplorer.tech/?scene=ganymede-grooves) or [Callisto](https://spaceexplorer.tech/?scene=callisto-basin). Look across the belts of narrow ridges on Ganymede, then follow the bright clusters along the darker hollows on Callisto. More → About this scene links to Galileo’s [grooves in Nippur Sulcus](https://science.nasa.gov/photojournal/grooves-and-craters-on-ganymede/) and [icy hills](https://science.nasa.gov/photojournal/callisto-close-up-with-jagged-hills/). Both sites are imagined with exaggerated relief. Stella receives the same distinction in flight and in the headset.

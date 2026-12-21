@@ -254,7 +254,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ODYSSEY || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3238,6 +3238,20 @@ try {
       }
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/xr-lesson-'+lesson+'.jpg',quality:96});
       assert.deepEqual(guideErrors,[]);
+      await browser.close();
+      process.exit(0);
+    }
+    if (process.env.APOLLO) {
+      await p.waitForFunction(()=>window.guide);
+      await say('Show me the Apollo 11 photo');
+      await p.waitForFunction(()=>!!panels()['Find Neil Armstrong']);
+      await say('Find Neil Armstrong');
+      await p.waitForFunction(()=>!!panels()['Full image']);
+      await context('Centered on the visor');
+      await say('Close the photo');
+      await p.waitForFunction(()=>!scene.getObjectByName('Telescope photograph'));
+      assert.deepEqual(guideErrors,[]);
+      console.log('Apollo 11 voice entry, reflection and return passed');
       await browser.close();
       process.exit(0);
     }
@@ -6701,6 +6715,30 @@ try {
         return session;
       };
     });
+    if (process.env.APOLLO) {
+      await page.goto('/ar?launch=app&link='+encodeURIComponent('/planets/earth/moons/moon?observation=apollo11'));
+      await page.waitForFunction(()=>window.xr?.isPresenting && !!panels()['Find Neil Armstrong']);
+      await pressController('Find Neil Armstrong');
+      await page.waitForFunction(()=>!!panels()['Full image']);
+      const span = () => page.evaluate(()=>scene.getObjectByName('Telescope photograph').material.map.repeat.x);
+      assert.ok(Math.abs(await span() - 1/7) < .001);
+      if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/stereo.png'});
+      await pressController('Full image');
+      await page.waitForFunction(()=>!!panels()['Find Neil Armstrong']);
+      assert.equal(await span(),1);
+      await pressController('Telescope photograph',0,[.02,.62,0]);
+      await page.waitForFunction(()=>!!panels()['Full image']);
+      const center = await page.evaluate(()=>{
+        const map = scene.getObjectByName('Telescope photograph').material.map;
+        return map.offset.x + map.repeat.x / 2;
+      });
+      assert.ok(Math.abs(center-2664/5189)<.0001);
+      await leaveWithController();
+      assert.deepEqual(errors,[]);
+      console.log('Apollo 11 app link, visor and return passed');
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.ODYSSEY) {
       await page.goto('/ar?launch=app&link=' + encodeURIComponent('/?observation=odyssey'));
       await page.waitForFunction(() => window.xr?.isPresenting && !!panels()['Open Curiosity panorama']);

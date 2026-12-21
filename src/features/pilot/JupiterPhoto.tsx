@@ -1,8 +1,9 @@
 import { windSource, type Winds } from './jovianWind';
 import { StormComparison } from './StormComparison';
 import { blueMarble } from './stormScale';
-import type { auroraPhoto } from './auroraPhoto';
-import { voyager, jiram, plumePhoto, pillan, type IoPhoto } from './ioPhotos';
+import { apollo } from './apollo';
+import type { PhotoPlate } from './useJupiterPhoto';
+import { voyager, jiram, plumePhoto, pillan } from './ioPhotos';
 import { useEffect, useRef, useState } from 'react';
 import { jupiterCloudMap } from '../../data/textureManifest';
 import { icons } from './icons';
@@ -34,7 +35,7 @@ export function JupiterPhoto({
   voice?: () => void;
   talking: boolean;
   loading: boolean;
-  plate?: IoPhoto | typeof auroraPhoto;
+  plate?: PhotoPlate;
   position: number;
   winds: Winds;
   setWind: (state: Winds) => void;
@@ -72,7 +73,7 @@ export function JupiterPhoto({
       ? home
       : loki || view === 'spot' || view === 'pillan'
         ? focus
-          ? { ...focus, z: loki ? 2.9 : inset ? insetZoom : Math.max(focus.zoom, Math.min(6, size.w / width * 2)) }
+          ? { ...focus, z: plate === apollo ? apollo.focus.zoom : loki ? 2.9 : inset ? insetZoom : Math.max(focus.zoom, Math.min(6, size.w / width * 2)) }
           : { ...spot, z: Math.min(10, (Math.min(size.w, size.h) * 8) / width) }
         : detail;
   const bound = (x: number, span: number) => {
@@ -89,6 +90,10 @@ export function JupiterPhoto({
     setDetail({ x: bound(x + dx, size.w / (width * z)), y: bound(y + dy, (size.h * aspect) / (width * z)), z });
     choose('detail');
   }
+  const visor = (p: {clientX:number; clientY:number}) =>
+    plate === apollo && !loading && !failed &&
+    Math.hypot(p.clientX - size.w/2 - (apollo.focus.x-.5)*width,
+      p.clientY - size.h/2 - (apollo.focus.y-.5)*width/aspect) < Math.max(24, width*.08);
   const control = (name: string, icon: keyof typeof icons, press: () => void) => (
     <button type="button" aria-label={name} title={name} onClick={press}>
       <svg
@@ -140,7 +145,12 @@ export function JupiterPhoto({
       <div
         className="jupiter-photo__stage"
         onWheel={(e) => move(e.nativeEvent, e.nativeEvent, Math.exp(-0.002 * e.deltaY))}
-        onDoubleClick={(e) => (pose.z > 1 ? choose('full') : move(e.nativeEvent, e.nativeEvent, 3))}
+        onClick={(e) => { if (view === 'full' && visor(e)) choose('spot'); }}
+        onDoubleClick={(e) => {
+          if (view === 'spot' && visor(e)) return;
+          if (pose.z > 1) choose('full');
+          else move(e.nativeEvent, e.nativeEvent, 3);
+        }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           points.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -156,7 +166,7 @@ export function JupiterPhoto({
         onLostPointerCapture={(e) => points.current.delete(e.pointerId)}
       >
         {failed ? (
-          <span role="alert">{plate ? 'Spacecraft image unavailable' : 'Jupiter map unavailable'}</span>
+          <span role="alert">{plate === apollo ? 'Apollo 11 photo unavailable' : plate ? 'Spacecraft image unavailable' : 'Jupiter map unavailable'}</span>
         ) : (
           <img
             draggable={false}
@@ -182,6 +192,8 @@ export function JupiterPhoto({
               clipPath: loki ? `inset(${(y-1/6)*100}% ${(5/6-x)*100}% ${(5/6-y)*100}% ${(x-1/6)*100}%)` : inset ? view === 'pillan'
                 ? 'inset(17.3% 7.8% 52% 67.6%)'
                 : 'inset(54% 4.8% 21% 64.7%)' : undefined,
+              transition: plate === apollo && !reduced && view !== 'detail'
+                ? 'width .55s ease-in-out, left .55s ease-in-out, top .55s ease-in-out' : undefined,
               width: width * pose.z,
               left: center.x - x * width * pose.z,
               top: center.y - (y * width * pose.z) / aspect,
@@ -206,7 +218,7 @@ export function JupiterPhoto({
           () => choose(comparing ? 'spot' : 'earth'))}
         {!failed &&
           (view === 'full'
-            ? control(plate ? 'Zoom in' : 'Great Red Spot', 'lens', () => choose('spot'))
+            ? control(plate === apollo ? 'Find Neil Armstrong' : plate ? 'Zoom in' : 'Great Red Spot', 'lens', () => choose('spot'))
             : control(plate ? 'Full image' : 'Whole map', 'up', () => choose('full')))}
         {voice && control(talking ? 'End conversation' : 'Talk to Stella', 'voice', voice)}
       </header>

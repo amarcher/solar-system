@@ -38,6 +38,7 @@ import {voyagerRequest,type Signal} from '../features/voyager/model';
 import { discoveries, finishedDiscoveries, nextDiscovery, discoveryBrief } from '../voice/discovery';
 import { browseJourneys, menuBrief } from './journeyGallery';
 import { controlRequest } from './headsetControls';
+import { apollo, apolloCommand } from '../features/pilot/apollo';
 import { auroraPhoto, asksAuroraPhoto, backToAurora } from '../features/pilot/auroraPhoto';
 import { ioPhoto, ioPhotoRequest, plumePhoto } from '../features/pilot/ioPhotos';
 import { portraitBrief, ioReadingAnswer, requestedSite, type IoSite } from '../features/pilot/ioHeat';
@@ -736,6 +737,11 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           const focus = view?.focusId();
           if (view && focus === 'ganymede' && !view.photo && asksAuroraPhoto(message) && view.showPhoto(auroraPhoto.code)) {
             turn.begin('atlas');
+            return;
+          }
+          if (view?.photo?.image === apollo && apolloCommand(message, true) === 'close') {
+            turn.begin('atlas');
+            view.back();
             return;
           }
           if (view?.photo?.image === auroraPhoto && backToAurora(message)) {

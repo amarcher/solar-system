@@ -27,7 +27,7 @@ export function WorldScenes({
   terra,
   curiosity, perseverance,
   dragonfly,
-  ringVisit,breakup,hexagon,galeSunset,odyssey,
+  ringVisit,breakup,hexagon,galeSunset,odyssey,apollo,
   survey,
   pale, encounter, seasons, descent, dawn, dive, plumes, interior, jupiterMap,
   compare,
@@ -61,6 +61,7 @@ export function WorldScenes({
   breakup:()=>void;
   hexagon:()=>void;
   galeSunset:()=>void;
+  apollo?:()=>void;
   odyssey:()=>void;
   survey: () => void;
   pale?:()=>void;
@@ -105,7 +106,7 @@ export function WorldScenes({
   const preview = useScenePreview(dialog, choice);
   const choices = nearby[world.id] ?? [];
   const flightInGallery = choices.some(id => id in flightTitles);
-  const hasChoices = !!pale || !!encounter || !!seasons || !!descent || !!dawn || !!dive || !!plumes || choices.length > 0 || !!compare || !!returnToObserver;
+  const hasChoices = !!apollo || !!pale || !!encounter || !!seasons || !!descent || !!dawn || !!dive || !!plumes || choices.length > 0 || !!compare || !!returnToObserver;
   function choose(action: () => void) {
     dialog.current?.close();
     action();
@@ -280,8 +281,12 @@ export function WorldScenes({
             )}
             {closeButton}
           </header>
-          {(choices.length>0 || pale || encounter || seasons || descent || dawn || dive || plumes) && (
+          {(apollo || choices.length>0 || pale || encounter || seasons || descent || dawn || dive || plumes) && (
             <div className="world-scenes__gallery">
+              {apollo && <button type="button" className="world-scenes__shot" data-scene-id="apollo11" data-scene-title="Apollo 11" onClick={()=>choose(apollo)}>
+                <img src="/scenes/apollo11-preview.webp" alt="" loading="lazy"/>
+                <span>Apollo 11</span>
+              </button>}
               {world.id==='mars' && <button type="button" className="world-scenes__shot" data-scene-id="odyssey" data-scene-title="Gale Crater from orbit" onClick={()=>choose(odyssey)}>
                 <img src="/scenes/odyssey.jpg" alt="" loading="lazy"/>
                 <span>Gale Crater from orbit</span>

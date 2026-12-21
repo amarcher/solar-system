@@ -111,6 +111,7 @@ import { grabCallisto, grabFocusedMoon, grabMoon, grabPortrait, grabMapMoon } fr
 import { headsetControls, headsetRows } from './headsetControls';
 import { ioTurn } from './ioTurn';
 import { ioContact } from './ioContact';
+import { apollo } from '../features/pilot/apollo';
 import { auroraPhoto, auroraPhotoLabel } from '../features/pilot/auroraPhoto';
 import { ioPhoto, plumePhoto, voyager } from '../features/pilot/ioPhotos';
 import { requestedSite, portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } from '../features/pilot/ioHeat';
@@ -2458,6 +2459,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (photo.rover && detail) return photo.rover.tap(detail,reducedMotion);
       if (photo.coast) return showPhoto(photo.coast.mode === 'coast' ? 'aerial' : 'coast');
       if (photo.player) return photo.player.run('toggle');
+      if (photo.image === apollo && !photo.detail && detail &&
+        Math.hypot(detail.x-apollo.focus.x, detail.y-(1-apollo.focus.y)) < .08) {
+        const visor = pointOut(photo, 'Find Neil Armstrong');
+        if (visor) changePhoto(visor);
+        return;
+      }
       if (detail) changePhoto({...photo, galaxy:undefined, credits:false, marker: undefined, detail: photo.detail ? undefined : detail});
       return;
     }
@@ -3720,6 +3727,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       else add('radar', 'Flatten to radar', () => showPhoto('coast'));
       add(mode === 'survey' ? 'pause' : 'play', mode === 'survey' ? 'Pause route' : 'Follow coast', () => showPhoto(mode === 'survey' ? 'aerial' : 'survey'));
       add('pinpoint', 'Locate Kraken Mare', () => showPhoto('kraken'));
+    } else if (photo.image === apollo) {
+      if (!photo.detail && photo.status === 'ready') add('lens', 'Find Neil Armstrong', () => {
+        const next = pointOut(photo, 'Find Neil Armstrong');
+        if (next) changePhoto(next);
+      });
     } else if ('instrument' in photo.image && (photo.image.instrument === 'stis' || photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
       if ((photo.image === plumePhoto || photo.image === ioPhoto('JRM207')) && photo.detail) {
         const other = photo.image === plumePhoto
@@ -3875,6 +3887,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('photo', auroraPhotoLabel, () => showPhoto(auroraPhoto.code));
     else if (session && !lineup && !pass && (focusId === 'jupiter' || (focusId && galilean(focusId))))
       add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
+    if (session && !lineup && !pass && focusId === 'moon')
+      add('photo', apollo.label, () => showPhoto(apollo.code));
     if(session && focusId==='titan')add('radar','Cassini radar',()=>showPhoto('polar'));
     if(session && focusId==='titan')add('rotor','Inspect Dragonfly',showCraft);
     if(session&&observed&&!active)add('window','Return to my sky',()=>returnSky());
