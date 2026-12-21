@@ -488,7 +488,15 @@ export class ResonanceClock {
   private cue?: Cue;
   private target?: number;
   private extreme?: 'io-near' | 'io-far';
-  private pullStop?: { key: PullPair; quantity: 'pull' | 'tide'; stop: PullStop };
+  private pullStop?: {
+    key: PullPair;
+    quantity: 'pull' | 'tide';
+    stop: PullStop;
+    origin?: { phase: number; restore: () => void };
+  };
+  get returnPair() {
+    return this.pullStop?.origin && this.pullStop.key;
+  }
   get directTideStage() {
     if (this.pullStop?.quantity !== 'tide' || this.pullStop.key !== 'io-europa') return;
     return this.held ? this.pullStop.stop : 'approaching';
@@ -510,11 +518,26 @@ export class ResonanceClock {
     else this.release();
   }
   seekPull(key: PullPair, stop: PullStop, circular: boolean, instant: boolean, quantity: 'pull' | 'tide' = 'pull') {
+    // Io meets Europa twice per lap. Seeking the next conjunction would
+    // flip Ganymede to the other side and discard a counted lap.
+    const saved = quantity === 'pull' && this.returnPair === key ? this.pullStop?.origin : undefined;
+    const returning = stop === 'strongest' ? saved : undefined;
+    const aligned = this.heldPair === key || (this.held && this.pullStop?.key === key &&
+      this.pullStop.quantity === 'pull' && this.pullStop.stop === 'strongest');
+    if (aligned && this.lap && quantity === 'pull' && stop === 'strongest') return this.snapshot();
+    const origin = saved ?? (aligned && quantity === 'pull' && stop === 'weakest'
+      ? { phase: this.current, restore: this.checkpoint() } : undefined);
+    if (returning && (instant || this.current === returning.phase)) {
+      returning.restore();
+      return this.snapshot();
+    }
     this.lap = undefined;
-    const end = nextPullPhase(key, stop, this.current, circular, this.ioForcing?.fraction);
+    const end = returning
+      ? this.current - wrap(this.current - returning.phase)
+      : nextPullPhase(key, stop, this.current, circular, this.ioForcing?.fraction);
     this.manual = false;
     this.extreme = undefined;
-    this.pullStop = { key, quantity, stop };
+    this.pullStop = { key, quantity, stop, origin };
     this.target = wrap(end);
     if (instant || end === this.current) {
       this.current = this.target;
@@ -522,7 +545,7 @@ export class ResonanceClock {
     } else {
       this.cue = {
         from: this.current, to: end, elapsed: 0, rewind: false,
-        duration: MathUtils.clamp((end - this.current) * .55, 1.4, 7),
+        duration: MathUtils.clamp(Math.abs(end - this.current) * .55, 1.4, 7),
       };
     }
     this.notify();
@@ -591,7 +614,8 @@ export class ResonanceClock {
         ? ''
         : (this.held ? 'Held at ' : 'Approaching ') +
           (this.pullStop
-            ? this.pullStop.stop + ' modeled ' + this.pullStop.quantity + ' between ' + pullNames(this.pullStop.key) + '.'
+            ? this.pullStop.stop + ' modeled ' + this.pullStop.quantity + ' between ' + pullNames(this.pullStop.key) + '.' +
+              (this.returnPair && this.pullStop.stop === 'weakest' ? ' Say “go back to that alignment” to restore the same view and any lap count.' : '')
             : (this.extreme
             ? this.extreme === 'io-near'
               ? 'Io’s closest point to Jupiter.'
@@ -729,6 +753,10 @@ export class ResonanceClock {
     if (t < 1) return;
     if (c.rewind) {
       this.cue = { from: c.to, to: c.to + 1.6, elapsed: 0, duration: 3.2, rewind: false };
+      return;
+    }
+    if (this.pullStop?.origin && this.pullStop.stop === 'strongest') {
+      this.pullStop.origin.restore();
       return;
     }
     this.current = this.target;

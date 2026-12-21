@@ -90,11 +90,14 @@ export function pullStopRequest(message: string): PullStop | undefined {
 }
 // A named stop selects the pair and the phase together. Without names,
 // only act on arrows the visitor can see or a held conjunction.
-export function pullComparison(message: string, visible?: PullPair) {
+export function pullComparison(message: string, visible?: PullPair, returnPair?: PullPair) {
   const text = message.toLowerCase().replace(/’/g, "'").replace(/[.,!?]/g, ' ')
     .replace(/\s+/g, ' ').trim().replace(/^(?:hey )?stella /, '')
     .replace(/^(?:please )?(?:can|could|would) (?:you|we|i) /, '')
     .replace(/^please /, '').replace(/ please$/, '');
+  if (visible && visible === returnPair &&
+      /^(?:return to|go back to|show(?: me| us)?) (?:that|the|this|the same) alignment$/.test(text))
+    return { pair: visible, stop: 'strongest' as const };
   const action = text.replace(/^(?:show(?: me| us)?|see|go to|pause at|stop at) /, '');
   if (action === text) return;
   const force = /^(?:the )?(strongest|weakest) (?:gravitational )?(?:pull|attraction) between (\w+) and (\w+)$/.exec(action);

@@ -1831,7 +1831,7 @@ function Flight({ host, saved }: FlightProps) {
         close();
         return pullExplanation(pullPair, quantity === 'on');
       }
-      const comparison = pullComparison(question, cinema ? undefined : pullPair ?? clock.heldPair);
+      const comparison = pullComparison(question, cinema ? undefined : pullPair ?? clock.heldPair, clock.returnPair);
       if (comparison) return comparePull(comparison.stop, comparison.pair);
       const request = pullRequest(question, cinema ? undefined : pullPair, clock.heldPair);
       if (request === 'explain') return pullPair && !cinema ? pullExplanation(pullPair, acceleration) : undefined;
@@ -2339,7 +2339,9 @@ function Flight({ host, saved }: FlightProps) {
   const firstAction = tideSource
     ? button('strongPull', 'Show strongest tide', () => compareTide('strongest'))
     : pullPair
-    ? button('strongPull', 'Show strongest pull', () => comparePull('strongest'))
+    ? clock.returnPair === pullPair
+      ? button('replay', 'Return to this alignment', () => comparePull('strongest'))
+      : button('strongPull', 'Show strongest pull', () => comparePull('strongest'))
     : flexing && !circular
     ? clock.ioExtreme === 'io-near'
       ? button('relax', 'Io farthest from Jupiter', () => align('io-far'))

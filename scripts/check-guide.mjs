@@ -3,7 +3,7 @@ import { journeyVoice } from './journey-voice.mjs';
 import { checkNewsTool } from './check-news-tool.mjs';
 import { checkPortraitGuide } from './check-portrait-guide.mjs';
 import {ringPoint} from './ring-point.mjs';
-import {checkPullTransition} from './check-pull-transition.mjs';
+import {checkPullTransition, checkPullReturn} from './check-pull-transition.mjs';
 import { checkMoonReading } from './check-moon-reading.mjs';
 // Run with a Vite dev server and VITE_ELEVENLABS_AGENT_ID=local-scripted-session.
 // Only the microphone and conversation transport are stand-ins. All scene
@@ -2180,10 +2180,12 @@ try {
     await say('Show me the first Io and Europa alignment');
     await wait('Held at the recorded Io and Europa conjunction');
     await p.waitForFunction(()=>scenes.some(scene=>scene.getObjectByName('Gravity toward io')?.material.uniforms.force.value > .99999 && !scene.getObjectByName('Gravity toward ganymede')));
+    await wait('Held at the Io and Europa conjunction');
     await say('Why does this alignment matter?');
     await wait('19.2 times as strong');
     await say('How far apart are they?');
     await wait('249,000 km');
+    await checkPullReturn(p, say);
     await say('Hide gravity arrows');
     await wait('Gravity guide hidden.');
     await say('Replay this lap');
