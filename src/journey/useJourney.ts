@@ -11,7 +11,7 @@ import type { ResonanceClock } from '../features/pilot/alignment';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { ChapterLink } from './chapterLink';
 import { destination, startingRoute, invitation, journeyRequest, type Action } from './outerWorlds';
-import { routes, demonstrations, type Demo, type Chapter, type RouteId, type Stop } from './routes';
+import { dissolveChapters, routes, demonstrations, type Demo, type Chapter, type RouteId, type Stop } from './routes';
 
 const sendLight = { icon: 'light', label: 'Send a flash from the Sun', prompt: 'Send a flash' } as const;
 const hideLight = { icon: 'occultation', label: 'Hide the flash', prompt: 'Hide the flash' } as const;
@@ -235,9 +235,24 @@ export function useJourney({
       return 'Choose Go to space first. Only the visitor can switch. Then repeat the request.';
     if (!available) return 'Return to exploration first. No journey movement made.';
     const target = route.chapters[next];
-    if (action === 'shadow') visit(target.scene, true);
-    else if (action === 'rings' || (target.scene !== here && !(action === 'resume' && (atPan || onDunes)))) visit(target.scene);
-    setPlace({ id: nextId, index: next, paused: false, session });
+    const move = () => {
+      if (action === 'shadow') visit(target.scene, true);
+      else if (action === 'rings' || (target.scene !== here && !(action === 'resume' && (atPan || onDunes)))) visit(target.scene);
+      setPlace({ id: nextId, index: next, paused: false, session });
+    };
+    // Blend the outgoing screen into the live chapter. The Titan crossing
+    // already flies through the haze. Never snapshot an immersive XR view.
+    if (!session && !reduced && present && nextId === id &&
+        (action === 'next' || action === 'previous') &&
+        dissolveChapters(stop.scene, target.scene) && document.startViewTransition &&
+        typeof ViewTransition !== 'undefined' && 'types' in ViewTransition.prototype) {
+      // Set the type after capture. Only the outgoing frame becomes an
+      // overlay, so the live canvas can receive a tap even during the fade.
+      const transition = document.startViewTransition(() => {
+        transition.types.add('journey');
+        move();
+      });
+    } else move();
     return (
       route.title +
       ' requested ' +

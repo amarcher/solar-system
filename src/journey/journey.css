@@ -174,3 +174,16 @@
   background: #ffcc761a;
   outline: 1px solid #ffcc7680;
 }
+
+html:active-view-transition-type(journey) {
+  view-transition-name: none;
+}
+html:active-view-transition-type(journey)::view-transition {
+  pointer-events: none;
+}
+html:active-view-transition-type(journey)::view-transition-old(root) {
+  animation: journey-dissolve 460ms ease-in-out both;
+}
+@keyframes journey-dissolve {
+  to { opacity: 0; }
+}
