@@ -32,24 +32,39 @@ export function separation(pair: Pair, time: number) {
 }
 
 export function nextMeeting(pair: Pair, start: number) {
-  // The faster inner moon crosses zero going forward. The wrap at
-  // opposition goes the other way. Exclude the current held millisecond.
-  let lo = Math.floor(start);
-  let prev = separation(pair, lo);
+  return crossing(pair, start, 1);
+}
+
+// Search forward for the zero crossing or backward for the ±π wrap.
+// In search order both events transition from negative to nonnegative.
+function crossing(pair: Pair, start: number, direction: 1 | -1) {
+  const angle = (offset: number) => separation(pair, Math.floor(start) + direction * offset);
+  let lo = 0;
+  let prev = angle(lo);
   for (let i = 0; i < 40; i++) {
     let hi = lo + 6 * hour;
-    const next = separation(pair, hi);
+    const next = angle(hi);
     if (prev < 0 && next >= 0) {
       while (hi - lo > 1) {
         const mid = Math.floor((lo + hi) / 2);
-        if (separation(pair, mid) < 0) lo = mid;
+        if (angle(mid) < 0) lo = mid;
         else hi = mid;
       }
-      return hi;
+      return Math.floor(start) + direction * hi;
     }
     lo = hi;
     prev = next;
   }
+}
+
+export function comparePull(pair: Pair, alignment: number) {
+  const opposition = crossing(pair, alignment, -1);
+  if (opposition === undefined) return;
+  // The masses cancel in the force ratio. Use uncompressed 3D distances
+  // at the two longitude crossings, which need not be distance extrema.
+  const far = meetingDistance(pair, opposition);
+  const near = meetingDistance(pair, alignment);
+  return { opposition, far, near, ratio: (far / near) ** 2 };
 }
 
 export function meetingRequest(message: string, active?: Pair) {
@@ -63,6 +78,12 @@ export function meetingRequest(message: string, active?: Pair) {
     .replace(/^please /, '');
   if (/^restore (?:my|the previous) (?:orrery )?time$/.test(text)) return { action: 'restore' } as const;
   if (active) {
+    if (/^(?:show(?: me| us)?|put) (?:them|the moons|the pair) on opposite sides(?: of jupiter)?$/.test(text))
+      return { action: 'opposition' } as const;
+    if (/^(?:return to|go back to|show(?: me| us)?) (?:that|the|this|the same) alignment$/.test(text))
+      return { action: 'alignment' } as const;
+    if (/^(?:why does (?:this|that) alignment matter|how (?:much )?(?:does|did) their pull change|compare their (?:mutual )?pull|how (?:hard|strongly) (?:are they pulling|do they pull) on each other|how strong is their (?:mutual )?pull)(?: right now)?$/.test(text))
+      return { action: 'pull' } as const;
     if (/^(?:show(?: me| us)?|watch|play) the next (?:one|alignment)$/.test(text))
       return { action: 'watch', pair: active } as const;
     if (/^(?:show(?: me| us)?|watch|play) the other pair$/.test(text))

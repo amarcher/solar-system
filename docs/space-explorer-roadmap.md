@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Compare a pair’s pull at two real dates
+
+In Jupiter’s web Orrery clock, select an alignment and reopen the clock. The two diagrams jump between the preceding opposition and that same alignment. The numbers compare the mutual gravitational force of the selected pair at those two instants. The baseline is 1× at opposition. Both positions use the moons’ calculated longitudes around Jupiter and the force ratio uses their full three-dimensional separation squared, with the larger distance in the numerator. Neither position guarantees a distance extremum.
+
+Ask Stella “Why does this alignment matter?”, “Show them on opposite sides” and “Go back to that alignment”. The force ratio quantifies the tug. It cannot predict the tidal deformation or heating. [NASA explains how orbital resonance sustains tidal flexing](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/). The immersive model uses staged orbits, and its gravity readings use mean orbital radii.
+
+The rendering and scripted guide checks below also exercise both clock stops, angular separation and restoration of the original time.
+
 ### See the third moon at Jupiter’s alignments
 
 In the web Orrery, focus Jupiter and open the clock. Choose either pair or ask Stella “Show me the next Io and Europa alignment.” Watch the violet spoke, then ask “Show me the next one.” Ganymede alternates between leading and trailing Europa by roughly a quarter turn. “Show me the other pair” brings Europa and Ganymede together with Io across Jupiter. “Where is the third moon?” reads the current simulation time. “Restore my time” returns to the original clock.

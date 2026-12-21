@@ -1,6 +1,6 @@
 import { beforeAll, it, expect } from 'vitest';
 import { preload } from './AstronomyService';
-import { meetingRequest, nextMeeting, meetingDistance, separation, thirdLongitude, pairs } from './jovianMeetings';
+import { comparePull, meetingRequest, nextMeeting, meetingDistance, separation, thirdLongitude, pairs } from './jovianMeetings';
 import { referencePole, moonOrbitShape, moonOrbitPoint } from './moonOrbitShape';
 import { getMoonById } from '../data/moons';
 import { sampleGalileanOrbit } from './galileanOrbit';
@@ -30,6 +30,16 @@ it.each(['inner', 'outer'] as const)('finds successive %s meetings in the render
       expect(a.angleTo(b)).toBeLessThan(1e-6);
       expect(meetingDistance(pair, t)).toBeGreaterThan(pair === 'inner' ? 220000 : 370000);
       expect(meetingDistance(pair, t)).toBeLessThan(pair === 'inner' ? 270000 : 430000);
+      const { opposition, far, near, ratio } = comparePull(pair, t)!;
+      expect(opposition).toBeLessThan(t);
+      expect(nextMeeting(pair, opposition)).toBe(t);
+      expect(separation(pair, opposition)).toBeGreaterThan(3.14);
+      expect(separation(pair, opposition + 1)).toBeLessThan(-3.14);
+      expect(far).toBeGreaterThan(pair === 'inner' ? 1050000 : 1700000);
+      expect(far).toBeLessThan(pair === 'inner' ? 1120000 : 1770000);
+      expect(near).toBe(meetingDistance(pair, t));
+      expect(ratio).toBeCloseTo((meetingDistance(pair, opposition) / near) ** 2, 9);
+      if (year === 2026 && !i) expect(ratio.toFixed(1)).toBe(pair === 'inner' ? '17.8' : '18.0');
       const angle = thirdLongitude(pair, t);
       expect(Math.abs(angle)).toBeCloseTo(pair === 'inner' ? 90 : 180, -1);
       if (i && pair === 'inner') expect(angle * thirdLongitude(pair, start)).toBeLessThan(0);
@@ -39,6 +49,9 @@ it.each(['inner', 'outer'] as const)('finds successive %s meetings in the render
 });
 it('distinguishes forecasts and playback and leaves unspecified pairs alone', () => {
   expect(meetingRequest('Show me the next one')).toBeUndefined();
+  expect(meetingRequest('Show them on opposite sides')).toBeUndefined();
+  expect(meetingRequest('Do not show them on opposite sides', 'outer')).toBeUndefined();
+  expect(meetingRequest('Why does this alignment matter?', 'inner')).toEqual({action:'pull'});
   expect(meetingRequest('Do not show the other pair', 'inner')).toBeUndefined();
   expect(meetingRequest('Where is Io?', 'inner')).toBeUndefined();
   expect(meetingRequest('Where is Io?', 'outer')).toEqual({ action: 'locate', pair: 'outer' });
