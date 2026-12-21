@@ -1,3 +1,4 @@
+import { callistoRequest } from './callistoLap';
 import { isSelk, selkAnswer } from '../dragonfly/selk';
 import { auroraRequest, useAuroraStudy, goldGuide } from './auroraStudy';
 import { auroraNote, auroraSource } from '../../data/ganymedeAurora';
@@ -477,7 +478,7 @@ function Flight({ host, saved }: FlightProps) {
     if (!saved && isNamedStop(stop) && host.start === stopScene(stop))
       value.stage(stop, matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (saved?.phase !== undefined) {
-      if (saved.lapElapsed !== undefined) value.restoreLap(saved.phase, saved.lapElapsed);
+      if (saved.lapElapsed !== undefined) value.restoreSnapshot(saved.phase, saved.lapElapsed, value.pace(), saved.callisto);
       else if (host.start === 'resonance' || (host.start === 'io-flex' && !saved.circular))
         value.restore(saved.phase, host.start === 'io-flex');
       else value.current = saved.phase;
@@ -485,6 +486,7 @@ function Flight({ host, saved }: FlightProps) {
     return value;
   });
   useSyncExternalStore(clock.subscribe, clock.gesture);
+  const callisto = useSyncExternalStore(clock.subscribe, clock.comparingCallisto);
   const pace = useSyncExternalStore(clock.subscribe, clock.pace);
   const alignment = useSyncExternalStore(clock.subscribe, clock.snapshot);
   const reducedMotion = useReducedMotion();
@@ -908,7 +910,7 @@ function Flight({ host, saved }: FlightProps) {
     const parent = pullBack(place);
     const aim = neutral();
     const link = viewLink(location.origin, parent, {
-      aim, paused, phase: clock.current, pace, lapElapsed: clock.lapElapsed,
+      aim, paused, phase: clock.current, pace, lapElapsed: clock.lapElapsed, callisto,
       circular, heat, reference, light, acceleration, pullPair: gravity,
     });
     if (link) history.replaceState(history.state, '', link);
@@ -1616,6 +1618,11 @@ function Flight({ host, saved }: FlightProps) {
     close();
     return clock.playLap(request, light);
   }
+  function compareCallisto(show: boolean) {
+    if (!clock.counting && show) playLap();
+    close();
+    return clock.compareCallisto(show);
+  }
   function followPortrait(id: keyof typeof flexScenes) {
     explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id]);
   }
@@ -1713,6 +1720,8 @@ function Flight({ host, saved }: FlightProps) {
     }
     const music = tideSound.answer(question);
     if (music) return music;
+    const fourth = overviewGravity && !cinema && callistoRequest(question);
+    if (fourth) return compareCallisto(fourth === 'show');
     if (countable && oneLapRequest(question)) return playLap(question);
     const tally = countable && clock.lapReading(question);
     if (tally) return tally;
@@ -1861,6 +1870,8 @@ function Flight({ host, saved }: FlightProps) {
       close();
       return;
     }
+    const fourth = overviewGravity && !cinema && callistoRequest(text);
+    if (fourth) { compareCallisto(fourth === 'show'); return; }
     if (countable && oneLapRequest(text)) { playLap(text); return; }
     if (titan && entry.aim.mare && !entry.aim.dragonfly && compareMist(text,seaClock,reducedMotion)) {
       close();
@@ -2193,7 +2204,7 @@ function Flight({ host, saved }: FlightProps) {
     if(rise)return hold ? undefined : location.origin+riseLink;
     return viewLink(location.origin, place, {
       aim: entry.aim, paused:hold || paused, eclipseTime: eclipse ? timeRef.current : undefined, skyFrame, meanSky:jupiterDisk?.natural, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
-      circular, heat, insideIo, ioForcing: clock.ioForcing, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed,
+      circular, heat, insideIo, ioForcing: clock.ioForcing, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed, callisto,
     });
   }
   function openHeadset() {
@@ -2637,6 +2648,8 @@ function Flight({ host, saved }: FlightProps) {
                 {(tideSource || !flexing || circular) && heatButton}
                 {showingHeat && button('brightest','Brightest hot spot on Io',()=>visitReading(brightest))}
                 {countable && button(tideSound.icon, tideSound.label, tideSound.cycle, tideSound.enabled)}
+                {overviewGravity && clock.counting && button('bothOrbits', callisto ? 'Hide Callisto' : 'Compare Callisto',
+                  () => compareCallisto(!callisto), callisto)}
                 {countable && (clock.counting
                   ? button('replay', 'Replay this lap', () => playLap('replay'))
                   : button('lap', 'Play one Ganymede lap', () => playLap()))}
@@ -2811,7 +2824,8 @@ function Flight({ host, saved }: FlightProps) {
                 {lineup && <small className="pilot-note">Io, Europa and Ganymede normally appear at equal size. Ask “show me their real sizes” for a ten-second comparison using <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">JPL mean radii</a>. Each dot tracks one orbit. Play one lap to fill a dot for each completed orbit. Drag sideways to rewind or advance. Shared links hold the count. The dashed circles show spheres of equal volume. Stretch is magnified separately for each moon. Lighting is illustrative.</small>}
                 {!lineup && resonance && place.planet === 'jupiter' && place.level === 'orbit' && (
                   <small className="pilot-note">
-                    {!place.moon && 'Drag a moon along its orbit to move all three. Each bright arc covers the same time. '}
+                    {!place.moon && 'Drag Io, Europa or Ganymede to change the time. Their bright trails span equal time. '}
+                    {overviewGravity && callisto && <>The mint arc traces Callisto since the count began. In one Ganymede orbit it covers about 43% of a circle. The starting point and spacing are illustrative. <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL orbital periods</a>{' '}</>}
                     {circular
                       ? 'Circular comparison. The moons keep the same rhythm. Each stays the same distance from Jupiter, so its tidal bulge holds steady in this model.'
                       : 'Io makes four circuits to Europa’s two and Ganymede’s one. Gold links mark alignments. Repeated tugs keep the orbits oval. Each moon stretches more as it nears Jupiter. Internal friction turns flexing into heat.'}{' '}

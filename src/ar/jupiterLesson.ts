@@ -22,7 +22,7 @@ export function jupiterLesson(search: string) {
   return {
     ioForcing: view.ioForcing,
     insideIo:scene==='io-flex' && params.get('section')==='io' && !view.heat,
-    portraitHeat: !!view.portraitHeat, target, lineup, phase: view.phase, elapsed: view.lapElapsed, pace: view.pace ?? 1,
+    portraitHeat: !!view.portraitHeat, target, lineup, phase: view.phase, elapsed: view.lapElapsed, callisto: view.callisto, pace: view.pace ?? 1,
     circular: !!view.circular, flex: scene === 'io-flex' && !site, site,
     tideSource:view.tideSource,
     tides: target !== 'jupiter' && pull === 'tides',

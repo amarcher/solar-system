@@ -1,3 +1,4 @@
+import { CallistoArc } from '../../features/pilot/CallistoArc';
 import { HeadsetTrack } from '../../sceneLayout/HeadsetTrack';
 import { planetDisplayExtent } from '../../utils/planetExtent';
 import { exploreGlobeScale, distantGlobeScale } from '../../sceneLayout/systemFraming';
@@ -166,7 +167,10 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
         (visit.view === 'orbit' || visit.pilot.place.feature === 'tycho');
       // The overview camera follows the Sun's bearing. Keep the plane
       // steady under the pointer while the visitor sets the moons' phase.
-      if (!(resonance && clock?.scrubbing))
+      // The hollow marker is the reference for an entire measured lap.
+      // Hold Jupiter's accelerated year while this scale is on screen.
+      const measuring = !countFocus && !visit?.pilot?.cinema && clock?.comparingCallisto();
+      if (!(resonance && (clock?.scrubbing || measuring)))
         angleRef.current -= delta * planet.orbitSpeed * (lunarVisit || slowRotatorVisit ? 0.15 : 1);
     }
     if (skyFrame) angleRef.current = skyFrame.angle(planet.id, angleRef.current);
@@ -208,6 +212,8 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
         {/* Moons orbiting this planet */}
         {/* The conjunction beam can cover both gold arrows at the held stop. */}
         {guides && !showingTides && !visit?.pilot?.cinema && <Conjunctions guides={guides} gravity={!!attraction} clock={!countFocus && !roomSite ? clock : undefined}/>}
+        {guides && clock && !roomSite && !countFocus && !visit?.pilot?.cinema &&
+          <CallistoArc clock={clock} tilt={planet.axialTilt} spacing={spacing} />}
         {guides && attraction && !visit?.pilot?.cinema && <PullGuide acceleration={acceleration ?? visit?.pilot?.acceleration} pair={attraction} guides={guides} />}
         {showMoons && moons.filter(m=>!resonance || resonant(m.id)).map((moon) => (
           <MoonOrbit

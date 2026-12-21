@@ -20,6 +20,7 @@ import { pullExplanation } from './pullGuide';
 import { forcingBrief } from './ioForcing';
 import { ioInteriorBrief, ioInteriorHint } from './ioInterior';
 import { tideMusic, tideHint } from './tideSound';
+import { callistoBrief } from './callistoLap';
 import { resonant, sweepBrief } from './resonance';
 import { alignmentBrief, pausedGeometry } from './alignment';
 import { titanReadingBrief } from './titanReading';
@@ -263,6 +264,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       (!place.moon && !pilot.cinema ? pilot.pullPair ? pullExplanation(pilot.pullPair, pilot.acceleration) + ' ' : 'Offer “show me gravity arrows” for the held conjunction, otherwise Io and Europa. ' : '') +
       pullBrief + (pilot.alignmentClock?.paceBrief() ?? '') + ' ' +
       alignmentBrief(pilot.alignmentClock?.snapshot() ?? '') +
+      (!pilot.cinema && !place.moon && pilot.alignmentClock?.comparingCallisto() ? callistoBrief : '') +
       (paused && pilot.alignmentClock && !pilot.alignmentClock.scrubbing
         ? ' ' + pausedGeometry(pilot.alignmentClock.current, !!pilot.circular, pilot.alignmentClock.ioForcing?.fraction) : '') +
       (place.moon ? ' The camera follows the moon around Jupiter. Offer “play one lap” to count. During a count dots above this moon fill once per orbit. Ask “how many laps so far?”' : ' Drag a moon along its orbit to move all three through time. Tap Io for a close-up. Offer “compare the moons’ tides” for simultaneous portraits, “show me Europa’s tides” or “show me Ganymede flex”.');

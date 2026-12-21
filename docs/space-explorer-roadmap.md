@@ -963,3 +963,11 @@ Ask Stella “Why does Europa have an ocean?” or “How do we know Europa has 
 On the web, opening the ocean notes or talking to Stella under Europa’s ice prepares the orbital camera module and spreads texture uploads across frames. With data saving, offline or a very slow connection, preparation waits for an explicit transition. The dive keeps rendering until the flight publishes its camera. The notes, sound and controls still close when leaving.
 
 Run `node scripts/check-ocean-tides.mjs http://localhost:4326` against a production build. It checks actual Three.js renders, including a delayed pilot bundle under data saver. Use `BASELINE=1` to report measurements against the prior build. Measure on an idle machine, separately from recording. Repeat the voice, touch and room checks from the ocean guide.
+
+### Callisto and the 4:2:1 rhythm
+
+Open [a counted lap](https://spaceexplorer.tech/?scene=resonance&lap=0&compare=callisto&viewpoint=1,0,0,1,1,16,0,1,0) and resume. The hollow bead stays at the start of Callisto’s mint track. Watch where each moon ends up when Ganymede returns. In the resonance overview, ask Stella “Compare Callisto” or use the paired tracks in More during a count. Ask “How far has Callisto gone?” or “Hide Callisto”. Drag one of the resonant three to scrub. A shared overview preserves the comparison.
+
+The circular scale uses [orbital periods](https://ssd.jpl.nasa.gov/sats/elem/) rounded in the moon catalog. Callisto’s starting direction is arbitrary and spacing is compressed. This reference does not participate in the inner moons’ illustrated tugs or predict positions for a date. The flat camera holds Jupiter’s solar bearing while measuring. Head tracking remains independent.
+
+On the scripted server run `CALLISTO_LAP=1 ORBIT_COUNT=1 node scripts/check-guide.mjs http://localhost:4324` and `CALLISTO_LAP=1 ORBIT_COUNT=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1`. Confirm the sightline and legibility on a physical headset.

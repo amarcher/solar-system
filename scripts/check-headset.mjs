@@ -4515,6 +4515,33 @@ try {
       await say('Show me the orbital resonance of Jupiter’s moons');
       await context('4:2:1 illustration');
       await p.waitForTimeout(2300);
+      if (process.env.CALLISTO_LAP) {
+        // A change of visibility also publishes a fresh scene description.
+        // Check the reply to this request even if that description follows it.
+        const ask = async (question, reply) => {
+          const start = await p.evaluate(() => messages.length);
+          await say(question);
+          await p.waitForFunction(([i, text]) => messages.slice(i).some(m => m.includes(text)), [start, reply]);
+        };
+        await ask('Compare Callisto', 'mint arc');
+        await ask('How far has Callisto gone?', 'outside the inner three');
+        await p.waitForFunction(() => scene.getObjectByName('Callisto lap marker')?.position.z < -.35);
+        if (process.env.CALLISTO_SHOT) {
+          await p.evaluate(() => {
+            device.position.y += .8;
+            device.position.z += 1;
+            device.quaternion.set(-Math.sin(.18), 0, 0, Math.cos(.18));
+          });
+          await p.waitForTimeout(1500);
+          await p.screenshot({path:process.env.CALLISTO_SHOT});
+        }
+        await ask('Hide Callisto', 'count is unchanged');
+        await p.waitForFunction(() => !scene.getObjectByName('Callisto comparison'));
+        assert.deepEqual(guideErrors, []);
+        console.log('Callisto comparison passed');
+        await browser.close();
+        process.exit(0);
+      }
       if (process.env.SPLIT_LINE) {
         await say('Show me all three moons in a line');
         await context('Held at Europa opposite Io and Ganymede.');
