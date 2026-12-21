@@ -58,6 +58,7 @@ const ringAxis = new Vector3(0, 0, 1);
 const mix = MathUtils.lerp;
 
 export function VisitRig({
+  titanOrbit,
   onLandscapeDrawn,
   composing,
   crossing,
@@ -66,6 +67,7 @@ export function VisitRig({
   visit,
   rotationRef,
 }: {
+  titanOrbit?: React.RefObject<import('postprocessing').EffectComposer | null>;
   onLandscapeDrawn?: () => void;
   composing?: boolean;
   crossing?: import('../rings/edge').RingVisit;
@@ -1126,6 +1128,25 @@ export function VisitRig({
       if (!reduced && !visit.paused) uniforms.elapsed.value += dt;
     }
   }, -1);
+
+  // The local Titan pass at priority 3 fills the viewport. Avoid resolving
+  // the orbit MSAA target and blooming a sky that will be painted over.
+  // Use this frame's landing blend so a reversal never reveals a blank sky.
+  useFrame((_, dt) => {
+    if (!titanOrbit?.current) return;
+    if (titan.current.amount === 1 && !gl.xr.isPresenting) {
+      scene.updateMatrixWorld();
+      camera.updateMatrixWorld();
+      return;
+    }
+    const auto = gl.autoClear;
+    try {
+      gl.autoClear = true;
+      titanOrbit.current.render(dt);
+    } finally {
+      gl.autoClear = auto;
+    }
+  }, titanOrbit ? 1 : 0);
   return (
     <>
       {eclipseOffset ? (

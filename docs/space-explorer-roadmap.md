@@ -1058,6 +1058,12 @@ Choose Sunset on Mars in the Mars gallery or ask Stella “Show me a sunset on M
 
 Run `GALE=1 SHOTS=1 BASE_URL=http://localhost:4331 node scripts/check-hexagon.mjs` on a production preview and repeat without GALE for Cassini. The scripted guide and headset checks with `CORONAGRAPH=1` exercise Mars, Saturn and Roman together. Check both room and VR modes.
 
+### Titan browser rendering
+
+When Titan’s local camera fills the screen, skip the hidden orbit render, bloom and multisample resolve. Keep the orbit transforms current and let the orbital effects draw during partial descent and the return. The headset uses its own stereo path.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-titan-passes.mjs` against a production preview. It counts WebGL draws during flight and at the dunes and reports optional GPU timer samples. Use `BASELINE=1` with a base build to record its counts without enforcing the new limits. Run `check-titan-first-frame.mjs` and `check-graphics-recovery.mjs` with the same BASE_URL to check the actual compositor during handoffs and graphics interruptions.
+
 ### Sustained Quest flight and black-frame checks
 
 In the installed app, try one uninterrupted minute in flight at Kraken Mare, then repeat with casting. Note the weather and when the glitch appeared. Read the on-device log with `node scripts/read-quest-log.mjs`. If other USB devices are connected, use `adb devices -l` and set `ANDROID_SERIAL` to the Quest serial for that command. The reader only connects to an open installed-app page and removes its temporary port forward.
