@@ -5,6 +5,7 @@ import {
   InstancedBufferGeometry,
   Matrix4,
   PerspectiveCamera,
+  PlaneGeometry,
   Vector3,
 } from 'three';
 import { TitanVisibility } from './titanVisibility';
@@ -48,7 +49,11 @@ it('keeps either eye’s visible cells during turns with asymmetric lenses, roll
     for (let i = 0; i < cells.length; i += 2) {
       const a = cells[i],
         b = cells[i + 1];
-      if (n < 2 * geometry.instanceCount && attribute.array[n] === a && attribute.array[n + 1] === b) {
+      if (
+        n < 2 * geometry.instanceCount &&
+        attribute.array[n] === a &&
+        attribute.array[n + 1] === b
+      ) {
         n += 2;
         continue;
       }
@@ -81,3 +86,94 @@ it('skips stationary uploads and restores every cell when stereo tracking is una
   expect(geometry.instanceCount).toBe(cells.length / 2);
   expect([...attribute.array]).toEqual(cells);
 });
+
+it.each([128, 144, 192])(
+  'keeps the %i grid intact for either eye through motion and tracking loss',
+  (n) => {
+    const geometry = new PlaneGeometry(1, 1, n, n);
+    const index = geometry.index!;
+    const original = index.array.slice();
+    const mask = new TitanVisibility();
+    const select = mask.grid();
+    const eyes = [-1, 1].map((side) => {
+      const eye = new PerspectiveCamera(95, 1, 0.01, 1800);
+      eye.position.x = side * 0.032;
+      eye.setViewOffset(1100, 1000, side < 0 ? 0 : 100, 0, 1000, 1000);
+      return eye;
+    });
+    const origin = new Matrix4();
+    const point = new Vector3();
+    // Independently reconstruct the horizontal displacement at each grid knot.
+    const axis = (i: number, center: number) => {
+      const q = (i * 2) / n;
+      const g = Math.abs(i);
+      if (n === 144) return center + q * (10 + 790 * q * q);
+      const dune = n === 128;
+      const f = dune ? 2 : 1;
+      const snapped = Math.floor(center * f) / f;
+      const t = Math.min(1, Math.max(0, dune ? (g - 34) / 12 : (g - 54) / 11));
+      const rim = Math.max(g - (dune ? 32 : 64), 0) / 32;
+      const r = dune
+        ? g / 8 + 32 * rim ** 2 + 660 * rim ** 4
+        : g / 4 + 0.75 * Math.max(0, g - 48) + 668 * rim ** 3;
+      return snapped + (center - snapped) * t * t * (3 - 2 * t) + Math.sign(i) * r;
+    };
+    const drawn = new Uint8Array((n + 1) ** 2);
+    let skipped = 0;
+    for (let frame = 0; frame < 40; frame++) {
+      const x = -26.01 + frame * 0.31,
+        z = 246 - frame * 0.45;
+      origin.makeRotationY(frame * 0.32).setPosition(x + 0.25, 3, z - 0.1);
+      for (const eye of eyes) {
+        eye.rotation.set(
+          Math.sin(frame * 0.17) * 1.55,
+          frame * 0.11,
+          Math.sin(frame * 0.2) * 0.8,
+          'YXZ',
+        );
+        eye.updateMatrix();
+        eye.matrixWorldInverse.multiplyMatrices(origin, eye.matrix).invert();
+      }
+      mask.update(eyes, origin);
+      select(geometry, x, z);
+      const version = index.version;
+      select(geometry, x, z);
+      expect(index.version).toBe(version);
+      drawn.fill(0);
+      const end = Math.min(geometry.drawRange.count, index.count);
+      for (let j = 0; j < end; j += 6) drawn[index.array[j]] = 1;
+      // Probe all four corners of each omitted tile, at different heights.
+      for (let row = 0; row < n; row += 8)
+        for (let col = 0; col < n; col += 8) {
+          if (drawn[row * (n + 1) + col]) continue;
+          skipped++;
+          for (const eye of eyes)
+            for (let k = 0; k < 4; k++) {
+              point
+                .set(
+                  axis(col - n / 2 + 8 * (k & 1), x),
+                  12 * Math.sin(row + col + frame),
+                  axis(n / 2 - row - 8 * (k >> 1), z),
+                )
+                .project(eye);
+              if (Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <= 1)
+                throw Error('Visible grid corner discarded');
+            }
+        }
+    }
+    expect(skipped).toBeGreaterThan(100);
+    mask.update([]);
+    select(geometry, 0, 0);
+    expect(geometry.drawRange.count).toBe(index.count);
+    const cells = new Set();
+    for (let i = 0; i < index.count; i += 6) {
+      const cell = index.array[i];
+      cells.add(cell);
+      const start = (cell - Math.floor(cell / (n + 1))) * 6;
+      for (let j = 0; j < 6; j++)
+        if (original[start + j] !== index.array[i + j])
+          throw Error('Changed grid diagonal or winding');
+    }
+    expect(cells.size).toBe(n * n);
+  },
+);

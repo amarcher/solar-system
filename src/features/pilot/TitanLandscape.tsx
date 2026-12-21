@@ -1303,6 +1303,7 @@ function useTitanResources(native?: TrackedSite) {
     [uniforms],
   );
   const bed = useRef<Mesh>(null);
+  const water = useRef<Mesh>(null);
   const rainMesh=useRef<Mesh>(null);
   const drops=useMemo(()=>dropGeometry(stereo && photographic),[stereo]);
   const dry = useRef<Group>(null);
@@ -1317,6 +1318,8 @@ function useTitanResources(native?: TrackedSite) {
     const mask = new TitanVisibility();
     return {
       mask,
+      bed: mask.grid(),
+      water: mask.grid(),
       rocks: mask.field(rocks, 'rocks'),
       gravel: mask.field(gravel, 'gravel'),
       distant: mask.field(distant, 'distant'),
@@ -1335,7 +1338,9 @@ function useTitanResources(native?: TrackedSite) {
     if (cull) {
       camera.parent?.updateWorldMatrix(true, false);
       cull.mask.update(gl.xr.getCamera().cameras, camera.parent?.matrixWorld);
+      cull.bed(bed.current?.geometry, x, z);
       if (native.mare && photographic) {
+        cull.water(water.current?.geometry, x, z);
         cull.bank(x, z);
         cull.talus(x, z);
       } else if (!native.mare) {
@@ -1351,7 +1356,7 @@ function useTitanResources(native?: TrackedSite) {
     const sweep = native.mare ? speed * nominalExposure : 0;
     uniforms.travel.value.set(sweep * course.x, sweep * course.z);
   });
-  return { uniforms, rocks, gravel, distant, bed, dry, wet, bank, talus, drops, rainMesh };
+  return { uniforms, rocks, gravel, distant, bed, water, dry, wet, bank, talus, drops, rainMesh };
 }
 function stoneField(radius: number, detail: number) {
   const geo = new InstancedBufferGeometry();
@@ -1579,6 +1584,7 @@ function TitanMeshes({
   gravel,
   distant,
   bed,
+  water,
   dry,
   wet,
   bank,
@@ -1628,7 +1634,7 @@ function TitanMeshes({
       </mesh>
       {(!native || mare) && (
         <group ref={wet}>
-          <mesh raycast={ignoreRaycast} frustumCulled={false} renderOrder={overlay?-11:stereoSea?-2:1}>
+          <mesh ref={water} raycast={ignoreRaycast} frustumCulled={false} renderOrder={overlay?-11:stereoSea?-2:1}>
             <planeGeometry args={stereoSea ? [1,1,144,144] : [1, 1, 288, 288]} />
             <shaderMaterial
               uniforms={uniforms}
