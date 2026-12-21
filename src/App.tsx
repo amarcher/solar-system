@@ -1863,7 +1863,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         enteringEuropa={expedition === 'europa'}
         prepareJupiter={prepareJupiter || !!holdingOcean}
         entryScene={expedition === 'kraken' || expedition === 'titan' ||
-          expedition === 'tide-lineup' || expedition === 'eclipse' ? expedition : undefined}
+          expedition === 'tide-lineup' || expedition === 'eclipse' ? expedition :
+          expedition === 'link' ? pilotBackdrop : undefined}
         meeting={meetings.pair}
         stormGuide={storm}
         interior={holdingOcean ? departingOcean : interior}
@@ -2306,6 +2307,10 @@ function readExpedition(): Expedition | 'orbit' | null {
   return isExpedition(scene) ? scene : null;
 }
 const prototype = new URLSearchParams(location.search).get('pilot')==='1';
+// Continue the HTML backdrop until Titan draws, without replacing the
+// pilot link's saved camera, lens or flight with a preset expedition.
+const arrival = document.getElementById('root')?.dataset.titanEntry;
+const pilotBackdrop = arrival === 'kraken' || arrival === 'titan' ? arrival : undefined;
 function AppWithProviders() {
   const [lab, setLabTime] = useState(() => readMoonScene(location.hash));
   useEffect(() => {
