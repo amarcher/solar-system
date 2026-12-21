@@ -1,3 +1,4 @@
+import { useSaturnClouds } from './useSaturnClouds';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
@@ -147,14 +148,10 @@ export function RingRainModel({
   const frame = useRef<Group>(null);
   const paths = useMemo(() => streams(), []);
   useEffect(() => () => paths.dispose(), [paths]);
+  const clouds = useSaturnClouds(bands);
   const uniforms = useMemo(
-    () => ({
-      clock: { value: 0 },
-      bands: { value: bands },
-      rings: { value: rings },
-      loaded: { value: !!bands },
-    }),
-    [bands, rings],
+    () => ({ clock: { value: 0 }, ...clouds, rings: { value: rings } }),
+    [clouds, rings],
   );
   useFrame(({ size, gl }) => {
     const g = frame.current!;

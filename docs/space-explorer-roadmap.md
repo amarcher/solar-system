@@ -230,6 +230,8 @@ Focus Saturn in Explore and open the scene picker. In a headset, enter space and
 
 Direct entry from the orbital model uses a cut. The Outer Worlds route from Kraken Mare reveals the ice through a widening circle. The descent is continuous unless reduced motion is enabled. The location uses the [PDS ring table](https://pds-rings.seti.org/saturn/saturn_rings_table.html). Saturn retains its equatorial angular diameter. The planet and distant horizon are compressed for rendering. Spin, lighting, texture and the arrangement of ice are illustrative. The linearized Kepler shear uses [JPL mass data](https://ssd.jpl.nasa.gov/planets/phys_par.html) with drift accelerated 20×. Only the foreground pair models a collision. The surrounding field omits mutual impacts, self-gravity and Pan encounters. The layer has a separate clock. See [NASA’s Cassini FAQ](https://science.nasa.gov/mission/cassini/faq/).
 
+Saturn’s belts in the Encke Gap, ring rain and ice moon experiment use the bundled Solar System Scope map with enhanced contrast and illustrative lighting. A slow or unavailable image leaves illustrated belts at Encke. Stella’s scene context updates when the detailed map arrives. Run `BASE_URL=http://localhost:4326 node scripts/check-saturn-clouds.mjs` to delay the image through first draw and verify all three rendered materials acquire the map. The stereo ring ice check also inspects the texture after drawing.
+
 Run `node scripts/check-ring-ice.mjs http://127.0.0.1:4324` against a local server. With a dev server using the scripted Stella ID, run `XR_GUIDE=http://127.0.0.1:4324 XR_RING_ICE=1 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Check real headset comfort, thermal performance and live speech separately.
 
 ## A Pale Blue Dot

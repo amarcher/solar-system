@@ -1,3 +1,4 @@
+import { useSaturnClouds } from './useSaturnClouds';
 import { encounterIce, iceSeeds } from './encounterIce';
 import { iceVolume } from '../pilot/headsetIce';
 import { icePosition } from './contact';
@@ -246,9 +247,10 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: (wide?: boolean)
   const field = useRef<Group>(null);
   const globe = useRef<Mesh>(null);
   const near = useRef<Group>(null);
+  const clouds = useSaturnClouds(texture);
   const uniforms = useMemo(
-    () => ({ ...lighting(view),bands: { value: texture }, ringMap: { value: rings }, loaded: { value: !!texture } }),
-    [texture, rings, view],
+    () => ({ ...lighting(view), ...clouds, ringMap: { value: rings } }),
+    [clouds, rings, view],
   );
   useFrame((_, dt) => {
     // The globe itself can be behind a turned headset. Arrival must not
@@ -334,7 +336,13 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: (wide?: boolean)
           vec2 offset=vec2(0.,.012);
           vec3 broad=.5*(texture2D(bands,st+offset).rgb+texture2D(bands,st-offset).rgb);
           cloud=max(vec3(0.),cloud+.88*(cloud-broad)*smoothstep(.1,.48,cloud.g));
-          vec3 base=loaded?pow(cloud,vec3(1.23))*vec3(.94,.81,.68):vec3(.63,.475,.28);
+          vec3 base=pow(cloud,vec3(1.23))*vec3(.94,.81,.68);
+          if (!loaded) {
+            // Illustrative low-frequency belts while the map is unavailable.
+            float lat=abs(st.y-.5);
+            float belt=.065*sin(98.*lat)+.027*sin(309.*lat);
+            base=mix(vec3(.94,.72,.46),vec3(.36,.28,.18),smoothstep(.05,.4,lat))*(1.+belt);
+          }
           vec3 rgb=base*(.019+1.38*transmission*smoothstep(-.13,.9,day));
           rgb+=vec3(.49,.43,.33)*rim*smoothstep(-.1,.54,day);
           float night=smoothstep(.39,.93,-sun.z);

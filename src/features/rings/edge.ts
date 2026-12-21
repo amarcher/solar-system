@@ -144,8 +144,9 @@ export class RingVisit {
   fromShore() {
     this.reveal = 0;
   }
-  rendered() {
-    if (this.textured) return;
+  rendered(fallback = false) {
+    if (this.textured && this.fallback === fallback) return;
+    this.fallback = fallback;
     this.textured = true;
     if (!this.ready) return;
     queueMicrotask(() => this.change?.());
@@ -176,7 +177,7 @@ export class RingVisit {
     if (!this.ready) return 'Loading the Encke Gap. Wait for confirmation.';
     return (
       edgeBrief + ' ' + this.sun.status(this.paused) + ' Offer “' + this.sun.label + '”. ' + shadowCredit +
-      (this.fallback ? ' The planet may be using fallback shading.' : '') +
+      (this.fallback ? ' The fallback cloud bands are an artist’s approximation while the map is unavailable.' : '') +
       (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') + this.contactStatus +
       (this.paused ? ' Drift paused.' : ' Drift playing.') +
       (this.reduced ? '' : ' Say “replay approach” to see the flight again.') +
@@ -190,12 +191,9 @@ export class RingVisit {
     this.paused = reduced;
   }
   advance(dt: number, reduced: boolean) {
-    if ((this.reveal < 1 || this.approach < 1) && !this.textured) {
+    if (!this.textured) {
       this.waited += dt;
-      if (this.waited > 2) {
-        this.fallback = true;
-        this.rendered();
-      }
+      if (this.waited > 2) this.rendered(true);
     }
     if (this.reveal < 1 && this.textured) {
       this.reveal = reduced ? 1 : advanceOpening(this.reveal, dt);

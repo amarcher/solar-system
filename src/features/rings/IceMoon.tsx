@@ -1,3 +1,4 @@
+import { useSaturnClouds } from './useSaturnClouds';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -319,7 +320,7 @@ export function IceMoon({
   }, [study, attempt]);
   const frame = useRef<Group>(null);
 
-  const uniforms = useMemo(() => ({ bands: { value: bands }, loaded: { value: !!bands } }), [bands]);
+  const uniforms = useSaturnClouds(bands);
   useFrame(() => {
     frame.current!.rotation.set(study.tilt, study.yaw, study.paired ? -0.13 : -0.28, 'ZXY');
   });

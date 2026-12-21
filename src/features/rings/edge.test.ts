@@ -30,6 +30,19 @@ describe('Encke Gap', () => {
     v.command('back to Saturn', back);
     expect(back).toHaveBeenCalledOnce();
   });
+  it('lets Stella describe a cold entry and clears the caveat when the map arrives', async () => {
+    const v = new RingVisit(true);
+    v.change = vi.fn();
+    v.advance(2.1, true);
+    await Promise.resolve();
+    expect(v.ready).toBe(true);
+    expect(v.brief()).toContain('artist’s approximation');
+    v.rendered();
+    v.rendered();
+    await Promise.resolve();
+    expect(v.brief()).not.toContain('artist’s approximation');
+    expect(v.change).toHaveBeenCalledTimes(2);
+  });
   it('waits for the rendered scene and distinguishes requests from questions', async () => {
     const v = new RingVisit(false);
     v.change = vi.fn();

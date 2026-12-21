@@ -2514,7 +2514,23 @@ try {
       }
       await press('Visit the ring ice');
       await context('Each piece of ice');
-      assert.ok(await p.evaluate(()=>eye.cameras.length===2 && !!scene.getObjectByName('Saturn from Encke')));
+      await p.waitForFunction(() => {
+        const globe = scene.getObjectByName('Saturn from Encke');
+        if (!globe || eye.cameras.length !== 2) return false;
+        if (!window.saturnCloudCheck) {
+          window.saturnCloudCheck = { ready: false };
+          const after = globe.onAfterRender;
+          globe.onAfterRender = function (renderer, ...args) {
+            after.call(this, renderer, ...args);
+            const u = renderer.properties.get(this.material).uniforms;
+            if (u?.loaded.value && u.bands.value?.image.width > 0) {
+              window.saturnCloudCheck.ready = true;
+              this.onAfterRender = after;
+            }
+          };
+        }
+        return window.saturnCloudCheck.ready;
+      });
       if(process.env.XR_PAN){
         await say('Show me Pan’s wakes');
         await checkPan(false);
