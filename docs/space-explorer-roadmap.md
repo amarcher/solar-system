@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### See Earth’s shadow from the ground
+
+Open Earth’s Local sky. Choose the pink and blue arcs in Find in sky or ask Stella “Show me the Belt of Venus”. The evening view pauses opposite sunset. Play at 2 min/s to see the shadow climb into the pink band. Ask “What is that pink band?” or “Show me the Belt of Venus at dawn” for the reverse view. On Quest, ask from the Earth observatory. The room window frames the arch. In VR the compass stays fixed and Stella can give a turn from the initial heading. “Show the sky now” resets the headset clock.
+
+[NASA APOD’s twilight view](https://apod.nasa.gov/apod/ap191011.html) illustrates the shadow and backscattered light. The app uses the selected observer and simulated Sun, searching the next 24 hours for an apparent solar altitude of −3°. That threshold selects a demonstration time. Visibility, color, width, reflection and height of the band are artistic. It fades with twilight and toward the solar side. The local terrain reads a narrow strip of the existing day and Black Marble maps in their decoded orientation. No site-specific map request is sent.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-twilight.mjs` and `scripts/check-sky-coast.mjs` on a production preview. The first checks the colors above, inside and below the arch, then watches the shadow climb with mouse and touch. Use TWILIGHT=1 with check-guide.mjs and with OBSERVATORY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 in check-headset.mjs on the scripted guide server. Add ROOM_GUIDE=1 for mixed reality. Both headset checks use simulated tracking and guide transport.
+
 ### Show me something I haven’t seen before
 
 [Start at the dunes](https://spaceexplorer.tech/?scene=titan), ask Stella “Show me Kraken Mare”, then “Take me somewhere new”. The next stop is Europa because you already saw the dunes. You can also press V and type each request. “Surprise me” and “Show me another scene” still follow the regular route.

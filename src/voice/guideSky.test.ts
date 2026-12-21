@@ -181,3 +181,23 @@ it('names the default, declines an absent pin and leaves polar daylight alone', 
     .toContain('does not reach');
   expect(show).not.toHaveBeenCalled();
 });
+
+it('separates the Belt of Venus from the planet, explanations and negations', () => {
+  const calls = actions();
+  expect(guideSky('What is the Belt of Venus?', day, site, 'venus', calls)).toContain('scattered back');
+  expect(guideSky('Don’t show the Belt of Venus', day, site, null, calls)).toBeUndefined();
+  expect(guideSky('Show me the Belt of Venus', day, { ...site, latitude: 88 }, null, calls)).toContain('24 hours');
+  expect(calls.dusk).not.toHaveBeenCalled();
+  for (const phase of ['dawn','dusk']) {
+    const result = guideSky('Stella, show me the Belt of Venus at ' + phase, day, site, null, calls);
+    expect(result).toContain('at ' + phase);
+    const [at, opposite] = calls.dusk.mock.lastCall!;
+    expect(opposite).toBe(true);
+    expect(+at).toBeGreaterThan(+day);
+    expect(getHorizontalPosition('sun', at, site).altitude).toBeCloseTo(-3, 2);
+    const later = getHorizontalPosition('sun', new Date(+at + 60000), site);
+    expect(later.altitude > -3).toBe(phase === 'dawn');
+  }
+  expect(calls.find).not.toHaveBeenCalled();
+  expect(calls.launch).not.toHaveBeenCalled();
+});

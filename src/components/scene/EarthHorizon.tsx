@@ -63,6 +63,25 @@ const fragment = `
     float glare=pow(max(0.,dot(d,sun)),48.);
     vec3 air=veil+vec3(1.,.62,.24)*(.33*glow*band+glare*.46*day);
     float opacity=min(.94,band*(.52+.32*day+.24*glow)+.31*glare*day);
+    // Opposite the Sun, Earth's shadow climbs through the atmosphere.
+    // The diffuse fringe sits above the antisolar point. Its apparent
+    // height and width are illustrative, as is the clear-air palette.
+    float anti=max(0.,-dot(compass,sun.xz));
+    // The pink fringe fades first. Keep the land and lower sky in shadow
+    // as daylight falls, or the ground brightens again during playback.
+    float blueHour=smoothstep(.0,.033,-sun.y)*day/(day+.04);
+    float twilight=1.-smoothstep(.065,.138,-sun.y);
+    float arch=blueHour*anti*(.45+.55*anti);
+    float edge=max(0.,-sun.y)*(.65+1.12*anti);
+    float width=.050+.55*edge;
+    float rose=twilight*(1.-smoothstep(.0,width*1.65,abs(h-edge-.72*width)));
+    float shadowMask=1.-smoothstep(edge-.062,edge+.045,h);
+    vec3 shadow=mix(vec3(.065,.108,.21),vec3(.19,.245,.38),smoothstep(.0,.1,h));
+    shadow*=min(1.,.12+1.72*day);
+    vec3 duskAir=mix(air,shadow,shadowMask);
+    duskAir=mix(duskAir,vec3(.92,.36,.40),rose*.70);
+    air=mix(air,duskAir,arch);
+    opacity=mix(opacity,.91,arch*max(shadowMask,rose));
     // Broad skyglow follows the same azimuth as the lights below it.
     vec3 amber=vec3(1.,.49,.19);
     air+=amber*(.075*city*exp(-max(0.,h)*9.));
@@ -93,6 +112,8 @@ const fragment = `
     float fresnel=pow(clamp(1.+h+slope,0.,1.),5.);
     vec3 sea=mix(vec3(.008,.023,.047),vec3(.052,.19,.245),day);
     sea=mix(sea,veil,.74*fresnel);
+    float reflected=1.-smoothstep(.0,width*1.9,abs(-h+slope-edge-.72*width));
+    sea=mix(sea,mix(shadow,vec3(.85,.35,.41),reflected*twilight*.67),arch*fresnel);
     float sparkle=pow(max(0.,dot(reflect(d,normalize(vec3(.62*slope,1.,slope))),sun)),310.);
     sea+=vec3(1.,.8,.52)*day*sparkle*.92;
     sea+=vec3(1.,.46,.16)*glow*pow(facing,64.)*fresnel*(.3+wave+.7*swell);
@@ -181,6 +202,8 @@ const fragment = `
       land=foothills(land,shade,region.rgb,veil,terrain,bearing,h,nearLine,aa,pixel,
                      side,glow,coverage);
     }
+    // The foreground is already in shadow while the high air is still lit.
+    land*=mix(vec3(1.),vec3(.34,.40,.58),blueHour*max(foot,max(farMask,max(midMask,nearMask))));
     // Stationary clusters in the valleys. The map informs density, never
     // individual buildings. Wrap the longitude seam at an integer cell.
     float town=city*midMask*(1.-nearMask)*smoothstep(-.11,-.04,h);
@@ -289,8 +312,8 @@ export function SiteHorizon({
     const map: DataTexture = material.current.uniforms.shores.value;
     map.image.data!.set(
       skyCoast(index, observer, {
-        surface: skyBand(surface?.image, observer.latitude),
-        lights: skyBand(lights?.image, observer.latitude),
+        surface: skyBand(surface?.image, observer.latitude, surface?.flipY === false),
+        lights: skyBand(lights?.image, observer.latitude, lights?.flipY === false),
       }),
     );
     map.needsUpdate = true;

@@ -57,9 +57,12 @@ const rings = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 32, 40, 50].map((km)
 
 // Only read the latitude band within range of the outermost ring.
 // No site-specific requests, global canvas copies or permanent pixel cache.
-export function skyBand(image: unknown, latitude: number) {
-  if (!(image instanceof HTMLImageElement) || !image.naturalWidth) return;
-  const { naturalWidth: width, naturalHeight: height } = image;
+export function skyBand(image: unknown, latitude: number, flipped = false) {
+  if (!(image instanceof HTMLImageElement) &&
+      !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)) return;
+  const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width;
+  const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height;
+  if (!width || !height) return;
   const top = Math.max(0, Math.floor(((89.5 - latitude) * height) / 180));
   const bottom = Math.min(height, Math.ceil(((90.5 - latitude) * height) / 180));
   const canvas = document.createElement('canvas');
@@ -68,7 +71,11 @@ export function skyBand(image: unknown, latitude: number) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   try {
-    ctx.drawImage(image, 0, -top);
+    // The async web and room decoders already flipped their bitmaps for
+    // GL. Read only the required strip, restoring north at the top.
+    if (flipped) ctx.setTransform(1, 0, 0, -1, 0, canvas.height);
+    ctx.drawImage(image, 0, flipped ? height - bottom : top, width, canvas.height,
+      0, 0, width, canvas.height);
     const pixels = ctx.getImageData(0, 0, width, canvas.height).data;
     return (lat: number, lon: number) => {
       const x = (Math.floor(((lon + 180) * width) / 360) + width) % width;

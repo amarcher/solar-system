@@ -67,7 +67,7 @@ function Dome({ model, choose, aim, leave }: Props) {
   const sky = celestialRotationMatrix(getCelestialRotation('horizon', date, site), 'horizon');
   const phase = lunarFrame(date, site, lunar.direction);
   const light = phase.sunlight.clone().applyQuaternion(phase.orientation.clone().invert());
-  const bearing = model.window ? (model.target?.azimuth ?? model.bearing) : model.bearing;
+  const bearing = model.window ? (model.archBearing ?? model.target?.azimuth ?? model.bearing) : model.bearing;
   const sun = useRef<Group>(null),
     moon = useRef<Group>(null),
     center = useRef<Group>(null);

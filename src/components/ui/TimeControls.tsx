@@ -5,7 +5,7 @@ import './TimeControls.css';
 
 interface TimeControlsProps {
   precise?: boolean;
-  moonrise?: boolean;
+  skySpeed?: boolean;
   children?: React.ReactNode;
   /** When set, shows a replay button for the mission */
   onReplayMission?: () => void;
@@ -40,7 +40,7 @@ function formatTime(d: Date): string {
   });
 }
 
-export function TimeControls({ onReplayMission, missionActive, precise, moonrise, children }: TimeControlsProps = {}) {
+export function TimeControls({ onReplayMission, missionActive, precise, skySpeed, children }: TimeControlsProps = {}) {
   const { displayTime, rate, setDate, setRate } = useAstronomy();
 
   const handleNow = useCallback(() => {
@@ -127,7 +127,7 @@ export function TimeControls({ onReplayMission, missionActive, precise, moonrise
       </div>
 
       <div className="time-controls__speed" role="radiogroup" aria-label="Time speed">
-        {SPEED_OPTIONS.filter(opt => opt.rate !== riseRate || moonrise || rate === riseRate).map((opt) => (
+        {SPEED_OPTIONS.filter(opt => opt.rate !== riseRate || skySpeed || rate === riseRate).map((opt) => (
           <button
             key={opt.rate}
             className={`time-controls__speed-btn${rate === opt.rate ? ' time-controls__speed-btn--active' : ''}`}

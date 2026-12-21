@@ -1,3 +1,4 @@
+import { beltBearing, beltRequest, beltStory, nextBelt, noBelt } from '../astronomy/twilight';
 import { Vector3 } from 'three';
 import { getHorizontalPosition, nextDarkSky, preload } from '../astronomy/AstronomyService';
 import { DEFAULT_OBSERVER, type ObserverLocation } from '../astronomy/types';
@@ -50,6 +51,10 @@ export class Observatory {
   lines = false;
   notes = false;
   selected = '';
+  twilight?: 'dawn' | 'dusk';
+  get archBearing() {
+    return this.twilight ? beltBearing(new Date(this.time), this.site) : undefined;
+  }
   yaw = 0;
   bearing = 0;
   sky: ReturnType<typeof positions> = [];
@@ -71,6 +76,7 @@ export class Observatory {
       this.running,
       Math.floor(this.time / 60000),
       this.selected,
+      this.twilight,
     ].join('/');
   changed() {
     this.listeners.forEach((f) => f());
@@ -102,7 +108,9 @@ export class Observatory {
   }
   refresh() {
     this.sky = positions(this.site, new Date(this.time));
-    if (!this.target)
+    const sun = this.sky.find(b => b.id === 'sun')!;
+    if (sun.altitude >= 0 || sun.altitude < -8) this.twilight = undefined;
+    if (!this.target && !this.twilight)
       this.selected = this.up.find((b) => b.altitude > 6 && b.altitude < 65)?.id ?? this.up[0]?.id ?? '';
     if (!this.bearingSet) {
       this.bearing = this.target?.azimuth ?? 0;
@@ -123,17 +131,20 @@ export class Observatory {
     this.changed();
   }
   now() {
+    this.twilight = undefined;
     this.time = Date.now();
     this.setRunning(true);
     this.refresh();
   }
   step(hours: number) {
     if (this.ready) {
+      this.twilight = undefined;
       this.time += hours * 3600000;
       this.refresh();
     }
   }
   next() {
+    this.twilight = undefined;
     const list = this.up;
     if (list.length)
       this.selected = list[(list.findIndex((b) => b.id === this.selected) + 1) % list.length].id;
@@ -163,6 +174,7 @@ export class Observatory {
         : this.room
           ? 'Circular room window. Choose Go to space to look all around.'
           : 'Immersive. Turn your head freely. Say “rise above Earth” to stop and look down on the way to the selected light.') +
+      (this.twilight ? ' Belt of Venus at ' + this.twilight + '. ' + beltStory : ' Offer “Show me the Belt of Venus” for twilight.') +
       ' Up now: ' +
       this.up
         .map((b) => title(b.id) + ' ' + compassPoint(b.azimuth) + ' ' + Math.round(b.altitude) + '°')
@@ -177,10 +189,29 @@ export class Observatory {
       return 'Returning to the Earth globe.';
     }
     if (!this.ready) return;
+    const belt = beltRequest(message);
+    if (belt === 'explain') return beltStory;
+    if (belt) {
+      const at = nextBelt(new Date(this.time), this.site, belt);
+      if (!at) return noBelt;
+      this.time = +at;
+      this.running = false;
+      this.ceiling = false;
+      this.selected = '';
+      this.twilight = belt;
+      this.refresh();
+      // Reframe the room window only. Keep the wearer's compass stable.
+      const turn = ((this.archBearing! - this.bearing + 540) % 360) - 180;
+      const direction = this.window ? 'Centered in the sky window.' :
+        'From the original forward direction look ' + Math.round(Math.abs(turn)) +
+        ' degrees ' + (turn < 0 ? 'left' : 'right') + ', just above the horizon.';
+      return 'Paused at ' + belt + '. ' + direction + ' ' + beltStory;
+    }
     const locate = q.match(/^(?:find|point out|show me|where is|where['’]s) (?:the )?(\w+)$/)?.[1];
     if (locate && targets.includes(locate)) {
       const b = this.up.find((body) => body.id === locate);
       if (!b) return title(locate) + ' is below the horizon here. Stay in the sky.';
+      this.twilight = undefined;
       this.selected = locate;
       this.changed();
       const offset = ((b.azimuth - this.bearing + 540) % 360) - 180;
