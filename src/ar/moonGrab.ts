@@ -1,3 +1,4 @@
+import type { PortraitDial } from '../features/pilot/portraitDial';
 import { callistoTrack } from '../features/pilot/callistoTrack';
 import { Matrix4, Quaternion, Ray, Vector3, type Object3D } from 'three';
 import { phaseAt } from '../features/pilot/orbitDrag';
@@ -138,6 +139,7 @@ export function grabMapMoon(
   origin: Object3D,
   clock: ResonanceClock,
   pose: XRPose,
+  dial?: PortraitDial,
 ) {
   const transform = new Matrix4();
   const ray = new Ray();
@@ -153,11 +155,17 @@ export function grabMapMoon(
   };
   if (!project(pose)) return;
   const start = point.clone();
+  // The inset uses map units. Portraits use the globe radius.
+  const threshold = dial ? .085 : 6;
   let dragging = false;
   return (sample: XRPose) => {
     if (!project(sample)) return dragging;
-    if (!dragging && point.distanceToSquared(start) < 36) return false;
+    if (!dragging && point.distanceToSquared(start) < threshold * threshold) return false;
     dragging = true;
+    if (dial) {
+      dial.move(point.x, point.y);
+      return true;
+    }
     // Ignore Jupiter's disk. Longitude is unstable near the center.
     if (point.lengthSq() >= 18 * 18) {
       const angle = Math.atan2(point.y, point.x);
