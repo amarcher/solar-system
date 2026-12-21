@@ -22,10 +22,15 @@ try {
     await p.route('**/*', (r) =>
       new URL(r.request().url()).origin === url.origin ? r.continue() : r.abort(),
     );
-    await p.goto(url.href);
+    const detail = Promise.withResolvers();
+    const hold = async r => { await detail.promise; await r.continue(); };
+    await p.route('**/bennu-ola.bin', hold);
+    await p.goto(url.href, { waitUntil: 'domcontentloaded' });
     const model = p.locator('dialog.bennu');
     await model.waitFor();
-    await model.getByRole('status').waitFor({ state: 'detached' });
+    await p.locator('dialog.bennu[data-shape="preview"]').waitFor();
+    const find = model.getByRole('button', {name: 'Find Nightingale sample site'});
+    assert.ok(await find.isDisabled());
     await p.evaluate(() => {
       const source = document.querySelector('[data-solar-canvas] canvas');
       const canvas = document.createElement('canvas');
@@ -57,7 +62,17 @@ try {
       await p.waitForTimeout(ms);
       return p.evaluate(() => window.frame());
     };
-    const start = await read();
+    const preview = await read();
+    assert.ok(preview.balance > 1.3 && preview.area > 10000);
+    await p.keyboard.press('l');
+    assert.ok((await read(1050)).balance < 0.8);
+    detail.resolve();
+    await model.getByRole('status').waitFor({ state: 'detached' });
+    await p.unroute('**/bennu-ola.bin', hold);
+    assert.ok(await find.isEnabled());
+    assert.ok((await read()).balance < 0.8);
+    await p.keyboard.press('l');
+    const start = await read(1050);
     assert.ok(start.balance > 1.3);
     const spin = await read();
     if (touch) assert.ok(spin.delta < 0.01);
@@ -130,6 +145,13 @@ try {
     await reader.waitFor();
     assert.match(await reader.innerText(), /triphosphate/);
     await p.route('**/bennu-ola.bin', (r) => r.abort());
+    await reader.getByRole('button', { name: 'Explore Bennu in 3D' }).click();
+    await model.getByText(/Surface detail unavailable/).waitFor();
+    assert.ok(await find.isDisabled());
+    assert.ok((await read()).area > 10000);
+    await model.getByRole('button', { name: 'Back to report' }).click();
+    await reader.waitFor();
+    await p.route('**/bennu-preview.bin', (r) => r.abort());
     await reader.getByRole('button', { name: 'Explore Bennu in 3D' }).click();
     await model.getByText(/Model unavailable/).waitFor();
     await model.getByRole('button', { name: 'Back to report' }).click();

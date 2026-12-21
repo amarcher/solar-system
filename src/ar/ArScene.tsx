@@ -3588,10 +3588,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     motion(section.paused,()=>section.command(section.paused?'resume':'pause',back));
   } else if (rock) {
     add('back', 'Back to model', back);
-    if (rock.status === 'failed') add('replay','Retry Bennu',()=>openBennu());
+    if (rock.status === 'failed' || rock.status === 'coarse') add('replay','Retry Bennu',()=>openBennu());
     if (rock.status === 'ready') {
       const wide = rock.site === 'orbit' && rock.zoom < 2;
       add(wide?'pinpoint':'up', wide?'Nightingale sample site':'Whole asteroid',()=>rock.aim(wide));
+    }
+    if (rock.status !== 'loading' && rock.status !== 'failed') {
       add('light','Change the light',()=>rock.command('change the light'));
       motion(rock.paused,()=>rock.command(rock.paused?'resume':'pause'));
     }

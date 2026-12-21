@@ -56,3 +56,24 @@ it('points the Recon C vector into the camera and hands control back immediately
     vi.unstubAllGlobals();
   }
 });
+
+it.each([false, true])('waits for surface detail before approaching Nightingale (reduced %s)', reduced => {
+  vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+  try {
+    const view = new Bennu();
+    view.status = 'preview';
+    view.command('Change the light');
+    view.command('Show me the sample site');
+    for (let i = 0; i < 60; ++i) view.tick(0.05);
+    expect(view.site).toBe('approach');
+    expect(view.zoom).toBe(1);
+    expect(view.brief()).toContain('Light from the left');
+    expect(view.brief()).not.toContain('Nightingale centered');
+    view.status = 'ready';
+    for (let i = 0; i < (reduced ? 1 : 60); ++i) view.tick(0.05);
+    expect(view.zoom).toBe(21);
+    expect(view.brief()).toContain('Nightingale centered');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

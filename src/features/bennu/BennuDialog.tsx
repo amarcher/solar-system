@@ -67,8 +67,8 @@ export function BennuDialog({
     };
   }, [view]);
   const release = (e: { pointerId: number }) => fingers.current.delete(e.pointerId);
-  const button = (icon: keyof typeof icons, label: string, press: () => void) => (
-    <button type="button" title={label} aria-label={label} onClick={press}>
+  const button = (icon: keyof typeof icons, label: string, press: () => void, disabled = false) => (
+    <button type="button" disabled={disabled} title={label} aria-label={label} onClick={press}>
       <svg
         width="22"
         height="22"
@@ -88,6 +88,7 @@ export function BennuDialog({
     <dialog
       ref={ref}
       className="bennu"
+      data-shape={view.status}
       data-pinned={talking || info || view.status !== 'ready' || undefined}
       aria-label="Bennu 3D model"
       onCancel={(e) => {
@@ -142,7 +143,7 @@ export function BennuDialog({
         onPointerCancel={release}
         onDoubleClick={() => view.command('reset')}
       />
-      {view.site === 'nightingale' && (
+      {view.status === 'ready' && view.site === 'nightingale' && (
         <span className="bennu__mark" role="status" aria-label="Nightingale sampling area centered" />
       )}
       <header>
@@ -164,16 +165,18 @@ export function BennuDialog({
           </a>
         </aside>
       )}
-      {view.status !== 'ready' && (
-        <p role="status">
-          {view.status === 'failed' ? 'Model unavailable. Return to the report.' : 'Loading Bennu…'}
-        </p>
+      {(view.status === 'loading' || view.status === 'preview') && (
+        <span className="bennu__loading" role="status">
+          {view.status === 'loading' ? 'Loading Bennu…' : 'Bennu is interactive. Loading surface detail…'}
+        </span>
       )}
+      {view.status === 'failed' && <p role="status">Model unavailable. Return to the report.</p>}
+      {view.status === 'coarse' && <span className="bennu__limited" role="status">Low resolution · Surface detail unavailable</span>}
       <footer>
         {button(view.paused ? 'play' : 'pause', view.paused ? 'Resume spin' : 'Pause spin', () =>
           view.command(view.paused ? 'play' : 'pause'),
         )}
-        {button('circle', 'Find Nightingale sample site', () => view.aim(true))}
+        {button('circle', 'Find Nightingale sample site', () => view.aim(true), view.status !== 'ready')}
         {button('light', 'Change light direction', () => view.command('change the light'))}
         {button('lens', 'Reset view', () => view.command('reset'))}
       </footer>

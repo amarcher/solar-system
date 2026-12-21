@@ -59,7 +59,11 @@
   color: inherit;
   pointer-events: auto;
 }
-.bennu button:is(:focus-visible, :hover) {
+.bennu button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+.bennu button:enabled:is(:focus-visible, :hover) {
   color: #ffcb7e;
   border-color: currentColor;
 }
@@ -136,4 +140,28 @@
   100% {
     opacity: 0;
   }
+}
+
+#root[data-bennu-entry]:empty {
+  min-height: 100dvh;
+}
+#root[data-bennu-entry]:empty,
+.bennu[data-shape="loading"] .bennu__stage {
+  background: #020409 url('/scenes/bennu.webp') center / 160vmin 100vmin no-repeat;
+}
+.bennu__loading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.bennu__limited {
+  position: absolute;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  width: 100%;
+  text-align: center;
+  font-size: 13px;
+  text-shadow: 0 1px 4px black;
+  pointer-events: none;
 }

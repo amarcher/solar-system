@@ -3382,8 +3382,21 @@ try {
         }
       } else await say('Any news about Bennu?');
       await context(title);
+      const detail = Promise.withResolvers();
+      await p.route('**/bennu-ola.bin', async route => {
+        await detail.promise;
+        await route.continue();
+      });
       await say('Show me Bennu');
+      await context('Bennu in low resolution');
+      await p.waitForFunction(() => scene.getObjectByName('Bennu OLA v21')?.geometry.attributes.position?.count === 6139);
+      await say('Pause');
+      await context('Spin paused');
+      const yaw = await p.evaluate(() => scene.getObjectByName('Bennu OLA v21').rotation.z);
+      await p.screenshot({path:'/tmp/bennu-'+mode+'-preview.jpg',quality:95});
+      detail.resolve();
       await context('Bennu 3D view');
+      assert.equal(await p.evaluate(() => scene.getObjectByName('Bennu OLA v21').rotation.z), yaw);
       await say('Pause');
       const snap = async label => {
         await p.waitForTimeout(420);
@@ -6629,7 +6642,7 @@ try {
           '/data/PIA23645.jpg','/data/earth-water-v1.bin','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
           '/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
-          '/models/voyager.glb','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
+          '/models/voyager.glb','/scenes/bennu-preview.bin','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
         const workers=['entryIce','ocean'].every(name=>paths.some(u=>u.pathname.startsWith('/assets/'+name+'.worker-')));
         const fullTiles=paths.some(u=>/^\/scenes\/(perseverance|curiosity)\/\d+-/.test(u.pathname));
         return [names.length,paths.length,workers && exhibits && !fullTiles && posters && !paths.some(u=>u.pathname.endsWith('.mp4')) && paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&

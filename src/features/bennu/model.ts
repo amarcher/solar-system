@@ -37,7 +37,7 @@ export class Bennu {
   private move?: { yaw: number; pitch: number; zoom: number; turn: number; elapsed: number; site: boolean };
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
   paused = this.reduced.matches;
-  status: 'loading' | 'ready' | 'failed' = 'loading';
+  status: 'loading' | 'preview' | 'coarse' | 'ready' | 'failed' = 'loading';
   private listeners = new Set<() => void>();
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -61,8 +61,14 @@ export class Bennu {
       elapsed: 0,
       site,
     };
-    this.advance(0);
+    if (!site || this.status === 'ready') this.advance(0);
     this.changed();
+  }
+  tick(dt: number) {
+    const step = Math.min(0.06, dt);
+    // A requested close-up waits for the original Nightingale triangles.
+    if (this.status === 'ready' || this.move?.site === false) this.advance(step);
+    if (!this.paused) this.yaw += step * 0.095;
   }
   advance(dt: number) {
     const move = this.move;
@@ -127,6 +133,12 @@ export class Bennu {
   }
   brief() {
     if (this.status === 'loading') return 'Loading the OSIRIS-REx model of Bennu. Wait for confirmation.';
+    if (this.status === 'preview' || this.status === 'coarse')
+      return 'Bennu in low resolution from OSIRIS-REx laser measurements. ' +
+        (this.status === 'preview' ? 'Surface detail is loading. ' : 'Surface detail is unavailable. ') +
+        (this.paused ? 'Spin paused. ' : 'Spinning. ') +
+        (this.light > 0 ? 'Light from the right. ' : 'Light from the left. ') +
+        'Offer to change the light or turn the asteroid. Wait for full detail before describing Nightingale.';
     if (this.status === 'failed')
       return 'The Bennu shape model failed to load. The visitor can go back to the NASA article.';
     return (

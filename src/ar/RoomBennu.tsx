@@ -1,5 +1,6 @@
+import { useBennuShape } from '../features/bennu/useBennuShape';
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import {
   DirectionalLight,
   Euler,
@@ -82,42 +83,17 @@ export function RoomBennu({ view, tap }: { view: Bennu; tap: () => void }) {
     [],
   );
 
-  useEffect(() => {
-    const abort = new AbortController();
-    const mesh = body.current!;
-    import('../features/bennu/geometry')
-      .then(({ loadShape }) => loadShape(abort.signal))
-      .then((shape) => {
-        if (abort.signal.aborted) {
-          shape.dispose();
-          return;
-        }
-        mesh.geometry.dispose();
-        mesh.geometry = shape;
-        radius.current = siteRadius(mesh);
-        depth.current = depthSampler(mesh);
-        mesh.visible = true;
-        view.status = 'ready';
-        view.changed();
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) {
-          view.status = 'failed';
-          view.changed();
-        }
-      });
-    return () => {
-      abort.abort();
-      mesh.geometry.dispose();
-    };
-  }, [view]);
+  const measure = useCallback((mesh: Mesh) => {
+    radius.current = siteRadius(mesh);
+    depth.current = depthSampler(mesh);
+  }, []);
+  useBennuShape(view, body, measure);
   useFrame((_, dt) => {
-    if (view.status !== 'ready') return;
-    const mesh = body.current!;
+    const mesh = body.current;
+    if (!mesh?.visible) return;
     const step = Math.min(0.06, dt);
 
-    view.advance(step);
-    if (!view.paused) view.yaw += step * 0.095;
+    view.tick(step);
     const zoom = view.zoom;
     mesh.rotation.set(view.pitch - Math.PI / 2, 0, view.yaw);
     mesh.scale.setScalar(scale * zoom);
@@ -136,7 +112,7 @@ export function RoomBennu({ view, tap }: { view: Bennu; tap: () => void }) {
     lastSite.current = view.site === 'nightingale';
     guide.current = Math.max(0, guide.current - step);
     ring.current!.position.z = mesh.position.z + scale * zoom * radius.current + 0.012;
-    ring.current!.visible = guide.current > 0 && view.site === 'nightingale';
+    ring.current!.visible = view.status === 'ready' && guide.current > 0 && view.site === 'nightingale';
   });
 
   return (
