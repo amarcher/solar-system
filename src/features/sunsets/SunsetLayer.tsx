@@ -1,6 +1,7 @@
-import { createPortal, useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { createPortal, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { OrthographicCamera, Scene, DoubleSide, type ShaderMaterial } from 'three';
+import { sunsetRuler } from './ruler';
 import { type Sunsets } from './model';
 
 // West-facing cylindrical panorama. A horizontal pixel always represents
@@ -9,6 +10,8 @@ const fragmentShader = /* glsl */ `
 varying vec2 v;
 uniform float sun,clock,aspect,light,day;
 uniform float stops[13];
+uniform bool comparing;
+uniform sampler2D ruler;
 float hash(vec2 p){
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
  a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
@@ -22,7 +25,13 @@ float fbm(vec2 p){
 }
 void main(){
  vec2 p=vec2(v.x-.5,(v.y-.435)/aspect);
+ // Composite the two dates using the nearer solar disc for each ray.
+ // Keep both reflections centered on the very same measured bearings.
  float x=p.x-sun;
+ if(comparing){
+   float dec=p.x-stops[12],jun=p.x-stops[6];
+   x=abs(dec)<abs(jun)?dec:jun;
+ }
  float y=p.y;
  float d=length(vec2(x,y-.004));
  float haze=exp(-max(y,0.)*6.);
@@ -61,13 +70,17 @@ void main(){
  float east=smoothstep(.42,1.62,abs(p.x));
  c=mix(c,vec3(.045,.063,.115)+.12*exp(-abs(y)*13.),east);
  float marks=0.;
- for(int i=0;i<13;i++){
+ if(!comparing) for(int i=0;i<13;i++){
    float r=length(vec2(p.x-stops[i],y-.004));
    marks=max(marks,1.-smoothstep(.003,.0046,r));
  }
  vec3 polar=y<0.?polarSea:mix(vec3(.62,.75,.88),vec3(.13,.35,.66),smoothstep(0.,.45,y))+wisps*.15;
  c=mix(polar*mix(.105,1.,day),c,light);
  c=mix(c,vec3(1.,.963,.77),marks*.76);
+ if(comparing && v.x>=0. && v.x<=1. && y>.023 && y<.17925){
+   vec4 guide=texture2D(ruler,vec2(v.x,(y-.023)*6.4));
+   c=mix(c,guide.rgb,guide.a);
+ }
  c+=(hash(gl_FragCoord.xy)-.5)*.014;
  gl_FragColor=vec4(c,1.);
 }`;
@@ -83,6 +96,10 @@ export function SunsetLayer({
   immersive?: boolean;
   select?: (month: number) => void;
 }) {
+  const comparing = useSyncExternalStore(view.subscribe, () => view.comparing);
+  const compact = useThree((state) => room || state.size.width < 820);
+  const ruler = useMemo(() => (comparing ? sunsetRuler(view, compact) : null), [view, comparing, compact]);
+  useEffect(() => () => ruler?.dispose(), [ruler]);
   const scene = useMemo(() => (room ? null : new Scene()), [room]);
   const shader = useRef<ShaderMaterial>(null);
   const camera = useMemo(() => new OrthographicCamera(-1, 1, 1, -1, 0, 2), []);
@@ -95,6 +112,8 @@ export function SunsetLayer({
       span: { value: 86 },
       light: { value: 0 },
       day: { value: 0 },
+      comparing: { value: false },
+      ruler: { value: null },
     }),
     [],
   );
@@ -107,7 +126,9 @@ export function SunsetLayer({
       uniforms.sun.value = (view.bearing - 270) / view.span;
       uniforms.span.value = view.span;
       uniforms.stops.value = view.stops;
-      uniforms.light.value = view.light;
+      uniforms.comparing.value = !!ruler;
+      uniforms.ruler.value = ruler;
+      uniforms.light.value = ruler ? 1 : view.light;
       const sample = view.samples.find((m, i) => typeof m === 'string' && Math.abs(i - view.month) < 1);
       uniforms.day.value = sample && sample !== 'Polar night' ? 1 : 0;
       if (!scene) return;

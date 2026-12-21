@@ -31,8 +31,8 @@ try {
   await p.goto(new URL('/?observation=sunsets', base).href, { waitUntil: 'networkidle' });
   const stage = p.getByRole('dialog', { name: 'A year of sunsets' });
   await stage.waitFor();
-  const read = () =>
-    p.evaluate(async () => {
+  const read = (pair = false) =>
+    p.evaluate(async (pair) => {
       const canvas = document.createElement('canvas');
       canvas.width = 960;
       canvas.height = 600;
@@ -45,8 +45,21 @@ try {
       const pixels = ctx.getImageData(0, 328, 960, 1).data;
       const hot = [];
       for (let x = 0; x < 960; x++) if (pixels[4 * x + 2] > 205 && pixels[4 * x + 1] > 243) hot.push(x);
-      return [hot.length, (hot.at(-1) + hot[0] + 1) / 2];
-    });
+      const center = (xs) => (xs.at(-1) + xs[0] + 1) / 2;
+      if (pair) {
+        const water = ctx.getImageData(0, 356, 960, 44).data;
+        return [0, 480].map((left) => {
+          const disc = hot.filter((x) => x >= left && x < left + 480);
+          const reflections = [];
+          for (let i = 0; i < water.length; i += 4) {
+            const x = (i / 4) % 960;
+            if (x >= left && x < left + 480 && water[i + 1] > 190) reflections.push(x);
+          }
+          return [disc.length, center(disc), reflections.reduce((a, b) => a + b, 0) / reflections.length];
+        });
+      }
+      return [hot.length, center(hot)];
+    }, pair);
   const bearings = [
     241.964, 246.672, 258.29, 271.377, 285.405, 295.506, 299.312, 295.282, 284.769, 270.882, 257.168, 246.069,
     241.963,
@@ -60,6 +73,20 @@ try {
   }
   console.log('Maximum horizontal error at 960px:', maximum);
   assert.ok(maximum < 2);
+  await p.touchscreen.tap(807, 339);
+  assert.equal(await stage.locator('input').inputValue(), '6');
+  const compare = stage.getByRole('button', { name: 'Compare June and December' });
+  await compare.tap();
+  const pair = await read(true);
+  console.log('Disc widths, centers and reflection centers', pair);
+  for (const [i, [width, center, reflection]] of pair.entries()) {
+    assert.ok(width > 8 && width < 35);
+    assert.ok(Math.abs(center - (0.5 + (bearings[i ? 6 : 12] - 270) / 86) * 960) < 2);
+    assert.ok(Math.abs(center - reflection) < 12);
+  }
+  await p.touchscreen.tap(167, 339);
+  assert.equal(await stage.locator('input').inputValue(), '12');
+  await compare.tap();
   await p.touchscreen.tap(807, 339);
   assert.equal(await stage.locator('input').inputValue(), '6');
   await stage.getByRole('slider').fill('0');

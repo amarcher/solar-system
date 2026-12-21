@@ -104,6 +104,8 @@ Use `SITE_SUNSETS=1 BASE_URL=http://localhost:4326 node scripts/check-earth-site
 
 ### A year of sunsets
 
+In the panorama, choose the two Suns or ask “Compare June and December”. Both dates share one illustrated horizon. The angle measures the change in sunset bearing between June 21 and December 21 of the same year, not the exact instants of the solstices. Tap either Sun to visit that month or play to resume the year. At Earth sites with polar day or night on either date, the comparison is unavailable and Stella can explain the missing sunset.
+
 Open `/?story=sunsets`, `/?observation=sunsets` or `/ar?observation=sunsets`. Ask Stella “Show me a year of sunsets”, “Show me June”, “Why does it move?” and “Show me December”. Drag across the water, choose a point on the horizon or use the slider. The room view uses a curved panorama. Full VR surrounds the observer. West in the simulation is the initial look direction.
 
 The [NASA December 20, 2026 feature](https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/) describes photographs taken over a year in Santa Monica. The model uses its own dates, the 21st of each month from December 2024 through December 2025. Astronomy Engine computes each sunset for 34.01° N, 118.495° W and a level horizon. Playback interpolates the azimuth between samples. The Sun is enlarged. The sky, sea, headlands and journal cover are rendered illustrations. The original photography stays at its source.

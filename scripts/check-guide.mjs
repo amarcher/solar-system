@@ -1629,6 +1629,9 @@ try {
     await wait('29.3° north');
     await say('Why does it move?');
     await wait('57 degrees apart');
+    await say('Compare June and December');
+    await wait('57.3 degrees');
+    await p.locator('.sunset').getByRole('button', {name:'Show one sunset'}).waitFor();
     await say('Show me December');
     await wait('28.0° south');
     await say('Back to the story');

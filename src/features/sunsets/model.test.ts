@@ -36,6 +36,9 @@ it('calculates local solar dates, including the opposite hemisphere and date lin
     const view = new Sunsets(true, { latitude, longitude, elevation: 0 }, 2025);
     await view.ready;
     expect(view.status).toBe('ready');
+    view.compare(true);
+    expect(view.separation).toBeCloseTo(Math.abs(Number(view.samples[6]) - Number(view.samples[12])), 5);
+    expect(view.command('How far apart are they?', () => {})).toContain(view.separation!.toFixed(1));
     view.seek(6);
     expect(view.bearing).toBeGreaterThan(290);
     if (latitude === 34.01) view.samples.forEach((value, i) => expect(value).toBeCloseTo(azimuths[i], 3));
@@ -47,6 +50,8 @@ it('shows gaps in Tromsø without drawing or selecting fictitious sunsets', asyn
   const view = new Sunsets(true, { latitude: 69.65, longitude: 18.96, elevation: 0 }, 2026);
   await view.ready;
   expect(view.reading).toContain('Polar night');
+  expect(view.command('Compare June and December', () => {})).toMatch(/Polar day.*Polar night/);
+  expect(view.comparing).toBe(false);
   expect(view.light).toBe(0);
   expect(view.command('Show me June', () => {})).toContain('Polar day');
   expect(view.light).toBe(0);
@@ -58,4 +63,27 @@ it('shows gaps in Tromsø without drawing or selecting fictitious sunsets', asyn
   expect(view.command('Show me March', () => {})).toContain('west');
   expect(view.light).toBe(1);
   for (const x of [-0.4, 0, 0.4]) expect(typeof view.samples[view.nearest(x)]).toBe('number');
+});
+
+it('pauses the year for two sunsets and selects the December of the same year', () => {
+  const view = new Sunsets(false);
+  const ask = (line: string) => view.command(line, () => {});
+  view.tick(0.1);
+  const before = view.month;
+  expect(ask('Stella, can we compare June and December?')).toContain('57.3 degrees');
+  view.tick(0.1);
+  expect(view.month).toBe(before);
+  expect(view.playing).toBe(false);
+  expect(view.nearest(view.stops[12])).toBe(12);
+  expect(view.nearest(view.stops[6])).toBe(6);
+  ask('Show one sunset');
+  expect(view.comparing).toBe(false);
+  expect(view.month).toBe(before);
+  ask('Show both sunsets');
+  expect(ask('Show me December')).toContain('December 21, 2025');
+  expect(view.comparing).toBe(false);
+  view.compare(true);
+  ask('Resume');
+  expect(view.playing).toBe(true);
+  expect(view.comparing).toBe(false);
 });
