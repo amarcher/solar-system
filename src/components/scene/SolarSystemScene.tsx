@@ -55,6 +55,7 @@ import { AstronomyCtx, useAstronomy } from '../../astronomy/useAstronomy';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { benchmarkEnabled } from '../../performance/benchmark';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
+import { GraphicsRecovery, RecoveryCover, RestoredFrame, type GraphicsState } from './GraphicsRecovery';
 import { QualityMonitor } from '../../performance/QualityMonitor';
 import { InlineTidesOverlay } from '../../lessons/tides/InlineTidesOverlay';
 import type { TidesState } from '../../lessons/tides/model';
@@ -203,6 +204,8 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
     ? location.pathname + location.search.slice(0, -'&compose=photo'.length) : undefined);
   const renderer = useRef<import('@react-three/fiber').RootState['get'] | null>(null);
+  const [graphics, setGraphics] = useState<GraphicsState>('ready');
+  const lost = graphics === 'lost';
   const [manual, setManual] = useState(false);
   const mapCovered = mapOpen && !photoPath;
   const [output, resize] = useState<{ width: number; height: number }>();
@@ -282,7 +285,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
       {/* Titan maps animate independently. Allow texture and scene updates
           to prepare the return view without rendering every hidden frame. */}
       <Canvas
-        frameloop={manual ? 'never' : mapCovered ? 'demand' : 'always'}
+        frameloop={manual || lost ? 'never' : mapCovered ? 'demand' : 'always'}
         events={sceneEvents}
         dpr={output ? 1 : [1, settings.dpr]}
         camera={{ position: [0, 35, 50], fov: 50, near: 0.001, far: 600 }}
@@ -294,6 +297,8 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
           gl.domElement.setAttribute('aria-hidden', 'true');
         }}
       >
+        <GraphicsRecovery change={setGraphics} />
+        {graphics === 'restoring' && <RestoredFrame change={setGraphics} />}
         <EntryIce.Provider value={entryIce}>
         <FocusedSpaceProvider special={!!visit || !!moonFrame} nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
@@ -426,7 +431,8 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         )}
 
         {/* Suspend the orbit pass while a local scene owns the frame. Remounting it on each return allocates new GPU targets. */}
-        {(visit || (!reducedMotion && settings.bloom)) && (
+        {/* Postprocessing requires a live context to read the framebuffer's alpha mode. */}
+        {!lost && (visit || (!reducedMotion && settings.bloom)) && (
           <EffectComposer enabled={!interior && !ringVisit && !pilot?.shadowView} multisampling={settings.bloom && !reducedMotion ? 8 : 0}>
             <>
               {!reducedMotion && settings.bloom && (
@@ -451,7 +457,8 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         </FocusedSpaceProvider>
         </EntryIce.Provider>
       </Canvas>
-      {poster && <div aria-hidden="true" data-titan-entry={poster} />}
+      {graphics !== 'ready' && <RecoveryCover titan={onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined} />}
+      {graphics === 'ready' && poster && <div aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>
         <Photo path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {
           if (manual) return location.replace(photoPath);

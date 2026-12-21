@@ -186,6 +186,12 @@ From [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) or [Dragonfly](http
 
 Run `BASE_URL=http://localhost:4331 node scripts/check-titan-first-frame.mjs` against a production preview to sample the browser compositor across launch, ascent, return and the guided journey. Check the spectral comparison with `node scripts/check-titan-haze.mjs http://localhost:4331` and `BANDS=1 node scripts/check-headset.mjs http://localhost:4331`. The latter simulates stereo views. The browser captures showed coastline silhouettes over the globe during the fade, now handled by a single sky pass through dense mist. Intermittent black frames during sustained headset use and casting still need a device trace.
 
+## Web graphics recovery
+
+If the browser loses its main WebGL context, keep the scene mounted, stop automatic drawing and detach the effects until the context returns. The main canvas shows a recovery indicator over a still at the two Titan sites or a dark gradient elsewhere. The still represents the site and can differ from the last camera pose. After eight seconds, a visitor can choose to reload. Restoring the context automatically resumes rendering on the same canvas.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-graphics-recovery.mjs` against a production preview. This forces WebGL loss during two stretches of the same Kraken flight, in the Saturn view and on a reduced-motion portrait Titan landing. It checks for missing compositor frames during the flight, verifies subsequent motion and checks for an unwanted camera jump on the stationary landing. A forced interruption reproduced a persistent blank page in the old effects layer. The cause of unprompted transient flashes and any separate Quest compositor issues is still open.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.

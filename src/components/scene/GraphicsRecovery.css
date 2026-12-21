@@ -1,0 +1,45 @@
+[data-solar-canvas]:has(.graphics-recovery) .scene-label {
+  visibility: hidden;
+}
+
+[data-solar-canvas] > .graphics-recovery {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+}
+
+.graphics-recovery:not([data-titan-entry]) {
+  background: radial-gradient(ellipse at 40% 100%, #334867, #101933 48%, #050816);
+}
+
+.graphics-recovery [role="status"] {
+  width: 2rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #fff5;
+  border-top-color: white;
+  box-shadow: 0 0 1rem #0004;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .graphics-recovery [role="status"] {
+    animation: recover-orbit 1.25s linear infinite;
+  }
+}
+
+@keyframes recover-orbit {
+  to { transform: rotate(1turn); }
+}
+
+.graphics-recovery button {
+  pointer-events: auto;
+  border-radius: 2rem;
+  border: 1px solid #fff5;
+  padding: .8rem 1.2rem;
+  color: white;
+  background: #080e1ceb;
+  cursor: pointer;
+}
