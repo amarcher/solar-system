@@ -407,6 +407,12 @@ With [JPL mean orbital radii](https://ssd.jpl.nasa.gov/sats/elem/), the ratio of
 
 ### Inside Io
 
+In [Pulling on Io](https://spaceexplorer.tech/planets/jupiter?scene=io-flex&journey=dance-of-moons), follow the gold action or ask Stella “Show me this step” at each stop in the comparison. After the direct tide reaches its minimum, the action opens the cutaway and holds the next peak in the rate of flexing. Unlink the chain to jump to the idealized round orbit, then reconnect it to restore the oval at the same mean orbital phase. The next action closes the cutaway and brings back Europa’s arrows. The chapter arrow still goes to Loki.
+
+[The other moons help sustain Io’s eccentricity](https://science.nasa.gov/jupiter/jupiter-moons/io/facts/). The guided comparison jumps between two limiting cases. It omits the time needed for the orbit to change. Free exploration retains the gradual control. Gold indicates the modeled change in shape. The next chapter’s infrared markers come from Juno.
+
+Run `SHOTS=1 node scripts/check-dance.mjs http://localhost:4326` for desktop and touch. Use `DANCE=1 GUIDED_TIDES=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with scripted Stella and repeat with ROOM_GUIDE=1 XR_SPACE=1. Check that the glow fades and returns before the teal arrows reappear.
+
 [Open Io’s cutaway](https://spaceexplorer.tech/?scene=io-flex&section=io) or ask Stella “Show me inside Io”. From the tidal view, reveal More and choose Inside Io. Drag a moon along the inset orbit or use a controller or pinch to move the clock. Compare circular orbits and restore eccentric orbits. The gold seams respond to how quickly the shape changes. The circular case keeps the bulge and orbital rhythm. Switching to Juno observations closes the section.
 
 [Juno’s gravity results](https://science.nasa.gov/photojournal/ios-interior-artists-concept/) inform the mostly solid mantle with partial melt. The section faces the viewer. Dimensions, colors and melt patterns are illustrative. The brightness cue uses the squared rate of change of the staged inverse-cube forcing, with limits for display. It does not compute temperatures, predict eruptions or model dissipation. The positions are prescribed and the animation isolates the eccentricity tide.

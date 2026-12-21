@@ -3176,7 +3176,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       raining, approaching:surface.anchor.motion==='landing', nearby:selectable, drive:byVehicle?drive:undefined,
     }:undefined,
     panView:ice?.ice.pan ? ice.ice : undefined,
-    tideSource, moonClock:rhythm ? clock : undefined, circular:visibleOrbits==='circular',
+    insideIo, tideSource, moonClock:rhythm ? clock : undefined, circular:visibleOrbits==='circular',
     previewChapter: canPreview ? previewChapter : undefined,
     planetReady: scene=>scene==='home-'+flightRef.current.targetId && flightRef.current.elapsed>=FLIGHT_SECONDS,
     stageDive: body => flyTo(BODY_BY_ID.get(body)!),

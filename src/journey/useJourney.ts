@@ -1,6 +1,6 @@
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Sunlight, sunlightRequest, solarLine, sunlightSource } from './sunlight';
-import { useTideGuide } from './tideGuide';
+import { compareIo, openPeak, useTideGuide } from './tideGuide';
 import type { TideSource } from '../features/pilot/tideSource';
 import { titanCue, type TitanView } from './titanGuide';
 import { wakeCue } from './rings';
@@ -15,7 +15,7 @@ const sendLight = { icon: 'light', label: 'Send a flash from the Sun', prompt: '
 const hideLight = { icon: 'occultation', label: 'Hide the flash', prompt: 'Hide the flash' } as const;
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
-  moonClock, circular, panView, titanView, tideSource,
+  moonClock, circular, insideIo, panView, titanView, tideSource,
   planetReady,
   available: exploring,
   here,
@@ -31,6 +31,7 @@ export function useJourney({
   tideSource?: TideSource;
   moonClock?: ResonanceClock;
   circular?: boolean;
+  insideIo?: boolean;
   panView?: Pick<import('../features/rings/edge').RingVisit,'gravity'|'plate'>;
   room?: boolean;
   previewChapter?: (scene: Stop, route: RouteId) => boolean;
@@ -97,7 +98,7 @@ export function useJourney({
   const lap = useLapGuide(ready ? stop.demo : undefined, moonClock, circular);
   const wake = atPan ? wakeCue(panView.gravity,panView.plate) : undefined;
   const cue = wake ?? lap;
-  const tide = useTideGuide(ready ? stop.demo : undefined, moonClock, tideSource);
+  const tide = useTideGuide(ready ? stop.demo : undefined, moonClock, tideSource, insideIo, circular);
   const live = titan ?? tide;
   const actionId = ready ? (live ? live.action : cue?.action ?? stop.demo) : undefined;
   const reduced = useReducedMotion();
@@ -171,7 +172,16 @@ export function useJourney({
       if (!ready || !demo || !actionId) return 'No demonstration ready here. Stay with the visitor.';
       if (actionId === 'finishTide') return moonClock?.finishTideApproach()
         ? moonClock.snapshot() : 'The approach is no longer running.';
+      if (moonClock && actionId === 'ioPeak') {
+        return openPeak(moonClock, prompt => demonstrate(actionId, prompt)) ?? 'The cutaway is unavailable here.';
+      }
+      if (moonClock && (actionId === 'roundIo' || actionId === 'ovalIo')) {
+        return compareIo(moonClock, actionId === 'ovalIo');
+      }
       const result = demonstrate(actionId, demo.prompt);
+      if (actionId === 'returnPull' && result) {
+        return demonstrate('europaPull', demonstrations.europaPull.prompt) ?? result;
+      }
       if (actionId === 'meeting' && moonClock?.heldPair === 'io-europa' && result) {
         const pull = demonstrate(actionId, 'Show me their pull');
         return result + (pull ? ' ' + pull : '');
