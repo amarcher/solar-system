@@ -139,3 +139,41 @@ export async function checkPullTransition(page, xr) {
   console.log('Moving circular handoff kept all radii and continued playback');
   console.log('Held geometry survived the trip to Io and back', held);
 }
+
+export async function checkPullReturn(page, say, select) {
+  const xr = !!select;
+  await page.evaluate(xr => {
+    window.readPass = () => {
+      const s = xr ? window.scene : window.scenes.findLast(s => s.getObjectByName('resonance-plane-io'));
+      const point = id => s.getObjectByName('resonance-plane-'+id).children.find(o=>o.isGroup).position.toArray();
+      return {
+        positions: ['io','europa','ganymede'].map(point),
+        count: s.getObjectByName('Orbit count io')?.material.uniforms.completed.value,
+        force: s.getObjectByName('Gravity toward io')?.material.uniforms.force.value,
+      };
+    };
+  }, xr);
+  await page.waitForFunction(()=>readPass().count !== undefined && readPass().force > .99999);
+  const held = await page.evaluate(()=>readPass());
+  const capture = async stop => {
+    if(process.env.SHOTS) await page.screenshot({path:'/tmp/pull-return-'+(xr ? process.env.ROOM_GUIDE?'room':'vr':'screen')+'-'+stop+'.png'});
+  };
+  await capture('held');
+  await say('Show them on opposite sides');
+  await page.waitForFunction(xr => (xr ? window.messages : window.updates).some(m=>m.includes('Held at weakest modeled pull between Io and Europa')),xr);
+  await page.waitForFunction(()=>readPass().force < .053);
+  await capture('far');
+  if (select) {
+    await say('Show controls');
+    await page.waitForTimeout(400);
+    await select('Return to this alignment');
+  } else await say('Go back to that alignment');
+  await page.waitForFunction(n=>readPass().count === n && readPass().force > .99999,held.count);
+  await page.waitForTimeout(320);
+  const back = await page.evaluate(()=>readPass());
+  assert.deepEqual(back.positions, held.positions);
+  assert.equal(back.count, held.count);
+  assert.ok(Math.abs(back.force - held.force) < 1e-9);
+  await capture('back');
+  console.log('Restored counted alignment', held);
+}

@@ -180,6 +180,25 @@ try {
     await p.keyboard.press('c');
     await step(.25);
     assert.deepEqual(await read(), {}, 'cinema retained the teaching arcs');
+    // A shared, counted conjunction must survive a trip to opposition.
+    await p.goto(origin + '/?scene=resonance&pull=io-europa&lap=8&viewpoint=1,0,0,1,1,8,0,1,0');
+    await p.waitForFunction(() => window.angles && arcs.ganymede);
+    await step(2);
+    const original = await read();
+    const choose = async name => {
+      if (touch) await p.touchscreen.tap(34,230);
+      else await p.mouse.click(34,230);
+      const button = p.getByRole('button', { name, exact: true });
+      if (touch) await button.tap();
+      else await button.click();
+    };
+    await choose('Show weakest pull');
+    const across = await step(6);
+    assert.ok(Math.abs(across[0] - Math.PI) < 1e-6);
+    await choose('Return to this alignment');
+    await step(6);
+    assert.deepEqual(await read(), original);
+    console.log(touch, 'Returned all three moons to the shared conjunction');
     assert.deepEqual(errors, []);
     await p.close();
   }

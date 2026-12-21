@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Return to the same alignment after comparing gravity
+
+In the immersive resonance model, select a gold conjunction mark in a counted lap, then ask “Show them on opposite sides.” Say “Go back to that alignment” or use the curved arrow in the gravity controls. The three moons retrace their motion. The held phase, lap count and pace return together. Reduced motion jumps directly back. Choosing a different pair, manually scrubbing or resuming ends the detour.
+
+Try [the first Io and Europa conjunction](https://spaceexplorer.tech/?scene=resonance&pull=io-europa&lap=8&viewpoint=1,0,0,1,1,8,0,1,0). The immersive model illustrates resonance with exaggerated orbits and estimates force from angles and mean orbital radii. The dated web Orrery uses ephemeris distances.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-alignments.mjs` for mouse and touch. Against the scripted development guide run `ORBIT_COUNT=1 node scripts/check-guide.mjs http://localhost:4393` and `XR_GUIDE=http://localhost:4393 ORBIT_COUNT=1 node scripts/check-headset.mjs`. Repeat the headset check with `ROOM_GUIDE=1` for simulated mixed reality.
+
 ### Compare a pair’s pull at two real dates
 
 In Jupiter’s web Orrery clock, select an alignment and reopen the clock. The two diagrams jump between the preceding opposition and that same alignment. The numbers compare the mutual gravitational force of the selected pair at those two instants. The baseline is 1× at opposition. Both positions use the moons’ calculated longitudes around Jupiter and the force ratio uses their full three-dimensional separation squared, with the larger distance in the numerator. Neither position guarantees a distance extremum.

@@ -186,3 +186,44 @@ it('uses the companion mass for acceleration and normalizes each pair together',
   expect(accelerationRequest('Which moon accelerates more?')).toBe('explain');
   expect(accelerationRequest('Do not compare accelerations')).toBeUndefined();
 });
+
+it.each([8, 16, 24])('returns all three moons and the counted lap to phase %i', phase => {
+  const clock = new ResonanceClock();
+  clock.restoreSnapshot(phase, phase, 1, true);
+  const key = clock.heldPair!;
+  expect(pullComparison('Go back to that alignment', key)).toBeUndefined();
+  clock.seekPull(key, 'strongest', false, false);
+  expect(clock.lapElapsed).toBe(phase);
+  clock.seekPull(key, 'weakest', false, false);
+  for (let i=0;i<80;i++) clock.advance(.1);
+  expect(clock.held).toBe(true);
+  expect(clock.returnPair).toBe(key);
+  expect(pullComparison('Go back to that alignment', key, clock.returnPair)).toEqual({pair:key,stop:'strongest'});
+  expect(pullComparison('Do not go back to that alignment', key, clock.returnPair)).toBeUndefined();
+  const far = clock.current;
+  clock.seekPull(key, 'strongest', false, false);
+  clock.advance(.1);
+  expect(clock.current).not.toBe(far);
+  expect(clock.held).toBe(false);
+  for (let i=0;i<80;i++) clock.advance(.1);
+  expect(clock.current).toBe(phase);
+  expect(clock.heldPair).toBe(key);
+  expect(clock.lapElapsed).toBe(phase);
+  expect(clock.comparingCallisto()).toBe(true);
+  expect(clock.returnPair).toBeUndefined();
+  clock.release();
+  clock.advance(.1);
+  expect(clock.lapElapsed).toBeCloseTo(phase+.1);
+});
+
+it('can turn back mid-approach and drops the bookmark on a manual change', () => {
+  const clock = new ResonanceClock();
+  clock.restoreLap(8, 12);
+  clock.seekPull('io-europa','weakest',true,false);
+  clock.advance(.1);
+  clock.seekPull('io-europa','strongest',true,true);
+  expect(clock.lapElapsed).toBe(12);
+  clock.seekPull('io-europa','weakest',true,true);
+  clock.scrub(4, true);
+  expect(clock.returnPair).toBeUndefined();
+});

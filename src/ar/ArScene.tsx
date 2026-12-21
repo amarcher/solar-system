@@ -3861,7 +3861,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       setAcceleration(!acceleration);
       controls.show();
     }, acceleration);
-    add('strongPull', 'Show strongest pull', () => clock.seekPull(gravity, 'strongest', visibleOrbits === 'circular', reducedMotion));
+    const returning = clock.returnPair === gravity;
+    add(returning ? 'replay' : 'strongPull', returning ? 'Return to this alignment' : 'Show strongest pull', () => clock.seekPull(gravity, 'strongest', visibleOrbits === 'circular', reducedMotion));
     add('weakPull', 'Show weakest pull', () => clock.seekPull(gravity, 'weakest', visibleOrbits === 'circular', reducedMotion));
     if (!reducedMotion || clock.counting) motion(clock.held, () => clock.held ? clock.release() : clock.pause());
   } else {
@@ -4487,7 +4488,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             setAcceleration(quantity === 'on');
             return pullExplanation(gravity, quantity === 'on');
           }
-          const comparison = pullComparison(question, gravity ?? clock.heldPair);
+          const comparison = pullComparison(question, gravity ?? clock.heldPair, clock.returnPair);
           if (comparison) {
             setGravity(comparison.pair);
             return clock.seekPull(comparison.pair, comparison.stop, visibleOrbits === 'circular', reducedMotion);

@@ -8,7 +8,7 @@ import { checkIcePlayback } from './check-ice-playback.mjs';
 import { prepareAudioTest } from './check-stella-audio.mjs';
 import { checkNewsTool } from './check-news-tool.mjs';
 import { checkPortraitGuide } from './check-portrait-guide.mjs';
-import {checkPullTransition} from './check-pull-transition.mjs';
+import {checkPullTransition, checkPullReturn} from './check-pull-transition.mjs';
 import { checkMoonReading } from './check-moon-reading.mjs';
 // Against a built Vite preview. IWER supplies only the headset and input
 // poses. Observe rendered targets and point a controller through the normal
@@ -4827,6 +4827,7 @@ try {
       await context('19.2 times as strong');
       await say('Show me their pull');
       await p.waitForFunction(()=>scene.getObjectByName('Gravity toward io')?.material.uniforms.force.value > .99999);
+      await checkPullReturn(p, say, select);
       await say('Hide gravity arrows');
       await p.waitForFunction(()=>!scene.getObjectByName('Gravity toward io'));
       console.log('Count locations',points);
