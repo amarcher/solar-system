@@ -147,9 +147,9 @@ export async function checkTitanVisibility(page, site) {
 
 // Sample the rendered horizon in both eyes before the XR framebuffer is discarded.
 // Synchronous readback is for visibility checks only, never for measuring cadence.
-export async function checkTitanFlight(page) {
+export async function checkTitanFlight(page, { restore = false } = {}) {
   const result = await page.evaluate(
-    () =>
+    restore =>
       new Promise((resolve, reject) => {
         const after = scene.onAfterRender;
         const grid =
@@ -180,17 +180,21 @@ export async function checkTitanFlight(page) {
             resolve({ frames, travel: grid.distanceTo(start) });
           }
         };
+        // Arm the readback before restoring, including the first stereo draw.
+        if (restore) window.restoreTest();
       }),
+    restore,
   );
   console.log(
-    'Kraken stereo frames',
+    restore ? 'Kraken restored stereo frames' : 'Kraken stereo frames',
     result.frames.length,
     'travel',
     result.travel,
     'minimum lit horizon fraction per eye',
     [0, 1].map((i) => Math.min(...result.frames.map((row) => row[i]))),
   );
-  assert.ok(result.travel > 0, 'No flight during stereo capture');
+  if (restore) assert.equal(result.travel, 0, 'Flight continued after losing graphics');
+  else assert.ok(result.travel > 0, 'No flight during stereo capture');
   for (const [frame, eyes] of result.frames.entries()) {
     assert.equal(eyes.length, 2);
     eyes.forEach((lit, i) =>
