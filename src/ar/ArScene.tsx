@@ -1,3 +1,4 @@
+import { odyssey, odysseyCommand } from '../features/curiosity/odyssey';
 import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from '../features/pilot/tideSites';
 import type { PortraitDial } from '../features/pilot/portraitDial';
 import { callistoBrief, callistoRequest } from '../features/pilot/callistoLap';
@@ -2278,6 +2279,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       controls.show();
       return true;
     }
+    if (photo?.odysseyOrigin && !toReport) return showPhoto('odyssey', photo.fromReport);
     if(photo?.pebbles && !toReport){
       changePhoto({...photo,pebbles:false});
       controls.show();
@@ -3032,6 +3034,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!view) return false;
     if (encounter) view.flyby=new Flyby(reducedMotion,true);
     if (photo) {
+      if (photo.image === odyssey && id === 'curiosity') {
+        view.odysseyOrigin = { detail: photo.detail?.clone() };
+        view.fromReport = photo.fromReport;
+      }
+      if (view.image === odyssey && photo.odysseyOrigin) {
+        view.detail = photo.odysseyOrigin.detail;
+        view.fromReport = photo.fromReport;
+      }
       view.anchor.copy(photo.anchor);
       view.yaw = photo.yaw;
       if ((photo.image === orion && view.image === orionPair) ||
@@ -3647,7 +3657,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     motion(!photo.flyby.playing,()=>controlFlyby());
     add('replay','Replay flyby',()=>{photo.flyby!.command('replay');changePhoto({...photo});});
   } else if (photo) {
-    add('back', photo.pebbles?'Back to photo':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
+    add('back', photo.odysseyOrigin ? 'Back to Odyssey' : photo.pebbles?'Back to photo':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
     if('instrument' in photo.image && photo.image.instrument==='disr' && photo.status==='ready')
       add('lineup',photo.pebbles?'Hide models':'Compare pebbles',()=>changePhoto({...photo,pebbles:!photo.pebbles,credits:false}),photo.pebbles);
     // Avoid implying that Kraken is the highlighted site on other seas.
@@ -3683,6 +3693,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         add('room', relief.raised ? 'True scale' : 'Raise terrain', ()=>changePhoto({...photo,relief:{...relief,raised:!relief.raised}}));
         if (relief.marks.length) add('replay','Clear points',()=>changePhoto({...photo,relief:{...relief,marks:[]}}));
       }
+    } else if (photo.image === odyssey) {
+      if (photo.status === 'ready') add('land', 'Open Curiosity panorama', () => showPhoto('curiosity', photo.fromReport));
     } else if (photo.rover) {
       const rover = photo.rover;
       if (photo.status === 'ready') {
@@ -4150,6 +4162,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       visitMap,
       fromMap: !!surface?.fromMap && !byVehicle,
       locatePhoto(message) {
+        if (photo?.image === odyssey && odysseyCommand(message, true) === 'rover') return showPhoto('curiosity', photo.fromReport);
+        if (photo?.odysseyOrigin && /odyssey/i.test(message) && odysseyCommand(message, true)) return showPhoto('odyssey', photo.fromReport);
         if (photo?.rover && photo.status === 'ready') {
           const action = marsCommand(message,true,true,photo.rover.singing);
           if (action) {

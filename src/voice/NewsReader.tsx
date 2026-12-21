@@ -10,6 +10,8 @@ import { ScenePreview } from '../features/pilot/ScenePreview';
 import { useScenePreview } from '../features/pilot/useScenePreview';
 import { useStorySwipe } from './useStorySwipe';
 import { Terra } from './TerraComparison';
+import { Odyssey } from '../features/curiosity/OdysseyPlate';
+import { odyssey } from '../features/curiosity/odyssey';
 import { Curiosity } from '../features/curiosity/Curiosity';
 import { ClipperEarth } from './ClipperEarth';
 import { goldInfrared, goldVisible } from './escapade';
@@ -71,7 +73,7 @@ export function NewsReader({
       className={
         reader.terra
           ? 'news-reader news-reader--terra'
-          : reader.panorama
+          : reader.panorama || reader.odyssey
             ? 'news-reader news-reader--mars'
             : comparing
               ? 'news-reader news-reader--clipper'
@@ -87,7 +89,7 @@ export function NewsReader({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (reader.clip || comparing || reader.terra || reader.panorama) return;
+        if (reader.clip || comparing || reader.terra || reader.panorama || reader.odyssey) return;
         if (e.key === 'ArrowRight') step(1);
         if (e.key === 'ArrowLeft') step(-1);
       }}
@@ -105,7 +107,10 @@ export function NewsReader({
           hangUp={hangUp}
         />
       ) : reader.panorama ? (
-        <Curiosity key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
+        <Curiosity backLabel={reader.odyssey ? 'Back to Odyssey' : undefined} key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
+      ) : reader.odyssey ? (
+        <Odyssey focus={reader.odyssey.focus} change={news.openOdyssey} rover={news.openCuriosity}
+          report={news.odysseyLoaded} failed={reader.odyssey.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
       ) : reader.split !== undefined ? (
         <ClipperEarth
           key={news.gold ? 'gold' : 'clipper'}
@@ -230,6 +235,12 @@ export function NewsReader({
                   >
                     <img src="/scenes/terra/preview.jpg" alt="Gulf Coast seen by Terra" />
                     <span>2000 ↔ 2026 · NASA Earth Observatory / Lauren Dauphin</span>
+                  </button>
+                )}
+                {news.isOdyssey && (
+                  <button type="button" className="news-reader__photo" aria-label="Open Odyssey images" onClick={()=>news.openOdyssey()}>
+                    <img src={odyssey.src} alt="Odyssey’s last views of Mars" />
+                    <span>THEMIS · Mars ↗</span>
                   </button>
                 )}
                 {news.isCuriosity && (

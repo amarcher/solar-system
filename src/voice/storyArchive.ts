@@ -13,6 +13,7 @@ import { bennuReport } from '../data/bennu';
 import { northernRelease, northernSummary } from '../data/northernCoalsack';
 import { supernovaRelease, supernovaSummary } from '../data/supernova';
 import { voyagerReport } from '../data/voyager';
+import { odysseyReport } from '../features/curiosity/odyssey';
 import { marsReport } from '../features/curiosity/mars';
 import { goldReport } from './escapade';
 import { clipperReport } from './clipper';
@@ -55,6 +56,7 @@ const stories: Record<string, NewsItem> = {
   solargraph: solargraphReport,
   'juno-io': junoReport,
   'ganymede-aurora': auroraReport,
+  odyssey: odysseyReport,
   'cassini-glint': {
     title: 'Cassini caught sunlight bouncing off a sea on Titan',
     published: '2014-10-30',
