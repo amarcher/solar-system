@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### See the resonance from three angles in VR and room mode
+
+Ask Stella “Show me the orbital resonance of Jupiter’s moons” or open [a counted conjunction](https://spaceexplorer.tech/ar?scene=resonance&pull=europa-ganymede&pace=0.5&lap=16&viewpoint=1,0,0,1,1,16,0,0,0). The initial model placement opens the tracks to 58° relative to the viewer, leaving space for Ganymede. This is a presentation angle. The illustrative orbits still share Jupiter’s equator.
+
+“Show the orbits from above”, “show the orbits edge on” and “tilt the orbits” rotate the model at its anchor. The clock keeps its current state. Lean around the model to change perspective. Grabbing interrupts the turn. Reduced motion applies the final pose immediately.
+
+Run `XR_GUIDE=http://localhost:4393 ORBIT_COUNT=1 ORBIT_ANGLE=1 node scripts/check-headset.mjs` on the scripted guide server and repeat with `ROOM_GUIDE=1`. Compare both eyes’ openings, projected track bounds, model position and orbital phase. Confirm physical comfort, controller reach and readability in a worn Quest.
+
 ### Return to the same alignment after comparing gravity
 
 In the immersive resonance model, select a gold conjunction mark in a counted lap, then ask “Show them on opposite sides.” Say “Go back to that alignment” or use the curved arrow in the gravity controls. The three moons retrace their motion. The held phase, lap count and pace return together. Reduced motion jumps directly back. Choosing a different pair, manually scrubbing or resuming ends the detour.

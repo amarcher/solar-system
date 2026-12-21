@@ -4736,6 +4736,91 @@ try {
       await say('Show me the orbital resonance of Jupiter’s moons');
       await context('4:2:1 illustration');
       await p.waitForTimeout(2300);
+      if (process.env.ORBIT_ANGLE) {
+        await p.waitForTimeout(2800);
+        await say('Show me the next Io and Europa alignment');
+        await context('Held at Io and Europa conjunction');
+        await p.waitForTimeout(1300);
+        await p.evaluate(()=>{
+          const plane = scene.getObjectByName('resonance-plane-io');
+          const sky = scene.getObjectByName('Room star field');
+          const stars = sky?.quaternion.clone();
+          window.angleSample = () => {
+            const center = plane.getWorldPosition(scene.position.clone());
+            const pole = plane.localToWorld(center.clone().set(0,1,0)).sub(center).normalize();
+            const points = ['io','europa','ganymede'].map(id=>scene.getObjectByName('resonance-plane-'+id).children.find(o=>o.isGroup));
+            return {
+              sky: stars?.angleTo(sky.quaternion) ?? 0,
+              anchor: eye.parent.worldToLocal(center.clone()).toArray(),
+              local: points.map(g=>g.position.toArray()),
+              eyes: eye.cameras.map(cam=>{
+                const head = center.clone().setFromMatrixPosition(cam.matrixWorld);
+                const bearing = v=>v.clone().sub(head).normalize();
+                const moons=points.map(g=>g.getWorldPosition(center.clone()));
+                const dots=moons.map(m=>m.clone().project(cam));
+                return {
+                  extent: Math.max(...['io','europa','ganymede'].map(id=>{
+                    const path=scene.getObjectByName(id+' guide path');
+                    const points=path.geometry.attributes.position;
+                    const v=center.clone();
+                    let edge=0;
+                    for(let i=0;i<points.count;i++){
+                      v.fromBufferAttribute(points,i).applyMatrix4(path.matrixWorld).project(cam);
+                      edge=Math.max(edge,Math.abs(v.x),Math.abs(v.y),v.z>1||v.z< -1?Infinity:0);
+                    }
+                    return edge;
+                  })),
+                  opening: 90-bearing(center).negate().angleTo(pole)*180/Math.PI,
+                  edge: Math.max(...dots.flatMap(p=>[Math.abs(p.x), Math.abs(p.y)])),
+                  gap: bearing(moons[0]).angleTo(bearing(moons[1]))*180/Math.PI,
+                };
+              }),
+            };
+          };
+        });
+        const capture = async label => {
+          if (process.env.SHOTS) await p.screenshot({path:'/tmp/'+process.env.SHOTS+'-'+(room?'room':'vr')+'-'+label+'.png'});
+          const result = await p.evaluate(()=>angleSample());
+          console.log(label, JSON.stringify(result));
+          return result;
+        };
+        const first = await capture('arrival');
+        assert.ok(first.eyes.every(e => Math.abs(Math.abs(e.opening)-58) < 1.3));
+        assert.ok(first.eyes.every(e=>e.extent < .84));
+        for (const [question, label, angle] of [
+          ['Show the orbits edge on','edge',0],
+          ['Show the orbits from above','above',90],
+          ['Tilt the orbits','tilt',58],
+        ]) {
+          const start = await p.evaluate(()=>messages.length);
+          await say(question);
+          await p.waitForFunction(n=>messages.slice(n).some(m=>m.includes('Turning the model')),start);
+          await p.waitForFunction(angle=>angleSample().eyes.every(e=>Math.abs(Math.abs(e.opening)-angle)<1.3),angle);
+          await p.waitForTimeout(450);
+          const view = await capture(label);
+          assert.deepEqual(view.local,first.local);
+          assert.ok(view.sky < .00001);
+          assert.ok(view.anchor.every((v,i)=>Math.abs(v-first.anchor[i])<.00001));
+          assert.ok(view.eyes.every(e=>e.edge<.95 && e.extent<.95));
+        }
+        // Tracking should change perspective without reorienting the model.
+        const beforeLean = await p.evaluate(()=>({turn:eye.parent.quaternion.toArray(),gap:angleSample().eyes[0].gap}));
+        await p.evaluate(()=>{ device.position.x += .18; });
+        await p.waitForTimeout(450);
+        const lean = await p.evaluate(()=>angleSample());
+        assert.deepEqual(await p.evaluate(()=>eye.parent.quaternion.toArray()), beforeLean.turn);
+        assert.ok(Math.abs(lean.eyes[0].gap-beforeLean.gap) > .01);
+        await say('Resume');
+        await p.waitForFunction(old=>Math.abs(angleSample().local[0][2]-old)>.1,first.local[0][2]);
+        await say('Show the orbits from above');
+        await p.waitForFunction(()=>angleSample().eyes.every(e=>Math.abs(e.opening)>88.6));
+        const moving = await p.evaluate(()=>angleSample().local);
+        await p.waitForTimeout(500);
+        assert.notDeepEqual(await p.evaluate(()=>angleSample().local),moving);
+        assert.deepEqual(guideErrors,[]);
+        await browser.close();
+        process.exit(0);
+      }
       if (process.env.CALLISTO_LAP) {
         // A change of visibility also publishes a fresh scene description.
         // Check the reply to this request even if that description follows it.
