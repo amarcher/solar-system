@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### How two moons reveal the inside of Haumea
+
+Open the [cutaway](https://spaceexplorer.tech/?observation=haumea) or [headset view](https://spaceexplorer.tech/ar?observation=haumea). Ask Stella “Any news about Haumea?” while the report is in the live feed. “Show me inside Haumea” also opens the dated illustration independently. Find the core, show the icy mantle, zoom out or return to the story. On the web tap a gold point or pinch and drag.
+
+[NASA’s December 21, 2026 report](https://science.nasa.gov/missions/hubble/nasas-hubble-data-helps-crack-egg-shaped-dwarf-planets-interior/) describes what Hubble measured through the motions of two moons. The [illustration by Ralf Crawford (STScI), NASA, ESA and CSA](https://science.nasa.gov/asset/hubble/haumea-interior-illustration-no-labels/) shows one possible arrangement. The exact composition remains uncertain.
+
+Use HAUMEA=1 with the scripted check-guide and XR_GUIDE check-headset scripts. Repeat with ODYSSEY=1 to check the shared image viewer.
+
 ### Follow a blade tip in flight
 
 Ask Stella “Show me the rotors” during Dragonfly’s scouting loop. Follow a blue tip above an amber one, then ask “Why do they spin in opposite directions?” [NASA’s rotor study](https://rotorcraft.arc.nasa.gov/Publications/files/marshall-et-al-2024.pdf#page=2) describes how the pairs balance torque on the lander. The colors, handedness and slow spin are illustrative.

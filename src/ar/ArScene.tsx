@@ -1,4 +1,5 @@
 import { angleHint, orbitAngleRequest, frameOrbits } from './resonanceAngle';
+import { haumea } from '../data/haumea';
 import { odyssey, odysseyCommand } from '../features/curiosity/odyssey';
 import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from '../features/pilot/tideSites';
 import type { PortraitDial } from '../features/pilot/portraitDial';
@@ -3727,6 +3728,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (photo.status === 'ready') {
         add('room', relief.raised ? 'True scale' : 'Raise terrain', ()=>changePhoto({...photo,relief:{...relief,raised:!relief.raised}}));
         if (relief.marks.length) add('replay','Clear points',()=>changePhoto({...photo,relief:{...relief,marks:[]}}));
+      }
+    } else if (photo.image === haumea) {
+      if (photo.status === 'ready') {
+        add('lens','Possible icy mantle',()=>changePhoto(pointOut(photo,'show the mantle')!));
+        add('home','Illustrated surface',()=>changePhoto(pointOut(photo,'show the surface')!));
       }
     } else if (photo.image === odyssey) {
       if (photo.status === 'ready') add('land', 'Open Curiosity panorama', () => showPhoto('curiosity', photo.fromReport));

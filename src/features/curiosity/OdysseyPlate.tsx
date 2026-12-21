@@ -1,12 +1,10 @@
-import { fitImage, frame, gesture, manipulate, type OdysseyView } from './odysseyFrame';
+import { fitImage, imageFrame, gesture, manipulate, type ImageView } from './odysseyFrame';
 import { useState, useLayoutEffect, useEffectEvent, useRef, type PointerEvent } from 'react';
 import { icons } from '../pilot/icons';
-import { odyssey, odysseySpots, type OdysseySpot } from './odyssey';
 import './Odyssey.css';
 
-const order: OdysseySpot[] = ['crater', 'rim', 'mountain', 'dunes'];
-
-export function Odyssey({
+export function ImagePlate<K extends string>({
+  image,
   focus,
   fromMars,
   change,
@@ -17,31 +15,35 @@ export function Odyssey({
   talk,
   hangUp,
 }: {
-  focus: OdysseyView;
+  image: { src: string; title: string; alt: string; label: string; source: string; credit: string; notes: string;
+    aspect: number; subjectWidth?: number; spots: Record<K, { x: number; y: number; name: string }> };
+  focus: ImageView<K>;
   fromMars?: boolean;
-  change: (focus: OdysseyView) => void;
+  change: (focus: ImageView<K>) => void;
   report: (failed: boolean) => void;
   failed?: boolean;
-  rover: () => void;
+  rover?: () => void;
   back: () => void;
   talk?: () => void;
   hangUp?: () => void;
 }) {
+  const order = Object.keys(image.spots) as K[];
   const [notes, setNotes] = useState(false);
   const plate = useRef<HTMLDivElement>(null);
-  const [size, resize] = useState({ width: 1, height: 1 });
+  const [bounds, resize] = useState({ width: 1, height: 1 });
+  const size = { ...bounds, aspect: image.aspect, subjectWidth: image.subjectWidth };
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false);
   // Keep drag updates local. Publish the crop to Stella and the navigation
   // stack when the final pointer leaves.
-  const [draft, setDraft] = useState<ReturnType<typeof frame>>();
-  const pose = draft ?? frame(focus, size);
-  const marker = useRef<OdysseySpot | undefined>(undefined);
+  const [draft, setDraft] = useState<ReturnType<typeof imageFrame>>();
+  const pose = draft ?? imageFrame(focus, size, image.spots);
+  const marker = useRef<K | undefined>(undefined);
   const fit = fitImage(size);
   const enlarged = pose.zoom > 1;
-  const spot = !draft && typeof focus === 'string' && focus !== 'full' ? odysseySpots[focus] : undefined;
+  const spot = !draft && typeof focus === 'string' && focus !== 'full' ? image.spots[focus as K] : undefined;
   const step = (delta: number) => {
-    const i = typeof focus === 'string' && focus !== 'full' ? order.indexOf(focus) : delta > 0 ? -1 : 0;
+    const i = typeof focus === 'string' && focus !== 'full' ? order.indexOf(focus as K) : delta > 0 ? -1 : 0;
     change(order[(i + delta + order.length) % order.length]);
   };
   const point = (event: { clientX: number; clientY: number }) => {
@@ -104,7 +106,7 @@ export function Odyssey({
   return (
     <section
       className="odyssey"
-      aria-label="Mars Odyssey orbital images"
+      aria-label={image.title}
       onKeyDown={(e) => {
         if (e.key === 'ArrowLeft') step(-1);
         if (e.key === 'ArrowRight') step(1);
@@ -120,7 +122,7 @@ export function Odyssey({
         tabIndex={-1}
         onPointerDown={(event) => {
           if (failed || event.button !== 0 || pointers.current.size >= 2) return;
-          marker.current = (event.target as HTMLElement).dataset.spot as OdysseySpot | undefined;
+          marker.current = (event.target as HTMLElement).dataset.spot as K | undefined;
           // A marker may disappear partway through a pinch. The stage persists.
           event.currentTarget.setPointerCapture(event.pointerId);
           pointers.current.set(event.pointerId, point(event));
@@ -155,11 +157,11 @@ export function Odyssey({
       >
         {!failed && (
           <img
-            src={odyssey.src}
+            src={image.src}
             draggable={false}
             onLoad={() => report(false)}
             onError={() => report(true)}
-            alt="Three separate strips of Mars. Gale Crater’s rim and Mount Sharp occupy the central strip."
+            alt={image.alt}
             style={{
               width: fit.width,
               height: fit.height,
@@ -169,7 +171,7 @@ export function Odyssey({
         )}
         {!failed &&
           order.map((id) => {
-            const { x, y, name } = odysseySpots[id];
+            const { x, y, name } = image.spots[id];
             return (
               <button
                 type="button"
@@ -205,25 +207,23 @@ export function Odyssey({
       </div>
       <div className="odyssey__top">
         {button('back', fromMars ? 'Back to Mars' : 'Back to story', back)}
-        <span aria-live="polite">{failed ? 'Image unavailable' : (spot?.name ?? odyssey.label)}</span>
+        <span aria-live="polite">{failed ? 'Image unavailable' : (spot?.name ?? image.label)}</span>
         {hangUp
           ? button('close', 'End conversation', hangUp)
           : talk && button('voice', 'Talk to Stella', talk)}
-        {button('info', 'Photo credits', () => setNotes(!notes))}
+        {button('info', rover ? 'Photo credits' : 'Artwork credits', () => setNotes(!notes))}
       </div>
       {(notes || failed) && (
         <aside>
-          These separate views were taken before Odyssey entered safe mode on November 6, 2026. The middle
-          strip runs from Gale’s rim to Mount Sharp. Curiosity’s earlier panorama shows the crater from beyond
-          the edge of this image.
-          <a href={odyssey.source} target="_blank" rel="noreferrer">
-            {odyssey.credit} ↗
+          {image.notes}
+          <a href={image.source} target="_blank" rel="noreferrer">
+            {image.credit} ↗
           </a>
         </aside>
       )}
       <div className="odyssey__dock">
         {enlarged && button('previousPhoto', 'Previous detail', () => step(-1))}
-        <button
+        {rover && <button
           type="button"
           className="odyssey__rover"
           onClick={rover}
@@ -242,7 +242,7 @@ export function Odyssey({
           >
             <path d={icons.land} />
           </svg>
-        </button>
+        </button>}
         {enlarged && button('nextPhoto', 'Next detail', () => step(1))}
       </div>
     </section>

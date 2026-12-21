@@ -157,12 +157,12 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.ODYSSEY) {
-    const { checkOdyssey } = await import('./check-odyssey.mjs');
+  if (process.env.ODYSSEY || process.env.HAUMEA) {
+    const checkPlate = process.env.HAUMEA ? (await import('./check-haumea.mjs')).checkHaumea : (await import('./check-odyssey.mjs')).checkOdyssey;
     await p.goto('/',{waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
     await p.waitForFunction(()=>window.session);
-    await checkOdyssey(p, message=>p.evaluate(message=>session.onMessage({source:'user',message}),message), false);
+    await checkPlate(p, message=>p.evaluate(message=>session.onMessage({source:'user',message}),message), false);
     assert.deepEqual(errors,[]);
     await browser.close();
     process.exit(0);

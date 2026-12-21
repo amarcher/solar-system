@@ -1,3 +1,4 @@
+import { haumeaReport } from '../src/data/haumea.js';
 import { detectorReport } from '../src/data/dragns.js';
 import { spiralReport } from '../src/data/ngc1365.js';
 import { solargraphReport, sunsetReport } from '../src/data/sunsets.js';
@@ -66,6 +67,7 @@ export function newsItems(xml: string, now = Date.now()) {
     if (!title || title.length > 200 || !Number.isFinite(date) || date > now || now - date > 30 * 86400000)
       continue;
     const excerpt =
+      (link === haumeaReport.link && haumeaReport.excerpt) ||
       (link === detectorReport.link && detectorReport.excerpt) ||
       (link === spiralReport.link && spiralReport.excerpt) ||
       (link === solargraphReport.link && solargraphReport.excerpt) ||

@@ -20,6 +20,7 @@ const subjects = [
   'Cassini',
   'Kraken Mare',
   'ESCAPADE',
+  'Haumea',
   'Odyssey',
   'Curiosity',
   'Perseverance',
