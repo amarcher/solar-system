@@ -53,3 +53,28 @@ it('answers without changing the sky and reverses smoothly on command',()=>{
   disk.command('Enlarge Jupiter');
   expect(disk.update(eye,center,.9,.05,false)).toBe(.9);
 });
+
+it.each(galileans)('scales the shadow of %s without moving its terrain', site => {
+  const disk = new JupiterDisk(site);
+  const host = new Vector3(2, 0, 4.1);
+  const km = { io: 1821.5, europa: 1561, ganymede: 2634, callisto: 2410.5 };
+  setMoonPosition(site, host.x, host.y, host.z);
+  try {
+    disk.toggle(true);
+    disk.update(eye, center, .9, .05, false);
+    const intermediate = disk.caster(site)!.radius;
+    expect(disk.caster(site)!.center).toEqual(host);
+    const radius = disk.update(eye, center, .9, .05, true);
+    const caster = disk.caster(site)!;
+    expect(caster.radius).toBeLessThan(intermediate);
+    expect(caster.radius / radius).toBeCloseTo(km[site] / 71492, 9);
+    expect(caster.center).toEqual(host);
+    expect(getMoonPosition(site)).toEqual(host);
+    expect(disk.companion(site)).toBeUndefined();
+    disk.toggle(false);
+    disk.update(eye, center, .9, .05, true);
+    expect(disk.caster(site)).toBeUndefined();
+  } finally {
+    forgetMoonPosition(site);
+  }
+});

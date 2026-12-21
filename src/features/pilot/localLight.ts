@@ -76,7 +76,7 @@ export function localLight(planet: Planet, ice?: import('three').Data3DTexture) 
     // uniform array so a hidden moon cannot keep casting a shadow.
     for (let i = 0; i < casters.length; i++) {
       const moon = major[i];
-      const shown = moon && disk?.companion(moon.id);
+      const shown = moon && disk?.caster(moon.id);
       const p = shown?.center ?? (moon && getMoonPosition(moon.id));
       if (p)
         casters[i].set(
