@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+
+const base = new URL(process.env.BASE_URL || 'http://localhost:4326');
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
+});
+try {
+  for (const scene of ['kraken', 'titan']) {
+    const page = await browser.newPage({
+      baseURL: base.href,
+      viewport: { width: 960, height: 540 },
+      serviceWorkers: 'block',
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    let release;
+    const waiting = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== base.origin) return route.abort();
+      if (url.pathname.includes('/PilotScene')) await waiting;
+      return route.continue();
+    });
+    await page.goto('/?scene=' + scene, { waitUntil: 'domcontentloaded' });
+    const poster = page.locator('[data-solar-canvas] > [data-titan-entry="' + scene + '"]');
+    await poster.waitFor({ timeout: 8000 });
+    await page.locator('[data-solar-canvas] canvas').waitFor();
+    await page.waitForTimeout(400);
+    assert.equal(await poster.isVisible(), true);
+    assert.equal(await page.locator('.scene-label:visible').count(), 0);
+    // Capture the compositor including DOM, terrain and HUD. A discarded
+    // WebGL back buffer can read as black even when the display is fine.
+    const cdp = await page.context().newCDPSession(page);
+    const frames = [];
+    cdp.on('Page.screencastFrame', ({ sessionId, data }) => {
+      frames.push(data);
+      void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 160, maxHeight: 90 });
+    await page.waitForTimeout(150);
+    release();
+    await poster.waitFor({ state: 'detached', timeout: 10000 });
+    await page.waitForTimeout(1200);
+    await cdp.send('Page.stopScreencast');
+    assert.ok(frames.length > 3);
+    const dark = await page.evaluate(async (frames) => {
+      const ctx = new OffscreenCanvas(80, 45).getContext('2d', { willReadFrequently: true });
+      const dark = [];
+      for (const [i, data] of frames.entries()) {
+        const img = new Image();
+        img.src = 'data:image/jpeg;base64,' + data;
+        await img.decode();
+        ctx.drawImage(img, 0, 0, 80, 45);
+        const pixels = ctx.getImageData(0, 0, 80, 45).data;
+        let lit = 0;
+        for (let p = 0; p < pixels.length; p += 4) if (pixels[p] > 25) lit++;
+        if (lit < 80 * 45 * 0.1) dark.push(i);
+      }
+      return dark;
+    }, frames);
+    console.log(scene, { frames: frames.length, dark, errors });
+    assert.deepEqual(dark, []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

@@ -21,6 +21,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The empty root hands the same backdrop to the canvas on first mount. */
+[data-titan-entry="kraken"] { --arrival-image: url('/scenes/kraken.webp'); }
+[data-titan-entry="titan"] { --arrival-image: url('/scenes/titan.webp'); }
+
+#root[data-titan-entry]:empty,
+[data-solar-canvas] > [data-titan-entry] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: center / cover var(--arrival-image), linear-gradient(#805438, #ce9964 45%, #68442c);
+}
+
 /* App layout */
 .app {
   position: relative;

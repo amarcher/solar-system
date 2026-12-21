@@ -112,6 +112,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Start the same backdrop before React and WebGL have loaded.
+      const arrival = new URLSearchParams(location.search).get('scene');
+      if (arrival === 'kraken' || arrival === 'titan') {
+        document.getElementById('root').dataset.titanEntry = arrival;
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
