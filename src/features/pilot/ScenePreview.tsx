@@ -22,6 +22,10 @@ export function ScenePreview({ id, playing }: { id: string; playing?: string }) 
           aria-hidden="true"
           onPlaying={(e) => {
             e.currentTarget.dataset.ready = 'true';
+            delete e.currentTarget.dataset.ended;
+          }}
+          onEnded={(e) => {
+            e.currentTarget.dataset.ended = 'true';
           }}
         />
       )}

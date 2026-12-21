@@ -1,35 +1,47 @@
 .scene-picker {
+  --tile-radius: 12px;
   margin: auto;
   padding: 0;
-  width: min(94vw, 660px, 66dvh);
-  min-width: min(94vw, 352px);
-  max-height: 92dvh;
+  width: min(96vw, 540px);
+  max-width: 96vw;
+  max-height: 96dvh;
   border: 1px solid #ffffff25;
-  border-radius: 24px;
+  border-radius: 20px;
   background: #0b1019;
   color: #f7f9ff;
-  font:
-    500 18px 'Space Grotesk',
-    sans-serif;
+  font: 500 18px 'Space Grotesk', sans-serif;
   overscroll-behavior: contain;
 }
 .scene-picker::backdrop {
   background: #020510ae;
   backdrop-filter: blur(9px);
 }
+
+/* Three journey rows, two wide opening scenes and six more rows of three. */
 .scene-picker__body {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-template-rows: auto;
-  grid-auto-rows: clamp(44px, min(30vw, calc((92dvh - 149px) / 13)), 183px);
+  grid-auto-rows: clamp(44px, calc((96dvh - 126px) / 10), 116px);
   gap: 6px;
-  padding: 10px 14px 14px;
+  padding: 6px 10px 12px;
+}
+.scene-picker__body a {
+  grid-column: span 2;
+  border-radius: var(--tile-radius);
+  text-wrap: balance;
+  line-height: 1.12;
+  font-size: clamp(12px, 3.1vw, 15px);
+}
+@media (max-width: 559px) {
+  .scene-picker__shot:is([data-scene-id="earth-night"], [data-scene-id="kraken"]) {
+    grid-column: span 3;
+  }
 }
 .scene-picker header {
   grid-column: 1/-1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding-left: 6px;
 }
 .scene-picker :is(button, a) {
@@ -37,22 +49,20 @@
   background: transparent;
   padding: 0;
   border: 0;
-  font: inherit;
   color: inherit;
   cursor: pointer;
-}
-@media (max-width: 380px) {
-  .scene-picker header span { font-size: 15px; }
-  .scene-picker header button { flex-shrink: 0; }
-  .scene-picker__body a.scene-picker__journey { font-size: 12px; padding: 0 7px; }
-  .scene-picker__journey small { font-size: 10px; margin-bottom: 0; }
 }
 .scene-picker header button {
   display: grid;
   place-items: center;
+  flex: none;
   width: 44px;
   height: 44px;
   border-radius: 50%;
+}
+.scene-picker header .scene-picker__news {
+  margin-left: auto;
+  color: #ffda98;
 }
 .scene-picker :is(button, a):focus-visible {
   outline: 2px solid #ffd18a;
@@ -61,9 +71,9 @@
 .scene-picker__shot {
   display: grid;
   position: relative;
-  border-radius: 14px;
   overflow: hidden;
   text-align: left;
+  text-shadow: 0 1px 4px black;
 }
 .scene-picker__shot img {
   width: 100%;
@@ -73,189 +83,119 @@
   inset: 0;
   pointer-events: none;
 }
-.scene-picker__shot[href='/?scene=titan'] :is(img, video) {
-  object-position: 50% 38%;
-}
-.scene-picker__shot[href='/?scene=io-transit'] :is(img, video) {
-  object-position: 50% 6%;
-}
+.scene-picker__shot[href='/?scene=titan'] :is(img, video) { object-position: 50% 38%; }
+.scene-picker__shot[href='/?scene=io-transit'] :is(img, video) { object-position: 50% 6%; }
+.scene-picker__shot[href='/?scene=tide-lineup'] :is(img, video) { object-position: 50% 80%; }
 .scene-picker__shot span {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: clamp(9px, 1.4vw, 16px);
-  background: linear-gradient(transparent 27%, #04070cf2);
-  font-size: clamp(14px, 1.5vw, 18px);
-  line-height: 1.16;
-  text-wrap: balance;
+  padding: 5px 7px;
+  background: linear-gradient(transparent 8%, #03050b60 44%, #04070cf2);
 }
 .scene-picker__shot small {
-  margin-bottom: 3px;
+  margin-bottom: 2px;
   font-size: 10px;
   color: #ffdda3;
-  letter-spacing: 0.16em;
+  letter-spacing: .07em;
   text-transform: uppercase;
 }
-@media (max-width: 759px), (max-height: 600px) {
-  .scene-picker__shot span {
-    font-size: 12px;
-    padding: 4px 6px;
-  }
-  .scene-picker__shot small {
-    margin-bottom: 1px;
-    letter-spacing: 0.07em;
-    font-size: 9px;
+.scene-picker a.scene-picker__journey {
+  display: flex;
+  align-items: center;
+  padding: 0 7px;
+  text-shadow: 0 1px 6px #000;
+  background: linear-gradient(90deg,#060c18ee,#060c1855), var(--poster) center / cover no-repeat, #060c18;
+  font-weight: 600;
+}
+.scene-picker__journey small {
+  display: block;
+  color: #ffcb7e;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.scene-picker a[data-resume] { box-shadow: inset 0 0 0 1px #ffcb7e; }
+.scene-picker a[data-route="outer-worlds"] { --poster: url('/scenes/outer-worlds.jpg'); }
+.scene-picker a[data-route="standing-in-shadow"] { --poster: url('/scenes/copper-moon.webp'); }
+.scene-picker a[data-route="dance-of-moons"] { --poster: url('/scenes/io-flex.webp'); }
+.scene-picker a[data-route="ocean-worlds"] { --poster: url('/scenes/ocean-worlds.jpg'); }
+.scene-picker a[data-route="life-of-rings"] { --poster: url('/scenes/ring-rain.jpg'); }
+.scene-picker a[data-route="long-way-home"] { --poster: url('/scenes/earth-night.webp'); }
+.scene-picker a[data-route="impossible-worlds"] { --poster: url('/scenes/mercury-dawn.jpg'); }
+.scene-picker a[data-route="human-footprint"] { --poster: url('/scenes/perseverance.webp'); }
+.scene-picker a[data-route="pale"] { --poster: url('/scenes/pale.jpg'); }
+
+@media (max-width: 380px) {
+  .scene-picker header span { font-size: 14px; }
+  .scene-picker__body a { font-size: 11.5px; }
+  .scene-picker a.scene-picker__journey { padding: 0 5px; }
+}
+@media (max-width: 559px) and (max-height: 700px) {
+  .scene-picker { --tile-radius: 9px; }
+  .scene-picker__body {
+    gap: 4px;
+    padding: 2px 6px 7px;
+    grid-auto-rows: max(44px, calc((96dvh - 96px) / 10));
   }
 }
-@media (max-width: 759px) and (max-height: 720px) {
-  .scene-picker {
-    max-height: 96dvh;
-  }
+
+/* Five scenes per row. The second journey row holds four wider cards. */
+@media (min-width: 560px) {
+  .scene-picker { width: min(96vw, 1120px); }
   .scene-picker__body {
-    /* Small screens scroll when all rows cannot fit at touch size. */
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    grid-auto-rows: clamp(44px, min(18vw, calc((96dvh - 102px) / 6)), 138px);
+  }
+  .scene-picker__body a {
+    grid-column: span 4;
+    font-size: clamp(12px, min(1.65vw, 2.3dvh), 17px);
+  }
+  .scene-picker__journey:nth-of-type(n+6) { grid-column: span 5; }
+}
+@media (min-width: 760px) and (min-height: 540px) {
+  .scene-picker__shot span { padding: 9px; }
+  .scene-picker a.scene-picker__journey { padding: 0 11px; }
+  .scene-picker__journey small { font-size: 12px; }
+}
+/* Short landscape phones keep a full-sized column of utility buttons. */
+@media (min-width: 560px) and (max-height: 390px) {
+  .scene-picker { --tile-radius: 9px; }
+  .scene-picker__body {
+    grid-template-columns: repeat(20, minmax(0, 1fr)) 44px;
+    grid-template-rows: none;
+    grid-auto-rows: max(44px, calc((96dvh - 36px) / 6));
     gap: 4px;
-    padding: 4px 8px 6px;
-    grid-auto-rows: clamp(44px, calc((96dvh - 110px) / 13), 75px);
+    padding: 6px;
   }
-  .scene-picker__shot span {
-    font-size: 12px;
-    padding: 4px 7px;
+  .scene-picker header {
+    grid-column: -2;
+    grid-row: 1 / span 6;
+    flex-direction: column;
+    padding: 0;
   }
-  .scene-picker__shot small {
-    font-size: 9px;
-    letter-spacing: .07em;
-    margin-bottom: 1px;
-  }
+  .scene-picker header span { display: none; }
+  .scene-picker header button:last-child { order: -1; margin-bottom: auto; }
+}
+@media (max-width: 559px) and (max-height: 790px), (min-width: 560px) and (max-height: 490px) {
+  .scene-picker__journey small { display: none; }
+  .scene-picker__shot span { padding: 3px 5px; }
+  .scene-picker__shot small { font-size: 9px; margin-bottom: 1px; }
 }
 @media (hover: hover) {
-  .scene-picker :is(button, a):hover {
-    background: #ffffff16;
-    outline: 1px solid #ffe4bfaa;
-  }
-}
-/* Five scenes per row on wide screens, two in portrait. */
-@media (min-width: 760px), (max-height: 520px) and (min-width: 620px) {
-  .scene-picker__body a.scene-picker__journey { grid-column:span 5; padding:0 8px; font-size:clamp(11px,1.26vw,14px); text-wrap:balance; }
-  .scene-picker__body .scene-picker__journey span {max-width:100%}
-  .scene-picker__body .scene-picker__journey small {font-size:clamp(9px,1vw,11px)}
-  @media (max-height:480px), (max-width:900px) {
-    .scene-picker__body a.scene-picker__journey {padding:0 4px; font-size:11px;}
-    .scene-picker__body .scene-picker__journey:not([data-resume]) small {display:none;}
-  }
-
-  .scene-picker__body .scene-picker__shot {
-    grid-column: span 9;
-  }
-}
-@media (min-width: 760px) and (min-height: 521px) {
-  .scene-picker {
-    width: min(94vw, 1050px, 150dvh);
-  }
-  .scene-picker__body {
-    grid-template-columns: repeat(45, minmax(0, 1fr));
-    grid-template-rows: auto;
-    grid-auto-rows: min(17vw, calc((92dvh - 118px) / 5), 186px);
-  }
-}
-@media (max-height: 520px) and (min-width: 620px) {
-  .scene-picker {
-    width: min(96vw, 1024px);
-  }
-  .scene-picker__body {
-    grid-template-columns: repeat(45, minmax(0, 1fr));
-    grid-auto-rows: min(17vw, calc((92dvh - 81px) / 5));
-    gap: 4px;
-    padding: 4px 9px 9px;
-  }
-  .scene-picker__shot span {
-    font-size: 12px;
-    padding: 4px 6px;
-  }
+  .scene-picker :is(button, a):hover { outline: 1px solid #ffe4bfaa; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .scene-picker__shot :is(img, video) {
-    transition:
-      transform 500ms ease,
-      opacity 200ms ease;
+    transition: transform 500ms ease, opacity 200ms ease;
   }
   .scene-picker__shot:is(:hover, :focus-visible) :is(img, video) {
     transform: scale(1.055);
   }
 }
 
-.scene-picker header .scene-picker__news {
-  margin-left: auto;
-  color: #ffda98;
-}
-
-.scene-picker__shot[href='/?scene=tide-lineup'] :is(img, video) {
-  object-position: 50% 80%;
-  background: #03050b;
-}
-@media (min-width: 620px) and (max-height: 360px) {
-  .scene-picker__shot small { font-size: 9px; margin-bottom: 0; }
-  .scene-picker__shot span { padding: 3px 5px; font-size: 11px; }
-}
-
-.scene-picker a.scene-picker__journey {
-  display:flex;
-  align-items:center;
-  font-size:clamp(13px,2vw,17px);
-  line-height:1.15;
-  padding:0 12px;
-  text-shadow:0 1px 6px #000;
-
-  border-radius: 14px;
-  background:
-    linear-gradient(90deg,#060c18 0%,#060c18 26%,transparent 62%,#050c18af),
-    url('/scenes/outer-worlds.jpg') 100% 45% / 74% auto no-repeat, #060c18;
-  font-weight: 600;
-}
-.scene-picker__journey small {display:block;color:#ffcb7e;font-size:12px}
-.scene-picker__journey:hover {box-shadow:inset 0 0 0 1px #ffcb7e}
-
-.scene-picker a[data-route="standing-in-shadow"] {
-  background:linear-gradient(90deg,#060c18ee,#060c1866 60%,transparent),url('/scenes/copper-moon.webp') right 33% / 76% auto no-repeat,#060c18;
-}
-.scene-picker a[data-route="dance-of-moons"] {
-  background: linear-gradient(90deg,#060c18e6, #060c1899 55%,#060c181a),url('/scenes/io-flex.webp') right 45% / 76% auto no-repeat,#060c18;
-}
-.scene-picker__journey small {margin-bottom:3px;}
-
-.scene-picker a[data-route="ocean-worlds"] {
-  background:linear-gradient(90deg,#060c18ed, #060c1844 60%,transparent),url('/scenes/ocean-worlds.jpg') right center / cover no-repeat,#060c18;
-}
-.scene-picker a[data-route="life-of-rings"] {
-  background:linear-gradient(90deg,#060c18f0, #060c1877 53%,transparent),url('/scenes/ring-rain.jpg') right center / cover no-repeat,#060c18;
-}
-.scene-picker__journey span {max-width:75%}
-@media(max-width:759px) and (min-height:521px), (max-width:619px){
-
-  .scene-picker__journey span {max-width:100%}
-}
-.scene-picker a[data-route="long-way-home"] {
-  background:linear-gradient(90deg,#060c18ed,#060c1866 65%,transparent),url('/scenes/earth-night.webp') center / cover no-repeat,#060c18;
-}
-.scene-picker a[data-route="impossible-worlds"] {
-  background:linear-gradient(90deg,#060c18df,#060c1833),url('/scenes/mercury-dawn.jpg') center / cover no-repeat,#060c18;
-}
-@media(max-width:759px) and (min-height:521px), (max-width:619px) {
-  .scene-picker__body .scene-picker__shot {grid-column:span 3;}
-  .scene-picker__body a.scene-picker__journey {
-    grid-column:span 2;
-    padding:0 5px;
-    font-size:clamp(11px, 3.1vw, 14px);
-    text-wrap:balance;
-  }
-  .scene-picker__body .scene-picker__journey small {display:none;}
-  .scene-picker__body .scene-picker__journey[data-resume] small {display:block;font-size:10px;}
-
-}
-.scene-picker a[data-route="human-footprint"] {
-  background:linear-gradient(90deg,#060c18ed,#060c1855),url('/scenes/perseverance.webp') center / cover no-repeat,#060c18;
-}
-.scene-picker a[data-route="pale"] {
-  background:linear-gradient(90deg,#060c18ee, #060c1855 60%,transparent),url('/scenes/pale.jpg') right center / cover no-repeat,#060c18;
+@media (prefers-reduced-motion: no-preference) {
+  .scene-picker__shot span { transition: opacity 180ms ease; }
+  .scene-picker__shot video[data-ready]:not([data-ended]) + span { opacity: 0; }
 }

@@ -63,6 +63,7 @@ try {
       await p.goto('/');
       await button('Explore scenes').tap();
       await swipe(tile('io-plains'),tile('titan'),'titan');
+      assert.equal(await tile('titan').locator('span').evaluate(el => getComputedStyle(el).opacity), '0');
       assert.deepEqual([...requests],['/scenes/titan.mp4']);
       await p.screenshot({path:'/tmp/touch-slide.jpg',quality:95});
       await p.emulateMedia({ reducedMotion:'reduce' });
@@ -101,7 +102,10 @@ try {
       };
       await tile('kraken').hover();
       await playing('kraken');
+      const label = tile('kraken').locator('span');
+      assert.equal(await label.evaluate(el => getComputedStyle(el).opacity), '0');
       await p.waitForFunction(() => document.querySelector('video.scene-preview')?.ended);
+      await p.waitForFunction(el => getComputedStyle(el).opacity === '1', await label.elementHandle());
       assert.equal(requests.size, 1);
       await p.keyboard.press('Tab');
       await tile('titan').focus();
