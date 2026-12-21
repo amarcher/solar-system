@@ -34,17 +34,24 @@ function grain() {
 }
 const water = `
 uniform float lamp;
+uniform bool europa;
 uniform vec3 tint;
 vec3 haze(vec3 dir){
+ if(europa){
+   vec3 ray=normalize(dir);
+   return tint*(.104+.064*ray.y);
+ }
  float cone=pow(max(0.,dot(normalize(dir),normalize(vec3(.16,.4,-1.)))),4.);
  return tint*(.085+.24*cone+.08*normalize(dir).y);
 }`;
 const vertexShader = `
+varying float forwardDepth;
 varying vec3 p,v,n;
 void main(){
  p=position;
  n=normal;
  vec4 mv=modelViewMatrix*vec4(position,1.);
+ forwardDepth=-mv.z;
  v=mat3(transpose(modelViewMatrix))*mv.xyz;
  gl_Position=projectionMatrix*mv;
 }`;
@@ -52,6 +59,7 @@ const fragmentShader =
   water +
   `
 uniform sampler2D tex;
+varying float forwardDepth;
 varying vec3 p,v,n;
 float noise(vec2 q){return texture2D(tex,q/256.).r;}
 float vein(vec2 q){return abs(noise(q)-.5);}
@@ -59,6 +67,8 @@ void main(){
  bool ice=p.y>-10.;
  vec2 q=p.xz+vec2(.17,.48)*p.y;
  if(!ice)q+=vec2(.68,-.36)*p.y;
+ // Distort the grain in object space to break up stretched lines on steep faces.
+ if(europa && !ice) q+=.33*vec2(noise(p.xy*2.6),noise(p.zy*2.9));
  float m=noise(q*1.3)+.45*noise(q*4.)+.24*noise(q*12.)+.11*noise(q*32.);
  float grain=noise(q*240.)-.5;
  float r=vein(q*.45+vec2(.24*m,-.23*m))+.14*vein(q*4.);
@@ -76,8 +86,19 @@ void main(){
  mix(vec3(.095,.11,.13),vec3(.74,.59,.43),smoothstep(.54,1.48,m+.43*grain))*(.36+crust*.84);
  float beam=1./(1.+.026*l*l);
  vec3 lit=(base*(.19+1.82*light)*(.77+.43*bump.y)+gloss*.21)*ao*beam*1.78;
+ if(europa){
+   // A broad pool from the probe and a brighter core where it points.
+   // View-space depth accommodates asymmetric stereo projections.
+   float aim=max(0.,forwardDepth/l);
+   float core=pow(aim,16.);
+   vec3 transmission=exp(-vec3(.075,.032,.013)*max(0.,l-2.));
+   lit*=transmission*(.46+1.16*core+.55*pow(aim,4.));
+   lit=lit/(1.+.52*lit);
+   lit+=tint*(.12*core*(1.-exp(-.24*l)));
+ }
  float fog=smoothstep(3.,24.,l);
- gl_FragColor=vec4(lamp*mix(lit+haze(v)*.46,haze(v),fog),1.);
+ vec3 glow=europa?tint*.21*pow(max(0.,forwardDepth/l),9.):vec3(0.);
+ gl_FragColor=vec4(lamp*mix(lit+haze(v)*.46,haze(v)+glow,fog),1.);
 }`;
 function drift({ mouths }: ReturnType<typeof geology>, vents: boolean) {
   const rand = generator(3242);
@@ -101,6 +122,7 @@ function drift({ mouths }: ReturnType<typeof geology>, vents: boolean) {
 const particles = `
 attribute vec3 seed;
 uniform float time, pixels;
+uniform bool europa;
 varying vec3 dust;
 void main(){
  vec3 p=position;
@@ -119,12 +141,18 @@ void main(){
  }
  vec4 mv=modelViewMatrix*vec4(p,1.);
  float l=length(mv.xyz);
+ if(europa){
+   float beam=pow(max(0.,-mv.z/max(.001,l)),9.);
+   alpha*=.58+1.9*beam;
+   width*=1.3;
+ }
  dust=vec3(alpha*smoothstep(.35,2.,l)*(1.-smoothstep(6.,17.,l)),seed.z,seed.y);
  gl_PointSize=clamp(width*pixels*projectionMatrix[1][1]/max(.2,-mv.z),1.,165.);
  gl_Position=projectionMatrix*mv;
 }`;
 export function Ocean({ model, xr = false }: { model: Dive; xr?: boolean }) {
   const root = useRef<Group>(null);
+  const progress = useRef(0);
   const sea = model.body;
   const { result, snow, uniforms } = useMemo(() => {
     const geo = geology(sea);
@@ -132,6 +160,7 @@ export function Ocean({ model, xr = false }: { model: Dive; xr?: boolean }) {
       result: geo.result,
       snow: drift(geo, sea === 'enceladus'),
       uniforms: {
+        europa: { value: sea === 'europa' },
         lamp: { value: 1 },
         time: { value: 0 },
         pixels: { value: 600 },
@@ -158,7 +187,11 @@ export function Ocean({ model, xr = false }: { model: Dive; xr?: boolean }) {
     });
     const dest = model.deep ? 31 : 0;
     const pos = root.current!.position;
-    pos.y = xr || model.reduced ? dest : MathUtils.damp(pos.y, dest, 1.1, dt);
+    if (xr || model.reduced) pos.y = dest;
+    else if (sea === 'europa') {
+      progress.current = MathUtils.clamp(progress.current + (model.deep ? dt : -dt) / 4, 0, 1);
+      pos.y = 31 * MathUtils.smootherstep(progress.current, 0, 1);
+    } else pos.y = MathUtils.damp(pos.y, dest, 1.1, dt);
     if (Math.abs(pos.y - dest) < 0.02) pos.y = dest;
   });
   return (
@@ -169,7 +202,13 @@ export function Ocean({ model, xr = false }: { model: Dive; xr?: boolean }) {
           side={BackSide}
           uniforms={uniforms}
           vertexShader={vertexShader}
-          fragmentShader={water + 'varying vec3 v;void main(){gl_FragColor=vec4(lamp*haze(v),1.);}'}
+          fragmentShader={water + `
+            varying vec3 v;
+            varying float forwardDepth;
+            void main(){
+              vec3 glow=europa?tint*.21*pow(max(0.,forwardDepth/length(v)),9.):vec3(0.);
+              gl_FragColor=vec4(lamp*(haze(v)+glow),1.);
+            }`}
         />
       </mesh>
       <mesh geometry={result}>

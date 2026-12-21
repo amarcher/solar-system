@@ -806,7 +806,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   };
   const closeIce = () => setIce(undefined);
   const journeyParams=new URLSearchParams(location.search);
-  const journeyLink=['impossible-worlds','human-footprint','long-way-home'].includes(journeyParams.get('journey')??'')
+  const diveLink=journeyParams.get('journey')==='dance-of-moons' && journeyParams.has('ocean');
+  const journeyLink=diveLink || ['impossible-worlds','human-footprint','long-way-home'].includes(journeyParams.get('journey')??'')
     ? readChapter(location.pathname+location.search)
     : linkedJourney(journeyParams,expedition);
   const ringLink=useRef(location.pathname==='/planets/saturn' && journeyLink?.id==='life-of-rings'?ringChapters[journeyLink.index]?.scene:undefined);
@@ -1116,6 +1117,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       nearby:flight.pilot.nearDragonfly, drive:flight.pilot.drive,
     }:undefined,
     panView:ringVisit?.pan ? ringVisit : undefined,
+    seafloor:interior instanceof Dive && interior.deep,
     lokiSelected:flight?.pilot.lastSpot?.code === 'JRM207',
     insideIo:flight?.pilot.insideIo, tideSource:flight?.pilot.tideSource, moonClock:flight?.pilot.alignmentClock, circular:flight?.pilot.circular,
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
@@ -1286,7 +1288,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
       for(const key of ['viewpoint','shadow','roll'])url.searchParams.delete(key);
-    }else if(journey.active && journey.id==='ocean-worlds' && interior && journey.ready){
+    }else if(journey.active && (journey.id==='ocean-worlds' || journey.diving) && interior && journey.ready){
       url.searchParams.set('journey',journey.id);
       url.searchParams.set('stop',journey.stop.scene);
     }else if(journey.active && (journey.id==='life-of-rings' || (journey.id==='outer-worlds' && journey.stop.scene==='ice')) && ringVisit && url.pathname==='/planets/saturn'){
@@ -1299,11 +1301,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       url.searchParams.set('journey',journey.id);
       if(journey.id==='outer-worlds')url.searchParams.delete('stop');
     }else{
-      if(['long-way-home','standing-in-shadow','ocean-worlds','life-of-rings','outer-worlds'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
+      if(['long-way-home','standing-in-shadow','ocean-worlds','dance-of-moons','life-of-rings','outer-worlds'].includes(url.searchParams.get('journey')??''))url.searchParams.delete('stop');
       url.searchParams.delete('journey');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[journey.onDunes,journey.active,journey.ready,journey.paused,journey.id,journey.stop,ringVisit,interior,exhibit]);
+  },[journey.diving,journey.onDunes,journey.active,journey.ready,journey.paused,journey.id,journey.stop,ringVisit,interior,exhibit]);
   const voice = useSolarConversation({
     onWorldScenes: () => {
       if (flight?.pilot.showNearby) return flight.pilot.showNearby();

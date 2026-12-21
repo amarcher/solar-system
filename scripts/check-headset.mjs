@@ -2111,11 +2111,30 @@ try {
         await browser.close();
         process.exit(0);
       }
+      const sharedStop = process.env.OUTER_LINK && new URL(process.env.OUTER_LINK,guide.href).searchParams;
+      if (room && sharedStop && sharedStop.get('journey')==='dance-of-moons' && sharedStop.get('stop')==='europa-ocean') {
+        await context('Enter Europa ocean');
+        await say('Resume journey');
+        await p.waitForTimeout(500);
+        assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Beneath the ice of Europa')),false);
+        await press('Enter Europa ocean');
+        await context('[The Dance of the Moons 7 of 7]');
+        await say('Show me this step');
+        await context('If the ocean touches rock');
+        await p.waitForFunction(()=>scene.getObjectByName('Beneath the ice of Europa')?.position.y===31);
+        await say('Previous stop');
+        await context('[The Dance of the Moons 6 of 7]');
+        assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+        assert.deepEqual(guideErrors,[]);
+        console.log('Europa ocean room entry and surface return passed');
+        await browser.close();
+        process.exit(0);
+      }
       if(process.env.DANCE){
         if(room)await say('Start the Dance of the Moons');
         else {await press('Guided journeys'); await select('The Dance of the Moons');}
-        for(let i=1;i<=6;i++){
-          await context('[The Dance of the Moons '+i+' of 6]');
+        for(let i=1;i<=7;i++){
+          await context('[The Dance of the Moons '+i+' of 7]');
           console.log('Arrived',i);
           await p.waitForTimeout(1800);
           if(i===1){
@@ -2189,7 +2208,14 @@ try {
             await press('Go to space');
             await context('Go to space active');
           }
-          if(i<6)await say('Next stop');
+          if(i===7){
+            await say('Show me this step');
+            await context('If the ocean touches rock');
+            await p.waitForFunction(()=>scene.getObjectByName('Beneath the ice of Europa')?.position.y===31);
+            await press('Ascend to the ice');
+            await context('Look up at the underside');
+            await p.waitForFunction(()=>scene.getObjectByName('Beneath the ice of Europa')?.position.y===0);
+          }else await say('Next stop');
         }
         await say('End journey');
         await p.waitForFunction(()=>!panels()['Journey notes']);

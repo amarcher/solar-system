@@ -22,6 +22,8 @@ export const demonstrations = {
   crossing: {icon:'circleOrbit',label:'Trace the Moon into shadow',prompt:'Trace the Moon into shadow'},
   daylight: {icon:'sunrise',label:'Watch sunlight return',prompt:'Watch sunlight return'},
   stripes: { icon: 'lens', label: 'Find the fractures', prompt: 'Show the tiger stripes' },
+  seaFloor: { icon: 'land', label: 'Descend to the seafloor', prompt: 'Descend to the seafloor' },
+  iceRoof: { icon: 'up', label: 'Ascend to the ice', prompt: 'Ascend to the ice' },
   vents: { icon: 'land', label: 'Visit the possible vents', prompt: 'Descend to the seafloor' },
   dark: { icon: 'light', label: 'See without the probe lamp', prompt: 'Turn off the lamp' },
   wide: { icon: 'weakPull', label: 'See the wide orbit after three hours', prompt: 'Show me the end' },
@@ -105,8 +107,16 @@ const dance = [
   },
   {
     scene: 'europa',
-    title: 'Under the ice',
-    line: 'Look down at the ridges. Beneath this imagined landscape, a salty ocean may be moving in the dark. The same process that heats Io’s rock could help keep water liquid under Europa’s ice.',
+    title: 'Across the ice',
+    line: 'Look down at the ridges. Beneath this imagined landscape, a salty ocean may be moving in the dark. The same process that heats Io’s rock could help keep water liquid under Europa’s ice. Take the next step to go below.',
+    source: europa,
+  },
+  {
+    scene: 'europa-ocean',
+    title: 'Where water meets rock',
+    line: 'Look up at the underside of the ice. Galileo measured a magnetic response that a salty ocean could explain. Follow the probe light down to the rock. No probe has been here. We have shortened the dive.',
+    demo: 'seaFloor',
+    discovery: 'Look for the rocks in the light. If the ocean touches rock, water could pick up minerals here. Jupiter’s changing pull may help keep the water liquid. Rise back to the ice to see the other boundary.',
     source: europa,
   },
 ] as const;
@@ -212,6 +222,8 @@ export function linkedJourney(query: URLSearchParams, scene?: string | null) {
     scene = 'ice';
   }
   if (id === 'life-of-rings') scene = query.get('stop') ?? scene ?? ringChapters[0].scene;
+  if (id === 'dance-of-moons' && !scene && query.get('ocean') === '1' && query.get('stop') === 'europa-ocean')
+    scene = 'europa-ocean';
   if (id === 'ocean-worlds' && !scene)
     scene = query.get('plumes') === '1' ? 'plumes' : query.get('ocean') === '1' ? query.get('stop') : null;
   if (id !== 'ocean-worlds' && id !== 'life-of-rings' && id !== 'outer-worlds' && id !== 'dance-of-moons')
