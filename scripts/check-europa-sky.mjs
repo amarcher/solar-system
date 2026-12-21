@@ -34,7 +34,7 @@ try {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
-        s.onBeforeRender = (_, scene, eye) => {
+        s.onBeforeRender = (renderer, scene, eye) => {
           if (!eye.isPerspectiveCamera) return;
           const disks = {};
           scene.traverseVisible((m) => {
@@ -44,6 +44,13 @@ try {
               m.geometry?.type !== 'SphereGeometry'
             )
               return;
+            if (id === 'jupiter') {
+              const uniforms = renderer.properties.get(m.material).uniforms;
+              if (uniforms?.localMoons)
+                window.shadowRatios = uniforms.localMoons.value
+                  .map(moon => moon.w / uniforms.localParent.value.w)
+                  .sort((a, b) => a - b);
+            }
             const ray = m.getWorldPosition(eye.position.clone()).sub(eye.position);
             disks[id] = {
               ray,
@@ -113,6 +120,11 @@ try {
       console.log(site,touch,2*start.jupiter.size*180/Math.PI,width);
       assert.ok(Math.abs(width-2*Math.asin(71492/axis)*180/Math.PI)<.01);
       assert.ok(start.jupiter.size > end.jupiter.size);
+      // Include the observer's moon, whose terrain stays at the original scale.
+      const ratios = await p.evaluate(() => window.shadowRatios);
+      assert.equal(ratios.length, 4);
+      for (const [i, km] of [1561, 1821.5, 2410.5, 2634].entries())
+        assert.ok(Math.abs(ratios[i] - km / 71492) < 1e-7, site + ' shadow scale');
       for (const [id,body] of Object.entries(end)) {
         if(id!=='jupiter' && id!==site)assert.ok(360*body.size/Math.PI < 1.3,id+' remains oversized');
       }

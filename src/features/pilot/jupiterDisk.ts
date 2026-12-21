@@ -19,7 +19,10 @@ export class JupiterDisk {
   }));
   private progress = 0;
   companion(id: string) {
-    if (!this.progress || id === this.site) return;
+    if (id !== this.site) return this.caster(id);
+  }
+  caster(id: string) {
+    if (!this.progress) return;
     return this.moons.find(m=>m.id===id && m.present);
   }
   natural = false;
@@ -72,10 +75,15 @@ export class JupiterDisk {
     // frame, camera and stored positions remain unchanged on reversal.
     if (t) for (const m of this.moons) {
       const point = getMoonPosition(m.id);
-      m.present = !!point && m.id !== this.site && point.distanceToSquared(center)>1e-10;
+      m.present = !!point && point.distanceToSquared(center)>1e-10;
       if (!m.present || !point) continue;
-      m.factor = 1 + (scale*m.axis / point.distanceTo(center) - 1)*ease;
-      m.center.lerpVectors(center,point,m.factor);
+      // Scale the host's shadow too, but keep its center coincident with
+      // the terrain so the mutual-shadow shader still excludes itself.
+      if (m.id === this.site) m.center.copy(point);
+      else {
+        m.factor = 1 + (scale*m.axis / point.distanceTo(center) - 1)*ease;
+        m.center.lerpVectors(center,point,m.factor);
+      }
       m.radius = m.enhanced + (scale*m.physical-m.enhanced)*ease;
     }
     return this.radius = enhanced + (target-enhanced)*ease;
