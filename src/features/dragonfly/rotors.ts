@@ -4,6 +4,8 @@ import { Vector3, type BufferGeometry } from 'three';
 // Upper/lower handedness and rate are illustrative.
 export const shafts = [-1, 1].flatMap((side) =>
   [true, false].map((front) => ({
+    // One blade points outboard on both decks of each printed rotor.
+    side,
     x: side * (front ? 1.245 : 1.22),
     z: front ? 0.49 : -1,
     top: front ? 1.12 : 1.1,
@@ -69,10 +71,22 @@ export function movingBlades(g: BufferGeometry) {
       return hi - lo > 1;
     })
     .map((ids) => {
-      const { x, z } = shafts[f.getZ(ids[0]) - 7];
+      const { x, z, top, side } = shafts[f.getZ(ids[0]) - 7];
       const sign = p.getY(ids[0]) > 1 ? 1 : -1;
-      const vertices = ids.map((i) => ({ i, x: p.getX(i), z: p.getZ(i), nx: n.getX(i), nz: n.getZ(i) }));
-      return { x, z, sign, vertices };
+      const y = sign > 0 ? top : 0.865;
+      // Fade the opaque core across the chord, keeping each blade at
+      // full reach as the swept exposure takes over. Cache the nearest
+      // of the three radial axes in the model's resting pose.
+      const step = (2 * Math.PI) / 3;
+      const vertices = ids.map((i) => {
+        const dx = p.getX(i) - x, dz = p.getZ(i) - z;
+        const axis = Math.round(Math.atan2(side * dz, side * dx) / step) * step;
+        const c = Math.cos(axis), s = Math.sin(axis);
+        const along = dx * c + dz * s;
+        return { i, x: p.getX(i), y: p.getY(i), z: p.getZ(i), nx: n.getX(i), nz: n.getZ(i),
+          chordX: dx - along * c, chordZ: dz - along * s };
+      });
+      return { x, y, z, sign, vertices };
     });
   if (blades.length !== 8) return;
   const ids = blades.flatMap((blade) => blade.vertices.map((v) => v.i));
@@ -87,9 +101,15 @@ export function movingBlades(g: BufferGeometry) {
     const c = Math.cos(angle),
       s = Math.sin(angle);
     for (const blade of blades) {
-      const { x, z, sign } = blade,
+      const { x, y, z, sign } = blade,
         sin = sign * s;
       for (const v of blade.vertices) {
+        if (blur === 1) {
+          // Degenerate triangles leave no depth or picking footprint.
+          p.setXYZ(v.i, x, y, z);
+          continue;
+        }
+        p.setY(v.i, v.y + blur * (y - v.y));
         if (angle === 0 && !blur) {
           p.setX(v.i, v.x);
           p.setZ(v.i, v.z);
@@ -97,8 +117,8 @@ export function movingBlades(g: BufferGeometry) {
           n.setZ(v.i, v.nz);
           continue;
         }
-        const dx = (v.x - x) * (1 - blur),
-          dz = (v.z - z) * (1 - blur);
+        const dx = v.x - x - blur * v.chordX,
+          dz = v.z - z - blur * v.chordZ;
         p.setX(v.i, x + c * dx + sin * dz);
         p.setZ(v.i, z + c * dz - sin * dx);
         n.setX(v.i, c * v.nx + sin * v.nz);

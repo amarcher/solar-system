@@ -1631,10 +1631,10 @@ function Dragonfly({
       quaternion={parkedPose}
       renderOrder={1}
     >
-      {drive?.flight && <FlightDiscs flight={drive.flight}/> }
       {drive?.sampling && <SamplePath paused={drive.paused} eye={eye} />}
       {drive?.detecting && <DetectorPath paused={drive.paused} eye={eye} />}
       <RotorPaths drive={drive} eye={eye} focus={uniforms.craftFocus} />
+      {drive?.flight && <FlightDiscs motion={drive.motion} />}
       <shaderMaterial
         vertexColors
         uniforms={uniforms}

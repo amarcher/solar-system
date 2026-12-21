@@ -194,7 +194,8 @@ try {
       await motion('Pause');
       await p.waitForTimeout(250);
       const still=()=>p.evaluate(()=>[...trace.at(-1).slice(0,4),
-        vehicle.parent.getObjectByName('Rotor wash').material.uniforms.seconds.value]);
+        vehicle.parent.getObjectByName('Rotor wash').material.uniforms.seconds.value,
+        vehicle.getObjectByName('Rotor exposure').material.uniforms.angle.value]);
       const held=await still();
       await p.waitForTimeout(640);
       assert.deepEqual(await still(),held);
@@ -216,7 +217,10 @@ try {
         await p.waitForTimeout(300);
         assert.deepEqual(await still(),picked);
       }
+      const angle=()=>p.evaluate(()=>vehicle.getObjectByName('Rotor exposure').material.uniforms.angle.value);
+      const stopped=await angle();
       await motion('Resume');
+      await p.waitForFunction(a=>vehicle.getObjectByName('Rotor exposure').material.uniforms.angle.value!==a,stopped);
       for(const t of [7,10,14,17,21,24,26,27]){
         await at(t);
         await shot('t'+t);

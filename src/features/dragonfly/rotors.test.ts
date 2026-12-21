@@ -32,6 +32,22 @@ it('moves eight three-blade assemblies around their respective shafts and leaves
   }
   expect(worst).toBeLessThan(1e-6);
   expect(moved.every((n) => n > 400 && n < 510)).toBe(true);
+  for (const blur of [0.5, 0.9]) {
+    rotate(1.2, blur);
+    const span = new Array(8).fill(0);
+    for (let i = 0; i < p.count; i++) {
+      if (p.getX(i) === start[3 * i] && p.getZ(i) === start[3 * i + 2]) continue;
+      const index = f.getZ(i) - 7;
+      const hub = shafts[index];
+      const deck = 2 * index + Number(p.getY(i) > 1);
+      span[deck] = Math.max(span[deck], Math.hypot(p.getX(i) - hub.x, p.getZ(i) - hub.z));
+    }
+    expect(span.every(r => r > 0.65 && r < 0.66)).toBe(true);
+  }
+  rotate(1.4, 1);
+  const uploaded = ('version' in p ? p : p.data).version;
+  rotate(1.6, 1);
+  expect(('version' in p ? p : p.data).version).toBe(uploaded);
   rotate(0);
   expect(Buffer.compare(Buffer.from(start.buffer), Buffer.from(p.array.buffer))).toBe(0);
   expect(Buffer.compare(Buffer.from(normals.buffer), Buffer.from(n.array.buffer))).toBe(0);

@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Watch Dragonfly lift off
+
+[Inspect the rotors on Titan](https://spaceexplorer.tech/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1). Choose **Fly Dragonfly** or ask Stella to launch a scouting flight. Watch for the paired rotors turning in opposite directions as sand lifts around the skids. The blade speed, direction and exposure are illustrative. Pause the flight or select a point along its path to inspect the aircraft.
+
+Run `SCOUT=1 TOUCH=1 SCOUT_PATH=1 node scripts/check-titan-sound.mjs http://localhost:4331` to check that the rotor exposure holds during pause and scrubbing and moves again on resume.
+
 ### See the resonance from three angles in VR and room mode
 
 Ask Stella “Show me the orbital resonance of Jupiter’s moons” or open [a counted conjunction](https://spaceexplorer.tech/ar?scene=resonance&pull=europa-ganymede&pace=0.5&lap=16&viewpoint=1,0,0,1,1,16,0,0,0). The initial model placement opens the tracks to 58° relative to the viewer, leaving space for Ganymede. This is a presentation angle. The illustrative orbits still share Jupiter’s equator.
