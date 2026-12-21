@@ -624,3 +624,43 @@ dialog[open] [data-scene-id="gale-sunset"] img,
   .app[data-sky-idle] .overview__strip > button { transition: none; }
 }
 .app:has(.overview[data-sky] [aria-expanded=true]) .moon-jump { display: none; }
+
+.app__flight-recovery::backdrop {
+  background: transparent;
+}
+.app__flight-recovery[open] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: fixed;
+  margin: max(4dvh, env(safe-area-inset-top)) auto auto;
+  border: 1px solid #ffffff38;
+  border-radius: 40px;
+  padding: 4px;
+  color: #fff;
+  font: 500 14px Inter, sans-serif;
+  background: #0c111bed;
+  box-shadow: 0 6px 20px #0003;
+}
+.app__flight-recovery button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.app__flight-recovery button:is(:hover, :focus-visible) {
+  background: #ffffff1c;
+  outline: 2px solid #ffcf80;
+}
+.app__flight-recovery svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

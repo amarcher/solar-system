@@ -1993,7 +1993,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
 
       </WorldPeek>
       {prepareJupiter && !host && <Suspense fallback={null}><PilotScene host={null}/></Suspense>}
-      {host?<Suspense fallback={null}><PilotScene key={host.start+journeyEntry} host={host}/></Suspense>:<>
+      {host?<Suspense fallback={<FlightRecovery back={host.exit} />}><PilotScene key={host.start+journeyEntry} host={host}/></Suspense>:<>
       {quasiOpen && nav.level === 'system' && <Suspense fallback={<div className="app__scene-loading" role="status">Finding Earth’s companion…</div>}>
         <QuasiMoonPanel {...quasiPlayback} onView={setQuasiView} onClose={closeQuasi} onPlay={() => setQuasiPlaying(value => !value)} />
       </Suspense>}
@@ -2355,13 +2355,50 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   );
 }
 
-// Resolve the pilot bundle behind the rings without mounting a flight,
-// changing the URL, or exposing the intermediate system camera.
+// Keep the arrival landscape and the same WebGL canvas alive through a
+// stalled transfer. Only interrupt the visitor if the wait becomes noticeable.
+function FlightRecovery({ back, failed = false }: { back: () => void; failed?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (failed) dialog.showModal();
+    const timer = failed ? undefined : window.setTimeout(() => dialog.showModal(), 5000);
+    return () => {
+      clearTimeout(timer);
+      dialog.close();
+    };
+  }, [failed]);
+  return (
+    <dialog ref={ref} className="app__flight-recovery" aria-label={failed ? "Flight unavailable" : "Loading flight"}
+      onCancel={event => { event.preventDefault(); back(); }}>
+      <button type="button" onClick={back} aria-label="Back" title="Back">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+      {failed ? <span role="alert">Flight unavailable</span> : <span role="status">Loading flight…</span>}
+      <button type="button" onClick={() => location.reload()} aria-label="Reload flight" title="Reload flight">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6" />
+        </svg>
+      </button>
+    </dialog>
+  );
+}
+
+function FlightUnavailable({ host }: { host: Host }) {
+  return <FlightRecovery failed back={host.exit} />;
+}
+
+// A speculative import behind Saturn must stay silent. Retry a failed module
+// fetch on real entry. A failed stylesheet needs a fresh document because
+// Vite remembers the failed preload and skips it on a second import.
 const loadPilot = () => import('./features/pilot/PilotScene');
 const PilotScene = memo(lazy(async () => {
-  // If speculative loading fails, leave Saturn usable. Only try the
-  // ordinary lazy entry again once the visitor actually requests it.
-  const Flight = await loadPilot().then(module => module.default, () => lazy(loadPilot));
+  const Flight = await loadPilot().then(module => module.default, (error: unknown) =>
+    error instanceof TypeError
+      ? lazy(() => loadPilot().catch(() => ({ default: FlightUnavailable })))
+      : FlightUnavailable);
   return { default: ({ host }: { host: Host | null }) => host ? <Flight host={host} /> : null };
 }));
 function readExpedition(): Expedition | 'orbit' | null {
