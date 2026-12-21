@@ -66,12 +66,13 @@ export function ConstellationLines({ showNames, dimRef, horizon = false }: Const
   );
 
   // In Sky, hide names below the observer's horizon or during daylight.
-  useFrame(({ clock, camera }) => {
+  useFrame(({ camera }) => {
     if (dimRef && lineMaterialRef.current) {
       lineMaterialRef.current.uniforms.uOpacity.value = BASE_LINE_OPACITY * (1 - dimRef.current);
     }
     if (!groupRef.current || labeled.length === 0) return;
-    const nowMs = clock.elapsedTime * 1000;
+    // Closing a full-screen map restarts the R3F clock.
+    const nowMs = performance.now();
     if (nowMs - lastLabelPass.current < LABEL_INTERVAL_MS) return;
     lastLabelPass.current = nowMs;
 

@@ -113,9 +113,10 @@ export function SystemLabels({
   );
   const projected = useRef(new Vector3());
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!enabled && !overview && !parent) return;
-    const nowMs = clock.elapsedTime * 1000;
+    // Frame-loop mode changes reset the R3F clock. Keep label timing monotonic.
+    const nowMs = performance.now();
     sizing.clear();
 
     // Reserve the silhouettes first to keep buttons clear of

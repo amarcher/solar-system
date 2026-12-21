@@ -106,6 +106,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 interface SolarSystemSceneProps {
   interior?: import('../../features/interior/jupiter').JupiterSection|Plumes|Dive|Dawn|Descent|Seasons|Passage|BlueDot;
   ringVisit?: import('../../features/rings/edge').RingVisit;
+  mapOpen?: boolean;
   enteringEuropa?: boolean;
   prepareJupiter?: boolean;
   entryScene?: 'kraken' | 'titan' | 'tide-lineup' | 'eclipse';
@@ -190,7 +191,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, enteringEuropa, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -204,6 +205,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
     ? location.pathname + location.search.slice(0, -'&compose=photo'.length) : undefined);
   const renderer = useRef<import('@react-three/fiber').RootState['get'] | null>(null);
   const [manual, setManual] = useState(false);
+  const mapCovered = mapOpen && !photoPath;
   const [output, resize] = useState<{ width: number; height: number }>();
   const site = pilot?.place;
   const dive = interior instanceof Dive ? interior.body : undefined;
@@ -275,8 +277,10 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         press.current = null;
       }}
     >
+      {/* Titan maps animate independently. Allow texture and scene updates
+          to prepare the return view without rendering every hidden frame. */}
       <Canvas
-        frameloop={manual ? 'never' : 'always'}
+        frameloop={manual ? 'never' : mapCovered ? 'demand' : 'always'}
         events={sceneEvents}
         dpr={output ? 1 : [1, settings.dpr]}
         camera={{ position: [0, 35, 50], fov: 50, near: 0.001, far: 600 }}
@@ -292,7 +296,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         <FocusedSpaceProvider special={!!visit || !!moonFrame} nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
             change resamples the fine detail directly beneath the observer. */}
-        {!output && !pilot?.aim.eclipse && <QualityMonitor />}
+        {!mapCovered && !output && !pilot?.aim.eclipse && <QualityMonitor />}
         {benchmarkEnabled && <SceneBenchmark key={`${mode}:${JSON.stringify(nav)}:${benchmarkRun}`} scenario={`${mode}:${JSON.stringify(nav)}`} onReport={setBenchmarkReport} />}
         {/* Planets and rings shade each other analytically without shadow maps. */}
         <EarthSiteContext.Provider value={earthPicker}>
