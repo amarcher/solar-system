@@ -200,7 +200,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
     (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (!view?.windowWorld && view?.journey?.brief?' '+view.journey.brief:'');
   if (!view?.spaceOn) return context;
   return (view.virtual
-    ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. Use explore_scene for requested Titan and Galilean moon visits. For Jupiter clouds the app listens for “fly through Jupiter’s clouds”. Back to my room restores passthrough. '
+    ? '[Go to space active] Immersive surface visits are enabled now. The earlier room limits no longer apply. Use explore_scene for requested Titan and Galilean moon visits. Cloud flights are available at Jupiter, Uranus and Neptune. Invite “fly through Neptune’s clouds” and wait for a confirmed hover. Back to my room restores passthrough. '
     : '[Outside the spot] Return to the marked spot to enable immersive visits. ') + context;
 }
 
@@ -556,7 +556,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             conversation.current?.sendContextualUpdate(liftReply);
             return;
           }
-          const weather = cloudAction(message, !!here?.clouds, here?.focusId());
+          const weather = cloudAction(message, !!here?.clouds, here?.clouds?.world ?? here?.focusId());
           if (weather && here) {
             turn.begin('stay');
             conversation.current?.sendContextualUpdate(here.cloudCommand(weather));

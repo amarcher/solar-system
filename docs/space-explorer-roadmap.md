@@ -584,6 +584,14 @@ The [conversion script](../scripts/assets/jupiter_wind.py) checks the v1 HDF5 gr
 
 Run the wind unit tests, `scripts/check-jupiter-winds.mjs`, `scripts/check-jupiter-lens.mjs`, `scripts/check-jupiter-clouds.mjs` and OPAL web and headset checks. Desktop, portrait touch, missing data, reduced motion, stereo simulation, pause and return were checked. Physical headset frame pacing and the legibility of the finest trails need wearer feedback.
 
+### The ice giants in VR
+
+Choose Go to space, focus Neptune or Uranus and select the wind icon. Or ask Stella “Fly through Neptune’s clouds”. Each visit begins in a stationary hover. Face the horizon and start flying, then look around without changing course. Hover to pick a different direction. Back returns to the selected planet. The room boundary still applies. In the browser, open [Neptune](https://spaceexplorer.tech/planets/neptune?scene=orbit&clouds=1) or [Uranus](https://spaceexplorer.tech/planets/uranus?scene=orbit&clouds=1).
+
+Look above the blue banks for Neptune’s streaks, then below for their shadows. The two passes sample the same moving layer, inspired by [Voyager 2 image PIA02220](https://science.nasa.gov/photojournal/neptune-shadows/). Uranus has softer green haze and reversed wind shear. These are illustrations. Sun glint, cloud heights, colors and speeds are exaggerated. No live weather, real audio or solid ground is implied.
+
+Run the XR_CLOUD check below with WORLD=Neptune and WORLD=Uranus. Add XR_SOUND=1 to test stereo wind, and ROOM_GUIDE=1 for the room boundary. Neptune in VR also checks a direct transfer to Uranus. Compare both eyes through entry and exit. Physical Quest performance under casting still needs measurement.
+
 ### Flying among Jupiter’s clouds
 
 [Open the flight](https://spaceexplorer.tech/planets/jupiter?scene=orbit&clouds=1) or ask Stella to fly through Jupiter’s clouds. In the headset, choose **Go to space** first. The wind icon at Jupiter opens a hover. Face a direction and select **Start flying**. Look around independently, hover to change course, rise or descend and return to Jupiter. Pausing also freezes the cloud drift. Resuming leaves the visitor stationary. Stepping away from the marked spot in mixed reality ends the visit.

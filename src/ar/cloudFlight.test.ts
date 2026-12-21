@@ -54,13 +54,28 @@ describe('Jupiter cloud flight', () => {
     expect(flight.moving).toBe(false);
   });
   it('requires an explicit start and leaves other scenes and questions alone', () => {
-    expect(cloudAction('Fly through Jupiter’s clouds', false)).toBe('open');
-    expect(cloudAction('Fly through Jupiter’s clouds', true)).toBe('open');
-    expect(cloudAction('Fly through the clouds', false, 'jupiter')).toBe('open');
+    expect(cloudAction('Fly through Jupiter’s clouds', false)).toBe('jupiter');
+    expect(cloudAction('Fly through Jupiter’s clouds', true)).toBe('jupiter');
+    expect(cloudAction('Fly through the clouds', false, 'jupiter')).toBe('jupiter');
     expect(cloudAction('Stella, please start flying!', true)).toBe('fly');
     expect(cloudAction('Start flying', false)).toBeUndefined();
     expect(cloudAction('Don’t start flying', true)).toBeUndefined();
     expect(cloudAction('Why do the clouds rise?', true)).toBeUndefined();
     expect(cloudAction('Fly through Saturn’s clouds', true)).toBeUndefined();
+  });
+});
+
+describe.each(['uranus', 'neptune'] as const)('%s cloud flight', world => {
+  it('starts still, names the world and leaves Jovian lightning behind', () => {
+    const visit = new CloudFlight(new Vector3(), east, false, world);
+    expect(visit.brief()).toContain('[VR · ' + visit.name + ' clouds] Hovering');
+    expect(visit.brief()).toContain('artist’s impression');
+    expect(visit.brief()).not.toMatch(/lightning|Jupiter/);
+    expect(cloudAction('Fly through ' + world + '’s clouds', false, 'jupiter')).toBe(world);
+    expect(cloudAction('Fly through the clouds', false, world)).toBe(world);
+    expect(cloudAction('Go back to ' + world, true, world)).toBe('back');
+    expect(cloudAction('Back to Jupiter', true, world)).toBeUndefined();
+    expect(cloudAction('Why do the clouds move on ' + world + '?', false, world)).toBeUndefined();
+    expect(cloudAction('Please don’t fly into ' + world + '’s clouds', false, world)).toBeUndefined();
   });
 });
