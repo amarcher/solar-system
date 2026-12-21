@@ -29,7 +29,7 @@ export function WorldScenes({
   dragonfly,
   ringVisit,breakup,hexagon,galeSunset,odyssey,apollo,
   survey,
-  pale, encounter, seasons, descent, dawn, dive, plumes, interior, jupiterMap,
+  pale, encounter, seasons, descent, dawn, polar, dive, plumes, interior, jupiterMap,
   compare,
   companion,
 }: {
@@ -69,6 +69,7 @@ export function WorldScenes({
   seasons?:()=>void;
   descent?:()=>void;
   dawn?:()=>void;
+  polar?:()=>void;
   dive?:()=>void;
   plumes?:()=>void;
   interior?: () => void;
@@ -314,6 +315,10 @@ export function WorldScenes({
               {dawn && <button type="button" className="world-scenes__shot" data-scene-id="dawn" data-scene-title="Double sunrise" onClick={()=>choose(dawn)}>
                 <img src="/scenes/mercury-dawn.jpg" alt=""/>
                 <span>Double sunrise</span>
+              </button>}
+              {polar && <button type="button" className="world-scenes__shot" data-scene-id="prokofiev" data-scene-title="Ice on Mercury" onClick={()=>choose(polar)}>
+                <img src="/scenes/prokofiev.jpg" alt=""/>
+                <span>Ice on Mercury</span>
               </button>}
               {dive && <button type="button" className="world-scenes__shot" data-scene-id="ocean" data-scene-title="Under the ice" onClick={()=>choose(dive)}>
                 <img src="/scenes/ocean-worlds.jpg" alt=""/>

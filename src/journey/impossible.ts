@@ -89,6 +89,7 @@ export function impossibleScene(model: unknown): ImpossibleStop | undefined {
 
 export function demonstrateImpossible(model: unknown, demo: Demo, reduced: boolean) {
   if (demo === 'rewindDawn' && model instanceof Dawn) {
+    model.changeSite(false);
     model.circular = false;
     model.center();
     model.seek(-4.5);

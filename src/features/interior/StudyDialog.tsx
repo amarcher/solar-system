@@ -56,6 +56,7 @@ import { oceanQuestion } from '../../journey/europaOcean';
 import { Dive, sources, credit } from '../ocean/dive';
 import { Plumes, limits, title } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
+import {polarTitle, polarSource, altimeterSource, polarStory, polarCredit} from '../mercury/polar';
 import { nameOf, story, footprintSource } from './footprint';
 import { fieldSource, fieldNote } from './field';
 import { useEffect, useRef, useState } from 'react';
@@ -83,7 +84,7 @@ function StudyClock({ model }: { model: Dawn | Descent | Seasons | Passage | Blu
       : model instanceof Seasons
         ? model.fraction
         : model instanceof Dawn
-          ? model.day
+          ? model.polar?.angle??model.day
           : model.seconds;
   const [min, max, label] =
     model instanceof BlueDot
@@ -93,7 +94,7 @@ function StudyClock({ model }: { model: Dawn | Descent | Seasons | Passage | Blu
         : model instanceof Seasons
           ? ([0, 1, 'Fraction of the orbit'] as const)
           : model instanceof Dawn
-            ? ([start, end, 'Earth days from perihelion'] as const)
+            ? model.polar?([-90,90,'Sun hour angle in degrees'] as const):([start, end, 'Earth days from perihelion'] as const)
             : ([0, lengthSeconds, 'Descent time in seconds'] as const);
   useEffect(() => {
     let id = 0;
@@ -242,7 +243,7 @@ export function StudyDialog({
               : descent
                 ? venusTitle
                 : dawn
-                  ? sunrise
+                  ? dawn.polar?polarTitle:sunrise
                   : sea
                     ? sea.title
                     : plume
@@ -366,6 +367,8 @@ export function StudyDialog({
           )}
           {year?.ringed && year.coast===undefined && button('land','Stand beneath the rings',()=>year.stand())}
           {year?.world==='earth' && year.data && button('earthRings',year.ringLabel,()=>year.setRings(!year.ringed))}
+          {dawn?.polar && <CopyView link={()=>new URL('/planets/mercury?dawn=1&site=prokofiev',location.origin).href}/>}
+          {dawn?.polar?.failed && <span role="alert">Terrain unavailable · Preview</span>}
           {(model instanceof BlueDot || model instanceof Passage || model instanceof Seasons) &&
             model.data && <CopyView link={() => studyLink(model, location.origin)} />}
           {listen &&
@@ -386,7 +389,7 @@ export function StudyDialog({
                   : descent
                     ? 'About Venus descent'
                     : dawn
-                      ? 'About the double sunrise'
+                      ? dawn.polar?'About Prokofiev':'About the double sunrise'
                       : sea
                         ? 'About the ocean'
                         : plume
@@ -505,6 +508,16 @@ export function StudyDialog({
               <p>
                 Approximate profile from Lodders &amp; Fegley, The Planetary Scientist’s Companion, table 5.3.
               </p>
+            </>
+          ) : model instanceof Dawn && model.polar ? (
+            <>
+              <strong>Prokofiev · Mercury</strong>
+              {model.polar.failed && <p role="alert">Terrain unavailable. Showing the preview.</p>}
+              <p>{polarStory}</p>
+              <p>Drag the slider from sunrise to sunset. The Sun sweeps at a constant rate, with noon in the middle.</p>
+              <p>{polarCredit}</p>
+              <a href={polarSource} target="_blank" rel="noreferrer">NASA · Evidence for ice ↗</a>
+              <a href={altimeterSource} target="_blank" rel="noreferrer">MESSENGER · Polar terrain ↗</a>
             </>
           ) : model instanceof Dawn ? (
             <>
@@ -665,6 +678,13 @@ export function StudyDialog({
             </>
           ) : model instanceof Dawn ? (
             <>
+              {model.polar?<>
+                {button('replay','Replay polar day',()=>model.replay())}
+                <StudyClock model={model}/>
+                {button('iceCrystal',model.polar.cold?'Hide cold traps':'Show cold traps',()=>model.command(model.polar?.cold?'hide cold traps':'show cold traps',back))}
+                {button('sunrise',sunrise,()=>model.changeSite(false))}
+              </>:<>
+              {button('iceCrystal',polarTitle,()=>model.changeSite(true))}
               {button('replay', 'Replay sunrise', () => model.replay())}
               <StudyClock model={model} />
               {button('sunrise', 'Center the Sun', () => model.center())}
@@ -673,6 +693,7 @@ export function StudyDialog({
                 model.circular ? 'Restore elliptical orbit' : 'Try a circular orbit',
                 () => model.compare(),
               )}
+              </>}
             </>
           ) : model instanceof Dive ? (
             <>

@@ -81,10 +81,33 @@ try {
       await press('About the double sunrise');
       await p.getByText(/Regional elevations use MESSENGER/).waitFor();
       await press('About the double sunrise');
+      await press('Ice on Mercury');
+      const time = p.getByRole('slider', { name: 'Sun hour angle in degrees' });
+      await p.waitForFunction(() => Number(document.querySelector('dialog[open] input[type=range]')?.value) > -54);
+      await p.waitForURL((u) => u.searchParams.get('site') === 'prokofiev');
+      await time.evaluate((s) => {
+        s.value = '0';
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await p.waitForTimeout(240);
+      assert.equal(await time.inputValue(), '0');
+      const lit = await p.screenshot();
+      await press('Hide cold traps');
+      await p.waitForTimeout(250);
+      assert.ok(!lit.equals(await p.screenshot()));
+      await press('About Prokofiev');
+      await p.getByText(/no direct sun/).waitFor();
+      await press('About Prokofiev');
+      await press('Double sunrise on Mercury');
+      await p.waitForURL((u) => !u.searchParams.has('site'));
+      await slider.waitFor();
       await press('Back to Mercury');
       await p.waitForFunction(() => !location.search.includes('dawn=1'));
       await press('Explore scenes at Mercury');
       await p.getByRole('button', { name: 'Fly over Mercury' }).waitFor();
+      await p.getByRole('button', { name: 'Ice on Mercury', exact: true })[touch ? 'tap' : 'click']();
+      await time.waitFor();
+      await press('Back to Mercury');
       assert.deepEqual(errors, []);
       console.log('Mercury, compare, resume, return', touch);
     } catch (e) {

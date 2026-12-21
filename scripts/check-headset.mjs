@@ -1953,6 +1953,16 @@ try {
           await p.evaluate(()=>window.keepHeadsetScene=true);
           const request='Show me the double sunrise on Mercury';
           await say(request);
+          await p.waitForFunction(()=>!!panels()['Ice on Mercury']);
+          await press('Ice on Mercury');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Mercury polar shadows'));
+          await say('Show me noon');
+          await context('Local noon paused');
+          await p.waitForTimeout(650);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/prokofiev-'+room+'.png'});
+          await press('Hide cold traps');
+          await p.waitForFunction(()=>scene.getObjectByName('Mercury polar shadows').material.uniforms.mark.value===0);
+          await press('Double sunrise on Mercury');
           if(room){
             await p.waitForFunction(()=>!!scene.getObjectByName('Mercury telescope'));
             assert.ok(!await p.evaluate(()=>!!scene.getObjectByName('MESSENGER ridge')));
@@ -6957,7 +6967,7 @@ try {
         const exhibits=['/models/ice-moon.bin','/textures/cassini/enceladus-south.jpg', '/textures/cassini/PIA07528.jpg',
         '/textures/cassini/PIA21056.jpg', '/textures/cassini/PIA11654.jpg','/data/blue-dot.json',
           '/data/PIA23645.jpg','/data/earth-water-v1.bin','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
-          '/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
+          '/terrain/mercury.bin','/terrain/prokofiev.bin','/scenes/prokofiev.jpg','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
           '/models/voyager.glb','/scenes/bennu-preview.bin','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
         const workers=['entryIce','ocean'].every(name=>paths.some(u=>u.pathname.startsWith('/assets/'+name+'.worker-')));
