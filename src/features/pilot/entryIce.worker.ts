@@ -1,4 +1,4 @@
-import { entryIce } from '../features/pilot/entryIce';
+import { entryIce } from './entryIce';
 
 self.onmessage = ({ data: radius }: MessageEvent<number>) => {
   const patches = entryIce(radius);
