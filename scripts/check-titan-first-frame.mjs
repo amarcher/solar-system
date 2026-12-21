@@ -12,6 +12,10 @@ try {
     ['eclipse-phone', 'eclipse', '/?scene=eclipse'],
     ['lineup', 'tide-lineup', '/?scene=tide-lineup'],
     ['lineup-phone', 'tide-lineup', '/?scene=tide-lineup'],
+    ['gallery-lineup', 'tide-lineup', '/'],
+    ['gallery-lineup-phone', 'tide-lineup', '/'],
+    ['gallery-eclipse', 'eclipse', '/'],
+    ['gallery-eclipse-phone', 'eclipse', '/'],
     ['gallery', 'kraken', '/'],
     ['gallery-phone', 'titan', '/'],
     ['flyover', 'kraken', '/planets/saturn?pilot=1&moon=titan&shot=kraken&fly=1&look=photo'],
@@ -64,10 +68,12 @@ try {
         const tile = page.locator('.scene-picker [data-scene-id="' + entry + '"]');
         if (portrait) await scenes.tap();
         else await scenes.click();
-        const path = portrait ? '/scenes/arrival/dunes-portrait.webp' : '/scenes/arrival/coast.webp';
+        const image = flight ? entry : entry === 'titan' ? 'dunes' : 'coast';
+        const path = '/scenes/arrival/' + image + (portrait ? '-portrait' : '') + '.webp';
         await page.waitForFunction((url) => performance.getEntriesByName(new URL(url, location.href).href).length > 0, path);
         assert.ok(covers.has(path));
         if (portrait) await tile.tap();
+        else if (entry === 'eclipse') await tile.click();
         else {
           await tile.hover();
           await tile.locator('video[data-ready]').waitFor();
@@ -77,9 +83,9 @@ try {
       await open();
       // Cancel a pending arrival. Reopening must arm a fresh handoff.
       if (portrait) {
-        await page.locator('[data-solar-canvas] > [data-titan-entry]').waitFor();
+        await page.locator('[data-solar-canvas] > [' + attribute + ']').waitFor();
         await page.goBack();
-        await page.locator('[data-solar-canvas] > [data-titan-entry]').waitFor({state:'detached'});
+        await page.locator('[data-solar-canvas] > [' + attribute + ']').waitFor({state:'detached'});
         await open();
       }
     } else {
@@ -92,7 +98,8 @@ try {
     assert.equal(await poster.isVisible(), true);
     if (flight) {
       const expected = '/scenes/arrival/' + entry + (portrait ? '-portrait' : '') + '.webp';
-      assert.deepEqual([...covers], [expected]);
+      if (gallery) assert.ok(covers.has(expected));
+      else assert.deepEqual([...covers], [expected]);
       await poster.evaluate(async (el, path) => {
         if (!getComputedStyle(el).backgroundImage.includes(path)) throw Error('Wrong opening view');
         const image = new Image();

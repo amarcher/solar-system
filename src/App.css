@@ -41,12 +41,12 @@ body {
 
 /* Warm the same responsive image behind the thumbnail only when a
    gallery opens. The cover can then paint in the selection frame. */
-dialog[open] img[data-titan-entry] {
+dialog[open] img:is([data-titan-entry], [data-flight-entry]) {
   background: center / cover var(--arrival-image);
 }
 
 /* Drei unmounts the old orbit labels after the DOM overlay commits. */
-[data-solar-canvas]:has(> [data-titan-entry]) .scene-label {
+[data-solar-canvas]:has(> :is([data-titan-entry], [data-flight-entry])) .scene-label {
   visibility: hidden;
 }
 
