@@ -679,3 +679,25 @@
 .tycho-eclipse .shadow-perspectives [aria-pressed="true"] { color: #101622; background: #ffce98; }
 .tycho-eclipse .tycho-optics .pilot-lenses { min-width: 0; margin-right: 0; gap: 0; }
 .tycho-eclipse .tycho-optics .pilot-lenses button { min-width: 0; padding: 0; }
+
+.local-tide {
+  position: fixed;
+  z-index: 99;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  width: clamp(130px, min(21vw, 30dvh), 218px);
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pilot .local-tide canvas {
+  display: block;
+  width: 100%;
+  cursor: inherit;
+}
+.local-tide:focus-visible {
+  outline: 2px solid #ffca77;
+}

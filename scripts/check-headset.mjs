@@ -2345,6 +2345,13 @@ try {
           for(const id of ['io','ganymede','callisto'])assert.ok(natural[id].every(angle=>angle<1));
           await say('Which moon is casting that shadow on Jupiter?');
           await context('Answer in place. When you asked, ');
+          await say('Show me the local tide');
+          await p.waitForFunction(()=>scene.getObjectByName('Local tide')?.material.map.version>1);
+          await say('Which way is Jupiter pulling here?');
+          await context('Answer in place. On Europa you’re');
+          if(process.env.TIDE_CAPTURE)await p.screenshot({path:process.env.TIDE_CAPTURE});
+          await say('Hide the local tide');
+          await p.waitForFunction(()=>!scene.getObjectByName('Local tide'));
           await say('Show our shadow on Jupiter');
           await context('Paused at an illustrated alignment');
           await p.waitForTimeout(500);

@@ -2010,6 +2010,13 @@ try {
       console.log(await p.evaluate(() => updates.findLast(m => m.startsWith('Answer in place.'))));
       const reply = await p.evaluate(() => session.clientTools.navigate_to_planet({ name: 'Jupiter' }));
       assert.match(reply, /^No change made/);
+      await say('Show me the local tide');
+      await p.locator('.local-tide').waitFor();
+      await say('Which way is Jupiter pulling here?');
+      await wait('Answer in place. On Europa you’re');
+      await say('Hide the local tide');
+      await p.locator('.local-tide').waitFor({state:'detached'});
+      assert.equal(p.url(), initial);
       await say('Show our shadow on Jupiter');
       await wait('Paused at an illustrated alignment');
       await p.waitForTimeout(1400);
