@@ -43,7 +43,7 @@ export function bindInput(
     const {alignmentClock:clock,cinema,place}=current();
     if(clock && !cinema && !place.moon && px!==undefined && py!==undefined){
       trail=sweeps.screen(clock,camera,el,px,py,pixels);
-      if(trail)clock.previewSweep(trail.fraction);
+      if(trail)clock.previewSweep(trail.fraction, trail.fraction < 0 ? trail.time : -1);
     }
   }
   let record: ReturnType<typeof pickRecord>;
@@ -177,7 +177,8 @@ export function bindInput(
       record = !target && current().alignmentClock?.counting ? pickRecord(scene, camera, el, x, y) : undefined;
       if(!target && !record)preview(x,y,e.pointerType==='mouse'?9:15);
       else preview();
-      if (target?.kind === 'moon') orbit = orbitDrag(current(), target.id, scene, camera, el, x, y);
+      if (trail && trail.fraction < 0) orbit = sweeps.drag(trail.clock,camera,el,trail.time);
+      else if (target?.kind === 'moon') orbit = orbitDrag(current(), target.id, scene, camera, el, x, y);
       if (target || record) mark(x, y, target);
       if (e.pointerType !== 'mouse')
         timer = window.setTimeout(() => {
@@ -302,7 +303,7 @@ export function bindInput(
     preview();
     if (e.type === 'pointerup' && !pinch && !drag && !held && Math.hypot(e.clientX - x, e.clientY - y) < 6) {
       if(past && past.clock===current().alignmentClock){
-        past.clock.selectSweep(past.time);
+        if (past.fraction >= 0 || past.clock.comparingCallisto()) past.clock.selectSweep(past.time);
         return;
       }
       const drive=current().drive;

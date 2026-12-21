@@ -33,3 +33,22 @@ it('leaves ordinary Callisto navigation and science questions alone', () => {
   expect(callistoRequest('Show me Callisto’s surface')).toBeUndefined();
   expect(callistoRequest('What about Callisto?')).toBeUndefined();
 });
+
+it('can jump from a fresh phase to a requested Io return, revisit, and resume the same lap', () => {
+  const clock = new ResonanceClock();
+  clock.current = 29;
+  expect(callistoRequest('Please pause after two Io orbits.')).toBe(2);
+  expect(callistoRequest('Show me the third mint dot')).toBe(3);
+  expect(callistoRequest('Go to 4 Io laps')).toBe(4);
+  expect(callistoRequest('Pause after five Io orbits')).toBeUndefined();
+  for (const n of [4, 1, 3, 2]) {
+    clock.stopAtIoReturn(n);
+    expect(clock.comparingCallisto()).toBe(true);
+    expect(clock.held).toBe(true);
+    expect(clock.completedOrbits('io')).toBe(n);
+    expect(clock.current).toBe((29 + 8 * n) % 32);
+  }
+  clock.release();
+  clock.advance(0.05);
+  expect(clock.lapElapsed).toBeCloseTo(16.05);
+});

@@ -31,6 +31,17 @@ try {
             scene.getObjectByName(id + ' equal-time arc'),
           );
           if (!arcs.every(Boolean)) return;
+          const track = scene.getObjectByName('Callisto comparison');
+          if (track) window.trackAt = (fraction) => {
+            const a = 2*Math.PI*7.155/16.69*fraction;
+            const v = track.position.clone().set(Math.cos(a),0,-Math.sin(a)).multiplyScalar(3.2);
+            track.localToWorld(v).project(eye);
+            return {
+              x:(1+v.x)*innerWidth/2, y:(1-v.y)*innerHeight/2,
+              angle:scene.getObjectByName('Callisto lap marker').rotation.y,
+              io:scene.getObjectByName('Orbit count io').material.uniforms.completed.value,
+            };
+          };
           window.read = () =>
             arcs.map((arc) => {
               const path = arc.geometry.attributes.position;
@@ -46,7 +57,9 @@ try {
         };
       });
     });
-    await p.goto(origin + '/?scene=resonance&alignment=opposite-sides');
+    await p.goto(origin + '/?scene=resonance&' + (process.env.CALLISTO_LAP
+      ? 'lap=16&compare=callisto&viewpoint=1,0,0,1,1,16,0,1,0'
+      : 'alignment=opposite-sides'));
     await p.waitForFunction(() => window.read);
     const step = (ms) =>
       p.evaluate(async (ms) => {
@@ -57,6 +70,52 @@ try {
         return read();
       }, ms);
     const before = await step(8500);
+    if (process.env.CALLISTO_LAP) {
+      const at = fraction => p.evaluate(f => trackAt(f), fraction);
+      const select = async fraction => {
+        const {x,y} = await at(fraction);
+        if (touch) await p.touchscreen.tap(x,y);
+        else await p.mouse.click(x,y);
+        await step(250);
+        const state = await at(fraction);
+        console.log(touch ? 'Touch' : 'Mouse', fraction, state);
+        assert.equal(state.io, fraction*4);
+        assert.ok(Math.abs(state.angle-2*Math.PI*7.155/16.69*fraction)<.001);
+      };
+      for (const f of [1,.75,.5,.25,0]) await select(f);
+      const start = await at(0);
+      const cdp = await p.context().newCDPSession(p);
+      const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type==='touchEnd' ? [] : [{x,y,id:1}],
+      });
+      if (touch) await finger('touchStart',start.x,start.y);
+      else { await p.mouse.move(start.x,start.y); await p.mouse.down(); }
+      for (const f of [.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1,.9,.8,.7,.6,.5,.4,.3]) {
+        const {x,y} = await at(f);
+        if (touch) await finger('touchMove',x,y);
+        else await p.mouse.move(x,y);
+        await step(100);
+        const state = await at(f);
+        assert.ok(Math.abs(state.angle-2*Math.PI*7.155/16.69*f)<.055,JSON.stringify({f,state}));
+      }
+      if(touch) await finger('touchEnd');
+      else await p.mouse.up();
+      await step(600);
+      assert.equal((await at(0)).io,1);
+      await p.keyboard.press('Space');
+      await step(1000);
+      const half = await at(.5);
+      if (touch) await p.touchscreen.tap(half.x,half.y);
+      else await p.mouse.click(half.x,half.y);
+      await step(500);
+      const playing = await at(.5);
+      assert.equal(playing.io,2);
+      await step(700);
+      assert.ok((await at(.5)).angle > playing.angle + .02, 'Playback stopped at a mint dot');
+      assert.deepEqual(errors,[]);
+      await p.close();
+      continue;
+    }
     const xy = before[0].xy;
     console.log(touch, xy);
     if (!touch) {

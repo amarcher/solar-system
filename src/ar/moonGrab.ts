@@ -1,3 +1,4 @@
+import { callistoTrack } from '../features/pilot/callistoTrack';
 import { Matrix4, Quaternion, Ray, Vector3, type Object3D } from 'three';
 import { phaseAt } from '../features/pilot/orbitDrag';
 import { moonOrbitPoint } from '../astronomy/moonOrbitShape';
@@ -162,6 +163,28 @@ export function grabMapMoon(
       const angle = Math.atan2(point.y, point.x);
       clock.scrubPhase(phaseAt(id, clock.current, angle, clock.figures[id].eccentricity));
     }
+    return true;
+  };
+}
+
+// Unlike a resonant moon this is an absolute scale. A grab can start on
+// the unfilled portion and ends at either boundary of this same count.
+export function grabCallisto(system: Object3D, origin: Object3D, clock: ResonanceClock, pose: XRPose, time: number) {
+  const frame = system.getObjectByName('Callisto comparison');
+  if (!frame) return;
+  const track = callistoTrack();
+  const rotation = new Quaternion();
+  const initial = new Vector3(0, 0, -1).applyQuaternion(rotation.copy(pose.transform.orientation));
+  const ray = new Ray();
+  return (sample: XRPose, moving: boolean) => {
+    if (!frame.parent || !clock.comparingCallisto()) return false;
+    ray.direction.set(0, 0, -1).applyQuaternion(rotation.copy(sample.transform.orientation));
+    if (!moving && ray.direction.angleTo(initial) < .035) return false;
+    ray.origin.copy(sample.transform.position);
+    ray.applyMatrix4(origin.matrixWorld);
+    const hit = track(frame, ray, .14, time);
+    if (hit) time = hit.time;
+    clock.scrubPortrait(time);
     return true;
   };
 }

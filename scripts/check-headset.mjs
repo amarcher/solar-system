@@ -4526,15 +4526,33 @@ try {
         await ask('Compare Callisto', 'mint arc');
         await ask('How far has Callisto gone?', 'outside the inner three');
         await p.waitForFunction(() => scene.getObjectByName('Callisto lap marker')?.position.z < -.35);
-        if (process.env.CALLISTO_SHOT) {
-          await p.evaluate(() => {
-            device.position.y += .8;
-            device.position.z += 1;
-            device.quaternion.set(-Math.sin(.18), 0, 0, Math.cos(.18));
-          });
-          await p.waitForTimeout(1500);
-          await p.screenshot({path:process.env.CALLISTO_SHOT});
+        await p.evaluate(() => {
+          device.position.y += .8;
+          device.position.z += 1;
+          device.quaternion.set(-Math.sin(.18), 0, 0, Math.cos(.18));
+        });
+        await p.waitForTimeout(1200);
+        const dot = fraction => {
+          const a = 2*Math.PI*7.155/16.69*fraction;
+          return [3.2*Math.cos(a),0,-3.2*Math.sin(a),2.15];
+        };
+        await select('Callisto comparison',dot(1));
+        await p.waitForFunction(()=>scene.getObjectByName('Orbit count io').material.uniforms.completed.value===4);
+        await select('Callisto comparison',dot(.5));
+        await p.waitForFunction(()=>scene.getObjectByName('Orbit count io').material.uniforms.completed.value===2);
+        if (process.env.CALLISTO_SHOT) await p.screenshot({path:process.env.CALLISTO_SHOT});
+        await p.evaluate(() => trigger(1));
+        await p.waitForTimeout(200);
+        for (const fraction of [.46,.42,.38,.34,.3,.26,.22,.18]) {
+          await p.evaluate(point=>aimAt('Callisto comparison',0,false,.22,point),dot(fraction));
+          await p.waitForTimeout(100);
         }
+        await p.evaluate(() => trigger(0));
+        await p.waitForTimeout(400);
+        const angle = await p.evaluate(()=>scene.getObjectByName('Callisto lap marker').rotation.y);
+        assert.ok(Math.abs(angle - 2*Math.PI*7.155/16.69*.18)<.04, 'Dragged to '+angle);
+        await ask('Pause after two Io orbits', 'Paused after 2 Io orbits');
+        await p.waitForFunction(()=>scene.getObjectByName('Orbit count io').material.uniforms.completed.value===2);
         await ask('Hide Callisto', 'count is unchanged');
         await p.waitForFunction(() => !scene.getObjectByName('Callisto comparison'));
         assert.deepEqual(guideErrors, []);

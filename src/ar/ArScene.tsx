@@ -103,7 +103,7 @@ import {VoyagerRig} from '../features/voyager/VoyagerLayer';
 import {SignalClock} from './SignalClock';
 import { Portrait } from '../features/pilot/TideLineup';
 import { lineupMoons } from '../features/pilot/tideLayout';
-import { grabFocusedMoon, grabMoon, grabPortrait, grabMapMoon } from './moonGrab';
+import { grabCallisto, grabFocusedMoon, grabMoon, grabPortrait, grabMapMoon } from './moonGrab';
 import { headsetControls, headsetRows } from './headsetControls';
 import { ioTurn } from './ioTurn';
 import { ioContact } from './ioContact';
@@ -621,13 +621,13 @@ function SweepTarget({clock}:{clock:ResonanceClock}) {
     onPointerMove={e=>{
       if(!e.uv)return;
       setAim(e.point,target);
-      clock.previewSweep(e.uv.x);
+      clock.previewSweep(e.uv.x, e.uv.x < 0 ? e.uv.y : -1);
     }}
     onPointerOut={()=>{clearAim(target);clock.previewSweep();}}
     onPointerDown={e=>{
       if(!e.uv)return;
       e.stopPropagation();
-      holdTap({id:'moon-trail',seconds:e.uv.y});
+      holdTap({id:e.uv.x < 0 ? 'callisto-track' : 'moon-trail',seconds:e.uv.y});
     }}>
     <meshBasicMaterial visible={false}/>
   </mesh>;
@@ -2382,8 +2382,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (id==='flyby') controlFlyby(seconds);
       return;
     }
-    if(id==='moon-trail'){
-      if(overviewGravity && seconds!==undefined)clock.selectSweep(seconds);
+    if(id==='moon-trail' || id==='callisto-track'){
+      if(overviewGravity && seconds!==undefined && (id==='moon-trail' || clock.comparingCallisto()))clock.selectSweep(seconds);
       return;
     }
     if (record) {
@@ -2620,7 +2620,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const pointer = frame.getPose(source.targetRaySpace, space);
         if (!pointer) return;
         if (!flight.moonGrab) {
-          if (focusedDrag && focusId && focused) {
+          if (id === 'callisto-track' && pinch.pendingTap?.seconds !== undefined) {
+            flight.moonGrab = grabCallisto(system.current, origin.current, clock, pointer, pinch.pendingTap.seconds);
+          } else if (focusedDrag && focusId && focused) {
             const center = origin.current.worldToLocal(bodyPosition(focusId).clone());
             flight.moonGrab = grabFocusedMoon(focusId, center, focused.radius / live.scale, trackedHead(), clock, pointer);
           } else {
@@ -4304,6 +4306,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (music) return music;
         const fourth = overviewGravity && callistoRequest(question);
         if (fourth) {
+          if (typeof fourth === 'number') return clock.stopAtIoReturn(fourth);
           if (!clock.counting && fourth === 'show') clock.playLap();
           return clock.compareCallisto(fourth === 'show');
         }
