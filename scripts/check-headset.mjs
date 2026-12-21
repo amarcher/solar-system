@@ -1,5 +1,5 @@
 import { checkEclipseMaps } from './check-eclipse-maps.mjs';
-import { checkTitanFlight, checkTitanVisibility } from './check-titan-visibility.mjs';
+import { checkTitanFlight, checkTitanVisibility, checkKrakenTurn } from './check-titan-visibility.mjs';
 import { holdCoast } from './hold-coast.mjs';
 import { checkNamedHeadlines } from './check-named-headlines.mjs';
 import { journeyVoice } from './journey-voice.mjs';
@@ -8783,10 +8783,10 @@ try {
         await checkTitanVisibility(page,'shore');
         // Cross a pole, then turn through the seam. Both eyes must also
         // match the uncropped dome when the sky fills the entire frame.
-        for (const pitch of [1.53, .82]) {
+        for (const pitch of [1.53, .82, -1.52]) {
           await page.evaluate(pitch=>device.quaternion.set(Math.sin(pitch/2),0,0,Math.cos(pitch/2)),pitch);
           await page.waitForTimeout(350);
-          await checkTitanVisibility(page,'turn up '+pitch);
+          await checkTitanVisibility(page,(pitch>0?'turn up ':'turn down ')+pitch);
         }
         for (const yaw of [1.3, -2.5, Math.PI, 0]) {
           await page.evaluate(yaw => {
@@ -8943,6 +8943,7 @@ try {
         click('Fly over Kraken Mare').then(() => panel('Hover')),
       ]);
       await page.evaluate(()=>device.quaternion.set(-Math.sin(.095),0,0,Math.cos(.095)));
+      if (process.env.TITAN_TURNS) await checkKrakenTurn(page);
       await page.waitForFunction(()=>scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value.y<237);
       if(process.env.SEA_FRAMES){
         await mkdir(process.env.SEA_FRAMES,{recursive:true});

@@ -752,7 +752,13 @@ Exercise the first-request failure in XR_BOOT and the sustained outage with a de
 
 The headset draws sky patches that can reach either eye. Each patch encloses its original triangles. A small margin absorbs changes in viewing direction before the index list needs another upload. Translation has no effect because the sky follows the viewer. If stereo tracking is unavailable the entire dome is submitted. The cloud, rain and water shaders are unchanged.
 
-Run the stereo terrain visibility command below with a production build. It also restores the full sky and compares both RGB buffers through four turns and two upward views. With the simulated headset at the shore, the sky fell from 25,056 to 4,480 triangles per eye, bringing the whole landscape from 86,648 to 66,072. Looking almost straight up used 8,688 sky triangles. The horizontal terrain selection still draws more ground near vertical views. Measure sustained headset performance and casting separately.
+Run the stereo terrain visibility command below with a production build. It also restores the full sky and compares both RGB buffers through four turns and two upward views. With the simulated headset at the shore, the sky fell from 25,056 to 4,480 triangles per eye, bringing the whole landscape from 86,648 to 66,072. Looking almost straight up used 8,688 sky triangles. Measure sustained headset performance and casting separately.
+
+### Above and below the Kraken horizon
+
+When every corner ray in one eye points upward or every ray points downward, the shallowest ray bounds how far the view can reach at each height. The two eyes share a conservative mesh. Near banks use the maximum coast height around each tile with room for the spline and surface chips. The outer terrain uses the full possible height range. Keep these limits aligned with marineTerrain, bankStone and waveVertex.
+
+Add `TITAN_TURNS=1` to the command below to turn through 360 frames of flight. Check that the water leaves both eyes while looking overhead and returns on approach to the horizon. The test samples RGB on three rows per eye because the dark water below can fall under the brightness cutoff used for the horizon. In a separate simulated rainy run with two steep sweeps we measured about 46% fewer landscape triangles on average. This excludes the raindrops. Level views submit the same geometry. The test measures geometry and sampled pixels only.
 
 ### Titan stereo terrain visibility
 

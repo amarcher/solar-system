@@ -1,3 +1,4 @@
+import { BankCeiling, waveLimit } from './krakenBounds';
 import { skySelection } from './titanSkyVisibility';
 import {
   DynamicDrawUsage,
@@ -11,13 +12,15 @@ import {
 
 // Project the eye's four corner rays onto the ground. Any vertical plane
 // through the eye with all four rays inside also contains their entire cone.
-// This needs no height map and works with head roll and asymmetric lenses.
-// Looking straight down (or up) can leave no safe edges. Keep the full circle.
+// The horizontal test works with head roll and asymmetric lenses.
+// Near vertical, the four corners can surround the eye. Then only a
+// conservative elevation bound can safely exclude the ground or water.
 class Footprint {
   private world = new Matrix4();
   readonly corners = Array.from({ length: 4 }, () => new Vector3());
   private edges = Array.from({ length: 4 }, () => new Vector3());
   private count = 0;
+  private slope = 0;
 
   update(eye: PerspectiveCamera, origin?: Matrix4) {
     // Three combines the tracking pose with the XR origin just before render.
@@ -31,6 +34,13 @@ class Footprint {
         .applyMatrix4(eye.projectionMatrixInverse)
         .transformDirection(world);
     }
+    const [a, b, c, d] = this.corners;
+    const lowY = Math.min(a.y, b.y, c.y, d.y);
+    const highY = Math.max(a.y, b.y, c.y, d.y);
+    // Every ray is a positive combination of corner rays. When all point
+    // up (or down), none can be shallower than the shallowest corner.
+    const y = lowY > 0 ? lowY : highY < 0 ? highY : 0;
+    this.slope = y / Math.sqrt(Math.max(1e-6, 1 - y * y));
     for (let i = 0; i < 4; i++) {
       const ray = this.corners[i];
       const length = Math.hypot(ray.x, ray.z);
@@ -54,10 +64,22 @@ class Footprint {
     }
   }
 
-  includes(x: number, z: number, radius: number) {
+  get vertical() {
+    return this.slope !== 0;
+  }
+  get above() {
+    return this.slope > 0;
+  }
+
+  includes(x: number, z: number, radius: number, top = Infinity, bottom = -Infinity) {
     for (let i = 0; i < this.count; i++) {
       const edge = this.edges[i];
       if (edge.x * x + edge.y * z + edge.z < -radius) return false;
+    }
+    if (this.slope && (this.slope > 0 ? top !== Infinity : bottom !== -Infinity)) {
+      const e = this.world.elements;
+      const reach = ((this.slope > 0 ? top : bottom) - e[13]) / this.slope;
+      if (reach < 0 || (x - e[12]) ** 2 + (z - e[14]) ** 2 > (reach + radius) ** 2) return false;
     }
     return true;
   }
@@ -120,6 +142,9 @@ function partition(geometry: BufferGeometry) {
         x,
         z,
         radius,
+        // marineTerrain uses only the spline through knot 64. Beyond that
+        // the wider mip footprint needs the global decoded height bound.
+        local: n === 192 && row >= 32 && row < 160 && col >= 32 && col < 160,
         padded: radius + 0.04 + 0.035 * Math.hypot(x, z),
         indices: data.subarray(start, offset),
         visible: true,
@@ -128,19 +153,31 @@ function partition(geometry: BufferGeometry) {
     }
   }
   index.setUsage(DynamicDrawUsage);
-  return { index, tiles };
+  return { index, tiles, n };
 }
 
 export class TitanVisibility {
   private left = new Footprint();
   private right = new Footprint();
   private stereo = false;
+  private coast?: BankCeiling;
+  private vertical = false;
+  private overhead?: BankCeiling;
 
-  update(eyes: readonly PerspectiveCamera[], origin?: Matrix4) {
+  update(eyes: readonly PerspectiveCamera[], origin?: Matrix4, coast?: Uint8Array) {
+    this.vertical = false;
+    this.overhead = undefined;
     this.stereo = eyes.length === 2;
     if (!this.stereo) return;
     this.left.update(eyes[0], origin);
     this.right.update(eyes[1], origin);
+    if (coast && (this.left.vertical || this.right.vertical)) {
+      this.vertical = true;
+      if (this.left.above || this.right.above) {
+        this.overhead = this.coast ??= new BankCeiling();
+        this.overhead.use(coast);
+      }
+    }
   }
 
   sky() {
@@ -159,27 +196,34 @@ export class TitanVisibility {
         cache = partition(geometry);
       }
       if (!cache) return;
-      const { index, tiles } = cache;
+      const { index, tiles, n } = cache;
+      const vertical = this.vertical && n !== 128;
+      // The decoded RG range is [-20,44), with room for interpolation and chips.
+      const bottom = !vertical ? -Infinity : n === 144 ? -waveLimit : -21;
+      const limit = !vertical ? Infinity : n === 144 ? waveLimit : 45;
       // Keep a small guard band around both eyes. A missing visible tile
       // always forces a rebuild. A few extra tiles can stay resident through
       // head jitter instead of uploading both grids on every small turn.
-      let missing = false,
-        extra = 0;
+      let missing = false, any = false, extra = 0;
       for (const tile of tiles) {
         const a = x + tile.x,
           b = z + tile.z;
+        const top = this.overhead && tile.local ? this.overhead.maximum(a, b, tile.radius) : limit;
         const required =
           !this.stereo ||
-          this.left.includes(a, b, tile.radius) ||
-          this.right.includes(a, b, tile.radius);
+          this.left.includes(a, b, tile.radius, top, bottom) ||
+          this.right.includes(a, b, tile.radius, top, bottom);
         if (required && !tile.visible) missing = true;
         tile.next =
           required ||
-          this.left.includes(a, b, tile.padded) ||
-          this.right.includes(a, b, tile.padded);
-        if (!tile.next && tile.visible) extra++;
+          this.left.includes(a, b, tile.padded, top, bottom) ||
+          this.right.includes(a, b, tile.padded, top, bottom);
+        if (tile.next) any = true;
+        else if (tile.visible) extra++;
       }
-      if (!missing && extra <= tiles.length * 0.045) return;
+      // Preserve the jitter allowance unless the entire surface has left
+      // both eyes. Then even the final few tiles can skip their draw call.
+      if (!missing && (!extra || (any && extra <= tiles.length * 0.045))) return;
       let length = 0;
       for (const tile of tiles) {
         tile.visible = tile.next;
@@ -188,6 +232,7 @@ export class TitanVisibility {
         length += tile.indices.length;
       }
       geometry.setDrawRange(0, length);
+      if (!length) return;
       index.clearUpdateRanges();
       index.addUpdateRange(0, length);
       index.needsUpdate = true;
@@ -195,6 +240,7 @@ export class TitanVisibility {
   }
 
   field(geometry: InstancedBufferGeometry, kind: keyof typeof fields) {
+    const marine = kind === 'bank' || kind === 'talus';
     const [density, reach, extent] = fields[kind];
     const halfDiagonal = Math.SQRT1_2 / density;
     const radius = halfDiagonal + extent;
@@ -209,6 +255,9 @@ export class TitanVisibility {
     return (x: number, z: number) => {
       const cx = Math.floor(Math.fround(Math.fround(x) * density));
       const cz = Math.floor(Math.fround(Math.fround(z) * density));
+      // TALUS fades out beyond .53 m from the wash. Bank slabs can sit
+      // higher, so bound their anchors using the actual coast samples.
+      const bottom = marine && this.vertical ? -21 - extent : -Infinity;
       let n = 0,
         dirty = false;
       for (let i = 0; i < original.length; i += 2) {
@@ -218,7 +267,15 @@ export class TitanVisibility {
           const px = (cx + a + 0.5) / density,
             pz = (cz + b + 0.5) / density;
           if ((px - x) ** 2 + (pz - z) ** 2 > limit) continue;
-          if (!this.left.includes(px, pz, radius) && !this.right.includes(px, pz, radius)) continue;
+          const top =
+            marine && this.overhead
+              ? (kind === 'talus' ? 0.6 : this.overhead.maximum(px, pz, halfDiagonal)) + extent
+              : Infinity;
+          if (
+            !this.left.includes(px, pz, radius, top, bottom) &&
+            !this.right.includes(px, pz, radius, top, bottom)
+          )
+            continue;
         }
         if (cells[n] !== a || cells[n + 1] !== b) {
           cells[n] = a;
