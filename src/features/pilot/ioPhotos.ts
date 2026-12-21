@@ -43,6 +43,16 @@ export function plumeInset(message: string) {
     return 'prometheus';
 }
 
+// The two longitude grids in PIA26525 are 251 pixels apart. A third of
+// the plate around each point keeps region 2 in place when switching.
+export const voyager = { x: 175 / 651, y: 154 / 415, zoom: 3 };
+export const jiram = { ...voyager, x: 426 / 651 };
+
+export function lokiInset(message: string) {
+  const match = message.trim().match(/^(?:show(?: me| us)?|switch to|zoom in on) (?:the )?(voyager(?: 1)?|juno|jiram)(?:['’]s)?(?: infrared)?(?: view| image| photo| map)?[.!?]*$/i);
+  if (match) return /^v/i.test(match[1]) ? 'voyager' : 'juno';
+}
+
 const plates: Partial<Record<string, IoPhoto>> = {
   [plumePhoto.code]: plumePhoto,
   JRM207: {
@@ -55,7 +65,7 @@ const plates: Partial<Record<string, IoPhoto>> = {
     credit: 'NASA/JPL-Caltech/SwRI/ASI/INAF/JIRAM · PIA26525',
     description:
       'Compare the islands at Loki Patera in Voyager 1’s view on the left with Juno’s infrared map on the right. Yellow signals stronger infrared emission than blue. The white gap is missing coverage.',
-    focus: { x: 0.655, y: 0.4, zoom: 2.7 },
+    focus: jiram,
     aspect: 651 / 415,
   },
   JRM173: {
@@ -114,13 +124,17 @@ export function ioPhotoBrief(
   photo: IoPhoto,
   status: 'ready' | 'failed' | 'loading',
   detail: boolean,
-  inset?: 'pillan' | 'prometheus',
+  inset?: 'pillan' | 'prometheus' | 'voyager' | 'juno',
 ) {
   if (status === 'loading') return 'Loading ' + photo.label + '. Wait for the image.';
   if (status === 'failed') return 'Spacecraft image unavailable. Offer to go back.';
   return [
     photo.label,
-    photo.description,
+    inset === 'voyager'
+      ? 'Voyager 1 detail. Find the two pale islands left of the number 2. Offer “show me Juno’s view”.'
+      : inset === 'juno'
+        ? 'Juno infrared detail. The two dark blue islands on the left emit less infrared radiation than the yellow area around them. White is missing coverage. Offer “show me Voyager’s view”.'
+        : photo.description,
     photo === plumePhoto
       ? 'A composite using green, violet and near-infrared filters. The illustrated vent is imagined. Offer “show me the shadow” or “show me Pillan”.'
       : 'This is a separate observation from the catalog average.',

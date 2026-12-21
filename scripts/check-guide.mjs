@@ -2793,7 +2793,11 @@ try {
     await plate.waitFor();
     await wait('Compare the islands at Loki Patera');
     await say('Zoom in');
-    await wait('Part of the image is enlarged');
+    await wait('Juno infrared detail');
+    await say('Show me Voyager’s view');
+    await wait('Voyager 1 detail');
+    await say('Show me Juno’s view');
+    await wait('Juno infrared detail');
     await say('Show the full image');
     await wait('The full image is visible');
     await say('Back to Io');

@@ -66,6 +66,18 @@ try {
         if (i === 1)
           await p.waitForFunction(() => find('Tide clock io').material.uniforms.highlight.value > 0.01);
         if (i === 3) await p.waitForFunction(() => find('JIRAM 4.8 μm').material.uniforms.chosen.value >= 0);
+        if (i === 3) {
+          await press('Compare Voyager and Juno at Loki');
+          await p.waitForFunction(() => document.querySelector('img[src$="PIA26525.jpg"]')?.naturalWidth === 651);
+          await press('Zoom in');
+          await shot('juno');
+          await press('Show Voyager 1');
+          await shot('voyager');
+          await press('Show Juno');
+          await press('Full image');
+          await press('Return to scene');
+          await p.getByRole('button', {name:'Compare Voyager and Juno at Loki'}).waitFor();
+        }
         if(i===2 || i===4){
           const strength=()=>p.evaluate(name=>find(name).material.uniforms.strength.value,mesh);
           await press('Compare the moons at their closest');

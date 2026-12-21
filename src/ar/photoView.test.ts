@@ -326,3 +326,18 @@ it('keeps the STIS composite separate from Jupiter and reports loading failures 
   expect(photoBrief(pointOut(image,'Zoom in')!)).toContain('detail is enlarged');
   expect(photoBrief(ready('opal'))).not.toContain('Ganymede');
 });
+
+it('keeps the two grids of PIA26525 aligned and stops naming the crop after a pan', () => {
+  const view = ready('JRM207');
+  const juno = pointOut(view, 'Zoom in')!;
+  const voyager = pointOut(juno, 'Show me Voyager’s view')!;
+  expect(photoBrief(juno)).toContain('Juno infrared detail');
+  expect(photoBrief(voyager)).toContain('Voyager 1 detail');
+  expect(juno.detail!.y).toBe(voyager.detail!.y);
+  expect((juno.detail!.x - voyager.detail!.x) * 651).toBeCloseTo(251);
+  expect(pointOut(voyager, 'Show Juno')!.detail).toEqual(juno.detail);
+  expect(pointOut(voyager, 'When did Juno arrive?')).toBeUndefined();
+  expect(pointOut(ready('JRM173'), 'Show Voyager 1')).toBeUndefined();
+  voyager.detail!.x += .08;
+  expect(photoBrief(voyager)).not.toContain('Voyager 1 detail');
+});

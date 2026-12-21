@@ -17,7 +17,7 @@ import { romanOrion } from '../features/atlas/romanOrion';
 import { abell } from '../features/atlas/abell';
 import { galaxyShader, useGalaxyDetails } from '../features/atlas/GalaxyDetails';
 import { blueMarble, stormScale } from '../features/pilot/stormScale';
-import { goldPair, clipperPair, terraPair, opal, detailSpan, landmarkOffset, type PhotoView } from './photoView';
+import { goldPair, clipperPair, terraPair, opal, lokiPanel, detailSpan, landmarkOffset, type PhotoView } from './photoView';
 import { createLabelTexture, finish } from './textSprite';
 
 // At headset scale a single compressed credit line can be unreadable.
@@ -84,7 +84,10 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
   const details = useGalaxyDetails(image, view.status === 'ready');
   const clipper = image === clipperPair;
   const gold = image === goldPair;
-  const caption = image === orionPair
+  const panel = lokiPanel(view);
+  const caption = panel === 'juno' ? 'Loki · Juno infrared'
+    : panel === 'voyager' ? 'Loki · Voyager 1'
+    : image === orionPair
     ? view.divider?.value === 0 ? 'Orion · Roman' : view.divider?.value === 1 ? 'Orion · Hubble' : image.label
     : gold
     ? view.divider?.value === 0 ? 'Gold · Visible' : view.divider?.value === 1 ? 'Gold · Infrared' : image.label

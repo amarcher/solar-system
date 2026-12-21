@@ -1,7 +1,7 @@
 import { auroraPhoto, auroraPhotoBrief, asksAuroraPhoto, backToAurora } from './auroraPhoto';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useWindGrid, windBrief, windRequest, type Winds } from './jovianWind';
-import { plumeInset, plumePhoto, ioPhotoRequest, ioPhotoBrief, type IoPhoto } from './ioPhotos';
+import { jiram, lokiInset, plumeInset, plumePhoto, ioPhotoRequest, ioPhotoBrief, type IoPhoto } from './ioPhotos';
 import { useState } from 'react';
 import { jupiterPhotoRequest, photoBrief, type JupiterPhotoView } from './opal';
 
@@ -44,7 +44,9 @@ export function useJupiterPhoto(
   const brief =
     enabled && view
       ? plate
-        ? plate.instrument === 'stis' ? auroraPhotoBrief(status, view !== 'full') : ioPhotoBrief(plate, status, view !== 'full', plate === plumePhoto
+        ? plate.instrument === 'stis' ? auroraPhotoBrief(status, view !== 'full') : ioPhotoBrief(plate, status, view !== 'full', plate.focus === jiram
+            ? view === 'voyager' ? 'voyager' : view === 'spot' ? 'juno' : undefined
+            : plate === plumePhoto
             ? view === 'pillan' ? 'pillan' : view === 'spot' ? 'prometheus' : undefined
             : undefined)
         : photoBrief(view, status, clockContinues) +
@@ -75,15 +77,15 @@ export function useJupiterPhoto(
         if (ganymede) return 'Returned to Ganymede’s illustrated auroras.';
         return plate === plumePhoto ? 'Returned to the illustrated surface of Io.' : 'Returned to the selected hot spot on Io.';
       }
-      const inset = plate === plumePhoto && plumeInset(message);
-      if (inset && status === 'ready') {
-        choose(inset === 'pillan' ? 'pillan' : 'spot');
+      const inset = plate === plumePhoto ? plumeInset(message) : plate.focus === jiram && lokiInset(message);
+      if (!ganymede && inset && status === 'ready') {
+        choose(inset === 'pillan' || inset === 'voyager' ? inset : 'spot');
         return ioPhotoBrief(plate, status, true, inset);
       }
       const zoom = /^(?:zoom in|get closer)[.!?]*$/i.test(message.trim());
       if (next === 'full' || zoom) {
         choose(zoom ? 'spot' : 'full');
-        return ganymede ? auroraPhotoBrief(status, zoom) : ioPhotoBrief(plate, status, zoom);
+        return ganymede ? auroraPhotoBrief(status, zoom) : ioPhotoBrief(plate, status, zoom, zoom && plate.focus === jiram ? 'juno' : undefined);
       }
       return brief;
     }

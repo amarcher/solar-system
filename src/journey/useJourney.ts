@@ -1,5 +1,6 @@
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Sunlight, sunlightRequest, solarLine, sunlightSource } from './sunlight';
+import { ioPhoto } from '../features/pilot/ioPhotos';
 import { compareIo, openPeak, useTideGuide } from './tideGuide';
 import type { TideSource } from '../features/pilot/tideSource';
 import { titanCue, type TitanView } from './titanGuide';
@@ -15,7 +16,7 @@ const sendLight = { icon: 'light', label: 'Send a flash from the Sun', prompt: '
 const hideLight = { icon: 'occultation', label: 'Hide the flash', prompt: 'Hide the flash' } as const;
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
-  moonClock, circular, insideIo, panView, titanView, tideSource,
+  moonClock, circular, insideIo, lokiSelected, panView, titanView, tideSource,
   planetReady,
   available: exploring,
   here,
@@ -31,6 +32,7 @@ export function useJourney({
   tideSource?: TideSource;
   moonClock?: ResonanceClock;
   circular?: boolean;
+  lokiSelected?: boolean;
   insideIo?: boolean;
   panView?: Pick<import('../features/rings/edge').RingVisit,'gravity'|'plate'>;
   room?: boolean;
@@ -99,7 +101,12 @@ export function useJourney({
   const wake = atPan ? wakeCue(panView.gravity,panView.plate) : undefined;
   const cue = wake ?? lap;
   const tide = useTideGuide(ready ? stop.demo : undefined, moonClock, tideSource, insideIo, circular);
-  const live = titan ?? tide;
+  const loki = ready && stop.demo === 'loki' && lokiSelected ? {
+    action: 'lokiPhoto' as const,
+    line: 'Open the spacecraft images. Look inside the green box on the left. Can you find the same two islands in dark blue on the right?',
+    source: ioPhoto('JRM207')?.source,
+  } : undefined;
+  const live = titan ?? tide ?? loki;
   const actionId = ready ? (live ? live.action : cue?.action ?? stop.demo) : undefined;
   const reduced = useReducedMotion();
   const canFlash = ready && id === 'long-way-home' && !inSky;
@@ -266,7 +273,7 @@ export function useJourney({
     onDunes,
     flash,
     selectLight,
-    source: flash ? sunlightSource : titan?.source ?? tide?.source ?? wake?.source ?? stop?.source,
+    source: flash ? sunlightSource : live?.source ?? wake?.source ?? stop?.source,
     act,
     command,
     needsSpace,

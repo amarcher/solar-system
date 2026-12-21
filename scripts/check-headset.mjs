@@ -2137,6 +2137,23 @@ try {
           if(i===2)await p.waitForFunction(()=>scene.getObjectByName('Tide clock io')?.material.uniforms.highlight.value>.01);
           if(i===3)await p.waitForFunction(()=>!!scene.getObjectByName('europa tidal field'));
           if(i===4)await p.waitForFunction(()=>scene.getObjectByName('JIRAM 4.8 μm')?.material.uniforms.chosen.value>=0);
+          if(i===4){
+            await context('Open the spacecraft images');
+            await say('Show me this step');
+            await context('Compare the islands at Loki Patera');
+            await press('Zoom in');
+            await context('Juno infrared detail');
+            await press('Show Voyager 1');
+            await context('Voyager 1 detail');
+            const x=()=>p.evaluate(()=>scene.getObjectByName('Telescope photograph').material.map.offset.x);
+            const left=await x();
+            await say('Show me Juno’s view');
+            await context('Juno infrared detail');
+            assert.ok(Math.abs(await x()-left-251/651)<.0001);
+            if(process.env.SHOTS)await p.screenshot({path:'/tmp/loki-detail-'+room+'.jpg',quality:95});
+            await say('Back to Io');
+            await context('Selected on Io: Loki Patera');
+          }
           if(i===5)await p.waitForFunction(()=>!!scene.getObjectByName('io tidal field'));
           if(process.env.GUIDED_TIDES && (i===3 || i===5)){
             await context(i===3?'far arrow':'1.86 times');
