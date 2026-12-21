@@ -1,3 +1,5 @@
+import { spiralOffer } from '../features/atlas/spiral';
+import { spiralReport } from '../data/ngc1365';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanFirst, romanChoice, requestsRomanViews } from '../voice/romanViews';
 import { headlineBrief, headlinePage, headlineTurn, refineHeadlines } from '../voice/headlines';
@@ -11,7 +13,7 @@ import { goldCommand, goldDates, goldReport } from '../voice/escapade';
 import { clipperCommand, clipperReport } from '../voice/clipper';
 import { terraReport, terraDates, terraCommand, terraDateQuestion } from '../voice/terra';
 import { betaReport, coronagraphRequest } from '../voice/coronagraph';
-import { releasePhotoRequest, reportImage } from '../features/atlas/targets';
+import { releasePhotoRequest, reportImage, storyPhoto } from '../features/atlas/targets';
 import { voyagerReport } from '../data/voyager';
 import { voyagerRequest } from '../features/voyager/model';
 import { newsTopic, selectReports, noReport, newsFilter, newsQuery, publicationBrief, type PublicationWindow } from '../voice/newsTopic';
@@ -63,7 +65,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       story.link === clipperReport.link && photo ? 'Offer “compare both images” to see Earth through Europa Clipper’s thermal camera or “show me the flyby” to see the predicted path.' : '',
       story.link === terraReport.link ? terraDates + (photo ? ' Offer “compare the images” for the two Terra views.' : '') : '',
       photo && story.link === betaReport.link ? 'Offer “play the video” for the NASA coronagraph sequence.' : '',
-      photo && reportImage(story.link) ? 'Offer “show me the image” for the matching telescope photo.' : '',
+      photo && story.link === spiralReport.link ? spiralOffer : photo && reportImage(story.link) ? 'Offer “show me the image” for the matching telescope photo.' : '',
       publicationBrief(period) + newsBrief([story]),
     ]
       .filter(Boolean)
@@ -289,13 +291,14 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       answer = Promise.resolve('Opening the NASA sequence. Wait for playback confirmation.');
       return answer;
     }
-    if (photo && releasePhotoRequest(message)) {
-      const image = reportImage(story.link);
+    if (photo && (releasePhotoRequest(message) || (story.link === spiralReport.link &&
+      /^(?:show me|open|see) (?:the )?(?:webb|jwst)(?:['’]s)? (?:image|photo|picture|view)[.!?]?$/i.test(message.trim())))) {
+      const image = storyPhoto(story.link);
       if (!image || !photo(image.id))
         return Promise.resolve('No matching telescope photo is available here. Stay with the report.');
       saved = items;
       items = [];
-      answer = Promise.resolve('Opening the matched telescope photo. Wait for loading confirmation.');
+      answer = Promise.resolve('related' in image ? 'Opening the separate 2022 Webb observation. Wait for confirmation.' : 'Opening the matched telescope photo. Wait for loading confirmation.');
       return answer;
     }
     if (story.link === voyagerReport.link && voyagerRequest(message, true)) {

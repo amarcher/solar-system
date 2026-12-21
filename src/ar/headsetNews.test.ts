@@ -235,3 +235,15 @@ it('opens the requested Gold camera and restores the spoken report without anoth
   }
   expect(load).toHaveBeenCalledTimes(1);
 });
+
+it('distinguishes the Webb companion from the APOD photograph and preserves the story', async () => {
+  const { spiralReport } = await import('../data/ngc1365');
+  const photo = vi.fn(() => true);
+  const reader = headsetNews(() => false, async () => [spiralReport], photo);
+  const story = await reader.begin('Space news about NGC 1365', true);
+  expect(story).toContain('separate 2022 infrared observation');
+  expect(story).not.toContain('matching telescope photo');
+  expect(await reader.begin('Show me the Webb image', false)).toContain('separate 2022');
+  expect(photo).toHaveBeenCalledWith('ngc1365');
+  expect(await reader.begin('Back to the story', false)).toBe(story);
+});

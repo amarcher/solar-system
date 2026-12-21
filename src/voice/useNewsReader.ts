@@ -1,3 +1,4 @@
+import { spiralOffer, spiralRequest, spiralSpots } from '../features/atlas/spiral';
 import { useJournal } from '../features/journal/useJournal';
 import { sunsetReport } from '../data/sunsets';
 import {Sunsets,sunsetRequest,sunsetOffer} from '../features/sunsets/model';
@@ -25,7 +26,7 @@ import {
   archiveRequest,
   mosaicRequest,
   reportField,
-  reportImage,
+  storyPhoto,
   releasePhotoRequest,
   Atlas,
   fields,
@@ -309,7 +310,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     return 'Opening the NASA landing map. Wait for confirmation. Offer “back to the story”.';
   }
   const field = visible && reportField(visible.title, visible.excerpt, visible.link);
-  const release = visible && reportImage(visible.link);
+  const release = visible && storyPhoto(visible.link);
   function browsePhoto(id: string) {
     const view = atlas?.browse(id);
     if (view) setAtlas(view);
@@ -472,7 +473,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (gold ? ' ' + goldDates + ' Offer “compare both images” for visible light and thermal infrared.' : '') +
                       (clipper ? ' Offer “show me the flyby” to replay the JPL prediction or “show me the image” to compare two infrared views of Earth.' : '') +
                       (release
-                        ? ' This report has a verified photo in the atlas. Offer “show me the image”.'
+                        ? 'related' in release ? ' ' + spiralOffer : ' This report has a verified photo in the atlas. Offer “show me the image”.'
                         : '') +
                       (field ? ' A sky map is available for ' + field.name + '. Offer “show me that”.' : '');
   function back() {
@@ -663,12 +664,13 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       }
     }
     if (!reader && !atlas && returnToReport(message)) return resume();
-    if ((atlas?.field.id === 'abell-3128' || atlas?.field.id === 'fornax-a') && atlas.snapshot() === 'photo') {
+    if ((atlas?.field.id === 'ngc1365' || atlas?.field.id === 'abell-3128' || atlas?.field.id === 'fornax-a') && atlas.snapshot() === 'photo') {
       const pair = atlas.field.id === 'fornax-a';
-      const index = pair ? fornaxRequest(message) : abellRequest(message);
+      const webb = atlas.field.id === 'ngc1365';
+      const index = webb ? spiralRequest(message) : pair ? fornaxRequest(message) : abellRequest(message);
       if (index !== undefined) {
         atlas.locateGalaxy(index);
-        return (pair ? fornaxSpots : abellSpots)[index].brief;
+        return (webb ? spiralSpots : pair ? fornaxSpots : abellSpots)[index].brief;
       }
       if (
         /^(?:zoom out|show (?:me )?the (?:whole|full) (?:field|image|cluster))[.!?]?$/i.test(message.trim())

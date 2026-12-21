@@ -89,3 +89,21 @@ it('recognizes the solstice feature even with an empty APOD feed description, ke
  expect(newsItems(xml, Date.parse('2026-12-19'))).toHaveLength(0);
  expect(newsItems(xml, Date.parse('2027-01-22'))).toHaveLength(0);
 });
+
+it('reads APOD explanations without reading RSS boilerplate, navigation or credits aloud', () => {
+  const feed = report('https://science.nasa.gov/image-article/apod-example/')
+    .replace('Example of a dated report.', 'The post A spiral appeared first on NASA Science .')
+    .replace('</item>', '<content:encoded><![CDATA[<p>Menu. Archive.</p><p><strong>Explanation:</strong> Stars light up the <a>dust</a>.</p><p>Tomorrow. Credits.</p>]]></content:encoded></item>');
+  expect(newsItems(feed, Date.parse(date))[0].excerpt).toBe('Stars light up the dust.');
+  expect(newsItems(feed.replace('Explanation:', 'Other:'), Date.parse(date))[0].excerpt).toBe('');
+});
+
+it('pairs a curated summary only with the exact NASA article', async () => {
+  const { spiralReport } = await import('../data/ngc1365');
+  const { reportImage, storyPhoto } = await import('../features/atlas/targets');
+  const { link, published, excerpt } = spiralReport;
+  expect(newsItems(report(link, published), Date.parse(published))[0].excerpt).toBe(excerpt);
+  expect(reportImage(link)).toBeUndefined();
+  expect(storyPhoto(link)).toMatchObject({ id: 'ngc1365', related: true });
+  expect(storyPhoto(link + 'other/')).toBeUndefined();
+});

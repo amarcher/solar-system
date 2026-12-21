@@ -1,6 +1,6 @@
 import { JournalButton } from '../features/journal/access';
 import { romanViews } from './romanViews';
-import { reportImage } from '../features/atlas/targets';
+import { storyPhoto } from '../features/atlas/targets';
 import { headlinePage, pageSize } from './headlines';
 import { ObservationClip } from './ObservationClip';
 import { auroraPhoto } from '../features/pilot/auroraPhoto';
@@ -166,7 +166,7 @@ export function NewsReader({
             {reader.headlines && items ? (
               <ol className="news-reader__headlines">
                 {items.slice(index, index + pageSize).map((item, i) => {
-                  const thumb = reportImage(item.link)?.preview;
+                  const thumb = storyPhoto(item.link)?.preview;
                   return <li key={item.link}>
                     <button type="button" onClick={() => news.chooseHeadline(index+i)}>
                       <span>{i+1}</span>
@@ -291,7 +291,7 @@ export function NewsReader({
                     >
                       <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
                     </svg>
-                    <span>{photo.credit}</span>
+                    <span>{'related' in news.release ? 'Webb · Infrared · 2022' : photo.credit}</span>
                   </button>
                 )}
                 <h2>

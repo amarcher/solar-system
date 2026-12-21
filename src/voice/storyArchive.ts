@@ -1,3 +1,4 @@
+import { spiralReport } from '../data/ngc1365';
 export { glintAnswer } from '../features/dragonfly/mission';
 import { source as landingSource, mapCommand, vimsSource } from '../features/dragonfly/mission';
 import { sunsetReport } from '../data/sunsets';
@@ -40,6 +41,7 @@ const stories: Record<string, NewsItem> = {
   terra: terraReport,
   voyager: voyagerReport,
   'fornax-a': fornaxReport,
+  'ngc1365': spiralReport,
   'roman-orion': orionReport,
   'beta-carinae': betaReport,
   roman: romanFirst,

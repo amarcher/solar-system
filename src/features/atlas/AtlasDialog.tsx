@@ -1,3 +1,4 @@
+import { spiral, spiralBrief } from './spiral';
 import { fornaxProcessing } from './fornax';
 import { abellProcessing } from './abell';
 import { useRef, useEffect, useState, useSyncExternalStore } from 'react';
@@ -50,6 +51,7 @@ export function AtlasDialog({
   const comparing = photo && field.id === 'orion-pair';
   const split = useSyncExternalStore(atlas.subscribe, atlas.split);
   const sn = field.id === 'sn2023ono';
+  const webb = image === spiral;
   const north = field.id === 'northern-coalsack';
   const pair=field.id==='fornax-a';
   const cluster=field.id==='abell-3128';
@@ -199,7 +201,7 @@ export function AtlasDialog({
           {image && !photo && (
             <button
               type="button"
-              aria-label={'Open ' + image.telescope + (sn || north ? ' image' : ' mosaic')}
+              aria-label={'Open ' + image.telescope + (sn || north || webb ? ' image' : ' mosaic')}
               disabled={state === 'loading'}
               onClick={(e) => {
                 if (e.detail === 0) atlas.setExposure('loading');
@@ -259,7 +261,7 @@ export function AtlasDialog({
       )}
       {state === 'loading' && (
         <div role="status">
-          Loading {image?.telescope} {sn || north ? 'image' : 'mosaic'}…
+          Loading {image?.telescope} {sn || north || webb ? 'image' : 'mosaic'}…
         </div>
       )}
       {state === 'error' && <div role="alert">Image unavailable. Tap + to retry.</div>}
@@ -282,7 +284,7 @@ export function AtlasDialog({
         <button
           type="button"
           aria-label={
-            (cluster || pair) && photo ? 'Explore next galaxy detail' : north && photo
+            (cluster || pair) && photo ? 'Explore next galaxy detail' : webb && photo ? 'Explore next spiral detail' : north && photo
               ? 'Locate next globule'
               : roman
                 ? 'Locate Sagittarius A*'
@@ -290,7 +292,7 @@ export function AtlasDialog({
                   ? 'Locate supernova'
                   : 'Center target'
           }
-          onClick={roman || ((pair || cluster || sn || north) && photo) ? atlas.locateTarget : atlas.reset}
+          onClick={roman || ((pair || cluster || sn || north || webb) && photo) ? atlas.locateTarget : atlas.reset}
         >
           ◎
         </button>
@@ -302,7 +304,7 @@ export function AtlasDialog({
         <aside>
           <a
             href={
-              pair ? 'https://science.nasa.gov/asset/roman/fornax-a/' : cluster ? 'https://science.nasa.gov/asset/roman/abell-3128/' : north
+              webb ? spiral.source : pair ? 'https://science.nasa.gov/asset/roman/fornax-a/' : cluster ? 'https://science.nasa.gov/asset/roman/abell-3128/' : north
                 ? image?.source
                 : sn
                   ? 'https://www.wis-tns.org/object/2023ono'
@@ -311,7 +313,7 @@ export function AtlasDialog({
             target="_blank"
             rel="noreferrer"
           >
-            {cluster || pair ? 'NASA · Roman' : north ? 'ESA/Hubble' : sn ? 'Transient Name Server' : 'SIMBAD'} ↗
+            {webb ? 'NASA · Webb' : cluster || pair ? 'NASA · Roman' : north ? 'ESA/Hubble' : sn ? 'Transient Name Server' : 'SIMBAD'} ↗
           </a>{' '}
           · J2000
           <br />
@@ -343,6 +345,8 @@ export function AtlasDialog({
               A*. The black hole itself is unresolved. Processing by Alyssa Pagan, Joseph DePasquale, Robert
               Hurt, Dario Fadda and Maxime Rizzo.
             </p>
+          ) : webb ? (
+            <p>{spiralBrief} Tap ◎ to move between the bright center and a spiral arm. The map marks the approximate field center.</p>
           ) : north ? (
             <p>
               Hubble’s field in Cygnus · 15 December 2026. The Northern Coalsack and the southern Coalsack are

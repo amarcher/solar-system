@@ -27,6 +27,7 @@ export const sitePosters = {
 
 const covers: Record<string, string> = {
   sunsets: 'sunsets.jpg',
+  ngc1365: 'ngc1365-preview.png',
   sn2023ono: 'sn2023ono.jpg',
   curiosity: 'curiosity.webp',
   bennu: 'bennu.webp',
