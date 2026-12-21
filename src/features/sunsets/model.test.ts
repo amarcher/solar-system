@@ -87,3 +87,17 @@ it('pauses the year for two sunsets and selects the December of the same year', 
   expect(view.playing).toBe(true);
   expect(view.comparing).toBe(false);
 });
+
+it('recalculates every northern sunset and keeps California out of the explanation', async () => {
+  const view = Sunsets.northernSky(true);
+  const site = new Sunsets(true, { latitude: 60, longitude: 30, elevation: 0 }, 2025);
+  await site.ready;
+  site.samples.forEach((value, index) => {
+    expect(view.samples[index]).toBeCloseTo(Number(value), 3);
+    expect(Math.abs(view.stops[index])).toBeLessThan(0.4);
+  });
+  expect(view.command('Compare June and December', () => {})).toContain('105.5');
+  expect(view.command('Why does it move?', () => {})).not.toContain('57 degrees');
+  expect(view.command('Show me June', () => {})).toContain('55.1° north');
+  expect(view.brief()).toContain('Saint Petersburg');
+});

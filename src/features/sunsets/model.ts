@@ -1,6 +1,6 @@
 import type { ObserverLocation } from '../../astronomy/types';
 import { sunsetSamples, type Sample } from './site';
-import { sunsetReport } from '../../data/sunsets';
+import { solargraphReport, sunsetReport } from '../../data/sunsets';
 
 // Astronomy Engine, sunset of the 21st local day, Dec 2024 through Dec 2025.
 // Recalculated in model.test.ts. Avoid loading the ephemeris in the headset.
@@ -25,6 +25,13 @@ const months = [
 export const sunsetTitle = 'A year of sunsets';
 export const sunsetOffer =
   'Offer “show me a year of sunsets” for an illustrated comparison of calculated sunset directions. Wait for a request.';
+export const solargraphOffer =
+  'Offer “show me the northern sunsets” to compare sunset directions near Saint Petersburg at 60° north. Wait for a request.';
+export function northernRequest(message: string) {
+  return /^(?:stella,? )?(?:(?:can|could) (?:we|you) )?(?:please )?(?:see|open|watch|play|show(?: me| us)?) (?:a year of |the )?(?:northern sunsets|(?:saint|st\.?) petersburg sunsets|sunsets at (?:sixty|60) degrees north)[.!?]?$/i.test(
+    message.trim(),
+  );
+}
 export function sunsetRequest(message: string) {
   return /^(?:stella,? )?(?:(?:can|could) (?:we|you) )?(?:please )?(?:see|open|watch|play|show(?: me| us)?) (?:a |the )?(?:year of (?:california |santa monica )?sunsets|(?:california |santa monica )sunsets|sunset (?:comparison|simulation))[.!?]?$/i.test(
     message.trim(),
@@ -40,6 +47,21 @@ export function siteSunsetRequest(message: string) {
 // Signed angular distance from west, including sunsets just past north.
 const offset = (az: number) => ((az + 270) % 360) - 180;
 export class Sunsets {
+  northern = false;
+  // Rounded reference near Saint Petersburg, independent of the camera site.
+  // Same solar dates as California so the two horizons can be compared.
+  static northernSky(reduced: boolean) {
+    const view = new Sunsets(reduced);
+    view.northern = true;
+    const bearings = [
+      219.614, 229.371, 250.543, 272.471, 296.422, 316.102, 325.139, 315.978, 295.835, 272.29, 249.273,
+      228.686, 219.614,
+    ];
+    view.samples = bearings;
+    view.span = 168;
+    view.stops = bearings.map((a) => offset(a) / view.span);
+    return view;
+  }
   month = 0;
   playing: boolean;
   notes = false;
@@ -163,6 +185,14 @@ export class Sunsets {
     return 270 + start + (typeof b === 'number' ? offset(b) - start : 0) * (this.month - i);
   }
   get detail() {
+    if (this.northern)
+      return (
+        'Near Saint Petersburg at 60° N, 30° E. Facing west with north to the right. ' +
+        (this.comparing
+          ? this.comparisonText
+          : 'Dots mark sunsets on the 21st of each month, December 2024 through December 2025.') +
+        ' Calculated for a level horizon. Illustrated coast and enlarged Sun. NASA’s December 19, 2026 solargraph shows the full Sun trails.'
+      );
     if (this.comparing)
       return (
         'Two dates on one horizon. ' +
@@ -212,6 +242,13 @@ export class Sunsets {
     else if (prev !== this.index) this.changed();
   }
   brief() {
+    if (this.northern)
+      return [
+        this.detail,
+        this.playing ? 'Playing a year of interpolated sunset directions.' : this.reading,
+        'Try “show me June”, “show me December” or “compare June and December”.',
+        solargraphReport.link,
+      ].join(' ');
     if (this.comparing)
       return (
         (this.site ? 'Selected Earth site. ' : 'Santa Monica, California. ') +
@@ -284,7 +321,7 @@ export class Sunsets {
         q,
       )
     )
-      return this.site
+      return this.site || this.northern
         ? 'Earth’s axis stays tilted as Earth circles the Sun. Sunsets shift northward toward June and southward toward December. Near the poles the Sun can stay above or below the horizon all day.'
         : 'Earth keeps its axis tilted as it goes around the Sun. In June our northern half leans toward the Sun, so the Sun sets farther north. In December it leans away. From this beach the two sunset directions are about 57 degrees apart.';
     else if (/^(?:what are (?:those|the) dots|is this (?:real|a photo))$/.test(q)) return this.brief();

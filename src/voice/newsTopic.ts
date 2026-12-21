@@ -9,6 +9,7 @@ const subjects = [
   ...moons.map((m) => m.name.replace(/^The /, '')),
   'Sun',
   'sunsets',
+  'solargraph',
   'Terra',
   'Bennu',
   'Voyager',

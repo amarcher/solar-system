@@ -260,7 +260,7 @@ export function NewsReader({
                 {news.isSunset && <button type="button" className="news-reader__model" onClick={news.openSunsets}
                   aria-label="A year of sunsets">
                   <img style={{ objectFit: "cover" }} src="/scenes/sunsets.jpg" alt="" draggable={false} />
-                  <span>▶ A year of sunsets<small>Calculated directions · Illustrated coast</small></span>
+                  <span>▶ A year of sunsets{news.northern && ' at 60° N'}<small>Calculated directions · Illustrated coast</small></span>
                 </button>}
                 {news.clipper && <button type="button" className="news-reader__flyby" onClick={news.openFlyby}
                   aria-label="Replay Europa Clipper’s Earth flyby">↗ Earth flyby</button>}

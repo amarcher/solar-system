@@ -161,7 +161,7 @@ export interface ArControls {
   align:(request:AlignmentRequest|'pause'|'play')=>string;
   compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
-  openStudy: (body:'earth-year'|'saturn-year'|'lunar'|'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
+  openStudy: (body:'earth-year'|'saturn-year'|'lunar'|'solargraph'|'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
   back: (toReport?:boolean) => boolean;
@@ -330,8 +330,8 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       if (activeCall.current !== token) return;
       const turn = createTurnGuard();
       const suggestions = sceneSuggestions();
-      const news = headsetNews(id => id === 'sunsets'
-        ? controls.current?.openStudy('sunsets') ?? false
+      const news = headsetNews(id => id === 'sunsets' || id === 'solargraph'
+        ? controls.current?.openStudy(id) ?? false
         : id === 'close-dragns'
         ? !!controls.current?.craftStatus && controls.current.back(true)
         : id === 'dragns'

@@ -258,3 +258,14 @@ it('waits for a choice to open the detector model and returns to the same report
   expect(visit).toHaveBeenCalledWith('dragns');
   expect(await news.begin('back to the story', false)).toContain(detectorReport.link);
 });
+
+it('follows the solargraph to northern sunsets and returns to the same report', async () => {
+  const { solargraphReport } = await import('../data/sunsets');
+  const visit = vi.fn(() => true);
+  const news = headsetNews(visit, async () => [solargraphReport]);
+  expect(await news.begin('Any news about the solargraph?', true)).toContain('northern sunsets');
+  expect(visit).not.toHaveBeenCalled();
+  await news.begin('Show me a year of sunsets', false);
+  expect(visit).toHaveBeenCalledWith('solargraph');
+  expect(await news.begin('Back to the story', false)).toContain(solargraphReport.link);
+});

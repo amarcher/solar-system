@@ -1,6 +1,6 @@
 import { detectorReport } from '../src/data/dragns.js';
 import { spiralReport } from '../src/data/ngc1365.js';
-import { sunsetReport } from '../src/data/sunsets.js';
+import { solargraphReport, sunsetReport } from '../src/data/sunsets.js';
 import { fornaxReport } from '../src/data/fornax.js';
 import {voyagerReport} from '../src/data/voyager.js';
 import { bennuReport } from '../src/data/bennu.js';
@@ -68,6 +68,7 @@ export function newsItems(xml: string, now = Date.now()) {
     const excerpt =
       (link === detectorReport.link && detectorReport.excerpt) ||
       (link === spiralReport.link && spiralReport.excerpt) ||
+      (link === solargraphReport.link && solargraphReport.excerpt) ||
       (link === sunsetReport.link && sunsetReport.excerpt) ||
       (link === fornaxReport.link && fornaxReport.excerpt) ||
       (link === voyagerReport.link && voyagerReport.excerpt) ||
