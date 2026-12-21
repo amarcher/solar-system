@@ -1,4 +1,4 @@
-import { contactBrief, contactSeconds, contactSource } from './contact';
+import { compareBrief, compareTime, contactBrief, contactSeconds, contactSource } from './contact';
 import { RingSun, shadowCredit } from './ringSun';
 import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
@@ -44,6 +44,7 @@ export class RingVisit {
     this.angle = 0.12;
     this.pitch = -0.11;
     this.contactTime = undefined;
+    this.comparingBounce = false;
     this.target = this.height = 10;
     this.approach = 0;
     this.paused = false;
@@ -150,10 +151,24 @@ export class RingVisit {
   height = 10;
   target = 10;
   contactTime?: number;
+  comparingBounce = false;
+  get bounceLabel() {
+    return this.comparingBounce ? 'Hide elastic bounce' : 'Compare with an elastic bounce';
+  }
+  compareBounce(enabled = !this.comparingBounce) {
+    if (this.diagram || this.approach < 1) return;
+    this.comparingBounce = enabled;
+    if (enabled) {
+      this.target = 0;
+      this.contactTime = this.paused ? compareTime : -1.5 - this.height / 3;
+    }
+    this.change?.();
+  }
   adjustHeight(delta: number) {
     const old = this.target;
     this.target = Math.min(24, Math.max(0, old + delta));
     if (old === this.target) return;
+    if (this.target > 0) this.comparingBounce = false;
     if (this.target === 0 && (this.contactTime === undefined || this.contactTime > 12))
       this.startEncounter();
     if ([old, this.target].some(h => h === 0 || h === 10)) this.change?.();
@@ -164,7 +179,8 @@ export class RingVisit {
   get contactStatus() {
     if (this.contactTime === undefined) return '';
     const phase = this.contactTime === 0 ? 'At contact' : this.contactTime < 0 ? 'Closing in' : this.contactTime < 12 ? 'Separating' : 'Encounter over';
-    return ' ' + phase + '. Say “replay the collision” or “pause at contact”.';
+    return ' ' + phase + '. Say “replay the collision”, “pause at contact” or “compare the bounces”.' +
+      (this.comparingBounce ? ' Comparison enabled. ' + compareBrief + ' Say “hide the comparison” to remove it.' : '');
   }
   seconds = 0;
   paused = false;
@@ -262,7 +278,11 @@ export class RingVisit {
       if (!this.diagram && this.contactTime !== undefined && this.contactTime < 90) {
         const before = this.contactTime;
         this.contactTime += step;
-        if ((before < 0 && this.contactTime >= 0) || (before < 12 && this.contactTime >= 12))
+        if (this.comparingBounce && before < compareTime && this.contactTime >= compareTime) {
+          this.contactTime = compareTime;
+          this.paused = true;
+          queueMicrotask(() => this.change?.());
+        } else if ((before < 0 && this.contactTime >= 0) || (before < 12 && this.contactTime >= 12))
           queueMicrotask(() => this.change?.());
       }
       if (this.pan) this.panTime += step;
@@ -437,6 +457,17 @@ export class RingVisit {
       return this.sun.status(this.paused)+' As the ice orbits, Saturn can come between it and the Sun. That cuts off direct sunlight. '+shadowCredit;
     if (/^(?:what happened|why did they bounce|do (?:they|the (?:ice|particles|rings)) collide|how (?:do|did) they collide)$/.test(request))
       return contactBrief + ' ' + contactSource + this.contactStatus;
+    if (!this.diagram && /^(?:compare (?:the )?(?:two )?(?:bounces|collisions)|show(?: me)? (?:a |an |the )?(?:perfectly )?elastic (?:bounce|collision)|what if (?:the ice|they) bounced perfectly)$/.test(request)) {
+      if (this.approach < 1) return 'Wait for arrival or say “skip approach” first.';
+      this.compareBounce(true);
+      return (this.paused ? 'Paused two seconds after contact. ' : 'Watch for a pause two seconds after contact. ') + compareBrief;
+    }
+    if (this.comparingBounce && !this.diagram && /^(?:hide|remove) (?:the )?(?:comparison|elastic bounce|blue outlines)$/.test(request)) {
+      this.compareBounce(false);
+      return 'Comparison hidden.' + (this.paused ? ' Say “resume” to keep watching.' : '');
+    }
+    if (!this.diagram && /^(?:what do the blue outlines mean|where did the energy go)$/.test(request))
+      return compareBrief + ' ' + contactSource;
     const hold = /^(?:pause|freeze|stop) at (?:the )?(?:contact|impact|collision)$/.test(request);
     const replay = /^(?:watch|show(?: me)?|replay|see|play) (?:a |the )?(?:ring |ice )?(?:collision|impact|ice collide|pieces collide)(?: again)?$/.test(request);
     if (hold || replay || /^(?:go down|descend|take me closer|go closer|go down to the ice)$/.test(q)) {
@@ -454,6 +485,7 @@ export class RingVisit {
         (this.paused ? ' Paused. Say resume to watch.' : ' Look toward Saturn to see the collision.')) + ' ' + contactBrief;
     }
     if (/^(?:rise|go up|pull up|rise above the rings)$/.test(q)) {
+      this.comparingBounce = false;
       this.target = 10;
       this.change?.();
       return 'Rising above the edge of the ring.';

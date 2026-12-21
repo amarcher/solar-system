@@ -43,6 +43,7 @@ try {
           }
           if (mesh)
             window.ring = {
+              elastic: scene.getObjectByName('Elastic rebound')?.visible,
               contact: scene.getObjectByName('Ring encounter')?.visible
                 ? scene.getObjectByName('Colliding ice 0').material.uniforms.elapsed.value : null,
               sheet: scene.getObjectByName('Approach to Encke')?.visible,
@@ -124,6 +125,16 @@ try {
     if (touch) await p.touchscreen.tap(190, 320);
     else await p.mouse.move(440, 290);
     assert.equal(new URL(p.url()).searchParams.get('collision'),'1');
+    await press('Compare with an elastic bounce');
+    await p.waitForFunction(() => ring.elastic && ring.contact === 2);
+    await p.waitForTimeout(300);
+    await snap('comparison');
+    assert.equal(new URL(p.url()).searchParams.get('bounce'), 'elastic');
+    if (touch) await p.touchscreen.tap(190, 320);
+    else await p.mouse.move(445, 293);
+    await press('Hide elastic bounce');
+    await p.waitForFunction(() => !ring.elastic && ring.contact === 2);
+    assert.equal(new URL(p.url()).searchParams.has('bounce'), false);
     await press('Replay ice collision');
     await p.waitForFunction(() => ring.contact < -3);
     if (!touch) await p.mouse.move(430, 295);
@@ -161,6 +172,8 @@ try {
     assert.equal(await p.evaluate(()=>ring.contact),0);
     await press('Replay ice collision');
     await p.waitForFunction(()=>ring.contact < -2);
+    await p.goto(new URL('/planets/saturn?rings=1&collision=1&bounce=elastic',base).href);
+    await p.waitForFunction(()=>window.ring?.contact===2 && ring.elastic && ring.height===0);
     assert.deepEqual(errors, []);
     console.log({ touch, initial, stopped });
     await p.close();

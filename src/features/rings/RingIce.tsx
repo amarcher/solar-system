@@ -83,6 +83,16 @@ const contactVertex = `
     toEye=-point.xyz*mat3(modelViewMatrix);
     gl_Position=projectionMatrix*point;
   }`;
+const elasticFragment = `
+  uniform float elapsed;
+  varying vec3 rounded, toEye;
+  void main(){
+    float rim=1.-abs(dot(normalize(rounded),normalize(toEye)));
+    float fade=smoothstep(.02,.32,elapsed)*(1.-smoothstep(6.,10.,elapsed));
+    gl_FragColor=vec4(.10,.68,1.,fade*(.12+.85*smoothstep(.28,.86,rim)));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
 const fragment = `
   #ifdef CONTACT
     uniform vec4 neighbor;
@@ -174,9 +184,18 @@ function Encounter({ view, crystals }: { view: RingVisit; crystals: Data3DTextur
       seed: { value: iceSeeds[i] }, elapsed: { get value() { return view.contactTime ?? 0; } },
     }));
   }, [view, crystals]);
+  const comparison = useRef<Group>(null);
+  const elastic = useMemo(() => pair.map(({ seed, elapsed }) => ({
+    seed, elapsed, body: { value: new Vector4() },
+  })), [pair]);
   useFrame(() => {
-    if (!group.current) return;
+    if (!group.current || !comparison.current) return;
     const t = view.contactTime;
+    comparison.current.visible = view.comparingBounce && t !== undefined && t > 0 && t < 10;
+    if (comparison.current.visible && t !== undefined) {
+      icePosition(0, t, elastic[0].body.value, 1);
+      icePosition(1, t, elastic[1].body.value, 1);
+    }
     group.current.visible = t !== undefined && t < 90 && view.approach === 1;
     if (t === undefined) return;
     icePosition(0, t, pair[0].body.value);
@@ -184,6 +203,14 @@ function Encounter({ view, crystals }: { view: RingVisit; crystals: Data3DTextur
   });
   return (
     <group ref={group} name="Ring encounter">
+      <group ref={comparison} name="Elastic rebound">
+        {elastic.map((uniforms, i) => (
+          <mesh key={i} geometry={pieces[i]} name={'Elastic ice ' + i} frustumCulled={false} raycast={() => {}}>
+            <shaderMaterial transparent depthWrite={false} uniforms={uniforms}
+              vertexShader={contactVertex} fragmentShader={elasticFragment} />
+          </mesh>
+        ))}
+      </group>
       {pair.map((uniforms, i) => (
         <mesh key={i} geometry={pieces[i]} name={'Colliding ice ' + i} frustumCulled={false}>
           <shaderMaterial uniforms={uniforms} vertexShader={contactVertex}
@@ -468,6 +495,9 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: (wide?: boolean)
 function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
   camera.aspect = aspect;
   camera.fov = aspect < 0.9 ? 86 : 65;
+  // Keep both outgoing paths inside a narrow portrait frame.
+  if (view.comparingBounce)
+    camera.fov = Math.max(camera.fov, Math.min(120, 2 * Math.atan(.78 / aspect) * 180 / Math.PI));
   if (view.diagram) {
     const span = view.showingPhoto ? Math.max(.53,.54/aspect) : (aspect < 0.9 ? 0.82 : 0.58) / view.diagram.zoom;
     camera.fov = (2 * Math.atan(span) * 180) / Math.PI;

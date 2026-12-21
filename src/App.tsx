@@ -884,6 +884,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       view.approach = 1;
       view.height = view.target = 0;
       view.command(view.reduced ? 'pause at contact' : 'replay collision', closeIce);
+      if (new URLSearchParams(location.search).get('bounce') === 'elastic') view.compareBounce(true);
     }
     linkedRings.current=false;
     linkedStudy.current=false;
@@ -895,6 +896,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const showingPan=!!ringVisit?.pan;
   const showingRings=!!ringVisit && !ringVisit.diagram && (!journeyLink || journeyLink.id==='outer-worlds');
   const showingContact=showingRings && ringVisit.target===0 && ringVisit.contactTime!==undefined;
+  const showingElastic = showingContact && ringVisit.comparingBounce;
   useEffect(()=>{
     if(linkedRings.current||linkedPan.current||linkedStudy.current)return;
     const url=new URL(location.href);
@@ -903,6 +905,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('rings');
     if(showingContact)url.searchParams.set('collision','1');
     else url.searchParams.delete('collision');
+    if (showingElastic) url.searchParams.set('bounce', 'elastic');
+    else if (url.searchParams.get('bounce') === 'elastic') url.searchParams.delete('bounce');
     if(showingStudy)url.searchParams.set('breakup',showingStudy);
     else url.searchParams.delete('breakup');
     if (waveSun) url.searchParams.set('waveSun', waveSun);
@@ -912,7 +916,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(showingPan)url.searchParams.set('pan','1');
     else url.searchParams.delete('pan');
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[waveSun,showingPhoto,showingPan,showingStudy,showingRings,showingContact]);
+  },[waveSun,showingPhoto,showingPan,showingStudy,showingRings,showingContact,showingElastic]);
   const atVenus=!!worldDock && world.id==='venus' && !wideOrbit && !cinemaMode;
   const atMercury=!!worldDock && world.id==='mercury' && !wideOrbit && !cinemaMode;
   const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;
