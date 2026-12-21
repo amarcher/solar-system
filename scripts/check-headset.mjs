@@ -2852,6 +2852,13 @@ try {
       await say('Show me Europa’s tide on Io');
       await p.waitForFunction(() => scene.getObjectByName('europa tidal field')?.material.uniforms.companion.value);
       await label('Europa’s tide on Io');
+      const checkArcs = ratio => p.waitForFunction(expected => {
+        const limits = scene.getObjectByName('Tide map')?.children[0]?.material.uniforms.gradientLimits.value;
+        return limits && Math.abs(Math.acos(limits[1])/Math.acos(limits[0])-expected)<.001;
+      }, ratio);
+      await checkArcs(1.86);
+      await say('What do those mint arcs mean?');
+      await context('The ratio stays fixed');
       await say('Show the strongest tide');
       await p.waitForFunction(() => messages.some(m => m.includes('Held at strongest modeled tide between Io and Europa')));
       await p.waitForFunction(() => scene.getObjectByName('europa tidal field').material.uniforms.strength.value > .99999);
@@ -2861,6 +2868,8 @@ try {
       await say('Show me the reverse');
       await p.waitForFunction(() => scene.getObjectByName('io tidal field')?.material.uniforms.strength.value > .99999);
       await label('Io’s tide on Europa');
+      await checkArcs(1/1.86);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/tide-map-'+(room?'room':'vr')+'.png'});
       await say('Show the weakest tide');
       await p.waitForFunction(() => messages.some(m => m.includes('Held at weakest modeled tide between Io and Europa')));
       await p.waitForFunction(() => scene.getObjectByName('io tidal field').material.uniforms.strength.value < .012);

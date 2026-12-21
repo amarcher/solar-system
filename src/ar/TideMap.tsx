@@ -4,7 +4,7 @@ import { Color, Vector3, Vector4, type Group, type Mesh, type ShaderMaterial } f
 import type { ResonanceClock } from '../features/pilot/alignment';
 import { flexPeak } from '../features/pilot/flexMap';
 import { displayEccentricity, beats, conjunctionStrength, type ResonantMoon } from '../features/pilot/resonance';
-import { insetDistance, insetMoons, insetPairs, insetRadius, insetSize } from '../features/pilot/orbitInset';
+import { gradientArc, gradientRadius, insetDistance, insetMoons, insetPairs, insetRadius, insetSize } from '../features/pilot/orbitInset';
 import { relativeTide } from '../features/pilot/moonReading';
 import { usePlanetTexture } from '../utils/textures';
 
@@ -28,6 +28,7 @@ uniform vec3 tint[3], sizes, axes, sweep[3];
 uniform int focus, source, hover;
 uniform vec2 links;
 uniform float tide;
+uniform vec2 gradientLimits;
 uniform vec3 peak;
 float line(vec2 a,vec2 b,float width,float aa){
   vec2 ab=b-a;
@@ -72,6 +73,19 @@ void main(){
     +links.x*line(moon[0].xy,moon[1].xy,.95,aa)
     +links.y*line(moon[1].xy,moon[2].xy,.95,aa));
   if(source>=0 && source<3)ink+=mint*tide*line(moon[focus].xy,moon[source].xy,.78,aa);
+  if(source>=0 && source<3){
+    vec2 axis=normalize(moon[focus].xy-moon[source].xy);
+    for(int j=0;j<2;j++){
+      vec2 q=point-moon[j==0?focus:source].xy;
+      float radius=length(q);
+      float end=gradientLimits[j]*radius-dot(q,j==0?axis:-axis);
+      float edge=max(abs(radius-${gradientRadius.toFixed(1)})-1.2,end);
+      float band=1.-smoothstep(-aa,aa,edge);
+      float outline=1.-smoothstep(1.1-aa,1.1+aa,edge);
+      ink=mix(ink,vec3(.002,.007,.014),outline)+mint*band;
+      alpha=max(alpha,outline);
+    }
+  }
   vec3 jupiter=loaded?texture2D(clouds,point/vec2(64.,32.)+vec2(.56,.5)).rgb:vec3(.65,.47,.34);
   for(int i=0;i<4;i++){
     vec2 delta=point;
@@ -113,6 +127,7 @@ export function TideMap({clock,focus,source,head,anchor,press,interior,peak}:{
   const state=useMemo(()=>({
     last:new Vector3(Infinity,0,0), viewer:new Vector3(), across:new Vector3(),
     uniforms:{
+      gradientLimits:{value:[1,1]},
       peak:{value:new Vector3()},clouds:{value:texture}, loaded:{value:!!texture},
       tint:{value:insetMoons.map(id=>new Color(beats[id].color))},
       sizes:{value:insetMoons.map(id=>insetSize[id])},
@@ -169,12 +184,15 @@ export function TideMap({clock,focus,source,head,anchor,press,interior,peak}:{
       const gap=figures[a].angle-figures[b].angle;
       u.links.value[i]=conjunctionStrength(Math.abs(Math.atan2(Math.sin(gap),Math.cos(gap))));
     }
-    if(source && source!=='jupiter')
+    if(source && source!=='jupiter'){
+      u.gradientLimits.value[0]=Math.cos(gradientArc(focus,source)/2);
+      u.gradientLimits.value[1]=Math.cos(gradientArc(source,focus)/2);
       u.tide.value=.42+.58*Math.sqrt(relativeTide(focus,source,figures[source].angle-figures[focus].angle));
+    }
   });
   return <group name="Tide map" ref={map} scale={.0035}>
     <mesh renderOrder={116} raycast={()=>{}}>
-      <planeGeometry args={[174,174]}/>
+      <planeGeometry args={[180,180]}/>
       <shaderMaterial key={texture?.uuid} ref={ink} uniforms={state.uniforms} transparent
         depthWrite={false} toneMapped={false} vertexShader={vertex} fragmentShader={fragment}/>
     </mesh>

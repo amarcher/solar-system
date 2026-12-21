@@ -125,7 +125,17 @@ try {
           return new DOMPoint(x,0).matrixTransform(group.transform.baseVal.getItem(0).matrix);
         };
         const a=center(el.dataset.follow),b=center(el.dataset.tideSource);
-        return line.getAttribute('visibility')==='visible' &&
+        const gm={io:5959.91547,europa:3202.71210,ganymede:9887.83275};
+        const arcs=[...el.querySelectorAll('[data-gradient]')];
+        if(arcs.length!==2)return false;
+        const lengths=arcs.map(arc=>{
+          const id=arc.dataset.gradient;
+          const {x,y}=center(id);
+          const {e,f}=arc.transform.baseVal.getItem(0).matrix;
+          if(Math.hypot(x-e,y-f)>.001)return NaN;
+          return arc.querySelector('path').getTotalLength()*gm[id];
+        });
+        return Math.abs(lengths[0]/lengths[1]-1)<.001 && line.getAttribute('visibility')==='visible' &&
           Math.hypot(line.x1.baseVal.value-a.x,line.y1.baseVal.value-a.y,line.x2.baseVal.value-b.x,line.y2.baseVal.value-b.y)<.001;
       });
       for(let i=0;i<25;i++){await step(3);assert.ok(await checkLine());}
@@ -134,6 +144,7 @@ try {
       if(process.env.SHOTS)await p.screenshot({path:'/tmp/tide-hold-'+touch+'.jpg',quality:96});
       const off=await hold('ganymede');
       assert.ok(!off.companion && !off.tide);
+      assert.equal(await guide.locator('[data-gradient]').count(),0);
       assert.ok((await hold('jupiter')).tide>0);
       assert.ok((await hold('europa',true)).tide>0);
       assert.equal(await guide.getAttribute('data-tide-source'),'jupiter');

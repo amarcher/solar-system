@@ -4366,7 +4366,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           const answer = ioSurfaceAnswer(question)?.answer;
           if (answer) return answer;
         }
-        const reverse = reciprocalTide(question, tideSource);
+        const reverse = reciprocalTide(question, tideSource, !!canMap && !hideTideMap);
         if (reverse?.answer) return reverse.answer;
         const change = reverse?.change ?? sourceRequest(question, focusId ?? undefined);
         if (change) {
