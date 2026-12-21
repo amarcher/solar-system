@@ -220,9 +220,11 @@ Run `BASE_URL=http://localhost:4331 node scripts/check-graphics-recovery.mjs` ag
 
 ## Headset graphics interruptions
 
+Opening a headset menu cancels a pending selection or model drag. Releasing a trigger or pinch after returning leaves the model in place. Select again to fly. Kraken Mare holds at a hover until you choose flight again. Verify focus loss while pointing at Saturn with both controllers and hands on a worn headset.
+
 The room canvas stops advancing the scene while its graphics context is lost. When the runtime restores it in the same session, look around from a hover and choose flight again to move. The app cancels held gestures and uses the same travel hold used for headset menus. Context loss and restoration are recorded in the local installed launch log. The runtime owns what the wearer sees while the renderer cannot draw. Losing the session itself still follows the normal exit path.
 
-Run `XR_BOOT=1 XR_RECOVER=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4331` on a production preview. This exercises stereo Kraken Mare flight, waves, hover, intentional restart, installed room entry, Titan infrared and controller exit. The emulator skips its own buffer clear during loss so XR callbacks keep arriving. Confirm recovery, controller tracking and casting on the physical headset separately. A forced loss is not evidence of the cause of brief flashes.
+Run `XR_BOOT=1 XR_RECOVER=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4331` on a production preview. Add `HAND=1` to repeat the Saturn controller check with a pinch. The test interrupts a held selection, verifies unchanged scale on release and focuses Saturn with a fresh gesture. It checks both eye horizons for the first 180 rendered Kraken Mare frames after graphics restoration, flight restart, a second hover on menu entry and Titan infrared in room mode. The emulator skips its own buffer clear during loss so XR callbacks keep arriving. Confirm recovery, controller tracking and casting on the physical headset separately. A forced loss is not evidence of the cause of brief flashes.
 
 ## Quest arrival performance
 

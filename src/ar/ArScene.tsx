@@ -2765,7 +2765,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   // After the view has been worked out for this frame.
   useFrame(({ gl }) => {
-    if(photo || visiting || (surface && !signal)) return;
+    if (session?.visibilityState !== 'visible' || photo || visiting || (surface && !signal)) return;
     if (!clouds && !ice && !portal) dragWithHands(gl, flightRef.current);
     if(active || sizePair)return;
     touchWithFingers(gl, flightRef.current, live.scale);
@@ -2797,21 +2797,27 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // Never continue a powered flight blind. A trigger held across a GPU
     // reset also needs a fresh press before it can select a destination.
     let interrupted = false;
-    const lost = () => {
-      interrupted = true;
-      holdTravel();
+    // A system menu can return focus before the old selectend arrives.
+    // Forget the grip as well as its tap, so release cannot start a flight
+    // or fall through to an empty-space action.
+    const cancelGesture = () => {
       dropMoon();
       flight.grips.clear();
       flight.dragging = false;
       takeTap();
       pressedButton(false);
     };
+    const lost = () => {
+      interrupted = true;
+      holdTravel();
+      cancelGesture();
+    };
     const restored = () => {
       if (interrupted) controls.show(4.5);
       interrupted = false;
     };
     const start = (event: XRInputSourceEvent) => {
-      if (interrupted) return;
+      if (interrupted || session.visibilityState !== 'visible') return;
       // Respect a visitor who has already begun manipulating the room.
       flight.provisional = null;
       if (flight.grips.size === 0) { takeTap(); pressedButton(false); flight.dragging = false; }
@@ -2820,7 +2826,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       flight.regrip = true;
     };
     const end = (event: XRInputSourceEvent) => {
-      if (interrupted || !flight.grips.has(event.inputSource)) return;
+      if (interrupted || session.visibilityState !== 'visible' || !flight.grips.has(event.inputSource)) return;
       dropMoon();
       flight.grips.delete(event.inputSource);
       flight.regrip = true;
@@ -2856,7 +2862,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (session.visibilityState !== 'visible') {
         setExhibit(prev=>prev && 'shore' in prev ? prev.previous : prev);
         holdTravel();
-        for (const grip of flight.grips.values()) cancelTideHold(grip);
+        cancelGesture();
       }
     };
     canvas.addEventListener('webglcontextlost', lost);
@@ -2872,11 +2878,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       session.removeEventListener('inputsourceschange', removed);
       session.removeEventListener('selectstart', start);
       session.removeEventListener('selectend', end);
-      dropMoon();
-      flight.grips.clear();
-      flight.dragging = false;
-      takeTap();
-      pressedButton(false);
+      cancelGesture();
     };
   }, [session,controls,dropMoon,holdTravel,controlsRef,canvas]);
 
