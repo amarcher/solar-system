@@ -18,6 +18,20 @@ try {
     });
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
     await p.addInitScript(() => {
+      const connect = GainNode.prototype.connect;
+      GainNode.prototype.connect = function (target, ...args) {
+        if (target === this.context.destination) {
+          const splitter = this.context.createChannelSplitter(2);
+          connect.call(this, splitter);
+          window.channels = [0, 1].map((i) => {
+            const meter = this.context.createAnalyser();
+            meter.fftSize = 8192;
+            splitter.connect(meter, i);
+            return meter;
+          });
+        }
+        return connect.call(this, target, ...args);
+      };
       window.scenes = [];
       window.__THREE_DEVTOOLS__ = new EventTarget();
       __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
@@ -47,8 +61,25 @@ try {
       await press('Next stop');
       await press('Visit the possible vents');
       await p.waitForFunction(() => find('Beneath the ice of Enceladus')?.position.y === 31);
+      const levels = async () => {
+        await p.waitForTimeout(800);
+        return p.evaluate(() => window.channels.map((meter) => {
+          const samples = new Float32Array(meter.fftSize);
+          meter.getFloatTimeDomainData(samples);
+          return Math.sqrt(samples.reduce((sum, x) => sum + x*x, 0) / samples.length);
+        }));
+      };
+      const enable = 'Enable illustrated ocean sounds';
       await shot(2);
+      await press(enable);
+      const soft = await levels();
+      assert.ok(soft.every(x => x > .001));
+      await press('Raise ocean sounds');
+      const loud = await levels();
+      assert.ok(loud.every((x,i) => x > 1.25 * soft[i]));
+      console.log('Enceladus stereo RMS', {soft, loud});
       await press('Pause motion');
+      assert.ok((await levels()).every(x => x < .00001));
       if (!touch) {
         await p.keyboard.press('c');
         await p.waitForTimeout(450);
@@ -58,7 +89,9 @@ try {
         await p.keyboard.press('c');
       }
       await press('Resume motion');
+      assert.ok((await levels()).every(x => x > .001));
       await press('Next stop');
+      await p.waitForFunction(() => channels[0].context.state === 'closed');
       await press('Start a methane shower');
       await shot(3);
       await press('Next stop');
@@ -71,6 +104,13 @@ try {
       );
       await press('Turn on the lamp');
       await shot(5);
+      await press(enable);
+      const ice = await levels();
+      assert.ok(ice.every(x => x > .001));
+      console.log('Europa stereo RMS', ice);
+      await press('Raise ocean sounds');
+      await press('Mute ocean sounds');
+      await p.waitForFunction(() => channels[0].context.state === 'closed');
       await p.reload();
       await press('About this stop · A hidden conductor');
       await press('Pause journey');

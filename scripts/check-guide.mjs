@@ -529,6 +529,13 @@ try {
       await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
       await say('Dive into the ocean of Enceladus');
       await wait('[Beneath the ice of Enceladus]');
+      await p.waitForFunction(()=>document.querySelector('dialog.ice-view[open][data-idle]'));
+      await p.mouse.move(78,240);
+      await p.getByRole('button',{name:'Enable illustrated ocean sounds'}).click();
+      await say('What am I hearing?');
+      await wait('These sounds are imagined');
+      await say('Mute ocean sounds');
+      await p.getByRole('button',{name:'Enable illustrated ocean sounds'}).waitFor();
       assert.deepEqual(errors,[]);
     }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,180))));throw e}
     await browser.close();

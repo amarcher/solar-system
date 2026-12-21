@@ -1785,7 +1785,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       {!ringVisit && !interior && !observation && journeyBar}
       {ringVisit && <EdgeDialog guide={journeyBar} view={ringVisit} back={closeIce} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/>}
-      {interior && <StudyDialog guide={journeyBar} dive={atEnceladus?()=>openOcean('enceladus'):undefined} model={interior} back={closeInterior} talking={voice.status!=='off'}
+      {interior && <StudyDialog narrating={narration?.enabled} guide={journeyBar} dive={atEnceladus?()=>openOcean('enceladus'):undefined} model={interior} back={closeInterior} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/>}
       {polar.visible && <PolarWeather {...polar.props}
         talk={voice.agentId && voice.status==='off' && stella.available ? voice.toggle : undefined}

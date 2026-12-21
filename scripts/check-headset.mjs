@@ -1954,6 +1954,10 @@ try {
                 return dive && (i===2?dive.position.y===31:dive.children[0].material.uniforms.lamp.value<.03)
               },{name,i});
               if(i===5)await say('Turn on the lamp');
+              await press('Enable illustrated ocean sounds');
+              await press('Raise ocean sounds');
+              await say('Mute ocean sounds');
+              await context('ocean sounds off');
               await p.waitForTimeout(920);
               if(process.env.SHOTS)await p.screenshot({path:'/tmp/sea-'+room+'-'+i+'.jpg'});
             }
