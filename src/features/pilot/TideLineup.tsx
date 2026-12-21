@@ -1,8 +1,9 @@
+import { dialRadius, dialWidth, placeDial, portraitDial, type PortraitDial } from './portraitDial';
 import { IoHeat } from './IoHotSpots';
 import { createPortal, useFrame } from '@react-three/fiber';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useEffect, useMemo, useRef } from 'react';
-import { Color, OrthographicCamera, Scene, type Mesh, type Group, type ShaderMaterial } from 'three';
+import { Vector3, Color, OrthographicCamera, Scene, type Mesh, type Group, type ShaderMaterial } from 'three';
 import { ganymedeBalance } from '../../components/scene/ganymedeBalance';
 import { usePlanetTexture } from '../../utils/textures';
 import type { ResonanceClock } from './alignment';
@@ -39,7 +40,7 @@ void main(){
 }`;
 const fragment = `
 varying vec2 disk;
-uniform float angle;
+uniform float angle, sweep, picked;
 uniform float completed;
 uniform float highlight;
 uniform float turns;
@@ -50,13 +51,13 @@ void main(){
  float a=atan(disk.y,disk.x);
  float edge=abs(d-1.)/pixel;
  float ref=(1.-smoothstep(.35,1.,edge))*smoothstep(-.35,.35,cos(48.*a));
- vec2 head=vec2(cos(angle),sin(angle))*1.265;
+ vec2 head=vec2(cos(angle),sin(angle))*${dialRadius};
  float gap=length(disk-head);
- float dotSize=max(2.5*pixel,.034);
+ float dotSize=max(2.5*pixel,abs(sweep)>.001 ? .046 : .034);
  float orb=1.-smoothstep(dotSize-pixel,dotSize+pixel,gap);
  float trail=mod(angle-a+6.2831853,6.2831853);
- float line=abs(d-1.265)/pixel;
- float track=(1.-smoothstep(.15,1.1,line))*(.19+.75*exp(-1.8*trail));
+ float line=abs(d-${dialRadius})/pixel;
+ float track=(1.-smoothstep(.15,1.1,line))*(.19+(abs(sweep)>.001 ? 0. : .75*exp(-1.8*trail)));
  float glow=.45*exp(-gap*gap/(dotSize*dotSize*4.));
  float opacity=max(.8*ref,max(track,orb+glow));
  // The small sockets fill only when a whole revolution has elapsed.
@@ -80,6 +81,21 @@ void main(){
  float clearance=smoothstep(1.55*dotSize,2.9*dotSize,gap);
  opacity=mix(opacity,max(.8*ref,orb+glow),highlight*(1.-clearance));
  opacity=max(opacity,guide*clearance);
+ // Draw only the arc traversed since contact. Reverse the sense when
+ // rewinding and keep a clear start mark even after a complete turn.
+ if(abs(sweep)>.001){
+   float travel=mod(sign(sweep)*(angle-a)+6.2831853,6.2831853);
+   float ink=1.-smoothstep(abs(sweep)-pixel,abs(sweep)+pixel,travel);
+   float stroke=1.-smoothstep(.017,.017+1.5*pixel,abs(d-${dialRadius}));
+   vec2 start=vec2(cos(angle-sweep),sin(angle-sweep))*${dialRadius};
+   float mark=1.-smoothstep(.028,.028+pixel,length(disk-start));
+   opacity=max(opacity,max(ink*(stroke+.28*exp(-.04*line*line)),mark));
+ }
+ if(picked>.5){
+   float tick=abs(sin(2.*(a-angle+sweep)));
+   float notch=(1.-smoothstep(.013,.013+pixel*2.,tick))*(1.-smoothstep(.056,.056+pixel,abs(d-${dialRadius})));
+   opacity=max(opacity,max(.86*notch,.24*exp(-.12*line*line)+.38*exp(-gap*gap/.016)));
+ }
  if(opacity<.002)discard;
  gl_FragColor=vec4(mix(tint,vec3(1.),.4*orb+.24*ref),min(opacity,1.));
  #include <colorspace_fragment>
@@ -89,20 +105,22 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
   clock: ResonanceClock;
   cinema: boolean;
   heat?: boolean;
-  grab?: (id: ResonantMoon) => void;
+  grab?: (id: ResonantMoon, tideMap?: Group, dial?: PortraitDial) => void;
 }) {
   const group = useRef<Group>(null),
     globe = useRef<Mesh>(null);
+  const dial = useRef<Group>(null);
+  const eye = useMemo(() => new Vector3(), []);
   const reduced = useReducedMotion();
   useEffect(() => () => clock.portraits.clear(), [clock, cinema]);
   const ink = useRef<ShaderMaterial>(null);
   const map = usePlanetTexture(id);
   const patch = useMemo(() => (id === 'ganymede' ? ganymedeBalance() : undefined), [id]);
   const uniforms = useMemo(
-    () => ({ highlight: {value:0}, completed: {value:-1}, turns: {value:beats[id].turns}, angle: { value: 0 }, pixel: { value: 1 }, tint: { value: new Color(beats[id].color) } }),
+    () => ({ sweep: {value:0}, picked: {value:0}, highlight: {value:0}, completed: {value:-1}, turns: {value:beats[id].turns}, angle: { value: 0 }, pixel: { value: 1 }, tint: { value: new Color(beats[id].color) } }),
     [id],
   );
-  useFrame(({ size }) => {
+  useFrame(({ size, camera }) => {
     const { x, y, radius } = tideLayout(size.width, size.height, id);
     const { angle, stretch } = clock.figures[id];
     const mix = clock.portraits.sizeMix(reduced);
@@ -113,7 +131,13 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
     const length = 1 + (stretch - 1) * (1 - mix);
     const side = 1 / Math.sqrt(length);
     globe.current!.scale.set(length, side, side);
+    if (dial.current && group.current) {
+      placeDial(dial.current, group.current.worldToLocal(camera.getWorldPosition(eye)));
+    }
     if (ink.current) {
+      const picked = (clock.turning ?? clock.portraits.hover) === id;
+      ink.current.uniforms.picked.value = picked ? 1 : 0;
+      ink.current.uniforms.sweep.value = clock.turning ? clock.mapSweep(id) : 0;
       ink.current.uniforms.highlight.value = clock.portraits.strength(id, reduced, clock.stretchLight(id) * .76);
       ink.current.uniforms.completed.value = clock.completedOrbits(id);
       ink.current.uniforms.angle.value = angle;
@@ -136,6 +160,24 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
           roughness={0.87}
         />
       </mesh>
+      {grab && !cinema && (
+        <group ref={dial} name={'Tide dial ' + id}>
+          <mesh
+            onPointerOver={() => { clock.portraits.pointAt(id); }}
+            onPointerOut={() => { if (clock.portraits.hover === id) clock.portraits.pointAt(); }}
+            onPointerDown={event => {
+              const frame = dial.current;
+              if (!frame?.visible) return;
+              event.stopPropagation();
+              const p = frame.worldToLocal(event.point.clone());
+              grab(id, frame, portraitDial(clock, id, Math.atan2(p.y, p.x)));
+            }}
+          >
+            <ringGeometry args={[dialRadius - dialWidth, dialRadius + dialWidth, 96]} />
+            <meshBasicMaterial visible={false} />
+          </mesh>
+        </group>
+      )}
       {!cinema && (
         <mesh pointerEvents="none" position-z={grab ? 0 : 1.4} name={'Tide clock ' + id}>
           <planeGeometry args={[2.78, 2.78]} />

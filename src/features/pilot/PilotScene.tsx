@@ -2454,7 +2454,7 @@ function Flight({ host, saved }: FlightProps) {
           pilot,
         }}
       />
-      {lineup && <TideGestures clock={clock} focus={followPortrait} menu={()=>send('menu')} hide={close}/>}
+      {lineup && <TideGestures cinema={cinema} clock={clock} focus={followPortrait} menu={()=>send('menu')} hide={close}/>}
       {comparing && resonant(world) && !cinema && !hotSpot && (
         <IoOrbitGuide interior={insideIo && !circular} source={tidalArrows ? tideSource?.source ?? 'jupiter' : undefined} clock={clock} focus={world}
           compare={source => {

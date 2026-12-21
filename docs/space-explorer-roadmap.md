@@ -76,6 +76,16 @@ The [Laplace resonance](https://www.aanda.org/articles/aa/pdf/2021/11/aa41311-21
 
 Run `BASE_URL=http://localhost:4326 node scripts/check-alignments.mjs` for mouse and touch. Set `ORBIT_COUNT=1 SPLIT_LINE=1` on the scripted guide and headset checks, including room mode.
 
+### Turn the tracks in Compare tides
+
+[Try a quarter turn](https://spaceexplorer.tech/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,1,0,0,16) with the circular comparison paused halfway through a count. On the violet track around Ganymede, drag the left dot down to the bottom. Keep holding. Io has covered one orbit in gold, Europa half in blue and Ganymede a quarter in violet. Reverse to erase the arcs. The small dots below the moons count completed orbits since the count began. A full arc means at least one turn during this gesture.
+
+Grab anywhere on a track to turn time. A tap on the track seeks the nearest available occurrence of that orbital angle. Tapping the globe follows it. Dragging sideways on the globe or background on the web still moves time. In VR and mixed reality aim at the track and turn with the trigger or a pinch. Ask Stella “How do I turn the tracks?” Cinema hides the tracks and disables their hit areas.
+
+[Compare the changing shapes](https://spaceexplorer.tech/?scene=tide-lineup) on illustrated oval orbits. The clock solves for orbital time at the new longitude. The angles no longer advance uniformly. The [4:2:1 resonance](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/) sets the rhythm in this simplified model. The moons fill equal frames and their deformation is magnified independently.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-tide-dials.mjs` on a production build. For simulated stereo, use `LINEUP=1 TIDE_DIAL=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with the scripted guide server. Add ROOM_GUIDE=1 DIAL_HAND=1 for a room pinch.
+
 ### Hear the rhythm of Jupiter’s moons
 
 In [Compare tides](https://spaceexplorer.tech/?scene=tide-lineup), open More and select the speaker for soft, louder or off. Close the controls and watch one Ganymede lap. Listen for four swells in the high note (Io), two in the middle (Europa) and one in the low note (Ganymede). Choose circular orbits to hear a steady chord while the dots keep moving. These are composed tones. Each follows its own exaggerated stretch scale, so compare timing only. Ask Stella “What do the notes mean?” or “Stop the music.”

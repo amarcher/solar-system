@@ -2,7 +2,7 @@ import { beats, type ResonantMoon } from './resonance';
 import { lineupMoons } from './tideLayout';
 
 export const portraitHint =
-  'On “show me their real sizes” the moons become spheres at their relative mean diameters for ten seconds, then the equal-size stretch comparison returns. Ask “Which one is Europa?” or “Which moon goes around fastest?” to briefly light its colored track without changing the clock. “Follow the blue one” selects Europa. “Show me one lap of stretching” lights the tracks with each moon’s own stretch over one counted lap.';
+  'Turn a colored track to move all three moons. A tap on a track sets the time. A tap on a moon follows it. On “show me their real sizes” the moons become spheres at their relative mean diameters for ten seconds, then the equal-size stretch comparison returns. Ask “Which one is Europa?” or “Which moon goes around fastest?” to briefly light its colored track without changing the clock. “Follow the blue one” selects Europa. “Show me one lap of stretching” lights the tracks with each moon’s own stretch over one counted lap.';
 
 function normalize(message: string) {
   return message
@@ -53,6 +53,10 @@ type Options = {
 // The pointer lives on the same clock as the three portraits. Its lifetime
 // uses elapsed wall time so it can fade even in a paused shared view.
 export class PortraitGuide {
+  hover?: ResonantMoon;
+  pointAt(id?: ResonantMoon) {
+    this.hover = id;
+  }
   private cue?: { id: ResonantMoon; until: number };
 
   private sizeStart?: number;
@@ -68,6 +72,7 @@ export class PortraitGuide {
   }
 
   clear() {
+    this.hover = undefined;
     this.sizeStart = undefined;
     this.cue = undefined;
   }
@@ -86,6 +91,9 @@ export class PortraitGuide {
 
   answer(question: string, { cinema, count, follow }: Options) {
     const text = normalize(question);
+    if (/^(?:how (?:do|can) (?:i|we) (?:turn|move|drag) (?:the |these )?(?:dots|tracks|moons)|what (?:do|are) (?:the |these )?(?:bright |colored )?(?:arcs|tracks)(?: mean| showing)?)$/.test(text))
+      return cinema ? 'Leave cinema to see the orbital clocks.' :
+        'Turn the violet track around Ganymede. The bright arcs show how far each moon has traveled since you started dragging. A full circle means one orbit or more. Try a quarter turn on circular orbits. Io goes all the way around while Europa goes halfway. Turn back to undo it.';
     if (sizeRequest(text)) {
       this.sizeStart = performance.now();
       return 'Showing relative sizes for ten seconds. Ganymede is about 1.7 times as wide as Europa. The spheres use JPL mean radii. The rings show orbital timing. The stretching view returns automatically.';

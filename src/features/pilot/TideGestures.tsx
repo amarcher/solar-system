@@ -1,3 +1,6 @@
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { dialRadius, dialWidth, portraitDial, type PortraitDial } from './portraitDial';
+import { meanRadius } from './portraitGuide';
 import { useEffect, useRef } from 'react';
 import { lineupMoons, tideLayout } from './tideLayout';
 import { cycleSeconds, type ResonantMoon } from './resonance';
@@ -10,21 +13,35 @@ type Drag = {
   y: number;
   time: number;
   active: boolean;
+  dial?: { handle: PortraitDial; radius: number };
   hint?: HTMLElement;
   timer?: number;
   held?: boolean;
 };
 export function TideGestures({
   clock,
+  cinema,
   focus,
   menu,
   hide,
 }: {
   clock: ResonanceClock;
+  cinema: boolean;
   focus: (id: ResonantMoon) => void;
   menu: () => void;
   hide: () => void;
 }) {
+  const reduced = useReducedMotion();
+  const hit = (root: HTMLElement, x: number, y: number) => {
+    if (cinema) return;
+    const mix = clock.portraits.sizeMix(reduced);
+    for (const id of lineupMoons) {
+      const layout = tideLayout(root.clientWidth, root.clientHeight, id);
+      const radius = layout.radius * (1 + mix * (meanRadius[id] / meanRadius.ganymede - 1));
+      if (Math.abs(Math.hypot(x - layout.x, y - layout.y) / radius - dialRadius) < dialWidth)
+        return { id, radius, angle: Math.atan2(layout.y - y, x - layout.x) };
+    }
+  };
   const layer = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   useEffect(() => {
@@ -54,6 +71,8 @@ export function TideGestures({
     const start = drag.current;
     if (start?.pointer !== pointer) return;
     clearTimeout(start.timer);
+    clock.portraits.pointAt();
+    layer.current?.style.removeProperty('cursor');
     start.hint?.removeAttribute('data-held');
     drag.current = undefined;
     if (start.active) clock.endScrub();
@@ -72,8 +91,14 @@ export function TideGestures({
           time: clock.portraitTime,
           active: false,
         };
+        const ring = hit(e.currentTarget, e.clientX, e.clientY);
+        if (ring) {
+          start.dial = { handle: portraitDial(clock, ring.id, ring.angle), radius: ring.radius };
+          clock.portraits.pointAt(ring.id);
+          e.currentTarget.style.cursor = 'grabbing';
+        }
         drag.current = start;
-        if (e.pointerType !== 'mouse' && e.target instanceof HTMLButtonElement) {
+        if (!ring && e.pointerType !== 'mouse' && e.target instanceof HTMLButtonElement) {
           start.hint = e.target;
           start.timer = window.setTimeout(() => {
             start.held = true;
@@ -84,6 +109,11 @@ export function TideGestures({
       }}
       onPointerMove={(e) => {
         const start = drag.current;
+        if (!start && e.pointerType === 'mouse') {
+          const ring = hit(e.currentTarget, e.clientX, e.clientY);
+          clock.portraits.pointAt(ring?.id);
+          e.currentTarget.style.cursor = ring ? 'grab' : '';
+        }
         if (!start || start.pointer !== e.pointerId) return;
         const dx = e.clientX - start.x,
           dy = e.clientY - start.y;
@@ -94,15 +124,28 @@ export function TideGestures({
           start.active = true;
           hide();
         }
+        if (start.dial) {
+          const root = e.currentTarget;
+          const { x, y } = tideLayout(root.clientWidth, root.clientHeight, start.dial.handle.id);
+          const radius = start.dial.radius;
+          start.dial.handle.move((e.clientX - x) / radius, (y - e.clientY) / radius);
+          return;
+        }
         clock.scrubPortrait(start.time + (cycleSeconds * dx) / e.currentTarget.clientWidth);
       }}
+      onPointerLeave={() => {
+        if (!drag.current) clock.portraits.pointAt();
+      }}
       onPointerUp={(e) => {
+        const dial = drag.current?.dial;
         if (!end(e.pointerId)) return;
+        if (dial) return dial.handle.tap();
         const root = e.currentTarget;
         const moon = lineupMoons.find((_, i) => {
           const box = root.children[i].getBoundingClientRect();
           return (
-            Math.hypot(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2) <= box.width / 2
+            Math.hypot(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2) <=
+            box.width / 2
           );
         });
         if (moon) focus(moon);

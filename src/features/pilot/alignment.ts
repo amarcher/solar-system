@@ -1,3 +1,4 @@
+import { phaseAt } from './orbitDrag';
 import { callistoReading } from './callistoLap';
 import { advanceForcing, type IoForcing } from './ioForcing';
 import { PortraitGuide } from './portraitGuide';
@@ -338,6 +339,15 @@ export class ResonanceClock {
     const start = laplace(id, this.current - this.draggedSeconds);
     const end = laplace(id, this.current);
     return MathUtils.clamp(orbitalAngle(id, end, e) - orbitalAngle(id, start, e), -2*Math.PI, 2*Math.PI);
+  }
+  turning?: ResonantMoon;
+  turnPortrait(id: ResonantMoon, delta: number) {
+    // Input may update several times between rendered frames. Invert
+    // the current true longitude, not the last drawn dot position.
+    const e = this.figures[id].eccentricity;
+    const angle = orbitalAngle(id, laplace(id, this.current), e);
+    this.turning = id;
+    this.scrubPhase(phaseAt(id, this.current, angle + delta, e));
   }
   scrubPortrait(time: number) {
     if (!this.lap) return this.scrub(time, true);
@@ -680,6 +690,7 @@ export class ResonanceClock {
     if (this.lap?.elapsed === cycleSeconds) this.manual = true;
     this.dragging = false;
     this.draggedSeconds = 0;
+    this.turning = undefined;
     this.drop++;
     this.notify();
   }

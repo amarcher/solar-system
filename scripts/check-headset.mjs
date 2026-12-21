@@ -4723,7 +4723,7 @@ try {
         const mark = body.getWorldPosition(scene.position.clone());
         return {
           views: eye.cameras.map(c=>mark.clone().project(c).toArray()),
-          angle: dot.material.uniforms.angle.value, stretch: body.scale.x,
+          sweep: dot.material.uniforms.sweep.value, angle: dot.material.uniforms.angle.value, stretch: body.scale.x,
           count: dot.material.uniforms.completed.value,
           texture: body.material.map?.image?.width,
         };
@@ -4808,6 +4808,44 @@ try {
       assert.deepEqual((await read()).map(m=>m.count),moved.map(m=>m.count));
       await say('Compare circular orbits');
       await context('Circular comparison');
+      if(process.env.TIDE_DIAL){
+        await say('How do I turn the tracks?');
+        await context('Turn the violet track');
+        await say('Hide controls');
+        await p.waitForTimeout(850);
+        const hand = !!process.env.DIAL_HAND;
+        if(hand){
+          await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point';});
+          await p.waitForTimeout(400);
+        }
+        const squeeze=v=>p.evaluate(([hand,v])=>hand?device.hands.right.updatePinchValue(v):trigger(v),[hand,v]);
+        const aimDial=async angle=>{
+          const n=await p.evaluate(([a,hand])=>{
+            aimAt('Tide dial ganymede',0,hand,.22,[1.265*Math.cos(a),1.265*Math.sin(a),0]);
+            return draws;
+          },[angle,hand]);
+          await p.waitForFunction(n=>draws>=n+3,n);
+        };
+        const before=await read();
+        const sense=before[0].count>=2?-1:1;
+        await aimDial(Math.PI);
+        await squeeze(1);
+        await p.waitForTimeout(180);
+        for(let i=1;i<=20;i++)await aimDial(Math.PI+sense*i*Math.PI/40);
+        const quarter=await read();
+        await p.screenshot({path:'/tmp/'+mode+'-dial.jpg',quality:96});
+        console.log(mode,hand?'pinch':'controller','quarter turn',quarter.map(item=>item.sweep));
+        for(let i=0;i<3;i++)assert.ok(Math.abs(quarter[i].sweep-sense*2*Math.PI/2**i)<.08);
+        for(let i=19;i>=0;i--)await aimDial(Math.PI+sense*i*Math.PI/40);
+        await squeeze(0);
+        await p.waitForTimeout(200);
+        if(hand)await p.evaluate(()=>{device.primaryInputMode='controller';});
+        const back=await read();
+        for(let i=0;i<3;i++){
+          assert.equal(back[i].sweep,0);
+          assert.ok(Math.abs(Math.sin(back[i].angle-before[i].angle))<.08);
+        }
+      }
       await say('Resume');
       await p.waitForTimeout(2300);
       const circle = await read();
