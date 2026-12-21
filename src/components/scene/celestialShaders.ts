@@ -13,7 +13,7 @@ export const celestialVertex = /* glsl */ `
 
 export const galaxyFragment = /* glsl */ `
   uniform sampler2D uMap;
-  uniform bool uSystem;
+  uniform float uWide;
   uniform float uOpacity;
   uniform bool uHorizon;
   varying vec3 vDirection;
@@ -28,15 +28,15 @@ export const galaxyFragment = /* glsl */ `
     dx.x -= floor(dx.x + .5);
     dy.x -= floor(dy.x + .5);
     vec3 light = textureGrad(uMap, uv, dx, dy).rgb;
-    if (uSystem) {
+    if (uWide > 0.) {
       // Keep the broad dust lanes while suppressing magnified raster
       // noise. Apply exposure before output conversion so the sky stays
       // consistent with and without the bloom render target.
       vec3 diffuse = textureGrad(uMap, uv, 7.0*dx, 7.0*dy).rgb;
-      light = mix(diffuse, light, .33);
-      float density = dot(light, vec3(.2126, .7152, .0722));
+      vec3 wide = mix(diffuse, light, .33);
+      float density = dot(wide, vec3(.2126, .7152, .0722));
       vec3 tint = mix(vec3(.36,.53,1.), vec3(1.,.87,.80), smoothstep(.06,.34,density));
-      light = vec3(.00045,.00083,.0022) + light*tint*(.035+.25*density);
+      light = mix(light, vec3(.00045,.00083,.0022) + wide*tint*(.035+.25*density), uWide);
     }
     gl_FragColor = vec4(light, uOpacity);
     #include <colorspace_fragment>

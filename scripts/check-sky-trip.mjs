@@ -51,6 +51,9 @@ try {
           if(globe || scene.getObjectByName('Sky Moon')){
             const u=globe?.material.uniforms;
             const shower=scene.getObjectByName('Meteor shower')?.material.uniforms;
+            if (shower && window.outgoingMoon) {
+              window.outgoingMoon.push(scene.getObjectByName('Sky Moon').userData.altitude);
+            }
             window.earthView={angles:camera.quaternion.toArray(),zoom:camera.zoom,
               meteor:shower?.seconds.value, radiant:shower?.origin.value.clone().multiplyScalar(130).project(camera).toArray(),
               height:u?.progress.value, radius:u?.radius.value, marker:u?.marker.value,
@@ -156,11 +159,15 @@ try {
         if (touch) assert.equal(to.meteor, 0);
         else assert.ok(to.meteor > from.meteor + 0.25);
         await press(finderButton);
+        await page.evaluate(()=>{ window.outgoingMoon=[]; });
+        await page.waitForFunction(()=>window.outgoingMoon.length>=2);
         await press(button('Stop meteors and restore sky'));
         await launch.waitFor();
         await page.waitForTimeout(1400);
         const after = await read();
         assert.equal(after.meteor, undefined);
+        const outgoing = await page.evaluate(()=>window.outgoingMoon);
+        assert.ok(Math.max(...outgoing)-Math.min(...outgoing)<.05, 'replay drew the restored Moon before the camera returned');
         assert.ok(Math.abs(after.angles.reduce((n, a, i) => n + a * before.angles[i], 0)) > 0.9999);
         assert.ok(Math.abs(after.zoom - before.zoom) < 0.01);
         console.log({ touch, name, from: from.meteor, to: to.meteor, zoom: after.zoom, restored: true });

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BackSide, Group, Matrix4, ShaderMaterial } from 'three';
+import { BackSide, Group, MathUtils, Matrix4, ShaderMaterial } from 'three';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import { getCelestialRotation } from '../../astronomy/AstronomyService';
 import { celestialRotationMatrix, type CelestialFrame } from '../../astronomy/celestialCoordinates';
@@ -28,16 +28,19 @@ export function MilkyWay({ dimRef, horizon = false, opacity = 0.3, system = fals
   // Three keeps the original uniform table after the first draw. Update
   // its entries in place when the detailed sky arrives after the overview.
   const [uniforms] = useState(() => ({
-    uMap: { value: texture }, uSystem: { value: system },
+    uMap: { value: texture }, uWide: { value: system ? 1 : 0 },
     uOpacity: { value: opacity }, uHorizon: { value: horizon },
   }));
-  useFrame(() => {
+  useFrame(({ camera }) => {
     if (!material.current) return;
     const u = material.current.uniforms;
     u.uMap.value = texture;
-    u.uSystem.value = system;
+    // At telescope magnification preserve the sky behind the planet's
+    // unlit limb. A darker backdrop makes a thin crescent appear wider.
+    const telescope = system && horizon ? MathUtils.smoothstep(camera.zoom, 14, 60) : 0;
+    u.uWide.value = system ? 1 - telescope : 0;
     u.uHorizon.value = horizon;
-    u.uOpacity.value = opacity * (1 - (dimRef?.current ?? 0));
+    u.uOpacity.value = MathUtils.lerp(opacity, .3, telescope) * (1 - (dimRef?.current ?? 0));
   });
   if (!texture) return null;
   return (
