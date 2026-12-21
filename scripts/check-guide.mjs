@@ -1206,10 +1206,23 @@ try {
       await check('Show me the Perseids', /Perseids replay/);
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Meteor shower')?.material.uniforms.seconds.value>.25));
       await check('Are these real?', /illustrative/);
+      await check('Save this sky', /Saving the current sky/);
+      await sky.click();
+      await p.getByRole('button',{name:/Restore sky 1 · Perseids/}).waitFor();
+      await sky.click();
       await check('Show me the Geminids', /Geminids replay/);
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Meteor shower')?.visible));
       await check('Stop the meteors', /original sky/);
       await p.waitForFunction(()=>!scenes.some(s=>s.getObjectByName('Meteor shower')));
+      await check('Show my last saved sky', /Restoring the last saved sky/);
+      const streakTime=()=>p.evaluate(()=>scenes.map(s=>s.getObjectByName('Meteor shower')).find(Boolean)?.material.uniforms.seconds.value);
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Meteor shower')?.material.uniforms.seconds.value>.25));
+      const saved=await streakTime();
+      await p.waitForTimeout(500);
+      assert.equal(await streakTime(),saved);
+      await check('Are these real?', /Perseids replay/);
+      await check('Stop the meteors', /original sky/);
+      assert.deepEqual(errors,[]);
       await browser.close();
       process.exit(0);
     }

@@ -183,9 +183,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [quasiOpen, setQuasiOpen] = useState(false);
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
-  const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef, saveClock, locatingOnGlobe } = useAstronomy();
+  const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef, saveClock, setSite, visitingSite, locatingOnGlobe } = useAstronomy();
   const moon = openingMoon && engineReady && lunar !== 'failed' ? lunar : undefined;
+  const [replay, setReplay] = useState<{ night: MeteorNight; frame: SkyFrame; restore: () => void }>();
   const moments = useSkyMoments(frame => {
+    if (frame.meteor) beginReplay(frame.meteor, moments.camera.current.frame ?? frame);
+    else setReplay(undefined);
     if (deviceOrientation.active) deviceOrientation.stop();
     setMoonJump(null);
     setSkyTarget(frame.selected);
@@ -193,7 +196,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setShowConstellations(frame.constellations);
     setShowLabels(frame.labels);
     setToolbarOpen(false);
-  });
+  }, replay?.night);
   const { launch, restoreLaunch, returnToSky, returnToObserver, trip, visitSite, visitTonight } = useSkyTrip(nav, target => {
     if (target.level === 'planet') goToPlanet(target.planetId);
     if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
@@ -419,7 +422,6 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       key:(previous?.key ?? 0)+1,
     }));
   }, !!returnToObserver);
-  const [replay, setReplay] = useState<{ night: MeteorNight; frame: SkyFrame; restore: () => void }>();
   const offset = replay ? +displayTime - +replay.night.date : 0;
   if (
     replay &&
@@ -431,6 +433,17 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       Math.abs(rate) > 1)
   )
     setReplay(undefined);
+  function beginReplay(night: MeteorNight, frame: SkyFrame) {
+    const clock = saveClock();
+    setReplay({
+      night,
+      frame: replay?.frame ?? { ...frame, selected: skyTarget },
+      restore: replay?.restore ?? (() => {
+        setSite(visitingSite ? observer : null);
+        clock();
+      }),
+    });
+  }
   function meteors(request: ReturnType<typeof meteorRequest>) {
     if (!request || !engineReady || shadow.kind) return;
     if (request === 'explain') return replay ? meteorBrief(replay.night) : undefined;
@@ -446,11 +459,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (!frame) return;
     const night = meteorNight(request, observer);
     if (!night) return noMeteors;
-    setReplay({
-      night,
-      frame: replay?.frame ?? { ...frame, selected: skyTarget },
-      restore: replay?.restore ?? saveClock(),
-    });
+    beginReplay(night, frame);
     if (deviceOrientation.active) deviceOrientation.stop();
     setSkyTarget(null);
     setMoonJump(null);
