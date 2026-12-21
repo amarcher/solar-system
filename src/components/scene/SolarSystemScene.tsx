@@ -238,6 +238,9 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const lineup = site?.feature === 'tide-lineup' ? pilot?.alignmentClock : undefined;
   const lunarLighting = pilot?.aim.sunrise || pilot?.aim.dated;
   const onTitan = site?.level === 'surface' && site.moon === 'titan';
+  const orbitEffects = useRef<import('postprocessing').EffectComposer>(null);
+  const drawOrbit = !interior && !ringVisit && !pilot?.shadowView;
+  const titanPass = onTitan && visit?.planet.id === 'saturn' && drawOrbit;
   const covered = initialEntry && deferOrbitMaps && (!visit || onTitan);
   // The gallery closes before the lazy pilot publishes its first visit.
   // Hold the matching landscape over the orbit view on every new launch.
@@ -446,7 +449,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
 
-        {visit ? <VisitRig onLandscapeDrawn={poster ? revealLandscape : undefined} composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
+        {visit ? <VisitRig titanOrbit={titanPass ? orbitEffects : undefined} onLandscapeDrawn={poster ? revealLandscape : undefined} composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
           moonFrame.camera
         ) : mode === 'sky' ? (
           <TerrestrialRig
@@ -466,7 +469,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {/* Suspend the orbit pass while a local scene owns the frame. Remounting it on each return allocates new GPU targets. */}
         {/* Postprocessing requires a live context to read the framebuffer's alpha mode. */}
         {!lost && (visit || (!reducedMotion && settings.bloom)) && (
-          <EffectComposer enabled={!interior && !ringVisit && !pilot?.shadowView} multisampling={settings.bloom && !reducedMotion ? 8 : 0}>
+          <EffectComposer ref={orbitEffects} enabled={drawOrbit && !titanPass} multisampling={settings.bloom && !reducedMotion ? 8 : 0}>
             <>
               {!reducedMotion && settings.bloom && (
                 <Bloom intensity={1.2} luminanceThreshold={0.9} luminanceSmoothing={0.3} mipmapBlur />
