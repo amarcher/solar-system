@@ -823,6 +823,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const realSky = useRef<Group>(null);
   const camera = useThree((state) => state.camera);
   const xr = useThree((state) => state.gl.xr);
+  const canvas = useThree(state => state.gl.domElement);
   const session = useXR((xr) => xr.session);
   const [diameters] = useState(() => new DiameterDisplay());
   const sizePair = useSyncExternalStore(diameters.subscribe, diameters.snapshot);
@@ -2751,7 +2752,24 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   useEffect(() => {
     if (!session) return;
     const flight = flightRef.current;
+    // Never continue a powered flight blind. A trigger held across a GPU
+    // reset also needs a fresh press before it can select a destination.
+    let interrupted = false;
+    const lost = () => {
+      interrupted = true;
+      holdTravel();
+      dropMoon();
+      flight.grips.clear();
+      flight.dragging = false;
+      takeTap();
+      pressedButton(false);
+    };
+    const restored = () => {
+      if (interrupted) controls.show(4.5);
+      interrupted = false;
+    };
     const start = (event: XRInputSourceEvent) => {
+      if (interrupted) return;
       // Respect a visitor who has already begun manipulating the room.
       flight.provisional = null;
       if (flight.grips.size === 0) { takeTap(); pressedButton(false); flight.dragging = false; }
@@ -2760,6 +2778,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       flight.regrip = true;
     };
     const end = (event: XRInputSourceEvent) => {
+      if (interrupted || !flight.grips.has(event.inputSource)) return;
       dropMoon();
       flight.grips.delete(event.inputSource);
       flight.regrip = true;
@@ -2798,11 +2817,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         for (const grip of flight.grips.values()) cancelTideHold(grip);
       }
     };
+    canvas.addEventListener('webglcontextlost', lost);
+    canvas.addEventListener('webglcontextrestored', restored);
     session.addEventListener('visibilitychange', visibility);
     session.addEventListener('inputsourceschange', removed);
     session.addEventListener('selectstart', start);
     session.addEventListener('selectend', end);
     return () => {
+      canvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextrestored', restored);
       session.removeEventListener('visibilitychange', visibility);
       session.removeEventListener('inputsourceschange', removed);
       session.removeEventListener('selectstart', start);
@@ -2813,7 +2836,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       takeTap();
       pressedButton(false);
     };
-  }, [session,controls,dropMoon,holdTravel,controlsRef]);
+  }, [session,controls,dropMoon,holdTravel,controlsRef,canvas]);
 
   const toggleSpace = () => {
     if (spaceOn) return returnToRoom();
