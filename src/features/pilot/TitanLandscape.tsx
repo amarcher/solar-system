@@ -1403,7 +1403,8 @@ function useTitanResources(native?: TrackedSite) {
     const { x, z, speed, course } = native.anchor;
     if (cull) {
       camera.parent?.updateWorldMatrix(true, false);
-      cull.mask.update(gl.xr.getCamera().cameras, camera.parent?.matrixWorld);
+      cull.mask.update(gl.xr.getCamera().cameras, camera.parent?.matrixWorld,
+        native.mare && photographic ? coastline() : undefined);
       cull.bed(bed.current?.geometry, x, z);
       if (native.mare && photographic) {
         cull.dome(dome.current?.geometry);
