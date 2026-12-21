@@ -23,3 +23,33 @@ it('begins a fresh window when visibility returns',()=>{
   expect(pace.sample(2,true)).toBeUndefined();
   expect(pace.sample(3,true)).toContain('slowest 3000 ms');
 });
+
+it('continues through sustained flight and publishes a late hitch promptly', () => {
+  const meter = framePace('Kraken Mare flight');
+  meter.sample(0, true, 100);
+  // Exact binary fractions keep window boundaries deterministic.
+  const fly = (frames: number) => {
+    const records = [];
+    for (let i = 0; i < frames; i++) {
+      const record = meter.sample(1/128, true, 100);
+      if (record) records.push(record);
+    }
+    return records;
+  };
+  const records = fly(30*128);
+  expect(records).toHaveLength(3);
+  expect(records[2]).toContain('2560 frames in 20.0 s');
+  expect(fly(6*128)).toEqual([]);
+  expect(meter.sample(.2, true, 100)).toContain('200 ms, 1 over 50 ms, 1 over 1.5 refresh intervals');
+  expect(meter.sample(.1, true, 100)).toBeUndefined();
+  expect(fly(5*128)).toHaveLength(1);
+});
+
+it('keeps refresh rates separate and reports delays shorter than 50 ms', () => {
+  const meter = framePace('Europa hover');
+  meter.sample(0, true, 90);
+  meter.sample(4, true, 90);
+  meter.sample(1, true, 72);
+  for (let i = 0; i < 359; i++) expect(meter.sample(1/72, true, 72)).toBeUndefined();
+  expect(meter.sample(2/72, true, 72)).toContain('72 Hz, slowest 28 ms, 0 over 50 ms, 1 over 1.5 refresh intervals');
+});

@@ -4,7 +4,7 @@ import { useXR } from '@react-three/xr';
 import { note, openedAsApp } from './launch';
 import { framePace } from './framePace';
 
-export function useFramePace(name: string, samples: number) {
+export function useFramePace(name: string, samples?: number) {
   const session = useXR(xr => xr.session);
   const meter = useMemo(() => session && openedAsApp && name ? framePace(name, samples) : undefined,
     [name, samples, session]);
@@ -20,6 +20,6 @@ export function useFramePace(name: string, samples: number) {
   useFrame((_, delta) => {
     if (!meter || !session) return;
     const entry = meter.sample(delta, session.visibilityState === 'visible' && !document.hidden, session.frameRate);
-    if (entry) note(entry);
+    if (entry) note(entry, 'pace');
   });
 }

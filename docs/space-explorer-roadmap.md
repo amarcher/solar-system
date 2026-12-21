@@ -1055,3 +1055,11 @@ Choose Sunset on Mars in the Mars gallery or ask Stella “Show me a sunset on M
 [Curiosity Mastcam PIA19401](https://science.nasa.gov/resource/sunset-at-mars-gale-crater-curiosity/), NASA/JPL-Caltech/MSSS/Texas A&M Univ. Four calibrated, white-balanced exposures span six minutes and 51 seconds. The app holds each for two seconds. The sequence is a fixed viewpoint, with no synthesized frames. The gallery thumbnail crops the first photograph. The 1344 × 1080 H.264 sequence loads on demand.
 
 Run `GALE=1 SHOTS=1 BASE_URL=http://localhost:4331 node scripts/check-hexagon.mjs` on a production preview and repeat without GALE for Cassini. The scripted guide and headset checks with `CORONAGRAPH=1` exercise Mars, Saturn and Roman together. Check both room and VR modes.
+
+### Sustained Quest flight and black-frame checks
+
+In the installed app, try one uninterrupted minute in flight at Kraken Mare, then repeat with casting. Note the weather and when the glitch appeared. Read the on-device log with `node scripts/read-quest-log.mjs`. If other USB devices are connected, use `adb devices -l` and set `ANDROID_SERIAL` to the Quest serial for that command. The reader only connects to an open installed-app page and removes its temporary port forward.
+
+Titan and Europa report twice in the opening ten seconds of each continuous view. Steady flight then reports every twenty seconds. A callback interval over 50 ms brings the next report forward, with at least five seconds per window. The log keeps the latest 24 pacing entries alongside the launch events. Focus, visibility and refresh changes discard partial windows. Counts over 1.5 refresh intervals describe late callbacks. They do not measure compositor drops, GPU time or black pixels.
+
+On the scripted Vite server run `XR_GUIDE=http://localhost:4324 ROOM_GUIDE=1 XR_SPACE=1 XR_JOURNEY=1 RAIN_LINK=1 XR_PACE=1 node scripts/check-headset.mjs`. This checks sustained reporting in a rainy flight, then reads a strip near the center of each rendered eye for 360 frames. Add `STEREO_FRAMES=1800 SHOTS=1` for a longer pass and a stereo capture. Pixel reads run only in the emulator test and after timing. A continuously lit strip rules out a completely black eye at that render stage. Headset composition and TV output still need a worn-device check.

@@ -1463,6 +1463,10 @@ try {
           await press('More controls');
           await press('Resume');
           await p.waitForFunction(()=>scene.getObjectByName('Methane shower').material.uniforms.seconds.value>74);
+          if (process.env.XR_PACE) {
+            const {checkKrakenStereo} = await import('./check-kraken-stereo.mjs');
+            await checkKrakenStereo(p, press);
+          }
           await press('Back to map');
           await p.waitForFunction(()=>!!panels()['Flatten to radar'] && !scene.getObjectByName('Titan surface'));
           await press('Back to my room');

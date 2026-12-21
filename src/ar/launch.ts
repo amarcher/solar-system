@@ -38,19 +38,26 @@ const LOG_LIMIT = 80;
 /** How many earlier launches are kept, so reading the log late does not lose the launch that mattered. */
 const EARLIER_LAUNCHES = 3;
 const BETWEEN_LAUNCHES = '\n\n--- the launch before ---\n';
-const lines: string[] = [];
+// Retain recent timing alongside launch, recovery and Leave in time order.
+// Sampling a long flight must never exhaust the launch log.
+const lines: { text: string; pace: boolean }[] = [];
+const PACE_LIMIT = 24;
+let paceCount = 0;
 let earlier: string[] | null = null;
 
 /**
  * Records a step of the launch. A headset app has no console to read, so the
  * steps are kept on the device and shown by opening the page with `?log`.
  */
-export function note(message: string) {
-  if (!openedAsApp || lines.length >= LOG_LIMIT) return;
-  lines.push(`${Math.round(performance.now())} ms  ${message}`);
+export function note(message: string, kind?: 'pace') {
+  const pace = kind === 'pace';
+  if (!openedAsApp || (!pace && lines.length - paceCount >= LOG_LIMIT)) return;
+  if (pace && paceCount === PACE_LIMIT) lines.splice(lines.findIndex(line => line.pace), 1);
+  else if (pace) paceCount++;
+  lines.push({ text: `${Math.round(performance.now())} ms  ${message}`, pace });
   try {
     earlier ??= (localStorage.getItem(LOG_KEY) ?? '').split(BETWEEN_LAUNCHES).filter(Boolean).slice(0, EARLIER_LAUNCHES);
-    localStorage.setItem(LOG_KEY, [lines.join('\n'), ...earlier].join(BETWEEN_LAUNCHES));
+    localStorage.setItem(LOG_KEY, [lines.map(line => line.text).join('\n'), ...earlier].join(BETWEEN_LAUNCHES));
   } catch {
     // Storage can be unavailable; the launch carries on without its log.
   }

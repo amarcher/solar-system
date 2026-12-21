@@ -1079,8 +1079,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return () => { void target(previous); };
   }, [session, landscape]);
   useFramePace(titanVisible
-    ? (ground.site === 'titan' ? 'Titan dunes ' : 'Kraken Mare ') + ground.anchor.motion
-    : europaVisible ? 'Europa ' + (portal ? 'window' : visiting.moving ? 'flight' : 'hover') : '', 2);
+    ? (ground.site === 'titan' ? 'Titan dunes ' : 'Kraken Mare ') +
+      (portal ? 'window' : drive.flight ? 'scout' : ground.anchor.motion) +
+      (ground.shower?.enabled ? ' rain' : '')
+    : europaVisible ? 'Europa ' + (portal ? 'window' : visiting.moving ? 'flight' : 'hover') : '');
   const titanSite = surface?.anchor;
   const titanClock = surface?.clock;
   const raining=surface?.shower?.enabled;
