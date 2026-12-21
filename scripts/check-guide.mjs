@@ -1699,7 +1699,14 @@ try {
     await say('Back to the story');
     await p.locator('.news-reader h2 a').waitFor();
     assert.deepEqual(errors,[]);
-    console.log('Sunset comparison and return passed');
+    await say('Show me the northern sunsets');
+    await p.locator('dialog.sunset[open]').waitFor();
+    await say('Compare June and December');
+    await wait('105.5 degrees');
+    await say('Back to the story');
+    await p.locator('.news-reader h2 a[href*="pinhole-panorama"]').waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Sunset comparisons and story return passed');
     await browser.close();
     process.exit(0);
   }

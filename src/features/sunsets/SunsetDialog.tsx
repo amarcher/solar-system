@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { formatObserver } from '../../astronomy/earthSite';
-import { sunsetReport } from '../../data/sunsets';
+import { solargraphReport, sunsetReport } from '../../data/sunsets';
 import { icons } from '../pilot/icons';
 import { type Sunsets, sunsetTitle } from './model';
 import '../bennu/bennu.css';
@@ -102,7 +102,7 @@ export function SunsetDialog({
       />
       <header>
         {button(view.site ? 'Back to Earth' : 'Back to the story', 'back', back)}
-        <strong>{view.site ? formatObserver(view.site) : 'Santa Monica'}</strong>
+        <strong>{view.site ? formatObserver(view.site) : view.northern ? '60° N' : 'Santa Monica'}</strong>
         {stella &&
           button(talking ? 'End conversation' : 'Talk to Stella', talking ? 'stop' : 'voice', stella)}
         {view.canCompare &&
@@ -136,7 +136,7 @@ export function SunsetDialog({
       </footer>
       {info && (
         <aside>
-          {view.site || view.comparing ? (
+          {view.site || view.northern || view.comparing ? (
             view.detail
           ) : (
             <>
@@ -149,8 +149,14 @@ export function SunsetDialog({
           )}
           {!view.site && (
             <>
-              <a href="/ar?observation=sunsets">Open in a headset ↗</a>
-              <a href={sunsetReport.link} target="_blank" rel="noreferrer">
+              <a href={view.northern ? '/ar?observation=solargraph' : '/ar?observation=sunsets'}>
+                Open in a headset ↗
+              </a>
+              <a
+                href={view.northern ? solargraphReport.link : sunsetReport.link}
+                target="_blank"
+                rel="noreferrer"
+              >
                 NASA · Original photograph ↗
               </a>
             </>

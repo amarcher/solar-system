@@ -1,7 +1,7 @@
 import { spiralOffer, spiralRequest, spiralSpots } from '../features/atlas/spiral';
 import { useJournal } from '../features/journal/useJournal';
-import { sunsetReport } from '../data/sunsets';
-import {Sunsets,sunsetRequest,sunsetOffer} from '../features/sunsets/model';
+import { solargraphReport, sunsetReport } from '../data/sunsets';
+import {Sunsets,northernRequest,solargraphOffer,sunsetRequest,sunsetOffer} from '../features/sunsets/model';
 import {Flyby,flybyRequest} from '../features/clipper/model';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanView } from './romanViews';
@@ -69,6 +69,8 @@ const singingReport = { ...marsReport, title:'Perseverance looks toward Singing 
 function reportFromUrl(): Reader | null {
   const query = new URLSearchParams(location.search);
   const story = query.get('story');
+  if(query.get('observation')==='solargraph' && !query.has('atlas'))
+    return {items:[{...solargraphReport,archived:'solargraph'}],index:0,sunsets:Sunsets.northernSky(matchMedia('(prefers-reduced-motion: reduce)').matches)};
   if(query.get('observation')==='sunsets' && !query.has('atlas'))
     return {items:[{...sunsetReport,archived:'sunsets'}],index:0,sunsets:new Sunsets(matchMedia('(prefers-reduced-motion: reduce)').matches)};
   if (story && !query.has('atlas') && !query.has('observation')) {
@@ -116,7 +118,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       return;
     const url = new URL(location.href);
     if (
-      ['sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+      ['solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
@@ -403,7 +405,8 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   }
   const gold = visible?.link === goldReport.link;
   const clipper = visible?.link === clipperReport.link;
-  const isSunset = visible?.link === sunsetReport.link;
+  const northern = visible?.link === solargraphReport.link;
+  const isSunset = northern || visible?.link === sunsetReport.link;
   function openSiteSunsets(site:import('../astronomy/types').ObserverLocation,year:number) {
     pending.current=null;
     const sunsets=new Sunsets(matchMedia('(prefers-reduced-motion: reduce)').matches,site,year);
@@ -411,11 +414,13 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     setReader({items:[],index:0,sunsets});
     return sunsets.brief();
   }
-  function openSunsets() {
+  function openSunsets(north = northern) {
     pending.current=null;
-    const sunsets=new Sunsets(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const sunsets=north ? Sunsets.northernSky(reduced) : new Sunsets(reduced);
+    const story=north ? {...solargraphReport,archived:'solargraph'} : {...sunsetReport,archived:'sunsets'};
     setAtlas(null);
-    setReader(isSunset && reader ? {...reader,sunsets} : {items:[{...sunsetReport,archived:'sunsets'}],index:0,sunsets});
+    setReader(visible?.link===story.link && reader ? {...reader,sunsets} : {items:[story],index:0,sunsets});
     return sunsets.brief();
   }
   function openFlyby() {
@@ -470,7 +475,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (isDetector ? ' ' + detectorOffer : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
                       (isCassini ? ' ' + cassiniOffer : '') +
-                      (isSunset ? ' '+sunsetOffer : '') +
+                      (northern ? ' '+solargraphOffer : isSunset ? ' '+sunsetOffer : '') +
                       (isAurora ? ' ' + auroraOffer : '') +
                       (isJuno ? ' ' + junoOffer : '') +
                       (debut ? ' '+romanChoices : '') +
@@ -521,7 +526,8 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       const answer=reader.sunsets.command(message,back);
       if(answer)return answer;
     }
-    if (!atlas && sunsetRequest(message)) return openSunsets();
+    if (!atlas && northernRequest(message)) return openSunsets(true);
+    if (!atlas && sunsetRequest(message)) return openSunsets(northern && !/california|santa monica/i.test(message));
     if (!atlas && reader?.flyby && visible) {
       if (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim())) {
         back();
@@ -833,7 +839,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     compareTerra,
     isCuriosity,
     openCuriosity, openPerseverance,
-    isSunset, openSunsets, openSiteSunsets, openFlyby,
+    isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
     openVoyager,
     isVoyager,
     isBennu,

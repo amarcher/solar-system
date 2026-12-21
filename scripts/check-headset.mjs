@@ -3365,6 +3365,16 @@ try {
         await say(process.env.SUNSETS==='live'?'Back to the story':'Go back');
         await p.waitForFunction(()=>!scene.getObjectByName('Sunset panorama'));
         assert.deepEqual(guideErrors,[]);
+        await say('Show me the northern sunsets');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Sunset panorama'));
+        await say('Show me June');
+        await update('55.1° north');
+        await say('Compare June and December');
+        await update('105.5 degrees');
+        await p.waitForFunction(()=>scene.getObjectByName('Sunset panorama')?.material.uniforms.comparing.value);
+        await say('Go back');
+        await p.waitForFunction(()=>!scene.getObjectByName('Sunset panorama'));
+        assert.deepEqual(guideErrors,[]);
         console.log(room?'Room':'VR','sunset bearings, explanation and return passed');
       } catch(error) {
         console.log(await p.evaluate(()=>messages.slice(-3)),guideErrors);

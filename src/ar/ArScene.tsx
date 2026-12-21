@@ -1394,14 +1394,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return 'Opening Voyager 2 at Neptune. Wait for the model.';
   };
   const sunsetSite=focusId==='earth' && session && earthPin?.session===session ? siteFromNormal(earthPin.normal) : undefined;
-  const openSunsets=(site?:ReturnType<typeof siteFromNormal>)=>{
+  const openSunsets=(site?:ReturnType<typeof siteFromNormal>,northern=false)=>{
     if(!session||!flyTo(BODY_BY_ID.get('earth')!,true))return false;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const anchor=trackedHead().clone();
     anchor.y+=.078;
-    setExhibit({session,section:new Sunsets(reducedMotion,site),anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
+    setExhibit({session,section:northern ? Sunsets.northernSky(reducedMotion) : new Sunsets(reducedMotion,site),anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return true;
   };
@@ -3379,7 +3379,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const oceanSound = useOceanSound(virtual ? dive : undefined, stella==='on'||stella==='connecting'||!!narration?.enabled);
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
-  const sunsetNote=sunsets?.comparing && sunsets.notes ? sunsets.detail : sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
+  const sunsetNote=sunsets?.comparing && sunsets.notes ? sunsets.detail : sunsets?.site || sunsets?.northern ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
   const plate=ice?.ice.plate;
   const plateNote=plate && (plate.notes||plate.status==='failed') ? plateReading(plate)+(plate.waves?'':' '+ringPhotos[plate.photo].credit) : undefined;
   const shadowNote=readingJourney ? undefined : shadowReplay?.note;
@@ -4100,7 +4100,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(!flightRef.current.placed || !session)return false;
         if(id==='rings')return virtual ? flyTo(BODY_BY_ID.get('saturn')!) : previewWorld('rings');
         if(id==='earth')return !!openSky(undefined,true);
-        if(id==='sunsets')return openSunsets();
+        if(id==='sunsets'||id==='solargraph')return openSunsets(undefined,id==='solargraph');
         if(id==='pale')return !!openBlueDot(query);
         if(id==='neptune')return !!openEncounter(query);
         if(id==='uranus')return !!openYear(query);
