@@ -2773,6 +2773,11 @@ try {
       });
       assert.ok(Math.abs(contact[0]-contact[1])<1e-6 && !contact[2] && !contact[3]);
       if(process.env.XR_CAPTURE) await p.screenshot({path:process.env.XR_CAPTURE});
+      await say('Compare the bounces');
+      await p.waitForFunction(()=>scene.getObjectByName('Elastic rebound')?.visible);
+      if(process.env.BOUNCE_CAPTURE) await p.screenshot({path:process.env.BOUNCE_CAPTURE});
+      await press('Hide elastic bounce');
+      await p.waitForFunction(()=>!scene.getObjectByName('Elastic rebound')?.visible);
       await press('Resume');
       await p.waitForTimeout(450);
       assert.ok(await elapsed()>t);

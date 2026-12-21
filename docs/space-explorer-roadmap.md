@@ -280,6 +280,8 @@ Open `/?scene=kraken`, click or tap empty space, choose More, then cycle the spe
 
 ## Saturn ring visit
 
+[Compare the bounces](https://spaceexplorer.tech/planets/saturn?rings=1&collision=1&bounce=elastic). At the ring plane choose the two circles with arrows or ask Stella “Compare the bounces”. Two seconds after impact, the scene holds so you can compare the solid pieces with blue outlines showing a perfectly elastic rebound. Choose Play to continue. Replay runs the comparison again. Hide the outlines with the same icon or say “Hide the comparison”. The [microgravity experiments](https://arxiv.org/abs/0908.3424) measured a range of rebounds for small ice spheres. The solid pair uses their mean coefficient as an illustration. The blue paths are hypothetical. Test framing and icon discovery on a worn headset.
+
 [Watch two pieces meet in Saturn’s rings](https://spaceexplorer.tech/planets/saturn?rings=1&collision=1). Ask Stella “Pause at contact” or “Replay the collision”. Under reduced motion the link opens held at impact. The two pieces have chipped, indexed surfaces that touch at the same point as the model. All the ice shares a filtered, rotating frost texture. The roughness, color and translucency are illustrative. The Info panel describes the lab comparison and which parts are staged.
 
 Focus Saturn in Explore and open the scene picker. In a headset, enter space and focus Saturn. Choose **Visit the ring ice** or ask Stella to “show me the ring ice”. Start ten meters above the plane. Descend, rise, pause or resume independently. Drag to look around and use wheel or pinch to change height on screens. In XR look around naturally and use the dock. Back returns to Saturn.

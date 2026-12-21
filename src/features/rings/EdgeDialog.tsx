@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
 import { waveLabel, waveReturn, panSource, panBrief, ringPhotos, panPhotoLabel, panReturn, plateReading } from './pan';
-import { contactSource } from './contact';
+import { compareBrief, contactSource } from './contact';
 import { edgeBrief, type RingVisit } from './edge';
 import './edge.css';
 
@@ -97,8 +97,8 @@ export function EdgeDialog({
       d.close();
     };
   }, [view]);
-  const button = (icon: keyof typeof icons, label: string, action: () => void) => (
-    <button type="button" onClick={action} aria-label={label} title={label}>
+  const button = (icon: keyof typeof icons, label: string, action: () => void, pressed?: boolean) => (
+    <button type="button" onClick={action} aria-pressed={pressed} aria-label={label} title={label}>
       <svg
         width="22"
         height="22"
@@ -239,6 +239,8 @@ export function EdgeDialog({
         {!view.waves && view.plate?.status === 'ready' && <span className="ice-view__caption" aria-live="polite">{photo?.title}</span>}
         {!approaching && !diagram && view.opening===1 &&
           button(view.sun.shadow?'light':'occultation',view.sun.label,()=>view.selectShadow())}
+        {!diagram && !approaching && view.target === 0 && view.contactTime !== undefined &&
+          button('pair', view.bounceLabel, () => view.compareBounce(), view.comparingBounce)}
         {study?.status === 'ready' && !study.paired && button('bothOrbits', study.pairLabel, () => study.showBoth())}
         {voice && button('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
         {view.opening === 1 &&
@@ -289,6 +291,7 @@ export function EdgeDialog({
             </>
           ) : (
             <>
+              {view.comparingBounce && <p>{compareBrief}</p>}
               {edgeBrief} {shadowCredit}
               <a href={contactSource} target="_blank" rel="noreferrer">Ice collisions in microgravity ↗</a>
               <a href={shadowSource} target="_blank" rel="noreferrer">Cassini · Saturn at night ↗</a>
