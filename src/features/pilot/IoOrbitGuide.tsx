@@ -4,7 +4,7 @@ import { relativeTide } from './moonReading';
 import { flexBand, flexPeak, holdFlex, type FlexLeg } from './flexMap';
 import { phaseAt } from './orbitDrag';
 import { beats, conjunctionStrength, type ResonantMoon } from './resonance';
-import { insetMoons as moons, insetRadius as radius, insetSize as size, insetPairs as pairs, insetDistance as distance } from './orbitInset';
+import { gradientArc, gradientRadius, insetMoons as moons, insetRadius as radius, insetSize as size, insetPairs as pairs, insetDistance as distance } from './orbitInset';
 import './IoOrbitGuide.css';
 
 const tau = Math.PI * 2;
@@ -25,6 +25,7 @@ export function IoOrbitGuide({
   compare: (id: ResonantMoon | 'jupiter') => void;
   follow: (id?: ResonantMoon) => void;
 }) {
+  const partner = source && source !== 'jupiter' ? source : undefined;
   const svg = useRef<SVGSVGElement>(null);
   const hold = useRef<number | undefined>(undefined);
   const drag = useRef<{
@@ -64,7 +65,8 @@ export function IoOrbitGuide({
     }));
     const spoke = root.querySelector<SVGLineElement>('[data-spoke]')!;
     const link = root.querySelector<SVGLineElement>('[data-tide-link]')!;
-    const companion = source && source !== 'jupiter' ? source : undefined;
+    const companion = partner;
+    const gauges = root.querySelectorAll<SVGGElement>('[data-gradient]');
     const lobes=root.querySelector<SVGGElement>('[data-flex]');
     let last=-1;
     const unsubscribe = clock.observeMoons((id, x, z, e, stretch) => {
@@ -118,6 +120,9 @@ export function IoOrbitGuide({
       }
       if (companion && (id === focus || id === companion)) {
         const a = bodies.get(focus)!, b = bodies.get(companion)!;
+        const angle = Math.atan2(a.y - b.y, a.x - b.x) * 360 / tau;
+        gauges[0].setAttribute('transform', 'translate(' + a.x + ' ' + a.y + ') rotate(' + angle + ')');
+        gauges[1].setAttribute('transform', 'translate(' + b.x + ' ' + b.y + ') rotate(' + (angle + 180) + ')');
         link.setAttribute('x1', String(a.x));
         link.setAttribute('y1', String(a.y));
         link.setAttribute('x2', String(b.x));
@@ -133,7 +138,7 @@ export function IoOrbitGuide({
       root.setAttribute('aria-valuenow', String(Math.round((((angle + tau) % tau) * 360) / tau) % 360));
     });
     return unsubscribe;
-  }, [clock, focus, source, interior]);
+  }, [clock, focus, partner, interior]);
 
   useEffect(() => {
     function cancel() {
@@ -215,10 +220,11 @@ export function IoOrbitGuide({
       ref={svg}
       className="io-orbit-guide"
       viewBox="-84 -84 168 168"
+      overflow="visible"
       role="slider"
       aria-label={names[focus] + ' orbital longitude in degrees'}
       aria-keyshortcuts={interior?'F':undefined}
-      aria-description={(interior?'F pauses at the next flex peak. ':'')+'Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles.'}
+      aria-description={(interior?'F pauses at the next flex peak. ':'')+(partner ? 'The longer mint arc marks the moon experiencing the stronger tidal gradient. ' : '')+'Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles.'}
       data-tide-source={source}
       onContextMenu={e => e.preventDefault()}
       data-follow={focus}
@@ -308,6 +314,17 @@ export function IoOrbitGuide({
       ))}
       <line data-tide-link="" stroke="#42ffcb" strokeWidth="2.2" strokeDasharray="4 2.5"
         visibility={source && source !== 'jupiter' ? 'visible' : 'hidden'} pointerEvents="none" />
+      {partner && [focus, partner].map(id => {
+        const half = gradientArc(id, id === focus ? partner : focus) / 2;
+        const x = gradientRadius * Math.cos(half), y = gradientRadius * Math.sin(half);
+        const d = `M${x} ${-y} A${gradientRadius} ${gradientRadius} 0 ${half > Math.PI / 2 ? 1 : 0} 1 ${x} ${y}`;
+        return (
+          <g key={id} data-gradient={id} fill="none" pointerEvents="none">
+            <path d={d} stroke="#031421" strokeWidth="4.6" />
+            <path d={d} stroke="#5cffd8" strokeWidth="2.4" />
+          </g>
+        );
+      })}
       {moons.map((id) => (
         <g key={id} data-moon={id} data-active={id === focus}>
           <ellipse

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { insetDistance, insetMoons, insetRadius, mapRequest } from './orbitInset';
+import { gradientArc, insetDistance, insetMoons, insetRadius, mapRequest } from './orbitInset';
 import { beats, displayEccentricity } from './resonance';
 
 it('keeps each dot on its displaced ellipse as the eccentricity changes',()=>{
@@ -21,4 +21,14 @@ it('only acts on a request for the small orbit map',()=>{
   expect(mapRequest('Explain this tide map')).toBe('explain');
   for (const q of ['Hide controls','Show the Hubble map','Do not hide the orbit map','Show the orbit map of Mars'])
     expect(mapRequest(q)).toBeUndefined();
+});
+
+it.each([
+  ['io', 'europa', 1.86],
+  ['ganymede', 'io', 1.66],
+  ['ganymede', 'europa', 3.09],
+] as const)('gives the longer arc to the receiver of the stronger gradient from %s', (heavy, light, ratio) => {
+  const longer = gradientArc(light, heavy);
+  expect(longer / gradientArc(heavy, light)).toBeCloseTo(ratio, 2);
+  expect(longer * 180 / Math.PI).toBeCloseTo(220);
 });

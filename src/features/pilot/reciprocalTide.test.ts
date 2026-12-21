@@ -23,3 +23,14 @@ it('only reverses an explicit request with an active direct field', () => {
   expect(reciprocalTide('Do not swap the moons', pair)).toBeUndefined();
   expect(reciprocalTide('Reverse time', pair)).toBeUndefined();
 });
+
+it('explains the paired arcs only while that comparison is visible', () => {
+  const pair = { source: 'europa', target: 'io' } as const;
+  for (const question of ['What do those mint arcs mean?', 'Why is one longer than the other?', 'What are these arcs?']) {
+    expect(reciprocalTide(question, pair)?.answer).toContain('1.86 times');
+    expect(reciprocalTide(question, pair)?.change).toBeUndefined();
+    expect(reciprocalTide(question, pair, false)).toBeUndefined();
+    expect(reciprocalTide(question)).toBeUndefined();
+  }
+  expect(reciprocalTide('Which way is stronger?', pair, false)?.answer).toContain('1.86 times');
+});

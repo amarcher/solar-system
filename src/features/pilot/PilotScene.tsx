@@ -1737,7 +1737,7 @@ function Flight({ host, saved }: FlightProps) {
         }
       }
     }
-    const reverse = reciprocalTide(question, cinema || eclipse ? undefined : tideSource);
+    const reverse = reciprocalTide(question, cinema || eclipse ? undefined : tideSource, comparing && !hotSpot);
     if (reverse?.answer) return reverse.answer;
     const change = reverse?.change ?? (!eclipse && sourceRequest(question, world));
     if (change) {

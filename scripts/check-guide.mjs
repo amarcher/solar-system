@@ -1869,6 +1869,9 @@ try {
     const held = source => p.waitForFunction(source => scenes.some(s =>
       s.getObjectByName(source + ' tidal field')?.material.uniforms.strength.value < .012), source);
     await held('europa');
+    await say('Why is one longer than the other?');
+    await wait('The ratio stays fixed');
+    await held('europa');
     await say('Which way is stronger?');
     await wait('1.86 times as strong');
     await held('europa');

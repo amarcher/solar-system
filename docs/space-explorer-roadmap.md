@@ -730,6 +730,14 @@ Check a cold link using XR_GUIDE=http://localhost:4324 ROOM_GUIDE=1 XR_SPACE=1 X
 
 Hold a real worker response with XR_EARLY_COAST=open XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs on the scripted dev server. Add ROOM_GUIDE=1 XR_SPACE=1 for a room window. Try back, cancel, interrupt, leave and (in the room) switch instead of open. Each action must prevent late arrival. EARLY_COAST=1 BASE_URL=http://localhost:4326 node scripts/check-passages.mjs checks touch and keyboard cancellation followed by a fresh move. Run check-journal.mjs after a cold reload. Physical Quest performance and comfort remain unverified.
 
+### Compare tides in both directions
+
+[Start at maximum separation](https://spaceexplorer.tech/?scene=io-flex&pull=tides&tideSource=europa&lap=0&viewpoint=1,0,0,1,1,16,0,0,0). On the orbit map, tap cyan Europa to reverse the view. Drag a dot to change the spacing or ask Stella “Show the strongest tide” and “What do those mint arcs mean?”
+
+The longer arc surrounds the moon that feels the larger change in pull per kilometer from its partner. Both gradients scale as the inverse cube of the same distance. The ratio therefore depends only on the two [JPL gravitational parameters](https://ssd.jpl.nasa.gov/sats/phys_par/). Europa’s arc stays 1.86 times as long as Io’s while their link brightens as they approach. The arrows magnify each field separately. The arcs do not quantify surface displacement or heat.
+
+Run HOLD_SOURCE=1 with check-io-guide.mjs and DIRECT_TIDE=1 with check-guide.mjs and check-headset.mjs on the scripted guide server. Add ROOM_GUIDE=1 for the room view.
+
 ### Equal forces, different accelerations
 
 [Compare Io and Europa](https://spaceexplorer.tech/?scene=resonance&pull=io-europa&quantity=acceleration). With the gravity guide open, use More on the web or the unequal arrows in the headset. Ask Stella “Compare their accelerations”, “Which moon accelerates more?” or “Show equal forces”. Pause anywhere, switch pairs or ask for the strongest and weakest pull. At either stop ask “How much are they accelerating?” Follow either moon to examine tides.

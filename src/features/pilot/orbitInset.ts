@@ -1,3 +1,4 @@
+import { gm } from './moonGravity';
 import { beats, type ResonantMoon } from './resonance';
 
 export const insetMoons = ['io', 'europa', 'ganymede'] as const;
@@ -12,6 +13,14 @@ export const insetPairs = [
 // including Europa's reversed apsides and the transition to circles.
 export function insetDistance(id: ResonantMoon, angle: number, e: number) {
   return (insetRadius[id] * (1 - e * e)) / (1 + e * Math.cos(angle - beats[id].peri));
+}
+
+// The gradient on each receiver is proportional to the OTHER moon's
+// GM. The common separation cubed cancels. Center the arcs away from
+// each other so even at conjunction the dashed link stays unobstructed.
+export const gradientRadius = 11;
+export function gradientArc(receiver: ResonantMoon, other: ResonantMoon) {
+  return (Math.PI * 11 / 9) * gm[other] / Math.max(gm[receiver], gm[other]);
 }
 
 export const mapHint = 'Beside the focused moon, a small orbit map shows Io in amber, Europa in cyan and Ganymede in violet. Gold links mark neighboring alignments. Spacing and sizes are illustrative. Drag any moon dot around its orbit to move all three through time. The tracks light up from the start of the drag. A fully lit track means at least one orbit. Release to keep the previous play or pause state. Select another dot to follow that moon, or the center to see all three orbits. Say “hide the orbit map” for a clear view. ';

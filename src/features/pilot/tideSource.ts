@@ -107,7 +107,7 @@ export function fieldBrief(field?: TideSource) {
     target +
     '. They stretch along the line to ' +
     source +
-    ' and squeeze across it. Jupiter still drives the globe’s exaggerated bulge. The arrows magnify this pair separately. Their brightness tracks the tidal gradient and their length uses a compressed scale. Distances use JPL mean orbital radii and the illustrated angle. Try “show the weakest tide” and “show the strongest tide”. Ask “How strong is ' +
+    ' and squeeze across it. On the orbit map, the longer mint arc wraps the moon experiencing the stronger gradient from its partner. Jupiter still drives the globe’s exaggerated bulge. The arrows magnify this pair separately. Their brightness tracks the tidal gradient and their length uses a compressed scale. Distances use JPL mean orbital radii and the illustrated angle. Try “show the weakest tide” and “show the strongest tide”. Ask “How strong is ' +
     source +
     '’s tide on ' +
     target +
@@ -123,11 +123,16 @@ export function tideGuide(field?: TideSource) {
 
 // Resolve pronouns only while a companion's field is actually visible.
 // An explanation must leave the camera and the simulation clock alone.
-export function reciprocalTide(message: string, field?: TideSource) {
+export function reciprocalTide(message: string, field?: TideSource, mapVisible = true) {
   if (!field) return;
   const text = message.toLowerCase().trim().replace(/[.!?]+$/, '')
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:can|could|would) (?:we|you) /, '').replace(/^please /, '');
+  if (/^(?:what (?:are|do) (?:the|those|these) (?:two )?(?:(?:teal|green|mint|little|short|curved) )?(?:arcs|curves|bars)(?: mean| show)?|why (?:is (?:one|that|one of the arcs|that arc) (?:so much )?longer(?: than the other)?|are (?:the|those|these) arcs different(?: lengths)?))$/.test(text)) {
+    if (!mapVisible) return;
+    return { answer: 'The longer mint arc wraps the moon experiencing the stronger tidal gradient from its partner. The ratio stays fixed because the distance is the same both ways. ' +
+      reciprocalGradient(field.source, field.target) };
+  }
   if (/^(?:which (?:way|direction|tide) is stronger|which (?:one|moon) (?:raises|creates) the stronger tide|is (?:it|that|the tide) (?:the same|equal) (?:both ways|in both directions))$/.test(text))
     return { answer: reciprocalGradient(field.source, field.target) };
   if (/^(?:(?:show (?:me |us )?|see |watch )(?:the reverse|(?:it )?the other way(?: (?:a)?round)?|the reverse tide)|(?:swap|switch) (?:the |their )?(?:moons|roles|source and target)|reverse (?:it|the tide)|what about the other way(?: (?:a)?round)?)$/.test(text))
