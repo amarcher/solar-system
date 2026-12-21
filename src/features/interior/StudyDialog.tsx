@@ -52,6 +52,7 @@ import {
 } from '../mercury/dawn';
 import { rocks, terrainSource } from '../pilot/rockyWorld';
 import { useOceanSound } from '../ocean/oceanSound';
+import { oceanQuestion } from '../../journey/europaOcean';
 import { Dive, sources, credit } from '../ocean/dive';
 import { Plumes, limits, title } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
@@ -122,6 +123,7 @@ export function StudyDialog({
   voice,
   talking,
   narrating,
+  showOceanLesson,
   guide,
   dive,
 }: {
@@ -132,6 +134,7 @@ export function StudyDialog({
   voice?: () => void;
   talking: boolean;
   narrating?: boolean;
+  showOceanLesson?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [notes, read] = useState(false);
@@ -521,6 +524,14 @@ export function StudyDialog({
             <>
               <strong>{model.title}</strong>
               <p>{model.evidence}</p>
+              {model.body === 'europa' && showOceanLesson && (
+                <button className="ocean-question" type="button" onClick={showOceanLesson}>
+                  <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                    <path d={icons.tidal} />
+                  </svg>
+                  {oceanQuestion}
+                </button>
+              )}
               <p>{credit}</p>
               <a href={sources[model.body]} target="_blank" rel="noreferrer">
                 NASA · Ocean evidence ↗

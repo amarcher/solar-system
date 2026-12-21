@@ -101,7 +101,7 @@ const dance = [
   {
     scene: 'europa-flex',
     title: 'The return tug',
-    line: 'Now stand back from Europa. Io is more massive. Does it stretch Europa more strongly in return? Show Io’s pull. Trace a moon around its path and watch where the stretching points.',
+    line: 'As Europa travels its slightly oval orbit, Jupiter’s pull changes. Watch the exaggerated bulge. Repeated bending releases heat that may help keep water liquid. Show Io’s much smaller tide, then step onto the ice.',
     demo: 'ioPull',
     source: europa,
   },

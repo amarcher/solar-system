@@ -147,3 +147,25 @@
   pointer-events:auto;
   cursor:pointer;
 }
+
+.ice-view aside:has(.ocean-question) {
+  max-height: calc(100% - 172px - env(safe-area-inset-bottom));
+}
+.ice-view aside .ocean-question {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 10px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  border: 1px solid #90d8ff55;
+  border-radius: 12px;
+  background: #76cdff16;
+  font: inherit;
+  color: #bce6ff;
+  cursor: pointer;
+}
+.ice-view aside .ocean-question svg { flex: none; }
+.ice-view aside .ocean-question:is(:hover, :focus-visible) { border-color: currentColor; }

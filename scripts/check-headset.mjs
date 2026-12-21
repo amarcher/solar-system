@@ -1964,6 +1964,24 @@ try {
             if(i<5)await say('Next stop');
           }
           await say('End journey');
+          await p.waitForFunction(()=>!panels()['Journey notes']);
+          const startAnswer=await p.evaluate(()=>messages.length);
+          await say('What keeps the water liquid?');
+          await p.waitForFunction(n=>messages.slice(n).some(m=>m.includes('repeating rhythm')),startAnswer);
+          assert.ok(await p.evaluate(()=>!!scene.getObjectByName('Beneath the ice of Europa')));
+          if(room){
+            await press('About the ocean');
+            await press('Why might Europa’s ocean stay liquid?');
+          }else await say('Show me why Europa has an ocean');
+          await context('[The Dance of the Moons 5 of 7]');
+          await say('Show me this step');
+          await p.waitForFunction(()=>!!scene.getObjectByName('io tidal field'));
+          for(const i of [6,7]){
+            await say('Next stop');
+            await context('[The Dance of the Moons '+i+' of 7]');
+          }
+          await p.waitForFunction(()=>!!scene.getObjectByName('Beneath the ice of Europa'));
+          await say('End journey');
           if(room)await press('Back to my room');
           else await press('Back to Europa');
           await p.waitForFunction(()=>!scene.getObjectByName('Ocean exhibit'));

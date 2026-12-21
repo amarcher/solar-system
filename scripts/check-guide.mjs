@@ -525,6 +525,20 @@ try {
         if(i<5)await say('Next stop');
       }
       await say('End journey');
+      await p.waitForFunction(()=>!location.search.includes('journey='));
+      const dive=p.url();
+      await say('Why does Europa have an ocean?');
+      await wait('repeating rhythm');
+      await say('Is this ocean real?');
+      await wait('indirect evidence');
+      assert.equal(p.url(),dive);
+      await say('Show me why Europa has an ocean');
+      for(let i=5;i<=7;i++){
+        await wait('[The Dance of the Moons '+i+' of 7]');
+        console.log('Europa from tides to water',i);
+        if(i<7)await say('Next stop');
+      }
+      await say('End journey');
       await say('Go back');
       await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
       await say('Dive into the ocean of Enceladus');
