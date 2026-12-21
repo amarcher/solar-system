@@ -8,6 +8,8 @@ const browser = await chromium.launch({
 });
 try {
   for (const [scene, entry, path] of [
+    ['gallery', 'kraken', '/'],
+    ['gallery-phone', 'titan', '/'],
     ['flyover', 'kraken', '/planets/saturn?pilot=1&moon=titan&shot=kraken&fly=1&look=photo'],
     ['landing', 'titan', '/planets/saturn?pilot=1&moon=titan&land=1'],
     ['kraken', 'kraken', '/?scene=kraken'],
@@ -18,17 +20,20 @@ try {
     ['stationary-phone', 'titan', '/?scene=titan'],
     ['journey', 'kraken', '/?scene=kraken&journey=outer-worlds'],
   ]) {
+    const gallery = scene.startsWith('gallery');
     const journey = scene === 'journey';
     const portrait = scene.endsWith('-phone');
     const reduced = scene.startsWith('stationary');
     const page = await browser.newPage({
       baseURL: base.href,
       viewport: portrait ? { width: 390, height: 844 } : { width: 960, height: 540 },
+      hasTouch: portrait,
       reducedMotion: reduced ? 'reduce' : 'no-preference',
       serviceWorkers: 'block',
     });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    const covers = new Set();
     let release;
     const waiting = new Promise((resolve) => {
       release = resolve;
@@ -36,13 +41,41 @@ try {
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== base.origin) return route.abort();
+      if (url.pathname.startsWith('/scenes/arrival/')) covers.add(url.pathname);
       if (url.pathname.includes('/PilotScene')) await waiting;
       return route.continue();
     });
     await page.goto(path, {
       waitUntil: 'domcontentloaded',
     });
-    assert.equal(await page.locator('#root').getAttribute('data-titan-entry'), entry);
+    if (gallery) {
+      assert.equal(covers.size, 0, 'ordinary overview fetched Titan covers');
+      const open = async () => {
+        const scenes = page.getByRole('button', { name: 'Explore scenes', exact: true });
+        const tile = page.locator('.scene-picker [data-scene-id="' + entry + '"]');
+        if (portrait) await scenes.tap();
+        else await scenes.click();
+        const path = portrait ? '/scenes/arrival/dunes-portrait.webp' : '/scenes/arrival/coast.webp';
+        await page.waitForFunction((url) => performance.getEntriesByName(new URL(url, location.href).href).length > 0, path);
+        assert.ok(covers.has(path));
+        if (portrait) await tile.tap();
+        else {
+          await tile.hover();
+          await tile.locator('video[data-ready]').waitFor();
+          await tile.click();
+        }
+      };
+      await open();
+      // Cancel a pending arrival. Reopening must arm a fresh handoff.
+      if (portrait) {
+        await page.locator('[data-solar-canvas] > [data-titan-entry]').waitFor();
+        await page.goBack();
+        await page.locator('[data-solar-canvas] > [data-titan-entry]').waitFor({state:'detached'});
+        await open();
+      }
+    } else {
+      assert.equal(await page.locator('#root').getAttribute('data-titan-entry'), entry);
+    }
     const poster = page.locator('[data-solar-canvas] > [data-titan-entry="' + entry + '"]');
     await poster.waitFor({ timeout: 8000 });
     await page.locator('[data-solar-canvas] canvas').waitFor();

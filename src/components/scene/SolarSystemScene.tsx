@@ -197,8 +197,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   // Keep the simulation mounted behind direct links. Only defer maps on
   // first entry, so a return from orbit never discards already visible maps.
-  const [entry] = useState(entryScene);
-  const [initialEntry, setInitialEntry] = useState(!!entry);
+  const [initialEntry, setInitialEntry] = useState(!!entryScene);
   const deferOrbitMaps = !!entryScene;
   const pilot = visit?.settings.pilot;
   const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
@@ -216,13 +215,16 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const entryIce = useEntryIce(dive === 'europa' || nearby === 'europa', dive === 'europa');
   const lineup = site?.feature === 'tide-lineup' ? pilot?.alignmentClock : undefined;
   const lunarLighting = pilot?.aim.sunrise || pilot?.aim.dated;
-  const covered = initialEntry && deferOrbitMaps && (!visit || (site?.level === 'surface' && site.moon === 'titan'));
-  // A direct Titan link hides the orbits before the pilot module arrives.
-  // Keep the poster until the local terrain pass has actually drawn.
-  const [landscapeDrawn, setLandscapeDrawn] = useState(false);
-  const poster = covered && !landscapeDrawn && entry === entryScene &&
-    (entry === 'kraken' || entry === 'titan') ? entry : null;
-  const showLabels = requestedLabels && !covered;
+  const onTitan = site?.level === 'surface' && site.moon === 'titan';
+  const covered = initialEntry && deferOrbitMaps && (!visit || onTitan);
+  // The gallery closes before the lazy pilot publishes its first visit.
+  // Hold the matching landscape over the orbit view on every new launch.
+  // A live pilot handles its own moon-to-moon flights without this cover.
+  const target = entryScene === 'kraken' || entryScene === 'titan' ? entryScene : undefined;
+  const [arrival, setArrival] = useState(target);
+  const poster = !visit ? target : onTitan && arrival === target ? arrival : undefined;
+  if (poster !== arrival) setArrival(poster);
+  const showLabels = requestedLabels && !covered && !poster;
   const deferring = !!(initialEntry && deferOrbitMaps && (covered || lineup || lunarLighting));
   useEffect(() => {
     if (initialEntry && !deferring) setInitialEntry(false);
@@ -406,7 +408,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {quasiMoon && mode === 'orrery' && <Suspense fallback={null}><QuasiMoonScene {...quasiMoon} overview={nav.level === 'system'} /></Suspense>}
         {tides && <InlineTidesOverlay />}
 
-        {visit ? <VisitRig onLandscapeDrawn={poster ? () => setLandscapeDrawn(true) : undefined} composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
+        {visit ? <VisitRig onLandscapeDrawn={poster ? () => setArrival(current => current === poster ? undefined : current) : undefined} composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
           <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
         ) : mode === 'sky' ? (
           <TerrestrialRig
