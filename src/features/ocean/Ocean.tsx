@@ -13,6 +13,8 @@ import {
   RedFormat,
   RepeatWrapping,
   Scene,
+  Quaternion,
+  Vector3,
 } from 'three';
 import { geology, generator } from './geology';
 import { oceanGeometry, type OceanData } from './prepare';
@@ -152,14 +154,16 @@ void main(){
  gl_Position=projectionMatrix*mv;
 }`;
 type OceanProps = { model: Dive; cache?: ReadonlyMap<Sea, OceanData> };
-export function Ocean({ model, cache, xr = false }: OceanProps & { xr?: boolean }) {
+export function Ocean({ model, cache, xr = false, viewCamera }: OceanProps & { xr?: boolean; viewCamera?: PerspectiveCamera }) {
   const root = useRef<Group>(null);
   const progress = useRef(0);
   const sea = model.body;
-  const { result, snow, uniforms } = useMemo(() => {
+  const listener = useMemo(() => ({ ear: new Vector3(), right: new Vector3(), rotation: new Quaternion() }), []);
+  const { result, snow, uniforms, mouths } = useMemo(() => {
     const geo = oceanGeometry(sea, cache?.get(sea));
     return {
       result: geo.result,
+      mouths: sea === 'enceladus' ? geo.mouths : [],
       snow: drift(geo, sea === 'enceladus'),
       uniforms: {
         europa: { value: sea === 'europa' },
@@ -195,6 +199,16 @@ export function Ocean({ model, cache, xr = false }: OceanProps & { xr?: boolean 
       pos.y = 31 * MathUtils.smootherstep(progress.current, 0, 1);
     } else pos.y = MathUtils.damp(pos.y, dest, 1.1, dt);
     if (Math.abs(pos.y - dest) < 0.02) pos.y = dest;
+    if (model.sound?.enabled) {
+      const { ear, right, rotation } = listener;
+      const camera = viewCamera ?? gl.xr.getCamera();
+      const world = root.current!;
+      world.worldToLocal(camera.getWorldPosition(ear));
+      right.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+      right.applyQuaternion(world.getWorldQuaternion(rotation).invert());
+      const visibility = xr && gl.xr.getSession()?.visibilityState;
+      model.sound.render(!!visibility && visibility !== 'visible', pos.y / 31, ear, right, mouths);
+    }
   });
   return (
     <group name={model.title} ref={root}>
@@ -252,5 +266,5 @@ export function OceanLayer({ model, cache }: OceanProps) {
     gl.clear();
     gl.render(scene, camera);
   }, 10);
-  return createPortal(<Ocean model={model} cache={cache} />, scene);
+  return createPortal(<Ocean viewCamera={camera} model={model} cache={cache} />, scene);
 }

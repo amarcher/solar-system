@@ -909,3 +909,11 @@ Look down and select the winding route icon, or ask Stella to “show me the jou
 The installed room adds about 6 MiB for covers, the Voyager photo and route, the ring breakup, Cassini polar imagery, Earth night lights and regional Tycho elevation. Run `XR_BOOT=1 XR_OFFLINE=1 XR_OFFLINE_JOURNEYS=1 node scripts/check-headset.mjs http://localhost:4326` against the production preview for all nine offline entries. This checks first stops only. Live voice, news and additional streamed content still require connectivity.
 
 On a scripted server run `XR_JOURNEY_GALLERY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324`. Try `HAND=1` or `XR_BROWSE_VOICE=1` with and without `ROOM_GUIDE=1 XR_SPACE=1`. On the physical headset check whether newcomers find the route icon, can reach the upper corners and can tell which trip they are about to start.
+
+### Listening under the ice
+
+Open Europa or Enceladus in The Ocean Worlds. In a dive, the speaker cycles through soft, louder and off. Turn toward the creaking seam, then descend. The creak fades into deeper water. Only Enceladus adds rushing water at the possible vents. These are synthesized stereo illustrations with local direction cues. The ocean notes and Stella explain their origin.
+
+Each dive starts silent. Motion pause quiets the mix. Narration and conversation lower it. Ask “What am I hearing?” or “Mute ocean sounds”. Starting the audio takes a deliberate selection. In a room, choose Go to space before entering the water.
+
+Run `node scripts/check-oceans.mjs http://localhost:4326` for stereo levels, pause and cleanup on desktop and touch. On the scripted server use `OCEANS=1 node scripts/check-guide.mjs http://localhost:4324` and `OCEANS=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1 XR_SPACE=1`. Check head turns and speech intelligibility with a wearer.

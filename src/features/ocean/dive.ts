@@ -1,3 +1,4 @@
+import type { useOceanSound } from './oceanSound';
 import { MathUtils } from 'three';
 
 export type Sea = 'europa' | 'enceladus';
@@ -8,7 +9,7 @@ export const sources = {
     'https://www.jpl.nasa.gov/news/spacecraft-data-suggest-saturn-moons-ocean-may-harbor-hydrothermal-activity/',
 };
 export const credit =
-  'Artist’s impression under probe lights. Ice, currents, rocks and possible vents are imagined. Depths are compressed. No camera has visited these waters.';
+  'Artist’s impression under probe lights. Sounds, ice, currents, rocks and possible vents are imagined. Depths are compressed. No camera has visited these waters.';
 function clean(message: string) {
   return message
     .toLowerCase()
@@ -54,6 +55,13 @@ export class Dive {
   changed() {
     this.listeners.forEach((f) => f());
   }
+  sound?: ReturnType<typeof useOceanSound>;
+  attachSound(sound: NonNullable<Dive['sound']>) {
+    this.sound = sound;
+    return () => {
+      if (this.sound === sound) this.sound = undefined;
+    };
+  }
   notes = false;
   deep = false;
   light = true;
@@ -87,11 +95,13 @@ export class Dive {
       this.evidence +
       ' ' +
       credit +
-      ' Offer “descend to the seafloor”, “ascend to the ice” or “turn off the lamp”.'
+      ' The speaker enables imagined sounds. You can mute ocean sounds. Offer “descend to the seafloor”, “ascend to the ice” or “turn off the lamp”.'
     );
   }
   command(message: string, back: () => void) {
     const q = clean(message);
+    const audio = this.sound?.answer(q);
+    if (audio) return audio;
     if (/^(?:go back|back|leave the ocean|return to orbit)$/.test(q)) {
       back();
       return 'Leaving the ocean.';

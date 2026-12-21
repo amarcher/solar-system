@@ -85,6 +85,7 @@ export function useEnvironmentSound<T extends unknown[]>(
   paused: boolean,
   mix: Mix<T>,
   explanation: string,
+  visit: unknown = name,
 ) {
   const [index, setIndex] = useState(0);
   const audio = useRef<ReturnType<typeof createEnvironment<T>> | null>(null);
@@ -92,14 +93,14 @@ export function useEnvironmentSound<T extends unknown[]>(
     audio.current?.close();
     audio.current = null;
   };
-  const [last, setLast] = useState(name);
-  if (name !== last) {
-    setLast(name);
+  const [last, setLast] = useState(visit);
+  if (visit !== last) {
+    setLast(visit);
     setIndex(0);
   }
   useEffect(() => {
     if (name) return stop;
-  }, [name]);
+  }, [name, visit]);
   const set = (next: number) => {
     if (!name) return;
     if (!next) stop();
@@ -143,7 +144,7 @@ export function useEnvironmentSound<T extends unknown[]>(
         if (control[1] === 'enable' || control[1] === 'turn on')
           return index
             ? name + ' sounds are already enabled.'
-            : 'Only the visitor can enable illustrated sounds. Select the speaker under More controls.';
+            : 'Only the visitor can enable illustrated sounds. Select the speaker' + (name === 'ocean' ? ' in the dive.' : ' under More controls.');
         set(0);
         return name + ' sounds off. Stella’s voice stays on.';
       }

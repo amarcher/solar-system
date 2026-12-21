@@ -51,6 +51,7 @@ import {
   elements,
 } from '../mercury/dawn';
 import { rocks, terrainSource } from '../pilot/rockyWorld';
+import { useOceanSound } from '../ocean/oceanSound';
 import { Dive, sources, credit } from '../ocean/dive';
 import { Plumes, limits, title } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
@@ -120,6 +121,7 @@ export function StudyDialog({
   back,
   voice,
   talking,
+  narrating,
   guide,
   dive,
 }: {
@@ -129,6 +131,7 @@ export function StudyDialog({
   back: () => void;
   voice?: () => void;
   talking: boolean;
+  narrating?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [notes, read] = useState(false);
@@ -201,6 +204,7 @@ export function StudyDialog({
   const descent = model instanceof Descent ? model : undefined;
   const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
+  const oceanSound = useOceanSound(sea, talking || !!narrating);
   const toggle = () =>
     model instanceof BlueDot ||
     model instanceof Dawn ||
@@ -654,6 +658,7 @@ export function StudyDialog({
               {button('light', model.light ? 'Turn off the lamp' : 'Turn on the lamp', () =>
                 model.command(model.light ? 'turn off the lamp' : 'turn on the lamp', back),
               )}
+              {button(oceanSound.icon, oceanSound.label, oceanSound.cycle)}
             </>
           ) : model instanceof Plumes ? (
             <>

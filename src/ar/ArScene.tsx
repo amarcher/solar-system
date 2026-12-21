@@ -22,6 +22,7 @@ import {LunarShadow,lunarRequest} from './lunarShadow';
 import {LunarShadowModel} from './LunarShadowModel';
 import {Dawn,title as sunriseTitle,requestDawn,explanation as sunriseExplanation} from '../features/mercury/dawn';
 import {Sunrise} from '../features/mercury/Sunrise';
+import { useOceanSound } from '../features/ocean/oceanSound';
 import {Dive,credit,diveRequest,type Sea} from '../features/ocean/dive';
 import {Ocean} from '../features/ocean/Ocean';
 import {Enceladus} from '../features/plumes/Enceladus';
@@ -3318,6 +3319,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const strip=!!descent?.instruments && !descent.notes;
   const venusNotes=descent?.notes?greenhouse+' Illustrated descent, rocks and clouds. Magellan relief when available.':descent?.instruments?readout(descent.height):undefined;
   const dawnNotes=dawn?.notes?sunriseExplanation+' MESSENGER regional relief when available. Artist’s foreground. 20 days in 32 seconds.':undefined;
+  const oceanSound = useOceanSound(virtual ? dive : undefined, stella==='on'||stella==='connecting'||!!narration?.enabled);
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
   const sunsetNote=sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
@@ -3524,6 +3526,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('back','Back to '+dive.name,back);
     add(dive.deep?'up':'land',dive.deep?'Ascend to the ice':'Descend to the seafloor',()=>dive.depth(!dive.deep));
     add('light',dive.light?'Turn off the lamp':'Turn on the lamp',()=>dive.command(dive.light?'Turn off the lamp':'Turn on the lamp',back));
+    if(virtual) add(oceanSound.icon,oceanSound.label,oceanSound.cycle,oceanSound.enabled);
     add('info',dive.notes?'Hide ocean notes':'About the ocean',()=>{dive.notes=!dive.notes;dive.changed()});
     motion(dive.paused,()=>dive.command(dive.paused?'resume':'pause',back));
   } else if(plumes){
