@@ -113,7 +113,7 @@ function offlineRoom(): Plugin {
         // can pan and zoom the overview images without the network.
         'scenes/curiosity/preview.webp', 'scenes/perseverance/preview.webp',
         'scenes/bennu-ola.bin', 'models/voyager.glb',
-        'scenes/PIA07232.jpg', 'scenes/hexagon.jpg', 'scenes/earth-night.webp', 'scenes/io-plains.webp', 'scenes/io-heat.webp',
+        'scenes/PIA07232.jpg', 'scenes/hexagon.jpg', 'scenes/gale-sunset.jpg', 'scenes/earth-night.webp', 'scenes/io-plains.webp', 'scenes/io-heat.webp',
         'scenes/kraken.webp', 'scenes/ring-ice.webp', 'scenes/inside-io.webp', 'scenes/titan.webp']) files.add(path)
       for (const size of ['1k', '2k']) {
         const folder = 'textures/' + size

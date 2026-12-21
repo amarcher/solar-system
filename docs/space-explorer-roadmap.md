@@ -971,3 +971,11 @@ Open [a counted lap](https://spaceexplorer.tech/?scene=resonance&lap=0&compare=c
 The circular scale uses [orbital periods](https://ssd.jpl.nasa.gov/sats/elem/) rounded in the moon catalog. Callisto’s starting direction is arbitrary and spacing is compressed. This reference does not participate in the inner moons’ illustrated tugs or predict positions for a date. The flat camera holds Jupiter’s solar bearing while measuring. Head tracking remains independent.
 
 For mouse and touch, run `CALLISTO_LAP=1 BASE_URL=http://localhost:4331 node scripts/check-sweep.mjs` against the built preview. On the scripted server run `CALLISTO_LAP=1 ORBIT_COUNT=1 node scripts/check-guide.mjs http://localhost:4324` and `CALLISTO_LAP=1 ORBIT_COUNT=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1`. Confirm the sightline and legibility on a physical headset.
+
+### Sunset on Mars
+
+Choose Sunset on Mars in the Mars gallery or ask Stella “Show me a sunset on Mars”. The [web view](https://spaceexplorer.tech/planets/mars?observation=gale-sunset) fills the screen around the glow. The [headset](https://spaceexplorer.tech/ar?observation=gale-sunset) shows the original frame proportions on a plate. Tap to play or pause, drag across the view to scrub, or use the lens for a closer look at the ridge. Reduced motion starts on the first photograph. Ask “Why is the sky blue?”, “Is this real time?” or “Show me the last frame”.
+
+[Curiosity Mastcam PIA19401](https://science.nasa.gov/resource/sunset-at-mars-gale-crater-curiosity/), NASA/JPL-Caltech/MSSS/Texas A&M Univ. Four calibrated, white-balanced exposures span six minutes and 51 seconds. The app holds each for two seconds. The sequence is a fixed viewpoint, with no synthesized frames. The gallery thumbnail crops the first photograph. The 1344 × 1080 H.264 sequence loads on demand.
+
+Run `GALE=1 SHOTS=1 BASE_URL=http://localhost:4331 node scripts/check-hexagon.mjs` on a production preview and repeat without GALE for Cassini. The scripted guide and headset checks with `CORONAGRAPH=1` exercise Mars, Saturn and Roman together. Check both room and VR modes.

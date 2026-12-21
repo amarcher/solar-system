@@ -358,3 +358,20 @@ it('keeps the Selk radar in the landing region and preserves the source coordina
   expect(photoBrief({...dunes,marker:undefined})).not.toContain('Linear dunes enlarged');
   expect(photoBrief({...dunes,status:'failed'})).not.toContain('organic sand');
 });
+
+it('opens Curiosity’s four photographs and keeps a fixed crop on the ridge', () => {
+  expect(archiveRequest('Stella, can we watch the blue sunset on Mars?')).toBe('gale-sunset');
+  expect(archiveRequest('Show me a Martian sunset')).toBe('gale-sunset');
+  expect(archiveRequest('Why are sunsets blue on Mars?')).toBeUndefined();
+  expect(archiveRequest('Show me a sunset')).toBeUndefined();
+  const mars = ready('gale-sunset');
+  expect(mars.player).toBeDefined();
+  expect(adjacentPhoto(mars, 1)).toBe('gale-sunset');
+  expect(photoBrief(mars)).toContain('Loading');
+  mars.playback = 'last';
+  const close = pointOut(mars,'Show me the blue glow')!;
+  expect(close.detail?.x).toBeCloseTo(.346);
+  expect(close.detail?.y).toBeCloseTo(.447);
+  expect(photoBrief(close)).toContain('Holding the last frame');
+  expect(pointOut(close,'zoom out')?.detail).toBeUndefined();
+});

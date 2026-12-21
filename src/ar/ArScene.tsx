@@ -3080,6 +3080,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
     } else if (!surface && target === 'mars') {
       choices.push({icon:'room',label:'Valles Marineris',cue:'Compare elevations in a 3D map of Melas Chasma.',press:()=>showPhoto('melas')});
+      choices.push({path:'gale-sunset.jpg',icon:'play',label:'Sunset on Mars',cue:'Watch the Sun slip behind a ridge in four Curiosity photographs.',press:()=>showPhoto('gale-sunset')});
       choices.push({path:'perseverance.webp',icon:'photo',label:'Perseverance panorama',press:()=>showPhoto('perseverance')});
       choices.push({path:'curiosity.webp',icon:'photo',label:'Curiosity panorama',press:()=>showPhoto('curiosity')});
     } else if (!surface && target === 'earth' && !signal) {
@@ -3622,6 +3623,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     } else if (photo.player) {
       const player = photo.player;
       if (photo.status === 'ready') {
+        if ('instrument' in photo.image && photo.image.instrument === 'gale-sunset' && !photo.detail) add('lens','Show blue glow',()=>changePhoto(pointOut(photo,'show the blue glow')!));
         if ('instrument' in photo.image && photo.image.instrument === 'hexagon' && !photo.detail) add('lens','Show pale storm',()=>changePhoto(pointOut(photo,'show the pale storm')!));
         if (photo.playback === 'last') add('replay','Replay sequence',()=>player.run('replay'));
         else motion(photo.playback !== 'playing',()=>player.run('toggle'));

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
+const mars = !!process.env.GALE;
 const baseURL = process.env.BASE_URL || 'http://localhost:4326';
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -31,12 +32,14 @@ try {
     };
     const shot = async (name) => {
       if (process.env.SHOTS)
-        await p.screenshot({ path: '/tmp/hexagon-' + width + name + '.jpg', quality: 96 });
+        await p.screenshot({ path: ('/tmp/' + (mars ? 'gale-' : 'hexagon-')) + width + name + '.jpg', quality: 96 });
     };
-    await p.goto('/planets/saturn' + (touch ? '?observation=hexagon' : ''));
+    const planet = mars ? 'Mars' : 'Saturn';
+    const subject = mars ? 'gale-sunset' : 'hexagon';
+    await p.goto('/planets/' + planet.toLowerCase() + (touch ? '?observation=' + subject : ''));
     if (!touch) {
-      await press('Explore scenes at Saturn');
-      await press('Saturn’s hexagon');
+      await press('Explore scenes at '+planet);
+      await press(mars ? 'Sunset on Mars' : 'Saturn’s hexagon');
     }
     const video = p.locator('.polar-frames video');
     await video.waitFor();
@@ -47,10 +50,16 @@ try {
     }
     await p.waitForFunction(() => document.querySelector('.polar-frames video').currentTime > 0.5);
     await shot('full');
-    await press('Show pale storm');
+    if (mars) {
+      await p.mouse.move(width/2,height/2);
+      await p.waitForFunction(()=>!!document.querySelector('[data-gale][data-quiet]'));
+      await shot('quiet');
+      await p.mouse.move(width/2+35,height/2);
+    }
+    await press(mars ? 'Show blue glow' : 'Show pale storm');
     await p.waitForFunction(() => document.querySelector('.polar-frames video').ended);
     await shot('storm');
-    assert.equal(await video.evaluate((v) => v.duration), 4);
+    assert.equal(await video.evaluate((v) => v.duration), mars ? 8 : 4);
     const last = await video.screenshot();
     await press('Replay sequence');
     await press('Pause sequence');
@@ -71,10 +80,10 @@ try {
     }
     if (touch) await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     else await p.mouse.up();
-    await p.waitForFunction(() => {
+    await p.waitForFunction(time => {
       const v = document.querySelector('.polar-frames video');
-      return !v.seeking && v.paused && v.currentTime === 0.25;
-    });
+      return !v.seeking && v.paused && v.currentTime === time;
+    }, mars ? 1 : .25);
     assert.notDeepEqual(await video.screenshot(), last);
     await press('Full image');
     await press('Back');
