@@ -8,6 +8,8 @@ const browser = await chromium.launch({
 });
 try {
   for (const [scene, entry, path] of [
+    ['detector', 'titan', '/?scene=titan&part=dragns'],
+    ['detector-phone', 'titan', '/?scene=titan&part=dragns'],
     ['eclipse', 'eclipse', '/?scene=eclipse'],
     ['eclipse-phone', 'eclipse', '/?scene=eclipse'],
     ['lineup', 'tide-lineup', '/?scene=tide-lineup'],
@@ -122,6 +124,19 @@ try {
     await poster.waitFor({ state: 'detached', timeout: 10000 });
     await page.waitForTimeout(1200);
     const stages = [{ name: 'entry', start: 0 }];
+    if (scene.startsWith('detector')) {
+      for (const name of ['Show the drill', 'Show DraGNS detectors']) {
+        stages.push({ name, start: frames.length });
+        const action = page.getByRole('button', { name, exact: true });
+        if (!(await action.isVisible())) {
+          if (portrait) await page.touchscreen.tap(60, 90);
+          else await page.mouse.click(60, 90);
+        }
+        if (portrait) await action.tap({ timeout: 4000 });
+        else await action.click({ timeout: 4000 });
+        await page.waitForTimeout(1100);
+      }
+    }
     if (scene === 'kraken' || scene === 'titan') {
       stages.push({ name: 'ascent', start: frames.length });
       await page.keyboard.press('ArrowUp');

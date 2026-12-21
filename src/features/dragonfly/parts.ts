@@ -1,8 +1,12 @@
+import { detectorReport, detectorRequest } from '../../data/dragns';
+
+export const detectorNote = 'Gold traces represent gamma rays reaching a detector on a skid. Blue traces represent neutrons bouncing back into a detector inside the craft. The paths, colors, locations and timing are illustrative. No data from Titan are shown.';
+
 // Part numbers come from the twelve printable assemblies in scripts/assets/dragonfly.py.
 // Parts 1 and 2 include the two skid rails, so use their local height as well.
 export const skidHeight = 0.19;
-export type CraftPart = 'antenna' | 'rotors' | 'skids';
-export const partIds = { antenna: 1, rotors: 2, skids: 3 };
+export type CraftPart = 'antenna' | 'rotors' | 'skids' | 'dragns';
+export const partIds = { antenna: 1, rotors: 2, skids: 3, dragns: 4 };
 export const hardwareSource =
   'https://science.nasa.gov/blogs/dragonfly/2026/07/09/nasas-dragonfly-clears-key-tests-as-titan-rotorcraft-takes-shape/';
 export const dimensionSource = 'https://science.nasa.gov/mission/dragonfly/spacecraft-and-instruments/';
@@ -26,6 +30,11 @@ export const hardware = {
     fact: `Each of four arms carries two rotors designed to turn in opposite directions. That makes eight. Each sweeps a circle ${rotorDiameter} metres across. Titan’s dense air helps them lift the science lab.`,
     source: dimensionSource,
   },
+  dragns: {
+    name: 'DraGNS',
+    fact: 'Dragonfly’s gamma-ray and neutron spectrometer will identify elements in the ground without drilling. This can help the team decide where to drill for samples to study molecules.',
+    source: detectorReport.link,
+  },
   skids: {
     name: 'Landing skids',
     fact: 'The two long runners under Dragonfly support the craft on the ground. ' + sampleFact,
@@ -41,6 +50,8 @@ export function assemblyPart(index: number, height: number): CraftPart | undefin
 
 export function partBrief(part?: CraftPart) {
   if (!part) return 'Offer “show me the rotors”, “highlight the antenna” or “show me how Dragonfly collects samples”.';
+  if (part === 'dragns') return 'DraGNS. ' + hardware.dragns.fact + ' ' + detectorNote +
+    ' Offer “show me the drill” to compare. Source: ' + detectorReport.link;
   const item = hardware[part];
   return (
     item.name +
@@ -51,7 +62,7 @@ export function partBrief(part?: CraftPart) {
     (part === 'rotors'
       ? ' The pale blue circles trace the upper rotors and amber circles trace the lower ones. The craft is parked. The demonstration speed and sound are illustrative.'
       : '') +
-    (part === 'skids' ? ' ' + sampleNote : '') +
+    (part === 'skids' ? ' ' + sampleNote + ' Offer “show me the detectors” to compare.' : '') +
     ' The color is a guide. The part may be hidden from this angle. Offer “clear highlight”. Source: ' +
     item.source
   );
@@ -81,17 +92,22 @@ export function craftReading(
     )
   )
     return dimensions + ' Source: ' + dimensionSource;
+  if (/^(?:what is dragns|what (?:does|will) dragns (?:measure|do)|how (?:does|will) dragonfly study the ground)$/.test(text) ||
+      (selected === 'dragns' && /^(?:what (?:is|are|do) (?:the |those )?(?:gold|blue|gold and blue|blue and gold) (?:dots|lines|traces|particles|signals)(?: mean)?|how is (?:this|it) different from (?:the )?drill)$/.test(text)))
+    return hardware.dragns.fact + (selected === 'dragns' ? ' ' + detectorNote : '') + ' Source: ' + detectorReport.link;
   const sampling = /^(?:show(?: me| us)? (?:how (?:dragonfly|it) (?:collects?|takes?|analyzes?) (?:a sample|samples)|(?:the |a |dragonfly's )?(?:sample (?:path|transfer|route)|drill|sampling system))|(?:collect|take|trace|follow) (?:a |the )?sample)$/.test(text);
   if (/^(?:how (?:does|will|can) (?:dragonfly|it) (?:take|collect|analyze) (?:a sample|samples)|what (?:is|are) (?:draco|drams))$/.test(text) ||
       (selected === 'skids' && /^(?:what are (?:the |those )?(?:gold|golden|glowing) (?:dots|grains|particles)|where (?:does|do) (?:the |those )?(?:sample|grains|particles) go|what happens (?:to the sample|next))$/.test(text)))
     return sampleFact + (selected === 'skids' ? ' ' + sampleNote : '') + ' Source ' + sampleSource;
-  if (sampling) {
-    if (flying) return 'Wait until Dragonfly lands before sampling.';
+  if (sampling || detectorRequest(text)) {
+    const part = sampling ? 'skids' : 'dragns';
+    if (flying) return sampling ? 'Wait until Dragonfly lands before sampling.' : 'Wait until Dragonfly lands before inspecting DraGNS.';
     if (frame) {
-      const unavailable = frame('skids');
+      const unavailable = frame(part);
       if (unavailable) return unavailable;
-    } else if (select) select('skids');
+    } else if (select) select(part);
     else return 'Inspect the parked Dragonfly first.';
+    if (!sampling) return partBrief(part);
     return 'Landing skids highlighted. ' + sampleFact + ' ' + sampleNote;
   }
   if (selected === 'skids' && /^(?:hide|stop|clear) (?:the )?(?:sample (?:path|transfer|route)|sampling)$/.test(text) && select) {

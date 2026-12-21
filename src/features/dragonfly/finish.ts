@@ -17,7 +17,7 @@ varying vec4 coating;
 varying vec3 localPoint;
 uniform float craftFocus;
 vec3 identify(vec3 base, float facing){
- if(craftFocus<.5)return base;
+ if(craftFocus<.5 || craftFocus==${partIds.dragns}.)return base;
  float part=coating.b;
  bool lit=craftFocus==${partIds.antenna}. ? part>2.5 && part<5.5 :
           craftFocus==${partIds.rotors}. ? part>6.5 && part<10.5 :

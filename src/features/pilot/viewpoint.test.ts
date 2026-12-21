@@ -225,3 +225,14 @@ it('keeps the source gravity comparison only for a shared tide on a member of th
     expect(readView(scene, url.search)?.fromPair).toBeUndefined();
   }
 });
+
+it('shares the detector view and preserves a changed camera over the news preset', () => {
+  const view = readView('titan', '?part=dragns')!;
+  expect(view.aim.dragonfly?.part).toBe('dragns');
+  expect(view.aim.cruise?.moving).toBe(false);
+  view.aim.dragonfly!.yaw = -1.7;
+  const link = new URL(viewLink(origin, {level:'surface', planet:'saturn', moon:'titan'}, view)!);
+  expect(readView('titan', link.search)?.aim.dragonfly).toMatchObject({part:'dragns',yaw:-1.7});
+  expect(readView('kraken', '?part=dragns')).toBeUndefined();
+  expect(readView('titan', '?part=dragns&viewpoint=bad')).toBeUndefined();
+});

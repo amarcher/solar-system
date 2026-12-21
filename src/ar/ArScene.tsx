@@ -1053,7 +1053,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [scoutHeld,setScoutHeld]=useState(false);
   const holdScout=(held:boolean)=>setScoutHeld(held);
   if(!byVehicle && scoutHeld)holdScout(false);
-  const drive=useRotorDrive(!!inspected && (byVehicle || showingCraft),scoutHeld,component==='skids',()=>{
+  const drive=useRotorDrive(!!inspected && (byVehicle || showingCraft),scoutHeld,component,()=>{
     if(inspected)setMark({model:inspected,part:'rotors'});
   },byVehicle?()=>{
     const a=surface!.anchor;
@@ -1501,6 +1501,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show(4);
     return true;
   };
+  function openDetector() {
+    if (!session || !flightRef.current.placed || surface || drive.flight) return false;
+    holdTravel();
+    openMiniature(roomDragonfly(trackedHead(),heading()), 'dragns');
+    return true;
+  }
   function showCraft(){
     if(!session || focusId!=='titan'||surface||!flightRef.current.placed)return false;
     openMiniature(roomDragonfly(trackedHead(),heading()), craft && mark?.model === craft ? mark.part : undefined);
@@ -3692,9 +3698,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('info', photo.credits ? 'Hide credits' : photo.relief ? 'Terrain credits' : 'Photo credits', () => changePhoto({...photo, credits:!photo.credits}), photo.credits);
     if (photo.detail) add('lens', 'Full image', () => changePhoto({...photo,galaxy:undefined,credits:false,marker:undefined,detail:undefined}));
   } else if(craft){
-    add('back','Back to Titan',back);
+    add('back',focusId === 'titan' ? 'Back to Titan' : 'Back to model',back);
     if(showingCraft){
       add(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running);
+      if (drive.detecting || drive.sampling) add('lens', drive.detecting ? 'Show the drill' : 'Show DraGNS detectors',
+        () => setMark({model:craft,part:drive.detecting ? 'skids' : 'dragns'}));
       add(miniatureSound.icon,miniatureSound.label,miniatureSound.cycle,miniatureSound.enabled);
     }
     if(craftStatus==='failed')add('replay','Retry Dragonfly',showCraft);
@@ -3748,6 +3756,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     else if (byVehicle) {
       add('fly','Fly Dragonfly',drive.depart);
       add(drive.running?'stop':'rotor',drive.label,drive.toggle,drive.running);
+      if ((drive.detecting || drive.sampling) && inspected) add('lens', drive.detecting ? 'Show the drill' : 'Show DraGNS detectors',
+        () => setMark({model:inspected,part:drive.detecting ? 'skids' : 'dragns'}));
       if (drive.running) add('wind',drive.washLabel,drive.toggleWash,!drive.gentle);
       else if (drive.compareBed) add('wind',drive.bedLabel,drive.toggleBed,drive.before);
       add('previousPhoto', 'Step left around Dragonfly', () => stepAround(-1));
@@ -4091,7 +4101,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
       lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
       gravity: aurora.compare ? goldGuide + ' Offer “hide the gold trace” to return.' : tidalView ? (canMap ? hideTideMap ? 'Orbit map hidden. Offer “show the orbit map”. ' : mapHint : '') + 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity, acceleration) : undefined,
-      section:globe?.section,rock,openBennu,signal:signal?.model,openSignal,
+      section:globe?.section,rock,openBennu,openDetector,signal:signal?.model,openSignal,
       photo,
       reducedWinds: reducedMotion,
       windGrid,

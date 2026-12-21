@@ -1,3 +1,4 @@
+import type { CraftPart } from './parts';
 import { guideNote, guideRequest, scoutReading } from './scoutGuide';
 import { sandNote, sandRequest } from './washField';
 import { useState } from 'react';
@@ -11,12 +12,13 @@ export const rotorNote =
 export function useRotorDrive(
   available: boolean,
   paused: boolean,
-  sampling: boolean,
+  part: CraftPart | undefined,
   highlight: () => void,
   launch?: () => ScoutFlight,
   setHeld?: (paused: boolean) => void,
   reframe?: (flight: ScoutFlight, fixed: boolean) => void,
 ) {
+  const sampling = part === 'skids' || part === 'dragns';
   const [visit, setVisit] = useState({ available, motion: rotorMotion() });
   if (visit.available !== available) setVisit({ available, motion: rotorMotion() });
   const motion = visit.motion;
@@ -106,7 +108,8 @@ export function useRotorDrive(
     toggleBed: () => setBefore(!before),
     washLabel: gentle ? 'More rotor wash' : 'Less rotor wash',
     toggleWash: () => adjust(!gentle),
-    sampling: available && sampling && !flight,
+    sampling: available && part === 'skids' && !flight,
+    detecting: available && part === 'dragns' && !flight,
     flight,
     depart,
     seek,

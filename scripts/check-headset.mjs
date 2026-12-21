@@ -254,7 +254,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -2874,6 +2874,28 @@ try {
       await browser.close();
       process.exit(0);
     }
+    if (process.env.DRAGNS) {
+      await p.waitForFunction(()=>window.guide);
+      await p.clock.setFixedTime(new Date('2026-12-21T12:00Z'));
+      await p.route('**/api/astronomy-news', r=>r.fulfill({json:[{
+        title:'NASA’s Dragonfly Gears Up to Probe Titan, Element by Element', published:'2026-12-18',
+        link:'https://science.nasa.gov/directorates/smd/nasas-dragonfly-gears-up-to-probe-titan-element-by-element/',
+        excerpt:'Engineers on Earth installed DraGNS on Dragonfly.',
+      }]}));
+      await say('Any Dragonfly news?');
+      await context('show me the detectors');
+      await say('Show me the detectors');
+      await p.waitForFunction(()=>!!scene.getObjectByName('DraGNS signals')?.instanceColor);
+      await context('Gold traces represent gamma rays');
+      await say('Back to the story');
+      await p.waitForFunction(()=>!scene.getObjectByName('DraGNS signals') &&
+        messages.filter(m=>m.includes('show me the detectors')).length >= 2);
+      assert.ok(await p.evaluate(()=>xr.isPresenting && eye.cameras.length === 2));
+      assert.deepEqual(guideErrors,[]);
+      console.log(room?'AR':'VR','DraGNS report round trip passed');
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.NEWS_TOOL) {
       await p.waitForFunction(() => window.guide);
       await checkNewsTool(p, true);
@@ -3085,6 +3107,12 @@ try {
         await p.screenshot({path:'/tmp/draco-'+(room?'room':'space')+'.jpg',quality:95});
         await say('What are those glowing grains?');
         await context('DraMS mass spectrometer');
+        await say('Show me the detectors');
+        await context('Gold traces represent gamma rays');
+        await p.waitForFunction(()=>!!scene.getObjectByName('DraGNS signals')?.instanceColor && !scene.getObjectByName('Titan grains'));
+        await p.screenshot({path:'/tmp/dragns-'+(room?'room':'space')+'.jpg',quality:95});
+        await say('Show me the drill');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Titan grains') && !scene.getObjectByName('DraGNS signals'));
         await select(name, skid);
         await p.waitForFunction(()=>!scene.getObjectByName('Titan grains'));
         await context('Offer “show me the rotors”');

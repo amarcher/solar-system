@@ -147,6 +147,7 @@ export interface ArControls {
   gravity?:string;
   compareTides:()=>boolean;
   insideIo?:boolean;
+  openDetector?:()=>boolean;
   openIoCutaway?:()=>boolean;
   forcing?:string;
   ioFlex?:boolean;
@@ -221,7 +222,7 @@ function describeView(id: string | null, view: ArControls | null) {
   if(view?.craftStatus){
     if(view.craftStatus==='loading')return 'Preparing the Dragonfly miniature. Wait for confirmation.';
     if(view.craftStatus==='failed')return 'Dragonfly could not load. Offer retry or back to Titan.';
-    return 'Dragonfly miniature ready. The floating model is adapted from NASA’s printable rotorcraft. Colors and size are illustrative. Drag to rotate, use two hands to reposition and resize. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to Titan”. ' + partBrief(view.component) + (view.rotorsOn?' Rotor demo enabled. Offer “stop the rotors”.':' Offer “spin the rotors”.');
+    return 'Dragonfly miniature ready. The floating model is adapted from NASA’s printable rotorcraft. Colors and size are illustrative. Drag to rotate, use two hands to reposition and resize. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to the model”. ' + partBrief(view.component) + (view.rotorsOn?' Rotor demo enabled. Offer “stop the rotors”.':' Offer “spin the rotors”.');
   }
   if(view?.signal)return view.signal.brief(true);
   if(view?.lineup) return '[Tidal comparison] By default the three portraits are equal in size. Io, Europa and Ganymede from left to right on opening. The dashed circles show equal-volume spheres. Gold, blue and violet dots track orbital longitude. Each deformation is independently exaggerated under fixed lighting. Compare timing only. Offer “play one lap” to fill a dot below each moon per completed orbit and stop after one Ganymede lap. Select a moon to follow, drag one sideways to scrub, or go back to the orbits. ' +
@@ -331,6 +332,10 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       const suggestions = sceneSuggestions();
       const news = headsetNews(id => id === 'sunsets'
         ? controls.current?.openStudy('sunsets') ?? false
+        : id === 'close-dragns'
+        ? !!controls.current?.craftStatus && controls.current.back(true)
+        : id === 'dragns'
+        ? controls.current?.openDetector?.() ?? false
         : id === 'inside-io'
         ? controls.current?.openIoCutaway?.() ?? false
         : id === 'bennu' || id === 'nightingale'

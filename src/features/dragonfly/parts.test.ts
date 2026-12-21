@@ -51,3 +51,15 @@ it('shows sample transfer only on the parked craft and answers without changing 
   craftReading('Hide the sample path', 'skids', select);
   expect(select).toHaveBeenLastCalledWith();
 });
+
+it('distinguishes a ground survey from a physical sample', () => {
+  const select = vi.fn();
+  expect(craftReading('What does DraGNS measure?', 'skids', select)).toContain('without drilling');
+  expect(craftReading('What are those blue dots?', 'dragns', select)).toContain('neutrons');
+  expect(craftReading('Show me the detectors', undefined, select, undefined, true)).toContain('lands');
+  expect(select).not.toHaveBeenCalled();
+  expect(craftReading('Show me the detectors', 'skids', select)).toContain('gamma rays');
+  expect(select).toHaveBeenCalledWith('dragns');
+  expect(craftReading('Show me the drill', 'dragns', select)).toContain('molecules');
+  expect(select).toHaveBeenLastCalledWith('skids');
+});

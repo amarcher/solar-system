@@ -15,6 +15,7 @@ import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
 import { voyagerReport } from '../data/voyager';
 import { Signal, voyagerRequest } from '../features/voyager/model';
 import { selectReports, noReport, newsFilter, publicationBrief, type PublicationWindow } from './newsTopic';
+import { detectorReport, detectorOffer, detectorRequest, detectorOpening } from '../data/dragns';
 import { bennuReport } from '../data/bennu';
 import { Bennu, bennuCommand, sampleRequest } from '../features/bennu/model';
 import { goldReport, goldBrief, goldCommand, goldDates } from './escapade';
@@ -107,7 +108,7 @@ function atlasFromUrl() {
   return view;
 }
 
-export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showTitanImage?: (view: 'titan' | 'vims') => void, showIo?: () => void, showAurora?: () => void) {
+export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showTitanImage?: (view: 'titan' | 'vims') => void, showIo?: () => void, showAurora?: () => void, showDetector?: () => void) {
   const openJournal = useJournal();
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
@@ -292,6 +293,15 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     showIo();
     return junoOpening;
   }
+  const isDetector = visible?.link === detectorReport.link && !!showDetector;
+  function openDetector() {
+    if (!isDetector || !showDetector || !reader) return;
+    bookmark.current = reader;
+    detail.current = { origin: location.href, destination: location.pathname };
+    close();
+    showDetector();
+    return detectorOpening;
+  }
   const isDragonfly = visible?.archived === 'dragonfly' && !!showTitanImage;
   const isCassini = visible?.archived === 'cassini-glint' && !!showTitanImage;
   function openTitanImage() {
@@ -457,6 +467,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                     : publicationBrief(reader.period) + newsBrief(visible ? [visible] : []) +
                       (visible ? '' : archiveHint(reader.topic)) +
                       (worlds.length ? ' Related models available on request: ' + worlds.map(w=>w.name).join(', ') + '. Wait for a choice.' : '') +
+                      (isDetector ? ' ' + detectorOffer : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
                       (isCassini ? ' ' + cassiniOffer : '') +
                       (isSunset ? ' '+sunsetOffer : '') +
@@ -571,6 +582,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       if (junoCutaway(message)) return openIo() ?? 'The cutaway is unavailable in this view. Stay with the story.';
     }
     if (wantsStoryArchive(message)) return browseStories();
+    if (!atlas && isDetector && detectorRequest(message)) return openDetector();
     if (!atlas && isCassini) {
       const evidence = glintAnswer(message);
       if (evidence) return 'Answer in place. ' + evidence;
@@ -813,7 +825,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     reader,
     allStories,
     showHeadlines, chooseHeadline,
-    browseStories, isAurora, openAurora, isDragonfly, isCassini, openTitanImage, isJuno, openIo,
+    browseStories, isDetector, openDetector, isAurora, openAurora, isDragonfly, isCassini, openTitanImage, isJuno, openIo,
     debut, selectRoman, beta, openClip, clipControl, clipStatus,
     terraUnavailable,
     comparisonUnavailable,

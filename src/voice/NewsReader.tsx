@@ -19,9 +19,9 @@ import { useEffect, useRef } from 'react';
 import type { useNewsReader } from './useNewsReader';
 import './NewsReader.css';
 
-function StoryModel({ id, open }: { id: 'voyager' | 'bennu' | 'inside-io'; open: () => void }) {
+function StoryModel({ id, open }: { id: 'voyager' | 'bennu' | 'inside-io' | 'titan'; open: () => void }) {
   const preview = useScenePreview();
-  const action = id === 'inside-io' ? 'Look inside Io' : id === 'voyager' ? 'Send a signal to Voyager' : 'Explore Bennu in 3D';
+  const action = id === 'titan' ? 'See how DraGNS works' : id === 'inside-io' ? 'Look inside Io' : id === 'voyager' ? 'Send a signal to Voyager' : 'Explore Bennu in 3D';
   return (
     <button
       type="button"
@@ -33,7 +33,7 @@ function StoryModel({ id, open }: { id: 'voyager' | 'bennu' | 'inside-io'; open:
       <ScenePreview id={id} playing={preview.playing} />
       <span>
         {action} ↗
-        <small>{id === 'inside-io' ? 'Illustrated cutaway' : id === 'voyager' ? 'Model · NASA VTAD' : '3D shape · NASA SVS / OSIRIS-REx / CSA / York University'}</small>
+        <small>{id === 'titan' ? 'Illustration · NASA Dragonfly model' : id === 'inside-io' ? 'Illustrated cutaway' : id === 'voyager' ? 'Model · NASA VTAD' : '3D shape · NASA SVS / OSIRIS-REx / CSA / York University'}</small>
       </span>
     </button>
   );
@@ -217,6 +217,7 @@ export function NewsReader({
                     <span>Watch the auroras ↗<small>{auroraPhoto.credit}</small></span>
                   </button>
                 )}
+                {news.isDetector && <StoryModel id="titan" open={news.openDetector} />}
                 {news.isJuno && <StoryModel id="inside-io" open={news.openIo} />}
                 {news.isVoyager && <StoryModel id="voyager" open={news.openVoyager} />}
                 {news.isBennu && <StoryModel id="bennu" open={() => news.openBennu()} />}

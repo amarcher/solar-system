@@ -107,3 +107,11 @@ it('pairs a curated summary only with the exact NASA article', async () => {
   expect(storyPhoto(link)).toMatchObject({ id: 'ngc1365', related: true });
   expect(storyPhoto(link + 'other/')).toBeUndefined();
 });
+
+it('allows only the reviewed SMD report, once and within the news window', async () => {
+  const { detectorReport } = await import('../data/dragns');
+  const xml = (url: string) => '<item><title>Dragonfly</title><link>'+url+'</link><pubDate>2026-12-18</pubDate></item>';
+  const feed = xml(detectorReport.link).repeat(2) + xml(detectorReport.link + 'other/');
+  expect(newsItems(feed, Date.parse('2026-12-21'))).toEqual([{...detectorReport, title:'Dragonfly', published:'2026-12-18'}]);
+  expect(newsItems(feed, Date.parse('2027-02-01'))).toEqual([]);
+});

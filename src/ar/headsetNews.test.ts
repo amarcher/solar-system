@@ -247,3 +247,14 @@ it('distinguishes the Webb companion from the APOD photograph and preserves the 
   expect(photo).toHaveBeenCalledWith('ngc1365');
   expect(await reader.begin('Back to the story', false)).toBe(story);
 });
+
+it('waits for a choice to open the detector model and returns to the same report', async () => {
+  const { detectorReport } = await import('../data/dragns');
+  const visit = vi.fn(() => true);
+  const news = headsetNews(visit, async () => [{...detectorReport, published:'2026-12-18', title:'Dragonfly on Titan'}]);
+  expect(await news.begin('Any Dragonfly news?', true)).toContain('show me the detectors');
+  expect(visit).not.toHaveBeenCalled();
+  expect(await news.begin('Show me that instrument', false)).toContain('DraGNS');
+  expect(visit).toHaveBeenCalledWith('dragns');
+  expect(await news.begin('back to the story', false)).toContain(detectorReport.link);
+});
