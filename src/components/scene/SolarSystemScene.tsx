@@ -192,7 +192,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-// Subscribe to the same cached maps as the three portraits during cold
+// Subscribe to the same cached maps as the three portraits during
 // entry only. If a texture fails, release to the interactive color fallback.
 function LineupOpening({ ready }: { ready: () => void }) {
   const io = usePlanetTexture('io');
@@ -213,10 +213,12 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   // Keep the simulation mounted behind direct links. Only defer maps on
   // first entry, so a return from orbit never discards already visible maps.
   const [initialEntry, setInitialEntry] = useState(!!entryScene);
-  // These cold links suppress the orbit scene while the flight module or
-  // Tycho heights load. Hand off only once the new camera has drawn.
-  const [opening, setOpening] = useState(entryScene === 'tide-lineup' || entryScene === 'eclipse' ? entryScene : undefined);
-  if (opening && opening !== entryScene) setOpening(undefined);
+  // A gallery launch clears the visit while the new pilot loads. Keep
+  // the same first frame as a direct link until its replacement draws.
+  const flight = entryScene === 'tide-lineup' || entryScene === 'eclipse' ? entryScene : undefined;
+  const [pendingFlight, setPendingFlight] = useState(flight);
+  const opening = !visit ? flight : pendingFlight === flight ? pendingFlight : undefined;
+  if (pendingFlight !== opening) setPendingFlight(opening);
   const deferOrbitMaps = !!entryScene;
   const pilot = visit?.settings.pilot;
   const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
@@ -245,7 +247,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const [arrival, setArrival] = useState(target);
   const poster = !visit ? target : onTitan && arrival === target ? arrival : undefined;
   if (poster !== arrival) setArrival(poster);
-  const showLabels = requestedLabels && !covered && !poster;
+  const showLabels = requestedLabels && !covered && !poster && !opening;
   const deferring = !!(initialEntry && deferOrbitMaps && (covered || lineup || lunarLighting));
   useEffect(() => {
     if (initialEntry && !deferring) setInitialEntry(false);
@@ -318,8 +320,8 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         <GraphicsRecovery change={setGraphics} />
         {graphics === 'restoring' && <AfterFirstFrame ready={() => setGraphics('ready')} />}
         {opening && visit && graphics === 'ready' && (lineup
-          ? <LineupOpening ready={() => setOpening(undefined)} />
-          : <AfterFirstFrame ready={() => setOpening(undefined)} />)}
+          ? <LineupOpening ready={() => setPendingFlight(current => current === opening ? undefined : current)} />
+          : <AfterFirstFrame ready={() => setPendingFlight(current => current === opening ? undefined : current)} />)}
         <EntryIce.Provider value={entryIce}>
         <FocusedSpaceProvider special={!!visit || !!moonFrame} nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
@@ -479,7 +481,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         </EntryIce.Provider>
       </Canvas>
       {graphics !== 'ready' && <RecoveryCover titan={onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined} />}
-      {graphics === 'ready' && opening && opening === entryScene && <div aria-hidden="true" data-flight-entry={opening} />}
+      {graphics === 'ready' && opening && <div aria-hidden="true" data-flight-entry={opening} />}
       {graphics === 'ready' && poster && <div aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>
         <Photo path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {
