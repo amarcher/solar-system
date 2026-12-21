@@ -12,12 +12,19 @@ try {
     ['landing', 'titan', '/planets/saturn?pilot=1&moon=titan&land=1'],
     ['kraken', 'kraken', '/?scene=kraken'],
     ['titan', 'titan', '/?scene=titan'],
+    ['kraken-phone', 'kraken', '/?scene=kraken'],
+    ['titan-phone', 'titan', '/?scene=titan'],
+    ['stationary', 'titan', '/?scene=titan'],
+    ['stationary-phone', 'titan', '/?scene=titan'],
     ['journey', 'kraken', '/?scene=kraken&journey=outer-worlds'],
   ]) {
     const journey = scene === 'journey';
+    const portrait = scene.endsWith('-phone');
+    const reduced = scene.startsWith('stationary');
     const page = await browser.newPage({
       baseURL: base.href,
-      viewport: { width: 960, height: 540 },
+      viewport: portrait ? { width: 390, height: 844 } : { width: 960, height: 540 },
+      reducedMotion: reduced ? 'reduce' : 'no-preference',
       serviceWorkers: 'block',
     });
     const errors = [];
@@ -78,26 +85,43 @@ try {
     }
     await cdp.send('Page.stopScreencast');
     assert.ok(frames.length > 3);
-    const dark = await page.evaluate(async (frames) => {
-      const ctx = new OffscreenCanvas(80, 45).getContext('2d', { willReadFrequently: true });
-      const dark = [];
-      for (const [i, data] of frames.entries()) {
-        const img = new Image();
-        img.src = 'data:image/jpeg;base64,' + data;
-        await img.decode();
-        ctx.drawImage(img, 0, 0, 80, 45);
-        const pixels = ctx.getImageData(0, 0, 80, 45).data;
-        let lit = 0;
-        for (let p = 0; p < pixels.length; p += 4) if (pixels[p] > 25) lit++;
-        if (lit < 80 * 45 * 0.1) dark.push(i);
-      }
-      return dark;
-    }, frames);
+    const { dark, jump } = await page.evaluate(
+      async ({ frames, entryEnd }) => {
+        let previous;
+        let jump = 0;
+        const ctx = new OffscreenCanvas(80, 45).getContext('2d', { willReadFrequently: true });
+        const dark = [];
+        for (const [i, data] of frames.entries()) {
+          const img = new Image();
+          img.src = 'data:image/jpeg;base64,' + data;
+          await img.decode();
+          ctx.drawImage(img, 0, 0, 80, 45);
+          const pixels = ctx.getImageData(0, 0, 80, 45).data;
+          // Largest single-frame change during entry, before any journey actions.
+          // Compare RGB only. Alpha is constant in these compositor JPEGs.
+          if (previous && i < entryEnd) {
+            let delta = 0;
+            for (let p = 0; p < pixels.length; p++) delta += Math.abs(pixels[p] - previous[p]);
+            jump = Math.max(jump, delta / (80 * 45 * 3));
+          }
+          previous = pixels;
+          let lit = 0;
+          for (let p = 0; p < pixels.length; p += 4) if (pixels[p] > 25) lit++;
+          if (lit < 80 * 45 * 0.1) dark.push(i);
+        }
+        return { dark, jump };
+      },
+      { frames, entryEnd: stages[1]?.start ?? frames.length },
+    );
     console.log(scene, {
       frames: frames.length,
+      jump: +jump.toFixed(2),
       dark: dark.map((frame) => ({ frame, stage: stages.findLast((s) => s.start <= frame).name })),
       errors,
     });
+    // Gallery images previously jumped by 23–69 levels. Matching starting
+    // cameras measured under 5, leaving room for different GPU timing.
+    assert.ok(jump < 18, scene + ' entry changed by ' + jump.toFixed(2) + ' RGB levels');
     assert.deepEqual(dark, []);
     assert.deepEqual(errors, []);
     await page.close();

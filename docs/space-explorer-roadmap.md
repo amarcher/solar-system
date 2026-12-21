@@ -608,9 +608,11 @@ Run `node scripts/check-map-playback.mjs http://localhost:4326` against a build.
 
 ### Arriving on Titan
 
-Direct links to [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) and [Dragonfly](https://spaceexplorer.tech/?scene=titan) hold their gallery artwork over the deferred orbits until the first opaque terrain render. The artwork is an illustration and can show a different angle from a saved viewpoint. The headset uses its own renderer.
+Direct links to [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) and [Dragonfly](https://spaceexplorer.tech/?scene=titan) hold a capture of the illustrated starting view over the deferred orbits until the first opaque terrain render. Portrait and landscape have separate captures. Reduced motion starts on the ground at Dragonfly. Saved viewpoints, alternate routes and unusual aspect ratios can still differ. The headset uses its own renderer.
 
-Run `BASE_URL=http://localhost:4326 node scripts/check-titan-first-frame.mjs` against the built preview. It delays the pilot module, checks for stray labels and examines Chrome compositor frames through the handoff. The same run keeps recording through the methane shower, the Dragonfly landing, the sample demonstration, Saturn’s rings and the return to sea. Dark frames are indexed by journey action. The separate `check-titan-entry.mjs` covers touch navigation, saved views and texture budgets.
+After camera or shader changes, use `BASE_URL=http://localhost:4326 node scripts/capture-titan-arrivals.mjs` to refresh the six WebP files from a built preview. Rebuild to include the new captures.
+
+Run `BASE_URL=http://localhost:4326 node scripts/check-titan-first-frame.mjs` against the built preview. It delays the pilot module, checks for stray labels and measures the largest change in mean absolute RGB levels between consecutive Chrome compositor frames through the handoff. The same run keeps recording through the methane shower, the Dragonfly landing, the sample demonstration, Saturn’s rings and the return to sea. Dark frames are indexed by journey action. The separate `check-titan-entry.mjs` covers touch navigation, saved views and texture budgets.
 
 Run `TITAN_FRAMES=1 TITAN_ONLY=1 node scripts/check-headset.mjs http://localhost:4326` to check the center row of each simulated eye for 180 consecutive renders as the Kraken flight begins. The synchronous pixel reads affect timing. A clean browser recording cannot rule out dropped frames on a headset or cast.
 
