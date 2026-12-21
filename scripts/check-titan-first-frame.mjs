@@ -7,7 +7,9 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
 });
 try {
-  for (const scene of ['kraken', 'titan']) {
+  for (const scene of ['kraken', 'titan', 'journey']) {
+    const journey = scene === 'journey';
+    const entry = journey ? 'kraken' : scene;
     const page = await browser.newPage({
       baseURL: base.href,
       viewport: { width: 960, height: 540 },
@@ -25,8 +27,10 @@ try {
       if (url.pathname.includes('/PilotScene')) await waiting;
       return route.continue();
     });
-    await page.goto('/?scene=' + scene, { waitUntil: 'domcontentloaded' });
-    const poster = page.locator('[data-solar-canvas] > [data-titan-entry="' + scene + '"]');
+    await page.goto(journey ? '/?scene=kraken&journey=outer-worlds' : '/?scene=' + entry, {
+      waitUntil: 'domcontentloaded',
+    });
+    const poster = page.locator('[data-solar-canvas] > [data-titan-entry="' + entry + '"]');
     await poster.waitFor({ timeout: 8000 });
     await page.locator('[data-solar-canvas] canvas').waitFor();
     await page.waitForTimeout(400);
@@ -45,6 +49,27 @@ try {
     release();
     await poster.waitFor({ state: 'detached', timeout: 10000 });
     await page.waitForTimeout(1200);
+    const stages = [{ name: 'entry', start: 0 }];
+    if (journey) {
+      const stage = async (name, next, duration) => {
+        const button = (label) => page.getByRole('button', { name: label, exact: true });
+        await button(name).waitFor({ timeout: 15000 });
+        await page.mouse.move(36 + stages.length, 44);
+        const start = frames.length;
+        stages.push({ name, start });
+        await button(name).click({ timeout: 5000 });
+        await button(next).waitFor({ timeout: 15000 });
+        const arrived = frames.length;
+        await page.waitForTimeout(duration);
+        assert.ok(frames.length > arrived + 3, 'Missing playback after ' + name);
+      };
+      await page.waitForTimeout(4000);
+      await stage('Start a methane shower', 'Land beside Dragonfly', 3000);
+      await stage('Land beside Dragonfly', 'Follow a grain into Dragonfly', 1500);
+      await stage('Follow a grain into Dragonfly', 'Launch a scouting flight', 1500);
+      await stage('Next stop', 'Explore Pan’s wakes', 2000);
+      await stage('Previous stop', 'Start a methane shower', 3000);
+    }
     await cdp.send('Page.stopScreencast');
     assert.ok(frames.length > 3);
     const dark = await page.evaluate(async (frames) => {
@@ -62,7 +87,11 @@ try {
       }
       return dark;
     }, frames);
-    console.log(scene, { frames: frames.length, dark, errors });
+    console.log(scene, {
+      frames: frames.length,
+      dark: dark.map((frame) => ({ frame, stage: stages.findLast((s) => s.start <= frame).name })),
+      errors,
+    });
     assert.deepEqual(dark, []);
     assert.deepEqual(errors, []);
     await page.close();

@@ -1,5 +1,5 @@
 import { checkEclipseMaps } from './check-eclipse-maps.mjs';
-import { checkTitanVisibility } from './check-titan-visibility.mjs';
+import { checkTitanFlight, checkTitanVisibility } from './check-titan-visibility.mjs';
 import { holdCoast } from './hold-coast.mjs';
 import { checkNamedHeadlines } from './check-named-headlines.mjs';
 import { journeyVoice } from './journey-voice.mjs';
@@ -8383,7 +8383,10 @@ try {
       assert.ok(delta.every(d => d < 1), 'Dune-to-shore transition disagrees with restored shore');
       await click('Resume');
       await page.waitForFunction(t=>scene.getObjectByName('Titan surface').children[1].material.uniforms.seconds.value>t, stopped.seconds);
-      await click('Fly over Kraken Mare');
+      await Promise.all([
+        process.env.TITAN_FRAMES && checkTitanFlight(page),
+        click('Fly over Kraken Mare'),
+      ]);
       await panel('Hover');
       await page.evaluate(()=>device.quaternion.set(-Math.sin(.095),0,0,Math.cos(.095)));
       await page.waitForFunction(()=>scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value.y<237);
