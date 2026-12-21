@@ -1366,6 +1366,7 @@ function useTitanResources(native?: TrackedSite) {
     },
     [uniforms],
   );
+  const dome = useRef<Mesh>(null);
   const bed = useRef<Mesh>(null);
   const water = useRef<Mesh>(null);
   const rainMesh=useRef<Mesh>(null);
@@ -1382,6 +1383,7 @@ function useTitanResources(native?: TrackedSite) {
     const mask = new TitanVisibility();
     return {
       mask,
+      dome: mask.sky(),
       bed: mask.grid(),
       water: mask.grid(),
       rocks: mask.field(rocks, 'rocks'),
@@ -1404,6 +1406,7 @@ function useTitanResources(native?: TrackedSite) {
       cull.mask.update(gl.xr.getCamera().cameras, camera.parent?.matrixWorld);
       cull.bed(bed.current?.geometry, x, z);
       if (native.mare && photographic) {
+        cull.dome(dome.current?.geometry);
         cull.water(water.current?.geometry, x, z);
         cull.bank(x, z);
         cull.talus(x, z);
@@ -1420,7 +1423,7 @@ function useTitanResources(native?: TrackedSite) {
     const sweep = native.mare ? speed * nominalExposure : 0;
     uniforms.travel.value.set(sweep * course.x, sweep * course.z);
   });
-  return { uniforms, rocks, gravel, distant, bed, water, dry, wet, bank, talus, drops, rainMesh };
+  return { uniforms, rocks, gravel, distant, dome, bed, water, dry, wet, bank, talus, drops, rainMesh };
 }
 function stoneField(radius: number, detail: number) {
   const geo = new InstancedBufferGeometry();
@@ -1647,6 +1650,7 @@ function TitanMeshes({
   rocks,
   gravel,
   distant,
+  dome,
   bed,
   water,
   dry,
@@ -1668,7 +1672,7 @@ function TitanMeshes({
   const duneDefines = dunes ? xrDunes : {};
   return (
     <>
-      <mesh raycast={ignoreRaycast} renderOrder={overlay?-15:skyLast?2:-2} frustumCulled={false}>
+      <mesh ref={dome} raycast={ignoreRaycast} renderOrder={overlay?-15:skyLast?2:-2} frustumCulled={false}>
         <sphereGeometry args={stereoSea ? [420,144,88] : [native ? 420 : 1800, 48, 32]} />
         <shaderMaterial
           uniforms={uniforms}

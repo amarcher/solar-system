@@ -8781,6 +8781,13 @@ try {
       await shot('shore');
       if(process.env.STONE_VISIBILITY) {
         await checkTitanVisibility(page,'shore');
+        // Cross a pole, then turn through the seam. Both eyes must also
+        // match the uncropped dome when the sky fills the entire frame.
+        for (const pitch of [1.53, .82]) {
+          await page.evaluate(pitch=>device.quaternion.set(Math.sin(pitch/2),0,0,Math.cos(pitch/2)),pitch);
+          await page.waitForTimeout(350);
+          await checkTitanVisibility(page,'turn up '+pitch);
+        }
         for (const yaw of [1.3, -2.5, Math.PI, 0]) {
           await page.evaluate(yaw => {
             device.quaternion.set(0, Math.sin(yaw/2), 0, Math.cos(yaw/2));

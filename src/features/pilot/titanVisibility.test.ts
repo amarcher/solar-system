@@ -6,6 +6,7 @@ import {
   Matrix4,
   PerspectiveCamera,
   PlaneGeometry,
+  SphereGeometry,
   Vector3,
 } from 'three';
 import { TitanVisibility } from './titanVisibility';
@@ -194,3 +195,65 @@ it.each([128, 144, 192])(
     expect(cells.size).toBe(n * n);
   },
 );
+
+it('keeps the full visible sky in asymmetric eyes through roll, turns and tracking loss', () => {
+  const mask = new TitanVisibility();
+  const select = mask.sky();
+  const sky = new SphereGeometry(420, 144, 88);
+  const index = sky.index!;
+  const all = index.array.slice();
+  const position = sky.attributes.position;
+  const eyes = [-1, 1].map((side) => {
+    const camera = new PerspectiveCamera(96, 1, 0.01, 1000);
+    camera.position.x = side * 0.032;
+    camera.setViewOffset(1320, 1000, side < 0 ? 0 : 320, 0, 1000, 1000);
+    return camera;
+  });
+  const origin = new Matrix4();
+  const point = new Vector3();
+  const clip = new Matrix4();
+  // SphereGeometry omits two degenerate seam vertices at its poles.
+  const used = new Set(all);
+  const included = new Uint8Array(position.count);
+  for (let frame = 0; frame < 64; frame++) {
+    const turn = frame < 16 ? frame * 0.006 : frame * 0.27;
+    origin.makeRotationY(turn * 0.58).setPosition(-26, 3, 246 + frame);
+    for (const camera of eyes) {
+      camera.rotation.set((Math.sin(turn) * Math.PI) / 2, turn, Math.cos(2 * turn), 'YXZ');
+      camera.updateMatrix();
+    }
+    mask.update(eyes, origin);
+    select(sky);
+    expect(sky.drawRange.count).toBeLessThan(index.count);
+    if (frame === 0 || frame === 1) expect(index.version).toBe(1);
+    included.fill(0);
+    for (let i = 0; i < sky.drawRange.count; i++) included[index.array[i]] = 1;
+    for (const eye of eyes) {
+      clip
+        .multiplyMatrices(origin, eye.matrix)
+        .setPosition(0, 0, 0)
+        .invert()
+        .premultiply(eye.projectionMatrix);
+      for (const i of used) {
+        if (included[i]) continue;
+        point.fromBufferAttribute(position, i).applyMatrix4(clip);
+        if (Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1 && Math.abs(point.z) <= 1)
+          throw Error('Missing sky vertex ' + i + ' on turn ' + frame);
+      }
+    }
+  }
+  mask.update([]);
+  select(sky);
+  expect(sky.drawRange.count).toBe(index.count);
+  // Compare triangle membership, allowing tile reordering.
+  const triangles = (data: ArrayLike<number>) => {
+    const keys = [];
+    for (let i = 0; i < data.length; i += 3)
+      keys.push(data[i] * 2 ** 32 + data[i + 1] * 65536 + data[i + 2]);
+    return keys.sort((a, b) => a - b);
+  };
+  expect(triangles(index.array)).toEqual(triangles(all));
+  mask.update(eyes, origin);
+  select(sky);
+  expect(sky.drawRange.count).toBeLessThan(index.count);
+});

@@ -8,6 +8,12 @@ export async function checkTitanVisibility(page, site) {
     const fields = [];
     const grids = [];
     ground.traverseVisible(({ geometry: g }) => {
+      if (g?.type === 'SphereGeometry' && g.parameters.widthSegments === 144) {
+        const original = new g.constructor(420,144,88);
+        grids.push({g, size:'sky', all:original.index.array, saved:g.index.array.slice(),
+          count:Math.min(g.drawRange.count,g.index.count)});
+        original.dispose();
+      }
       if (g?.type === 'PlaneGeometry' && [128, 144, 192].includes(g.parameters.widthSegments)) {
         const size = g.parameters.widthSegments;
         const original = new g.constructor(1, 1, size, size);
@@ -54,6 +60,10 @@ export async function checkTitanVisibility(page, site) {
           for (const o of hidden) o.visible = false;
           for (const [uniform, value] of fixed) uniform.value = value;
           uniforms.gridCenter.value.addScalar(shift);
+          if (full === 'noSky') {
+            const sky = grids.find(grid=>grid.size==='sky');
+            sky.g.setDrawRange(0,0);
+          }
           if (full === true)
             for (const { g, all } of grids) {
               g.index.array.set(all);
@@ -79,6 +89,10 @@ export async function checkTitanVisibility(page, site) {
             return out;
           });
           uniforms.gridCenter.value.subScalar(shift);
+          if (full === 'noSky') {
+            const sky = grids.find(grid=>grid.size==='sky');
+            sky.g.setDrawRange(0,sky.count);
+          }
           if (full === true)
             for (const { g, saved, count } of grids) {
               g.index.array.set(saved);
@@ -101,7 +115,7 @@ export async function checkTitanVisibility(page, site) {
       });
     const actual = await grab(false),
       reference = await grab(true),
-      empty = await grab('empty');
+      empty = await grab(site.startsWith('turn up') ? 'noSky' : 'empty');
     // Hold the eyes still across a half-metre terrain snap. In the central
     // patch the very same world knots and gravel should shade every pixel.
     if (site === 'underfoot') {
@@ -167,7 +181,11 @@ export async function checkTitanVisibility(page, site) {
     return;
   }
   const turned = site.startsWith('turn');
-  assert.equal(result.grids.length, site === 'shore' || turned ? 2 : 1);
+  assert.equal(result.grids.length, site === 'shore' || turned ? 3 : 1);
+  if (site === 'shore' || turned) {
+    const sky = result.grids.find(g=>g.size==='sky');
+    assert.ok(sky.submitted < sky.full * .6);
+  }
   for (const grid of result.grids)
     assert.ok(
       grid.submitted > 0 && (turned ? grid.submitted <= grid.full : grid.submitted < grid.full),
@@ -176,6 +194,7 @@ export async function checkTitanVisibility(page, site) {
   assert.ok(result.submitted > 0 && result.submitted < (turned ? 1 : 0.7) * result.full);
   for (const { changes, lit, control } of result.eyes) {
     assert.ok(lit > 5000);
+    if (site.startsWith('turn up')) assert.ok(control > 200000, 'Removing sky must affect both eyes');
     if (!turned) assert.ok(control > 100, 'Removing all stones must visibly affect each eye');
     assert.equal(changes, 0);
   }
