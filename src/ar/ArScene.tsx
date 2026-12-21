@@ -1,3 +1,4 @@
+import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from '../features/pilot/tideSites';
 import type { PortraitDial } from '../features/pilot/portraitDial';
 import { callistoBrief, callistoRequest } from '../features/pilot/callistoLap';
 import { LightPanel } from './LightPanel';
@@ -307,7 +308,7 @@ const pointAt = (target: object, inspect = false, control = false) => ({
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
  * drag of the selected resonant moon or the whole scene if it moves first.
  */
-type Tap = { id: string; tideMap?: Group; dial?: PortraitDial; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+type Tap = { id: string; tideSite?: TideSite; tideMap?: Group; dial?: PortraitDial; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
 const pinch = { pendingTap: null as Tap | null, onButton: false };
 const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
@@ -1655,14 +1656,20 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return true;
   };
   function confirmMoonStep() {
-    if (portal || !visiting?.marker || visiting.moving || !origin.current) return false;
+    return visiting?.marker && !visiting.moving ? stepToSpot(visiting.marker) : false;
+  }
+  function visitTideSite(site: TideSite) {
+    return stepToSpot(tideNormal(site)) ? tideArrival(site) : 'Wait for the landing to finish.';
+  }
+  function stepToSpot(mark: Vector3) {
+    if (portal || lift || !visiting || !origin.current) return false;
     const id = visiting.anchor.id;
     const center = getMoonPosition(id);
     const rotation = getMoonOrientation(id);
     if (!center || !rotation) return false;
-    const {anchor,previous} = stepOnMoon(id,origin.current,trackedHead(),visiting.marker,
+    const {anchor,previous} = stepOnMoon(id,origin.current,trackedHead(),mark,
       center,rotation,BODY_BY_ID.get(id)!.radius);
-    setLunar({...visiting,anchor,marker:undefined,trail:[...(visiting.trail ?? []),previous]});
+    setLunar({...visiting,anchor,moving:false,marker:undefined,trail:[...(visiting.trail ?? []),previous]});
     return true;
   }
   function undoMoonStep() {
@@ -2363,8 +2370,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       press:(band:RingContact)=>holdTap({id:ringId,band}),
     };
   },[ringId]);
-  const tap = ({id,tideMap,dial,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+  const tap = ({id,tideSite,tideMap,dial,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
     if (book.visible) { book.close(); return; }
+    if (id === 'tide-site') {
+      if (jupiterDisk?.tideVisible) {
+        if (tideSite) visitTideSite(tideSite);
+        else jupiterDisk.toggleTide(false);
+      }
+      return;
+    }
     if (sizePair || diameter) {
       if (sizePair && diameter && (diameter===sizePair.a.id || diameter===sizePair.b.id)) {
         const target=BODY_BY_ID.get(diameter);
@@ -4273,6 +4287,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         }
         const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
         if (shadowAction) return showMoonShadow(shadowAction);
+        const tideSite = jupiterDisk?.tideVisible && tideSiteRequest(question);
+        if (tideSite) return visitTideSite(tideSite);
         const size=jupiterDisk?.command(question);
         if(size)return size;
         const map = canMap && mapRequest(question);
@@ -4581,7 +4597,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       {session && journey.prepareJupiter && <PrepareJupiter/>}
       {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
-        {jupiterDisk?.tideVisible && !lift && <SurfaceTide key={jupiterDisk.site} disk={jupiterDisk} head={trackedHead} heading={heading}/>}
+        {jupiterDisk?.tideVisible && !lift && <SurfaceTide select={tideSite=>holdTap({id:'tide-site',tideSite})} key={jupiterDisk.site} disk={jupiterDisk} head={trackedHead} heading={heading}/>}
         {canMap && !hideTideMap && <TideMap
           interior={insideIo && visibleOrbits==='eccentric'}
           peak={leg=>{takeTap();pressedButton(true);holdFlex(clock,leg);}}

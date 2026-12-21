@@ -685,7 +685,7 @@
   z-index: 99;
   top: max(14px, env(safe-area-inset-top));
   right: max(14px, env(safe-area-inset-right));
-  width: clamp(130px, min(21vw, 30dvh), 218px);
+  width: clamp(146px, min(21vw, 30dvh), 218px);
   border-radius: 50%;
   background: transparent;
   border: none;
@@ -698,6 +698,24 @@
   width: 100%;
   cursor: inherit;
 }
-.local-tide:focus-visible {
+.local-tide button {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.local-tide .local-tide__site {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: max(32%, 44px);
+  aspect-ratio: 1;
+}
+.local-tide__site:is(:hover, :focus-visible) {
+  background: radial-gradient(#79e6ff55, transparent 68%);
+}
+.local-tide button:focus-visible {
   outline: 2px solid #ffca77;
 }

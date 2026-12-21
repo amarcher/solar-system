@@ -2365,6 +2365,28 @@ try {
           await p.waitForTimeout(1500);
           const restored=await sizes();
           assert.ok(Math.abs(restored.jupiter[0]-before.jupiter[0])<.1);
+          const position = () => p.evaluate(() => {
+            const terrain = scene.getObjectByName('surface-tiles-europa');
+            const head = eye.cameras[0].position.clone().lerp(eye.cameras[1].position, .5);
+            return terrain.worldToLocal(eye.parent.localToWorld(head)).toArray();
+          });
+          const original = await position();
+          await say('Show me the local tide');
+          await p.waitForFunction(()=>scene.getObjectByName('Local tide')?.material.map.version>1);
+          await say('Take me to the far side');
+          await context('On the far side. Jupiter is beneath us');
+          await p.waitForTimeout(700);
+          await say('Which way is Jupiter pulling here?');
+          await context('Jupiter pulls the center more strongly than this far side');
+          const far = await position();
+          assert.ok(far[0] / Math.hypot(...far) > .999);
+          await say('Back to my spot');
+          await p.waitForTimeout(800);
+          const returned = await position();
+          console.log('Europa tide trip',original,far,returned);
+          assert.ok(returned.every((v,i)=>Math.abs(v-original[i])<.00001));
+          await say('Hide the local tide');
+          await p.waitForFunction(()=>!scene.getObjectByName('Local tide'));
           if(process.env.XR_MAPS) await checkFlightMaps(p, releaseSky);
           await checkIcePlayback(p,say,context,press);
           assert.deepEqual(guideErrors,[]);
