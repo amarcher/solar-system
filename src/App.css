@@ -58,6 +58,15 @@ dialog[open] img[data-titan-entry] {
   background: center / cover var(--arrival-image), linear-gradient(#805438, #ce9964 45%, #68442c);
 }
 
+/* Keep Gale's ridge registered with the first Mastcam frame. Only the
+   shared link and the open Mars gallery should warm this photograph. */
+#root[data-gale-entry]:empty { min-height: 100dvh; }
+#root[data-gale-entry]:empty,
+dialog[open] [data-scene-id="gale-sunset"] img,
+.roman-clip[data-gale] .polar-frames {
+  background: 34.6% 55.3% / cover url('/scenes/gale-first.jpg'), linear-gradient(#737c86, #909ca7 50%, #171617 68%);
+}
+
 /* App layout */
 .app {
   position: relative;

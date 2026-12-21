@@ -127,6 +127,7 @@ export function ObservationClip({
       >
         <video
           ref={video}
+          poster={mars ? '/scenes/gale-first.jpg' : undefined}
           src={sequence ? subject.src : '/scenes/beta-carinae.mp4'}
           style={
             sequence?.detail

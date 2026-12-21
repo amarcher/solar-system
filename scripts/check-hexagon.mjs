@@ -21,9 +21,16 @@ try {
       viewport: { width, height },
       reducedMotion: touch ? 'reduce' : 'no-preference',
     });
+    let release;
+    const waiting = new Promise(resolve => {release = resolve;});
     const errors = [];
+    if (mars) await p.addInitScript(() => performance.setResourceTimingBufferSize(4000));
     p.on('pageerror', (e) => errors.push(e.stack || e.message));
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
+    if (mars) await p.route('**/scenes/PIA19401.mp4', async r => {
+      await waiting;
+      await r.continue();
+    });
     p.setDefaultTimeout(12000);
     const press = async (name) => {
       const b = p.getByRole('button', { name, exact: true });
@@ -36,13 +43,36 @@ try {
     };
     const planet = mars ? 'Mars' : 'Saturn';
     const subject = mars ? 'gale-sunset' : 'hexagon';
-    await p.goto('/planets/' + planet.toLowerCase() + (touch ? '?observation=' + subject : ''));
+    await p.goto('/planets/' + planet.toLowerCase() + (touch ? '?observation=' + subject : ''), {waitUntil:'domcontentloaded'});
+    if (mars && !touch) assert.equal(await p.evaluate(() =>
+      performance.getEntriesByName(new URL('/scenes/gale-first.jpg',location.href).href).length),0);
     if (!touch) {
       await press('Explore scenes at '+planet);
+      if (mars) await p.waitForFunction(() =>
+        performance.getEntriesByName(new URL('/scenes/gale-first.jpg',location.href).href).length>0);
       await press(mars ? 'Sunset on Mars' : 'Saturn’s hexagon');
     }
     const video = p.locator('.polar-frames video');
     await video.waitFor();
+    // Check the composed picture while no movie bytes can have arrived.
+    if (mars) {
+      await p.waitForFunction(() =>
+        performance.getEntriesByName(new URL('/scenes/gale-first.jpg',location.href).href).length>0);
+      assert.equal(await video.evaluate(v=>v.readyState),0);
+      const capture = await p.screenshot({type:'jpeg'});
+      const lit = await p.evaluate(async bytes => {
+        const image = new Image();
+        image.src='data:image/jpeg;base64,'+bytes;
+        await image.decode();
+        const ctx = new OffscreenCanvas(80,60).getContext('2d');
+        ctx.drawImage(image,0,0,80,60);
+        const data=ctx.getImageData(0,15,80,16).data;
+        return data.filter((v,i)=>i%4===2 && v>60).length/(80*16);
+      },capture.toString('base64'));
+      console.log(width,'lit sky while waiting for the movie',lit);
+      assert.ok(lit>.8);
+      release();
+    }
     await p.waitForFunction(() => document.querySelector('.polar-frames video')?.readyState >= 2);
     if (touch) {
       assert.ok(await video.evaluate((v) => v.paused && !v.currentTime));
