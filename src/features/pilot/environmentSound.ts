@@ -71,6 +71,30 @@ function createEnvironment<T extends unknown[]>(ctx: AudioContext, mix: Mix<T>) 
   };
 }
 
+// On a cold Chrome launch, opening the physical output synchronously can
+// block the render thread for 200 ms. Start silent and connect the system
+// default asynchronously. Both calls still originate in the visitor's tap.
+type RoutableContext = AudioContext & {
+  readonly sinkId?: string | { type: 'none' };
+  setSinkId(id: string): Promise<void>;
+};
+
+function openContext(asyncOutput: boolean): RoutableContext {
+  if (asyncOutput && 'setSinkId' in AudioContext.prototype) {
+    const options: AudioContextOptions & { sinkId: { type: 'none' } } = { sinkId: { type: 'none' } };
+    try {
+      return new AudioContext(options) as RoutableContext;
+    } catch {
+      // Some engines only support the default constructor.
+    }
+  }
+  return new AudioContext() as RoutableContext;
+}
+
+async function connectOutput(ctx: RoutableContext, routing: boolean) {
+  await Promise.all([ctx.resume(), routing ? ctx.setSinkId('') : undefined]);
+}
+
 const presets = [
   { icon: 'soundOff', volume: 0 },
   { icon: 'soundLow', volume: 0.22 },
@@ -101,25 +125,30 @@ export function useEnvironmentSound<T extends unknown[]>(
   useEffect(() => {
     if (name) return stop;
   }, [name, visit]);
+  const start = (asyncOutput: boolean): boolean => {
+    let ctx: RoutableContext | undefined;
+    try {
+      ctx = openContext(asyncOutput);
+      const instance = createEnvironment(ctx, mix);
+      audio.current = instance;
+      const routing = asyncOutput && typeof ctx.sinkId === 'object' && ctx.sinkId?.type === 'none';
+      void connectOutput(ctx, routing).catch(() => {
+        // A mute, exit or new visit supersedes any pending output request.
+        if (audio.current !== instance) return;
+        stop();
+        if (!routing || !start(false)) setIndex(0);
+      });
+      return true;
+    } catch {
+      audio.current = null;
+      void ctx?.close().catch(() => {});
+      return false;
+    }
+  };
   const set = (next: number) => {
     if (!name) return;
     if (!next) stop();
-    else if (!audio.current) {
-      let ctx: AudioContext | undefined;
-      try {
-        ctx = new AudioContext();
-        const instance = (audio.current = createEnvironment(ctx, mix));
-        void ctx.resume().catch(() => {
-          if (audio.current === instance) {
-            stop();
-            setIndex(0);
-          }
-        });
-      } catch {
-        void ctx?.close().catch(() => {});
-        return;
-      }
-    }
+    else if (!audio.current && !start(true)) return;
     setIndex(next);
   };
   const preset = presets[index];
