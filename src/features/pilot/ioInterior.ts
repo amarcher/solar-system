@@ -6,9 +6,10 @@ export const ioInteriorSource = 'https://science.nasa.gov/photojournal/ios-inter
 export const ioInteriorNote =
   'Juno measurements suggest a mostly solid mantle with pockets of melt. A shallow global magma ocean appears unlikely. The cut, layer sizes and glowing seams are illustrative. The gold seams brighten as Io changes shape. They do not measure temperature or predict eruptions.';
 export const ioInteriorHint = 'Offer “Show me inside Io” for an illustrated cross section.';
+export const flexHint = 'The two copper arcs on Io’s track show where the illustrated tide changes fastest. Select a diamond or say “show me the next flex peak”. The glow traces changing tides, not temperature.';
 export const ioInteriorBrief =
   '[Inside Io] Europa and Ganymede help keep Io’s orbit oval. Jupiter’s changing tide flexes the rock. Internal friction converts some of that work to heat. Watch the gold seams brighten while the shape changes. On circular tracks they stay steady because this model isolates the effect of changing distance. The orange center represents the core. Say “compare circular orbits”, “restore eccentric orbits” or “close the cutaway”. ' +
-  ioInteriorNote;
+  ioInteriorNote + ' ' + flexHint;
 export function ioInteriorRequest(message: string) {
   const q = message
     .trim()
@@ -35,7 +36,9 @@ export function ioInteriorRequest(message: string) {
 // Squared rate of change of the staged r^-3 forcing, scaled against
 // the oval orbit. A visual cue only, not a material or thermal model.
 export function flexActivity(mean: number, e: number) {
-  const E = solveElliptic(mean, e);
+  return flexAtAnomaly(solveElliptic(mean, e), e);
+}
+export function flexAtAnomaly(E:number, e:number) {
   const rate = ((e / displayEccentricity('io')) * Math.sin(E)) / (1 - e * Math.cos(E)) ** 5;
   return Math.min(1, rate * rate);
 }

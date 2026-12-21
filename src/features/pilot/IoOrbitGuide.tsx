@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import type { ResonanceClock } from './alignment';
 import { relativeTide } from './moonReading';
+import { flexBand, flexPeak, holdFlex, type FlexLeg } from './flexMap';
 import { phaseAt } from './orbitDrag';
 import { beats, conjunctionStrength, type ResonantMoon } from './resonance';
 import { insetMoons as moons, insetRadius as radius, insetSize as size, insetPairs as pairs, insetDistance as distance } from './orbitInset';
@@ -11,12 +12,14 @@ const names = { io: 'Io', europa: 'Europa', ganymede: 'Ganymede' };
 
 export function IoOrbitGuide({
   clock,
+  interior,
   focus,
   source,
   compare,
   follow,
 }: {
   clock: ResonanceClock;
+  interior?: boolean;
   focus: ResonantMoon;
   source?: ResonantMoon | 'jupiter';
   compare: (id: ResonantMoon | 'jupiter') => void;
@@ -31,6 +34,7 @@ export function IoOrbitGuide({
     startY: number;
     tap: boolean;
     held?: boolean;
+    peak?: FlexLeg;
   } | null>(null);
   const centers = useRef(new Map<ResonantMoon, { x: number; y: number }>());
   const eccentricity = useRef({ io: 0, europa: 0, ganymede: 0 });
@@ -61,7 +65,16 @@ export function IoOrbitGuide({
     const spoke = root.querySelector<SVGLineElement>('[data-spoke]')!;
     const link = root.querySelector<SVGLineElement>('[data-tide-link]')!;
     const companion = source && source !== 'jupiter' ? source : undefined;
+    const lobes=root.querySelector<SVGGElement>('[data-flex]');
+    let last=-1;
     const unsubscribe = clock.observeMoons((id, x, z, e, stretch) => {
+      if (id==='io' && lobes && last!==e) {
+        last=e;
+        const peak=flexPeak(e);
+        lobes.setAttribute('opacity', String(Math.min(1, peak.power*4)));
+        lobes.querySelector('path')!.setAttribute('d',flexBand(e));
+        lobes.querySelector('rect')!.setAttribute('transform','translate('+peak.x+' '+peak.y+') rotate(45)');
+      }
       const body = bodies.get(id)!;
       const angle = Math.atan2(-z, x);
       const d = distance(id, angle, e);
@@ -120,7 +133,7 @@ export function IoOrbitGuide({
       root.setAttribute('aria-valuenow', String(Math.round((((angle + tau) % tau) * 360) / tau) % 360));
     });
     return unsubscribe;
-  }, [clock, focus, source]);
+  }, [clock, focus, source, interior]);
 
   useEffect(() => {
     function cancel() {
@@ -156,18 +169,21 @@ export function IoOrbitGuide({
       }
       const hit = id !== undefined && closest <= (e.pointerType === 'touch' ? 12 : 9);
       if (!hit) id = moons.reduce((a, b) => (gap(a) < gap(b) ? a : b));
+      const peak=interior && !hit && flexPeak(eccentricity.current.io);
+      const atPeak=peak && peak.power>=.01 && Math.hypot(x-peak.x,Math.abs(y)-peak.y)<(e.pointerType==='touch'?10:7);
       drag.current = {
         pointer: e.pointerId,
         id: r < 18 ? undefined : id,
         startX: e.clientX,
         startY: e.clientY,
-        tap: hit || r < 18,
+        tap: hit || r < 18 || !!atPeak,
+        peak: atPeak ? (y>0?'inbound':'outbound') : undefined,
       };
       e.currentTarget.setPointerCapture(e.pointerId);
       // Capture the moon at press time. Its orbit keeps advancing under
       // a stationary finger, including while the field changes.
       const pressed = drag.current;
-      if (pressed.tap && pressed.id !== focus) {
+      if (pressed.tap && !pressed.peak && pressed.id !== focus) {
         hold.current = window.setTimeout(() => {
           if (drag.current !== pressed || !pressed.tap) return;
           pressed.held = true;
@@ -186,10 +202,13 @@ export function IoOrbitGuide({
   function release(e: PointerEvent<SVGSVGElement>) {
     if (drag.current?.pointer !== e.pointerId) return;
     clearTimeout(hold.current);
-    const { tap, held, id } = drag.current;
+    const { tap, held, id, peak } = drag.current;
     drag.current = null;
     clock.endScrub();
-    if (e.type === 'pointerup' && tap && !held) follow(id);
+    if (e.type === 'pointerup' && tap && !held) {
+      if (peak) holdFlex(clock,peak);
+      else follow(id);
+    }
   }
   return (
     <svg
@@ -198,7 +217,8 @@ export function IoOrbitGuide({
       viewBox="-84 -84 168 168"
       role="slider"
       aria-label={names[focus] + ' orbital longitude in degrees'}
-      aria-description="Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles."
+      aria-keyshortcuts={interior?'F':undefined}
+      aria-description={(interior?'F pauses at the next flex peak. ':'')+'Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles.'}
       data-tide-source={source}
       onContextMenu={e => e.preventDefault()}
       data-follow={focus}
@@ -207,6 +227,12 @@ export function IoOrbitGuide({
       aria-valuenow={0}
       tabIndex={0}
       onKeyDown={(e) => {
+        if (interior && e.key.toLowerCase()==='f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          holdFlex(clock,'next');
+          return;
+        }
         if (['PageUp', 'PageDown', 'Enter'].includes(e.key)) {
           e.preventDefault();
           e.stopPropagation();
@@ -253,6 +279,13 @@ export function IoOrbitGuide({
           <circle r="16" />
         </clipPath>
       </defs>
+      {interior && <g data-flex="" pointerEvents="none" opacity="0">
+        <g id="io-flex-leg">
+          <path fill="#fa6326" fillOpacity=".87" />
+          <rect x="-3.3" y="-3.3" width="6.6" height="6.6" fill="#fff7cd" stroke="#ab360e" strokeWidth="1.4" />
+        </g>
+        <use href="#io-flex-leg" transform="scale(1 -1)" />
+      </g>}
       {moons.map((id) => (
         <ellipse
           key={id}

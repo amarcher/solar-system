@@ -224,6 +224,11 @@ try {
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io mantle')));
       await say('Why does Io heat up?');
       await wait('Internal friction');
+      await say('Show me the outbound flex peak');
+      await p.waitForFunction(()=>updates.some(s=>s.includes('Paused on the outbound flex peak')));
+      await say('Show me the next flex peak');
+      await p.waitForFunction(()=>updates.some(s=>s.includes('Paused on the inbound flex peak')));
+      await say('Resume');
       await say('Turn off resonant tugs');
       await wait('Resonant tugs off');
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io mantle')?.children[0].children[0].material.uniforms.oval.value<.75));

@@ -1334,6 +1334,20 @@ try {
           await section();
           await say('What are those glowing seams?');
           await context('Internal friction');
+          await say('Show me the outbound flex peak');
+          await p.waitForFunction(()=>messages.some(s=>s.includes('Paused on the outbound flex peak')));
+          await p.waitForFunction(()=>scene.getObjectByName('Tide map').children[0].material.uniforms.moon.value[0].y>30);
+          await p.evaluate(()=>aimAt('Io flex inbound'));
+          await p.waitForTimeout(320);
+          await p.evaluate(()=>trigger(1));
+          await p.waitForTimeout(180);
+          await p.evaluate(()=>trigger(0));
+          await p.waitForTimeout(500);
+          const picked=await mapState();
+          console.log('Inbound flex',picked.moons[0]);
+          assert.ok(picked.moons[0][1]<-30);
+          assert.equal(await p.evaluate(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.activity.value),1);
+          await say('Show controls');
           await press('Turn off resonant tugs');
           await say('Resume');
           await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.oval.value<.55);
@@ -1362,6 +1376,19 @@ try {
           if(hands){
             await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point'});
             await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand));
+          }
+          if(hands){
+            await say('Show me the outbound flex peak');
+            await p.waitForFunction(()=>scene.getObjectByName('Tide map').children[0].material.uniforms.moon.value[0].y>30);
+            await p.evaluate(()=>aimAt('Io flex inbound',0,true));
+            await p.waitForTimeout(350);
+            await p.evaluate(()=>device.hands.right.updatePinchValue(1));
+            await p.waitForTimeout(180);
+            await p.evaluate(()=>device.hands.right.updatePinchValue(0));
+            await p.waitForTimeout(350);
+            const picked=await mapState();
+            console.log('Pinch at inbound peak',picked.moons[0]);
+            assert.ok(picked.moons[0][1]<-30);
           }
           await dot('europa',true,hands);
           await say('Pause');
