@@ -151,6 +151,7 @@ import { SunMesh } from '../components/scene/Sun';
 import { celestialVertex } from '../components/scene/celestialShaders';
 import { Background } from '../sceneLayout/background';
 import { LaunchHorizon } from './LaunchHorizon';
+import { selkAnswer, selkRadar } from '../features/dragonfly/selk';
 import { sunglintAnswer } from '../sceneLayout/sunglint';
 import { climb, descend, skyTravelTime, skyAscent, ascentCommand, ascentDescription, stopProgress, type SkyAscent } from './skyAscent';
 import { PrepareJupiter } from '../components/scene/PrepareJupiter';
@@ -3634,6 +3635,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const next = pointOut(photo, 'Zoom in');
         if (next) changePhoto(next);
       });
+    } else if (photo.image === selkRadar) {
+      add('photo', 'Back to landing map', () => showPhoto('selk', photo.fromReport));
+    } else if ('instrument' in photo.image && photo.image.instrument === 'landing' && photo.feature === 'selk' && photo.marker) {
+      add('radar', 'Open Selk radar', () => showPhoto('selkRadar', photo.fromReport));
     } else if (!photo.earth && photo.image !== opal && 'instrument' in photo.image) {
       const radar = photo.image.instrument === 'radar';
       if (radar && photo.feature === 'Ligeia Mare' && photo.marker)
@@ -4295,6 +4300,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             setLanding({...surface,dune:undefined});
             return 'Marker cleared.';
           }
+        }
+        if (surface && inspected && !photo && !signal) {
+          const answer = selkAnswer(question);
+          if (answer) return answer;
         }
         if (surface && !photo && !signal && !inspected) {
           if (surface.anchor.mare) {

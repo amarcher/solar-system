@@ -70,6 +70,28 @@ try {
       if (!reduced) await p.waitForTimeout(950);
       await activate('Locate Selk Crater');
       assert.equal(await map.getAttribute('data-view'), 'selk');
+      let release;
+      const delayed = new Promise(resolve => { release = resolve; });
+      await p.route('**/scenes/selk-radar.jpg', async route => {
+        await delayed;
+        await route.continue();
+      });
+      await activate('Inspect Selk on radar');
+      await map.locator('img').waitFor();
+      assert.equal(await map.getAttribute('aria-busy'), 'true');
+      assert.ok(await map.locator('img').evaluate(img => img.naturalWidth > 0));
+      release();
+      const radar = p.getByRole('dialog', {name:'Selk · Cassini radar'});
+      await radar.locator('img').evaluate(img => img.decode());
+      await activate('Selk Crater');
+      assert.equal(await radar.getAttribute('data-view'), 'crater');
+      await activate('Find linear dunes');
+      assert.equal(await radar.getAttribute('data-view'), 'dunes');
+      await activate('Show full radar');
+      await activate('Back to landing map');
+      await map.locator('img').evaluate(img => img.decode());
+      assert.equal(await map.getAttribute('data-view'), 'selk');
+      if (!reduced) await p.waitForTimeout(950);
       const region = map.locator('.dragonfly-map__dunes');
       const box = await region.boundingBox();
       assert.ok(box.width > 120 && box.x >= 0 && box.x + box.width <= p.viewportSize().width);

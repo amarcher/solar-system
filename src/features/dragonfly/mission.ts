@@ -1,3 +1,4 @@
+import { isSelk, selkBrief, type SelkView } from './selk';
 // NASA / Jason Barnes. Local copy resized to 3600 px with cwebp -q 91.
 // https://assets.science.nasa.gov/content/dam/science/missions/dragonfly/Titan_Dragonfly_Landing_Area%201%201.jpg
 export const source =
@@ -42,11 +43,12 @@ export function pebbleCommand(message:string){
  if(/^(?:compare (?:the |their )?(?:sizes|pebbles|stones|rocks)|(?:see|show) (?:me |us )?(?:their |the )?(?:actual |real |true )?sizes?|show (?:me |us )?(?:them|the pebbles|the rocks) (?:at (?:actual|true|real) size|to scale|in 3d))$/.test(text))return 'sizes';
  if(/^(?:hide (?:the )?(?:models|comparison)|(?:go )?back to (?:the )?photo)$/.test(text))return 'huygens';
 }
-export type MapView = 'sizes' | 'canyons' | 'branches' | 'huygens' | 'pebbles' | 'survey' | 'aerial' | 'coast' | 'vims' | 'glint' | 'titan' | 'region' | 'selk' | 'polar' | Sea;
+export type MapView = SelkView | 'sizes' | 'canyons' | 'branches' | 'huygens' | 'pebbles' | 'survey' | 'aerial' | 'coast' | 'vims' | 'glint' | 'titan' | 'region' | 'selk' | 'polar' | Sea;
 export function isRadar(view?: MapView): view is 'polar' | Sea {
   return view === 'polar' || (!!view && Object.hasOwn(seas, view));
 }
 export function mapPlate(view: MapView) {
+  if (isSelk(view)) return 'selkRadar';
   if (view === 'canyons' || view === 'branches') return 'canyons';
   if (view === 'huygens' || view === 'pebbles' || view === 'sizes') return 'huygens';
   if (view === 'coast' || view === 'aerial' || view === 'survey') return 'coast';
@@ -54,6 +56,7 @@ export function mapPlate(view: MapView) {
   return isRadar(view) ? 'radar' : 'landing';
 }
 export function parentMap(view: MapView) {
+  if (isSelk(view)) return view === 'selkRadar' ? 'selk' : 'selkRadar';
   if (view === 'canyons') return;
   if (view === 'branches') return 'canyons';
   if (view === 'huygens') return;
@@ -67,6 +70,7 @@ export function parentMap(view: MapView) {
 export const mission =
   'Ahmakiq Undae is the broad dune field south of Selk Crater where NASA plans to land Dragonfly. The mission will investigate organic materials and deposits from the impact. ';
 export function mapBrief(view: MapView) {
+  if (isSelk(view)) return selkBrief(view);
   if (view === 'canyons' || view === 'branches')
     return canyonBrief + (view === 'canyons'
       ? 'Trace the dark branches at upper left into the dark sea on the right. Offer “zoom in”. '
@@ -110,7 +114,7 @@ export function mapBrief(view: MapView) {
     (view === 'titan'
       ? 'The yellow box locates the region on Titan. Offer “zoom in”. '
       : view === 'selk'
-        ? 'The gold ring marks Selk Crater, above the dunes. '
+        ? 'The gold ring marks Selk Crater, above the dunes. Offer “show me Selk on radar”. '
         : 'The purple area shows the dune field, roughly 810 kilometers across. Offer “show me Selk”. ') +
     'No precise touchdown point is shown. Say “land there” for an illustrated descent. The 3D terrain is invented. Say “back” to step out.'
   );
@@ -135,7 +139,17 @@ export function mapCommand(
   if (view === 'coast' && /^(?:show|restore) (?:the )?(?:labels|names)$/.test(text)) return 'kraken';
   const subject = text.replace(/^(?:show (?:me|us)|see|locate|open|find|zoom (?:in )?on) (?:the )?/, '');
   if (/^(?:follow|fly along) (?:the )?(?:coastline of kraken mare|kraken mare['’]s coast(?:line)?)$/.test(text)) return 'survey';
+  if (isSelk(view)) {
+    if (/^(?:back to (?:the )?landing map|return to (?:the )?landing map)$/.test(text)) return 'selk';
+    if (/^(?:show (?:me )?(?:the )?(?:full|whole) (?:image|map)|reset)$/.test(text)) return 'selkRadar';
+    if (/^(?:zoom in|get closer)$/.test(text)) return view === 'selkRadar' ? 'crater' : view;
+    if (subject !== text && /^(?:linear )?dunes$/.test(subject)) return 'dunes';
+    if (subject !== text && /^(?:selk(?: crater)?|crater|(?:crater )?rim)$/.test(subject)) return 'crater';
+    if (/^close (?:the )?(?:image|radar)$/.test(text)) return 'close';
+  }
+  if (view === 'selk' && /^(?:zoom in|get closer)$/.test(text)) return 'selkRadar';
   if (subject !== text) {
+    if (/^(?:selk(?: crater)? (?:on )?radar|(?:cassini(?:'s)? )?radar(?: image| map| mosaic)? of selk(?: crater)?)$/.test(subject)) return 'selkRadar';
     if (/^(?:vid flumina|(?:flooded )?canyons on titan|(?:titan's|cassini's) (?:flooded )?canyons)$/.test(subject)) return 'canyons';
     if (/^(?:huygens(?:'s|')? (?:landing |surface )?(?:photo|picture|image|view)(?: of titan)?|what huygens saw|titan(?:'s)? surface from huygens)$/.test(subject)) return 'huygens';
     if (/^(?:aerial view of kraken mare|kraken mare from above)$/.test(subject)) return 'aerial';

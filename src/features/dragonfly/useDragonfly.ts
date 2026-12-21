@@ -1,3 +1,4 @@
+import { isSelk, selkAnswer, selkRadar } from './selk';
 import { returnToReport } from '../../voice/newsWorlds';
 import type { CoastMemory } from './Coast';
 import { useEffect, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ function initial(): MapView | undefined {
   if (url.searchParams.get('observation') === 'cassini' && !url.searchParams.has('atlas')) return 'polar';
   if (url.searchParams.get('observation') === 'dragonfly' && !url.searchParams.has('atlas')) {
     const saved = history.state?.dragonflyCrop;
-    return saved === 'selk' || saved === 'region' ? saved : 'titan';
+    return isSelk(saved) || saved === 'selk' || saved === 'region' ? saved : 'titan';
   }
 }
 export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: MapView) => void) {
@@ -26,7 +27,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
   const [loaded, report] = useState<{ plate: ReturnType<typeof mapPlate>; status: 'ready' | 'failed' }>();
   function describe(next: MapView) {
     const plate = mapPlate(next);
-    const name = { canyons: 'Cassini canyon radar', huygens: 'Huygens photograph', coast: 'Cassini coastline', radar: 'Cassini radar', vims: 'Cassini near-infrared image', landing: 'Dragonfly landing map' }[
+    const name = { selkRadar: 'Cassini radar of Selk', canyons: 'Cassini canyon radar', huygens: 'Huygens photograph', coast: 'Cassini coastline', radar: 'Cassini radar', vims: 'Cassini near-infrared image', landing: 'Dragonfly landing map' }[
       plate
     ];
     if (loaded?.plate !== plate) return 'Loading ' + name + '. Wait for confirmation.';
@@ -90,6 +91,10 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
       const evidence = glintAnswer(message);
       if (evidence) return 'Answer in place. ' + evidence;
     }
+    if (view && (mapPlate(view) === 'landing' || isSelk(view))) {
+      const answer = selkAnswer(message, isSelk(view) && loaded?.plate === 'selkRadar' && loaded.status === 'ready');
+      if (answer) return 'Answer in place. ' + answer;
+    }
     const next = mapCommand(message, view);
     if (!next) return;
     if ((view === 'coast' || view === 'aerial' || view === 'survey') && ((next === view && /(?:zoom in|get closer)[.!?]?$/i.test(message.trim())) || (next === 'back' && /zoom out[.!?]?$/i.test(message.trim())))) {
@@ -120,9 +125,27 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     choose(next);
     return describe(next);
   }
+  // Keep the old image on screen while the replacement downloads and
+  // decodes. Navigation and guide status still follow the requested view.
+  const [displayed, display] = useState(view);
+  const swapping = view && displayed && isSelk(view) !== isSelk(displayed) &&
+    (isSelk(view) || mapPlate(view) === 'landing') &&
+    (isSelk(displayed) || mapPlate(displayed) === 'landing');
+  if (!swapping && displayed !== view) display(view);
+  useEffect(() => {
+    if (!swapping) return;
+    let current = true;
+    const image = new Image();
+    image.src = isSelk(view) ? selkRadar.src : '/scenes/ahmakiq.webp';
+    // Let the normal image error state handle a failed request.
+    const finish = () => { if (current) display(view); };
+    image.decode().then(finish, finish);
+    return () => { current = false; };
+  }, [view, swapping]);
   const brief = view && describe(view);
   return {
     ready: !!view && loaded?.plate === mapPlate(view) && loaded.status === "ready",
+    displayed,
     coastMemory: {handle, initial: crop},
     view,
     choose,
@@ -133,7 +156,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     follow,
     brief,
     report: (status: 'ready' | 'failed') => {
-      if (view) report({ plate: mapPlate(view), status });
+      if (displayed) report({ plate: mapPlate(displayed), status });
     },
   };
 }

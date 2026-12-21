@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isSelk, selkDetails, selkRadar } from './selk';
 import { icons } from '../pilot/icons';
 import {PebblePanel} from './Pebbles';
 import { Coast, type CoastControl } from './Coast';
@@ -6,6 +7,7 @@ import { canyons, huygens, coastSource, isRadar, radarSource, vimsSource, seas, 
 import './map.css';
 export function DragonflyMap({
   guide,
+  pending,
   view,
   coastMemory,
   choose,
@@ -18,6 +20,7 @@ export function DragonflyMap({
   report,
 }: {
   guide?: React.ReactNode;
+  pending?: boolean;
   view: MapView;
   coastMemory: CoastControl;
   choose: (view: MapView) => void;
@@ -32,7 +35,7 @@ export function DragonflyMap({
   const ref = useRef<HTMLDialogElement>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
     (el.querySelector<HTMLElement>('.dragonfly-map__coast') ?? el).focus();
@@ -87,6 +90,8 @@ export function DragonflyMap({
       dialog.removeEventListener('focusin', wake);
     };
   }, [aerial, guiding, ready, failed, notice]);
+  const selk = isSelk(view);
+  const detail = selk && view !== 'selkRadar' ? selkDetails[view] : undefined;
   const channels = view === 'canyons' || view === 'branches';
   const sizes = view==='sizes';
   const surface = view === 'huygens' || view === 'pebbles' || sizes;
@@ -95,6 +100,8 @@ export function DragonflyMap({
   const vims = view === 'vims' || view === 'glint';
   const global = view === 'vims' || view === 'titan' || view === 'polar';
   const zoom = () => {
+    if (view === 'selk') choose('selkRadar');
+    if (view === 'selkRadar') choose('crater');
     if (channels) choose('branches');
     if (surface) choose('pebbles');
     if (view === 'kraken') choose('coast');
@@ -104,13 +111,14 @@ export function DragonflyMap({
     <dialog
       ref={ref}
       aria-label={
-        channels ? canyons.label : surface ? 'Huygens surface photograph' : vims
+        selk ? selkRadar.label : channels ? canyons.label : surface ? 'Huygens surface photograph' : vims
           ? 'Cassini near-infrared view of Titan'
           : aerial ? 'Illustrated aerial view of Titan' : radar || coast
             ? 'Cassini radar of Titan'
             : 'Dragonfly landing region'
       }
       className="dragonfly-map"
+      aria-busy={pending || undefined}
       data-view={view}
       data-coast={coast || undefined}
       data-talking={talking || undefined}
@@ -120,6 +128,7 @@ export function DragonflyMap({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (pending) return;
         if (aerial && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
           if (!e.repeat) toggleRoute();
@@ -132,7 +141,7 @@ export function DragonflyMap({
       <header>
         {control(
           'back',
-          channels ? (view === 'branches' ? 'Show full image' : 'Close image') : surface ? (sizes ? 'Back to photo' : view === 'pebbles' ? 'Show full photo' : 'Close photo') : vims
+          selk ? (detail ? 'Show full radar' : 'Back to landing map') : channels ? (view === 'branches' ? 'Show full image' : 'Close image') : surface ? (sizes ? 'Back to photo' : view === 'pebbles' ? 'Show full photo' : 'Close photo') : vims
             ? global
               ? 'Close photo'
               : 'Show full photo'
@@ -144,7 +153,7 @@ export function DragonflyMap({
           back,
         )}
         <strong>
-          {channels ? canyons.label : surface ? huygens.label : vims
+          {selk ? (detail?.label ?? selkRadar.label) : channels ? canyons.label : surface ? huygens.label : vims
             ? global
               ? 'Titan · Near infrared'
               : 'Kraken Mare · Glint'
@@ -160,8 +169,22 @@ export function DragonflyMap({
         </strong>
         {voice && control('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
       </header>
-      <div className="dragonfly-map__stage">
-        {channels ? (
+      <div className="dragonfly-map__stage" inert={pending}>
+        {selk ? (
+          <div className="dragonfly-map__selk">
+            <img src={selkRadar.src} draggable={false}
+              alt="Cassini radar mosaic with Selk Crater near the center and parallel dunes at lower right."
+              style={{transform: detail ? `scale(${view === 'crater' ? 3.35 : 4.4}) translate(${50 - detail.x * 100}%, ${50 - detail.y * 100}%)` : 'scale(1) translate(0%, 0%)'}}
+              onLoad={() => { setReady(true); report('ready'); }}
+              onError={() => { setFailed(true); report('failed'); }} />
+            {ready && !detail && (['crater', 'dunes'] as const).map(id => {
+              const {x, y, label} = selkDetails[id];
+              return <button key={id} aria-label={label} title={label} onClick={() => choose(id)}
+                style={{left: x * 100 + '%', top: y * 100 + '%'}} />;
+            })}
+            {detail && <button aria-label="Zoom out" onClick={back} />}
+          </div>
+        ) : channels ? (
           <button className="dragonfly-map__channels" aria-label={view === 'branches' ? 'Zoom out' : 'Inspect channels'}
             onClick={view === 'branches' ? back : zoom}>
             <img src={canyons.src} draggable={false}
@@ -256,8 +279,8 @@ export function DragonflyMap({
                   />
                   <button
                     className="dragonfly-map__crater"
-                    aria-label="Locate Selk Crater"
-                    onClick={() => choose(view === 'selk' ? 'region' : 'selk')}
+                    aria-label={view === 'selk' ? 'Inspect Selk on radar' : 'Locate Selk Crater'}
+                    onClick={() => choose(view === 'selk' ? 'selkRadar' : 'selk')}
                   />
                 </>
               ))}
@@ -267,9 +290,9 @@ export function DragonflyMap({
         {failed && <p role="alert">{vims || surface ? 'Image unavailable' : 'Map unavailable'}</p>}
         {!failed && !ready && <p role="status">Loading Titan…</p>}
       </div>
-      <footer>
-        <a href={channels ? canyons.source : surface ? huygens.source : coast ? coastSource : vims ? vimsSource : radar ? radarSource : source} target="_blank" rel="noreferrer">
-          {channels ? canyons.credit : surface ? huygens.credit : vims
+      <footer inert={pending}>
+        <a href={selk ? '/scenes/selk-credit.txt' : channels ? canyons.source : surface ? huygens.source : coast ? coastSource : vims ? vimsSource : radar ? radarSource : source} target="_blank" rel="noreferrer">
+          {selk ? 'Lorenz et al. · PSJ 2:24 · CC BY 4.0' : channels ? canyons.credit : surface ? huygens.credit : vims
             ? 'NASA/JPL-Caltech/Univ. Arizona/Univ. Idaho'
             : radar || coast
               ? 'NASA/JPL-Caltech/ASI/USGS'
@@ -277,6 +300,9 @@ export function DragonflyMap({
           ↗
         </a>
         {notice && <span role="alert">{notice}</span>}
+        {(view === 'selk' || view === 'region') && control('radar', 'Open Selk radar', () => choose('selkRadar'))}
+        {view === 'dunes' && ready && control('land', 'Visit illustrated dunes', land)}
+        {selk && ready && control('lens', view === 'crater' ? 'Find linear dunes' : 'Find Selk Crater', () => choose(view === 'crater' ? 'dunes' : 'crater'))}
         {surface && ready && !failed && control(sizes?'photo':'lineup',sizes?'Hide models':'Compare pebbles', () => choose(sizes?'huygens':'sizes'))}
         {aerial && ready && control(guiding ? 'pause' : 'play', guiding ? 'Pause coastal flight' : 'Follow Kraken Mare coastline', toggleRoute)}
         {view === 'coast' && ready && control('sunrise', 'Tilt into illustrated aerial view', () => choose('aerial'))}
@@ -289,8 +315,8 @@ export function DragonflyMap({
         {(view === 'kraken' || coast || view === 'glint') && <small>Illustrated flight</small>}
         {radar && !failed && global && control('lens', 'Zoom into Kraken Mare', zoom)}
         {(view === 'kraken' || coast || view === 'glint') && control('fly', 'Fly over Kraken Mare', flyover)}
-        {!channels && !surface && !vims && !radar && !coast && !global && <small>Illustrated dune landing</small>}
-        {!channels && !surface && !vims &&
+        {!selk && !channels && !surface && !vims && !radar && !coast && !global && <small>Illustrated dune landing</small>}
+        {!selk && !channels && !surface && !vims &&
           !radar && !coast &&
           !failed &&
           (global

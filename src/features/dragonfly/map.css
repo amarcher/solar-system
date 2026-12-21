@@ -363,3 +363,35 @@
   .dragonfly-map__models { inset: 48% 3% 0; }
 }
 .dragonfly-map__models:focus-visible { outline: 2px solid #ffd58d; outline-offset: -3px; }
+
+.dragonfly-map__selk {
+  width: min(100cqw, 86.89cqh);
+  aspect-ratio: 1067 / 1228;
+  position: relative;
+  overflow: hidden;
+}
+.dragonfly-map__selk img {
+  width: 100%;
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dragonfly-map__selk img {
+    transition: transform 680ms cubic-bezier(.2,.75,.25,1);
+  }
+}
+.dragonfly-map__selk button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: zoom-out;
+}
+[data-view='selkRadar'] .dragonfly-map__selk button {
+  inset: auto;
+  width: max(46px, 15%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #ffda8f;
+  box-shadow: 0 0 0 1px #261808aa, inset 0 0 0 1px #261808aa;
+  cursor: zoom-in;
+}
