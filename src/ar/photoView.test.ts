@@ -375,3 +375,18 @@ it('opens Curiosity’s four photographs and keeps a fixed crop on the ridge', (
   expect(photoBrief(close)).toContain('Holding the last frame');
   expect(pointOut(close,'zoom out')?.detail).toBeUndefined();
 });
+
+it('isolates Odyssey from Titan navigation and converts image fractions to texture coordinates', () => {
+  expect(archiveRequest('Stella, show me Odyssey’s last images')).toBe('odyssey');
+  const view = ready('odyssey');
+  expect(titanPhotoSite(view)).toBeUndefined();
+  expect(landmark(view)).toBe('Mount Sharp');
+  expect(photoBrief(view)).toContain('outside the frame');
+  const peak = pointOut(view, 'Find Mount Sharp')!;
+  expect(peak.detail?.x).toBeCloseTo(.434);
+  expect(peak.detail?.y).toBeCloseTo(.175);
+  expect(pointOut(peak,'Show the full image')!.detail).toBeUndefined();
+  expect(pointOut(peak,'Where is Curiosity?')).toBeUndefined();
+  expect(pointOut(view,'Show the dunes')!.detail?.x).toBeGreaterThan(.8);
+  expect(archiveRequest('Show the dunes')).not.toBe('odyssey');
+});

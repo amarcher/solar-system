@@ -254,7 +254,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.ODYSSEY || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3237,6 +3237,14 @@ try {
         console.log('Circular comparison held light as the three moons moved',next);
       }
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/xr-lesson-'+lesson+'.jpg',quality:96});
+      assert.deepEqual(guideErrors,[]);
+      await browser.close();
+      process.exit(0);
+    }
+    if (process.env.ODYSSEY) {
+      const { checkOdyssey } = await import('./check-odyssey.mjs');
+      await p.waitForFunction(()=>window.guide);
+      await checkOdyssey(p, say, true);
       assert.deepEqual(guideErrors,[]);
       await browser.close();
       process.exit(0);
@@ -6693,6 +6701,32 @@ try {
         return session;
       };
     });
+    if (process.env.ODYSSEY) {
+      await page.goto('/ar?launch=app&link=' + encodeURIComponent('/?observation=odyssey'));
+      await page.waitForFunction(() => window.xr?.isPresenting && !!panels()['Open Curiosity panorama']);
+      const shot = async name => {
+        if (process.env.SHOTS) await page.screenshot({path:'/tmp/odyssey-' + name + '.png'});
+      };
+      await shot('orbit');
+      await pressController('Mount Sharp');
+      await page.waitForFunction(() => !!panels()['Full image']);
+      const crop = () => page.evaluate(() => scene.getObjectByName('Telescope photograph').material.map.offset.toArray());
+      const peak = await crop();
+      assert.ok(peak[0] > 0);
+      await pressController('Open Curiosity panorama');
+      await page.waitForFunction(() => scene.getObjectByName('Curiosity panorama')?.material.map.isCanvasTexture);
+      await page.waitForTimeout(1200);
+      await shot('rover');
+      await pressController('Back to Odyssey');
+      await page.waitForFunction(() => !!panels()['Full image'] && !!panels()['Open Curiosity panorama']);
+      assert.deepEqual(await crop(),peak);
+      await shot('return');
+      await leaveWithController();
+      assert.deepEqual(errors, []);
+      console.log('Odyssey → Curiosity → same orbital crop', peak);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.XR_RECOVER) {
       const { checkXRRecovery } = await import('./check-xr-recovery.mjs');
       await checkXRRecovery(page, pressController);

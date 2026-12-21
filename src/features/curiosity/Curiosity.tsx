@@ -12,12 +12,13 @@ function gesture(touches: Map<number, Point>) {
 }
 export function Curiosity({
   view,
-  back,
+  back, backLabel = 'Back to story',
   hangUp,
   talk,
 }: {
   view: Panorama;
   talk?: () => void;
+  backLabel?: string;
   back: () => void;
   hangUp?: () => void;
 }) {
@@ -244,7 +245,7 @@ export function Curiosity({
         />
       </div>
       <nav aria-label="Panorama controls">
-        <button aria-label="Back to story" onClick={back}>
+        <button aria-label={backLabel} onClick={back}>
           ‹
         </button>
         <button aria-label="Recenter panorama" onClick={() => move('home')}>

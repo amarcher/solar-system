@@ -285,7 +285,7 @@ export default function ArApp() {
     const values = new URLSearchParams(query).getAll('observation');
     if (path==='/planets/mars' && values.length===1 && values[0]==='gale-sunset') return 'gale-sunset';
     if (!['/', '/ar', '/ar/'].includes(path) || values.length!==1) return;
-    if (values[0]==='gale-sunset' || values[0]==='solargraph' || values[0]==='sunsets' || values[0]==='huygens' || values[0]==='hexagon') return values[0];
+    if (values[0]==='odyssey' || values[0]==='gale-sunset' || values[0]==='solargraph' || values[0]==='sunsets' || values[0]==='huygens' || values[0]==='hexagon') return values[0];
   });
   const lunarLink=linkedStudy(linkedPath ?? '/ar'+location.search)==='lunar';
   const linked = useRef(lunarLink?'lunar':observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath)));
@@ -296,7 +296,7 @@ export default function ArApp() {
       const study=lunarLink?'lunar':observationLink==='solargraph'?'solargraph':observationLink==='sunsets'?'sunsets':linkedStudy(linkedPath);
       const opened = sizes ? controls.current.showDiameters?.(sizes)
         : chapter ? controls.current.openChapter?.(chapter)
-        : observationLink==='gale-sunset' || observationLink==='huygens' || observationLink==='hexagon' ? controls.current.showPhoto(observationLink)
+        : observationLink==='odyssey' || observationLink==='gale-sunset' || observationLink==='huygens' || observationLink==='hexagon' ? controls.current.showPhoto(observationLink)
         : study ? controls.current.openStudy(study,linkedPath?.split('?')[1] ?? location.search)
         : controls.current.flyTo(linked.current);
       if (!opened) return;
@@ -357,7 +357,7 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='gale-sunset' ? 'Sunset on Mars' : observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='solargraph' ? 'Sunsets at 60° N' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='odyssey' ? 'Mars Odyssey' : observationLink==='gale-sunset' ? 'Sunset on Mars' : observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='solargraph' ? 'Sunsets at 60° N' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route.href}>
             {route.label}
           </a>}
@@ -368,7 +368,7 @@ export default function ArApp() {
             </p>
           ) : (
             <>
-              <p className="ar-page__text">{coastLink&&!prepared?'Preparing the shore…':lunarLink?'Select the Moon to see the eclipse from Earth. In VR, choose Tycho and look up.':observationLink==='gale-sunset' ? 'Watch the Sun set from Curiosity’s camera in Gale Crater.' : observationLink==='hexagon' ? 'Watch ten hours of polar weather through Cassini’s cameras.' : observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='solargraph' ? 'Face west near Saint Petersburg. Select a sunset or compare June and December.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink
+              <p className="ar-page__text">{coastLink&&!prepared?'Preparing the shore…':lunarLink?'Select the Moon to see the eclipse from Earth. In VR, choose Tycho and look up.':observationLink==='odyssey' ? 'Explore Gale Crater from orbit and with Curiosity.' : observationLink==='gale-sunset' ? 'Watch the Sun set from Curiosity’s camera in Gale Crater.' : observationLink==='hexagon' ? 'Watch ten hours of polar weather through Cassini’s cameras.' : observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='solargraph' ? 'Face west near Saint Petersburg. Select a sunset or compare June and December.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink
                 ? 'Hover above the site in VR or find the gold marker on the moon in your room.'
                 : eclipseLink
                 ? 'In VR, press play to watch Io eclipse the Sun over Europa’s ice. In your room, follow Io’s shadow to the gold dot on Europa. Sizes and distances are illustrated.'

@@ -11,6 +11,7 @@ import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './co
 import type { ClipControl } from './ObservationClip';
 import { abellRequest, abellSpots } from '../features/atlas/abell';
 import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, terraReport, terraHome, type TerraPose } from './terra';
+import { odysseyBrief, odysseyBridge, odysseyCommand, odysseyOffer, odysseyReport, odysseySpots, type OdysseyFocus } from '../features/curiosity/odyssey';
 import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
 import { voyagerReport } from '../data/voyager';
 import { Signal, voyagerRequest } from '../features/voyager/model';
@@ -60,6 +61,7 @@ type Reader = {
   terra?: TerraPose;
   terraFailed?: boolean;
   panorama?: Panorama;
+  odyssey?: { focus: OdysseyFocus; status: 'loading' | 'ready' | 'failed' };
   flyby?: Flyby;
   sunsets?: Sunsets;
   voyager?: Signal;
@@ -78,6 +80,8 @@ function reportFromUrl(): Reader | null {
     const index = items.findIndex(item => item.archived === story);
     if (index >= 0) return { items, index };
   }
+  if (query.get('observation') === 'odyssey' && !query.has('atlas'))
+    return { items: [odysseyReport], index: 0, odyssey: {focus:'full',status:'loading'} };
   if (query.get('observation') === 'escapade' && !query.has('atlas'))
     return { items: [goldReport], index: 0, split: 50 };
   if (query.get('observation') === 'terra' && !query.has('atlas'))
@@ -114,18 +118,18 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   const openJournal = useJournal();
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
-    if (reader?.sunsets || reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
+    if (reader?.odyssey || reader?.sunsets || reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
       return;
     const url = new URL(location.href);
     if (
-      ['solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+      ['odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
       url.searchParams.delete('observation');
       history.replaceState(history.state, '', url);
     }
-  }, [reader?.sunsets,reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama]);
+  }, [reader?.sunsets,reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama, reader?.odyssey]);
   // A detour keeps one verified feed in memory, never in the URL or storage.
   const detail = useRef<{ origin: string; destination: string } | null>(null);
   // Only the immediate destination should redirect the detail close button.
@@ -363,6 +367,19 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     setReader(isTerra && reader ? { ...reader, terra } : { items: [terraReport], index: 0, terra });
     return terraBrief(terra);
   }
+  const isOdyssey = visible?.link === odysseyReport.link;
+  function openOdyssey(focus: OdysseyFocus = 'full') {
+    pending.current = null;
+    setAtlas(null);
+    const source = isOdyssey && reader ? reader : { items:[odysseyReport], index:0 };
+    const status = isOdyssey && reader?.odyssey && !reader.panorama ? reader.odyssey.status : 'loading';
+    setReader({ ...source, panorama:undefined, odyssey:{focus,status} });
+    return status === 'loading' ? 'Loading Odyssey’s Mars images. Wait for confirmation.'
+      : status === 'failed' ? 'Odyssey images unavailable.' : odysseyBrief;
+  }
+  function odysseyLoaded(failed: boolean) {
+    setReader(r => r?.odyssey ? {...r,odyssey:{...r.odyssey,status:failed?'failed':'ready'}} : r);
+  }
   const isCuriosity = visible?.link === marsReport.link;
   const openCuriosity = () => openRover('curiosity');
   const openPerseverance = () => openRover('perseverance');
@@ -371,7 +388,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     pending.current = null;
     setAtlas(null);
     setReader(
-      isCuriosity && reader
+      (isCuriosity || (isOdyssey && !panorama.singing)) && reader
         ? { ...reader, panorama }
         : { items: [panorama.singing ? singingReport : marsReport], index: 0, panorama },
     );
@@ -454,7 +471,11 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         ? 'Terra images failed to load. Offer the NASA source or back to the story. ' + terraReport.link
         : terraBrief(reader.terra)
       : !atlas && reader?.panorama
-        ? reader.panorama.brief + ' ' + framing
+        ? reader.panorama.brief + ' ' + framing + (isOdyssey ? ' ' + odysseyBridge : '')
+        : !atlas && reader?.odyssey
+          ? reader.odyssey.status === 'loading' ? 'Loading Odyssey’s Mars images. Wait for confirmation.'
+            : reader.odyssey.status === 'failed' ? 'Odyssey images unavailable. Offer Back.'
+            : odysseyBrief + (reader.odyssey.focus === 'full' ? ' Full triptych.' : ' Enlarged ' + odysseySpots[reader.odyssey.focus].name + '.')
         : !atlas && voyager
           ? voyager.brief()
           : !atlas && bennu
@@ -481,6 +502,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (debut ? ' '+romanChoices : '') +
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
                       (isTerra ? ' ' + terraDates + ' Offer “compare the images” to explore the Gulf Coast with Terra.' : '') +
+                      (isOdyssey ? ' ' + odysseyOffer : '') +
                       (isCuriosity
                         ? ' Offer “show me the panorama” to look across Valle Grande with Curiosity or “show me Singing Canyon” for Perseverance.'
                         : '') +
@@ -499,6 +521,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
     else if (!atlas && reader?.terra) setReader({ ...reader, terra: undefined, terraFailed: undefined });
     else if (!atlas && reader?.panorama) setReader({ ...reader, panorama: undefined });
+    else if (!atlas && reader?.odyssey) setReader({...reader,odyssey:undefined});
     else if (!atlas && voyager && reader) setReader({ ...reader, voyager: undefined });
     else if (!atlas && reader?.bennu) setReader({ ...reader, bennu: undefined });
     else if (!atlas && reader?.split !== undefined) setReader({ ...reader, split: undefined, splitFailed: undefined });
@@ -521,6 +544,26 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     detail.current = destination && destination !== path ? { origin, destination } : null;
   }
   function follow(message: string) {
+    if (!atlas) {
+      if (isOdyssey && visible && reader && (reader.odyssey || reader.panorama)) {
+        if (returnToReport(message)) {
+          setReader({...reader,panorama:undefined,odyssey:undefined});
+          return newsBrief([visible]) + ' ' + odysseyOffer;
+        }
+        if (/^(?:go )?back[.!?]?$/i.test(message.trim())) {
+          back();
+          return reader.panorama && reader.odyssey ? 'Returning to Odyssey.' : newsBrief([visible]);
+        }
+      }
+      const request = odysseyCommand(message, isOdyssey && (!reader?.panorama || /odyssey/i.test(message)));
+      if (request === 'rover') return openCuriosity();
+      if (request === 'full' && reader?.panorama && reader.odyssey && /back to/i.test(message)) {
+        back();
+        return 'Returning to Odyssey.';
+      }
+      if (request) return openOdyssey(request);
+      if (isOdyssey && !reader?.panorama && !reader?.odyssey && releasePhotoRequest(message)) return openOdyssey();
+    }
     if (!atlas && reader?.sunsets) {
       if (visible && returnToReport(message)) { back(); return newsBrief([visible]); }
       const answer=reader.sunsets.command(message,back);
@@ -605,7 +648,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       clipControl.current?.run(clip==='open'?'replay':clip);
       return 'Requested ' + clip + ' for Beta Carinae. Wait for the updated playback state.';
     }
-    if (!atlas && reader?.feed && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
+    if (!atlas && reader?.feed && !reader.odyssey && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
         !reader.sunsets && reader.split === undefined && !voyager && !bennu) {
       const next = refineHeadlines(message, reader.feed, reader.items?.[reader.index], !!reader.headlines, reader.topic, reader.period);
       if (next) {
@@ -837,7 +880,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     comparisonUnavailable,
     isTerra,
     compareTerra,
-    isCuriosity,
+    isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
     openCuriosity, openPerseverance,
     isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
     openVoyager,

@@ -17,7 +17,7 @@ export const marsReport: NewsItem = {
     'Curiosity photographed Mishe Mokwa on May 29, 2025. The rover’s team combined 29 Mastcam frames into this panorama. Look past the layered rocks to the right for Cordillera across Valle Grande.',
 };
 export const marsBrief =
-  'Curiosity’s Mars panorama, NASA/JPL-Caltech/MSSS PIA26807. A real 29-frame Mastcam mosaic from sol 4554, May 29, 2025. The news story is dated December 8, 2026. The colors approximate Earth daylight. Mishe Mokwa is a butte about 200 meters tall. Valle Grande separates it from Cordillera on the right. Offer “show me the layers”, “show me the valley”, “find Cordillera”, “zoom in” or “back to the story”. The photo has fixed edges and a single viewpoint.';
+  'Curiosity’s Mars panorama, NASA/JPL-Caltech/MSSS PIA26807. A real 29-frame Mastcam mosaic from sol 4554, May 29, 2025. NASA published the rover panorama story on December 8, 2026. The colors approximate Earth daylight. Mishe Mokwa is a butte about 200 meters tall. Valle Grande separates it from Cordillera on the right. Offer “show me the layers”, “show me the valley”, “find Cordillera”, “zoom in” or “back to the story”. The photo has fixed edges and a single viewpoint.';
 
 export type Pose = { x: number; y: number; zoom: number };
 export type Motion = 'tracks' | 'home' | 'layers' | 'valley' | 'cordillera' | 'in' | 'out' | 'left' | 'right';

@@ -1,0 +1,109 @@
+.odyssey {
+  position: absolute;
+  inset: 0;
+  background: #030405;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.odyssey__plate {
+  width: min(100vw, (100dvh - 110px) * 1.994);
+  aspect-ratio: 3021 / 1515;
+  overflow: hidden;
+  position: relative;
+}
+.odyssey__plate img {
+  display: block;
+  width: 100%;
+  transform-origin: top left;
+  transition: transform .64s cubic-bezier(.22,.65,.18,1);
+}
+.odyssey :is(.odyssey__top,.odyssey__dock) {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  gap: 10px;
+}
+.odyssey__top {
+  top: max(8px,env(safe-area-inset-top));
+  inset-inline: 12px;
+}
+.odyssey__top span { flex: 1; font-size: .92rem; }
+.odyssey__dock {bottom: max(8px,env(safe-area-inset-bottom));}
+.news-reader .odyssey button {
+  display: grid;
+  place-items: center;
+  background: #121920d9;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff38;
+  border-radius: 50%;
+}
+.news-reader .odyssey button:is(:focus-visible,:hover) {outline: 2px solid #facb86;}
+.news-reader .odyssey button.odyssey__spot {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  background: none;
+  border: 0;
+}
+.odyssey__spot::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #ffcf84;
+  box-shadow: 0 0 0 1px #251602ad, inset 0 0 0 1px #251602ad;
+}
+.news-reader .odyssey button.odyssey__reset {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  cursor: zoom-out;
+  outline-offset: -2px;
+}
+.news-reader .odyssey button.odyssey__reset:hover {outline: none;}
+.news-reader .odyssey button.odyssey__rover {
+  width: 116px;
+  border-radius: 24px;
+  display: flex;
+  gap: 9px;
+  overflow: hidden;
+}
+.odyssey__rover img { width: 68px; height: 100%; object-fit: cover; }
+.odyssey aside {
+  position: absolute;
+  top: max(60px,calc(env(safe-area-inset-top) + 52px));
+  right: 16px;
+  width: min(338px,85vw);
+  padding: 16px;
+  background: #10141af7;
+  border-radius: 18px;
+  line-height: 1.5;
+  max-height: calc(100dvh - 132px);
+  overflow: auto;
+}
+.odyssey aside a {display: block; margin-top: 10px; color: #ffcf84;}
+@media (max-aspect-ratio: 3/5) {
+  .odyssey__plate:has(.odyssey__reset) {
+    aspect-ratio: 3021 / 4545;
+    --crop-y: 0;
+  }
+  /* The whole strip fits in portrait. Mark the selected end of it. */
+  .odyssey__reset span {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 26px;
+    height: 26px;
+    border: 2px solid #ffcf84;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #251602ad;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .odyssey__plate img {transition: none;}
+}

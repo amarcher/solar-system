@@ -269,3 +269,17 @@ it('follows the solargraph to northern sunsets and returns to the same report', 
   expect(visit).toHaveBeenCalledWith('solargraph');
   expect(await news.begin('Back to the story', false)).toContain(solargraphReport.link);
 });
+
+it('returns from Odyssey to the same news item without reloading the feed', async () => {
+  const { odysseyReport } = await import('../features/curiosity/odyssey');
+  const photo = vi.fn(() => true);
+  const load = vi.fn(async () => [stories[0], odysseyReport]);
+  const news = headsetNews(() => false, load, photo);
+  await news.begin('Space news',true);
+  expect(await news.begin('Next story',false)).toContain('final images');
+  expect(news.viewingOdyssey()).toBe(true);
+  expect(await news.begin('Show me the final images',false)).toContain('Opening Odyssey');
+  expect(photo).toHaveBeenCalledWith('odyssey');
+  expect(await news.begin('Back to the story',false)).toContain(odysseyReport.link);
+  expect(load).toHaveBeenCalledTimes(1);
+});
