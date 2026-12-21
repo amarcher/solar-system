@@ -22,8 +22,22 @@ body {
 }
 
 /* The empty root hands the same backdrop to the canvas on first mount. */
-[data-titan-entry="kraken"] { --arrival-image: url('/scenes/kraken.webp'); }
-[data-titan-entry="titan"] { --arrival-image: url('/scenes/titan.webp'); }
+/* Match the starting cameras. Reduced motion starts on the ground. */
+[data-titan-entry="kraken"] { --arrival-image: url('/scenes/arrival/coast.webp'); }
+[data-titan-entry="titan"] { --arrival-image: url('/scenes/arrival/dunes.webp'); }
+
+@media (orientation: portrait) {
+  [data-titan-entry="kraken"] { --arrival-image: url('/scenes/arrival/coast-portrait.webp'); }
+  [data-titan-entry="titan"] { --arrival-image: url('/scenes/arrival/dunes-portrait.webp'); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-titan-entry="titan"] { --arrival-image: url('/scenes/arrival/reduced-dunes.webp'); }
+}
+
+@media (prefers-reduced-motion: reduce) and (orientation: portrait) {
+  [data-titan-entry="titan"] { --arrival-image: url('/scenes/arrival/reduced-dunes-portrait.webp'); }
+}
 
 #root[data-titan-entry]:empty,
 [data-solar-canvas] > [data-titan-entry] {
