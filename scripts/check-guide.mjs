@@ -631,6 +631,12 @@ try {
         await wait('[Inside Jupiter]');
         await say('Show me the magnetic field');
         await wait('Metallic hydrogen highlighted');
+        await say('Show me Io’s footprint');
+        await wait('Io auroral footprint');
+        await say('Next moon');
+        await wait('Europa auroral footprint');
+        await say('Show the magnetic field');
+        await wait('Metallic hydrogen highlighted');
         await say('What is Jupiter’s core made of?');
         await wait('Answer in place');
         await say('Show me the core');

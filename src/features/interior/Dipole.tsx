@@ -37,7 +37,7 @@ export function Dipole({ model }: { model: JupiterSection }) {
   const uniforms = useMemo(() => ({ amount: { value: 0 } }), []);
   useEffect(() => () => g.dispose(), [g]);
   useFrame(() => {
-    mesh.current!.visible = model.field > 0.001;
+    mesh.current!.visible = !model.trace && model.field > 0.001;
     mesh.current!.material.uniforms.amount.value = model.field;
   });
   return (

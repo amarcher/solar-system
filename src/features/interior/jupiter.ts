@@ -1,3 +1,4 @@
+import { FluxPath, satellites, nameOf, story, type Satellite } from './footprint';
 import { fieldNote } from './field';
 export const insideSource = 'https://science.nasa.gov/jupiter/jupiter-facts/';
 export const insideTitle = 'Inside Jupiter';
@@ -17,7 +18,7 @@ export const names: Record<Layer, string> = {
 export const illustrated =
   'Artist’s cutaway. Colors, motion and depths are illustrative. The yellow glow marks the mixing region. Jupiter has no burning center.';
 export const insideHint =
-  'At Jupiter, offer “Show me inside Jupiter” to open a cutaway, then “show me the fuzzy core” or “show the magnetic field”.';
+  'At Jupiter, offer “Show me inside Jupiter” to open a cutaway, then “show me the fuzzy core” or “show the magnetic field”. Offer “trace Io’s footprint” for the link to Jupiter’s aurora.';
 function clean(message: string) {
   return message
     .toLowerCase()
@@ -43,11 +44,17 @@ export function requestedLayer(q: string): Layer | undefined {
       ? 'metal'
       : 'clouds';
 }
+export function traceRequest(q: string): Satellite | undefined {
+  const m = clean(q).match(
+    /^(?:trace|show(?: me| us)?|see|follow|find|highlight) (?:the )?(?:(io|europa|ganymede|jupiter)['’]s )?(?:auroral? )?footprints?(?: on jupiter)?$/,
+  );
+  if (m && (m[1] || /jupiter|aurora/.test(clean(q)))) return satellites.find((id) => id === m[1]) ?? 'io';
+}
 export const namedSection = (q: string) =>
-  insideRequest(q) || (/\bjupiter\b/i.test(q) && !!requestedLayer(q));
+  !!traceRequest(q) || insideRequest(q) || (/\bjupiter\b/i.test(q) && !!requestedLayer(q));
 export function enterSection(q: string) {
   const layer = requestedLayer(q);
-  return insideRequest(q) || layer === 'core' || layer === 'metal';
+  return !!traceRequest(q) || insideRequest(q) || layer === 'core' || layer === 'metal';
 }
 const clamp = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 // The fractional boundaries are hit regions on this illustration. They
@@ -62,9 +69,30 @@ export class JupiterSection {
     };
   };
   snapshot = () =>
-    [this.layer ?? '', Math.round(this.target * 100), this.paused, this.map, this.notes].join('/');
+    [this.trace ?? '', this.layer ?? '', Math.round(this.target * 100), this.paused, this.map, this.notes].join(
+      '/',
+    );
   changed = () => this.listeners.forEach((fn) => fn());
   layer?: Layer;
+  trace?: Satellite;
+  path?: FluxPath;
+  private previousZoom = 1;
+  started = 0;
+  neighbor(step: number) {
+    return satellites[(satellites.indexOf(this.trace ?? 'io') + step + satellites.length) % satellites.length];
+  }
+  traceMoon(id: Satellite) {
+    if (!this.trace) this.previousZoom = this.zoom;
+    this.layer = 'metal';
+    this.trace = id;
+    this.path = new FluxPath(id);
+    this.started = this.seconds;
+    this.target = 0;
+    this.pitch = 0.28;
+    this.zoom = 1;
+    if (this.reduced) this.opening = 0;
+    this.changed();
+  }
   map = 'loading';
   target = 0.8;
   opening = 0;
@@ -96,10 +124,17 @@ export class JupiterSection {
     if (!this.paused) this.seconds += step;
     const sign = this.layer === 'metal' ? 1 : -1;
     this.field = clamp(this.field + sign * (this.reduced ? 1 : step * 1.48));
-    this.opening += (this.target - this.opening) * (this.reduced ? 1 : 1 - Math.exp(-step * 6));
-    if (Math.abs(this.opening - this.target) < 0.003) this.opening = this.target;
+    this.path?.update(this.seconds - this.started);
+    const opening = this.trace ? 0 : this.target;
+    this.opening += (opening - this.opening) * (this.reduced ? 1 : 1 - Math.exp(-step * 6));
+    if (Math.abs(this.opening - opening) < 0.003) this.opening = opening;
   }
   drag(amount: number, pitch = this.pitch) {
+    if (this.trace) {
+      this.target = amount;
+      this.pitch = clamp(pitch, -1.5, 1.5);
+      return;
+    }
     this.opening = this.target = clamp(amount);
     this.pitch = clamp(pitch, -0.75, 0.75);
     if (this.target < 0.2) this.layer = undefined;
@@ -108,6 +143,9 @@ export class JupiterSection {
     this.zoom = clamp(zoom, 0.65, 2.5);
   }
   show(layer?: Layer, open = true) {
+    if (this.trace) this.zoom = this.previousZoom;
+    this.trace = undefined;
+    this.path = undefined;
     this.layer = open ? layer : undefined;
     this.target = open ? (layer ? 1 : 0.8) : 0;
     this.pitch = 0;
@@ -115,10 +153,21 @@ export class JupiterSection {
     this.changed();
   }
   tap(what: Layer | 'skin') {
+    if (this.trace) return this.show('metal');
     if (what === 'skin') this.show(undefined, this.target < 0.2);
     else this.show(what === this.layer ? undefined : what);
   }
   brief() {
+    if (this.trace)
+      return (
+        '[Inside Jupiter] ' +
+        nameOf(this.trace) +
+        ' auroral footprint. ' +
+        story(this.trace) +
+        ' This magnetic connection is distinct from tidal heating inside Io. ' +
+        (this.paused ? 'Motion paused. ' : 'Motion on. ') +
+        'Drag to turn. Offer “trace Europa’s footprint”, “next moon”, “show the magnetic field” or “back to Jupiter”.'
+      );
     return (
       '[Inside Jupiter] ' +
       (this.target < 0.01
@@ -128,7 +177,7 @@ export class JupiterSection {
           (this.layer ? names[this.layer] + ' highlighted. ' + sections[this.layer] : 'Cutaway visible. ')) +
       ' ' +
       illustrated +
-      (this.layer === 'metal' ? ' ' + fieldNote : '') +
+      (this.layer === 'metal' ? ' ' + fieldNote + ' Offer “trace Io’s footprint”.' : '') +
       ' Cloud image: ' +
       this.map +
       '. ' +
@@ -139,17 +188,20 @@ export class JupiterSection {
   command(message: string, back: () => void) {
     const q = clean(message),
       layer = requestedLayer(q);
-    if (layer || insideRequest(q) || /^(?:open|reopen|split) (?:it|the (?:cutaway|planet)|jupiter)$/.test(q))
+    const trace = traceRequest(q);
+    if (trace) this.traceMoon(trace);
+    else if (this.trace && /^(next|previous) (moon|footprint)$/.test(q))
+      this.traceMoon(this.neighbor(q.startsWith('next') ? 1 : -1));
+    else if (this.trace && /^(?:go )?back(?: to the (?:magnetic field|cutaway))?$/.test(q)) this.show('metal');
+    else if (layer || insideRequest(q) || /^(?:open|reopen|split) (?:it|the (?:cutaway|planet)|jupiter)$/.test(q))
       this.show(layer);
-    else if (/^(?:hide|clear|turn off) (?:the )?(?:highlight|magnetic field|field lines)$/.test(q))
-      this.show();
-    else if (/^(?:close|fold|shut) (?:it|the (?:cutaway|planet)|jupiter)$/.test(q))
-      this.show(undefined, false);
+    else if (/^(?:hide|clear|turn off) (?:the )?(?:highlight|magnetic field|field lines)$/.test(q)) this.show();
+    else if (/^(?:close|fold|shut) (?:it|the (?:cutaway|planet)|jupiter)$/.test(q)) this.show(undefined, false);
     else if (/^(?:go )?back(?: to (?:jupiter|orbit|the model))?$|^(?:leave|exit) (?:the )?cutaway$/.test(q)) {
       back();
       return 'Leaving the Jupiter cutaway.';
     } else if (/^(?:pause|play|resume)(?: the motion)?$/.test(q)) {
-      this.paused = q === 'pause';
+      this.paused = q.startsWith('pause');
       this.changed();
     } else if (/^(?:what (?:is|am i looking at)|why|how|is |does |can |tell me|where)/.test(q))
       return this.brief() + ' Answer in place. ' + Object.values(sections).join(' ');

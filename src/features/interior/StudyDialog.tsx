@@ -56,9 +56,10 @@ import { oceanQuestion } from '../../journey/europaOcean';
 import { Dive, sources, credit } from '../ocean/dive';
 import { Plumes, limits, title } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
+import { nameOf, story, footprintSource } from './footprint';
 import { fieldSource, fieldNote } from './field';
 import { useEffect, useRef, useState } from 'react';
-import { jupiterCloudMap } from '../../data/textureManifest';
+import { getBodyTextureAsset, jupiterCloudMap } from '../../data/textureManifest';
 import { icons } from '../pilot/icons';
 import { insideTitle, illustrated, names, sections, insideSource, JupiterSection } from './jupiter';
 import '../rings/edge.css';
@@ -567,6 +568,12 @@ export function StudyDialog({
             </>
           ) : (
             <>
+              {model.trace ? <>
+                <strong>{nameOf(model.trace)} · Auroral footprint</strong>
+                <p>{story(model.trace)}</p>
+                <a href={getBodyTextureAsset(model.trace)?.provenance.sourceUrl} target="_blank" rel="noreferrer">{nameOf(model.trace)} · Surface map ↗</a>
+                <a href={footprintSource} target="_blank" rel="noreferrer">NASA · Hubble ultraviolet image ↗</a>
+              </> : <>
               <strong>{layer ? names[layer] : insideTitle}</strong>
               <p>
                 {layer
@@ -584,9 +591,11 @@ export function StudyDialog({
               <a href={insideSource} target="_blank" rel="noreferrer">
                 NASA · Jupiter’s structure ↗
               </a>
+              </>}
               {model.map.startsWith('Hubble') ? (
                 <a href={jupiterCloudMap.provenance.sourceUrl} target="_blank" rel="noreferrer">
                   Clouds · Hubble OPAL 2019 ↗<br />
+                  <small>Illustrated polar fill from nearby cloud bands.</small><br />
                   <small>{jupiterCloudMap.provenance.credit}</small>
                 </a>
               ) : (
@@ -692,10 +701,17 @@ export function StudyDialog({
             </>
           ) : (
             <>
+              {model.trace ? <>
+                {button('previousPhoto','Trace '+nameOf(model.neighbor(-1)),()=>model.traceMoon(model.neighbor(-1)))}
+                {button('nextPhoto','Trace '+nameOf(model.neighbor(1)),()=>model.traceMoon(model.neighbor(1)))}
+                {button('dipole','Show magnetic field',()=>model.show('metal'))}
+              </> : <>
+              {layer==='metal' && button('footprint','Trace Io’s footprint',()=>model.traceMoon('io'))}
               {button('dipole', layer === 'metal' ? 'Hide magnetic field' : 'Show magnetic field', () =>
                 model.tap('metal'),
               )}
               {button('interior', model.target < 0.2 ? 'Open Jupiter' : 'Close cutaway', toggle)}
+              </>}
             </>
           )}
           {button(model.paused ? 'play' : 'pause', model.paused ? 'Resume motion' : 'Pause motion', () =>

@@ -2130,6 +2130,15 @@ try {
           await context('Metallic hydrogen highlighted');
           await p.waitForFunction(()=>scene.getObjectByName('Illustrative magnetic field')?.material.uniforms.amount.value===1);
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/field-'+room+'.jpg',quality:95});
+          await press('Trace Io’s footprint');
+          await p.waitForFunction(()=>scene.getObjectByName('Auroral footprints')?.getObjectByName('io')?.material.uniforms.ready.value);
+          await p.waitForTimeout(1300);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/footprint-'+room+'.png'});
+          await say('Trace Europa’s footprint');
+          await context('Europa auroral footprint');
+          await press('Trace Ganymede');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Auroral footprints')?.getObjectByName('ganymede'));
+          await press('Show magnetic field');
           await press('Close cutaway');
           await p.waitForFunction(()=>!scene.getObjectByName('Jupiter section 0').visible);
           console.log('closed');

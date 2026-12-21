@@ -100,6 +100,30 @@ try {
       await press('Resume motion');
       await p.waitForTimeout(460);
       assert.ok(!paused.equals(await pixels()));
+      await press('Trace Io’s footprint');
+      for(const id of ['io','europa','ganymede']){
+        if(id!=='io')await press('Trace '+id[0].toUpperCase()+id.slice(1));
+        await p.waitForURL(u=>u.searchParams.get('footprint')===id);
+        await p.waitForFunction(id=>find('Auroral footprints')?.getObjectByName(id)?.material.uniforms.ready.value,id);
+        await p.waitForTimeout(1150);
+        await shot(id);
+        const edge=await p.evaluate(id=>new Promise(resolve=>{
+          const moon=find('Auroral footprints').getObjectByName(id);
+          moon.onAfterRender=(_gl,_scene,camera)=>{
+            const center=moon.getWorldPosition(moon.position.clone());
+            center.x+=Math.sign(center.x)*moon.geometry.parameters.radius;
+            resolve(Math.abs(center.project(camera).x));
+            moon.onAfterRender=()=>{};
+          };
+        }),id);
+        assert.ok(edge<.99,id+' clipped at '+edge);
+        assert.ok(await p.evaluate(()=>!find('Jupiter section 0').visible && !find('Illustrative magnetic field').visible));
+      }
+      await press('About the cutaway');
+      assert.match(await p.locator('dialog[open] aside').innerText(),/Ganymede.*[\s\S]+ultraviolet/);
+      await press('About the cutaway');
+      await press('Show magnetic field');
+      await p.waitForURL(u=>!u.searchParams.has('footprint'));
       await press('Hide magnetic field');
       await p.waitForTimeout(900);
       if (touch) {
@@ -146,7 +170,7 @@ try {
       assert.deepEqual(errors, []);
       console.log(
         touch ? 'touch' : 'desktop',
-        'open, pick core, field, pause, drag, reopen and return passed',
+        'open, pick core, field, footprints, pause, drag, reopen and return passed',
       );
     } catch (e) {
       console.log(errors.join(' ').slice(0, 420), p.url());
