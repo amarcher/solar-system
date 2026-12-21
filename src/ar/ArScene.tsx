@@ -1,3 +1,4 @@
+import { angleHint, orbitAngleRequest, frameOrbits } from './resonanceAngle';
 import { odyssey, odysseyCommand } from '../features/curiosity/odyssey';
 import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from '../features/pilot/tideSites';
 import type { PortraitDial } from '../features/pilot/portraitDial';
@@ -277,6 +278,7 @@ const positionOf = (body: Body): Vector3 => {
 };
 const bodyPosition = (id: string) => { const body = BODY_BY_ID.get(id); return body ? positionOf(body) : SUN_POSITION; };
 const ignoreRaycast = () => null;
+const jupiterTilt = planets.find(p => p.id === 'jupiter')!.axialTilt;
 const roomUp = new Vector3(0,1,0);
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -736,6 +738,8 @@ const createFlight = () => ({
   spot: new Vector3(),
   /** The hands or controllers pinching now, where each began, and whether they have moved enough to be dragging. */
   grips: new Map<XRInputSource, Grip>(),
+  orbitFramed: false,
+  orbitGoal: undefined as ReturnType<typeof frameOrbits> | undefined,
   earthView: undefined as { yaw: number; goal: Quaternion } | undefined,
   dragging: false,
   moonGrab: undefined as ReturnType<typeof grabMoon>,
@@ -1205,6 +1209,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   useLayoutEffect(() => {
     const flight = flightRef.current;
     flight.earthView = undefined;
+    flight.orbitFramed = false;
+    flight.orbitGoal = undefined;
     skyOffset.identity();
     flight.placed = false;
     flight.awaitedId = null;
@@ -1238,6 +1244,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const takeOff = (body: Body | null) => {
     const flight = flightRef.current;
     flight.awaitedId = null;
+    flight.orbitGoal = undefined;
     copyView(flight.now, flight.from);
     flight.leavingId = flight.targetId;
     flight.leavingThen.copy(flight.leavingNow.copy(flight.to.focus));
@@ -1976,6 +1983,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           flight.to.turn.setFromAxisAngle(new Vector3(0, 1, 0), yaw)
             .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), .64));
         }
+        if (!lesson.lineup && lesson.target === 'jupiter') {
+          frameOrbits(flight.to, head, jupiterTilt)(0, true);
+          flight.orbitFramed = true;
+        }
         setOrbits(lesson.circular ? 'circular' : 'eccentric');
         setAcceleration(lesson.acceleration);
         setGravity(lesson.gravity);
@@ -2031,6 +2042,22 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (reducedMotion) flight.to.turn.copy(earth.goal);
       else flight.to.turn.rotateTowards(earth.goal, Math.min(1.45 * delta, .12));
       if (realSky.current) skyOffset.copy(flight.to.turn).invert().multiply(realSky.current.quaternion);
+    }
+    // Open the teaching plane once on arrival. Head movements, counted
+    // laps, pair changes and return flights must never re-aim the model.
+    if (!rhythm) flight.orbitFramed = false;
+    else if (overviewGravity && flight.dragging) flight.orbitFramed = true;
+    if (!overviewGravity || lift || launchSpot || flight.dragging || flight.targetId !== 'jupiter') {
+      flight.orbitGoal = undefined;
+    } else if (progress === 1) {
+      if (!flight.orbitFramed) {
+        flight.orbitFramed = true;
+        flight.orbitGoal = frameOrbits(flight.to, trackedHead(), jupiterTilt);
+      }
+      if (flight.orbitGoal) {
+        if (flight.orbitGoal(travelStep, reducedMotion)) flight.orbitGoal = undefined;
+        if (realSky.current) skyOffset.copy(flight.to.turn).invert().multiply(realSky.current.quaternion);
+      }
     }
     const guide = inspecting && !active && marked && reading?.turn;
     const map=ioMap.current;
@@ -4169,7 +4196,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       focusId: () => portal ? (portal.world==='kraken'?'titan':portal.world==='rings'?'saturn':'europa') : focusId,
       pointOrbit: pointOrbit && ((message, session) => pointOrbit(message, session, inquireWorld)),
       lineup: !!lineup, portraitHeat: !!lineup?.portraitHeat, compareTides,
-      gravity: aurora.compare ? goldGuide + ' Offer “hide the gold trace” to return.' : tidalView ? (canMap ? hideTideMap ? 'Orbit map hidden. Offer “show the orbit map”. ' : mapHint : '') + 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity && gravity ? pullExplanation(gravity, acceleration) : undefined,
+      gravity: aurora.compare ? goldGuide + ' Offer “hide the gold trace” to return.' : tidalView ? (canMap ? hideTideMap ? 'Orbit map hidden. Offer “show the orbit map”. ' : mapHint : '') + 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity ? (gravity ? pullExplanation(gravity, acceleration) + ' ' : '') + angleHint : undefined,
       section:globe?.section,rock,openBennu,openDetector,signal:signal?.model,openSignal,
       photo,
       reducedWinds: reducedMotion,
@@ -4482,6 +4509,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           }
         }
         if (overviewGravity) {
+          const angle = orbitAngleRequest(question);
+          if (angle) {
+            const flight = flightRef.current;
+            if (flight.dragging || lift || launchSpot || flight.targetId !== 'jupiter')
+              return 'Finish moving the model first.';
+            flight.orbitFramed = true;
+            flight.orbitGoal = frameOrbits(flight.to, trackedHead(), jupiterTilt, angle);
+            return 'Turning the model ' + (angle === 'above' ? 'face on' : angle === 'edge' ? 'edge on' : 'to an oblique view') +
+              '. The orbit clock is unchanged. ' + angleHint;
+          }
           const quantity = gravity && accelerationRequest(question);
           if (quantity && gravity) {
             if (quantity === 'explain') return accelerationAnswer(gravity, acceleration);
