@@ -22,6 +22,7 @@ import {LunarShadow,lunarRequest} from './lunarShadow';
 import {LunarShadowModel} from './LunarShadowModel';
 import {Dawn,title as sunriseTitle,requestDawn,explanation as sunriseExplanation} from '../features/mercury/dawn';
 import {Sunrise} from '../features/mercury/Sunrise';
+import { oceanQuestion } from '../journey/europaOcean';
 import { useOceanSound } from '../features/ocean/oceanSound';
 import {Dive,credit,diveRequest,type Sea} from '../features/ocean/dive';
 import {Ocean} from '../features/ocean/Ocean';
@@ -3526,6 +3527,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('back','Back to '+dive.name,back);
     add(dive.deep?'up':'land',dive.deep?'Ascend to the ice':'Descend to the seafloor',()=>dive.depth(!dive.deep));
     add('light',dive.light?'Turn off the lamp':'Turn on the lamp',()=>dive.command(dive.light?'Turn off the lamp':'Turn on the lamp',back));
+    if(dive.notes && dive.body==='europa' && virtual && journey.available)
+      add('tidal',oceanQuestion,journey.showOceanLesson);
     if(virtual) add(oceanSound.icon,oceanSound.label,oceanSound.cycle,oceanSound.enabled);
     add('info',dive.notes?'Hide ocean notes':'About the ocean',()=>{dive.notes=!dive.notes;dive.changed()});
     motion(dive.paused,()=>dive.command(dive.paused?'resume':'pause',back));

@@ -121,7 +121,15 @@ try {
       await p.goto('/planets/jupiter/moons/europa?ocean=1');
       await press('About the ocean');
       await p.getByText(/Artist’s impression under/).waitFor();
-      await press('About the ocean');
+      await press('Why might Europa’s ocean stay liquid?');
+      await p.getByTitle('The return tug').waitFor();
+      await press('Show Io’s tide on Europa');
+      await p.waitForFunction(() => !!find('io tidal field'));
+      await press('Next stop');
+      await p.getByTitle('Across the ice').waitFor();
+      await press('Next stop');
+      await p.getByTitle('Where water meets rock').waitFor();
+      await press('End journey');
       await press('Back to Europa');
       await p.waitForFunction(() => !location.search.includes('ocean=1'));
       assert.deepEqual(errors, []);

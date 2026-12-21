@@ -917,3 +917,9 @@ Open Europa or Enceladus in The Ocean Worlds. In a dive, the speaker cycles thro
 Each dive starts silent. Motion pause quiets the mix. Narration and conversation lower it. Ask “What am I hearing?” or “Mute ocean sounds”. Starting the audio takes a deliberate selection. In a room, choose Go to space before entering the water.
 
 Run `node scripts/check-oceans.mjs http://localhost:4326` for stereo levels, pause and cleanup on desktop and touch. On the scripted server use `OCEANS=1 node scripts/check-guide.mjs http://localhost:4324` and `OCEANS=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1 XR_SPACE=1`. Check head turns and speech intelligibility with a wearer.
+
+### From an ocean question to Europa’s tides
+
+Ask Stella “Why does Europa have an ocean?” or “How do we know Europa has an ocean?” to hear about heating or Galileo’s indirect evidence without changing the view. “Show me why Europa has an ocean” requests The Dance of the Moons at Europa’s tides. From the dive, open the information panel and choose the tidal arrows for the same route. The arrows magnify Io’s smaller direct tide. Jupiter drives the illustrated bulge. Advance to the ice and then the ocean, with a separate visitor choice to enter immersive space when starting in a room.
+
+[Source and limits from NASA](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/). The illustration shows deformation and the possible ocean. It does not simulate heat transport or predict ice thickness. Run the Ocean Worlds browser, guide and headset checks above for the full loop.

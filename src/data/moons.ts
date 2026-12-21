@@ -103,11 +103,11 @@ export const moons: Moon[] = [
     distanceFromPlanet: 671_100,
     discoveredBy: 'Galileo Galilei',
     yearDiscovered: 1610,
-    notableFeature: 'Global liquid-water ocean beneath a smooth icy shell',
+    notableFeature: 'Evidence for a global ocean beneath an icy shell',
     summary:
-      "Europa's surface is a criss-cross of reddish lines on brilliant white ice, and beneath that shell lies a saltwater ocean estimated to hold about twice as much liquid water as all of Earth's oceans combined. It is one of the most promising places in the solar system to search for life.",
+      "Europa's surface is a criss-cross of reddish lines on brilliant white ice, and beneath that shell scientists suspect a saltwater ocean that could hold about twice as much liquid water as all of Earth's oceans combined. It is one of the most promising places in the solar system to search for life.",
     funFacts: [
-      "Europa's underground ocean is kept liquid by tidal heating from Jupiter — the same force that makes Io so volcanic.",
+      "Tidal heating from Jupiter may help keep Europa's ocean liquid. The same process powers volcanoes on Io.",
       'The ice shell is thought to be 10–30 km thick, with the ocean beneath potentially 100 km deep.',
       "NASA's Europa Clipper spacecraft launched in 2024 to investigate whether Europa's ocean could support life.",
     ],

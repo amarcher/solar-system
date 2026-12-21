@@ -1,3 +1,4 @@
+import { europaOceanIntent, oceanLesson } from './europaOcean';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Sunlight, sunlightRequest, solarLine, sunlightSource } from './sunlight';
 import { ioPhoto } from '../features/pilot/ioPhotos';
@@ -250,7 +251,15 @@ export function useJourney({
     if(target===index)return light(!reduced);
     if(target>=0 && openChapter({id,index:target}))return title+' requested '+stops[target].title+'. Wait for arrival.';
   }
+  function showOceanLesson() {
+    if (!exploring || !openChapter(oceanLesson)) return 'Return to exploration first. No journey movement made.';
+    return 'Requested The Dance of the Moons at Europa’s tides. Wait for arrival confirmation. No further navigation tools needed.';
+  }
   function command(message: string) {
+    const ocean = europaOceanIntent(message, here);
+    if (ocean === 'visit') return showOceanLesson();
+    if (ocean) return 'Answer in place. ' + ocean + ' Source: NASA Europa Facts.' +
+      (exploring ? ' Offer “Show me why Europa has an ocean” to follow the tides down to the ice and ocean.' : '');
     if (canFlash) {
       const request = sunlightRequest(message);
       if (typeof request==='object' && flash)return selectLight(request.id);
@@ -265,6 +274,7 @@ export function useJourney({
     id,
     joinChapter,
     openChapter,
+    showOceanLesson,
     title,
     stops,
     demo,
