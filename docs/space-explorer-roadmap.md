@@ -598,6 +598,12 @@ The illustrated moon takes its equatorial ridge from [Cassini’s close views](h
 
 Run `node scripts/check-pan.mjs http://localhost:4326` and the existing ring ice check. With the local scripted guide use XR_RING_ICE=1 XR_PAN=1 in the headset check, also with ROOM_GUIDE=1 XR_SPACE=1 and PAN_HAND=1. Browser and touch checks compare actual held frames and round trips. Simulated stereo checks cover both input methods, voice, room and immersive use. Verify real headset alignment and wearer comprehension of the colored streams separately.
 
+### Full-screen Titan maps
+
+The web viewer keeps the main canvas mounted and draws it on demand behind the opaque dialog. This lets textures and shaders prepare for the return to orbit. The coast survey has its own animation loop. Automatic graphics quality ignores the map interval. The Quest photo panel leaves its surroundings visible and keeps continuous stereo rendering.
+
+Run `node scripts/check-map-playback.mjs http://localhost:4326` against a build. It counts WebGL draws during the Selk and Kraken routes, verifies the survey keeps drawing, steps back with Escape and checks that the original canvas resumes. For a comparison against the previous build, set `BASELINE=1` to use the back buttons and report the old draw rate. Browser frame callbacks measure scheduling and can also reflect load elsewhere on the machine.
+
 ### Arriving on Titan
 
 Direct links to [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) and [Dragonfly](https://spaceexplorer.tech/?scene=titan) hold their gallery artwork over the deferred orbits until the first opaque terrain render. The artwork is an illustration and can show a different angle from a saved viewpoint. The headset uses its own renderer.

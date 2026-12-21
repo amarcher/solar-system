@@ -1859,6 +1859,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       </>}
       <WorldPeek scope={holdScope} open={inspectWorld}>
       <SolarSystemScene
+        mapOpen={!!dragonfly.view}
         enteringEuropa={expedition === 'europa'}
         prepareJupiter={prepareJupiter || !!holdingOcean}
         entryScene={expedition === 'kraken' || expedition === 'titan' ||

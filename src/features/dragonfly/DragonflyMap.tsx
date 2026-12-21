@@ -128,6 +128,13 @@ export function DragonflyMap({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        // Repeated native cancel events can close the dialog even while
+        // its parent map is still selected. Step back inside the modal.
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (!e.repeat) back();
+          return;
+        }
         if (pending) return;
         if (aerial && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
