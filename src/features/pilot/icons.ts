@@ -64,6 +64,7 @@ export const icons = {
   fly: 'M3 11L21 3l-8 17-2-7Z',
   hover: 'M3 17h18M6 12h12M9 7h6',
   clock: 'M12 2a10 10 0 1 0 .01 0M12 6v6l4 2',
+  iceCrystal: 'M12 2v20M3.34 7l17.32 10M3.34 17l17.32-10M9 4l3 3 3-3M9 20l3-3 3 3M4 11l3.7-1.5L7 6M17 18l-.7-3.5L20 13M7 18l.7-3.5L4 13M20 11l-3.7-1.5L17 6',
   sunrise: 'M2 17h20M6 21h12M6 17a6 6 0 0 1 12 0M12 3v4M3 8l3 3M21 8l-3 3',
   back: 'M20 12H4m7-7-7 7 7 7',
   backLatitude: 'M20 12H4m7-7-7 7 7 7',

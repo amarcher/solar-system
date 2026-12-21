@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Ice on Mercury
+
+[Explore Prokofiev](https://spaceexplorer.tech/planets/mercury?dawn=1&site=prokofiev) from the Mercury gallery or ask Stella “Show me ice on Mercury”. From the double sunrise, the snowflake brings up a tabletop relief. Drag to turn it and pinch or scroll to zoom. Drag the slider to local noon and toggle the blue layer. In the room and in VR, try “show me noon”, “hide the cold traps” and “replay”. The sunrise button restores your equatorial view.
+
+[MESSENGER found evidence of exposed ice](https://science.nasa.gov/photojournal/in-prokofievs-shadow/). Blue marks terrain that our simulation keeps shaded at every sampled angle. The [terrain notes](../public/terrain/README.md) describe the assumptions. The copied link opens the scene at its starting angle.
+
+Test with `node scripts/check-mercury.mjs http://localhost:4331`, the scripted guide with `MERCURY_DAWN=1` and the headset script with `MERCURY_DAWN=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4393`. Repeat with `ROOM_GUIDE=1 HAND=1`. Verify the scale, control placement, and legibility of the shadows on a physical headset.
+
 ### Jupiter’s auroral footprints
 
 Open [Io’s footprint](https://spaceexplorer.tech/planets/jupiter?inside=1&footprint=io) or choose Inside Jupiter, reveal the magnetic field and select the moon with the curved arrow. Turn by dragging or moving a held controller. Use the chevrons for Europa and Ganymede. Select Jupiter to reopen the cutaway. Try “Trace Europa’s footprint”, “next moon” and “show the magnetic field” with Stella.

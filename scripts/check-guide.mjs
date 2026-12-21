@@ -527,6 +527,16 @@ try {
       await wait('Sun moving back paused');
       await say('Show me the second sunrise');
       await wait('Second sunrise paused');
+      await say('Show me ice on Mercury');
+      await wait('Cold traps highlighted');
+      await say('Show me noon');
+      await wait('Local noon paused');
+      await say('Hide the cold traps');
+      await wait('Overlay hidden');
+      await say('How can water ice survive?');
+      await wait('permanent shadow');
+      await say('Show me the double sunrise');
+      await wait('Second sunrise paused');
       await say('Go back');
       await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
       assert.equal(new URL(p.url()).pathname,'/planets/mercury');

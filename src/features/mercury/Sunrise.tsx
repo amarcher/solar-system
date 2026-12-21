@@ -1,3 +1,5 @@
+import { Prokofiev } from './Prokofiev';
+import { useSyncExternalStore } from 'react';
 import { Scope } from '../interior/Scope';
 import { createPortal, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useState } from 'react';
@@ -152,6 +154,11 @@ function Landscape({ model, xr }: { model: Dawn; xr: boolean }) {
   );
 }
 export function Sunrise({ model, xr = false }: { model: Dawn; xr?: boolean }) {
+  const polar = useSyncExternalStore(model.subscribe, () => !!model.polar);
+  if (polar) return <Prokofiev model={model} xr={xr} />;
+  return <Equator model={model} xr={xr} />;
+}
+function Equator({ model, xr }: { model: Dawn; xr: boolean }) {
   const [ready, setReady] = useState(() => terrainReady('mercury'));
   useEffect(() => {
     if (!ready) void loadTerrain('mercury').then(() => setReady(true));
@@ -162,8 +169,16 @@ export function SunriseLayer({ model }: { model: Dawn }) {
   const scene = useMemo(() => new Scene(), []);
   const camera = useMemo(() => new PerspectiveCamera(11, 1, 0.00015, 220), []);
   useFrame(({ gl, size }) => {
-    Object.assign(camera, { aspect: size.width / size.height, zoom: model.zoom });
-    camera.rotation.set(model.pitch, model.target, 0, 'YXZ');
+    const aspect = size.width / size.height;
+    Object.assign(camera, {
+      aspect,
+      zoom: model.zoom * (model.polar ? Math.min(1, aspect) : 1),
+      fov: model.polar ? 35 : 11,
+      far: model.polar ? 2000 : 220,
+      near: model.polar ? 0.1 : 0.00015,
+    });
+    camera.position.setZ(model.polar ? 4.32 : 0);
+    camera.rotation.set(model.polar ? 0 : model.pitch, model.polar ? 0 : model.target, 0, 'YXZ');
     camera.updateProjectionMatrix();
     gl.setRenderTarget(null);
     gl.clear();

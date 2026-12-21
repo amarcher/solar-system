@@ -1,3 +1,13 @@
+# Mercury polar relief
+
+Run `node scripts/build-prokofiev.mjs` or pass a local copy of [HDEM_75N_250M.IMG](https://pds-geosciences.wustl.edu/messenger/mess-e_v_h-mla-3_4-cdr_rdr-data-v2/messmla_2101/gdr/img/) from the MESSENGER Mercury Laser Altimeter team, NASA Goddard Space Flight Center. The script checks the source hash. This is a 250 m polar stereographic grid of interpolated altimetry. The [product label](https://pds-geosciences.wustl.edu/messenger/mess-e_v_h-mla-3_4-cdr_rdr-data-v2/messmla_2101/gdr/img/hdem_75n_250m.lbl) gives the projection radius, registration, height datum and half-meter increments. [NASA places Prokofiev](https://www.nasa.gov/image-article/hot-cold/) at 85.77° N, 62.92° E with a diameter of 112 km.
+
+`prokofiev.bin` is gzip-compressed. It contains 321 × 321 signed little-endian 16-bit heights in metres relative to the local tangent plane, an unsigned byte per point for the cold-trap mask and 96 unsigned byte grids of modeled sunlight. The view spans 160 km at 500 m spacing with east right and north up before scene rotation. The surface includes planetary curvature. It is exaggerated vertically four times only for display.
+
+The light model sweeps solar hour angle in 3.75° steps around the full circle at zero obliquity. Noon is the first slice. For each sample it compares the Sun with the terrain horizon out to 160 km. The transition across the solar disk is linear with an approximate maximum angular radius of 0.87°. Rendering blends adjacent slices. The playback shows the daylight half at uniform angular speed, independent of the calendar. The Sun marker is enlarged and its path is drawn around the model. Shading, grain and shadow fill are artistic.
+
+The blue layer requires zero modeled direct illumination in every slice. Sampling, terrain interpolation, finite horizon range and neglected tilt limit its accuracy. It does not predict ice coverage or temperature. See [MESSENGER’s evidence](https://science.nasa.gov/photojournal/in-prokofievs-shadow/) and [NASA’s map of polar temperatures](https://www.nasa.gov/image-article/hot-cold/).
+
 # Tycho elevation
 
 The pilot Moon uses a crop of SLDEM2015 v2.0, a joint Lunar Reconnaissance Orbiter LOLA and SELENE (Kaguya) Terrain Camera product. Credit the NASA/GSFC LOLA and JAXA/SELENE TC teams and [Barker et al. (2016)](https://doi.org/10.1016/j.icarus.2015.07.039). See [NASA's product overview](https://pgda.gsfc.nasa.gov/products/54), [source label](https://imbrium.mit.edu/DATA/SLDEM2015/TILES/FLOAT_IMG/SLDEM2015_512_60S_30S_315_360_FLOAT.LBL) and [IAU Tycho coordinates](https://planetarynames.wr.usgs.gov/Feature/6163).

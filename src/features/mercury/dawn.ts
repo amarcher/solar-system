@@ -1,3 +1,4 @@
+import { PolarDay, polarStory, polarCredit, polarTitle } from './polar';
 import { MathUtils } from 'three';
 import { terrainSource } from '../pilot/rockyWorld';
 
@@ -6,7 +7,7 @@ export const route = '/planets/mercury';
 export const source = 'https://science.nasa.gov/mercury/facts/';
 export const elements = 'https://ssd.jpl.nasa.gov/planets/approx_pos.html';
 export const hint =
-  'Offer “Show me the double sunrise on Mercury”. In the scene, try “make the orbit circular” or “show the second sunrise”.';
+  'Offer “Show me the double sunrise on Mercury” or “Show me ice on Mercury”. In the scene, try “make the orbit circular” or “show the second sunrise”.';
 export const credit =
   'Artist’s reconstruction near 89.31° E on the equator. Local craters, exposure, sunlight and glare are illustrative. Idealized orbit, zero tilt and a compressed clock. No calendar date is implied.';
 export const explanation =
@@ -38,6 +39,13 @@ function clean(m: string) {
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:(?:can|could|would) (?:you|we) )?(?:please )?/, '');
 }
+export function requestIce(m: string, atMercury = false) {
+  const q = clean(m);
+  const match = q.match(
+    /^(?:show(?: me| us)?|watch|see|visit|explore|take (?:me|us) to|open|go to|find) (?:the )?(mercury['’]s )?((?:polar |water )?ice|north pole|prokofiev(?: crater)?|permanent shadow|cold traps?)(?: (on mercury|at mercury['’]s north pole))?$/,
+  );
+  return !!match && (atMercury || !!match[1] || !!match[3] || match[2].startsWith('prokofiev'));
+}
 export function requestDawn(m: string, atMercury = false) {
   const q = clean(m);
   const match = q.match(
@@ -46,6 +54,9 @@ export function requestDawn(m: string, atMercury = false) {
   return !!match && (atMercury || !!match[1] || !!match[3] || match[2].startsWith('double'));
 }
 export class Dawn {
+  polar?: PolarDay;
+  private saved?: { pitch: number; target: number; zoom: number; paused: boolean; scope: boolean };
+  readonly reduced: boolean;
   day = start;
   circular = false;
   notes = false;
@@ -58,6 +69,7 @@ export class Dawn {
   pitch = -0.022;
   zoom = 1;
   constructor(reduced: boolean) {
+    this.reduced = reduced;
     this.paused = reduced;
   }
   private listeners = new Set<() => void>();
@@ -67,7 +79,27 @@ export class Dawn {
       this.listeners.delete(cb);
     };
   };
+  changeSite(ice: boolean) {
+    if (ice === !!this.polar) return;
+    if (ice) {
+      const { pitch, target, zoom, paused, scope } = this;
+      this.saved = { pitch, target, zoom, paused, scope };
+      this.polar = new PolarDay();
+      this.scope = false;
+      this.paused = this.reduced;
+      this.center();
+    } else {
+      this.polar = undefined;
+      Object.assign(this, this.saved);
+      if (this.room) this.scope = false;
+      this.saved = undefined;
+    }
+    this.loaded = false;
+    this.notes = false;
+    this.changed();
+  }
   get phase() {
+    if (this.polar) return this.polar.phase;
     return this.circular
       ? 'Circular orbit'
       : solar(this.day).falling
@@ -79,6 +111,9 @@ export class Dawn {
   snapshot = () =>
     [
       this.loaded,
+      this.polar?.cold,
+      this.polar?.failed,
+      this.paused ? this.polar?.angle : undefined,
       this.room,
       this.scope,
       this.phase,
@@ -97,29 +132,47 @@ export class Dawn {
   tick(dt: number) {
     if (!this.loaded || this.paused) return;
     const prev = this.phase;
+    if (this.polar) {
+      this.paused = this.polar.tick(dt);
+      if (this.paused || this.phase !== prev) this.changed();
+      return;
+    }
     this.day = Math.min(end, this.day + Math.min(0.1, dt) * 0.625);
     if (this.day === end) this.paused = true;
     if (this.paused || this.phase !== prev) this.changed();
   }
   seek(day: number) {
     this.paused = true;
-    this.day = MathUtils.clamp(day, start, end);
+    if (this.polar) this.polar.angle = MathUtils.clamp(day, -90, 90);
+    else this.day = MathUtils.clamp(day, start, end);
     this.changed();
   }
   drag(yaw: number, pitch = this.pitch) {
+    if (this.polar) {
+      this.target = yaw;
+      this.pitch = MathUtils.clamp(pitch, 0.12, Math.PI / 2);
+      return;
+    }
     this.target += ((yaw - this.target) * 0.18) / this.zoom;
     this.pitch = MathUtils.clamp(this.pitch + ((pitch - this.pitch) * 0.18) / this.zoom, -1.56, 1.56);
   }
   magnify(z: number) {
-    this.zoom = MathUtils.clamp(z, 0.16, 3.5);
+    this.zoom = this.polar ? MathUtils.clamp(z, 0.65, this.headset ? 1.22 : 3) : MathUtils.clamp(z, 0.16, 3.5);
   }
   center() {
+    if (this.polar) {
+      this.pitch = 0.84;
+      this.target = 0.32;
+      this.zoom = 1;
+      return;
+    }
     this.pitch = this.circular ? Math.max(-0.022, solar(this.day, true).altitude - 0.022) : -0.022;
     this.target = 0;
     this.zoom = 1;
   }
   replay() {
-    this.day = start;
+    if (this.polar) this.polar.angle = -90;
+    else this.day = start;
     this.paused = false;
     this.center();
     this.changed();
@@ -129,6 +182,23 @@ export class Dawn {
     this.changed();
   }
   brief() {
+    if (this.polar)
+      return (
+        '[' +
+        polarTitle +
+        '] ' +
+        (this.polar.failed
+          ? 'Terrain unavailable. Offer “show the double sunrise”.'
+          : !this.loaded
+            ? 'Loading Prokofiev.'
+            : this.phase +
+              (this.paused ? ' paused. ' : ' playing. ') +
+              (this.polar.cold ? 'Cold traps highlighted. ' : 'Overlay hidden. ')) +
+        polarStory +
+        ' ' +
+        polarCredit +
+        ' The Sun sweeps east to west through daylight at uniform hour angle. Offer “show noon”, “hide the cold traps”, “replay” or “show the double sunrise”.'
+      );
     return (
       '[' +
       title +
@@ -158,6 +228,32 @@ export class Dawn {
       back();
       return 'Returning to Mercury.';
     }
+    if (requestIce(message, true) && !this.polar) {
+      this.changeSite(true);
+      return this.brief();
+    }
+    if (this.polar) {
+      if (requestDawn(message, true)) {
+        this.changeSite(false);
+        return this.brief();
+      }
+      if (this.polar.failed) return this.brief();
+      if (/^(?:replay|restart)(?: the day)?$/.test(q)) this.replay();
+      else if (/^(?:pause|stop)(?: motion)?$/.test(q)) this.paused = true;
+      else if (/^(?:resume|play)(?: motion)?$/.test(q)) {
+        if (this.polar.angle === 90) this.replay();
+        this.paused = false;
+      } else if (
+        /^(show(?: me)?|hide|highlight|clear) (?:the )?(?:ice|cold traps?|shadow|permanent shadow)$/.test(q)
+      )
+        this.polar.cold = !/^(hide|clear)/.test(q);
+      else if (/^(?:show(?: me)?|go to) (?:local )?(noon|midday|sunset|morning)$/.test(q))
+        this.seek(q.endsWith('morning') ? -60 : q.endsWith('sunset') ? 90 : 0);
+      else if (/^(?:why|how|where|what|is |tell me)/.test(q)) return this.brief();
+      else return;
+      this.changed();
+      return this.brief();
+    }
     if (/^(?:replay|restart)(?: the (?:double )?sunrise)?$/.test(q)) this.replay();
     else if (/^(?:pause|stop)(?: motion| the sunrise)?$/.test(q)) this.paused = true;
     else if (/^(?:resume|play)(?: motion| the sunrise)?$/.test(q)) {
@@ -165,11 +261,8 @@ export class Dawn {
       this.paused = false;
     } else if (/^(?:make (?:the|its) orbit circular|(?:try|show|use) (?:a |the )?circular orbit)$/.test(q))
       this.circular = true;
-    else if (/^(?:restore|show|use) (?:the )?(?:real|elliptical|original) orbit$/.test(q))
-      this.circular = false;
-    else if (
-      /^(?:show(?: me)?|go to) (?:the )?(?:first sunrise|second sunrise|reversal|perihelion)$/.test(q)
-    ) {
+    else if (/^(?:restore|show|use) (?:the )?(?:real|elliptical|original) orbit$/.test(q)) this.circular = false;
+    else if (/^(?:show(?: me)?|go to) (?:the )?(?:first sunrise|second sunrise|reversal|perihelion)$/.test(q)) {
       this.circular = false;
       this.center();
       this.seek(q.includes('first') ? -4.5 : q.includes('second') ? 9 : q.includes('reversal') ? 4 : 0);
