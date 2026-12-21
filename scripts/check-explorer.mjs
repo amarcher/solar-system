@@ -109,7 +109,7 @@ try {
   // These tests share the graphics device. Run sequentially so a shader
   // compile in one browser cannot starve a controller event in another.
   const failures = [];
-  for (const name of ['overview', 'earth-site', 'cloud-flight', 'room-entry', 'headset', 'offline-room', 'stella-audio']) {
+  for (const name of ['overview', 'earth-site', 'cloud-flight', 'flight-recovery', 'room-entry', 'headset', 'offline-room', 'stella-audio']) {
     console.log('Checking', name, 'on', origin);
     const env = { ...process.env, BASE_URL: origin };
     if (name === 'headset' || name === 'offline-room') {
@@ -124,7 +124,7 @@ try {
       env.XR_GUIDE = origin;
       env.XR_AUDIO = '1';
     }
-    const arg = name === 'cloud-flight' ? '--smoke' : origin;
+    const arg = name === 'cloud-flight' || name === 'flight-recovery' ? '--smoke' : origin;
     const child = spawn(process.execPath, ['scripts/check-' + (name === 'stella-audio' || name === 'offline-room' ? 'headset' : name) + '.mjs', arg], {
       env,
       stdio: 'inherit',
