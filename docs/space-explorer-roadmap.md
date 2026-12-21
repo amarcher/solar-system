@@ -1093,3 +1093,9 @@ On the scripted Vite server run `XR_GUIDE=http://localhost:4324 ROOM_GUIDE=1 XR_
 [Odyssey](https://spaceexplorer.tech/?observation=odyssey) and [the XR view](https://spaceexplorer.tech/ar?observation=odyssey) use the original [NASA/JPL-Caltech/ASU triptych](https://www.nasa.gov/missions/odyssey/nasa-odysseys-final-images-of-mars-show-cratered-landscape/). The marker positions are visual guides. The middle strip shows Gale Crater. The separate [Curiosity panorama](https://www.jpl.nasa.gov/images/pia26807-curiositys-panorama-of-mishe-mokwa-butte/) shows an earlier ground view outside that strip. Back restores the orbital crop. Stella can open the photographs from the report and return to the same feed item.
 
 Run the guide and headset checks with `ODYSSEY=1` on the scripted Stella server. For the installed link and controller round trip use `XR_BOOT=1 ODYSSEY=1 node scripts/check-headset.mjs http://localhost:4331` against a production preview. Physical headset and casting checks remain outstanding.
+
+### Exploring Gale Crater from Mars
+
+Select [Mars](https://spaceexplorer.tech/planets/mars), open the scene gallery and choose Gale Crater from orbit. Tap a detail, use the wheel or spread two fingers, then drag the photograph. Tap again to see all three strips. The arrow keys step between landmarks, plus and minus zoom, and Home restores the whole image. The rover thumbnail opens Curiosity. Back restores the custom framing and then returns to Mars. Starting from NASA news keeps the original report as the return destination.
+
+Check desktop and touch with `node scripts/check-odyssey-navigation.mjs http://localhost:4331`. Check both headset galleries with `ODYSSEY=1 node scripts/check-headset.mjs http://localhost:4331`. In XR select a point or use Mount Sharp, drag the enlarged photo, and use Full image to reset. XR uses the existing fixed magnification.

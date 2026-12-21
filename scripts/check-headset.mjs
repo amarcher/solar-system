@@ -7842,7 +7842,7 @@ try {
       await entry.waitFor();
       continue;
     }
-    if (process.env.ROVER) {
+    if (process.env.ROVER || process.env.ODYSSEY) {
       // A nearer orbit can cross the controller ray between sessions.
       await page.waitForFunction(()=>{
         window.marsAim=(window.marsAim ?? 0)+1;
@@ -7858,6 +7858,27 @@ try {
       await glance();
       await panel('Nearby scenes');
       await click('Nearby scenes');
+      if (process.env.ODYSSEY) {
+        await panel('Gale Crater from orbit');
+        await page.waitForTimeout(500);
+        await shot(mode+'-mars-gallery');
+        await click('Gale Crater from orbit');
+        await panel('Mount Sharp');
+        await click('Mount Sharp');
+        await panel('Full image');
+        await click('Open Curiosity panorama');
+        await page.waitForFunction(()=>scene.getObjectByName('Curiosity panorama')?.material.map.isCanvasTexture);
+        await click('Back to Odyssey');
+        await panel('Full image');
+        await shot(mode+'-mars-restored');
+        await click('Back to model');
+        await page.waitForFunction(()=>!scene.getObjectByName('Telescope photograph'));
+        assert.deepEqual(errors,[]);
+        console.log(mode,'Mars gallery → Odyssey → Curiosity → crop → Mars');
+        await click('Leave');
+        await entry.waitFor();
+        continue;
+      }
       await panel('Curiosity panorama');
       await page.waitForTimeout(350);
       await click('Curiosity panorama');

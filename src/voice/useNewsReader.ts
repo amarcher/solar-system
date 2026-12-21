@@ -11,7 +11,8 @@ import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './co
 import type { ClipControl } from './ObservationClip';
 import { abellRequest, abellSpots } from '../features/atlas/abell';
 import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, terraReport, terraHome, type TerraPose } from './terra';
-import { odysseyBrief, odysseyBridge, odysseyCommand, odysseyOffer, odysseyReport, odysseySpots, type OdysseyFocus } from '../features/curiosity/odyssey';
+import type { OdysseyView } from '../features/curiosity/odysseyFrame';
+import { odysseyBrief, odysseyBridge, odysseyCommand, odysseyOffer, odysseyReport, odysseySpots } from '../features/curiosity/odyssey';
 import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
 import { voyagerReport } from '../data/voyager';
 import { Signal, voyagerRequest } from '../features/voyager/model';
@@ -61,7 +62,7 @@ type Reader = {
   terra?: TerraPose;
   terraFailed?: boolean;
   panorama?: Panorama;
-  odyssey?: { focus: OdysseyFocus; status: 'loading' | 'ready' | 'failed' };
+  odyssey?: { focus: OdysseyView; fromMars?: boolean; status: 'loading' | 'ready' | 'failed' };
   flyby?: Flyby;
   sunsets?: Sunsets;
   voyager?: Signal;
@@ -368,12 +369,12 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     return terraBrief(terra);
   }
   const isOdyssey = visible?.link === odysseyReport.link;
-  function openOdyssey(focus: OdysseyFocus = 'full') {
+  function openOdyssey(focus: OdysseyView = 'full', fromMars = reader?.odyssey?.fromMars) {
     pending.current = null;
     setAtlas(null);
     const source = isOdyssey && reader ? reader : { items:[odysseyReport], index:0 };
     const status = isOdyssey && reader?.odyssey && !reader.panorama ? reader.odyssey.status : 'loading';
-    setReader({ ...source, panorama:undefined, odyssey:{focus,status} });
+    setReader({ ...source, panorama:undefined, odyssey:{focus,status,fromMars} });
     return status === 'loading' ? 'Loading Odyssey’s Mars images. Wait for confirmation.'
       : status === 'failed' ? 'Odyssey images unavailable.' : odysseyBrief;
   }
@@ -475,7 +476,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         : !atlas && reader?.odyssey
           ? reader.odyssey.status === 'loading' ? 'Loading Odyssey’s Mars images. Wait for confirmation.'
             : reader.odyssey.status === 'failed' ? 'Odyssey images unavailable. Offer Back.'
-            : odysseyBrief + (reader.odyssey.focus === 'full' ? ' Full triptych.' : ' Enlarged ' + odysseySpots[reader.odyssey.focus].name + '.')
+            : odysseyBrief + (typeof reader.odyssey.focus === 'object' ? ' Manually framed detail. Do not infer the landmark.' : reader.odyssey.focus === 'full' ? ' Full triptych.' : ' Enlarged ' + odysseySpots[reader.odyssey.focus].name + '.')
         : !atlas && voyager
           ? voyager.brief()
           : !atlas && bennu
@@ -521,6 +522,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
     else if (!atlas && reader?.terra) setReader({ ...reader, terra: undefined, terraFailed: undefined });
     else if (!atlas && reader?.panorama) setReader({ ...reader, panorama: undefined });
+    else if (!atlas && reader?.odyssey?.fromMars) close();
     else if (!atlas && reader?.odyssey) setReader({...reader,odyssey:undefined});
     else if (!atlas && voyager && reader) setReader({ ...reader, voyager: undefined });
     else if (!atlas && reader?.bennu) setReader({ ...reader, bennu: undefined });
@@ -552,7 +554,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         }
         if (/^(?:go )?back[.!?]?$/i.test(message.trim())) {
           back();
-          return reader.panorama && reader.odyssey ? 'Returning to Odyssey.' : newsBrief([visible]);
+          return reader.panorama && reader.odyssey ? 'Returning to Odyssey.' : reader.odyssey?.fromMars ? 'Returning to Mars.' : newsBrief([visible]);
         }
       }
       const request = odysseyCommand(message, isOdyssey && (!reader?.panorama || /odyssey/i.test(message)));

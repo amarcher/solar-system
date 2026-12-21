@@ -3157,6 +3157,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
     } else if (!surface && target === 'mars') {
       choices.push({icon:'room',label:'Valles Marineris',cue:'Compare elevations in a 3D map of Melas Chasma.',press:()=>showPhoto('melas')});
+      choices.push({path:'odyssey.jpg',icon:'orbit',label:'Gale Crater from orbit',cue:'Find Mount Sharp in Mars Odyssey’s final images, then visit Curiosity.',press:()=>showPhoto('odyssey')});
       choices.push({path:'gale-sunset.jpg',icon:'play',label:'Sunset on Mars',cue:'Watch the Sun slip behind a ridge in four Curiosity photographs.',press:()=>showPhoto('gale-sunset')});
       choices.push({path:'perseverance.webp',icon:'photo',label:'Perseverance panorama',press:()=>showPhoto('perseverance')});
       choices.push({path:'curiosity.webp',icon:'photo',label:'Curiosity panorama',press:()=>showPhoto('curiosity')});
