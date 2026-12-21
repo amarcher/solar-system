@@ -9,6 +9,9 @@ import {SeasonLayer} from '../../features/seasons/Seasons';
 import {Dawn} from '../../features/mercury/dawn';
 import {SunriseLayer} from '../../features/mercury/Sunrise';
 import {Dive} from '../../features/ocean/dive';
+import { useOceanPreparation } from '../../features/ocean/useOceanPreparation';
+import { useEntryIce } from '../../features/pilot/useEntryIce';
+import { EntryIce } from '../../features/pilot/entryIceContext';
 import {OceanLayer} from '../../features/ocean/Ocean';
 import {PlumeLayer} from '../../features/plumes/Enceladus';
 import {Plumes} from '../../features/plumes/model';
@@ -103,6 +106,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 interface SolarSystemSceneProps {
   interior?: import('../../features/interior/jupiter').JupiterSection|Plumes|Dive|Dawn|Descent|Seasons|Passage|BlueDot;
   ringVisit?: import('../../features/rings/edge').RingVisit;
+  enteringEuropa?: boolean;
   prepareJupiter?: boolean;
   entryScene?: 'kraken' | 'titan' | 'tide-lineup' | 'eclipse';
   meeting?: import('../../astronomy/jovianMeetings').Pair;
@@ -186,7 +190,7 @@ const sceneEvents: typeof events = (store) => {
   };
 };
 
-function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, enteringEuropa, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -202,6 +206,12 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const [manual, setManual] = useState(false);
   const [output, resize] = useState<{ width: number; height: number }>();
   const site = pilot?.place;
+  const dive = interior instanceof Dive ? interior.body : undefined;
+  // Previous stop clears the old pilot before its replacement is mounted.
+  // Keep both terrain sets through that render, then follow the actual site.
+  const nearby = interior instanceof Plumes ? 'enceladus' : site?.moon ?? (enteringEuropa ? 'europa' : undefined);
+  const oceanCache = useOceanPreparation(nearby, dive);
+  const entryIce = useEntryIce(dive === 'europa' || nearby === 'europa', dive === 'europa');
   const lineup = site?.feature === 'tide-lineup' ? pilot?.alignmentClock : undefined;
   const lunarLighting = pilot?.aim.sunrise || pilot?.aim.dated;
   const covered = initialEntry && deferOrbitMaps && (!visit || (site?.level === 'surface' && site.moon === 'titan'));
@@ -278,6 +288,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
           gl.domElement.setAttribute('aria-hidden', 'true');
         }}
       >
+        <EntryIce.Provider value={entryIce}>
         <FocusedSpaceProvider special={!!visit || !!moonFrame} nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
             change resamples the fine detail directly beneath the observer. */}
@@ -425,13 +436,14 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {flyby&&!atlas&&<FlybyLayer view={flyby}/>}
         {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
         {bennu && !atlas && <BennuLayer view={bennu}/>}
-        {interior instanceof BlueDot?<DotLayer model={interior}/>:interior instanceof Passage?<EncounterLayer model={interior}/>:interior instanceof Seasons?<SeasonLayer model={interior}/>:interior instanceof Descent?<VenusLayer model={interior}/>:interior instanceof Dawn?<SunriseLayer model={interior}/>:interior instanceof Dive?<OceanLayer model={interior}/>:interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
+        {interior instanceof BlueDot?<DotLayer model={interior}/>:interior instanceof Passage?<EncounterLayer model={interior}/>:interior instanceof Seasons?<SeasonLayer model={interior}/>:interior instanceof Descent?<VenusLayer model={interior}/>:interior instanceof Dawn?<SunriseLayer model={interior}/>:interior instanceof Dive?<OceanLayer model={interior} cache={oceanCache}/>:interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
         {framedPlanet && nav.level === 'planet' && !visit && !moonFrame && !covered && mode !== 'sky' &&
           <PrepareArrival key={nav.planetId} planet={nav.planetId} moons={moonsByPlanet[nav.planetId] ?? []} />}
         {prepareJupiter && <PrepareJupiter/>}
         {ringVisit && <EdgeLayer view={ringVisit}/>}
         {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>
+        </EntryIce.Provider>
       </Canvas>
       {poster && <div aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>

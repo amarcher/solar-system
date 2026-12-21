@@ -390,6 +390,14 @@ On the scripted dev server at port 4324, run `node scripts/check-chapter-links.m
 
 ## The Dance of the Moons
 
+### Surface and ocean transitions
+
+The explorer prepares a moon’s underwater geometry while visiting Europa or Enceladus. The web dive prepares the four tiles at the usual Europa landing site for the return. Quest retains its existing ice preparation at session start. Terrain arrays transfer from workers and each view owns its GPU buffers. A cold visit or blocked worker builds the same terrain locally.
+
+Run `node scripts/check-europa-transition.mjs http://localhost:4326` against a production preview. Each row records the largest animation callback gap during the first 650 ms after one click. Repeat with `BLOCK=1` to check local generation or `BASELINE=1` against a build without preparation. Use `OCEAN_PREP=1` with the DANCE headset check to verify the rendered ocean uses prepared data. Run `XR_BOOT=1 XR_OFFLINE=1 node scripts/check-headset.mjs http://localhost:4326` to check the cached room and the ice worker offline.
+
+### Guided observations
+
 [Where water meets rock](https://spaceexplorer.tech/planets/jupiter/moons/europa?ocean=1&stop=europa-ocean&journey=dance-of-moons) starts below the ice. The depth arrow or “Show me this step” takes the probe to the rocky floor and back. Pan to aim the lamp. Previous stop returns to the ice surface. The browser compresses the dive into four seconds. Reduced motion and headset visits change depth without simulated acceleration. A shared underwater stop in a room waits for the visitor to enter. The ice, water, lamp and rocks are illustrative. [NASA’s Europa overview](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/) explains the evidence for a salty ocean.
 
 At [A lake of lava](https://spaceexplorer.tech/planets/jupiter?scene=io-heat&journey=dance-of-moons), choose the experiment twice to find Loki Patera and open [NASA’s PIA26525](https://science.nasa.gov/photojournal/the-islands-of-loki-as-viewed-by-voyager-1-and-junos-jiram/). Zoom in and use the arrow or ask Stella “Show me Voyager’s view” and “Show me Juno’s view”. Watch the two islands left of the number 2. The crops use the published grids and preserve the original image resolution. Blue indicates less infrared emission than yellow. The catalog averages and the images are separate observations. Back returns to Io with the selection intact.

@@ -38,7 +38,8 @@ import {rotorMix} from '../features/dragonfly/rotorSound';
 import {useRotorDrive,rotorNote} from '../features/dragonfly/useRotorDrive';
 import { CloudFlight, type CloudAction } from './cloudFlight';
 import { EntryIce } from '../features/pilot/entryIceContext';
-import { useEntryIce } from './useEntryIce';
+import { useEntryIce } from '../features/pilot/useEntryIce';
+import { useOceanPreparation } from '../features/ocean/useOceanPreparation';
 import { JupiterFlight } from './JupiterFlight';
 import { useWindGrid } from '../features/pilot/jovianWind';
 import { RoomWindow, type Placement } from './RoomWindow';
@@ -913,6 +914,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
   },[dawn,virtual]);
   const dive=globe?.section instanceof Dive?globe.section:undefined;
+  const oceanCache = useOceanPreparation(focusId ?? undefined, dive?.body);
   const plumes=globe?.section instanceof Plumes?globe.section:undefined;
   const section=globe?.section instanceof JupiterSection?globe.section:undefined;
   useLayoutEffect(()=>plumes?.setImmersive(virtual),[plumes,virtual]);
@@ -4594,7 +4596,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           <Sunrise model={dawn} xr/>
         </group>}
         {globe && dive && virtual && <group name="Ocean exhibit" position={globe.anchor} rotation-y={globe.yaw}>
-          <Ocean model={dive} xr/>
+          <Ocean model={dive} cache={oceanCache} xr/>
         </group>}
         {globe && plumes && <group name="Enceladus exhibit" position={globe.anchor} rotation-y={globe.yaw}>
           <Enceladus model={plumes} xr press={()=>holdTap({id:'enceladus-ice'})}/>

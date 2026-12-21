@@ -2209,6 +2209,11 @@ try {
             await context('Go to space active');
           }
           if(i===7){
+            if (process.env.OCEAN_PREP) {
+              const warm = await p.evaluate(()=>scene.getObjectByName('Beneath the ice of Europa')
+                ?.children.some(m=>m.geometry?.userData.preparedOcean));
+              assert.ok(warm,'Expected prepared Europa ocean in both eyes');
+            }
             await say('Show me this step');
             await context('If the ocean touches rock');
             await p.waitForFunction(()=>scene.getObjectByName('Beneath the ice of Europa')?.position.y===31);
@@ -6343,8 +6348,9 @@ try {
           '/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
           '/models/voyager.glb','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
+        const workers=['entryIce','ocean'].every(name=>paths.some(u=>u.pathname.startsWith('/assets/'+name+'.worker-')));
         const fullTiles=paths.some(u=>/^\/scenes\/(perseverance|curiosity)\/\d+-/.test(u.pathname));
-        return [names.length,paths.length,exhibits && !fullTiles && posters && !paths.some(u=>u.pathname.endsWith('.mp4')) && paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&
+        return [names.length,paths.length,workers && exhibits && !fullTiles && posters && !paths.some(u=>u.pathname.endsWith('.mp4')) && paths.some(u=>u.pathname==='/ar.webmanifest') && paths.every(u=>u.origin===location.origin && !u.search &&
           !/^\/(?:api|ar$|assets\/(?:main-|emulate-))/.test(u.pathname))];
       });
       assert.deepEqual([saved[0],saved[2]],[1,true]);

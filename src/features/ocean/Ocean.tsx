@@ -15,7 +15,8 @@ import {
   Scene,
 } from 'three';
 import { geology, generator } from './geology';
-import type { Dive } from './dive';
+import { oceanGeometry, type OceanData } from './prepare';
+import type { Dive, Sea } from './dive';
 
 function grain() {
   const random = generator(1234);
@@ -150,12 +151,13 @@ void main(){
  gl_PointSize=clamp(width*pixels*projectionMatrix[1][1]/max(.2,-mv.z),1.,165.);
  gl_Position=projectionMatrix*mv;
 }`;
-export function Ocean({ model, xr = false }: { model: Dive; xr?: boolean }) {
+type OceanProps = { model: Dive; cache?: ReadonlyMap<Sea, OceanData> };
+export function Ocean({ model, cache, xr = false }: OceanProps & { xr?: boolean }) {
   const root = useRef<Group>(null);
   const progress = useRef(0);
   const sea = model.body;
   const { result, snow, uniforms } = useMemo(() => {
-    const geo = geology(sea);
+    const geo = oceanGeometry(sea, cache?.get(sea));
     return {
       result: geo.result,
       snow: drift(geo, sea === 'enceladus'),
@@ -168,7 +170,7 @@ export function Ocean({ model, xr = false }: { model: Dive; xr?: boolean }) {
         tint: { value: sea === 'europa' ? [0.15, 0.57, 0.94] : [0.12, 0.67, 0.72] },
       },
     };
-  }, [sea]);
+  }, [sea, cache]);
   useEffect(
     () => () => {
       result.dispose();
@@ -234,7 +236,7 @@ export function Ocean({ model, xr = false }: { model: Dive; xr?: boolean }) {
     </group>
   );
 }
-export function OceanLayer({ model }: { model: Dive }) {
+export function OceanLayer({ model, cache }: OceanProps) {
   const scene = useMemo(() => new Scene(), []);
   const camera = useMemo(() => new PerspectiveCamera(67, 1, 0.04, 130), []);
   const pitch = useRef(model.pitch);
@@ -250,5 +252,5 @@ export function OceanLayer({ model }: { model: Dive }) {
     gl.clear();
     gl.render(scene, camera);
   }, 10);
-  return createPortal(<Ocean model={model} />, scene);
+  return createPortal(<Ocean model={model} cache={cache} />, scene);
 }
