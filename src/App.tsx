@@ -834,7 +834,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(!(linkedRings.current||linkedPan.current||linkedStudy.current))return;
     const view = openIce(linkedPan.current && !linkedStudy.current,linkedStudy.current);
     const photo = ringPhotoLink(journeyParams.get('ringPhoto'));
-    if (view.pan && photo) view.photograph(true, photo);
+    if (view.pan && photo) {
+      view.photograph(true, photo);
+      const light = journeyParams.get('waveSun');
+      if (photo !== 'pan' && (light === 'high' || light === 'low')) view.exploreWaves(light === 'high');
+    }
     if (journeyParams.get('breakup')==='both') view.study?.showBoth(true);
     if (!view.diagram && new URLSearchParams(location.search).get('collision')==='1') {
       view.approach = 1;
@@ -846,6 +850,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     linkedPan.current=false;
   });
   const showingStudy=ringVisit?.study ? (ringVisit.study.paired ? 'both' : '1') : undefined;
+  const waveSun = ringVisit?.waves ? (ringVisit.waves.high ? 'high' : 'low') : undefined;
   const showingPhoto = ringVisit?.plate?.photo;
   const showingPan=!!ringVisit?.pan;
   const showingRings=!!ringVisit && !ringVisit.diagram && (!journeyLink || journeyLink.id==='outer-worlds');
@@ -860,12 +865,14 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('collision');
     if(showingStudy)url.searchParams.set('breakup',showingStudy);
     else url.searchParams.delete('breakup');
+    if (waveSun) url.searchParams.set('waveSun', waveSun);
+    else url.searchParams.delete('waveSun');
     if (showingPhoto) url.searchParams.set('ringPhoto', showingPhoto);
     else url.searchParams.delete('ringPhoto');
     if(showingPan)url.searchParams.set('pan','1');
     else url.searchParams.delete('pan');
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[showingPhoto,showingPan,showingStudy,showingRings,showingContact]);
+  },[waveSun,showingPhoto,showingPan,showingStudy,showingRings,showingContact]);
   const atVenus=!!worldDock && world.id==='venus' && !wideOrbit && !cinemaMode;
   const atMercury=!!worldDock && world.id==='mercury' && !wideOrbit && !cinemaMode;
   const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;
@@ -1560,7 +1567,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     },
     onGoBack: () => {
       if (polar.visible) return polar.close();
-      if (ringVisit) { if(ringVisit.plate)ringVisit.photograph(false);else if(ringVisit.diagram)ringVisit.setPan(false);else closeIce(); return; }
+      if (ringVisit) { if(ringVisit.plate)ringVisit.leavePlate();else if(ringVisit.diagram)ringVisit.setPan(false);else closeIce(); return; }
       if(interior){if(interior instanceof Seasons && interior.leaveCoast())return;closeInterior();return;}
       if (opal.dialog) {opal.close();return;}
       if(flight?.pilot.closeChoices){flight.pilot.closeChoices();return;}

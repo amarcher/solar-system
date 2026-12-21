@@ -90,7 +90,7 @@ export const ringPhotos = {
 export function ringPhotoLink(value: string | null) {
   return photos.find((key) => key === value);
 }
-export function daphnisRequest(message: string): RingPhoto | undefined {
+export function daphnisRequest(message: string): RingPhoto | 'waves' | undefined {
   const q = message
     .toLowerCase()
     .trim()
@@ -98,13 +98,23 @@ export function daphnisRequest(message: string): RingPhoto | undefined {
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:can|could|would) (?:you|we) /, '')
     .replace(/^please /, '');
+  if (
+    /^(?:show(?: me| us)?|see|open|explore) (?:the )?(?:daphnis['’]s? waves(?: in 3d)?|daphnis in 3d|wave shadows in 3d|how (?:these|those|the) shadows form)$/.test(
+      q,
+    )
+  )
+    return 'waves';
   const match =
     /^(?:show(?: me| us)?|see|open|find) (?:the )?(?:cassini['’]s )?(?:(?:photo(?:graph)?|image|picture) of )?(?:the )?(daphnis(?: up close)?|keeler gap|(?:rippling|wave|daphnis['’]s?) shadows)$/.exec(
       q,
     );
   if (match) return match[1].endsWith('shadows') ? 'shadows' : 'daphnis';
 }
+export const waveLabel = 'Explore Daphnis’s waves in 3D';
+export const waveReturn = 'Back to the photograph';
+export type WaveView = { tilt: number; yaw: number; zoom: number; high: boolean };
 export type PanPlate = {
+  waves?: WaveView;
   photo: RingPhoto;
   retained: boolean;
   status: 'loading' | 'ready' | 'failed';
@@ -112,6 +122,13 @@ export type PanPlate = {
   notes: boolean;
 };
 export function plateReading(plate: PanPlate) {
+  if (plate.waves)
+    return (
+      (plate.waves.high
+        ? 'Sun 18° above the rings. Lower the Sun to stretch the shadows.'
+        : 'Sun 1.5° above the rings. Raise the Sun and watch the shadows shrink.') +
+      ' Daphnis orbits at a slight tilt. Its gravity lifts ice along the Keeler Gap. Cassini’s shadow measurements suggest heights of 0.5–1.5 km. Artist’s illustration with a fixed wave pattern and compressed spacing along the gap. Based on Cassini PIA11654.'
+    );
   if (plate.status === 'loading')
     return 'Loading Cassini’s photograph of ' + (plate.photo === 'pan' ? 'Pan.' : 'Daphnis.');
   if (plate.status === 'failed')

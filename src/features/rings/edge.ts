@@ -2,7 +2,7 @@ import { contactBrief, contactSeconds, contactSource } from './contact';
 import { RingSun, shadowCredit } from './ringSun';
 import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
-import { panBrief, showPan, daphnisRequest, photos, ringPhotos, type RingPhoto, plateReading, plateRequest, type PanPlate } from './pan';
+import { panBrief, showPan, daphnisRequest, photos, ringPhotos, type RingPhoto, plateReading, plateRequest, type WaveView, type PanPlate } from './pan';
 import { advanceOpening, smoothOpening } from '../pilot/aperture';
 import { ringFrames, saturnBands } from '../../data/ringBands';
 
@@ -17,7 +17,7 @@ export const edgeBrief =
   'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. Descend to the ring plane to watch two pieces rebound. The approach compresses time and distance, blending the ring bands into an illustrative local ice field. ' + contactBrief;
 export const edgeHint =
   'At Saturn, offer “show me the ring ice” to see the Encke Gap up close or “show me Pan” to compare ring wakes. ' +
-  breakupHint;
+  'Try “show me Daphnis’s waves in 3D” to change the Sun angle at the Keeler Gap. ' + breakupHint;
 export const flyThroughRings = (message: string) =>
   /^(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you) )?(?:fly|take|go) (?:me )?(?:into|through) saturn['’]s rings[.!?]?$/i.test(
     message.trim(),
@@ -65,8 +65,8 @@ export class RingVisit {
     this.change?.();
   }
   study?: Breakup;
-  get diagram(): RingVisit | Breakup | RingRain | undefined {
-    return this.rain ?? this.study ?? (this.pan ? this : undefined);
+  get diagram(): RingVisit | Breakup | RingRain | WaveView | undefined {
+    return this.waves ?? this.rain ?? this.study ?? (this.pan ? this : undefined);
   }
   openStudy() {
     this.rain = undefined;
@@ -82,7 +82,29 @@ export class RingVisit {
     plate.status = status;
     this.change?.();
   }
+  get waves() {
+    return this.plate?.waves;
+  }
+  exploreWaves(high = false) {
+    if (!this.pan) this.setPan(true);
+    if (!this.plate || this.plate.photo === 'pan') this.photograph(true, 'shadows');
+    if (!this.plate) return;
+    this.plate.waves ??= { tilt: 0.78, yaw: 0.22, zoom: 1, high };
+    this.plate.waves.high = high;
+    this.plate.notes = false;
+    this.change?.();
+  }
+  leavePlate() {
+    if (!this.plate?.waves) return this.photograph(false);
+    this.plate.waves = undefined;
+    this.plate.notes = false;
+    this.change?.();
+  }
+  get waveAction() {
+    return this.waves?.high ? 'Lower the Sun' : 'Raise the Sun';
+  }
   get showingPhoto() {
+    if (this.waves) return false;
     return this.plate?.status === 'ready' || !!this.plate?.retained;
   }
   adjacentPhoto(step: number) {
@@ -170,8 +192,9 @@ export class RingVisit {
     if (this.rain) return '[Ring rain] ' + this.rain.brief() + (this.paused ? ' Paused.' : ' Moving.');
     if (this.study) return this.study.brief();
     if(this.plate){
+      if (this.waves) return plateReading(this.plate) + ' Offer “' + this.waveAction + '”, “look along the rings”, “look from above” or “back to the photograph”.';
       const { photo, status } = this.plate;
-      const next = photo === 'pan' ? 'show me Daphnis' : photo === 'daphnis' ? 'show me the wave shadows' : 'back to the model';
+      const next = photo === 'pan' ? 'show me Daphnis' : photo === 'daphnis' ? 'show me the wave shadows' : 'show me Daphnis’s waves in 3D';
       if (status === 'failed') return plateReading(this.plate);
       return plateReading(this.plate) + ' ' + ringPhotos[photo].credit +
         (status === 'ready' ? '. Offer “' + next + '” or “zoom in”.' : '. Wait for the photograph before describing it.');
@@ -257,13 +280,37 @@ export class RingVisit {
       .replace(/[.!?]+$/, '')
       .replace(/^(?:stella,? |please )/, '');
     const photo = daphnisRequest(q) ?? (this.pan && plateRequest(q) ? 'pan' : undefined);
+    if (photo === 'waves') {
+      this.exploreWaves();
+      return this.brief();
+    }
     if (photo) {
+      if (this.waves) this.leavePlate();
       if (!this.pan) this.setPan(true);
       if (this.plate?.photo !== photo || this.plate.status === 'failed') this.photograph(true, photo);
       else if (q === 'find daphnis') this.magnifyPan(true);
       return this.brief();
     }
     if(this.plate) {
+      if (this.plate.photo !== 'pan' && /^(raise|lower) (?:the )?sun$/.test(q)) {
+        this.exploreWaves(q.startsWith('raise'));
+        return this.brief();
+      }
+      if (this.waves) {
+        if (/^(?:go )?back(?: to (?:the )?(?:photo(?:graph)?|image|picture))?$/.test(q)) this.leavePlate();
+        else if (/^look (along the rings|from above)$/.test(q)) {
+          this.waves.tilt = q.endsWith('above') ? 1.5 : .17;
+          this.waves.yaw = .22;
+        } else if (/^zoom (in|out)$/.test(q)) {
+          this.waves.zoom = Math.max(.65, Math.min(3, this.waves.zoom * (q.endsWith('in') ? 1.5 : 1/1.5)));
+        } else if (/^(?:what|where|why|how|is |are )/.test(q)) return this.brief();
+        else if (!/^(?:go )?back to (?:the model|pan|pan[’']s wakes|the wakes|(?:the )?(?:ring ice|ice|rings|saturn|orbit))$/.test(q)) return;
+        else {
+          this.leavePlate();
+          return this.command(q, back);
+        }
+        return this.brief();
+      }
       if(/^(?:go )?back to (?:the )?(?:ring ice|ice|rings|saturn|orbit)$/.test(q)){
         this.photograph(false);
         return this.command(q,back);
