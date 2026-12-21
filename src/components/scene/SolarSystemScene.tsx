@@ -439,7 +439,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {interior instanceof BlueDot?<DotLayer model={interior}/>:interior instanceof Passage?<EncounterLayer model={interior}/>:interior instanceof Seasons?<SeasonLayer model={interior}/>:interior instanceof Descent?<VenusLayer model={interior}/>:interior instanceof Dawn?<SunriseLayer model={interior}/>:interior instanceof Dive?<OceanLayer model={interior} cache={oceanCache}/>:interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
         {framedPlanet && nav.level === 'planet' && !visit && !moonFrame && !covered && mode !== 'sky' &&
           <PrepareArrival key={nav.planetId} planet={nav.planetId} moons={moonsByPlanet[nav.planetId] ?? []} />}
-        {prepareJupiter && <PrepareJupiter/>}
+        {prepareJupiter && <PrepareJupiter background={dive === 'europa' ? planets : undefined}/>}
         {ringVisit && <EdgeLayer view={ringVisit}/>}
         {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>

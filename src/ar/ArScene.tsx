@@ -3530,7 +3530,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(dive.notes && dive.body==='europa' && virtual && journey.available)
       add('tidal',oceanQuestion,journey.showOceanLesson);
     if(virtual) add(oceanSound.icon,oceanSound.label,oceanSound.cycle,oceanSound.enabled);
-    add('info',dive.notes?'Hide ocean notes':'About the ocean',()=>{dive.notes=!dive.notes;dive.changed()});
+    add('info',dive.notes?'Hide ocean notes':'About the ocean',()=>dive.showNotes(!dive.notes));
     motion(dive.paused,()=>dive.command(dive.paused?'resume':'pause',back));
   } else if(plumes){
     if(virtual)add('land','Dive under the ice',()=>openOcean('enceladus'));

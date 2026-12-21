@@ -95,10 +95,10 @@ export function useJourney({
   const connection = (navigator as Navigator & {
     connection?: { saveData?: boolean; effectiveType?: string };
   }).connection;
+  const canPrepare = navigator.onLine && !connection?.saveData && !connection?.effectiveType?.endsWith('2g');
   const prepareJupiter =
-    id === 'outer-worlds' && active && !place.paused &&
-    ((stop.scene === 'ice' && ready) || (stop.scene === 'resonance' && present && !ready)) &&
-    navigator.onLine && !connection?.saveData && !connection?.effectiveType?.endsWith('2g');
+    canPrepare && id === 'outer-worlds' && active && !place.paused &&
+    ((stop.scene === 'ice' && ready) || (stop.scene === 'resonance' && present && !ready));
   const lap = useLapGuide(ready ? stop.demo : undefined, moonClock, circular);
   const wake = atPan ? wakeCue(panView.gravity,panView.plate) : undefined;
   const cue = wake ?? lap;
@@ -296,6 +296,7 @@ export function useJourney({
     command,
     needsSpace,
     available,
+    canPrepare,
     prepareJupiter,
     paused: place.paused,
   };

@@ -870,6 +870,11 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const interior=(section instanceof BlueDot?atHomePlanet:section instanceof Passage?atNeptune:section instanceof Seasons?section.origin===yearOrigin:section instanceof Descent?atVenus:section instanceof Dawn?atMercury:section instanceof Dive?(section.body==='europa'?atEuropa:atEnceladus):section instanceof Plumes?atEnceladus:atJupiter) && !opal.dialog && !news.reader && !news.atlas ? section:undefined;
   if(section && !interior)setSection(undefined);
   const closeInterior=()=>setSection(undefined);
+  // The dialog and its controls close immediately. Keep its last live scene
+  // on the canvas until the lazy pilot publishes the destination camera.
+  const [departingOcean, setDepartingOcean] = useState<Dive>();
+  const holdingOcean = departingOcean && expedition === 'europa-flex' && !flight && !interior;
+  if (departingOcean && !holdingOcean) setDepartingOcean(undefined);
   const openInterior=(message='')=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
@@ -1204,6 +1209,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       }
       if(target==='plumes'){openPlumes();return}
       if(target==='enceladus-ocean'||target==='europa-ocean'){openOcean(target==='enceladus-ocean'?'enceladus':'europa');return}
+      if (target === 'europa-flex' && interior instanceof Dive && interior.body === 'europa')
+        setDepartingOcean(interior);
       closeInterior();
       if(isShadowStop(target)){
         closeIce();
@@ -1739,6 +1746,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       </button>
     )
   );
+  const prepareJupiter = journey.prepareJupiter || (journey.canPrepare && journey.available &&
+    interior instanceof Dive && interior.body === 'europa' && (interior.notes || voice.status !== 'off'));
   const narration = useJourneyNarration(journey, voice.status !== 'off' || tourRunning);
   const journeyBar=journey.active && journey.available && !journey.arriving && <JourneyBar key={journey.id+journey.index} journey={journey} narration={narration}/>;
   const stellaButton = voice.agentId && (
@@ -1842,12 +1851,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       <WorldPeek scope={holdScope} open={inspectWorld}>
       <SolarSystemScene
         enteringEuropa={expedition === 'europa'}
-        prepareJupiter={journey.prepareJupiter}
+        prepareJupiter={prepareJupiter || !!holdingOcean}
         entryScene={expedition === 'kraken' || expedition === 'titan' ||
           expedition === 'tide-lineup' || expedition === 'eclipse' ? expedition : undefined}
         meeting={meetings.pair}
         stormGuide={storm}
-        interior={interior}
+        interior={holdingOcean ? departingOcean : interior}
         ringVisit={ringVisit}
         orbitGuide={orbitGuide}
         key="universe"
@@ -1886,7 +1895,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
               if (!openSelected(id)) handleSceneMoonClick(parent, id);
             }}
         onSunClick={mode === 'sky' ? () => selectSkyTarget('sun') : handleSunClick}
-        showLabels={!currentLift && !(skyDock && cinemaMode) && !skyIdle && !flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
+        showLabels={!holdingOcean && !currentLift && !(skyDock && cinemaMode) && !skyIdle && !flight && showLabels && !wideOrbit && !(visiting && cinemaMode)}
         showBelts={showBelts}
         showConstellations={!currentLift && showConstellations}
         deviceOrientation={deviceOrientation.active}
@@ -1909,7 +1918,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       />
 
       </WorldPeek>
-      {journey.prepareJupiter && !host && <Suspense fallback={null}><PilotScene host={null}/></Suspense>}
+      {prepareJupiter && !host && <Suspense fallback={null}><PilotScene host={null}/></Suspense>}
       {host?<Suspense fallback={null}><PilotScene key={host.start+journeyEntry} host={host}/></Suspense>:<>
       {quasiOpen && nav.level === 'system' && <Suspense fallback={<div className="app__scene-loading" role="status">Finding Earth’s companion…</div>}>
         <QuasiMoonPanel {...quasiPlayback} onView={setQuasiView} onClose={closeQuasi} onPlay={() => setQuasiPlaying(value => !value)} />
