@@ -87,6 +87,7 @@ export function localLight(planet: Planet, ice?: import('three').Data3DTexture) 
         );
       else casters[i].w = 0;
     }
+    disk?.setLight(major, casters, parent, sun);
   }
   function material(layer: 'planet' | 'satellite' | 'cloud' | 'terrain') {
     const field = layer === 'terrain' ? ice : undefined;

@@ -1,5 +1,6 @@
 import { useMemo, useReducer } from 'react';
-import { Vector3 } from 'three';
+import { Vector3, type Vector4 } from 'three';
+import { shadowCenter } from './ioTransit';
 import { getMoonsByPlanet } from '../../data/moons';
 import { moonVisualRadius } from '../../utils/moonFraming';
 import { getMoonPosition } from '../../utils/planetPositions';
@@ -18,6 +19,65 @@ export class JupiterDisk {
     center: new Vector3(), factor: 1, radius: 0, present: false,
   }));
   private progress = 0;
+  private readonly eye = new Vector3();
+  private readonly light = {
+    ids: [] as readonly { id: string }[],
+    casters: [] as readonly Vector4[],
+    parent: undefined as Vector4 | undefined,
+    sun: undefined as Vector3 | undefined,
+  };
+  // Borrow the actual shader inputs, including staged sunlight and filtered
+  // slots. Only do the ray intersections when someone asks Stella.
+  setLight(ids: readonly { id: string }[], casters: readonly Vector4[], parent: Vector4, sun: Vector3) {
+    this.light.ids = ids;
+    this.light.casters = casters;
+    this.light.parent = parent;
+    this.light.sun = sun;
+  }
+  private shadows() {
+    const { ids, casters, parent, sun } = this.light;
+    if (!parent || !sun?.lengthSq() || !parent.w) return 'The view of Jupiter is still loading.';
+    const center = new Vector3(parent.x, parent.y, parent.z);
+    const sight = center.clone().sub(this.eye);
+    if (sight.length() <= parent.w) return 'The view of Jupiter is still loading.';
+    const limb = Math.asin(parent.w / sight.length());
+    // A clock face upright relative to the local horizon, independent of
+    // head roll and lens. The direction is undefined at the zenith.
+    const host = casters[ids.findIndex(m => m.id === this.site)];
+    const right = new Vector3();
+    if (host?.w) {
+      const vertical = this.eye.clone().sub(new Vector3(host.x, host.y, host.z)).normalize();
+      right.crossVectors(sight.clone().normalize(), vertical);
+    }
+    const upright = right.clone().cross(sight).normalize();
+    const oriented = right.lengthSq() > .01;
+    right.normalize();
+    const near: string[] = [], far: string[] = [];
+    const hit = new Vector3();
+    for (const [i, caster] of casters.entries()) {
+      const id = ids[i]?.id;
+      if (!galilean(id) || caster.w <= 0) continue;
+      const moon = new Vector3(caster.x, caster.y, caster.z);
+      if (!shadowCenter(moon, center, sun, parent.w, hit)) continue;
+      const name = skyNames[id];
+      const ray = hit.clone().sub(this.eye);
+      if (hit.sub(center).dot(ray) >= 0) {
+        far.push(name);
+        continue;
+      }
+      const offset = ray.angleTo(sight) / limb;
+      const hour = Math.round(6 * Math.atan2(ray.dot(right), ray.dot(upright)) / Math.PI);
+      const bearing = oriented && offset >= .15 ? ' at ' + ((hour + 12) % 12 || 12) + ' o’clock' : '';
+      const where = offset < .15 ? 'near the center' : offset > .9 ? 'near the edge'
+        : 'about ' + Math.round(offset * 10) * 10 + '% of the way from the center to the edge';
+      near.push(name + ' was casting a shadow' + bearing + ' ' + where + '.' +
+        (id === this.site ? ' That’s the moon beneath your feet!' : ''));
+    }
+    const result = near.length ? near.join(' ') :
+      'no Galilean moon’s shadow was centered on the side facing us. A shadow can still graze the edge.';
+    const hidden = far.map(name => ' The center of ' + name + '’s shadow fell on the far side.').join('');
+    return 'When you asked, ' + result + hidden;
+  }
   companion(id: string) {
     if (id !== this.site) return this.caster(id);
   }
@@ -55,6 +115,13 @@ export class JupiterDisk {
   command(message: string) {
     const q = message.trim().toLowerCase().replace(/’/g,"'").replace(/[.!?]+$/,'')
       .replace(/^(?:hey )?stella,? /,'').replace(/^(?:(?:can|could|would) (?:you|we) )?(?:please )?/,'');
+    if (/^(?:(?:which moon's|whose) shadow is (?:this|that)|is (?:this|that) (?:io|europa|ganymede|callisto)'s shadow) on jupiter$/.test(q))
+      return this.shadows();
+    const spot = q.match(/^(.+?) (?:(?:that|this|a|the|those|any) )?(?:shadows?|(?:dark|black) (?:spots?|dots?)) on jupiter(?:'s (?:clouds|face|disk))?(?: (?:right )?now)?$/);
+    if (spot && (
+      /^(?:which|what) moons? (?:is casting|are casting|casts?|is making)$/.test(spot[1]) ||
+      /^(?:what(?: is|'s)(?: (?:casting|making|causing))?|what casts|whose|can (?:i|we) see|is there|are there)$/.test(spot[1])
+    )) return this.shadows();
     if (/^(?:how (?:big|large|wide) (?:is|would) jupiter(?: really)?(?: be| look| appear)?(?: from here| in the sky)?|is jupiter really (?:that|this|so) big|what is jupiter's angular (?:size|diameter))$/.test(q))
       return this.brief;
     if (/^compare jupiter's (?:apparent )?size$/.test(q)) return this.toggle();
@@ -66,6 +133,7 @@ export class JupiterDisk {
   // Preserve pointing and the observer's lens. The model's compressed
   // orbits move the eye, so solve for the sphere radius on every frame.
   update(eye: Vector3, center: Vector3, enhanced: number, dt: number, reduced: boolean) {
+    this.eye.copy(eye);
     const step = reduced ? 1 : Math.min(.06, Math.max(0,dt)) / .95;
     const t = this.progress = Math.min(1,Math.max(0,this.progress+(this.natural ? step : -step)));
     const ease = t*t*(3-2*t);

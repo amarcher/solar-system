@@ -2343,6 +2343,8 @@ try {
           if(process.env.XR_CAPTURE)await p.screenshot({path:process.env.XR_CAPTURE});
           for(const angle of natural.jupiter)assert.ok(Math.abs(angle-12.23)<.04);
           for(const id of ['io','ganymede','callisto'])assert.ok(natural[id].every(angle=>angle<1));
+          await say('Which moon is casting that shadow on Jupiter?');
+          await context('Answer in place. When you asked, ');
           await say('Enlarge Jupiter');
           await p.waitForTimeout(1500);
           const restored=await sizes();
