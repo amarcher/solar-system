@@ -1619,6 +1619,23 @@ try {
   }
   const wait = (msg) => p.waitForFunction((s) => window.updates?.some((v) => v.includes(s)), msg);
   const say = (msg) => p.evaluate((message) => window.session.onMessage({ source: 'user', message }), msg);
+  if (process.env.DAPHNIS) {
+    await p.goto('/planets/saturn?pan=1');
+    await p.locator('.ice-view').getByRole('button', {name:'Talk to Stella'}).click();
+    await p.waitForFunction(() => window.session);
+    await say('Show me Daphnis');
+    await wait('Daphnis is about 8 km');
+    await say('Show me the wave shadows');
+    await wait('long thin shadow');
+    await say('Zoom in');
+    await p.getByRole('button',{name:'Show the full shadow photograph'}).waitFor();
+    await say('Back to the model');
+    await p.getByRole('button',{name:'Back to ring ice'}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Daphnis, wave shadows and return passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.SUNSETS) {
     await p.goto('/');
     await p.getByRole('button', {name:'Talk to Stella', exact:true}).first().click();

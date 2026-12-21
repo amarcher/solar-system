@@ -2588,6 +2588,17 @@ try {
         const held=await read();
         await p.waitForTimeout(400);
         assert.equal(await read(),held);
+        await say('Show me Daphnis');
+        await context('Daphnis is about 8 km');
+        await press('Find Daphnis');
+        await p.waitForFunction(()=>scene.getObjectByName('Cassini PIA21056')?.material.map.repeat.x < .4);
+        await press('Rippling shadows');
+        await context('long thin shadow');
+        await say('Zoom in');
+        await p.waitForFunction(()=>scene.getObjectByName('Cassini PIA11654')?.material.map.repeat.x < .4);
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/ring287/shadows-xr-'+inRoom+'.png'});
+        await press('Back to Pan’s wakes');
+        assert.equal(await read(),held);
         await say('Resume');
         await p.waitForTimeout(400);
         assert.ok(await read()>held);
@@ -6407,7 +6418,8 @@ try {
         const names=(await caches.keys()).filter(k=>k.startsWith('space-explorer-room-'));
         const paths=(await (await caches.open(names[0])).keys()).map(r=>new URL(r.url));
         const posters=['earth-night','io-heat','io-plains','kraken','ring-ice','inside-io','titan'].every(id=>paths.some(u=>u.pathname==='/scenes/'+id+'.webp'));
-        const exhibits=['/models/ice-moon.bin','/textures/cassini/enceladus-south.jpg', '/textures/cassini/PIA07528.jpg','/data/blue-dot.json',
+        const exhibits=['/models/ice-moon.bin','/textures/cassini/enceladus-south.jpg', '/textures/cassini/PIA07528.jpg',
+        '/textures/cassini/PIA21056.jpg', '/textures/cassini/PIA11654.jpg','/data/blue-dot.json',
           '/data/PIA23645.jpg','/data/earth-water-v1.bin','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
           '/terrain/mercury.bin','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',

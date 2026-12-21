@@ -602,6 +602,12 @@ Run `node scripts/check-breakup.mjs` for desktop and touch comparison, failed do
 
 ### Pan and Saturn’s A ring
 
+[Find Daphnis](https://spaceexplorer.tech/planets/saturn?pan=1&ringPhoto=daphnis) · [Inspect the shadows](https://spaceexplorer.tech/planets/saturn?pan=1&ringPhoto=shadows)
+
+At Saturn or in the ring model, ask “Show me Daphnis” and “Show me the wave shadows”. From Pan’s photograph, swipe or use the arrow keys or chevrons. Tap or pinch to magnify. Back returns to the Pan experiment with its existing gravity and playback settings. A photo link restores the selected exposure at full frame. In VR and the room use the photo controls or Stella.
+
+Cassini’s [PIA21056](https://science.nasa.gov/resource/daphnis-up-close/) shows Daphnis in the Keeler Gap. At low Sun, the shadows in [PIA11654](https://science.nasa.gov/resource/rippling-shadows/) reveal the vertical component of the waves. These are different observations from 2017 and 2009. The planar Pan experiment represents the Encke Gap. The web requests the original JPEGs as needed and the Quest room caches both for offline use.
+
 [Open Pan’s wakes](https://spaceexplorer.tech/planets/saturn?pan=1) or choose the gravity icon from the ring ice. Tap the moon to compare streams with and without its gravitational pull. Pause for a matched comparison. Drag to rotate and tilt, pinch or scroll to zoom. In Quest at Saturn, ask Stella “Show me Pan” to put the model in the room. In full space, enter from the ice or ask directly. Aim and pinch or press the trigger on Pan. Ask “Turn off Pan’s gravity”, “Turn it back on” or “Go back”.
 
 [Cassini observed wakes](https://science.nasa.gov/resource/revealing-pans-influence/) ahead of Pan on the inner edge and behind on the outer edge. The streams start on opposing sides of the 322 km gap. A planar Hill model integrates a steady flow past the moon in a circular rotating frame. It uses the [JPL nominal GM](https://ssd.jpl.nasa.gov/sats/phys_par/) of 0.00028 km³/s² and [mean period](https://ssd.jpl.nasa.gov/sats/elem/) of 0.575051 days. At the modeled edge the radial oscillation is roughly 1.5 km downstream. The comparison retains Saturn’s shear and starts with the gap open in both cases. It demonstrates wakes, omitting gap formation, collisions, self-gravity and dust ringlets.

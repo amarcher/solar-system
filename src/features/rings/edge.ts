@@ -2,7 +2,7 @@ import { contactBrief, contactSeconds, contactSource } from './contact';
 import { RingSun, shadowCredit } from './ringSun';
 import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
-import { panBrief, showPan, panCredit, plateReading, plateRequest, type PanPlate } from './pan';
+import { panBrief, showPan, daphnisRequest, photos, ringPhotos, type RingPhoto, plateReading, plateRequest, type PanPlate } from './pan';
 import { advanceOpening, smoothOpening } from '../pilot/aperture';
 import { ringFrames, saturnBands } from '../../data/ringBands';
 
@@ -77,9 +77,24 @@ export class RingVisit {
     this.change?.();
   }
   plate?:PanPlate;
-  photograph(open=true) {
+  finishPhoto(plate: PanPlate, status: 'ready' | 'failed') {
+    if (this.plate !== plate || plate.status !== 'loading') return;
+    plate.status = status;
+    this.change?.();
+  }
+  get showingPhoto() {
+    return this.plate?.status === 'ready' || !!this.plate?.retained;
+  }
+  adjacentPhoto(step: number) {
+    const index = photos.indexOf(this.plate?.photo ?? 'pan');
+    return photos[(index + step + photos.length) % photos.length];
+  }
+  turnPhoto(step: number) {
+    this.photograph(true, this.adjacentPhoto(step));
+  }
+  photograph(open=true, photo: RingPhoto = 'pan') {
     if(!this.pan)return;
-    this.plate=open ? {status:'loading',close:false,notes:false}:undefined;
+    this.plate=open ? {photo,retained:this.showingPhoto,status:'loading',close:false,notes:false}:undefined;
     this.change?.();
   }
   magnifyPan(close=!this.plate?.close){
@@ -154,8 +169,13 @@ export class RingVisit {
   brief() {
     if (this.rain) return '[Ring rain] ' + this.rain.brief() + (this.paused ? ' Paused.' : ' Moving.');
     if (this.study) return this.study.brief();
-    if(this.plate)return plateReading(this.plate)+' '+panCredit+
-      (this.plate.status==='ready'?'. Offer “back to the model” or “zoom in”.':'. Offer “back to the model”.');
+    if(this.plate){
+      const { photo, status } = this.plate;
+      const next = photo === 'pan' ? 'show me Daphnis' : photo === 'daphnis' ? 'show me the wave shadows' : 'back to the model';
+      if (status === 'failed') return plateReading(this.plate);
+      return plateReading(this.plate) + ' ' + ringPhotos[photo].credit +
+        (status === 'ready' ? '. Offer “' + next + '” or “zoom in”.' : '. Wait for the photograph before describing it.');
+    }
     if (this.pan)
       return (
         panBrief +
@@ -236,8 +256,11 @@ export class RingVisit {
       .trim()
       .replace(/[.!?]+$/, '')
       .replace(/^(?:stella,? |please )/, '');
-    if(this.pan && plateRequest(q)){
-      if(!this.plate||this.plate.status==='failed')this.photograph();
+    const photo = daphnisRequest(q) ?? (this.pan && plateRequest(q) ? 'pan' : undefined);
+    if (photo) {
+      if (!this.pan) this.setPan(true);
+      if (this.plate?.photo !== photo || this.plate.status === 'failed') this.photograph(true, photo);
+      else if (q === 'find daphnis') this.magnifyPan(true);
       return this.brief();
     }
     if(this.plate) {
@@ -245,7 +268,9 @@ export class RingVisit {
         this.photograph(false);
         return this.command(q,back);
       }
-      if(/^(?:go )?back(?: to (?:the model|pan|pan[’']s wakes|the wakes))?$/.test(q))this.photograph(false);
+      if (/^(?:next|previous) (?:photo|image|picture)$/.test(q)) this.turnPhoto(q.startsWith('next') ? 1 : -1);
+      else if(/^(?:go )?back(?: to (?:the model|pan|pan[’']s wakes|the wakes))?$/.test(q))this.photograph(false);
+      else if(/^(?:find pan|show me pan up close)$/.test(q) && this.plate.photo !== 'pan') this.photograph();
       else if(/^(?:zoom in|closer|find pan|show me pan up close)$/.test(q))this.magnifyPan(true);
       else if(/^(?:zoom out|whole photo|show both views)$/.test(q))this.magnifyPan(false);
       else if(!/^(?:what|where|why|how|is |are )/.test(q))return;

@@ -13,8 +13,6 @@ const paths = {
   narrate:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14',
   orbit: 'M10 3a5 5 0 1 0 .01 0M2 14Q13 23 22 10M16 10h6v6',
   passages: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
-  previousPhoto: 'M15 5l-7 7 7 7',
-  nextPhoto: 'M9 5l7 7-7 7',
   pinpoint: 'M12 4a8 8 0 1 0 .01 0M12 1v6m0 10v6M1 12h6m10 0h6',
 
   radio:'M3 8a11 11 0 0 0 13 13L3 8ZM10 15l5-5M13 4a7 7 0 0 1 7 7M13 8a3 3 0 0 1 3 3M6 19l-2 3h9',

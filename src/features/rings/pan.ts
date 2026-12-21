@@ -50,11 +50,76 @@ export const panSource = 'https://science.nasa.gov/resource/revealing-pans-influ
 export const panCredit = 'Cassini · 18 May 2005 · PIA07528 · NASA/JPL/Space Science Institute';
 export const panPhotoLabel = 'See Cassini’s photograph of Pan';
 export const panReturn = 'Back to Pan’s wakes';
-export type PanPlate = { status: 'loading' | 'ready' | 'failed'; close: boolean; notes: boolean };
+export const photos = ['pan', 'daphnis', 'shadows'] as const;
+export type RingPhoto = (typeof photos)[number];
+export const ringPhotos = {
+  pan: {
+    title: 'Pan’s wakes',
+    id: 'PIA07528',
+    credit: panCredit,
+    source: panSource,
+    focus: 'Find Pan in the photograph',
+    full: 'Show both views',
+    x: 600,
+    y: 563,
+    size: 0.32,
+  },
+  daphnis: {
+    title: 'Daphnis up close',
+    id: 'PIA21056',
+    credit: 'Cassini · 16 Jan 2017 · PIA21056 · NASA/JPL-Caltech/Space Science Institute',
+    source: 'https://science.nasa.gov/resource/daphnis-up-close/',
+    focus: 'Find Daphnis',
+    full: 'Show the Keeler Gap',
+    x: 644,
+    y: 765,
+    size: 0.34,
+  },
+  shadows: {
+    title: 'Rippling shadows',
+    id: 'PIA11654',
+    credit: 'Cassini · 8 Jun 2009 · PIA11654 · NASA/JPL/Space Science Institute',
+    source: 'https://science.nasa.gov/resource/rippling-shadows/',
+    focus: 'Inspect the wave shadows',
+    full: 'Show the full shadow photograph',
+    x: 831,
+    y: 640,
+    size: 0.34,
+  },
+};
+export function ringPhotoLink(value: string | null) {
+  return photos.find((key) => key === value);
+}
+export function daphnisRequest(message: string): RingPhoto | undefined {
+  const q = message
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:can|could|would) (?:you|we) /, '')
+    .replace(/^please /, '');
+  const match =
+    /^(?:show(?: me| us)?|see|open|find) (?:the )?(?:cassini['’]s )?(?:(?:photo(?:graph)?|image|picture) of )?(?:the )?(daphnis(?: up close)?|keeler gap|(?:rippling|wave|daphnis['’]s?) shadows)$/.exec(
+      q,
+    );
+  if (match) return match[1].endsWith('shadows') ? 'shadows' : 'daphnis';
+}
+export type PanPlate = {
+  photo: RingPhoto;
+  retained: boolean;
+  status: 'loading' | 'ready' | 'failed';
+  close: boolean;
+  notes: boolean;
+};
 export function plateReading(plate: PanPlate) {
-  if (plate.status === 'loading') return 'Loading Cassini’s photograph of Pan.';
+  if (plate.status === 'loading')
+    return 'Loading Cassini’s photograph of ' + (plate.photo === 'pan' ? 'Pan.' : 'Daphnis.');
   if (plate.status === 'failed')
-    return 'Cassini’s photograph is unavailable. The illustrated model remains visible.';
+    return 'Cassini’s photograph is unavailable. Try another view or go back to the model.';
+  if (plate.photo === 'daphnis')
+    return 'Daphnis is about 8 km across. Look left of the bright moon for a wave in the Keeler Gap. Its gravity moves ring ice sideways and up out of the plane. Pan orbits in a different gap, the Encke Gap.';
+  if (plate.photo === 'shadows')
+    return 'The long thin shadow belongs to Daphnis. The rippled shadows beside it reveal ice rising above the rings. Near equinox, low sunlight stretches those shadows. Cassini measurements put the waves roughly 0.5 to 1.5 km high.';
   return plate.close
     ? 'That bright speck is Pan. Follow the faint diagonal stripes leading away from the gap. Pan’s gravity shifts the orbits of passing particles, bunching them into wakes.'
     : 'One Cassini exposure, processed two ways. Find Pan just right of center in each dark gap. The upper view brings out fine ringlets. The lower one reveals wakes.';
