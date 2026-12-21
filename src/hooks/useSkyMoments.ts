@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
+import type { MeteorNight } from '../astronomy/meteors';
 import type { ObserverLocation } from '../astronomy/types';
 import { useAstronomy } from '../astronomy/useAstronomy';
 
 export type SkyFrame = {
+  meteor?: MeteorNight;
   azimuth: number;
   polar: number;
   zoom: number;
@@ -46,22 +48,23 @@ export function observationRequest(message: string) {
     return 'departure';
 }
 
-export function useSkyMoments(show: (frame: SkyFrame) => void) {
+export function useSkyMoments(show: (frame: SkyFrame) => void, meteor?: MeteorNight) {
   const { observer, visitingSite, setSite, setDate, setRate } = useAstronomy();
   const camera = useRef<SkyCamera>({});
   const [entries, change] = useState<Observation[]>([]);
   const next = useRef(0);
   function recall(frame: SkyFrame) {
+    // Let the replay capture the outgoing clock before replacing it.
+    show(frame);
     if (visitingSite || observer !== frame.site) setSite(frame.site);
     setDate(new Date(frame.time));
     setRate(0);
-    show(frame);
   }
   function save() {
     const capture = camera.current.capture;
     if (!capture) return false;
     capture((frame, preview) => {
-      const observation = { id: ++next.current, frame, preview };
+      const observation = { id: ++next.current, frame: meteor ? { ...frame, meteor } : frame, preview };
       change((list) => [observation, ...list].slice(0, capacity));
     });
     return true;

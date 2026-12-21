@@ -3620,6 +3620,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if(!virtual)add('window',lookout.ceiling?'Sky window':'Sky on my ceiling',()=>{lookout.ceiling=!lookout.ceiling;lookout.changed()});
       motion(!lookout.running,()=>lookout.setRunning(!lookout.running));
       add('replay','Sky now',()=>lookout.now());
+      if(lookout.canReplay)add('meteor',lookout.meteor?'Stop meteors and restore sky':'Replay 2026 meteor shower',
+        ()=>lookout.playMeteors(lookout.meteor?'stop':'either'),!!lookout.meteor);
       add('previousPhoto','One hour earlier',()=>lookout.step(-1));
       add('nextPhoto','One hour later',()=>lookout.step(1));
       if(lookout.up.length>1)add('pinpoint','Next sky object',()=>lookout.next());

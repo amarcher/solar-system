@@ -1661,6 +1661,30 @@ try {
           };
           await say('Show me tonight’s sky');
           await context('[Earth observatory]');
+          if(process.env.METEORS){
+            await say('Show me the Geminids');
+            await context('Geminids replay');
+            if(!room){
+              await p.waitForFunction(()=>scene.getObjectByName('Meteor shower')?.material.uniforms.origin.value.length()>.99);
+              await p.evaluate(()=>{
+                const mesh=scene.getObjectByName('Meteor shower');
+                const v=mesh.material.uniforms.origin.value.clone().applyQuaternion(mesh.parent.quaternion);
+                const aim=mesh.quaternion.clone().setFromUnitVectors(v.clone().set(0,0,-1),v);
+                device.quaternion.set(...aim.toArray());
+              });
+            }
+            await p.clock.setFixedTime(new Date('2026-12-17T01:30:00.225Z'));
+            if(!room)await p.waitForFunction(()=>scene.getObjectByName('Meteor shower').material.uniforms.seconds.value===.225);
+            await shot('meteor');
+            await say('Stop the meteors');
+            await context('2026-12-17 01:30 UTC');
+            await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+            await press('More controls');
+            await press('Replay 2026 meteor shower');
+            await press('Stop meteors and restore sky');
+            assert.deepEqual(guideErrors,[]);
+            await browser.close();process.exit(0);
+          }
           if(process.env.TWILIGHT){
             await say('Show me the Belt of Venus');
             await context('Belt of Venus at dusk');

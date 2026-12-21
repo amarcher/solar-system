@@ -96,3 +96,25 @@ it('frames twilight in a window without rotating the immersive compass', async (
   expect(model.archBearing).toBeUndefined();
   expect(model.target).toBeDefined();
 });
+
+it('keeps the immersive compass and restores the original sky across shower switches', async () => {
+  const model = new Observatory();
+  await model.start(new Date('2026-12-17T01:30:00Z'));
+  model.room=false;
+  model.setRunning(false);
+  const {time,selected,bearing}=model;
+  expect(model.playMeteors('Perseids')).toContain('Perseids replay');
+  expect(model.selected).toBe('');
+  expect(model.bearing).toBe(bearing);
+  model.playMeteors('Geminids');
+  expect(model.bearing).toBe(bearing);
+  model.playMeteors('stop');
+  expect(model).toMatchObject({time,selected,bearing,running:false,meteor:undefined});
+  model.playMeteors('Geminids');
+  model.next();
+  expect(model.meteor).toBeUndefined();
+  model.playMeteors('Geminids');
+  model.now();
+  expect(model.meteor).toBeUndefined();
+  expect(Math.abs(Date.now()-model.time)).toBeLessThan(500);
+});

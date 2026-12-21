@@ -4,13 +4,14 @@ import { Color, Vector2, Vector3, type MeshStandardMaterial } from 'three';
 import type { Group, Scene } from 'three';
 import { Html } from '@react-three/drei';
 import type { NavigationState, Planet } from '../../types/celestialBody';
-import { useAstronomy } from '../../astronomy/useAstronomy';
+import { AstronomyCtx, useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
 import { moonlight } from '../../astronomy/moonlight';
 import { SkyPointLight } from './SkyPointLight';
 import { SkyPlanet } from './SkyPlanet';
 import { isDiscPlanet, lunarFrame, discRadius } from '../../astronomy/telescope';
 import { SkyGiant } from './SkyGiant';
+import { MeteorTrails } from './MeteorTrails';
 import { CelestialLayers } from './CelestialLayers';
 import { usePlanetTexture } from '../../utils/textures';
 import { displayAltitude } from '../../features/moonLab/skyline';
@@ -44,6 +45,7 @@ function applySkyBackground(scene: Scene, color: Color): () => void {
 }
 
 interface SkySceneProps {
+  meteorNight?: import('../../astronomy/meteors').MeteorNight;
   lift?: import('../../sceneLayout/skyLift').SkyLift;
   selected?: string | null;
   planets: Planet[];
@@ -83,7 +85,26 @@ function magToSize(name: string): number {
   return sizes[name] ?? 0.5;
 }
 
-export function SkyScene({ lift, selected, planets, onSunClick, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
+export function SkyScene(props: SkySceneProps) {
+  const astronomy = useAstronomy();
+  const start = props.meteorNight?.date.getTime();
+  const replayClock = useRef(0);
+  // The shared clock jumps synchronously. The canvas may still draw the
+  // outgoing replay once before its replacement camera commits. Keep that
+  // frame's stars, planets and trails together on the last replay instant.
+  useFrame(() => {
+    if (start === undefined) return;
+    const now = astronomy.timeRef.current;
+    if (now >= start && now < start + 3600000) replayClock.current = now;
+  }, -5);
+  return (
+    <AstronomyCtx.Provider value={start === undefined ? astronomy : { ...astronomy, timeRef: replayClock }}>
+      <SkyDome {...props} />
+    </AstronomyCtx.Provider>
+  );
+}
+
+function SkyDome({ meteorNight, lift, selected, planets, onSunClick, onPlanetClick, onMoonClick, showLabels, showConstellations }: SkySceneProps) {
   const { timeRef, observer, engineReady, moonFrame } = useAstronomy();
   const { scene } = useThree();
   const lastComputedTime = useRef(NaN);
@@ -281,6 +302,7 @@ export function SkyScene({ lift, selected, planets, onSunClick, onPlanetClick, o
 
   return (
     <>
+      {meteorNight && !lift && <MeteorTrails daylight={daylightRef} night={meteorNight} clock={()=>timeRef.current}/>}
       <CelestialLayers key={lift?"above":"surface"} above={!!lift} frame="horizon" showConstellations={showConstellations} showNames={showLabels} dimRef={daylightRef} />
 
       {/* Sun */}

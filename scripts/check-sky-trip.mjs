@@ -50,7 +50,12 @@ try {
           const globe = scene.getObjectByName('Earth below');
           if(globe || scene.getObjectByName('Sky Moon')){
             const u=globe?.material.uniforms;
+            const shower=scene.getObjectByName('Meteor shower')?.material.uniforms;
+            if (shower && window.outgoingMoon) {
+              window.outgoingMoon.push(scene.getObjectByName('Sky Moon').userData.altitude);
+            }
             window.earthView={angles:camera.quaternion.toArray(),zoom:camera.zoom,
+              meteor:shower?.seconds.value, radiant:shower?.origin.value.clone().multiplyScalar(130).project(camera).toArray(),
               height:u?.progress.value, radius:u?.radius.value, marker:u?.marker.value,
               sun:u?.up.value.dot(u.light.value),ready:u?.ready.value.toArray()};
           }
@@ -116,6 +121,59 @@ try {
       await launch.waitFor();
       await page.waitForTimeout(1300);
       await shot('up');
+      const zoomIn = async (client) => {
+        if (touch) {
+          const pinch = (type, r) =>
+            client.send('Input.dispatchTouchEvent', {
+              type,
+              touchPoints: r
+                ? [
+                    { x: 190 - r, y: 400, id: 1 },
+                    { x: 190 + r, y: 400, id: 2 },
+                  ]
+                : [],
+            });
+          await pinch('touchStart', 36);
+          for (let r = 52; r <= 148; r += 16) {
+            await pinch('touchMove', r);
+            await page.waitForTimeout(80);
+          }
+          await pinch('touchEnd');
+        } else await page.mouse.wheel(0, -120);
+        await page.waitForFunction(() => earthView.zoom > 1.05);
+      };
+      if (process.env.METEORS) {
+        await page.mouse.move(250, 305);
+        await zoomIn(await page.context().newCDPSession(page));
+        await page.waitForTimeout(850);
+        const read = () => page.evaluate(() => earthView);
+        const before = await read();
+        await press(finderButton);
+        await press(button('Replay 2026 meteor shower'));
+        await page.waitForFunction(() => earthView.radiant && Math.hypot(...earthView.radiant.slice(0, 2)) < 0.02);
+        await page.getByText(/2026 replay · Simulated streaks/).waitFor();
+        const from = await read();
+        await page.waitForTimeout(650);
+        const to = await read();
+        assert.ok(Math.abs(to.zoom - 1) < 0.01);
+        if (touch) assert.equal(to.meteor, 0);
+        else assert.ok(to.meteor > from.meteor + 0.25);
+        await press(finderButton);
+        await page.evaluate(()=>{ window.outgoingMoon=[]; });
+        await page.waitForFunction(()=>window.outgoingMoon.length>=2);
+        await press(button('Stop meteors and restore sky'));
+        await launch.waitFor();
+        await page.waitForTimeout(1400);
+        const after = await read();
+        assert.equal(after.meteor, undefined);
+        const outgoing = await page.evaluate(()=>window.outgoingMoon);
+        assert.ok(Math.max(...outgoing)-Math.min(...outgoing)<.05, 'replay drew the restored Moon before the camera returned');
+        assert.ok(Math.abs(after.angles.reduce((n, a, i) => n + a * before.angles[i], 0)) > 0.9999);
+        assert.ok(Math.abs(after.zoom - before.zoom) < 0.01);
+        console.log({ touch, name, from: from.meteor, to: to.meteor, zoom: after.zoom, restored: true });
+        assert.deepEqual(errors, []);
+        continue;
+      }
       if(process.env.SKY_LIFT){
         const read=()=>page.evaluate(()=>earthView);
         const start=await read();
@@ -142,13 +200,7 @@ try {
         await page.waitForTimeout(500);
         const panned=await read();
         assert.ok(panned.angles.some((v,i)=>Math.abs(v-high.angles[i])>.01),'drag did not pan');
-        if(touch){
-          const pinch=(type,r)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:r?[{x:190-r,y:400,id:1},{x:190+r,y:400,id:2}]:[]});
-          await pinch('touchStart',36);
-          for(let r=52;r<=148;r+=16){await pinch('touchMove',r);await page.waitForTimeout(80);}
-          await pinch('touchEnd');
-        }else await page.mouse.wheel(0,-120);
-        await page.waitForFunction(()=>earthView.zoom>1.05);
+        await zoomIn(client);
         await shot('pan');
         await press(button('Mark launch site'));
         await page.waitForFunction(()=>earthView.marker && earthView.zoom===1);

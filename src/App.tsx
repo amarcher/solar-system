@@ -71,7 +71,8 @@ import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { useSkyShadow } from './hooks/useSkyShadow';
 import { useSkyIdle } from './hooks/useSkyIdle';
-import { useSkyMoments, observationRequest } from './hooks/useSkyMoments';
+import { meteorBrief, meteorNight, meteorRequest, noMeteors, type MeteorNight } from './astronomy/meteors';
+import { type SkyFrame, useSkyMoments, observationRequest } from './hooks/useSkyMoments';
 import { useSkyTrip } from './hooks/useSkyTrip';
 import { useNavigation } from './hooks/useNavigation';
 import { useGraphicsQuality } from './performance/useGraphicsQuality';
@@ -182,9 +183,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const [quasiOpen, setQuasiOpen] = useState(false);
   const [quasiView, setQuasiView] = useState<QuasiMoonView>('earth');
   const { nav, goToSystem, goToSun, goToPlanet, goToMoon, goToMission, goBack } = useNavigation(quasiOpen ? quasiView : null);
-  const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef, locatingOnGlobe } = useAstronomy();
+  const { mode, setMode, setDate, setRate, displayTime, observer, engineReady, rate, timeRef, saveClock, setSite, visitingSite, locatingOnGlobe } = useAstronomy();
   const moon = openingMoon && engineReady && lunar !== 'failed' ? lunar : undefined;
+  const [replay, setReplay] = useState<{ night: MeteorNight; frame: SkyFrame; restore: () => void }>();
   const moments = useSkyMoments(frame => {
+    if (frame.meteor) beginReplay(frame.meteor, moments.camera.current.frame ?? frame);
+    else setReplay(undefined);
     if (deviceOrientation.active) deviceOrientation.stop();
     setMoonJump(null);
     setSkyTarget(frame.selected);
@@ -192,7 +196,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setShowConstellations(frame.constellations);
     setShowLabels(frame.labels);
     setToolbarOpen(false);
-  });
+  }, replay?.night);
   const { launch, restoreLaunch, returnToSky, returnToObserver, trip, visitSite, visitTonight } = useSkyTrip(nav, target => {
     if (target.level === 'planet') goToPlanet(target.planetId);
     if (target.level === 'moon') goToMoon(target.planetId, target.moonId);
@@ -418,6 +422,57 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       key:(previous?.key ?? 0)+1,
     }));
   }, !!returnToObserver);
+  const offset = replay ? +displayTime - +replay.night.date : 0;
+  if (
+    replay &&
+    (mode !== 'sky' ||
+      shadow.kind ||
+      replay.night.site !== observer ||
+      offset < 0 ||
+      offset >= 3600000 ||
+      Math.abs(rate) > 1)
+  )
+    setReplay(undefined);
+  function beginReplay(night: MeteorNight, frame: SkyFrame) {
+    const clock = saveClock();
+    setReplay({
+      night,
+      frame: replay?.frame ?? { ...frame, selected: skyTarget },
+      restore: replay?.restore ?? (() => {
+        setSite(visitingSite ? observer : null);
+        clock();
+      }),
+    });
+  }
+  function meteors(request: ReturnType<typeof meteorRequest>) {
+    if (!request || !engineReady || shadow.kind) return;
+    if (request === 'explain') return replay ? meteorBrief(replay.night) : undefined;
+    if (request === 'stop') {
+      if (!replay) return;
+      replay.restore();
+      setSkyTarget(replay.frame.selected);
+      setSkyLook((previous) => ({ pose: replay.frame, key: (previous?.key ?? 0) + 1 }));
+      setReplay(undefined);
+      return 'Returned to the original sky and clock.';
+    }
+    const frame = moments.camera.current.frame;
+    if (!frame) return;
+    const night = meteorNight(request, observer);
+    if (!night) return noMeteors;
+    beginReplay(night, frame);
+    if (deviceOrientation.active) deviceOrientation.stop();
+    setSkyTarget(null);
+    setMoonJump(null);
+    setDate(night.date);
+    setRate(reducedMotion ? 0 : 1);
+    setSkyLook((previous) => ({
+      azimuth: night.azimuth,
+      altitude: night.altitude,
+      horizon: true,
+      key: (previous?.key ?? 0) + 1,
+    }));
+    return meteorBrief(night);
+  }
   const lastSkyMode = useRef(mode);
   // Reacquire the selected object once on return. The clock may have
   // advanced enough during the visit for it to set below the horizon.
@@ -1532,6 +1587,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
             return 'Returning to the original sky and lens at the paused launch time.';
           }
           if(currentLift)return sunglintAnswer(message) ?? currentLift.brief;
+          const meteor=meteors(meteorRequest(message));
+          if(meteor)return meteor;
           const observation = moments.command(message);
           if (observation) return observation;
           if (shadow.kind === 'lunar' && eclipseSideRequest(message,'tycho')) {
@@ -1599,7 +1656,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
       canRestoreLaunch: !!restoreLaunch,
-      activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: sequence.brief ?? currentLift?.brief ?? (interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.sunsets || news.reader?.clip || news.reader?.terra || news.reader?.haumea || news.reader?.odyssey || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined)), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
+      activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: sequence.brief ?? currentLift?.brief ?? (replay ? meteorBrief(replay.night) : undefined) ?? (interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.sunsets || news.reader?.clip || news.reader?.terra || news.reader?.haumea || news.reader?.odyssey || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined)), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
     onOpenQuasiMoon: openQuasi,
     onSetTides: (enabled) => {
       if (enabled) { goToPlanet('earth'); tides.open(); }
@@ -1739,7 +1796,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const dock = overview || !!worldDock || skyDock;
   const skyControls = skyDock ? {
     idle: skyIdle, tracking: deviceOrientation.active,
-    finder: {lift:currentLift,liftAction,album: moments.album, shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
+    finder: {meteor:replay?.night.name,meteors,lift:currentLift,liftAction,album: moments.album, shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
       onLab: canOpenLab ? openLab : undefined},
     compass: <>
           {deviceOrientation.supported && (
@@ -2008,6 +2065,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           locate: locating,
           select: (site, x, y) => { if (homeEarth || showWorldScenes()) mark({view: nav, site, x, y, locate:homeEarth}); },
         } : undefined}
+        meteorNight={replay?.night}
         skyLift={currentLift}
         skyTarget={skyTarget}
         skyLook={skyLook}

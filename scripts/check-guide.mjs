@@ -1182,7 +1182,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.TWILIGHT || process.env.SKY_LIFT || process.env.SKY_MOMENTS || process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
+  if (process.env.METEORS || process.env.TWILIGHT || process.env.SKY_LIFT || process.env.SKY_MOMENTS || process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
     await p.clock.setFixedTime(new Date(process.env.SKY_PLANETS ? '2025-03-05T18:00:00Z' : process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
@@ -1202,6 +1202,30 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if (process.env.METEORS) {
+      await check('Show me the Perseids', /Perseids replay/);
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Meteor shower')?.material.uniforms.seconds.value>.25));
+      await check('Are these real?', /illustrative/);
+      await check('Save this sky', /Saving the current sky/);
+      await sky.click();
+      await p.getByRole('button',{name:/Restore sky 1 · Perseids/}).waitFor();
+      await sky.click();
+      await check('Show me the Geminids', /Geminids replay/);
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Meteor shower')?.visible));
+      await check('Stop the meteors', /original sky/);
+      await p.waitForFunction(()=>!scenes.some(s=>s.getObjectByName('Meteor shower')));
+      await check('Show my last saved sky', /Restoring the last saved sky/);
+      const streakTime=()=>p.evaluate(()=>scenes.map(s=>s.getObjectByName('Meteor shower')).find(Boolean)?.material.uniforms.seconds.value);
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Meteor shower')?.material.uniforms.seconds.value>.25));
+      const saved=await streakTime();
+      await p.waitForTimeout(500);
+      assert.equal(await streakTime(),saved);
+      await check('Are these real?', /Perseids replay/);
+      await check('Stop the meteors', /original sky/);
+      assert.deepEqual(errors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.TWILIGHT) {
       await check('Show me the Belt of Venus', /opposite the Sun at dusk/);
       await check('What is that pink band?', /scattered back/);

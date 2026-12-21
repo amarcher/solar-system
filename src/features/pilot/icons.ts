@@ -1,4 +1,5 @@
 export const icons = {
+  meteor: 'M3 16L17 2M8 17L20 5M10 21l11-11M3 20a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   previousPhoto: 'M15 5l-7 7 7 7',
   nextPhoto: 'M9 5l7 7-7 7',
   sunsetPair: 'M2 15h20M3 15a3.5 3.5 0 1 1 7 0M14 15a3.5 3.5 0 1 1 7 0M4 19h16M6 7h12M8 5 6 7l2 2M16 5l2 2-2 2',

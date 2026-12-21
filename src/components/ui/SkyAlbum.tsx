@@ -37,7 +37,7 @@ export function SkyAlbum({ album, close }: { album: Album; close: () => void }) 
         {album.entries.map(({ frame, id, preview }, index) => {
           const time = new Date(frame.time).toISOString();
           const bearing = compassPoint((-frame.azimuth * 180) / Math.PI);
-          const name = frame.selected ? frame.selected[0].toUpperCase() + frame.selected.slice(1) : bearing;
+          const name = frame.meteor?.name ?? (frame.selected ? frame.selected[0].toUpperCase() + frame.selected.slice(1) : bearing);
           const label =
             name + ' · ' + time.slice(0, 19).replace('T', ' ') + ' UTC · ' + Math.round(frame.zoom) + '×';
           return (
