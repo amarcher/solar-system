@@ -36,7 +36,7 @@ import { JupiterPhoto } from './features/pilot/JupiterPhoto';
 import { useJupiterPhoto } from './features/pilot/useJupiterPhoto';
 import { StormGuide } from './features/pilot/stormGuide';
 import {DragonflyMap} from './features/dragonfly/DragonflyMap';
-import {backToTitanMap, mapPlate} from './features/dragonfly/mission';
+import {backToTitanMap, mapPlate, type MapView} from './features/dragonfly/mission';
 import {useDragonfly} from './features/dragonfly/useDragonfly';
 import { returnToReport } from './voice/newsWorlds';
 import { junoEvidence } from './voice/junoStory';
@@ -704,14 +704,23 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     viewTransition(() => goBack(), ['detail-close']);
   }, [goBack, tidesState, closeTides, backToReport, returnToSky]);
 
+  // Keep the radar crop through lazy pilot startup, just as we keep
+  // the ocean visible during the handoff to Europa's tide camera.
+  const [departingMap, setDepartingMap] = useState<MapView>();
+  const holdingMap = departingMap && expedition === 'titan' && !flight;
+  if (departingMap && !holdingMap) setDepartingMap(undefined);
   const dragonfly = useDragonfly(view => {
     if (flight?.pilot.visitTitanMap && expedition !== 'eclipse') flight.pilot.visitTitanMap(view);
-    else startFlight('titan');
+    else {
+      setDepartingMap(view);
+      startFlight('titan');
+    }
   }, view => {
     if (flight?.pilot.aim.mare) return;
     if (flight?.pilot.visitTitanMap && expedition !== 'eclipse') flight.pilot.visitTitanMap(view);
     else startFlight('kraken');
   });
+  const visibleMap = dragonfly.displayed ?? (holdingMap ? departingMap : undefined);
   // Resolve current planet/moon from nav state
   const currentPlanet = (nav.level === 'planet' || nav.level === 'moon')
     ? getPlanetById(nav.planetId)
@@ -1801,7 +1810,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         hangUp={voice.status!=='off' ? voice.toggle : undefined}/>}
       {opal.dialog && <JupiterPhoto {...opal.dialog} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined} />}
-      {dragonfly.view && <DragonflyMap guide={journeyBar} coastMemory={dragonfly.coastMemory} key={mapPlate(dragonfly.view)} flyover={dragonfly.flyover} report={dragonfly.report} view={dragonfly.view} choose={dragonfly.choose} back={dragonfly.back} land={dragonfly.land}
+      {visibleMap && <DragonflyMap pending={visibleMap !== dragonfly.view} guide={journeyBar} coastMemory={dragonfly.coastMemory} key={mapPlate(visibleMap)} flyover={dragonfly.flyover} report={dragonfly.report} view={visibleMap} choose={dragonfly.choose} back={dragonfly.back} land={dragonfly.land}
         talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
         notice={voice.micError?'Stella could not connect.':undefined}/>}
       {news.atlas ? <AtlasDialog atlas={news.atlas} browse={news.browsePhoto} back={news.back} hangUp={voice.status==='off'?undefined:voice.toggle} /> :

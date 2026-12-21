@@ -1,4 +1,4 @@
-import { isSelk, selkAnswer } from './selk';
+import { isSelk, selkAnswer, selkRadar } from './selk';
 import { returnToReport } from '../../voice/newsWorlds';
 import type { CoastMemory } from './Coast';
 import { useEffect, useRef, useState } from 'react';
@@ -125,9 +125,27 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     choose(next);
     return describe(next);
   }
+  // Keep the old image on screen while the replacement downloads and
+  // decodes. Navigation and guide status still follow the requested view.
+  const [displayed, display] = useState(view);
+  const swapping = view && displayed && isSelk(view) !== isSelk(displayed) &&
+    (isSelk(view) || mapPlate(view) === 'landing') &&
+    (isSelk(displayed) || mapPlate(displayed) === 'landing');
+  if (!swapping && displayed !== view) display(view);
+  useEffect(() => {
+    if (!swapping) return;
+    let current = true;
+    const image = new Image();
+    image.src = isSelk(view) ? selkRadar.src : '/scenes/ahmakiq.webp';
+    // Let the normal image error state handle a failed request.
+    const finish = () => { if (current) display(view); };
+    image.decode().then(finish, finish);
+    return () => { current = false; };
+  }, [view, swapping]);
   const brief = view && describe(view);
   return {
     ready: !!view && loaded?.plate === mapPlate(view) && loaded.status === "ready",
+    displayed,
     coastMemory: {handle, initial: crop},
     view,
     choose,
@@ -138,7 +156,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     follow,
     brief,
     report: (status: 'ready' | 'failed') => {
-      if (view) report({ plate: mapPlate(view), status });
+      if (displayed) report({ plate: mapPlate(displayed), status });
     },
   };
 }

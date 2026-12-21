@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSelk, selkDetails, selkRadar } from './selk';
 import { icons } from '../pilot/icons';
 import {PebblePanel} from './Pebbles';
@@ -7,6 +7,7 @@ import { canyons, huygens, coastSource, isRadar, radarSource, vimsSource, seas, 
 import './map.css';
 export function DragonflyMap({
   guide,
+  pending,
   view,
   coastMemory,
   choose,
@@ -19,6 +20,7 @@ export function DragonflyMap({
   report,
 }: {
   guide?: React.ReactNode;
+  pending?: boolean;
   view: MapView;
   coastMemory: CoastControl;
   choose: (view: MapView) => void;
@@ -33,7 +35,7 @@ export function DragonflyMap({
   const ref = useRef<HTMLDialogElement>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
     (el.querySelector<HTMLElement>('.dragonfly-map__coast') ?? el).focus();
@@ -116,6 +118,7 @@ export function DragonflyMap({
             : 'Dragonfly landing region'
       }
       className="dragonfly-map"
+      aria-busy={pending || undefined}
       data-view={view}
       data-coast={coast || undefined}
       data-talking={talking || undefined}
@@ -125,6 +128,7 @@ export function DragonflyMap({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (pending) return;
         if (aerial && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
           if (!e.repeat) toggleRoute();
@@ -165,7 +169,7 @@ export function DragonflyMap({
         </strong>
         {voice && control('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
       </header>
-      <div className="dragonfly-map__stage">
+      <div className="dragonfly-map__stage" inert={pending}>
         {selk ? (
           <div className="dragonfly-map__selk">
             <img src={selkRadar.src} draggable={false}
@@ -286,7 +290,7 @@ export function DragonflyMap({
         {failed && <p role="alert">{vims || surface ? 'Image unavailable' : 'Map unavailable'}</p>}
         {!failed && !ready && <p role="status">Loading Titan…</p>}
       </div>
-      <footer>
+      <footer inert={pending}>
         <a href={selk ? '/scenes/selk-credit.txt' : channels ? canyons.source : surface ? huygens.source : coast ? coastSource : vims ? vimsSource : radar ? radarSource : source} target="_blank" rel="noreferrer">
           {selk ? 'Lorenz et al. · PSJ 2:24 · CC BY 4.0' : channels ? canyons.credit : surface ? huygens.credit : vims
             ? 'NASA/JPL-Caltech/Univ. Arizona/Univ. Idaho'
