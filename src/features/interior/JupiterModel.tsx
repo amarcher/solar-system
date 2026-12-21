@@ -1,11 +1,14 @@
+import { Footprint } from './FootprintModel';
+import { spin } from './footprint';
 import { Dipole } from './Dipole';
 import { flattening } from './field';
-import { useMemo, useRef, useEffect } from 'react';
+import { useMemo, useRef, useEffect, useSyncExternalStore } from 'react';
 import { createPortal, useFrame, type ThreeEvent } from '@react-three/fiber';
 import {
   Scene,
   PerspectiveCamera,
   Vector2,
+  Vector3,
   Group,
   DoubleSide,
   Raycaster,
@@ -80,6 +83,9 @@ const atmosphere = `
 varying vec3 p;
 varying vec2 mapUV;
 uniform sampler2D clouds;
+uniform bool polarFill;
+uniform vec3 north,south;
+uniform float trace;
 uniform bool ready;
 uniform float seconds;
 void main(){
@@ -87,7 +93,26 @@ void main(){
   float lit=max(0.,dot(n,normalize(vec3(-.5,.46,.71))));
   vec2 st=vec2(fract(mapUV.x-seconds*.002),mapUV.y);
   vec3 col=ready?texture2D(clouds,st).rgb:vec3(.56,.36,.19)*(.89+.11*sin(69.*st.y));
+  // OPAL has black rows at both poles. Fade into reflected neighboring
+  // bands well before the missing data, then soften the longitude seam.
+  float edge=min(st.y,1.-st.y);
+  if(polarFill && edge<.099){
+    float band=.071+abs(.071-edge)*.72;
+    vec2 sampleUV=vec2(st.x,st.y<.5?band:1.-band);
+    vec3 cap=texture2D(clouds,sampleUV).rgb;
+    cap=mix(vec3(.36,.28,.18),cap,smoothstep(0.,.065,edge));
+    col=mix(cap,col,smoothstep(.066,.099,edge));
+  }
   col*=.045+lit*1.12;
+  if(trace>0.){
+    vec3 spot=n.y>0.?north:south;
+    vec3 delta=n-spot;
+    float r=dot(delta,delta);
+    float trail=dot(delta,normalize(cross(spot,vec3(0.,1.,0.))));
+    float width=length(vec2(delta.y*2.,dot(delta,spot)*3.));
+    float tail=exp(-36.*width-9.*abs(trail))*smoothstep(-.02,.04,trail);
+    col+=trace*(vec3(.08,.62,1.)*(exp(-300.*r)+tail)+vec3(.38,.12,1.)*exp(-60.*r)+vec3(.72,1.,1.)*exp(-2600.*r));
+  }
   gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -125,13 +150,8 @@ const surface = 'Jupiter cloud shell';
 function sectionAt(object: import('three').Object3D, point: import('three').Vector3) {
   return object.name === surface ? 'skin' : region(object.worldToLocal(point.clone()).length());
 }
-export function JupiterModel({
-  model,
-  press,
-}: {
-  model: JupiterSection;
-  press?: (hit: Layer | 'skin') => void;
-}) {
+export function JupiterModel({ model, press }: { model: JupiterSection; press?: (hit: Layer | 'skin') => void }) {
+  const trace = useSyncExternalStore(model.subscribe, () => model.trace);
   const group = useRef<Group>(null),
     skin = useRef<Mesh<SphereGeometry>>(null);
   const previous = useRef(-1);
@@ -143,7 +163,15 @@ export function JupiterModel({
     model.reportMap(opal ? 'Hubble OPAL 2019' : fallback ? 'illustrative Jupiter map' : 'illustrated bands');
   }, [opal, fallback, model]);
   const shell = useMemo(
-    () => ({ clouds: { value: null }, ready: { value: false }, seconds: { value: 0 } }),
+    () => ({
+      trace: { value: 0 },
+      north: { value: new Vector3() },
+      south: { value: new Vector3() },
+      polarFill: { value: false },
+      clouds: { value: null },
+      ready: { value: false },
+      seconds: { value: 0 },
+    }),
     [],
   );
   const faces = useMemo(
@@ -159,7 +187,7 @@ export function JupiterModel({
     model.advance(dt);
     const frame = group.current!,
       a = model.opening * 0.821;
-    frame.rotation.set(model.pitch, 0, -0.135, 'ZXY');
+    frame.rotation.set(model.pitch, model.trace ? model.target * 1.8 : 0, -0.135, 'ZXY');
     if (a !== previous.current) {
       const left = middle - a,
         right = middle + a;
@@ -173,14 +201,21 @@ export function JupiterModel({
     }
     const bands = (skin.current!.material as ShaderMaterial).uniforms;
     bands.clouds.value = map;
+    bands.polarFill.value = !!opal;
     bands.ready.value = !!map;
     bands.seconds.value = model.seconds;
+    bands.trace.value = model.path ? 1 - model.opening : 0;
+    if (model.path) {
+      bands.north.value.copy(model.path.north);
+      bands.south.value.copy(model.path.south);
+      bands.seconds.value = model.started + ((model.seconds - model.started) * spin) / (0.002 * 2 * Math.PI);
+    }
     for (let i = 1; i <= 2; i++) {
       const mat = (frame.children[i] as Mesh<SphereGeometry, ShaderMaterial>).material;
       mat.uniforms.seconds.value = model.seconds;
       mat.uniforms.mark.value = model.layer ? { core: 0.125, metal: 0.56, clouds: 0.91 }[model.layer] : 0;
     }
-  });
+  }, -1);
   return (
     <group name="Jupiter cutaway" ref={group} scale-y={flattening}>
       <mesh name={surface} ref={skin} onPointerDown={hit}>
@@ -190,15 +225,11 @@ export function JupiterModel({
       {faces.map((uniforms, i) => (
         <mesh key={i} name={'Jupiter section ' + i} onPointerDown={hit}>
           <circleGeometry args={[1, height, -Math.PI / 2, Math.PI]} />
-          <shaderMaterial
-            side={DoubleSide}
-            uniforms={uniforms}
-            vertexShader={vertex}
-            fragmentShader={slice}
-          />
+          <shaderMaterial side={DoubleSide} uniforms={uniforms} vertexShader={vertex} fragmentShader={slice} />
         </mesh>
       ))}
       <Dipole model={model} />
+      {trace && <Footprint key={trace} model={model} id={trace} />}
     </group>
   );
 }
@@ -207,6 +238,8 @@ function frameCamera(camera: PerspectiveCamera, aspect: number, model: JupiterSe
   camera.aspect = aspect;
   camera.position.z = 4.25;
   camera.zoom = (Math.min(1, camera.aspect) * model.zoom) / (1 + (aspect < 1.4 ? 0.76 : 0.34) * model.field);
+  // Leave room for Ganymede at the near-side tangent on narrow screens.
+  if (model.trace) camera.zoom = Math.min(camera.zoom, aspect * 0.48 * model.zoom);
   camera.updateProjectionMatrix();
 }
 export function JupiterLayer({ model }: { model: JupiterSection }) {

@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Jupiter’s auroral footprints
+
+Open [Io’s footprint](https://spaceexplorer.tech/planets/jupiter?inside=1&footprint=io) or choose Inside Jupiter, reveal the magnetic field and select the moon with the curved arrow. Turn by dragging or moving a held controller. Use the chevrons for Europa and Ganymede. Select Jupiter to reopen the cutaway. Try “Trace Europa’s footprint”, “next moon” and “show the magnetic field” with Stella.
+
+The two arcs follow a centered tilted dipole from the moon to an oblate cloud surface. Only the displayed altitude is compressed. Equatorial circular orbits use catalog period ratios and a chosen starting longitude. Hubble observed the footprints in ultraviolet. Colors, moon sizes and pulse speeds illustrate the connection. This model omits plasma travel delays, fine field structure and detailed auroral morphology. The footprint is separate from the gravitational tide and resonance scenes.
+
+Run `node scripts/check-inside-jupiter.mjs http://localhost:4331` and the scripted Stella and headset checks with `INTERIOR=1`. Check the field icon, switching moons, occlusion, returning to the cutaway and comfort while turning on a physical Quest.
+
 ### Trace the Perseids and Geminids
 
 Open [Earth’s sky](https://spaceexplorer.tech/planets/earth?sky=tonight), then choose the shooting star in Find in sky. In the Quest observatory use More controls. Ask Stella “Show me the Perseids” or “Show me the Geminids”, then “Why do they fan out?” and “Stop the meteors”. The return action restores the original sky and clock. In the web finder, save a streak and reopen it paused from the sky album until you reload the tab. The room window centers the radiant. In VR, keep your bearings and turn toward the direction Stella gives.

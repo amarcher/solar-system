@@ -8,7 +8,8 @@ import {Seasons,seasonEntry,seasonLaunch} from './features/seasons/model';
 import {Dawn,route as mercuryRoute,requestDawn} from './features/mercury/dawn';
 import {Dive,diveRequest,europaRoute,type Sea} from './features/ocean/dive';
 import {Plumes,plumeRequest,route as plumeRoute} from './features/plumes/model';
-import {JupiterSection,namedSection,enterSection,requestedLayer} from './features/interior/jupiter';
+import {linkedTrace} from './features/interior/footprint';
+import {JupiterSection,namedSection,enterSection} from './features/interior/jupiter';
 import {StudyDialog} from './features/interior/StudyDialog';
 import {isRingStop,ringScene,visitRing,ringDemo,ringChapters,type RingStop} from './journey/rings';
 import {showRain} from './features/rings/rain';
@@ -1003,7 +1004,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     sceneChoices.current?.close();
     setToolbarOpen(false);
     const model=new JupiterSection(reducedMotion);
-    if(requestedLayer(message))model.show(requestedLayer(message));
+    if(message)model.command(message,()=>{});
     setSection(model);
     return model;
   };
@@ -1150,9 +1151,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }
     if(atJupiter && linkedInterior.current){
       linkedInterior.current=false;
-      openInterior();
+      const trace=linkedTrace(location.search);
+      const model=openInterior();
+      if(trace)model.traceMoon(trace);
     }
   });
+  const footprint=interior instanceof JupiterSection?interior.trace:undefined;
   useEffect(()=>{
     const url=new URL(location.href);
     if(linkedDot.current||linkedEncounter.current||linkedYear.current||linkedDescent.current||linkedDawn.current||linkedInterior.current||linkedPlumes.current||linkedDive.current)return;
@@ -1168,6 +1172,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }
     const key=yearPage && (interior instanceof Seasons || url.searchParams.has('seasons'))?'seasons':url.pathname==='/planets/earth'?'pale':url.pathname==='/planets/neptune'?'encounter':url.pathname==='/planets/uranus'?'seasons':url.pathname===venusRoute?'descent':url.pathname===mercuryRoute?'dawn':interior instanceof Dive||url.pathname===europaRoute?'ocean':url.pathname===plumeRoute?'plumes':url.pathname==='/planets/jupiter'?'inside':undefined;
     if(!key)return;
+    if(key==='inside'){
+      if(footprint)url.searchParams.set('footprint',footprint);
+      else url.searchParams.delete('footprint');
+    }
     if(interior)url.searchParams.set(key,'1');
     else {
       url.searchParams.delete(key);
@@ -1175,7 +1183,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if(key==='pale'||key==='encounter'||key==='seasons')url.searchParams.delete('moment');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[interior,yearOrigin]);
+  },[interior,yearOrigin,footprint]);
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
@@ -1196,7 +1204,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(nav.level==='system' && canExplore && !wideOrbit && !cinemaMode && !gallery.current?.open && namedSection(message)){
       history.pushState({fromExplorer:true},'',navToPath({level:'planet',planetId:'jupiter'}));
       goToPlanet('jupiter');
-      openInterior(message);
+      const model=openInterior(message);
+      if(model.trace)return model.brief();
       return 'Opening Jupiter’s interior. Wait for the cutaway.';
     }
     if (canExplore && !expedition && !opal.brief && ioInteriorRequest(message)==='open') {
@@ -1212,7 +1221,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }
     if (atJupiter && !opal.brief && !factsOpen && !gallery.current?.open) {
       if(enterSection(message)){
-        openInterior(message);
+        const model=openInterior(message);
+        if(model.trace)return model.brief();
         return 'Opening Jupiter’s interior. Wait for the cutaway.';
       }
       const meeting = meetings.answer(message);

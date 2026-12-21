@@ -107,6 +107,8 @@ Orrery mode uses true `astronomy-engine` heliocentric ephemeris vectors, then ma
 
 ## Credits
 
+[Jupiter’s auroral footprints](https://spaceexplorer.tech/planets/jupiter?inside=1&footprint=io) illustrate [Hubble’s ultraviolet observations of Io, Europa and Ganymede](https://science.nasa.gov/photojournal/pj-satellite-footprints-seen-in-jupiter-aurora/) and [the interaction of Io with Jupiter’s field](https://science.nasa.gov/jupiter/jupiter-moons/io/facts/). The glowing paths, colors and pulses are artistic. Cloud and moon imagery credits are available under the information icon.
+
 **Illustrated scale.** Explore, the Orrery and the headset model compress distances and enlarge small bodies for visibility. In close-ups, the distant Sun and unrelated planets shrink to keep the local moons and rings clear. Pulling back restores the wider model. Use the diameter comparison to compare sizes.
 
 **[Dragonfly on Titan](/?scene=titan)** places a stationary rotorcraft on an imagined interdune plain. The [mission map](/?observation=dragonfly) shows the [planned landing region](https://science.nasa.gov/blogs/dragonfly/2026/09/02/nasas-dragonfly-gets-wired-up-while-titan-landing-area-is-named/) using imagery credited to NASA / Jason Barnes. The local terrain, spacecraft placement, colors, materials and light are illustrative. The foreground stones draw inspiration from Huygens at another site.
