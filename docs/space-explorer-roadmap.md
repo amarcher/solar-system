@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Trace the Perseids and Geminids
+
+Open [Earth’s sky](https://spaceexplorer.tech/planets/earth?sky=tonight), then choose the shooting star in Find in sky. In the Quest observatory use More controls. Ask Stella “Show me the Perseids” or “Show me the Geminids”, then “Why do they fan out?” and “Stop the meteors”. The return action restores the original sky and clock. The room window centers the radiant. In VR, keep your bearings and turn toward the direction Stella gives.
+
+The [IMO 2026 calendar](https://www.imo.net/files/meteor-shower/cal2026.pdf) gives the Perseid maximum on August 13 at 02–04 UT and Geminid maximum on December 14 at 14 UT. Search half-hour slots within 14 hours of each reference time for a Sun at least 12° down and a radiant at least 12° up. Positions use the mean radiant near maximum. Trails, colors and enhanced frequency are illustrative. The one-hour replay uses a repeating sequence. Sky brightness, local obstructions and weather can affect actual visibility.
+
+Run the guide, sky-trip and OBSERVATORY headset checks with METEORS=1, including ROOM_GUIDE=1 for the window. The sky-trip check compares the camera before and after a replay and exercises reduced motion on touch. Physical Quest voice and casting still need a worn-device check.
+
 ### How two moons reveal the inside of Haumea
 
 Open the [cutaway](https://spaceexplorer.tech/?observation=haumea) or [headset view](https://spaceexplorer.tech/ar?observation=haumea). Ask Stella “Any news about Haumea?” while the report is in the live feed. “Show me inside Haumea” also opens the dated illustration independently. Find the core, show the icy mantle, zoom out or return to the story. On the web tap a gold point or pinch and drag.

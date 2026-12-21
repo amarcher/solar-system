@@ -158,6 +158,8 @@ The [spacecraft model](https://science.nasa.gov/resource/voyager-3d-model/) is b
 
 **Scientific data & mission profiles** — Public-domain resources from [NASA](https://www.nasa.gov/) and [JPL](https://www.jpl.nasa.gov/), including Artemis II mission parameters, JPL Horizons ephemeris tooling, and planetary body facts.
 
+**Meteor showers** — The [International Meteor Organization’s 2026 calendar](https://www.imo.net/files/meteor-shower/cal2026.pdf) supplies peak times and approximate radiants for the Perseids and Geminids. The individual streaks are an artist’s representation with an enhanced rate to make the shared direction easier to see.
+
 **Star catalog** — [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html) (BSC5), 8404 naked-eye stars. JSON conversion via [brettonw/YaleBrightStarCatalog](https://github.com/brettonw/YaleBrightStarCatalog).
 
 **Planetary ephemeris** — [astronomy-engine](https://github.com/cosinekitty/astronomy) by Don Cross · MIT License. VSOP87-based calculations accurate to ±1 arcminute.

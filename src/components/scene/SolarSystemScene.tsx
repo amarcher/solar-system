@@ -141,6 +141,7 @@ interface SolarSystemSceneProps {
   framedPlanet?: React.RefObject<string | null>;
   earthPicker?: EarthPicker;
   skyTrip?: import('../../hooks/useSkyTrip').SkyTrip;
+  meteorNight?: import('../../astronomy/meteors').MeteorNight;
   skyLift?: import('../../sceneLayout/skyLift').SkyLift;
   skyTarget?: string | null;
   skyLook?: SkyLookRequest | null;
@@ -218,7 +219,7 @@ function MapOpening({ loaded, ready }: { loaded: boolean; ready: () => void }) {
   return expired || loaded ? <AfterFirstFrame ready={ready} /> : null;
 }
 
-function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, meteorNight, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -453,6 +454,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
           />
         ) : (
           <SkyScene
+            meteorNight={meteorNight}
             lift={skyLift}
             selected={skyTarget}
             planets={planets}

@@ -94,8 +94,8 @@ export function CelestialLayers({ above, frame, showConstellations, showNames, d
     <group ref={group} visible={engineReady}>
       {frame === 'ecliptic' && !moonFrame ? <SystemSky /> : (
         <>
-          <MilkyWay opacity={moonFrame ? .055 : above ? .42 : undefined} dimRef={dimRef} horizon={!above && frame === 'horizon'} />
-          <RealisticStarField sizeScale={moonFrame || above ? 1.45 : 1} dimRef={dimRef} horizon={!above && frame === 'horizon'} />
+          <MilkyWay system={!moonFrame && !above} opacity={moonFrame ? .055 : above ? .42 : 1} dimRef={dimRef} horizon={!above && frame === 'horizon'} />
+          <RealisticStarField system={!moonFrame && !above} sizeScale={moonFrame || above ? 1.45 : 1} dimRef={dimRef} horizon={!above && frame === 'horizon'} />
         </>
       )}
       {showConstellations && <ConstellationLines showNames={showNames} dimRef={dimRef} horizon={!above && frame === 'horizon'} />}

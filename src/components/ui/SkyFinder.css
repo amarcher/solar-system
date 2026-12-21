@@ -154,3 +154,23 @@
 }
 .sky-finder__launch button:hover {background:#ffffff19;}
 .sky-finder__launch button+button {border-left:1px solid #ffd18b55; border-radius:0 12px 12px 0;}
+
+.sky-finder__replay {
+  position: fixed;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 71px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  font-size: 13px;
+  color: #ffdfac;
+  text-shadow: 0 1px 6px #000;
+  pointer-events: none;
+  animation: sky-replay-fade 4s forwards;
+}
+
+@keyframes sky-replay-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}

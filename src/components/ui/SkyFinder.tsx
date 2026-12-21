@@ -10,9 +10,12 @@ import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
 import { satellites, isSatellite, skyDirection } from '../../astronomy/telescope';
 import { compassPoint, skyBodyColor, sortForFinder, type SkyBody } from '../../astronomy/skyFinder';
+import { meteorNote, noMeteors, type Shower } from '../../astronomy/meteors';
 import './SkyFinder.css';
 
 export interface SkyFinderProps {
+  meteor?: Shower;
+  meteors: (request: Shower | 'either' | 'stop') => string | undefined;
   lift?:SkyLift;
   liftAction:(action:LiftAction)=>void;
   album: Album;
@@ -38,7 +41,7 @@ function describeHeight(altitude: number): string {
  * around a sky full of stars until a dot turns up.
  */
 export function SkyFinder({
-  lift, liftAction,
+  meteor, meteors, lift, liftAction,
   album,
   shadow,
   planets,
@@ -120,6 +123,11 @@ export function SkyFinder({
   if (!open)
     return (
       <>
+        {meteor && !target && (
+          <span key={meteor} role="status" className="sky-finder__replay">
+            {meteor} · 2026 replay · Simulated streaks
+          </span>
+        )}
         {target && showLaunch && (
           <div className="sky-finder__launch">
           {!shadow.kind&&action('up','Rise above Earth',icons.climb)}
@@ -273,6 +281,7 @@ export function SkyFinder({
           )}
         </div>
       )}
+      {meteor && <p className="sky-finder__below">{meteor} · {meteorNote}</p>}
       {notice && (
         <p role="status" className="sky-finder__below">
           {notice}
@@ -280,6 +289,18 @@ export function SkyFinder({
       )}
       <div className="sky-finder__actions">
         {!shadow.kind && action('up','Rise above Earth',icons.climb)}
+        {!shadow.kind && <button type="button" className="sky-finder__chip"
+          aria-label={meteor?'Stop meteors and restore sky':'Replay 2026 meteor shower'}
+          title={meteor?'Restore sky':'Replay 2026 meteor shower · Illustrated streaks'}
+          onClick={()=>{
+            const result=meteors(meteor?'stop':'either');
+            if(result===noMeteors)setNotice(result);
+            else {setNotice('');close();}
+          }}>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+            <path d={meteor?icons.replay:icons.meteor}/>
+          </svg>
+        </button>}
         {belt && (
           <button className="sky-finder__chip" type="button" title="Belt of Venus opposite sunset" aria-label="Show the Belt of Venus"
             onClick={() => { close(); onDusk(belt, true); }}>

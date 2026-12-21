@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { BackSide, Color, Group, MathUtils, Vector3, Quaternion } from 'three';
 import { celestialVertex } from '../components/scene/celestialShaders';
 import { SiteHorizon } from '../components/scene/EarthHorizon';
+import { MeteorTrails } from '../components/scene/MeteorTrails';
 import { MilkyWay } from '../components/scene/CelestialLayers';
 import { RealisticStarField } from '../components/scene/RealisticStarField';
 import { ConstellationLines } from '../components/scene/ConstellationLines';
@@ -44,7 +45,7 @@ export function EarthSky(props: Props) {
       <Scope
         linear
         name="Earth sky window"
-        pitch={Math.max(14, (model.target?.altitude ?? 0) - 15) * MathUtils.DEG2RAD}
+        pitch={Math.max(14, (model.meteor?.altitude ?? model.target?.altitude ?? 0) - (model.meteor ? 0 : 15)) * MathUtils.DEG2RAD}
         fov={83}
       >
         {dome}
@@ -67,7 +68,7 @@ function Dome({ model, choose, aim, leave }: Props) {
   const sky = celestialRotationMatrix(getCelestialRotation('horizon', date, site), 'horizon');
   const phase = lunarFrame(date, site, lunar.direction);
   const light = phase.sunlight.clone().applyQuaternion(phase.orientation.clone().invert());
-  const bearing = model.window ? (model.archBearing ?? model.target?.azimuth ?? model.bearing) : model.bearing;
+  const bearing = model.window ? (model.meteor?.azimuth ?? model.archBearing ?? model.target?.azimuth ?? model.bearing) : model.bearing;
   const sun = useRef<Group>(null),
     moon = useRef<Group>(null),
     center = useRef<Group>(null);
@@ -100,9 +101,10 @@ function Dome({ model, choose, aim, leave }: Props) {
           <meshBasicMaterial side={BackSide} color={skyColor} depthWrite={false} toneMapped={false} />
         )}
       </mesh>
+      {model.meteor && <MeteorTrails daylight={daylight} night={model.meteor} clock={model.preciseTime}/>}
       <group matrix={sky} matrixAutoUpdate={false} name="Observer stars" pointerEvents="none">
-        <MilkyWay dimRef={daylight} horizon opacity={0.48} />
-        <RealisticStarField dimRef={daylight} horizon sizeScale={model.window ? 1.6 : 1.85} />
+        <MilkyWay system dimRef={daylight} horizon opacity={1} />
+        <RealisticStarField system dimRef={daylight} horizon sizeScale={model.window ? 1.25 : 1} />
         {model.lines && <ConstellationLines showNames={false} horizon dimRef={daylight} />}
       </group>
       {!(model.room && model.ceiling) && (
