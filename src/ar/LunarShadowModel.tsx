@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Color, DoubleSide, Group, Matrix4, Mesh, Vector2, Vector3 } from 'three';
+import { Color, DoubleSide, Group, Matrix4, Mesh, type Texture, Vector2, Vector3 } from 'three';
 import { usePlanetTexture, useTexturePath } from '../utils/textures';
 import { earthNightMap } from '../data/textureManifest';
 import { shadowBasis } from '../features/pilot/shadowView';
@@ -96,27 +96,34 @@ function Model({ model, tap }: { model: LunarShadow; tap: () => void }) {
     guide = useRef<Group>(null),
     root = useRef<Group>(null),
     path = useRef<Mesh>(null);
-  const { world, satellite, mat, axis } = useMemo(
-    () => ({
-      world: {
-        sun: { value: new Vector3() },
-        albedo: { value: earth },
-        ready: { value: !!earth },
-        clouds: { value: clouds },
-        night: { value: night },
-      },
-      satellite: {
-        sun: { value: new Vector3() },
-        albedo: { value: luna },
-        ready: { value: !!luna },
-        offset: { value: new Vector3() },
-        radii: { value: new Vector2() },
-      },
-      mat: new Matrix4(),
-      axis: new Vector3(),
-    }),
-    [earth, luna, clouds, night],
-  );
+  // Three retains the first uniform cells even when the imagery arrives
+  // after the first stereo frame. Keep both geometry and map bindings live.
+  const { world, satellite, mat, axis, bind } = useMemo(() => {
+    const world = {
+      sun: { value: new Vector3() },
+      albedo: { value: null as Texture | null },
+      ready: { value: false },
+      clouds: { value: null as Texture | null },
+      night: { value: null as Texture | null },
+    };
+    const satellite = {
+      sun: { value: new Vector3() },
+      albedo: { value: null as Texture | null },
+      ready: { value: false },
+      offset: { value: new Vector3() },
+      radii: { value: new Vector2() },
+    };
+    function bind(day: Texture | null, moon: Texture | null, sky: Texture | null, lights: Texture | null) {
+      world.albedo.value = day;
+      world.ready.value = !!day;
+      world.clouds.value = sky;
+      world.night.value = lights;
+      satellite.albedo.value = moon;
+      satellite.ready.value = !!moon;
+    }
+    return { world, satellite, mat: new Matrix4(), axis: new Vector3(), bind };
+  }, []);
+  useLayoutEffect(() => bind(earth, luna, clouds, night), [bind, earth, luna, clouds, night]);
   const close = model.view.perspective === 'earth';
 
   useFrame(() => {
