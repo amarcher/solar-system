@@ -147,7 +147,49 @@ dialog[open] [data-scene-id="gale-sunset"] img,
   }
 }
 
-/* Scene loading indicator — shown while the astronomy engine lazy-loads */
+/* Keep the current camera visible until both lunar roots are ready. */
+.app[data-moon-scene] > :not([data-solar-canvas], .lunar, .app__moon-pending) {
+  visibility: hidden;
+}
+.app__moon-pending::backdrop {
+  background: transparent;
+}
+.app__moon-pending[open] {
+  overflow: visible;
+  background: transparent;
+  padding: 0;
+  border: none;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  margin: max(3.5dvh, env(safe-area-inset-top)) 3vw;
+  color: #eff5ff;
+  opacity: 0;
+  animation: scene-loading-appear .2s ease-out .25s forwards;
+}
+.app__moon-pending button:focus-visible {
+  outline: 2px solid #ffca77;
+  outline-offset: 2px;
+}
+.app__moon-pending button {
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: #1218239c;
+  color: inherit;
+  cursor: pointer;
+}
+.app__moon-pending .app__scene-loading-spinner {
+  width: 16px;
+  height: 16px;
+}
+
 .app__scene-loading {
   position: fixed;
   inset: 0;
@@ -184,6 +226,9 @@ dialog[open] [data-scene-id="gale-sunset"] img,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app__moon-pending .app__scene-loading-spinner {
+    animation: none;
+  }
   .app__scene-loading-spinner {
     animation-duration: 2.5s;
   }

@@ -127,7 +127,7 @@ interface SolarSystemSceneProps {
   onPlanetClick: (planetId: string) => void;
   visit?: { planet: Planet; settings: Visit; navigate: (target: Destination) => void };
   moonGround?: boolean;
-  moonFrame?: React.RefObject<MoonFrame | null>;
+  moonFrame?: { state: React.RefObject<MoonFrame | null>; camera: React.ReactElement };
   onMoonClick: (planetId: string, moonId: string) => void;
   onSunClick: () => void;
   showLabels?: boolean;
@@ -154,7 +154,6 @@ interface SolarSystemSceneProps {
 }
 
 const Photo = lazy(() => import('../../features/journal/Photo'));
-const LunarScene = lazy(() => import('../../features/moonLab/LunarScene'));
 
 const earthFocus: NavigationState = { level: 'planet', planetId: 'earth' };
 
@@ -164,7 +163,7 @@ export function SolarSystemScene(props: SolarSystemSceneProps) {
   // Keep the ordinary clock and navigation intact for Back. Only the scene
   // follows the lesson clock, including the real Earth rotation and Moon.
   // Tycho borrows the Orrery clock while keeping the surface scene mounted.
-  const value = props.visit?.settings.pilot ? {...astronomy,mode:'artistic' as const} : props.moonFrame ? { ...astronomy, mode: props.moonGround ? 'sky' as const : 'orrery' as const, moonFrame: props.moonFrame, timeRef: lessonTime, rate: 0 } : astronomy;
+  const value = props.visit?.settings.pilot ? {...astronomy,mode:'artistic' as const} : props.moonFrame ? { ...astronomy, mode: props.moonGround ? 'sky' as const : 'orrery' as const, moonFrame: props.moonFrame.state, timeRef: lessonTime, rate: 0 } : astronomy;
   return <AstronomyCtx.Provider value={value}>
     <SceneCanvas {...props} nav={props.moonFrame ? earthFocus : props.nav} showLabels={props.moonFrame ? false : props.showLabels} />
   </AstronomyCtx.Provider>;
@@ -437,7 +436,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {tides && <InlineTidesOverlay />}
 
         {visit ? <VisitRig onLandscapeDrawn={poster ? () => setArrival(current => current === poster ? undefined : current) : undefined} composing={!!output} crossing={ringVisit} navigate={visit.navigate} planet={visit.planet} visit={visit.settings} rotationRef={planetRotation}/> : moonFrame ? (
-          <Suspense fallback={null}><LunarScene frame={moonFrame} /></Suspense>
+          moonFrame.camera
         ) : mode === 'sky' ? (
           <TerrestrialRig
             lift={skyLift}
