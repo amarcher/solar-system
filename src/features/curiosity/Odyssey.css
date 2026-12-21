@@ -7,16 +7,23 @@
   color: white;
 }
 .odyssey__plate {
-  width: min(100vw, (100dvh - 110px) * 1.994);
-  aspect-ratio: 3021 / 1515;
+  --travel: .64s cubic-bezier(.22,.65,.18,1);
+  outline: none;
+  position: absolute;
+  inset: max(58px, calc(env(safe-area-inset-top) + 54px)) 0 max(58px, calc(env(safe-area-inset-bottom) + 54px));
   overflow: hidden;
-  position: relative;
+  touch-action: none;
+  user-select: none;
+  cursor: zoom-in;
 }
 .odyssey__plate img {
-  display: block;
-  width: 100%;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  max-width: none;
   transform-origin: top left;
-  transition: transform .64s cubic-bezier(.22,.65,.18,1);
+  transition: transform var(--travel);
 }
 .odyssey :is(.odyssey__top,.odyssey__dock) {
   display: flex;
@@ -46,6 +53,12 @@
   transform: translate(-50%,-50%);
   background: none;
   border: 0;
+  transition: left var(--travel), top var(--travel), opacity .2s .42s;
+}
+.news-reader .odyssey button.odyssey__spot:disabled {
+  pointer-events: none;
+  opacity: 0;
+  transition-delay: 0s;
 }
 .odyssey__spot::after {
   content: '';
@@ -63,9 +76,10 @@
   border: 0;
   background: transparent;
   border-radius: 0;
-  cursor: zoom-out;
+  cursor: grab;
   outline-offset: -2px;
 }
+.news-reader .odyssey button.odyssey__reset:active {cursor: grabbing;}
 .news-reader .odyssey button.odyssey__reset:hover {outline: none;}
 .news-reader .odyssey button.odyssey__rover {
   width: 116px;
@@ -88,22 +102,7 @@
   overflow: auto;
 }
 .odyssey aside a {display: block; margin-top: 10px; color: #ffcf84;}
-@media (max-aspect-ratio: 3/5) {
-  .odyssey__plate:has(.odyssey__reset) {
-    aspect-ratio: 3021 / 4545;
-    --crop-y: 0;
-  }
-  /* The whole strip fits in portrait. Mark the selected end of it. */
-  .odyssey__reset span {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    width: 26px;
-    height: 26px;
-    border: 2px solid #ffcf84;
-    border-radius: 50%;
-    box-shadow: 0 0 0 1px #251602ad;
-  }
-}
+.news-reader .odyssey__plate[data-direct="true"] :is(img,button.odyssey__spot) {transition: none;}
 @media (prefers-reduced-motion: reduce) {
-  .odyssey__plate img {transition: none;}
+  .news-reader .odyssey__plate :is(img,button.odyssey__spot) {transition: none;}
 }

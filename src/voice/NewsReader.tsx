@@ -109,7 +109,7 @@ export function NewsReader({
       ) : reader.panorama ? (
         <Curiosity backLabel={reader.odyssey ? 'Back to Odyssey' : undefined} key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
       ) : reader.odyssey ? (
-        <Odyssey focus={reader.odyssey.focus} change={news.openOdyssey} rover={news.openCuriosity}
+        <Odyssey fromMars={reader.odyssey.fromMars} focus={reader.odyssey.focus} change={news.openOdyssey} rover={news.openCuriosity}
           report={news.odysseyLoaded} failed={reader.odyssey.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
       ) : reader.split !== undefined ? (
         <ClipperEarth
