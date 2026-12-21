@@ -6,7 +6,7 @@ import { RoverView, roverImage, singingImage } from './roverView';
 import { clipperBrief, clipperCommand, clipperImage, clipperReport } from '../voice/clipper';
 import { terraCommand, terraCredit, terraDates, terraHome, terraReport } from '../voice/terra';
 import { auroraPhoto, auroraPhotoBrief } from '../features/pilot/auroraPhoto';
-import { ioPhoto, ioPhotoBrief, plumePhoto, plumeInset, pillan } from '../features/pilot/ioPhotos';
+import { jiram, voyager, lokiInset, ioPhoto, ioPhotoBrief, plumePhoto, plumeInset, pillan } from '../features/pilot/ioPhotos';
 import { fornax, fornaxBrief, fornaxRequest, fornaxSpots, fornaxProcessing, fornaxSpan } from '../features/atlas/fornax';
 import { coronagraph, ObservationSequence } from './observationSequence';
 import { hexagon, hexagonBrief, hexagonDetail, showHexagon, stormCenter } from '../features/rings/hexagon';
@@ -187,7 +187,7 @@ export function photoBrief(view: PhotoView) {
       const inset = detail && detail.x === image.focus.x
         ? detail.y === 1 - pillan.y ? 'pillan' : detail.y === 1 - image.focus.y ? 'prometheus' : undefined
         : undefined;
-      return ioPhotoBrief(image, view.status, !!view.detail, inset);
+      return ioPhotoBrief(image, view.status, !!view.detail, inset ?? lokiPanel(view));
     }
     if (image.instrument === 'hexagon') return hexagonBrief(view.playback, !!view.detail);
     if (image.instrument === 'coronagraph') return clipBrief(view.playback, view.fromReport) +
@@ -308,9 +308,9 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
       return {...view, credits:false, detail, divider:{value:next.split / 100}};
     }
     if (view.image.instrument === 'stis' || view.image.instrument === 'io') {
-      const inset = view.image === plumePhoto && plumeInset(message);
+      const inset = view.image === plumePhoto ? plumeInset(message) : view.image.focus === jiram && lokiInset(message);
       if (inset || /^(?:zoom in|get closer)$/.test(text)) {
-        const focus = inset === 'pillan' ? pillan : view.image.focus;
+        const focus = inset === 'voyager' ? voyager : inset === 'pillan' ? pillan : view.image.focus;
         return {...view,credits:false,detail:new Vector2(focus.x,1-focus.y)};
       }
       return;
@@ -395,6 +395,11 @@ export function landmark(view: PhotoView) {
 
 // Keep the selected area under the pointing ray as it moves across the
 // print. Bound both ends so the UV sampler never extends the photograph.
+export function lokiPanel(view: PhotoView) {
+  if (view.image !== ioPhoto('JRM207') || view.detail?.y !== 1 - jiram.y) return;
+  return view.detail.x === voyager.x ? 'voyager' : view.detail.x === jiram.x ? 'juno' : undefined;
+}
+
 export function detailSpan(view: PhotoView) {
   return !view.detail ? 1 : view.image === opal ? 1 / 4 : view.image === fornax ? (view.galaxy === undefined ? .25 : 1/10) : view.galaxy !== undefined ? 1 / 52 : 1 / 3;
 }

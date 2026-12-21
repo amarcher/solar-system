@@ -84,7 +84,7 @@ import { StormGuide } from '../features/pilot/stormGuide';
 import { NewsPhoto } from './NewsPhoto';
 import { coastView } from './cassini';
 import { earthSlide, stormScale } from '../features/pilot/stormScale';
-import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
+import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, lokiPanel, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
 import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
 import { OrbitPointers, orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
 import { liftPhase, moonLift } from './moonLift';
@@ -104,7 +104,7 @@ import { headsetControls, headsetRows } from './headsetControls';
 import { ioTurn } from './ioTurn';
 import { ioContact } from './ioContact';
 import { auroraPhoto, auroraPhotoLabel } from '../features/pilot/auroraPhoto';
-import { ioPhoto, plumePhoto } from '../features/pilot/ioPhotos';
+import { ioPhoto, plumePhoto, voyager } from '../features/pilot/ioPhotos';
 import { requestedSite, portraitReading, ioSurfaceAnswer, ioNormal, measurement, type IoSite } from '../features/pilot/ioHeat';
 import type { Points } from 'three';
 import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading';
@@ -3172,6 +3172,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const exhibitStop=photo?.status==='ready' ? (atHuygens?'huygens':photo.rover?.id) :
     rock?.status==='ready' ? 'bennu' : signal?.model.status==='ready' ? 'voyager' : undefined;
   const journey = useJourney({
+    lokiSelected:observation?.site.code === 'JRM207' && !observation.arriving,
     titanView:virtual && surface ? {
       raining, approaching:surface.anchor.motion==='landing', nearby:selectable, drive:byVehicle?drive:undefined,
     }:undefined,
@@ -3204,6 +3205,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const result=ringDemo(ice.ice,demo);
         if(result)return result;
       }
+      if(demo==='lokiPhoto') return showPhoto('JRM207') ? 'Opening the Voyager and Juno comparison.' : undefined;
       if(demo==='loki'){
         const site=requestedSite(prompt);
         if(!site||!controlsRef.current)return;
@@ -3609,8 +3611,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add(mode === 'survey' ? 'pause' : 'play', mode === 'survey' ? 'Pause route' : 'Follow coast', () => showPhoto(mode === 'survey' ? 'aerial' : 'survey'));
       add('pinpoint', 'Locate Kraken Mare', () => showPhoto('kraken'));
     } else if ('instrument' in photo.image && (photo.image.instrument === 'stis' || photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
-      if (photo.image === plumePhoto && photo.detail) {
-        const other = photo.detail.y > .5 ? 'Prometheus' : 'Pillan';
+      if ((photo.image === plumePhoto || photo.image === ioPhoto('JRM207')) && photo.detail) {
+        const other = photo.image === plumePhoto
+          ? photo.detail.y > .5 ? 'Prometheus' : 'Pillan'
+          : photo.detail.x === voyager.x ? 'Juno' : 'Voyager 1';
         add('nextPhoto', 'Show ' + other, () => {
           const next = pointOut(photo, 'Show ' + other);
           if (next) changePhoto(next);
@@ -4554,7 +4558,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             }
             if (!photo.detail) return;
             const detail = panDetail(grip.center, grip.start, uv, detailSpan(photo));
-            if (photo.marker) changePhoto({...photo, detail, marker:undefined});
+            if (photo.marker || (lokiPanel(photo) && !photo.detail.equals(detail))) changePhoto({...photo, detail, marker:undefined});
             else photo.detail.copy(detail);
           }} />}
         {craft && <group visible={showingCraft} onPointerDown={e=>{e.stopPropagation();holdTap({id:'miniature', part: craftContact(e)})}} {...pointAt(craft, true)}>

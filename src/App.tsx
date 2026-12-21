@@ -1116,6 +1116,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       nearby:flight.pilot.nearDragonfly, drive:flight.pilot.drive,
     }:undefined,
     panView:ringVisit?.pan ? ringVisit : undefined,
+    lokiSelected:flight?.pilot.lastSpot?.code === 'JRM207',
     insideIo:flight?.pilot.insideIo, tideSource:flight?.pilot.tideSource, moonClock:flight?.pilot.alignmentClock, circular:flight?.pilot.circular,
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,
     linked:journeyLink,
@@ -1141,6 +1142,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         const result=ringDemo(ringVisit,demo);
         if(result)return result;
       }
+      if (demo==='lokiPhoto') return flight?.pilot.sceneReading?.(prompt);
       if (demo==='loki') return flight?.pilot.locateHeat?.(prompt);
       return flight?.pilot.sceneReading?.(prompt);
     },

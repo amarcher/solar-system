@@ -390,6 +390,8 @@ On the scripted dev server at port 4324, run `node scripts/check-chapter-links.m
 
 ## The Dance of the Moons
 
+At [A lake of lava](https://spaceexplorer.tech/planets/jupiter?scene=io-heat&journey=dance-of-moons), choose the experiment twice to find Loki Patera and open [NASA’s PIA26525](https://science.nasa.gov/photojournal/the-islands-of-loki-as-viewed-by-voyager-1-and-junos-jiram/). Zoom in and use the arrow or ask Stella “Show me Voyager’s view” and “Show me Juno’s view”. Watch the two islands left of the number 2. The crops use the published grids and preserve the original image resolution. Blue indicates less infrared emission than yellow. The catalog averages and the images are separate observations. Back returns to Io with the selection intact.
+
 [Count a lap at Jupiter](https://spaceexplorer.tech/planets/jupiter?scene=resonance&journey=outer-worlds) in Outer Worlds or The Dance of the Moons. Select the amber orbit or ask Stella “Show me this step”. Notes, optional device narration and Stella follow the simulated count through the halfway mark and the final hold. At the end, the same action revisits the first recorded Io and Europa alignment and reveals their mutual pull. Select replay to start the same lap again. The next chapter uses the same clock for the exaggerated stretching tracks. Each journey waits for the visitor to advance.
 
 Run GUIDED_COUNT=1 BASE_URL=http://localhost:4324 node scripts/check-orbit-count.mjs for both chapters with a scripted device voice. Run DANCE=1 GUIDED_COUNT=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324 for the immersive guide. Repeat with ROOM_GUIDE=1 XR_SPACE=1 for the room.
