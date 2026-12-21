@@ -2147,6 +2147,23 @@ try {
             await say('Show me this step');
             await context('84 times stronger');
             await p.waitForFunction(n=>Math.abs(scene.getObjectByName(n)?.material.uniforms.strength.value-(249300/1092900)**3)<.0001,mesh);
+            if (i===3) {
+              for (const [expected, line] of [[1, 'Gold shows how fast'],[0, 'Less bending'],[1, 'Jupiter supplies']]) {
+                await say('Show me this step');
+                await p.waitForFunction(value => {
+                  const u=scene.getObjectByName('Io mantle')?.children[0].children[0].material.uniforms;
+                  return u && u.oval.value===value && u.activity.value===value;
+                },expected);
+                await context(line);
+                if (process.env.SHOTS) {
+                  await p.waitForTimeout(1100);
+                  await p.screenshot({path:'/tmp/guided-io-'+room+'-'+expected+'.jpg',quality:95});
+                }
+              }
+              await say('Show me this step');
+              await context('far arrow');
+              await p.waitForFunction(()=>!scene.getObjectByName('Io mantle') && !!scene.getObjectByName('europa tidal field'));
+            }
           }
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/jr-'+i+'-'+room+'.jpg',quality:94});
           if(i===5&&room){

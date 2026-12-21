@@ -75,10 +75,27 @@ try {
           assert.ok(await strength()>.999);
           await press('Compare the moons on opposite sides');
           if (touch && i === 4) await press('Finish the alignment now');
-          await p.getByRole('button',{name:'Compare the moons at their closest'}).waitFor({timeout:14000});
+          await p.getByRole('button',{name:i===2?'Look inside Io at peak flex':'Compare the moons at their closest'}).waitFor({timeout:14000});
           await shot(i+'-far');
           assert.equal(await p.locator('.journey[data-idle]').count(),0);
           assert.ok(Math.abs(await strength()-(249300/1092900)**3)<.0001);
+        }
+        if (i === 2) {
+          await press('Look inside Io at peak flex');
+          const slice = expected => p.waitForFunction(value => {
+            const u = find('Io mantle')?.children[0].children[0].material.uniforms;
+            return u && u.oval.value === value && u.activity.value === value;
+          }, expected);
+          await slice(1);
+          await shot('peak');
+          await press('Compare Io without resonant tugs');
+          await slice(0);
+          await shot('round');
+          await press('Restore Io’s oval orbit');
+          await slice(1);
+          await shot('restored');
+          await press('Return to Europa’s tide arrows');
+          await p.waitForFunction(() => !find('Io mantle') && !!find('europa tidal field'));
         }
         await shot(i);
         console.log(touch, title, p.url());
