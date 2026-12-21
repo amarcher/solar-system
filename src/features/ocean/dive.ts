@@ -63,6 +63,10 @@ export class Dive {
     };
   }
   notes = false;
+  showNotes(open: boolean) {
+    this.notes = open;
+    this.changed();
+  }
   deep = false;
   light = true;
   paused = false;

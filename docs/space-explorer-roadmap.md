@@ -923,3 +923,9 @@ Run `node scripts/check-oceans.mjs http://localhost:4326` for stereo levels, pau
 Ask Stella “Why does Europa have an ocean?” or “How do we know Europa has an ocean?” to hear about heating or Galileo’s indirect evidence without changing the view. “Show me why Europa has an ocean” requests The Dance of the Moons at Europa’s tides. From the dive, open the information panel and choose the tidal arrows for the same route. The arrows magnify Io’s smaller direct tide. Jupiter drives the illustrated bulge. Advance to the ice and then the ocean, with a separate visitor choice to enter immersive space when starting in a room.
 
 [Source and limits from NASA](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/). The illustration shows deformation and the possible ocean. It does not simulate heat transport or predict ice thickness. Run the Ocean Worlds browser, guide and headset checks above for the full loop.
+
+### Europa ocean to orbit
+
+On the web, opening the ocean notes or talking to Stella under Europa’s ice prepares the orbital camera module and spreads texture uploads across frames. With data saving, offline or a very slow connection, preparation waits for an explicit transition. The dive keeps rendering until the flight publishes its camera. The notes, sound and controls still close when leaving.
+
+Run `node scripts/check-ocean-tides.mjs http://localhost:4326` against a production build. It checks actual Three.js renders, including a delayed pilot bundle under data saver. Use `BASELINE=1` to report measurements against the prior build. Measure on an idle machine, separately from recording. Repeat the voice, touch and room checks from the ocean guide.

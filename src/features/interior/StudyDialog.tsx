@@ -137,7 +137,13 @@ export function StudyDialog({
   showOceanLesson?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [notes, read] = useState(false);
+  const [localNotes, setLocalNotes] = useState(false);
+  const notes = model instanceof Dive ? model.notes : localNotes;
+  const read = (open: boolean) => {
+    if (model instanceof Dive) {
+      model.showNotes(open);
+    } else setLocalNotes(open);
+  };
   const [cinema, setCinema] = useState(false);
   const enterCinema = () => {
     read(false);

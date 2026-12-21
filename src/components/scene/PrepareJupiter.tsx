@@ -47,7 +47,7 @@ function StageMaps({ paths, gap = 3 }: { paths: string[]; gap?: number }) {
   return paths.map((path) => <Stage key={path} path={path} queue={queue} />);
 }
 
-export function PrepareJupiter() {
+export function PrepareJupiter({ background = [] }: { background?: readonly { id: string }[] }) {
   const { settings, preference } = useGraphicsQuality();
   const paths = ['jupiter', 'io', 'europa', 'ganymede'].map(
     (id) => getBodyTexture(id, { maxWidth: settings.bodyWidth })!.path,
@@ -57,8 +57,19 @@ export function PrepareJupiter() {
       ? '/textures/skybox/galaxy_milky_way_4k.jpg'
       : '/textures/skybox/galaxy_milky_way_2k.jpg',
   );
-  if (settings.bodyWidth >= 2048) paths.push(jupiterCloudMap.variants[0].path);
-  return <StageMaps paths={paths} />;
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (settings.bodyWidth >= 2048 && navigator.onLine && !saveData) paths.push(jupiterCloudMap.variants[0].path);
+  // The ocean pass replaces the entire sky. Returning to the tidal model
+  // also draws the distant planets on the first frame. Stage those same
+  // maps through the one-upload queue instead of starting a second queue.
+  if (background.length) {
+    for (const { id } of background) {
+      const path = getBodyTexture(id, { maxWidth: settings.bodyWidth })?.path;
+      if (path && !paths.includes(path)) paths.push(path);
+    }
+    paths.push('/textures/2k/earth_clouds.jpg');
+  }
+  return <StageMaps paths={paths} gap={background.length ? 1 : 3} />;
 }
 
 // The destination meshes already request these maps, but Three normally
