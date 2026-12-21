@@ -7,7 +7,13 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
 });
 try {
+  const moons = ['europa', 'io-plains', 'ganymede-grooves', 'callisto-basin'];
   for (const [scene, entry, path] of [
+    ...moons.flatMap(id => [[id, id, '/?scene=' + id], [id + '-phone', id, '/?scene=' + id]]),
+    ['gallery-europa', 'europa', '/'],
+    ['gallery-io-phone', 'io-plains', '/'],
+    ['stationary-europa', 'europa', '/?scene=europa'],
+    ['missing-map', 'europa', '/?scene=europa'],
     ['detector', 'titan', '/?scene=titan&part=dragns'],
     ['detector-phone', 'titan', '/?scene=titan&part=dragns'],
     ['eclipse', 'eclipse', '/?scene=eclipse'],
@@ -30,7 +36,8 @@ try {
     ['stationary-phone', 'titan', '/?scene=titan'],
     ['journey', 'kraken', '/?scene=kraken&journey=outer-worlds'],
   ]) {
-    const flight = entry === 'eclipse' || entry === 'tide-lineup';
+    const moon = moons.includes(entry);
+    const flight = moon || entry === 'eclipse' || entry === 'tide-lineup';
     const attribute = flight ? 'data-flight-entry' : 'data-titan-entry';
     const gallery = scene.startsWith('gallery');
     const journey = scene === 'journey';
@@ -55,6 +62,11 @@ try {
       if (url.origin !== base.origin) return route.abort();
       if (url.pathname.startsWith('/scenes/arrival/')) covers.add(url.pathname);
       if (url.pathname.includes('/PilotScene')) await waiting;
+      if (moon && !gallery && url.pathname.endsWith('/jupiter_diffuse.jpg')) {
+        if (scene === 'missing-map') return route.abort();
+        await waiting;
+        await page.waitForTimeout(750);
+      }
       // A late third map used to flash solid colors between the still and live moons.
       if (entry === 'tide-lineup' && url.pathname.endsWith('/ganymede_diffuse.jpg'))
         await page.waitForTimeout(530);
@@ -121,6 +133,10 @@ try {
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 160, maxHeight: 90 });
     await page.waitForTimeout(150);
     release();
+    if (moon && !gallery) {
+      await page.waitForTimeout(500);
+      assert.ok(await poster.isVisible(), 'Untextured Jupiter exposed during ' + scene);
+    }
     await poster.waitFor({ state: 'detached', timeout: 10000 });
     await page.waitForTimeout(1200);
     const stages = [{ name: 'entry', start: 0 }];
