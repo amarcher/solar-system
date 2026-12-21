@@ -63,6 +63,7 @@ import { IoHeatCredit } from './IoHeatCredit';
 import { JournalButton } from '../journal/access';
 import { CopyView } from './CopyView';
 import { eclipseFrame, europaEclipse } from './europaEclipse';
+import { MoonShadow, moonShadowRequest, shadowLabel, restoreLabel } from './moonShadow';
 import { SkyFrame } from './skyFrame';
 import { readView, viewLink } from './viewpoint';
 import { NearbyScenes } from './NearbyScenes';
@@ -1473,6 +1474,43 @@ function Flight({ host, saved }: FlightProps) {
     return clock.seek(request, instant || matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
   const horizon = watchSky && reading?.place === place ? reading.band : undefined;
+  const shadowVisit = skyFrame instanceof MoonShadow && skyFrame.site === world ? skyFrame : undefined;
+  function showMoonShadow(action: 'stage' | 'restore', fromMenu = false) {
+    if (!jupiterDisk || !galileanSky) return;
+    if (resonantSky) return 'The resonance model holds the moons in step. Open a regular moon surface to stage a shadow.';
+    if (action === 'restore') {
+      if (!shadowVisit) return 'There is no earlier sky to restore here.';
+      const { lens, natural } = shadowVisit.before;
+      if (natural !== jupiterDisk.natural) jupiterDisk.toggle(natural);
+      if (lens && !flying) setEntry({ ...entry, aim: { ...entry.aim, ...lens, pan: undefined } });
+      setSkyFrame(shadowVisit.before.frame);
+      setPaused(shadowVisit.before.paused);
+      close();
+      return 'Restored the earlier sky and playback state.';
+    }
+    if (flying) return 'Hover first to see the shadow from this spot.';
+    if (!horizon) return 'Wait for the descent to finish.';
+    if (!jupiterDisk.aboveHorizon() || galileanSky.jupiterWindow() !== undefined) {
+      const message = 'The horizon or terrain blocks Jupiter’s center. Fly to a clearer spot first.';
+      if (fromMenu) {
+        setMessage(message);
+        setPanel('voice');
+      }
+      return message;
+    }
+    const frame = new MoonShadow(jupiterDisk.site, skyFrame, scenePaused, jupiterDisk.natural, entry.aim);
+    setSkyFrame(frame);
+    setPaused(true);
+    const aim = { ...entry.aim };
+    takeAim(aim, place);
+    aim.pan = { elapsed: 0, yaw: aim.yaw, pitch: aim.pitch };
+    // Fit the disk to the shorter side, including portrait phones.
+    const aspect = Math.min(1, window.innerWidth / window.innerHeight);
+    aim.zoom = jupiterDisk.natural ? jupiterDisk.angle * 1.15 / aspect : 1;
+    setEntry({ ...entry, aim });
+    close();
+    return frame.brief;
+  }
   function lookParent(target?:Companion) {
     if(target && !galileanSky)return 'Choose a site on a Galilean moon first.';
     const name = target ? skyNames[target] : galileanSky ? 'Jupiter' : 'Earth';
@@ -1674,6 +1712,8 @@ function Flight({ host, saved }: FlightProps) {
       openJournal({link:journalLink});
       return 'Opening a journal preview. Ask the visitor to choose Save on this device. Nothing has been saved yet.';
     }
+    const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
+    if (shadowAction) return showMoonShadow(shadowAction);
     const size = jupiterDisk?.command(question);
     if (size) return size;
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
@@ -2631,6 +2671,9 @@ function Flight({ host, saved }: FlightProps) {
           {panel === 'more' && (
             <>
               <div className="pilot-tools pilot-actions" role="group" aria-label="Scene actions">
+                {jupiterDisk && !resonantSky && (shadowVisit || (!flying && horizon && horizon !== 'entirely below')) &&
+                  button('moonShadow', shadowVisit ? restoreLabel : shadowLabel,
+                    () => showMoonShadow(shadowVisit ? 'restore' : 'stage', true))}
                 {jupiterDisk && button('angular',diskLabel,()=>{jupiterDisk.toggle(); close();},jupiterDisk.natural)}
                 {world==='mars' && button('radar','Melas Chasma route map',openMelas)}
                 {overDunes &&

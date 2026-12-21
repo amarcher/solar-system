@@ -1,3 +1,4 @@
+import { MoonShadow, shadowHint, stagedHint } from './moonShadow';
 import { goldGuide, studyHint } from './auroraStudy';
 import { auroraBrief } from '../../data/ganymedeAurora';
 import { flightCue } from '../dragonfly/scoutGuide';
@@ -295,6 +296,8 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       '×. The three moons follow ' + (pilot.circular ? 'circular' : 'exaggerated oval') +
       ' orbits. Tidal stretching is shown only in orbit. An alignment around Jupiter need not be visible from here. Offer “which moons are up?” or “which moons are lining up?”.';
   if (pilot.jupiterDisk) scene += ' ' + pilot.jupiterDisk.brief;
+  if (pilot.jupiterDisk && !pilot.surfaceClock)
+    scene += ' ' + (pilot.skyFrame instanceof MoonShadow && pilot.skyFrame.site === name ? stagedHint : shadowHint);
   if (pilot.skyFrame)
     scene += ' Copy view link in More shares this site and the illustrated sky. It opens stationary with time paused. Resume advances the sky. Flight is separate.';
   if ((place.level === 'surface' && name === 'titan') ||

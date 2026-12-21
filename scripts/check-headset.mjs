@@ -2345,6 +2345,15 @@ try {
           for(const id of ['io','ganymede','callisto'])assert.ok(natural[id].every(angle=>angle<1));
           await say('Which moon is casting that shadow on Jupiter?');
           await context('Answer in place. When you asked, ');
+          await say('Show our shadow on Jupiter');
+          await context('Paused at an illustrated alignment');
+          await p.waitForTimeout(500);
+          await say('Which moon is casting that shadow on Jupiter?');
+          await context('Europa was casting a shadow near the center');
+          await press('More controls');
+          await p.evaluate(() => { messages.length = 0; });
+          await press('Restore the previous sky');
+          await p.waitForFunction(() => messages.some(m => m.includes('Offer “Show our shadow on Jupiter”')));
           await say('Enlarge Jupiter');
           await p.waitForTimeout(1500);
           const restored=await sizes();

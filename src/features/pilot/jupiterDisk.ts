@@ -34,6 +34,13 @@ export class JupiterDisk {
     this.light.parent = parent;
     this.light.sun = sun;
   }
+  aboveHorizon() {
+    const { ids, casters, parent } = this.light;
+    const host = casters[ids.findIndex(m => m.id === this.site)];
+    if (!parent || !host?.w) return false;
+    const up = this.eye.clone().sub(new Vector3(host.x, host.y, host.z));
+    return new Vector3(parent.x, parent.y, parent.z).sub(this.eye).dot(up) > 0;
+  }
   private shadows() {
     const { ids, casters, parent, sun } = this.light;
     if (!parent || !sun?.lengthSq() || !parent.w) return 'The view of Jupiter is still loading.';

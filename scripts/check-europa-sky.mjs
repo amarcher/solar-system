@@ -128,6 +128,20 @@ try {
       for (const [id,body] of Object.entries(end)) {
         if(id!=='jupiter' && id!==site)assert.ok(360*body.size/Math.PI < 1.3,id+' remains oversized');
       }
+      if (touch) {
+        await p.touchscreen.tap(10,105);
+        await press('More');
+        await p.waitForTimeout(320);
+        await press('Show our shadow on Jupiter');
+      } else await ask('Show our shadow on Jupiter');
+      const shadow = await step(60);
+      assert.ok(shadow.jupiter.angle < .003, 'Jupiter should be centered');
+      assert.match(await ask('What is that dark spot on Jupiter?'),
+        new RegExp(site + ' was casting a shadow near the center', 'i'));
+      await p.keyboard.press('Escape');
+      await ask('Restore the previous sky');
+      const prior = await step(70);
+      assert.ok(Math.abs(prior.jupiter.size - end.jupiter.size) < .0001);
       if(site==='europa' && !touch){
         await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.link=text;}}}));
         await p.evaluate(()=>document.activeElement?.blur());
