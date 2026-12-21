@@ -1,4 +1,4 @@
-import { pairs, type Pair } from '../../astronomy/jovianMeetings';
+import type { Pair } from '../../astronomy/jovianMeetings';
 import { EarthDeparture } from './EarthDeparture';
 import { useSkyApproach } from './useSkyApproach';
 import { systemFraming } from '../../sceneLayout/systemFraming';
@@ -454,13 +454,13 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
           controls.dollyTo(controls.distance + (distance - controls.distance) * blend, false);
           controls.zoomTo(1, false);
         } else if (planet.id === 'jupiter' && meeting !== pairedShot.current?.pair) {
-          // Frame the faster moon and its neighbour once. Orbit controls
+          // Frame all three resonant moons once. Orbit controls
           // remain free during playback. Preserve the original offset across pairs.
           const previous = pairedShot.current?.previous ??
             controls.getPosition(new Vector3(), true).sub(controls.getTarget(new Vector3(), true));
           let offset = previous.clone();
           if (meeting) {
-            const outer = getMoonById(pairs[meeting][1])!;
+            const outer = getMoonById('ganymede')!;
             const sun = getPlanetPosition('sun') ?? new Vector3();
             const pole = referencePole('jupiter');
             const light = new Vector3().subVectors(sun, pos);
@@ -469,7 +469,7 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
             const span = orreryMoonOrbitRadius(outer) + .26;
             const aspect = size.width / size.height;
             const angle = Math.atan(Math.min(.40, .46 * aspect));
-            offset = pole.addScaledVector(tangent, .46).normalize().multiplyScalar(span / Math.sin(angle));
+            offset = pole.addScaledVector(tangent, .28).normalize().multiplyScalar(span / Math.sin(angle));
             pairedShot.current = { pair:meeting, previous };
           } else pairedShot.current = null;
           controls.smoothTime = .42;

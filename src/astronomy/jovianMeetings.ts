@@ -8,6 +8,13 @@ export const pairs = {
 } as const;
 export type Pair = keyof typeof pairs;
 export const pairNames = { inner: 'Io and Europa', outer: 'Europa and Ganymede' };
+export const thirdMoon = { inner: 'Ganymede', outer: 'Io' } as const;
+
+// Signed longitude relative to Europa, positive in the direction of motion.
+export function thirdLongitude(pair: Pair, time: number) {
+  return ((pair === 'inner' ? -separation('outer', time) : separation('inner', time)) * 180) / Math.PI;
+}
+
 const pole = referencePole('jupiter');
 const hour = 3600000;
 
@@ -45,7 +52,7 @@ export function nextMeeting(pair: Pair, start: number) {
   }
 }
 
-export function meetingRequest(message: string) {
+export function meetingRequest(message: string, active?: Pair) {
   const text = message
     .toLowerCase()
     .replace(/[,.?!]/g, ' ')
@@ -55,6 +62,15 @@ export function meetingRequest(message: string) {
     .replace(/^(?:can|could|would) (?:you|we) /, '')
     .replace(/^please /, '');
   if (/^restore (?:my|the previous) (?:orrery )?time$/.test(text)) return { action: 'restore' } as const;
+  if (active) {
+    if (/^(?:show(?: me| us)?|watch|play) the next (?:one|alignment)$/.test(text))
+      return { action: 'watch', pair: active } as const;
+    if (/^(?:show(?: me| us)?|watch|play) the other pair$/.test(text))
+      return { action: 'watch', pair: active === 'inner' ? 'outer' : 'inner' } as const;
+    const target = text.replace(thirdMoon[active].toLowerCase(), 'the third moon');
+    if (/^(?:where is|what about) the third moon(?: right now)?$/.test(target))
+      return { action: 'locate', pair: active } as const;
+  }
   for (const pair of ['inner', 'outer'] as const) {
     const [a, b] = pairs[pair];
     const phrase = text.replace(a + ' and ' + b, 'pair').replace(b + ' and ' + a, 'pair');

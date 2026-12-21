@@ -30,7 +30,8 @@ try {
             const center = scene.getObjectByName('planet-axis-jupiter');
             const a = scene.getObjectByName('alignment-io') ?? scene.getObjectByName('alignment-ganymede');
             const b = scene.getObjectByName('alignment-europa');
-            if (!a || !b || !center) return;
+            const c = scene.getObjectByName('third-io') ?? scene.getObjectByName('third-ganymede');
+            if (!a || !b || !c || !center) return;
             const j = center.getWorldPosition(camera.position.clone());
             const pos = (g) => g.children[1].getWorldPosition(j.clone());
             const bodies = {};
@@ -41,11 +42,17 @@ try {
               }
             });
             const first = pos(a),
-              second = pos(b);
+              second = pos(b), third = pos(c);
             const u = first.clone().sub(j),
               v = second.clone().sub(j);
             trace.push({
-              error: Math.max(first.distanceTo(bodies[a.name]), second.distanceTo(bodies[b.name])),
+              error: Math.max(first.distanceTo(bodies[a.name]), second.distanceTo(bodies[b.name]),
+                third.distanceTo(bodies[c.name.replace('third-', 'alignment-')])),
+              thirdAngle: third.clone().sub(j).angleTo(v) * 180 / Math.PI,
+              extent: Math.max(...[first, second, third].flatMap(p => {
+                const { x, y } = p.clone().project(camera);
+                return [Math.abs(x), Math.abs(y)];
+              })),
               angle: (u.angleTo(v) * 180) / Math.PI,
               x: first.project(camera).x,
               y: first.y,
@@ -84,6 +91,8 @@ try {
     assert.match(await page.locator('.time-controls__display').innerText(), /Dec 17, 2026\s+05:30 UTC/);
     assert.deepEqual(errors, []);
     assert.ok(samples.at(-1).angle < 1);
+    assert.ok(Math.abs(samples.at(-1).thirdAngle - (phone ? 180 : 90)) < 5);
+    assert.ok(samples.at(-1).extent < .98);
     if (phone) assert.equal(samples[0].angle, samples.at(-1).angle);
     else assert.ok(samples[0].angle > 10);
     await page.close();

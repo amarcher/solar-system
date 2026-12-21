@@ -1,6 +1,6 @@
 import { EarthSiteContext } from './earthSiteContext';
 import { MeetingPair } from './labelLayout';
-import { pairs } from '../../astronomy/jovianMeetings';
+import { pairs, thirdMoon } from '../../astronomy/jovianMeetings';
 import { ganymedeBalance } from './ganymedeBalance';
 import { TitanHaze } from './TitanHaze';
 import { MoonMarker, MoonTrack } from './MoonTrack';
@@ -115,7 +115,8 @@ interface RealisticMoonOrbitProps {
 export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onClick, selected = false }: RealisticMoonOrbitProps) {
   const groupRef = useRef<Group>(null);
   const pair = useContext(MeetingPair);
-  const opacity = pair ? (pairs[pair].some(id=>id===moon.id) ? .21 : .018) : .12;
+  const opacity = !pair ? .12 : pairs[pair].some(id=>id===moon.id) ? .21
+    : moon.id === thirdMoon[pair].toLowerCase() ? .15 : .018;
   const moonMeshRef = useRef<Mesh>(null);
   const worldPos = useRef(new Vector3());
   const pathMaterial = useRef<LineBasicMaterial>(null);

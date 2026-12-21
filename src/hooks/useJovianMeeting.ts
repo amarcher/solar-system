@@ -5,9 +5,18 @@ import {
   meetingDistance,
   nextMeeting,
   pairNames,
+  thirdLongitude,
+  thirdMoon,
   type Pair,
 } from '../astronomy/jovianMeetings';
 import { useReducedMotion } from './useReducedMotion';
+
+function describeThird(pair: Pair, time: number) {
+  const angle = thirdLongitude(pair, time);
+  const degrees = Math.round(Math.abs(angle));
+  const location = degrees >= 175 ? 'nearly opposite Europa' : angle > 0 ? 'ahead of Europa' : 'behind Europa';
+  return thirdMoon[pair] + ' is ' + location + ' by orbital longitude (' + degrees + '° apart around Jupiter).';
+}
 
 const speed = 3600;
 type Event = { pair: Pair; time: number; revision: number; restore: () => void };
@@ -62,7 +71,7 @@ export function useJovianMeeting(enabled: boolean) {
       date +
       ' UTC. Their centers are still about ' +
       (Math.round(meetingDistance(pair, time) / 1000) * 1000).toLocaleString('en-US') +
-      ' km apart then. This is an estimate in Jupiter’s equatorial plane. It does not mean they overlap in Earth’s sky.';
+      ' km apart then. At that alignment, ' + describeThird(pair, time) + ' This is an estimate in Jupiter’s equatorial plane. It does not mean they overlap in Earth’s sky.';
     if (!play)
       return (
         answer + ' Keep the clock unchanged. Offer “show me the next ' + pairNames[pair] + ' alignment”.'
@@ -77,7 +86,11 @@ export function useJovianMeeting(enabled: boolean) {
         ? 'Paused at the alignment. '
         : 'Playing the approach at one hour per second, then pausing. ') +
       answer +
-      ' Repeated tugs help keep the orbits slightly oval. Jupiter’s changing pull flexes Io and heats its interior. Offer “restore my time”.'
+      ' The violet spoke tracks ' + thirdMoon[pair] + '. ' +
+      (pair === 'inner'
+        ? 'Offer “show me the next one” to see Ganymede switch sides. '
+        : 'Point out Io across Jupiter. ') +
+      'Io makes four circuits while Europa makes two and Ganymede makes one. Repeated tugs help keep the orbits slightly oval. Jupiter’s changing pull flexes Io and heats its interior. Offer “restore my time”.'
     );
   }
   function answer(message: string) {
@@ -96,8 +109,10 @@ export function useJovianMeeting(enabled: boolean) {
         ' km apart, center to center, at the current Orrery time. The gold ring marks the inner moon and cyan marks the outer one. The display compresses distances.'
       );
     }
-    const cue = meetingRequest(message);
+    const cue = meetingRequest(message, event?.pair);
     if (!enabled || !cue) return;
+    if (cue.action === 'locate')
+      return 'At the current Orrery time, ' + describeThird(cue.pair, timeRef.current) + ' Follow the violet spoke.';
     return cue.action === 'restore' ? restore() : request(cue.pair, cue.action === 'watch');
   }
   return {

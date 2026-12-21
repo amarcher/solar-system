@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### See the third moon at Jupiter’s alignments
+
+In the web Orrery, focus Jupiter and open the clock. Choose either pair or ask Stella “Show me the next Io and Europa alignment.” Watch the violet spoke, then ask “Show me the next one.” Ganymede alternates between leading and trailing Europa by roughly a quarter turn. “Show me the other pair” brings Europa and Ganymede together with Io across Jupiter. “Where is the third moon?” reads the current simulation time. “Restore my time” returns to the original clock.
+
+The [Laplace relation](https://web.physics.ucsb.edu/~mhlee/laplace.html) explains the pattern. Compute each angle from Jupiter-centred positions projected onto its equator. The display enlarges moons and compresses distances. The separate staged resonance scene remains available in immersive mode.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-jovian-meetings.mjs` for rendered desktop and reduced-motion phone checks. Use `JUPITER_MEET=1 node scripts/check-guide.mjs http://localhost:4393` against the scripted development agent for the conversation and clock transitions.
+
 ### Find the photographer at Tranquility Base
 
 From the Moon’s scene gallery open [Apollo 11](https://spaceexplorer.tech/planets/earth/moons/moon?observation=apollo11). Tap Buzz Aldrin’s visor or ask Stella “Where is Neil Armstrong?” Pan to the gold footpad, then say “full photo”. On [Quest](https://spaceexplorer.tech/ar?observation=apollo11) point at the visor or use the lens. This is a photograph at the landing site, separate from the Tycho terrain model. [NASA identifies the reflection](https://starchild.gsfc.nasa.gov/docs/StarChild/space_level2/aldrin.html). The app scales the full scan of AS11-40-5903 to 3584 pixels wide, loading it on demand.
