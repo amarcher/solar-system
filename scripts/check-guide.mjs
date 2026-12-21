@@ -1959,6 +1959,19 @@ try {
   }
   if (process.env.ORBIT_COUNT) {
     await wait('Ganymede (violet)');
+    if (process.env.CALLISTO_LAP) {
+      await say('Compare Callisto');
+      await wait('mint arc');
+      await say('How far has Callisto gone?');
+      await wait('outside the inner three');
+      await wait('about 21% of an orbit');
+      await say('Hide Callisto');
+      await wait('count is unchanged');
+      assert.deepEqual(errors, []);
+      console.log('Callisto comparison passed');
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.SPLIT_LINE) {
       await say('Show me all three moons in a line');
       await wait('Held at Europa opposite Io and Ganymede.');

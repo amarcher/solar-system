@@ -36,6 +36,7 @@ type View = {
   rain?: boolean;
   phase?: number;
   lapElapsed?: number;
+  callisto?: boolean;
   pace?: MoonRate;
   follow?: 'europa' | 'ganymede';
   insideIo?: boolean;
@@ -148,7 +149,10 @@ export function viewLink(origin: string, place: Place, view: View) {
   if (view.lapElapsed !== undefined && phase !== undefined && place.planet === 'jupiter' && place.level === 'orbit') {
     const elapsed = Math.floor((view.lapElapsed + 1e-8) * 1e6) / 1e6;
     if (place.feature === 'tide-lineup') values.push(elapsed);
-    else url.searchParams.set('lap',String(elapsed));
+    else {
+      url.searchParams.set('lap',String(elapsed));
+      if (view.callisto && !place.moon) url.searchParams.set('compare','callisto');
+    }
   }
   const data = [1, ...values.map((value) => Number(value.toFixed(6)))].join(',');
   url.searchParams.set('viewpoint', data);
@@ -310,6 +314,7 @@ export function readView(start: Host['start'], search: string, moon?: string): V
         ? readForcing(params.get('forcing')) : undefined,
       fromPair: subject && followsPull(fromPair, subject) ? fromPair : undefined,
       lapElapsed,
+      callisto: start === 'resonance' && !follow && lap !== null && params.get('compare') === 'callisto' || undefined,
       pace: moonRates.find((value) => String(value) === rate) ?? 1,
       follow,
       reference: start === 'io-flex' || start === 'europa-flex' || start === 'ganymede-flex' || (start === 'resonance' && params.get('outline') === '1'),

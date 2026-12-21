@@ -11,6 +11,7 @@ export function conjunctionStrength(angle: number) {
 }
 export const sweepBrief =
   'Offer “play one lap” to count from here. During a count dots below each moon fill per orbit. Ask “how many laps so far?” or “replay this lap”. ' +
+  'In the overview offer “compare Callisto” to add its mint arc to the count. Ask “How far has Callisto gone?” or “hide Callisto”. ' +
   'During a counted lap in the overview, each gold diamond between tracks records one neighboring conjunction. Select a gold mark to pause at that pair’s latest meeting. Ask “Show me the first Io and Europa alignment” or “How many alignments so far?” ' +
   'At a held conjunction ask “Why does this alignment matter?” to compare mutual pull with Jupiter’s tide. “Show their pull” highlights the aligned pair. ' +
   'The bright arcs trace equal intervals of model time behind each moon. Compare fractions of a lap, not lengths. ' +

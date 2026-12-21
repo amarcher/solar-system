@@ -1,3 +1,4 @@
+import { callistoReading } from './callistoLap';
 import { advanceForcing, type IoForcing } from './ioForcing';
 import { PortraitGuide } from './portraitGuide';
 import { pullNames, pullPairs, type PullPair, type PullStop } from './pullGuide';
@@ -178,7 +179,15 @@ export function oneLapRequest(message: string) {
 }
 
 export class ResonanceClock {
-  private lap?: { start: number; elapsed: number; light?: boolean };
+  private lap?: { start: number; elapsed: number; light?: boolean; callisto?: boolean };
+  comparingCallisto = () => !!this.lap?.callisto;
+  compareCallisto(show: boolean) {
+    if (!this.lap) return 'Start a counted lap first.';
+    this.lap.callisto = show;
+    this.notify();
+    return show ? 'The mint arc runs from the hollow start marker to Callisto. Its starting direction is illustrative. ' + callistoReading(this.lap.elapsed)
+      : 'Hidden the comparison. The count is unchanged.';
+  }
   get counting() {
     return this.lap !== undefined;
   }
@@ -223,6 +232,8 @@ export class ResonanceClock {
   }
   lapReading(question: string) {
     const text = question.toLowerCase().replace(/[.!?,]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey )?stella /, '');
+    if (/^(?:what about callisto|(?:is|why isn['’]t) callisto (?:also )?(?:in|part of) (?:this |the )?(?:resonance|rhythm|pattern)|how (?:far|much of (?:an? )?(?:lap|orbit)) (?:has |did )?callisto (?:go|gone|travel|traveled|move|moved|complete|completed)(?: so far)?)$/.test(text))
+      return callistoReading(this.lapElapsed);
     const questionText = text.replace(/’/g, "'");
     if (
       /^what (?:is|does) (?:that|the) dashed line(?: mean| show)?$/.test(text) ||
@@ -275,10 +286,10 @@ export class ResonanceClock {
   get portraitTime() {
     return this.lapElapsed ?? this.current;
   }
-  restoreSnapshot(phase: number, elapsed: number | undefined, rate: MoonRate) {
+  restoreSnapshot(phase: number, elapsed: number | undefined, rate: MoonRate, callisto = false) {
     this.rate = rate;
     this.current = phase;
-    this.lap = elapsed === undefined ? undefined : { start: wrap(phase - elapsed), elapsed };
+    this.lap = elapsed === undefined ? undefined : { start: wrap(phase - elapsed), elapsed, callisto };
     this.pause(true);
   }
   restoreLap(phase: number, elapsed: number) {
@@ -331,13 +342,14 @@ export class ResonanceClock {
     return MathUtils.smoothstep(relative, .1, 1);
   }
   playLap(request = '', light = false) {
+    const callisto = this.comparingCallisto();
     if (this.lap && /\b(?:replay|repeat)\b/i.test(request)) {
       this.current = this.lap.start;
       light ||= !!this.lap.light;
     }
     this.release();
     this.portraits.clear();
-    this.lap = { start: this.current, elapsed: 0, light };
+    this.lap = { start: this.current, elapsed: 0, light, callisto };
     this.notify();
     return this.snapshot() + (light ? ' Each track brightens as its own moon widens. Compare the timing, not the brightness between moons. Circular orbits give steady light. This is a shape guide, not a heat measurement.' : '');
   }

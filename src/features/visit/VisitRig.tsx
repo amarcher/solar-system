@@ -109,6 +109,7 @@ export function VisitRig({
   const frameSolar = useMemo(() => solarFraming(), []);
   const orbitView = visit.pilot ? canFrameOrbit(visit.pilot.place) : visit.view === 'orbit' && !visit.moonId;
   const ambient = useRef<AmbientLight>(null);
+  const comparison = useRef(0);
   const orbitZoom = useRef(1);
   const guide = useRef(0);
   const system = visit.pilot?.place.level === 'system';
@@ -481,7 +482,10 @@ export function VisitRig({
     const departure = departureFrame.current;
     const alongRings = visit.pilot?.ringPlane && overview > 0 && !system;
     const fit = alongRings ? overview * Math.max(0.7, 1 / aspect) : overview / wide;
-    const radius = Math.max(fit, (mix(7.2, 9.3, reveal.current) * r) / wide) * zoom;
+    const fourth = Number(!!(visit.pilot?.resonance && !visit.moonId && !visit.pilot.cinema &&
+      visit.view === 'orbit' && visit.pilot.alignmentClock?.comparingCallisto()));
+    comparison.current = reduced || visit.pilot?.instant ? fourth : MathUtils.damp(comparison.current, fourth, 6, dt);
+    const radius = Math.max(fit, (mix(7.2, 9.3, reveal.current) * r) / wide) * zoom * (1 + .34 * comparison.current);
 
     // Separate drag offsets for the two ends of the flight so arriving
     // always gives a level, unobstructed horizon.

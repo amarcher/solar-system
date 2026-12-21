@@ -63,3 +63,14 @@ it('carries a catalog measurement only from an active Io infrared map', () => {
   }
   expect(jupiterLesson('?scene=resonance&follow=europa' + snapshot)?.site).toBeUndefined();
 });
+
+it('transfers a counted Callisto comparison only in the overview', () => {
+  const share = { ...snapshot, callisto: true };
+  const url = viewLink(origin, place, share)!;
+  expect(jupiterLesson(new URL(url).search)).toMatchObject({ target: 'jupiter', elapsed: 16, callisto: true });
+  const focus = viewLink(origin, { ...place, moon: 'europa' }, share)!;
+  expect(jupiterLesson(new URL(focus).search)?.callisto).toBeUndefined();
+  const invalid = new URL(url);
+  invalid.searchParams.delete('lap');
+  expect(jupiterLesson(invalid.search)?.callisto).toBeUndefined();
+});
