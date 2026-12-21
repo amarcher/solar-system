@@ -664,6 +664,14 @@ Open [Io’s cutaway in Quest](https://spaceexplorer.tech/ar?launch=app&link=%2F
 
 Hold the cyan dot for half a second to see Europa’s tide on Io. The mint line identifies the source. The gold links show neighboring alignments. Select the cyan dot briefly to follow Europa with Io as the source. Select Jupiter at the center to return to the overview. Ask Stella to explain, hide or show the orbit map. The IO_SECTION XR check tests pointing, a hold during playback, a paused role swap and return. Add HAND=1 for a pinch in full VR. Check reach, comfort and legibility in both eyes with a wearer.
 
+### Where Io flexes fastest
+
+Open [Inside Io](https://spaceexplorer.tech/?scene=io-flex&section=io) or [the room model](https://spaceexplorer.tech/ar?scene=io-flex&section=io). Follow the amber moon through the two copper bands. The cutaway seams brighten twice per illustrated orbit. Select the upper diamond for the outbound peak or the lower one for inbound. Try F with the map focused, or ask Stella “Show me the next flex peak”. Resume and compare circular orbits. Turning off resonant tugs gradually thins the bands as the illustrated eccentricity falls.
+
+This diagram isolates the changing distance to Jupiter. The diamonds mark the fastest changes of the illustrated inverse-cube field along the current oval, holding its eccentricity fixed. The bands use the squared rate with the same brightness limit as the seams. The field is strongest at closest approach, where its rate of change passes through zero. These cues show neither mantle temperatures nor predicted eruptions.
+
+Run the Io section checks below. The browser test selects both diamonds with mouse and touch, checks the rendered moon and seam cue, and switches to circular orbits. The stereo check uses a controller in the room. Add HAND=1 to try the pinch in space. Check physical reach and target size with a wearer.
+
 ### Io without resonant tugs
 
 [Open Io’s interior](https://spaceexplorer.tech/?scene=io-flex&section=io). Ask Stella “Turn off resonant tugs”, “How much eccentricity is left?” and “Restore resonant tugs”. The broken chain in More or the headset controls starts the same comparison. Resume if paused. The inset, the body and the gold seams use one changing eccentricity. Pause, speed and copied snapshots include the experiment. A scrub or a seek lets visitors examine other phases at the current eccentricity. Closing the section or choosing circular orbits clears the experiment.

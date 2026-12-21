@@ -54,7 +54,8 @@ import { useCoast } from './useCoast';
 import { coastReady, photographic } from './kraken';
 import { glance, isPassage, passages, type FlightControl } from './flightControls';
 import { forcingLabel, forcingBrief, forcingRequest, forcingReading, forcingNote } from './ioForcing';
-import {ioInteriorRequest,ioInteriorBrief,ioInteriorNote,ioInteriorSource} from './ioInterior';
+import {flexRequest,holdFlex} from './flexMap';
+import {flexHint,ioInteriorRequest,ioInteriorBrief,ioInteriorNote,ioInteriorSource} from './ioInterior';
 import {portraitReading, type IoAnswer, ioObservation, ioSurfaceAnswer, ioNormal, brightest, brightnessRank, ioReadingAnswer, linkedSite,measurement,nextFainter,requestedSite,siteBrief,type IoSite} from './ioHeat';
 import { IoHeatCredit } from './IoHeatCredit';
 import { JournalButton } from '../journal/access';
@@ -1668,6 +1669,8 @@ function Flight({ host, saved }: FlightProps) {
         close();
         return forcingBrief(forcing === 'off') + (paused ? ' Resume to see the change.' : '');
       }
+      const peak=insideIo && flexRequest(question);
+      if(peak)return peak==='explain'?flexHint:holdFlex(clock,peak,circular);
       const action=ioInteriorRequest(question);
       if(action==='open'){seeIo(true);return ioInteriorBrief;}
       if(action==='close' && insideIo){seeIo(false);return 'The cutaway is closed. The same orbit continues.';}
@@ -2431,7 +2434,7 @@ function Flight({ host, saved }: FlightProps) {
       />
       {lineup && <TideGestures clock={clock} focus={followPortrait} menu={()=>send('menu')} hide={close}/>}
       {comparing && resonant(world) && !cinema && !hotSpot && (
-        <IoOrbitGuide source={tidalArrows ? tideSource?.source ?? 'jupiter' : undefined} clock={clock} focus={world}
+        <IoOrbitGuide interior={insideIo && !circular} source={tidalArrows ? tideSource?.source ?? 'jupiter' : undefined} clock={clock} focus={world}
           compare={source => {
             const active = tidalArrows && source === (tideSource?.source ?? 'jupiter');
             setTides(!active);

@@ -121,7 +121,8 @@ import { transitRadius } from '../features/pilot/ioTransit';
 import {sweepPicker} from '../features/pilot/sweepPick';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
 import { forcingLabel, forcingBrief, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
-import {ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
+import {flexRequest,holdFlex} from '../features/pilot/flexMap';
+import {flexHint,ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
 import { TideMap } from './TideMap';
 import { mapHint, mapRequest } from '../features/pilot/orbitInset';
 import {resonant} from '../features/pilot/resonance';
@@ -4192,6 +4193,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         }
         if(!active&&!browsing&&!surface&&!visiting&&lunarRequest(question))return openLunar();
         if(!globe&&chartOpen&&sunsetSite&&siteSunsetRequest(question)&&openSunsets(sunsetSite))return 'Opening monthly sunset directions for the selected Earth site.';
+        const peak=insideIo && flexRequest(question);
+        if(peak)return peak==='explain'?flexHint:holdFlex(clock,peak,visibleOrbits==='circular');
         const slice=ioInteriorRequest(question);
         if(slice==='open' && openIoCutaway()) return ioInteriorBrief;
         if(slice==='close' && insideIo){setCutIo(false);return 'Io’s cutaway is closed.';}
@@ -4468,6 +4471,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
         {canMap && !hideTideMap && <TideMap
+          interior={insideIo && visibleOrbits==='eccentric'}
+          peak={leg=>{takeTap();pressedButton(true);holdFlex(clock,leg);}}
           clock={clock} focus={focusId} source={tides ? tideSource?.source ?? 'jupiter' : undefined}
           head={trackedHead} anchor={()=>flightRef.current.elapsed >= FLIGHT_SECONDS ? flightRef.current.to.anchor : undefined}
           press={(id,tideMap)=>holdTap({id,tideMap})}/>}

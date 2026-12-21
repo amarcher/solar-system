@@ -2,7 +2,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, Vector3, Vector4, type Group, type Mesh, type ShaderMaterial } from 'three';
 import type { ResonanceClock } from '../features/pilot/alignment';
-import { beats, conjunctionStrength, type ResonantMoon } from '../features/pilot/resonance';
+import { flexPeak } from '../features/pilot/flexMap';
+import { displayEccentricity, beats, conjunctionStrength, type ResonantMoon } from '../features/pilot/resonance';
 import { insetDistance, insetMoons, insetPairs, insetRadius, insetSize } from '../features/pilot/orbitInset';
 import { relativeTide } from '../features/pilot/moonReading';
 import { usePlanetTexture } from '../utils/textures';
@@ -27,6 +28,7 @@ uniform vec3 tint[3], sizes, axes, sweep[3];
 uniform int focus, source, hover;
 uniform vec2 links;
 uniform float tide;
+uniform vec3 peak;
 float line(vec2 a,vec2 b,float width,float aa){
   vec2 ab=b-a;
   float t=clamp(dot(point-a,ab)/max(.01,dot(ab,ab)),0.,1.);
@@ -43,6 +45,19 @@ void main(){
     float a=axes[i], c=moon[i].z;
     vec2 p=point-vec2(c,0.);
     p.y*=a/sqrt(a*a-c*c);
+    if(i==0 && peak.z>.0) {
+      // The ellipse scaled to a circle gives cos(E) and sin(E).
+      vec2 cs=p/max(length(p),.01);
+      float e=-c/a;
+      float d=1.-e*cs.x;
+      float rate=e*cs.y/(${displayEccentricity('io')}*d*d*d*d*d);
+      float width=3.8*min(1.,rate*rate);
+      float band=1.-smoothstep(width,width+aa,abs(length(p)-a));
+      vec2 delta=abs(vec2(point.x,abs(point.y))-peak.xy);
+      float diamond=1.-smoothstep(4.,4.+aa,delta.x+delta.y);
+      ink+=peak.z*(vec3(.93,.13,.025)*band+vec3(.85,.8,.55)*diamond);
+      alpha=max(alpha,peak.z*max(diamond,band));
+    }
     float path=1.-smoothstep(.23,.23+aa,abs(length(p)-a));
     ink+=tint[i]*path*(i==hover?1.55:i==focus?.84:.44);
     alpha=max(alpha,path);
@@ -84,19 +99,21 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function TideMap({clock,focus,source,head,anchor,press}:{
+export function TideMap({clock,focus,source,head,anchor,press,interior,peak}:{
+  interior:boolean; peak:(leg:'inbound'|'outbound')=>void;
   clock:ResonanceClock; focus:ResonantMoon; source?:Target;
   head:(out:Vector3)=>Vector3; anchor:()=>Vector3|undefined; press:(id:Target,map:Group)=>void;
 }) {
   const map=useRef<Group>(null);
   const ink=useRef<ShaderMaterial>(null);
   const hits=useRef<(Mesh|null)[]>([]);
+  const diamonds=useRef<(Mesh|null)[]>([]);
   const hovered=useRef(-1);
   const texture=usePlanetTexture('jupiter');
   const state=useMemo(()=>({
     last:new Vector3(Infinity,0,0), viewer:new Vector3(), across:new Vector3(),
     uniforms:{
-      clouds:{value:texture}, loaded:{value:!!texture},
+      peak:{value:new Vector3()},clouds:{value:texture}, loaded:{value:!!texture},
       tint:{value:insetMoons.map(id=>new Color(beats[id].color))},
       sizes:{value:insetMoons.map(id=>insetSize[id])},
       axes:{value:insetMoons.map(id=>insetRadius[id])},
@@ -124,6 +141,15 @@ export function TideMap({clock,focus,source,head,anchor,press}:{
     }
     const u=mat.uniforms;
     const figures=clock.figures;
+    if(interior){
+      const p=flexPeak(figures.io.eccentricity);
+      u.peak.value.set(p.x,p.y,Math.min(1,4*p.power));
+      diamonds.current.forEach((m,i)=>{
+        if(!m)return;
+        m.position.set(p.x,i===0?p.y:-p.y,0);
+        m.pointerEvents=p.power>=.01?'auto':'none';
+      });
+    }else u.peak.value.z=0;
     u.focus.value=insetMoons.indexOf(focus);
     u.source.value=source?targets.indexOf(source):-1;
     u.hover.value=hovered.current;
@@ -152,6 +178,12 @@ export function TideMap({clock,focus,source,head,anchor,press}:{
       <shaderMaterial key={texture?.uuid} ref={ink} uniforms={state.uniforms} transparent
         depthWrite={false} toneMapped={false} vertexShader={vertex} fragmentShader={fragment}/>
     </mesh>
+    {interior && (['outbound','inbound'] as const).map((leg,i)=><mesh key={leg} name={'Io flex '+leg}
+      ref={m=>{diamonds.current[i]=m;}}
+      onPointerDown={e=>{e.stopPropagation();peak(leg);}}>
+      <circleGeometry args={[7,24]}/>
+      <meshBasicMaterial visible={false}/>
+    </mesh>)}
     {targets.map((id,i)=><mesh key={id} name={'Tide dot '+id} ref={m=>{hits.current[i]=m;}}
       onPointerMove={e=>{e.stopPropagation();hovered.current=i;}}
       onPointerOut={()=>{if(hovered.current===i)hovered.current=-1;}}

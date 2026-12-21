@@ -89,6 +89,26 @@ try {
       assert.ok(
         avg(frames.filter((f) => f.activity > 0.85)) > 1.2 * avg(frames.filter((f) => f.activity < 0.1)),
       );
+      const map = p.locator('.io-orbit-guide');
+      const diamond=map.locator('[data-flex] rect');
+      const target=await diamond.boundingBox();
+      const box=await map.boundingBox();
+      const io=await map.locator('[data-moon="io"] ellipse').boundingBox();
+      const sign=io.y+io.height/2>box.y+box.height/2?-1:1;
+      const dy=target.y+target.height/2-(box.y+box.height/2);
+      for(const side of [sign,-sign]){
+        const point=[target.x+target.width/2,box.y+box.height/2+side*dy];
+        if(touch)await p.touchscreen.tap(...point);
+        else await p.mouse.click(...point);
+        const picked=await sample(12);
+        const now=await map.locator('[data-moon="io"] ellipse').boundingBox();
+        console.log('Peak',side,picked.at(-1).activity,point,now);
+        assert.ok(Math.hypot(now.x+now.width/2-point[0],now.y+now.height/2-point[1])<1);
+        assert.equal(picked.at(-1).activity,1);
+        assert.deepEqual(picked.at(-1).position,picked[4].position);
+      }
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/io-flex-pick-'+touch+'.jpg'});
+      await p.keyboard.press('Space');
       await more();
       await press('Turn off resonant tugs');
       const fading = await sample(192);
@@ -123,6 +143,7 @@ try {
       await sample(20);
       await p.keyboard.press('Space');
       const circle = await sample(48);
+      assert.equal(await diamond.count(),0);
       assert.ok(circle.every((f) => f.activity === 0 && f.stretch === circle[0].stretch));
       assert.notDeepEqual(circle[0].position, circle.at(-1).position);
       await more();
