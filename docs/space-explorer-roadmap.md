@@ -50,6 +50,16 @@ The aurora screenshot test also exercises touch and desktop controls, checks for
 
 Run `BASE_URL=http://localhost:4326 node scripts/check-aurora.mjs` for reduced-motion desktop and touch screenshot comparisons and motion resumption. On the scripted development server run `XR_AURORA=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with and without `ROOM_GUIDE=1` for voice context and the transition to resonance. Both simulated modes passed. Physical Quest comfort and live speech remain to verify.
 
+### Can all three moons line up?
+
+[Europa across Jupiter](https://spaceexplorer.tech/?scene=resonance&alignment=opposite-sides) · [Io across Jupiter](https://spaceexplorer.tech/?scene=resonance&alignment=europa-ganymede)
+
+In the resonance overview ask Stella “Show me all three moons in a line”, “Can all three line up on the same side?” and “Show me Io on the other side”. The pale dashed line marks a line through Jupiter. Solid gold joins neighboring moons on the same side. The guide fades as they separate and stays out of cinema, gravity comparisons and close-ups.
+
+The [Laplace resonance](https://www.aanda.org/articles/aa/pdf/2021/11/aa41311-21.pdf) prevents a triple conjunction. The shared illustration fixes the resonant angle at 180° and exaggerates eccentricity, sizes and tides. The exact stops illustrate the pattern, not predicted dates.
+
+Run `BASE_URL=http://localhost:4326 node scripts/check-alignments.mjs` for mouse and touch. Set `ORBIT_COUNT=1 SPLIT_LINE=1` on the scripted guide and headset checks, including room mode.
+
 ### Hear the rhythm of Jupiter’s moons
 
 In [Compare tides](https://spaceexplorer.tech/?scene=tide-lineup), open More and select the speaker for soft, louder or off. Close the controls and watch one Ganymede lap. Listen for four swells in the high note (Io), two in the middle (Europa) and one in the low note (Ganymede). Choose circular orbits to hear a steady chord while the dots keep moving. These are composed tones. Each follows its own exaggerated stretch scale, so compare timing only. Ask Stella “What do the notes mean?” or “Stop the music.”

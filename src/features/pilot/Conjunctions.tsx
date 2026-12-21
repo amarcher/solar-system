@@ -113,9 +113,57 @@ function RecordLine({ inner, clock, guides }: { inner: 'io' | 'europa'; clock: R
   );
 }
 
-export function Conjunctions({ guides, clock }: { guides: Guides; clock?: ResonanceClock }) {
+// Only draw the missing part of the line. When Europa and Ganymede
+// meet, their side already has a solid gold conjunction link.
+function SplitLine({ guides }: { guides: Guides }) {
+  const line = useRef<Mesh>(null);
+  const ink = useRef<ShaderMaterial>(null);
+  const stroke = useGuideInk(guides, 'split', 0);
+  const uniforms = useMemo(() => ({ ...stroke, repeats: { value: 0 } }), [stroke]);
+  const [io, europa, ganymede, axis] = useMemo(
+    () => [new Vector3(), new Vector3(), new Vector3(), new Vector3()], [],
+  );
+  useFrame(() => {
+    if (!line.current || !ink.current) return;
+    line.current.visible = false;
+    const origin = getPlanetPosition('jupiter');
+    const a = getMoonPosition('io'), b = getMoonPosition('europa'), c = getMoonPosition('ganymede');
+    if (!origin || !a || !b || !c) return;
+    io.subVectors(a, origin);
+    europa.subVectors(b, origin);
+    ganymede.subVectors(c, origin);
+    // Use actual drawn directions, including the circular comparison.
+    // Ease in only when Io opposes Europa and Ganymede joins their axis.
+    const loneIo = ganymede.dot(europa) > 0;
+    const gap = Math.max(Math.PI - io.angleTo(europa), ganymede.angleTo(loneIo ? europa : io));
+    if (gap >= 0.09) return;
+    line.current.visible = true;
+    ink.current.uniforms.strength.value = 1 - MathUtils.smoothstep(gap, 0.005, 0.09);
+    ink.current.uniforms.repeats.value = loneIo ? 8 : 27;
+    if (loneIo) {
+      axis.copy(io);
+      line.current.position.copy(io).multiplyScalar(0.5);
+    } else {
+      axis.subVectors(ganymede, europa);
+      line.current.position.lerpVectors(ganymede, europa, 0.5);
+    }
+    line.current.scale.y = axis.length();
+    line.current.quaternion.setFromUnitVectors(north, axis.normalize());
+  });
+  return (
+    <mesh ref={line} name="Split alignment" visible={false} raycast={() => {}}>
+      <planeGeometry args={[1, 1, 1, 12]} />
+      <shaderMaterial ref={ink} defines={{ LINK: 1, SPLIT: 1 }} uniforms={uniforms}
+        vertexShader={guideVertex} fragmentShader={guideFragment}
+        side={DoubleSide} forceSinglePass transparent depthWrite={false} />
+    </mesh>
+  );
+}
+
+export function Conjunctions({ guides, clock, gravity }: { guides: Guides; clock?: ResonanceClock; gravity?: boolean }) {
   return (
     <>
+      {clock && !gravity && <SplitLine guides={guides} />}
       {clock && <RecordLine guides={guides} inner="io" clock={clock} />}
       {clock && <RecordLine guides={guides} inner="europa" clock={clock} />}
       <Pair guides={guides} a="io" b="europa" />

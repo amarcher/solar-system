@@ -207,7 +207,7 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
         </group>
         {/* Moons orbiting this planet */}
         {/* The conjunction beam can cover both gold arrows at the held stop. */}
-        {guides && !showingTides && !visit?.pilot?.cinema && <Conjunctions guides={guides} clock={!countFocus && !roomSite ? clock : undefined}/>}
+        {guides && !showingTides && !visit?.pilot?.cinema && <Conjunctions guides={guides} gravity={!!attraction} clock={!countFocus && !roomSite ? clock : undefined}/>}
         {guides && attraction && !visit?.pilot?.cinema && <PullGuide acceleration={acceleration ?? visit?.pilot?.acceleration} pair={attraction} guides={guides} />}
         {showMoons && moons.filter(m=>!resonance || resonant(m.id)).map((moon) => (
           <MoonOrbit

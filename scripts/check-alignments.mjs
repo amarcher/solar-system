@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+const origin = new URL(process.env.BASE_URL || 'http://localhost:4318').origin;
 const browser = await chromium.launch({
   channel: 'chrome',
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
@@ -15,7 +16,7 @@ try {
     p.on('pageerror', (error) => errors.push(error.message));
     p.setDefaultTimeout(8000);
     await p.route('**/*', (r) =>
-      new URL(r.request().url()).origin === 'http://localhost:4318' ? r.continue() : r.abort(),
+      new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
     );
     await p.addInitScript(() => {
       window.clock = 0;
@@ -27,7 +28,10 @@ try {
           if (!eye.isPerspectiveCamera) return;
           const positions = {};
           const arcs = {};
+          window.split = false;
           scene.traverseVisible((m) => {
+            if (m.name === 'Split alignment' && m.material.uniforms.strength.value > .99)
+              window.split = m.material.uniforms.repeats.value;
             if (m.name.endsWith(' equal-time arc')) {
               const path = m.geometry.attributes.position;
               const start = m.position.clone().fromBufferAttribute(path, 0);
@@ -62,7 +66,7 @@ try {
         };
       });
     });
-    await p.goto('http://localhost:4318/?scene=resonance');
+    await p.goto(origin + '/?scene=resonance');
     await p.waitForFunction(() => window.angles);
     const step = (seconds) =>
       p.evaluate(async (seconds) => {
@@ -94,6 +98,7 @@ try {
     const opposite=await step(7);
     assert.ok(opposite.slice(0,2).every(angle=>Math.abs(angle-Math.PI)<1e-6));
     assert.deepEqual(await step(.5),opposite);
+    assert.equal(await p.evaluate(() => window.split), 27);
     for (const [action, index] of [
       ['Next alignment', 0],
       ['Replay alignment', 0],
@@ -105,6 +110,7 @@ try {
       console.log(touch, action, halfway, end);
       assert.ok(halfway[index] > 0.01 && end[index] < 1e-6 && end[1 - index] > 1);
       assert.deepEqual(await step(0.5), end);
+      assert.equal(await p.evaluate(() => window.split), index === 1 ? 8 : false);
       if (process.env.SHOTS)
         await p.screenshot({ path: '/tmp/aligned-' + touch + '-' + index + '.jpg', quality: 95 });
     }

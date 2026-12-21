@@ -433,3 +433,23 @@ it('revisits a trail point across zero without changing playback or losing the c
   clock.advance(0.1);
   expect(clock.lapElapsed).toBeCloseTo(28.1);
 });
+
+it('shows the two split alignments and answers without moving the clock', () => {
+  const clock = new ResonanceClock();
+  expect(guideRequest('Show me Io, Europa and Ganymede in a line', false)).toBe('opposite-sides');
+  expect(guideRequest('Show me all three moons in a line', true)).toBe('opposite-sides');
+  expect(guideRequest('Show me Io on the other side', true)).toBe('europa-ganymede');
+  expect(guideRequest('Show me Europa on the other side', true)).toBe('opposite-sides');
+  expect(guideRequest('Show all three moons on the same side', true)).toBeUndefined();
+  for (const [stop, alone] of [['opposite-sides', 'europa'], ['europa-ganymede', 'io']] as const) {
+    clock.stage(stop, true);
+    const phase = clock.current;
+    for (const id of ['io', 'europa', 'ganymede'] as const) {
+      const gap = laplace(id, phase) - laplace('ganymede', phase);
+      expect(Math.cos(gap)).toBeCloseTo(id === alone ? -1 : 1);
+    }
+    expect(clock.lapReading('Can all three line up on the same side?')).toContain('4:2:1');
+    expect(clock.current).toBe(phase);
+    expect(clock.held).toBe(true);
+  }
+});

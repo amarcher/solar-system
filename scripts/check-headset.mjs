@@ -4489,6 +4489,26 @@ try {
       await say('Show me the orbital resonance of Jupiter’s moons');
       await context('4:2:1 illustration');
       await p.waitForTimeout(2300);
+      if (process.env.SPLIT_LINE) {
+        await say('Show me all three moons in a line');
+        await context('Held at Europa opposite Io and Ganymede.');
+        const split = repeats => p.waitForFunction(n => {
+          const line = scene.getObjectByName('Split alignment');
+          return line?.visible && line.material.uniforms.repeats.value === n &&
+            line.material.uniforms.strength.value > .99;
+        }, repeats);
+        await split(27);
+        if(process.env.SPLIT_SHOT) await p.screenshot({path:process.env.SPLIT_SHOT});
+        await say('Can all three line up on the same side?');
+        await context('timing of their orbits');
+        await say('Show me Io on the other side');
+        await context('Held at Europa and Ganymede conjunction.');
+        await split(8);
+        assert.deepEqual(guideErrors, []);
+        console.log(room ? 'Room' : 'VR', 'Split alignment passed');
+        await browser.close();
+        process.exit(0);
+      }
       await say('Play one Ganymede lap');
       await context('Counting one Ganymede lap');
       await p.waitForFunction(()=>scene.getObjectByName('Orbit count io')?.material.uniforms.completed.value===1);
