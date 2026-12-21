@@ -453,9 +453,16 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
   return { ...view, credits: false, marker, detail: new Vector2(.5 + plate.x, .5 - plate.y / ratio) };
 }
 
+// Two slots beside Back even when the microphone is available. Follow
+// the illustrated layers outward, always leaving room for the full view.
+export function nextHaumeaLayer(view: PhotoView) {
+  const spot = (p: typeof layers.core) => view.detail?.x === p.x && view.detail.y === 1-p.y;
+  return spot(layers.core) ? 'mantle' : spot(layers.mantle) ? 'surface' : 'core';
+}
+
 export function landmark(view: PhotoView) {
   if (view.status !== 'ready') return;
-  if (view.image === haumea) return view.detail ? undefined : 'Core';
+  if (view.image === haumea) return;
   if (view.image === odyssey) return view.detail ? undefined : 'Mount Sharp';
   if (view.earth || view.relief || view.rover || view.player || view.coast || view.divider) return;
   if ('instrument' in view.image) {
