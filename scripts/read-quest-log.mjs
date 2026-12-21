@@ -3,7 +3,9 @@
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 
-const adb = (...args) => execFileSync('adb', ['-d', ...args], {
+// Honor adb's standard selector when other USB devices are connected.
+const selector = process.env.ANDROID_SERIAL ? ['-s', process.env.ANDROID_SERIAL] : ['-d'];
+const adb = (...args) => execFileSync('adb', [...selector, ...args], {
   encoding: 'utf8', timeout: 8000,
 }).trim();
 
