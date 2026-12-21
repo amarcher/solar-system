@@ -2552,6 +2552,23 @@ try {
       await wait('Starting the scouting flight');
       await wait('[Dragonfly scouting flight]');
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Rotor exposure')?.visible));
+      await say('Show me the rotors');
+      await wait('Blue follows one upper blade tip');
+      const tracked=()=>p.evaluate(()=>{
+        const craft=scenes.map(s=>s.getObjectByName('Dragonfly LV')).find(m=>m?.visible);
+        const paths=craft.getObjectByName('Rotor paths');
+        const exposure=craft.getObjectByName('Rotor exposure');
+        return [paths.visible,paths.material.uniforms.angle.value,exposure.material.uniforms.angle.value,
+          craft.material.uniforms.scoutTime.value];
+      });
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Rotor paths')?.visible));
+      const tracing=await tracked();
+      assert.equal(tracing[0],true);
+      await p.waitForTimeout(350);
+      const moving=await tracked();
+      assert.equal(moving[1],moving[2]);
+      assert.notEqual(tracing[1],moving[1]);
+      assert.ok(moving[3]>tracing[3]);
       await say('Pause flight');
       await wait('Scouting flight paused');
       await say('Show the flight path');
@@ -2561,6 +2578,18 @@ try {
       await wait('meters above the dunes');
       await say('Show me the highest point');
       await wait('Paused at 14.0 seconds');
+      await p.waitForTimeout(200);
+      const peak=await tracked();
+      assert.equal(peak[0],true);
+      assert.equal(peak[1],peak[2]);
+      const count=await p.evaluate(()=>updates.length);
+      await say('Why do they spin in opposite directions?');
+      await p.waitForFunction(i=>updates.slice(i).some(s=>s.includes('balance that twist')),count);
+      assert.deepEqual(await tracked(),peak);
+      await say('Hide the rotor tracks');
+      await wait('Rotor tracks hidden');
+      await p.waitForFunction(()=>!scenes.some(s=>s.getObjectByName('Rotor paths')?.visible));
+      assert.equal((await tracked())[0],false);
       await say('How far is Dragonfly from takeoff?');
       await wait('18.0 meters horizontally');
       await say('Jump to 10 seconds');
