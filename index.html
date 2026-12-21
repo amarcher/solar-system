@@ -115,6 +115,9 @@
     <script>
       // Start the same backdrop before React and WebGL have loaded.
       const entryQuery = new URLSearchParams(location.search);
+      if (entryQuery.get('observation') === 'gale-sunset' && !entryQuery.has('atlas')) {
+        document.getElementById('root').dataset.galeEntry = '';
+      }
       let arrival = entryQuery.get('scene');
       // Older shared flyovers describe the landing in pilot parameters.
       if (!arrival && entryQuery.get('pilot') === '1' && entryQuery.get('moon') === 'titan') {
