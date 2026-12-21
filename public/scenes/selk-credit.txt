@@ -1,0 +1,13 @@
+Cassini radar mosaic of Selk, Titan
+
+Figure 7 from “Selection and Characteristics of the Dragonfly Landing Site near Selk Crater, Titan”
+Ralph D. Lorenz, Shannon M. MacKenzie, Catherine D. Neish, Alice Le Gall, Elizabeth P. Turtle, Jason W. Barnes, Melissa G. Trainer, Alyssa Werynski, Joshua Hedgepeth and Erich Karkoschka.
+The Planetary Science Journal, 2:24 (2021)
+https://doi.org/10.3847/PSJ/abd08f
+
+© 2021 The Authors. Published by the American Astronomical Society.
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The original JPEG and grid are unchanged. Space Explorer adds interactive markers and crops the view. Figure 8 provides the terrain classification. No touchdown point or flight path is shown.
+https://ntrs.nasa.gov/citations/20210011126

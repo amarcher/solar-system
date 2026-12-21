@@ -1,3 +1,4 @@
+import { isSelk, selkRadar, selkDetails, selkBrief } from '../features/dragonfly/selk';
 import { windRequest, type Winds } from '../features/pilot/jovianWind';
 import { goldBrief, goldCommand, goldCredit, goldInfrared, goldReport, goldVisible } from '../voice/escapade';
 import type { Flyby } from '../features/clipper/model';
@@ -70,6 +71,12 @@ function spotCrop() {
   return { detail: new Vector2(redSpot.x, 1 - redSpot.y), marker: 'The gold ring surrounds the Great Red Spot.' };
 }
 
+
+function radarDetail(feature: keyof typeof selkDetails) {
+  const {x, y, label} = selkDetails[feature];
+  return {feature, marker: label, detail: new Vector2(x, 1-y)};
+}
+
 const landingMap = {
   instrument: 'landing',
   src: '/scenes/ahmakiq.webp',
@@ -96,12 +103,12 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const goldSplit = id === 'escapade-ir' ? 1 : id === 'escapade-visible' ? 0 : id === 'escapade' ? .5 : undefined;
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = id === auroraPhoto.code ? auroraPhoto : id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
+  const image = isSelk(id) ? selkRadar : id === auroraPhoto.code ? auroraPhoto : id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
-  const site = landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
+  const site = id === 'crater' || id === 'dunes' ? radarDetail(id) : landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
   return { winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph || image === hexagon ? new ObservationSequence(image) : undefined,
     pebbles:false, playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
@@ -109,6 +116,7 @@ export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
 
 export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   const {image} = view;
+  if (image === selkRadar) return 'selk';
   if (image === auroraPhoto) return auroraPhoto.code;
   if (image === hexagon) return 'hexagon';
   if (image === coronagraph) return 'beta-carinae';
@@ -128,9 +136,15 @@ export function archiveRequest(message:string, current?:PhotoView) {
   if (showHexagon(message)) return 'hexagon';
   if (/^(?:hey )?(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you|i) )?(?:show|see|explore|open|fly|take|bring) (?:(?:me|us) )?(?:(?:to|through|over|into) )?(?:the )?(?:valles marineris|melas chasma)(?: on mars)?[.!?]?$/i.test(message.trim())) return 'melas';
   if (current?.relief && /^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return;
+  if (current?.image === selkRadar) {
+    const local = mapCommand(message, 'selkRadar');
+    if (local === 'selk') return 'selk';
+    if (isSelk(local)) return; // pointOut keeps the existing texture and pose.
+  }
   const command = mapCommand(message, current?.coast?.mode ?? (current?.feature === 'Kraken Mare' ? 'kraken' : undefined));
   if (current?.coast && (command === 'back' && /zoom out|pull back/i.test(message) || /^(?:show (?:me )?(?:the )?(?:whole|full) (?:image|photo|map)|locate kraken mare)[.!?]?$/i.test(message.trim()))) return 'kraken';
   if (command === 'coast' || command === 'aerial' || command === 'survey') return command;
+  if (command === 'selkRadar') return command;
   if (command === 'canyons') return 'canyons';
   if (command === 'huygens') return 'huygens';
   if (command === 'titan') return 'landingMap';
@@ -139,6 +153,7 @@ export function archiveRequest(message:string, current?:PhotoView) {
   const image = current?.image;
   if (image === opal || image === earthStorm || image === coronagraph || image === hexagon) return telescopeRequest(message);
   if (image && 'instrument' in image) {
+    if (image === selkRadar) return;
     if (image.instrument === 'mastcam' || image.instrument === 'stis' || image.instrument === 'io' || current?.divider) return;
     if (/^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return image.instrument === 'radar' ? 'vims' : 'polar';
     return telescopeRequest(message);
@@ -205,11 +220,17 @@ export function photoBrief(view: PhotoView) {
       if (view.status === 'failed') return 'Huygens photograph unavailable. Offer “back”.';
       return huygensBrief + (view.pebbles ? sizeBrief+' The models are life-size in the headset. Drag either shape to turn it. Offer “back to the photo”. ' : 'Offer “compare the pebbles”. ') + (view.detail ? 'Detail selected. ' : 'Select a pebble to enlarge it. ') + image.credit + ' ' + image.source;
     }
+    if (image.instrument === 'selk-radar') {
+      if (view.status !== 'ready') return view.status === 'failed' ? 'Selk radar unavailable.' : 'Loading Selk radar. Wait for confirmation.';
+      const selected = view.marker && isSelk(view.feature) ? view.feature : undefined;
+      return selkBrief(selected ?? 'selkRadar') +
+        (view.detail && !selected ? ' The visitor enlarged a custom area. Do not infer what is centered.' : '');
+    }
     if (image.instrument === 'landing') {
       if (view.status === 'loading') return 'Loading Dragonfly map. Wait for confirmation.';
       if (view.status === 'failed') return 'Dragonfly map unavailable. Offer “back”.';
       return [image.label, image.credit, mission, view.marker ?? (view.detail ? 'The visitor enlarged a detail.' : 'The yellow box locates the purple dune field shown in the inset.'),
-        'No precise touchdown point is shown. Offer “find Selk Crater”, “find Ahmakiq Undae” or “back” to return.', source].join(' ');
+        'No precise touchdown point is shown. Offer “find Selk Crater”, “find Ahmakiq Undae” or “show me Selk on radar”.', source].join(' ');
     }
     if (view.status === 'loading') return 'Loading Cassini image. Wait for confirmation.';
     if (view.status === 'failed') return 'Cassini image unavailable. Offer “back to the model”.';
@@ -331,6 +352,12 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
       if (request === 'full') return {...view, credits:false, detail:undefined, marker:undefined};
       return;
     }
+    if (view.image.instrument === 'selk-radar') {
+      const command = mapCommand(text, 'selkRadar');
+      if (command === 'crater' || command === 'dunes') return {...view, credits:false, ...radarDetail(command)};
+      if (command === 'selkRadar') return {...view, credits:false, marker:undefined, detail:undefined};
+      return;
+    }
     if (view.image.instrument === 'landing') {
       const command = mapCommand(text);
       if (command !== 'selk' && command !== 'region' && text !== 'zoom in') return;
@@ -378,6 +405,8 @@ export function landmark(view: PhotoView) {
   if ('instrument' in view.image) {
     if (view.image.instrument === 'stis' || view.image.instrument === 'io' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
     if (view.image.instrument === 'opal') return view.marker ? undefined : 'Great Red Spot';
+    if (view.image.instrument === 'selk-radar')
+      return view.marker && view.feature === 'crater' ? 'Linear dunes' : 'Selk Crater';
     if (view.image.instrument === 'landing')
       return view.marker && view.feature === 'region' ? 'Selk Crater' : 'Ahmakiq Undae';
     if (view.image.instrument === 'vims') return view.marker ? undefined : 'Sunglint';
@@ -420,7 +449,7 @@ export function landmarkOffset(uv: number, span: number) {
 export function titanPhotoSite(view: PhotoView) {
   if (!('instrument' in view.image) || view.status !== 'ready') return;
   if (view.relief || view.rover || view.divider || view.player || view.image.instrument === 'stis' || view.image.instrument === 'io' || view.image.instrument === 'opal' || view.image.instrument === 'disr' || view.image.instrument === 'channels') return;
-  return view.image.instrument === 'landing' ? 'titan' : 'kraken';
+  return view.image.instrument === 'landing' || view.image.instrument === 'selk-radar' ? 'titan' : 'kraken';
 }
 
 export function photoVisitRequest(view: PhotoView, message: string) {

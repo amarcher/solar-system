@@ -1,3 +1,4 @@
+import { isSelk, selkAnswer } from './selk';
 import { returnToReport } from '../../voice/newsWorlds';
 import type { CoastMemory } from './Coast';
 import { useEffect, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ function initial(): MapView | undefined {
   if (url.searchParams.get('observation') === 'cassini' && !url.searchParams.has('atlas')) return 'polar';
   if (url.searchParams.get('observation') === 'dragonfly' && !url.searchParams.has('atlas')) {
     const saved = history.state?.dragonflyCrop;
-    return saved === 'selk' || saved === 'region' ? saved : 'titan';
+    return isSelk(saved) || saved === 'selk' || saved === 'region' ? saved : 'titan';
   }
 }
 export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: MapView) => void) {
@@ -26,7 +27,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
   const [loaded, report] = useState<{ plate: ReturnType<typeof mapPlate>; status: 'ready' | 'failed' }>();
   function describe(next: MapView) {
     const plate = mapPlate(next);
-    const name = { canyons: 'Cassini canyon radar', huygens: 'Huygens photograph', coast: 'Cassini coastline', radar: 'Cassini radar', vims: 'Cassini near-infrared image', landing: 'Dragonfly landing map' }[
+    const name = { selkRadar: 'Cassini radar of Selk', canyons: 'Cassini canyon radar', huygens: 'Huygens photograph', coast: 'Cassini coastline', radar: 'Cassini radar', vims: 'Cassini near-infrared image', landing: 'Dragonfly landing map' }[
       plate
     ];
     if (loaded?.plate !== plate) return 'Loading ' + name + '. Wait for confirmation.';
@@ -89,6 +90,10 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     if (view === 'glint' || view === 'vims') {
       const evidence = glintAnswer(message);
       if (evidence) return 'Answer in place. ' + evidence;
+    }
+    if (view && (mapPlate(view) === 'landing' || isSelk(view))) {
+      const answer = selkAnswer(message, isSelk(view) && loaded?.plate === 'selkRadar' && loaded.status === 'ready');
+      if (answer) return 'Answer in place. ' + answer;
     }
     const next = mapCommand(message, view);
     if (!next) return;

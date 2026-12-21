@@ -4802,6 +4802,19 @@ try {
       await select('Selk Crater');
       await context('gold ring marks Selk Crater');
       await mark(.815, .074);
+      await select('Open Selk radar');
+      await context('Cassini radar at Selk');
+      await select('Selk Crater');
+      await context('Selk Crater enlarged');
+      await mark(.48, .51);
+      await say('Show me the dunes');
+      await context('Linear dunes enlarged');
+      await say('What are those lines?');
+      await context('The straight square grid');
+      await mark(.77, .865);
+      await p.screenshot({path:'/tmp/radar-' + (room ? 'ar' : 'vr') + '.jpg',quality:95});
+      await select('Back to landing map');
+      await mark(.815, .074);
       await p.screenshot({path:'/tmp/selk-' + (room ? 'ar' : 'vr') + '.jpg',quality:95});
       const pose = () => p.evaluate(() => {
         const [left, right] = eye.cameras.map(c => scene.position.clone().setFromMatrixPosition(c.matrixWorld));
@@ -5916,6 +5929,8 @@ try {
       await context('Stationary surface view');
       await say('Inspect Dragonfly');
       await context('Beside the parked Dragonfly');
+      await say('Where is Dragonfly headed?');
+      await context('NASA plans to land');
       await say('How big is Dragonfly?');
       await context('3.85 metres');
       await say('Show me the rotors');

@@ -96,3 +96,15 @@ it('opens the canyon image on request and keeps questions in place', () => {
   expect(mapCommand('Land here', 'canyons')).toBeUndefined();
   expect(mapBrief('canyons')).toContain('240 to 570 metres');
 });
+
+it('keeps Selk radar requests explicit outside the mosaic and reversible inside', () => {
+  expect(mapCommand('Show me Cassini radar of Selk Crater')).toBe('selkRadar');
+  expect(mapCommand('Zoom in', 'selk')).toBe('selkRadar');
+  expect(mapCommand('Find the crater', 'selkRadar')).toBe('crater');
+  expect(mapCommand('Show me the dunes', 'crater')).toBe('dunes');
+  expect(mapCommand('Show me the dunes', 'titan')).toBe('region');
+  expect(mapCommand('Show me the dunes')).toBeUndefined();
+  expect(mapCommand('Why Selk?', 'dunes')).toBeUndefined();
+  expect(mapCommand('Back to the landing map', 'dunes')).toBe('selk');
+  expect(mapBrief('dunes')).toContain('echo strength');
+});

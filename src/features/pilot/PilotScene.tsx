@@ -1,3 +1,4 @@
+import { isSelk, selkAnswer } from '../dragonfly/selk';
 import { auroraRequest, useAuroraStudy, goldGuide } from './auroraStudy';
 import { auroraNote, auroraSource } from '../../data/ganymedeAurora';
 import { moonLaunch } from './moonLaunch';
@@ -809,12 +810,13 @@ function Flight({ host, saved }: FlightProps) {
   }
   function visitTitanMap(view: MapView) {
     close();
-    if (mapPlate(view) !== 'landing' && photographic && !coastReady()) {
+    const dunes = isSelk(view) || mapPlate(view) === 'landing';
+    if (!dunes && photographic && !coastReady()) {
       setShore({source:entry, map:view});
       return;
     }
     const reduced = instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const aim = mapPlate(view) === 'landing' ? duneApproach(reduced) : seaView(null, !reduced);
+    const aim = dunes ? duneApproach(reduced) : seaView(null, !reduced);
     move({ level: 'surface', planet: 'saturn', moon: 'titan' }, aim, false,
       { view, paused: scenePaused, seconds: seaClock.value });
     if (aim.descent || aim.cruise?.moving) setPaused(false);
@@ -1601,6 +1603,10 @@ function Flight({ host, saved }: FlightProps) {
     return clock.seekPull(pair, stop, circular, instant || reducedMotion);
   }
   function surfaceAnswer(question: string) {
+    if (titan && host.dragonfly && entry.aim.dragonfly) {
+      const answer = selkAnswer(question);
+      if (answer) return {scene: 'landingMap' as const, answer};
+    }
     if (titan && host.dragonfly && !entry.aim.dragonfly) return titanSurfaceAnswer(question, !!entry.aim.mare);
     if (world === 'io' && place.level === 'surface') return ioSurfaceAnswer(question);
   }

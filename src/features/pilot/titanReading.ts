@@ -1,3 +1,4 @@
+import { selkAnswer } from '../dragonfly/selk';
 import { photographic } from './kraken';
 import type { Cruise } from './flight';
 import { lander, titanFloor } from './titan';
@@ -193,6 +194,8 @@ export function titanSurfaceAnswer(question: string, mare: boolean): TitanAnswer
         (mare ? 'Kraken Mare is far to the north.' : 'The dunes and parked craft here are imagined.') +
         ' The purple area on the map marks the region. Try “Show me Dragonfly’s landing map”.',
     };
+  const destination = selkAnswer(q);
+  if (destination) return {scene:'landingMap', answer:destination};
   if (/^(?:why is (?:it|everything|the sky|titan|the air) (?:so )?(?:hazy|orange|smoggy)|what (?:makes|causes) (?:the |this |that |titan's )?(?:orange )?haze|what(?: is|'s) (?:the |this |that )?(?:orange )?haze(?: made of)?|is (?:this|that|the) haze real)$/.test(q))
     return {
       scene: mare ? 'radar' : 'landingMap',

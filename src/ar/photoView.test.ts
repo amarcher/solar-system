@@ -341,3 +341,20 @@ it('keeps the two grids of PIA26525 aligned and stops naming the crop after a pa
   voyager.detail!.x += .08;
   expect(photoBrief(voyager)).not.toContain('Voyager 1 detail');
 });
+
+it('keeps the Selk radar in the landing region and preserves the source coordinates', () => {
+  const map = ready('selk');
+  expect(archiveRequest('Show me Selk on radar', map)).toBe('selkRadar');
+  const radar = ready('selkRadar');
+  expect(titanPhotoSite(radar)).toBe('titan');
+  expect(landmark(radar)).toBe('Selk Crater');
+  expect(archiveRequest('Back to the landing map', radar)).toBe('selk');
+  const crater = pointOut(radar, 'Find Selk Crater')!;
+  expect(crater.detail).toEqual(new Vector2(.48, .49));
+  expect(landmark(crater)).toBe('Linear dunes');
+  const dunes = pointOut(crater, 'Show me the dunes')!;
+  expect(dunes.detail!.y).toBeCloseTo(.135);
+  expect(photoBrief(dunes)).toContain('organic sand');
+  expect(photoBrief({...dunes,marker:undefined})).not.toContain('Linear dunes enlarged');
+  expect(photoBrief({...dunes,status:'failed'})).not.toContain('organic sand');
+});

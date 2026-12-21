@@ -464,6 +464,14 @@ From [Kraken Mare](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds
 
 The landing area follows [NASA’s description of Ahmakiq Undae](https://science.nasa.gov/blogs/dragonfly/2026/09/02/nasas-dragonfly-gets-wired-up-while-titan-landing-area-is-named/). The weather, descent, local terrain, glowing sample path and flight are illustrations. The headset observer remains stationary. Check the flow with `node scripts/check-titan-journey.mjs http://localhost:4324` and add `TITAN_JOURNEY=1` to both XR_JOURNEY checks. Physical controller reach, frame pacing and live Stella remain headset checks.
 
+### Cassini radar at Selk
+
+On the [landing map](https://spaceexplorer.tech/?observation=dragonfly), enlarge the inset, select Selk and tap the crater again. On Quest, find Selk Crater and use the radar icon. Ask Stella “Why Selk?”, “Show me Selk on radar”, “Show me the dunes” and “What are those lines?” Return with “Back to the landing map”.
+
+[Figures 7 and 8 of Lorenz et al.](https://doi.org/10.3847/PSJ/abd08f) supply the mosaic and the terrain classification. The [original image](../public/scenes/selk-radar.jpg) is the unmodified JPEG stream from page 6 of the [NASA copy](https://ntrs.nasa.gov/citations/20210011126). Keep the [attribution and license](../public/scenes/selk-credit.txt) with it. The markers frame examples. A tap never sets a landing coordinate.
+
+Run `DRAGONFLY=1 node scripts/check-dunes.mjs http://localhost:4326` on a build. With the local scripted guide, run `RADAR=1 node scripts/check-guide.mjs` and `XR_GUIDE=http://localhost:4324 CASSINI=1 node scripts/check-headset.mjs http://localhost:4324`. Repeat with `ROOM_GUIDE=1` for passthrough emulation. Physical controller comfort and live microphone recognition still need a headset pass.
+
 ### Walking around Dragonfly
 
 On the Titan dunes in VR, inspect the vehicle and use either chevron or say “step right” or “step left”. Each step moves to a stationary view 45° around the parked model. Back restores the original ground position. A selected assembly and viewing side survive a handoff to a browser. Highlighting the rotors shows the eight blade paths in VR, on the room model and on screens.
