@@ -2003,6 +2003,17 @@ try {
       console.log(await p.evaluate(() => updates.findLast(m => m.startsWith('Answer in place.'))));
       const reply = await p.evaluate(() => session.clientTools.navigate_to_planet({ name: 'Jupiter' }));
       assert.match(reply, /^No change made/);
+      await say('Show our shadow on Jupiter');
+      await wait('Paused at an illustrated alignment');
+      await p.waitForTimeout(1400);
+      await say('What is casting the shadow on Jupiter?');
+      await wait('Europa was casting a shadow near the center');
+      await say('Restore the previous sky');
+      await wait('Restored the earlier sky');
+      await p.waitForTimeout(700);
+      await p.evaluate(() => { updates.length = 0; });
+      await say('What’s that dark spot on Jupiter?');
+      await wait('Answer in place. When you asked, ' + expected);
       assert.equal(p.url(), initial);
     }
     assert.deepEqual(errors, []);

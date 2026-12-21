@@ -64,6 +64,7 @@ import { showPan } from '../features/rings/pan';
 import { enterEdge, flyThroughRings, RingVisit } from '../features/rings/edge';
 import { useSiteJournal, type Site } from './siteJournal';
 import { moonPose, moonReturn, type moonView } from './moonView';
+import { MoonShadow, moonShadowRequest, shadowLabel, restoreLabel, shadowHint, stagedHint } from '../features/pilot/moonShadow';
 import { SkyFrame } from '../features/pilot/skyFrame';
 import { stretchLapRequest } from '../features/pilot/portraitGuide';
 import { EclipseGuide } from '../features/pilot/EclipseGuide';
@@ -1040,6 +1041,22 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       onRoute(route && { href: route.href, label: 'Continue on ' + skyNames[route.moon] });
     };
   }, [returnFrame, returnSite, linkedPin, moonLink, onRoute, portal, jupiterDisk]);
+  const shadowVisit = returnFrame instanceof MoonShadow && returnFrame.site === returnSite?.id ? returnFrame : undefined;
+  function showMoonShadow(action: 'stage' | 'restore') {
+    if (!visiting || !returnFrame || !returnSite || !jupiterDisk || lift) return;
+    if (action === 'restore') {
+      if (!shadowVisit) return 'There is no earlier sky to restore here.';
+      const { natural, frame, paused } = shadowVisit.before;
+      if (natural !== jupiterDisk.natural) jupiterDisk.toggle(natural);
+      setLunar({ ...visiting, shared: { frame, paused } });
+      return 'Restored the earlier sky and playback state.';
+    }
+    if (visiting.moving) return 'Hover first to see the shadow from this spot.';
+    if (!jupiterDisk.aboveHorizon()) return 'Jupiter’s center is below the horizon. Fly to a clearer spot first.';
+    const frame = new MoonShadow(jupiterDisk.site, returnFrame, sharedSky?.paused ?? reducedMotion, jupiterDisk.natural);
+    setLunar({ ...visiting, shared: { frame, paused: true } });
+    return frame.brief;
+  }
   function pauseSharedSky(paused: boolean) {
     if (!sharedSky) return;
     const shared = { ...sharedSky, paused };
@@ -3731,6 +3748,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('back',visiting.marker ? 'Cancel marker' : 'Back to my spot',undoMoonStep);
     else add('up','Back to model',back);
     if (canLift) add('resonance','Rise from '+skyNames[visiting.anchor.id],riseFromMoon);
+    if (jupiterDisk && returnSite && (shadowVisit || (!visiting.moving && jupiterDisk.aboveHorizon())))
+      add('moonShadow', shadowVisit ? restoreLabel : shadowLabel, () => showMoonShadow(shadowVisit ? 'restore' : 'stage'));
     if (jupiterDisk) add('angular', diskLabel, ()=>jupiterDisk.toggle(), jupiterDisk.natural);
     add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
     if (visiting.anchor.id === 'io') add('plume', 'Galileo’s image of Io’s plumes', () => showPhoto(plumePhoto.code));
@@ -4219,7 +4238,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       openPass,
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
-      diskBrief:lift ? undefined : jupiterDisk?.brief,
+      diskBrief: !lift && jupiterDisk ? jupiterDisk.brief + (returnSite ? ' ' + (shadowVisit ? stagedHint : shadowHint) : '') : undefined,
       liftCommand: question => {
         if(lift && /^(?:please )?(?:pause|hold|stop|resume|continue)(?:(?: the)? (?:lift|ascent|rise|flight))?[.!?]?$/i.test(question.trim())){
           const held=!/resume|continue/i.test(question);
@@ -4250,6 +4269,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             return 'Opening Ganymede’s illustrated polar auroras. Wait for the scene update.';
           }
         }
+        const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
+        if (shadowAction) return showMoonShadow(shadowAction);
         const size=jupiterDisk?.command(question);
         if(size)return size;
         const map = canMap && mapRequest(question);
