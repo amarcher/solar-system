@@ -795,37 +795,42 @@ try {
     }
     if (process.env.XR_CLOUD) {
       await p.waitForFunction(()=>!!window.guide);
-      const open = () => say('Fly through Jupiter’s clouds');
+      const planet = process.env.WORLD || 'Jupiter';
+      assert.ok(['Jupiter','Uranus','Neptune'].includes(planet));
+      const visit = 'Visit ' + planet + ' clouds';
+      await p.evaluate(name => { window.cloudMesh = () => scene.getObjectByName(name + ' cloud flight'); }, planet);
+      const open = () => say('Fly through ' + planet + '’s clouds');
       const read = () => p.evaluate(()=>{
-        const u=scene.getObjectByName('Jupiter cloud flight').material.uniforms;
+        const u=window.cloudMesh().material.uniforms;
         return {eye:u.eye.value.toArray(),height:u.eye.value.length()-1,clock:u.seconds.value,
           eyes:eye.cameras.length,draws};
       });
       if(room){
         await open();
         await context('Only the visitor can enter space');
-        assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Jupiter cloud flight')),false);
+        assert.equal(await p.evaluate(()=>!!window.cloudMesh()),false);
         await select('Go to space');
         await context('[Go to space active]');
       }
       await open();
-      await context('[VR · Jupiter clouds] Hovering');
+      await context('[VR · ' + planet + ' clouds] Hovering');
       await p.waitForTimeout(900);
       const initial = await read();
       const capture = async id => {
-        if(process.env.SHOTS)await p.screenshot({path:'/tmp/xr-jove-'+(room?'room':'vr')+id+'.jpg',quality:95});
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/xr-'+(planet==='Jupiter'?'jove':planet)+'-'+(room?'room':'vr')+id+'.jpg',quality:95});
       };
       await capture('entry');
-      if (process.env.XR_LIGHTNING) {
+      if (planet !== 'Jupiter') assert.ok(await p.evaluate(() => !panels()['Show lightning']));
+      if (planet === 'Jupiter' && process.env.XR_LIGHTNING) {
         await say('Show me lightning');
         await context('Slow lightning glow enabled');
-        await p.waitForFunction(()=>scene.getObjectByName('Jupiter cloud flight').material.uniforms.storm.value.w>.95);
+        await p.waitForFunction(()=>window.cloudMesh().material.uniforms.storm.value.w>.95);
         await capture('lightning');
         await say('Is the lightning real?');
         await context('near Jupiter’s north pole');
         await say('Hide lightning');
         await context('Lightning off.');
-        await p.waitForFunction(()=>scene.getObjectByName('Jupiter cloud flight').material.uniforms.storm.value.w===0);
+        await p.waitForFunction(()=>window.cloudMesh().material.uniforms.storm.value.w===0);
         await say('Show controls');
         await p.waitForTimeout(350);
       }
@@ -845,8 +850,8 @@ try {
             return jet;
           };
         });
-        if (await p.evaluate(()=>!panels()['Enable illustrated Jupiter sounds'])) await select('More controls');
-        await select('Enable illustrated Jupiter sounds');
+        if (await p.evaluate(name=>!panels()['Enable illustrated '+name+' sounds'],planet)) await select('More controls');
+        await select('Enable illustrated '+planet+' sounds');
         await p.waitForFunction(()=>window.jet?.context.state==='running' && jet.panningModel==='HRTF');
         const turnHead = async angle => {
           await p.evaluate(a=>device.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2)),angle);
@@ -859,12 +864,13 @@ try {
         };
         const start=await turnHead(0), turned=await turnHead(Math.PI);
         console.log('Wind direction and stereo RMS',start,turned);
-        assert.ok(start[1]>start[2] && turned[1]<turned[2]);
+        const direction=planet==='Uranus' ? -1 : 1;
+        assert.ok(direction*(start[1]-start[2])>0 && direction*(turned[1]-turned[2])<0);
         assert.ok(start[0]*turned[0]<-.6);
         await turnHead(0);
         await say('Are these sounds real?');
         await context('filtered noise');
-        await say('Mute Jupiter sounds');
+        await say('Mute '+planet+' sounds');
         await p.waitForFunction(()=>jet.context.state==='closed');
         await say('Show controls');
         await p.waitForTimeout(350);
@@ -879,10 +885,10 @@ try {
       await say('Hover');
       await context('Hovering');
       await say('Rise above the clouds');
-      await p.waitForFunction(()=>scene.getObjectByName('Jupiter cloud flight').material.uniforms.eye.value.length()>1.029);
+      await p.waitForFunction(()=>window.cloudMesh().material.uniforms.eye.value.length()>1.029);
       await capture('high');
       await say('Descend');
-      await p.waitForFunction(()=>scene.getObjectByName('Jupiter cloud flight').material.uniforms.eye.value.length()<1.014);
+      await p.waitForFunction(()=>window.cloudMesh().material.uniforms.eye.value.length()<1.014);
       await say('Pause');
       await context('Paused.');
       const held=await read();
@@ -893,23 +899,35 @@ try {
       assert.equal(turned.clock,held.clock);
       await capture('turn');
       await say('Go back');
-      await p.waitForFunction(()=>!scene.getObjectByName('Jupiter cloud flight') && scene.getObjectByName('target-jupiter'));
+      await p.waitForFunction(id=>!window.cloudMesh() && scene.getObjectByName('target-'+id),planet.toLowerCase());
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
       await say('Show controls');
       await p.waitForTimeout(450);
-      if(await p.evaluate(()=>!panels()['Visit Jupiter clouds'] && !!panels()['More controls'])) await select('More controls');
-      await select('Visit Jupiter clouds');
-      await p.waitForFunction(()=>!!scene.getObjectByName('Jupiter cloud flight'));
+      if(await p.evaluate(label=>!panels()[label] && !!panels()['More controls'],visit)) await select('More controls');
+      await select(visit);
+      await p.waitForFunction(()=>!!window.cloudMesh());
       if(room){
         await select('Start flying');
         await p.evaluate(()=>{device.position.x+=.72});
-        await p.waitForFunction(()=>!scene.getObjectByName('Jupiter cloud flight'));
+        await p.waitForFunction(()=>!window.cloudMesh());
         await p.evaluate(()=>{device.position.x-=.72});
         await p.waitForTimeout(600);
-        assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Jupiter cloud flight')),false);
-      }else await select('Back to Jupiter');
+        assert.equal(await p.evaluate(()=>!!window.cloudMesh()),false);
+      }else {
+        await select('Back to '+planet);
+        await p.waitForFunction(()=>!window.cloudMesh());
+        if (planet==='Neptune') {
+          await open();
+          await context('[VR · Neptune clouds] Hovering');
+          await say('Fly through the clouds of Uranus');
+          await context('[VR · Uranus clouds] Hovering');
+          await p.waitForFunction(()=>!window.cloudMesh() && scene.getObjectByName('Uranus cloud flight')?.material.uniforms.seconds.value>.3);
+          await say('Go back to Uranus');
+          await p.waitForFunction(()=>!scene.getObjectByName('Uranus cloud flight') && panels()['Visit Uranus clouds']);
+        }
+      }
       assert.deepEqual(guideErrors,[]);
-      console.log('Jupiter cloud flight, hover, height, pause and back passed',room);
+      console.log(planet,'cloud flight, hover, height, pause and back passed',room);
       await browser.close();
       process.exit(0);
     }

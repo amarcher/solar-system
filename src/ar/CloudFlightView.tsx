@@ -10,7 +10,8 @@ import {
   Vector4,
   WebGLRenderTarget,
 } from 'three';
-import { jovianClouds, jovianField } from '../features/pilot/jovianClouds';
+import { jovianClouds } from '../features/pilot/jovianClouds';
+import { cloudLayers, cloudUniforms } from '../features/pilot/cloudLayers';
 import type { CloudFlight } from './cloudFlight';
 
 // Bound the volume pass independently of headset resolution. Each eye
@@ -24,7 +25,7 @@ function cloudPass(flight: CloudFlight) {
     eye: { value: flight.eye },
     sun: { value: flight.sun },
     skyFrame: { value: flight.frame },
-    field: { value: jovianField() },
+    ...cloudUniforms(flight.world),
     seconds: { value: 0 },
     storm: { value: new Vector4(0,0,0,0) },
     opacity: { value: 1 },
@@ -33,11 +34,11 @@ function cloudPass(flight: CloudFlight) {
     radiance: { value: target.texture },
   };
   const shader = new ShaderMaterial({
-    defines: { TRACKED: 1 },
+    defines: flight.world === 'neptune' ? { TRACKED: 1, NEPTUNE: 1 } : { TRACKED: 1 },
     uniforms,
     depthTest: false,
     depthWrite: false,
-    fragmentShader: jovianClouds,
+    fragmentShader: flight.world === 'jupiter' ? jovianClouds : cloudLayers,
     vertexShader: `
       uniform mat4 localEye,inverseLens;
       varying vec3 point,offset;
@@ -78,7 +79,7 @@ function cloudPass(flight: CloudFlight) {
   };
 }
 
-export function JupiterFlight({
+export function CloudFlightView({
   flight,
   lightning,
   sound,
@@ -101,7 +102,7 @@ export function JupiterFlight({
       lightning?.sample(pass.uniforms.storm.value,flight.eye,head.rotation,flight.seconds,flight.paused);
       sound?.render(
         gl.xr.getSession()?.visibilityState !== 'visible',
-        'jupiter',
+        flight.world,
         flight.eye,
         flight.seconds,
         pass.uniforms.field.value.image.data as Uint8Array,
@@ -112,7 +113,7 @@ export function JupiterFlight({
   });
   return (
     <mesh
-      name="Jupiter cloud flight"
+      name={flight.name + ' cloud flight'}
       position={flight.anchor}
       raycast={() => {}}
       frustumCulled={false}

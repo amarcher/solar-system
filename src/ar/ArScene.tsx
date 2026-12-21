@@ -39,11 +39,11 @@ import {scoutFlight} from '../features/dragonfly/scout';
 import {useEnvironmentSound} from '../features/pilot/environmentSound';
 import {rotorMix} from '../features/dragonfly/rotorSound';
 import {useRotorDrive,rotorNote} from '../features/dragonfly/useRotorDrive';
-import { CloudFlight, type CloudAction } from './cloudFlight';
+import { CloudFlight, cloudNames, hasCloudFlight, type CloudAction } from './cloudFlight';
 import { EntryIce } from '../features/pilot/entryIceContext';
 import { useEntryIce } from '../features/pilot/useEntryIce';
 import { useOceanPreparation } from '../features/ocean/useOceanPreparation';
-import { JupiterFlight } from './JupiterFlight';
+import { CloudFlightView } from './CloudFlightView';
 import { useWindGrid } from '../features/pilot/jovianWind';
 import { RoomWindow, type Placement } from './RoomWindow';
 import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWorld } from './worldWindows';
@@ -1004,8 +1004,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
   const watchingEuropa = portal?.world==='europa';
   const jupiterDisk = useJupiterDisk(!portal && !visiting?.eclipse ? visiting?.anchor.id : undefined, visiting?.meanSky ?? (!!moonLink?.meanSky && visiting?.anchor.id===moonLink.id));
-  const lightning=useLightning(!!clouds,reducedMotion);
-  const windSound = useCloudSound(clouds ? 'jupiter' : undefined, stella === 'on' || stella === 'connecting', !!clouds?.paused);
+  const lightning=useLightning(clouds?.world === 'jupiter',reducedMotion);
+  const windSound = useCloudSound(clouds?.world, stella === 'on' || stella === 'connecting', !!clouds?.paused);
   const [soundRight] = useState(() => new Vector3());
   const [soundEye] = useState(() => new Vector3());
   const tidalView = rhythm && !!focusId && resonant(focusId) && !active && !lineup && !visiting && !surface;
@@ -1744,19 +1744,19 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       controls.show();
       return 'Only the visitor can enter space. Choose Go to space or return to the marked spot, then ask again.';
     }
-    if (action === 'open') {
-      if (clouds) return clouds.brief();
-      if (!flyTo(BODY_BY_ID.get('jupiter')!, true)) return 'Wait for the model to appear.';
+    if (hasCloudFlight(action)) {
+      if (clouds?.world === action) return clouds.brief();
+      if (!flyTo(BODY_BY_ID.get(action)!, true)) return 'Wait for the model to appear.';
       setOrbits('all');
       setPicker(undefined);
-      setExhibit({session, clouds:new CloudFlight(trackedHead(),heading(),reducedMotion)});
+      setExhibit({session, clouds:new CloudFlight(trackedHead(),heading(),reducedMotion,action)});
       controls.show();
-      return 'Opening a stationary view among Jupiter’s illustrated clouds. Wait for confirmation.';
+      return 'Opening a stationary view among the illustrated clouds of ' + cloudNames[action] + '. Wait for confirmation.';
     }
     if (!clouds) return 'Open the clouds first.';
     if (action === 'back') {
       back();
-      return 'Back to Jupiter.';
+      return 'Back to ' + clouds.name + '.';
     }
     if (!clouds.command(action,heading())) return clouds.moving ? 'Already flying.' : 'Look toward the horizon first.';
     setExhibit({session,clouds});
@@ -3416,11 +3416,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   } else if (departure) {
     add('back','Back to Saturn',back);
   } else if (clouds) {
-    add('back','Back to Jupiter',back);
+    add('back','Back to '+clouds.name,back);
     add(clouds.moving?'hover':'fly',clouds.moving?'Hover':'Start flying',()=>cloudCommand(clouds.moving?'hover':'fly'));
     const high = clouds.target > .024;
     add(high?'land':'climb',high?'Descend into clouds':'Rise above clouds',()=>cloudCommand(high?'low':'high'));
-    add('lightning',lightning.label,lightning.toggle,!!lightning.storm);
+    if (clouds.world === 'jupiter') add('lightning',lightning.label,lightning.toggle,!!lightning.storm);
     add(windSound.icon,windSound.label,windSound.cycle,windSound.enabled);
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
@@ -3822,7 +3822,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(chartOpen && focusId==='venus')add('land',venusTitle,()=>openDescent());
     if(chartOpen && focusId==='mercury')add('sunrise',sunriseTitle,()=>openDawn());
     if(chartOpen && focusId==='jupiter')add('interior',insideTitle,()=>openSection());
-    if (virtual && focusId === 'jupiter' && !lineup && !pass) add('wind','Visit Jupiter clouds',()=>cloudCommand('open'));
+    if (virtual && hasCloudFlight(focusId) && !lineup && !pass) add('wind','Visit '+cloudNames[focusId]+' clouds',()=>cloudCommand(focusId));
     if(session && focusId==='saturn' && (virtual||!spaceOn))add('stretch',breakupLabel,()=>openIce(false,true));
     if (virtual && focusId === 'saturn') add('orbit','Visit the ring ice',()=>openIce());
     if (session && !spaceOn && !virtual && focusId==='saturn') add('gravity','Show Pan’s wakes',()=>openIce(true));
@@ -4294,7 +4294,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(globe)return globe.section.command(question,back);
         if(!active && !surface && !visiting && !browsing && (!focusId||focusId==='saturn'||focusId==='enceladus') && plumeRequest(question,focusId==='enceladus'))return openPlumes(question);
         if(chartOpen && !browsing && (focusId==='jupiter'?enterSection(question):!focusId && namedSection(question)))return openSection(question);
-        if (clouds) return lightning.answer(question) ?? windSound.answer(question);
+        if (clouds) return (clouds.world === 'jupiter' ? lightning.answer(question) : undefined) ?? windSound.answer(question);
         if (ice && !portal) return ice.ice.command(question,back);
         if(canPreview && flyThroughRings(question) && previewWorld('rings'))return windowBrief('rings');
         if(chartOpen && focusId==='saturn' && showRain(question)){
@@ -4551,7 +4551,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {sizePair && <DiameterView room pair={sizePair} display={diameters}
           select={body=>holdTap({id:'diameter',diameter:body.id})}/>}
         {ascent && <LaunchHorizon route={ascent}/>}
-        {clouds && <JupiterFlight lightning={lightning.storm} flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
+        {clouds && <CloudFlightView lightning={lightning.storm} flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}
         <group ref={skyGroup} visible={false}>
           {/* Like the galaxy, place the backdrop at infinity per eye. A

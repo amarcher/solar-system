@@ -1,18 +1,23 @@
 import { MathUtils, Matrix4, Matrix3, Quaternion, Vector3 } from 'three';
 import { namedFlight, cloudRequest } from '../voice/guideRequests';
+import { weather } from '../features/pilot/cloudWorld';
 
-export type CloudAction = 'open' | 'fly' | 'hover' | 'high' | 'low' | 'back' | 'pause' | 'resume';
+export const cloudNames = { jupiter: 'Jupiter', neptune: 'Neptune', uranus: 'Uranus' } as const;
+type FlightWorld = keyof typeof cloudNames;
+export function hasCloudFlight(id?: string | null): id is FlightWorld {
+  return !!id && Object.hasOwn(cloudNames, id);
+}
+
+export type CloudAction = FlightWorld | 'fly' | 'hover' | 'high' | 'low' | 'back' | 'pause' | 'resume';
 
 export function cloudAction(
   message: string,
   inside: boolean,
   focus?: string | null,
 ): CloudAction | undefined {
-  if (
-    namedFlight(message) === 'jupiter' ||
-    ((focus === 'jupiter' || inside) && cloudRequest(message, 'jupiter'))
-  )
-    return 'open';
+  const target = namedFlight(message);
+  if (hasCloudFlight(target)) return target;
+  if (hasCloudFlight(focus) && cloudRequest(message, focus)) return focus;
   if (!inside) return;
   const text = message
     .toLowerCase()
@@ -24,7 +29,8 @@ export function cloudAction(
   if (/^(?:stop|hover|stop flying|hold position)$/.test(text)) return 'hover';
   if (/^(?:go higher|fly higher|rise|rise above the clouds|climb)$/.test(text)) return 'high';
   if (/^(?:go lower|fly lower|descend|descend into the clouds|dive)$/.test(text)) return 'low';
-  if (/^(?:go )?back(?: to (?:orbit|jupiter|the model))?$/.test(text)) return 'back';
+  if (/^(?:go )?back(?: to (?:orbit|the model))?$/.test(text) ||
+      (hasCloudFlight(focus) && (text === 'back to ' + focus || text === 'go back to ' + focus))) return 'back';
   if (/^(?:pause|freeze)(?: the clouds)?$/.test(text)) return 'pause';
   if (/^(?:resume|play)(?: the clouds)?$/.test(text)) return 'resume';
 }
@@ -48,7 +54,9 @@ export class CloudFlight {
   private readonly matrix = new Matrix4();
   readonly anchor: Vector3;
   readonly reduced: boolean;
-  constructor(anchor: Vector3, forward: Vector3, reduced: boolean) {
+  readonly world: FlightWorld;
+  constructor(anchor: Vector3, forward: Vector3, reduced: boolean, world: FlightWorld = 'jupiter') {
+    this.world = world;
     this.anchor = anchor;
     this.reduced = reduced;
     const yaw = Math.atan2(forward.x, -forward.z);
@@ -58,7 +66,7 @@ export class CloudFlight {
     this.advance(0);
   }
 
-  command(action: Exclude<CloudAction, 'open' | 'back'>, forward: Vector3) {
+  command(action: Exclude<CloudAction, FlightWorld | 'back'>, forward: Vector3) {
     if (action === 'fly') {
       if (this.moving || Math.hypot(forward.x, forward.z) < 0.1) return false;
       this.axis.set(forward.z, 0, -forward.x).normalize();
@@ -89,18 +97,23 @@ export class CloudFlight {
     this.eye.set(0, 1 + this.height, 0).applyQuaternion(this.turn);
   }
 
+  get name() { return cloudNames[this.world]; }
+
   brief() {
     return (
-      '[VR · Jupiter clouds] ' +
+      '[VR · ' + this.name + ' clouds] ' +
       (this.paused ? 'Paused.' : this.moving ? 'Flying on a fixed bearing.' : 'Hovering.') +
       (this.target > this.height + 0.001
         ? ' Rising.'
         : this.target < this.height - 0.001
           ? ' Descending.'
           : this.height > 0.024
-            ? ' Above the plumes.'
+            ? ' Above the main cloud banks.'
             : ' Among the clouds.') +
-      ' An artist’s impression of high plumes above deeper cloud banks. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”. Offer “show lightning” for an illustrated glow and “hide lightning” to clear it. Face a direction before starting. Looking around never steers. The visitor can enable imagined wind with the speaker under More, or ask to mute it.' +
+      ' ' + weather[this.world].brief + ' This is an artist’s impression. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”.' +
+      (this.world === 'jupiter' ? ' Offer “show lightning” for an illustrated glow and “hide lightning” to clear it.'
+        : ' The distant Sun is drawn as a small glint enlarged for visibility.') +
+      ' Face a direction before starting. Looking around never steers. The visitor can enable imagined wind with the speaker icon, or ask to mute it.' +
       (this.reduced ? ' Cloud drift is off for reduced motion.' : '')
     );
   }
