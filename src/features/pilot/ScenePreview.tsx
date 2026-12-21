@@ -3,7 +3,13 @@ import './ScenePreview.css';
 export function ScenePreview({ id, playing }: { id: string; playing?: string }) {
   return (
     <>
-      <img src={'/scenes/' + id + '.webp'} alt="" width="720" height="450" />
+      <img
+        src={'/scenes/' + id + '.webp'}
+        alt=""
+        width="720"
+        height="450"
+        data-titan-entry={id === 'kraken' || id === 'titan' ? id : undefined}
+      />
       {playing === id && (
         <video
           src={'/scenes/' + id + '.mp4'}
