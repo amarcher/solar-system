@@ -105,10 +105,10 @@ it.each(['europa', 'moon', 'io', 'ganymede', 'callisto'] as const)(
   },
 );
 
-it('keeps closed Io rocks in place as the ground subdivides', () => {
+it.each(['io','ganymede','callisto'] as const)('keeps closed %s rocks in place as the ground subdivides', (id) => {
   const tile = catalog()[23];
-  const coarse = buildTile(tile, 1, 'io');
-  const fine = buildTile(tile, 1, 'io', coarse);
+  const coarse = buildTile(tile, 1, id);
+  const fine = buildTile(tile, 1, id, coarse);
   const rocks = coarse.attributes.position.array.slice(3 * 41 ** 2);
   expect(rocks.length).toBeGreaterThan(0);
   expect(fine.attributes.position.array.slice(3 * (fineSegments + 1) ** 2)).toEqual(rocks);

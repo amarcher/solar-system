@@ -7,6 +7,7 @@ import { tycho, east, lunarNorth } from './tycho';
 import { Color, Vector3, Vector4, type MeshStandardMaterial } from 'three';
 import type { Moon, Planet } from '../../types/celestialBody';
 import { transitRadius } from './ioTransit';
+import { outerLight, outerRelief } from './outerIce';
 import { iceEdges, iceSampler } from './headsetIce';
 import { moonVisualRadius } from '../../utils/moonFraming';
 import { getPlanetPosition, getMoonPosition } from '../../utils/planetPositions';
@@ -326,8 +327,6 @@ const plateEdges = `
  float chip=crystals(slab*7.4)*(1.-smoothstep(.24,.96,footprint));
  vec3 samplePoint=slab*vec3(1.22,.85,.78)+vec3(.48,-.31,.28)*bend
      +vec3(-.085,.065,.116)*chip;
- #elif defined(JOVIAN_ROCK)
- vec3 samplePoint=slab+.12*vec3(bend,-bend,bend);
  #else
  // Stagger and shear the fractures so they follow broken sheets.
  float fault=crystals(slab*8.7)*(1.-smoothstep(.4,1.8,footprint));
@@ -358,7 +357,9 @@ const plateEdges = `
 // Shape the surface normal before Three evaluates its lights. Keep
 // cracks continuous across tile edges and use one field for both eyes.
 const surfaceRelief = `
- #if !defined(JOVIAN_ROCK) || defined(IO_FLOW)
+ #if defined(JOVIAN_ROCK) && !defined(IO_FLOW)
+ ${outerRelief}
+ #else
  #ifdef IO_FLOW
  // Use the same minimum footprint in flight and on a paused shared
  // view. Otherwise copying the scene changes the apparent lava heat.
@@ -416,9 +417,8 @@ const surfaceRelief = `
 
 const frost = `
  #if defined(JOVIAN_ROCK) && !defined(IO_FLOW)
- vec3 q=patchPoint*360000.;
- float footprint=length(fwidth(q));
- #endif
+ ${outerLight}
+ #else
  #ifdef HEADSET_ICE
  float grain=1.+.35*surfaceGrain.y*(1.-smoothstep(.4,1.5,footprint));
  grain+=.44*flakes;
@@ -496,9 +496,6 @@ const frost = `
    #endif
    grain=rough;
  #endif
- #if defined(JOVIAN_ROCK) && !defined(IO_FLOW)
- ${plateEdges}
- #endif
  #ifdef IO_FLOW
    // Cool slabs interrupt the glow. Only resolve the narrow incandescent
    // edges in the foreground where the cracks cover several pixels.
@@ -508,10 +505,6 @@ const frost = `
    float ledge=shoulder*(.65+.7*clinker);
    float pits=clamp(.5-.86*clinker-.64*scoria,0.,1.)*broken;
    vec3 plateTint=vec3((1.-.84*split)*(1.+.36*ledge-.37*pits+.21*scoria));
- #elif defined(JOVIAN_ROCK)
-   vec3 plateTint=vec3(1.-.62*split);
-   // Catch light on a thin broken edge of each slab.
-   plateTint+=vec3(.45*detail*exp(-22.*abs(edge-.064))*smoothstep(-.23,.35,bend));
  #else
    #ifdef ICE_ASCENT
      // Hand the horizon to the orbital mosaic before the edge of the
@@ -541,6 +534,7 @@ const frost = `
  #endif
  reflectedLight.directDiffuse*=grain*plateTint;
  reflectedLight.indirectDiffuse*=grain*plateTint;
+ #endif
 `;
 
 // Angular horizon maps store tenths of degrees above Tycho's tangent plane.

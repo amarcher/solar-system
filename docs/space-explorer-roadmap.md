@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Fly over the outer Galilean moons
+
+Open [Ganymede](https://spaceexplorer.tech/?scene=ganymede-grooves) or [Callisto](https://spaceexplorer.tech/?scene=callisto-basin). Look across the belts of narrow ridges on Ganymede, then follow the bright clusters along the darker hollows on Callisto. More → About this scene links to Galileo’s [grooves in Nippur Sulcus](https://science.nasa.gov/photojournal/grooves-and-craters-on-ganymede/) and [icy hills](https://science.nasa.gov/photojournal/callisto-close-up-with-jagged-hills/). Both sites are imagined with exaggerated relief. Stella receives the same distinction in flight and in the headset.
+
+Run `node scripts/check-titan-first-frame.mjs` against the production preview for desktop and portrait arrivals. Use `XR_LESSON=vr XR_FLIGHT_LINK=ganymede-grooves` and `XR_FLIGHT_LINK=callisto-basin` with `scripts/check-headset.mjs` for simulated VR. Check on a worn headset for fine detail stability while leaning and flying, with and without casting.
+
 ### See Earth’s shadow from the ground
 
 Open Earth’s Local sky. Choose the pink and blue arcs in Find in sky or ask Stella “Show me the Belt of Venus”. The evening view pauses opposite sunset. Play at 2 min/s to see the shadow climb into the pink band. Ask “What is that pink band?” or “Show me the Belt of Venus at dawn” for the reverse view. On Quest, ask from the Earth observatory. The room window frames the arch. In VR the compass stays fixed and Stella can give a turn from the initial heading. “Show the sky now” resets the headset clock.

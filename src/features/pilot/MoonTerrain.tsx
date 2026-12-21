@@ -61,7 +61,7 @@ export function MoonTerrain({
     const group = root.current!;
     if (!rockyWorld(id) && id !== 'moon' && id !== 'europa') {
       for (const m of [stream.material, detail])
-        m.defines = { ...m.defines, JOVIAN_ROCK: 1, ...(id === 'io' ? { IO_FLOW: 1 } : {}) };
+        m.defines = { ...m.defines, JOVIAN_ROCK: 1, ...(id === 'io' ? { IO_FLOW: 1 } : id === 'ganymede' ? { GROOVED_ICE: 1 } : {}) };
     }
     if (blendIce) {
       for (const m of [stream.material, detail]) m.defines = { ...m.defines, ICE_ASCENT: 1 };
