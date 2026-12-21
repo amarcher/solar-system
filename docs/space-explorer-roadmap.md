@@ -180,6 +180,12 @@ Run the scripted checks above and `node scripts/check-diameters.mjs http://local
 
 Run the diameter and stereo checks above. A 30 fps browser recording gave four one-way Earth–Moon crossings between 1.28 and 1.31 s. The room test checks that the anchor stays fixed. Check whether the faint divisions and tiny moon markers read clearly with the headset worn.
 
+## Flying through Titan’s haze
+
+From [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) or [Dragonfly](https://spaceexplorer.tech/?scene=titan), press ↑ to climb into orbit and ↓ to return. The amber atmosphere and blue rim are an artist’s impression. The flight camera keeps visible light as you move. For the separate infrared comparison, open [Titan’s detail view](https://spaceexplorer.tech/planets/saturn/moons/titan) and zoom in.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-titan-first-frame.mjs` against a production preview to sample the browser compositor across launch, ascent, return and the guided journey. Check the spectral comparison with `node scripts/check-titan-haze.mjs http://localhost:4331` and `BANDS=1 node scripts/check-headset.mjs http://localhost:4331`. The latter simulates stereo views. The browser captures showed coastline silhouettes over the globe during the fade, now handled by a single sky pass through dense mist. Intermittent black frames during sustained headset use and casting still need a device trace.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.

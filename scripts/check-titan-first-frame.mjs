@@ -96,6 +96,14 @@ try {
     await poster.waitFor({ state: 'detached', timeout: 10000 });
     await page.waitForTimeout(1200);
     const stages = [{ name: 'entry', start: 0 }];
+    if (scene === 'kraken' || scene === 'titan') {
+      stages.push({ name: 'ascent', start: frames.length });
+      await page.keyboard.press('ArrowUp');
+      await page.waitForTimeout(3400);
+      stages.push({ name: 'descent', start: frames.length });
+      await page.keyboard.press('ArrowDown');
+      await page.waitForTimeout(3000);
+    }
     if (journey) {
       const stage = async (name, next, duration) => {
         const button = (label) => page.getByRole('button', { name: label, exact: true });
@@ -118,8 +126,9 @@ try {
     }
     await cdp.send('Page.stopScreencast');
     assert.ok(frames.length > 3);
-    const { dark, jump } = await page.evaluate(
-      async ({ frames, entryEnd }) => {
+    const { dark, jump, amber } = await page.evaluate(
+      async ({ frames, entryEnd, orbitEnd }) => {
+        let amber = 0;
         let previous;
         let jump = 0;
         const ctx = new OffscreenCanvas(80, 45).getContext('2d', { willReadFrequently: true });
@@ -140,14 +149,23 @@ try {
           previous = pixels;
           let lit = 0;
           for (let p = 0; p < pixels.length; p += 4) if (pixels[p] > 25) lit++;
-          if (lit < 80 * 45 * 0.1) dark.push(i);
+          // Space itself is dark. Require a lit object, then check that
+          // Titan against space shows amber haze instead of gray infrared.
+          const ascending = i >= entryEnd && i < orbitEnd;
+          if (ascending && lit < 80 * 45 * 0.28) {
+            const center = ctx.getImageData(36, 19, 8, 6).data;
+            let color = 0;
+            for (let p = 0; p < center.length; p += 4) color += center[p] - center[p + 2];
+            if (color / 48 > 50) amber++;
+          }
+          if (lit < 80 * 45 * (orbitEnd && i >= entryEnd ? 0.025 : 0.1)) dark.push(i);
         }
-        return { dark, jump };
+        return { dark, jump, amber };
       },
-      { frames, entryEnd: stages[1]?.start ?? frames.length },
+      { frames, entryEnd: stages[1]?.start ?? frames.length, orbitEnd: stages.find(s => s.name === 'descent')?.start },
     );
     console.log(scene, {
-      frames: frames.length,
+      frames: frames.length, amber,
       jump: +jump.toFixed(2),
       dark: dark.map((frame) => ({ frame, stage: stages.findLast((s) => s.start <= frame).name })),
       errors,
@@ -155,6 +173,7 @@ try {
     // Gallery images previously jumped by 23–69 levels. Matching starting
     // cameras measured under 5, leaving room for different GPU timing.
     assert.ok(jump < 18, scene + ' entry changed by ' + jump.toFixed(2) + ' RGB levels');
+    if (stages[1]?.name === 'ascent') assert.ok(amber >= 3, 'missing amber Titan in orbit');
     assert.deepEqual(dark, []);
     assert.deepEqual(errors, []);
     await page.close();
