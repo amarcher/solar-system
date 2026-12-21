@@ -13,6 +13,7 @@ export const parkedPose = new Quaternion()
 export function scoutFlight(bearing: number, fixed: boolean) {
   return {
     guide: false,
+    stopAtTop: false,
     wash: undefined as { seconds: number; strength: number } | undefined,
     bearing,
     fixed,
@@ -65,6 +66,26 @@ export function sampleScout(f: ScoutFlight, seconds: number) {
     .multiply(f.yaw.setFromAxisAngle(up, lander.yaw + 0.32 * Math.sin(arc)));
   f.rotation.slerp(parkedPose, 1 - MathUtils.smootherstep(h, 0.12, 2.25));
   return f;
+}
+
+export const summit = scoutDuration / 2;
+export function scoutLeg(seconds: number) {
+  return seconds < summit ? 'out' : seconds < 21 ? 'turn' : 'home';
+}
+
+// Use the rendered flight clock even if a frame spans the requested stop.
+// No wall timer can fire after a seek, departure or visit to another world.
+export function advanceScout(f: ScoutFlight, dt: number) {
+  const before = scoutLeg(f.seconds);
+  const t = f.seconds + Math.min(dt, 0.08);
+  if (f.stopAtTop && t >= summit) {
+    // The old render may run again before React publishes the paused pose.
+    sampleScout(f, summit);
+    return 'hold';
+  }
+  sampleScout(f, t);
+  if (f.seconds >= scoutDuration) return 'land';
+  if (scoutLeg(f.seconds) !== before) return 'leg';
 }
 
 export function scoutRequest(q: string) {

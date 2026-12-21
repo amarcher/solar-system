@@ -2,7 +2,7 @@ import { guideNote, guideRequest, scoutReading } from './scoutGuide';
 import { sandNote, sandRequest } from './washField';
 import { useState } from 'react';
 import { seekRequest, seekScout } from './scoutSeek';
-import { scoutDuration, scoutNote, scoutRequest, type ScoutFlight } from './scout';
+import { advanceScout, summit, scoutDuration, scoutNote, scoutRequest, type ScoutFlight } from './scout';
 import { rotorMotion } from './rotors';
 
 export const rotorNote =
@@ -25,6 +25,8 @@ export function useRotorDrive(
   if ((!available || !launch) && marked) setMarked(false);
   const [gentle, setGentle] = useState(false);
   const [running, setRunning] = useState(false);
+  const [landed, setLanded] = useState(false);
+  if (landed && (!available || sampling || running)) setLanded(false);
   const [flight, setFlight] = useState<ScoutFlight>();
   if ((!marked || running || flight) && before) setBefore(false);
   const compareBed = marked && !running && !flight && !!launch;
@@ -41,6 +43,7 @@ export function useRotorDrive(
     if (flight) return 'A scouting loop is already in progress.';
     if (paused) return 'Resume the simulation first.';
     setRunning(false);
+    setLanded(false);
     setFlight(launch());
     return 'Starting the scouting flight. ' + scoutNote;
   };
@@ -61,7 +64,7 @@ export function useRotorDrive(
   }
   function showGuide(guide: boolean) {
     if (!flight) return 'Start a scouting flight beside Dragonfly on Titan first.';
-    if (flight.guide !== guide) setFlight({ ...flight, guide });
+    if (flight.guide !== guide) setFlight({ ...flight, guide, stopAtTop: guide && flight.stopAtTop });
     return guide ? guideNote : 'Flight path hidden.';
   }
   const watch = (fixed: boolean) => {
@@ -110,7 +113,24 @@ export function useRotorDrive(
     guideLabel: flight?.guide ? 'Hide flight path' : 'Show flight path',
     toggleGuide: () => showGuide(!flight?.guide),
     watch,
-    touchdown: () => setFlight(undefined),
+    landed,
+    advance(dt: number) {
+      if (!flight || paused) return;
+      switch (advanceScout(flight, dt)) {
+        case 'land':
+          setFlight(undefined);
+          setLanded(true);
+          break;
+        case 'hold':
+          setFlight({ ...flight, stopAtTop: false });
+          setHeld?.(true);
+          break;
+        case 'leg':
+          // Publish only chapter boundaries, never every rendered tick.
+          setFlight({ ...flight });
+          break;
+      }
+    },
     running: running || !!flight,
     paused,
     label: running ? 'Stop the rotors' : 'Spin the rotors',
@@ -121,6 +141,21 @@ export function useRotorDrive(
         .trim()
         .replace(/[.!?]+$/, '')
         .replace(/^(?:stella,? )?(?:(?:can|could|would) (?:you|we) )?(?:please )?/, '');
+      if (flight && setHeld) {
+        if (
+          /^(?:pause|stop|hold) (?:the flight |dragonfly )?at (?:the |its )?(?:highest point|top of the loop)$/.test(
+            q,
+          )
+        ) {
+          if (paused || flight.seconds >= summit) return seek(summit);
+          setFlight({ ...flight, guide: true, stopAtTop: true });
+          return 'The scouting flight will pause at the highest point. Say “cancel the stop” to keep flying.';
+        }
+        if (flight.stopAtTop && /^(?:cancel (?:the )?stop|keep flying)$/.test(q)) {
+          setFlight({ ...flight, stopAtTop: false });
+          return 'The stop is canceled.';
+        }
+      }
       const seconds = flight && seekRequest(q);
       if (seconds !== undefined) return seek(seconds);
       const guide = guideRequest(q);

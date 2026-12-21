@@ -1,6 +1,6 @@
 import { TitanVisibility } from './titanVisibility';
 import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
-import {sampleScout,scoutDuration,pad,parkedPose} from '../dragonfly/scout';
+import {pad,parkedPose} from '../dragonfly/scout';
 import {ScoutGuide} from '../dragonfly/FlightPath';
 import {bedWidth} from '../dragonfly/sandBed';
 import {Downwash} from '../dragonfly/Downwash';
@@ -675,7 +675,22 @@ void main(){
 // Keep the dune palette, lee light, skid shadow and altitude fog in stereo.
 // Filter wind ripples and grit by pixel footprint instead of tracing nearby
 // stones and their shadows for every fragment in both eyes.
-const sandTraces = `
+const surveyRing = `
+uniform bool survey;
+// Project a one-metre radius on the actual dunes and stones beneath the
+// height ruler. Anti-alias the far side at grazing angles in each eye.
+vec3 surveyRing(vec3 color,vec2 p){
+ if(!survey || parked<=0.)return color;
+ float r=length(p-craftPose.xy);
+ float aa=max(.008,.55*fwidth(r));
+ float rim=abs(r-1.);
+ float strength=smoothstep(.3,1.4,craftPose.z)*(1.-smoothstep(.12,.65,aa));
+ float coverage=1.-smoothstep(.018,.018+aa,rim);
+ float halo=1.-smoothstep(.03,.14+aa,rim);
+ return mix(color,vec3(1.,.68,.23),strength*(.8*coverage+.17*halo));
+}
+`;
+const sandTraces = surveyRing + `
 uniform sampler2D washMap;
 uniform float washLevel;
 uniform bool originalBed;
@@ -713,6 +728,7 @@ void main(){
  c*=shade*(.81+.27*drift+.39*fleck+.57*grain+.16*(noise(p*3.2)-.5));
  c*=shiftedSand(p,footprint,fleck);
  c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit)*landingLight(p,sunlit,0.);
+ c=surveyRing(c,p);
  gl_FragColor=atmosphere(c,0.);
 }
 `;
@@ -1006,6 +1022,7 @@ void main(){
  if(!mare){
    c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit);
    c*=landingLight(p,sunlit,0.);
+   c=surveyRing(c,p);
    c*=1.+driftTail*smoothstep(.46,1.44,s)*vec3(.34,.39,.37);
    float exposure=smoothstep(.09,.77,length(duneTravel(point)));
    c*=1.-(.42-.13*exposure)*sunlit*(1.-shadow);
@@ -1138,7 +1155,7 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }`;
 const stoneColor =
-  common +
+  common + surveyRing +
   `
 varying vec3 N;
 varying float seed;
@@ -1178,6 +1195,7 @@ void main(){
    c=mix(c,vec3(.34,.19,.11),sweep*(.16+.29*fineStone));
    c+=vec3(.087,.061,.034)*pow(max(0.,1.-abs(dot(n,normalize(cameraPosition-point)))),3.)*max(n.y,0.);
    c*=landingLight(point.xz,direct,elevation);
+   c=surveyRing(c,point.xz);
  }else if(photographic){
    float direct=coastalLight(point);
    vec2 uv=point.xz+point.y*vec2(.42,-.87);
@@ -1248,6 +1266,7 @@ function useTitanResources(native?: TrackedSite) {
       washLevel: { value: 0 },
       originalBed: { value: false },
       parked: { value: 0 },
+      survey:{value:false},
       craftPose:{value:new Vector4(pad.x,pad.z,0,0)},
       scoutTime:{value:0},
       craftFocus: { value: 0 },
@@ -1519,10 +1538,8 @@ function Dragonfly({
     if (!vehicle.current?.visible)return;
     uniforms.parked.value = Math.min(1, uniforms.parked.value + dt * 2.5);
     const flight=drive?.flight;
-    if(flight && !drive.paused){
-      sampleScout(flight,flight.seconds+Math.min(dt,.08));
-      if(flight.seconds>=scoutDuration)drive.touchdown();
-    }
+    drive?.advance(dt);
+    uniforms.survey.value=!!flight?.guide;
     const position=flight?.position??pad;
     vehicle.current.position.copy(position);
     vehicle.current.quaternion.copy(flight?.rotation??parkedPose);
@@ -1717,6 +1734,7 @@ export function TitanLandscape({
   const ready = useRef(false);
   const inspection = useMemo(() => new InspectionCamera(), []);
   const follow=useRef<number | null>(null);
+  const surveyBlend=useRef(0);
   useEffect(() => {
     const state = view.current;
     const ray = new Raycaster();
@@ -1785,7 +1803,10 @@ export function TitanLandscape({
     if (!visible || cruise?.moving) inspection.reset();
     else inspection.apply(eye, view.current.inspection, dt, !!view.current.instant);
     const scout=drive?.flight;
-    if(!scout)follow.current=null;
+    if(!scout){
+      follow.current=null;
+      surveyBlend.current=0;
+    }
     if (scout && view.current.inspection) {
       const target=Number(!scout.fixed);
       const delta=1.25*Math.min(.08,dt);
@@ -1796,7 +1817,19 @@ export function TitanLandscape({
       const pullback=mix*scout.follow*(eye.aspect<.8?.31:.63);
       eye.position.sub(pad);
       eye.position.y-=.8;
-      eye.position.multiplyScalar(1+pullback).addScaledVector(scout.position,mix).addScaledVector(pad,1-mix);
+      // Frame both the vehicle and the ruler's footprint when following
+      // the guide. Blend the rig, leaving the visitor's lens and yaw alone.
+      // Fixed observers (including reduced motion) keep the original eye.
+      const guided=Number(scout.guide);
+      surveyBlend.current=MathUtils.clamp(guided,surveyBlend.current-delta,surveyBlend.current+delta);
+      const span=scout.height*mix*MathUtils.smootherstep(surveyBlend.current,0,1)
+        *MathUtils.smoothstep(eye.aspect,.5,1.15);
+      eye.position.multiplyScalar(1+pullback+.11*span);
+      if(span>0){
+        eye.position.y+=span*.32;
+        eye.rotation.x=-Math.atan2(eye.position.y+span*.43,Math.hypot(eye.position.x,eye.position.z));
+      }
+      eye.position.addScaledVector(scout.position,mix).addScaledVector(pad,1-mix);
       eye.position.y=Math.max(eye.position.y+.8,duneHeight(eye.position.x,eye.position.z)+.54);
     }
     // Estimate how far the eye sweeps across the site over a short exposure.
