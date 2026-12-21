@@ -1,3 +1,4 @@
+import { flightEntry } from './features/pilot/flightEntry';
 import { auroraRequest } from './features/pilot/auroraStudy';
 import {Descent,route as venusRoute,requestDescent} from './features/venus/descent';
 import {restoreStudy} from './features/interior/studyLink';
@@ -1925,9 +1926,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         mapOpen={!!dragonfly.view}
         enteringEuropa={expedition === 'europa'}
         prepareJupiter={prepareJupiter || !!holdingOcean}
-        entryScene={expedition === 'kraken' || expedition === 'titan' ||
-          expedition === 'tide-lineup' || expedition === 'eclipse' ? expedition :
-          expedition === 'link' ? pilotBackdrop : undefined}
+        entryScene={expedition === 'kraken' || expedition === 'titan' ? expedition :
+          expedition === 'link' ? pilotBackdrop : flightEntry(expedition)}
         meeting={meetings.pair}
         stormGuide={storm}
         interior={holdingOcean ? departingOcean : interior}

@@ -64,12 +64,20 @@ dialog[open] img:is([data-titan-entry], [data-flight-entry]) {
   --arrival-image: url('/scenes/arrival/tide-lineup.webp');
   --flight-size: min(100%, 275dvh) auto;
 }
+[data-flight-entry="europa"] { --arrival-image: url('/scenes/arrival/europa.webp'); }
+[data-flight-entry="io-plains"] { --arrival-image: url('/scenes/arrival/io-plains.webp'); }
+[data-flight-entry="ganymede-grooves"] { --arrival-image: url('/scenes/arrival/ganymede-grooves.webp'); }
+[data-flight-entry="callisto-basin"] { --arrival-image: url('/scenes/arrival/callisto-basin.webp'); }
 [data-flight-entry="eclipse"] { --arrival-image: url('/scenes/arrival/eclipse.webp'); }
 @media (aspect-ratio < 1) {
   [data-flight-entry="tide-lineup"] {
     --arrival-image: url('/scenes/arrival/tide-lineup-portrait.webp');
     --flight-size: auto min(100%, 275vw);
   }
+  [data-flight-entry="europa"] { --arrival-image: url('/scenes/arrival/europa-portrait.webp'); }
+  [data-flight-entry="io-plains"] { --arrival-image: url('/scenes/arrival/io-plains-portrait.webp'); }
+  [data-flight-entry="ganymede-grooves"] { --arrival-image: url('/scenes/arrival/ganymede-grooves-portrait.webp'); }
+  [data-flight-entry="callisto-basin"] { --arrival-image: url('/scenes/arrival/callisto-basin-portrait.webp'); }
   [data-flight-entry="eclipse"] { --arrival-image: url('/scenes/arrival/eclipse-portrait.webp'); }
 }
 #root[data-flight-entry]:empty,

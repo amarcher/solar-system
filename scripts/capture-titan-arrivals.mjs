@@ -11,8 +11,9 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
 });
 try {
+  const moons = process.env.FLIGHT_ENTRY === 'moons';
   const flights = !!process.env.FLIGHT_ENTRY;
-  for (const name of flights ? ['eclipse', 'tide-lineup'] : ['coast', 'dunes', 'reduced-dunes']) {
+  for (const name of moons ? ['europa', 'io-plains', 'ganymede-grooves', 'callisto-basin'] : flights ? ['eclipse', 'tide-lineup'] : ['coast', 'dunes', 'reduced-dunes']) {
     for (const portrait of [false, true]) {
       const page = await browser.newPage({
         viewport: portrait ? { width: 540, height: 1080 } : { width: 1440, height: 810 },

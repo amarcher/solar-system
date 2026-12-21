@@ -1,3 +1,4 @@
+import { flightEntry, type FlightEntry } from '../../features/pilot/flightEntry';
 import {Descent} from '../../features/venus/descent';
 import {VenusLayer} from '../../features/venus/Venus';
 import {BlueDot} from '../../features/dot/model';
@@ -110,7 +111,7 @@ interface SolarSystemSceneProps {
   mapOpen?: boolean;
   enteringEuropa?: boolean;
   prepareJupiter?: boolean;
-  entryScene?: 'kraken' | 'titan' | 'tide-lineup' | 'eclipse';
+  entryScene?: 'kraken' | 'titan' | FlightEntry;
   meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
@@ -197,12 +198,24 @@ function LineupOpening({ ready }: { ready: () => void }) {
   const io = usePlanetTexture('io');
   const europa = usePlanetTexture('europa');
   const ganymede = usePlanetTexture('ganymede');
+  return <MapOpening loaded={!!(io && europa && ganymede)} ready={ready} />;
+}
+
+function MoonOpening({ ready }: { ready: () => void }) {
+  // Wait for the same diffuse map as PlanetMesh. Its optional Hubble
+  // overlay can continue to refine the bands on slow connections.
+  const { settings } = useGraphicsQuality();
+  const jupiter = usePlanetTexture('jupiter', { maxWidth: settings.bodyWidth });
+  return <MapOpening loaded={!!jupiter} ready={ready} />;
+}
+
+function MapOpening({ loaded, ready }: { loaded: boolean; ready: () => void }) {
   const [expired, setExpired] = useState(false);
   useEffect(() => {
     const timeout = setTimeout(() => setExpired(true), 1800);
     return () => clearTimeout(timeout);
   }, []);
-  return expired || (io && europa && ganymede) ? <AfterFirstFrame ready={ready} /> : null;
+  return expired || loaded ? <AfterFirstFrame ready={ready} /> : null;
 }
 
 function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
@@ -214,10 +227,11 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const [initialEntry, setInitialEntry] = useState(!!entryScene);
   // A gallery launch clears the visit while the new pilot loads. Keep
   // the same first frame as a direct link until its replacement draws.
-  const flight = entryScene === 'tide-lineup' || entryScene === 'eclipse' ? entryScene : undefined;
+  const flight = flightEntry(entryScene);
   const [pendingFlight, setPendingFlight] = useState(flight);
   const opening = !visit ? flight : pendingFlight === flight ? pendingFlight : undefined;
   if (pendingFlight !== opening) setPendingFlight(opening);
+  const openingCover = useRef<HTMLDivElement>(null);
   const deferOrbitMaps = !!entryScene;
   const pilot = visit?.settings.pilot;
   const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
@@ -265,6 +279,15 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   useEffect(() => {
     if (initialEntry && !deferring) setInitialEntry(false);
   }, [initialEntry, deferring]);
+  function revealFlight() {
+    const remove = () => setPendingFlight(current => current === opening ? undefined : current);
+    const cover = openingCover.current;
+    if (!cover?.animate || reducedMotion || opening === 'eclipse' || opening === 'tide-lineup') return remove();
+    if (cover.getAnimations().length) return;
+    // The sky and moving flight have advanced since the still was captured.
+    const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+    fade.onfinish = remove;
+  }
   const planetRotation = useRef(new Quaternion());
   const satelliteZoom = useRef(96);
   const rubinSelection = rubin?.asteroids.find((a) => a.id === rubin.selectedId);
@@ -333,8 +356,10 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         <GraphicsRecovery change={setGraphics} />
         {graphics === 'restoring' && <AfterFirstFrame ready={() => setGraphics('ready')} />}
         {opening && visit && graphics === 'ready' && (lineup
-          ? <LineupOpening ready={() => setPendingFlight(current => current === opening ? undefined : current)} />
-          : <AfterFirstFrame ready={() => setPendingFlight(current => current === opening ? undefined : current)} />)}
+          ? <LineupOpening ready={revealFlight} />
+          : opening === 'eclipse' || opening === 'tide-lineup'
+            ? <AfterFirstFrame ready={revealFlight} />
+            : <MoonOpening ready={revealFlight} />)}
         <EntryIce.Provider value={entryIce}>
         <FocusedSpaceProvider special={!!visit || !!moonFrame} nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
@@ -494,7 +519,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         </EntryIce.Provider>
       </Canvas>
       {graphics !== 'ready' && <RecoveryCover titan={onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined} />}
-      {graphics === 'ready' && opening && <div aria-hidden="true" data-flight-entry={opening} />}
+      {graphics === 'ready' && opening && <div key={opening} ref={openingCover} aria-hidden="true" data-flight-entry={opening} />}
       {graphics === 'ready' && poster && <div key={poster} ref={landscapeCover} aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>
         <Photo path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {

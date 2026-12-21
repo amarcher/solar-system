@@ -1,3 +1,4 @@
+import { flightEntry } from './flightEntry';
 import './ScenePreview.css';
 
 export function ScenePreview({ id, playing }: { id: string; playing?: string }) {
@@ -8,7 +9,7 @@ export function ScenePreview({ id, playing }: { id: string; playing?: string }) 
         alt=""
         width="720"
         height="450"
-        data-flight-entry={id === 'tide-lineup' || id === 'eclipse' ? id : undefined}
+        data-flight-entry={flightEntry(id)}
         data-titan-entry={id === 'kraken' || id === 'titan' ? id : undefined}
       />
       {playing === id && (

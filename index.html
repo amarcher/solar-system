@@ -129,7 +129,7 @@
       }
       if (arrival === 'kraken' || arrival === 'titan') {
         document.getElementById('root').dataset.titanEntry = arrival;
-      } else if (arrival === 'tide-lineup' || arrival === 'eclipse') {
+      } else if (['tide-lineup', 'eclipse', 'europa', 'io-plains', 'ganymede-grooves', 'callisto-basin'].includes(arrival)) {
         document.getElementById('root').dataset.flightEntry = arrival;
       }
     </script>
