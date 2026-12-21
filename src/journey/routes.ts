@@ -165,6 +165,18 @@ export type Stop =
   | RingStop
   | (typeof stops)[number]['scene']
   | (typeof dance)[number]['scene'];
+// These chapters have different scales and no continuous camera path.
+// The ring chapter includes both the ice field and Pan's wake experiment.
+const dissolves: readonly [Stop, Stop][] = [
+  ['ice', 'resonance'],
+  ['resonance', 'tide-lineup'],
+  ['tide-lineup', 'europa'],
+  ['tide-lineup', 'io-flex'],
+];
+export function dissolveChapters(from: Stop, to: Stop) {
+  return dissolves.some(([a, b]) => (from === a && to === b) || (from === b && to === a));
+}
+
 export type Chapter = {
   scene: Stop;
   title: string;

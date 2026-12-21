@@ -1,9 +1,18 @@
 import { readChapter } from './chapterLink';
-import { linkedJourney, routes } from './routes';
+import { dissolveChapters, linkedJourney, routes } from './routes';
 import { describe, it, expect } from 'vitest';
 import { destination, journeyRequest, stops } from './outerWorlds';
 
 describe('Outer Worlds', () => {
+  it('keeps the continuous flight from Titan and blends the changes of scale both ways', () => {
+    expect(dissolveChapters('kraken', 'ice')).toBe(false);
+    for (const [a, b] of [['ice','resonance'], ['resonance','tide-lineup'],
+      ['tide-lineup','europa'], ['tide-lineup','io-flex']] as const) {
+      expect(dissolveChapters(a, b)).toBe(true);
+      expect(dissolveChapters(b, a)).toBe(true);
+    }
+  });
+
   it('restores all five web chapters in the headset including the ring visit', () => {
     const links = [
       '/planets/saturn?scene=kraken',
