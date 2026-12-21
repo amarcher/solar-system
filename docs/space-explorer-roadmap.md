@@ -748,6 +748,12 @@ A production browser received a cached 404 for the hashed room entry while the i
 
 Exercise the first-request failure in XR_BOOT and the sustained outage with a delayed helper in check-explorer. Check a single session, the linked destination, the room security policy and the manual return after service recovers.
 
+### Kraken Mare stereo sky
+
+The headset draws sky patches that can reach either eye. Each patch encloses its original triangles. A small margin absorbs changes in viewing direction before the index list needs another upload. Translation has no effect because the sky follows the viewer. If stereo tracking is unavailable the entire dome is submitted. The cloud, rain and water shaders are unchanged.
+
+Run the stereo terrain visibility command below with a production build. It also restores the full sky and compares both RGB buffers through four turns and two upward views. With the simulated headset at the shore, the sky fell from 25,056 to 4,480 triangles per eye, bringing the whole landscape from 86,648 to 66,072. Looking almost straight up used 8,688 sky triangles. The horizontal terrain selection still draws more ground near vertical views. Measure sustained headset performance and casting separately.
+
 ### Titan stereo terrain visibility
 
 Before submitting Titan’s stones, project each tracked eye’s view onto the ground. Keep a shared list that includes cells visible to either eye and allows for each stone’s footprint. Preserve the full angular range when looking vertically. The browser landscape, rock shapes, terrain, rain and simulation speed are unchanged.

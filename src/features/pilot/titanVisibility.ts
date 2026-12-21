@@ -1,3 +1,4 @@
+import { skySelection } from './titanSkyVisibility';
 import {
   DynamicDrawUsage,
   InstancedBufferAttribute,
@@ -14,7 +15,7 @@ import {
 // Looking straight down (or up) can leave no safe edges. Keep the full circle.
 class Footprint {
   private world = new Matrix4();
-  private corners = Array.from({ length: 4 }, () => new Vector3());
+  readonly corners = Array.from({ length: 4 }, () => new Vector3());
   private edges = Array.from({ length: 4 }, () => new Vector3());
   private count = 0;
 
@@ -140,6 +141,12 @@ export class TitanVisibility {
     if (!this.stereo) return;
     this.left.update(eyes[0], origin);
     this.right.update(eyes[1], origin);
+  }
+
+  sky() {
+    const select = skySelection();
+    return (geometry?: BufferGeometry) =>
+      select(geometry, this.stereo, this.left.corners, this.right.corners);
   }
 
   grid() {
