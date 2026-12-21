@@ -169,3 +169,11 @@
 }
 .ice-view aside .ocean-question svg { flex: none; }
 .ice-view aside .ocean-question:is(:hover, :focus-visible) { border-color: currentColor; }
+
+.ice-view__caption {
+  align-self: center;
+  margin-right: auto;
+  color: white;
+  text-shadow: 0 1px 6px #000, 0 0 12px #000;
+  font-size: clamp(13px, 3.5vw, 16px);
+}

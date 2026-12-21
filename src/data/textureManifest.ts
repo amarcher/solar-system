@@ -158,6 +158,26 @@ export const panCassini: TextureAsset = {
   },
 };
 
+export const daphnisCassini: TextureAsset = {
+  id: 'cassini-daphnis-up-close', bodyId: 'daphnis', kind: 'photograph',
+  variants: [{path: '/textures/cassini/PIA21056.jpg', width: 1020, height: 1020, detailOnly: true}],
+  provenance: {
+    status: 'verified', credit: 'NASA/JPL-Caltech/Space Science Institute',
+    sourceUrl: 'https://science.nasa.gov/resource/daphnis-up-close/', licenseUrl: NASA_TERMS,
+    notes: 'Cassini PIA21056, 16 Jan 2017. Daphnis and the Keeler Gap. Original JPEG with optional in-view magnification.',
+  },
+};
+
+export const waveShadowsCassini: TextureAsset = {
+  id: 'cassini-rippling-shadows', bodyId: 'daphnis', kind: 'photograph',
+  variants: [{path: '/textures/cassini/PIA11654.jpg', width: 1220, height: 896, detailOnly: true}],
+  provenance: {
+    status: 'verified', credit: 'NASA/JPL/Space Science Institute',
+    sourceUrl: 'https://science.nasa.gov/resource/rippling-shadows/', licenseUrl: NASA_TERMS,
+    notes: 'Cassini PIA11654, 8 Jun 2009. Vertical waves at the Keeler Gap near equinox. Original JPEG with optional in-view magnification.',
+  },
+};
+
 export const enceladusSouth: TextureAsset = {
   id: 'enceladus-south', bodyId: 'enceladus', kind: 'polar',
   variants: [{path: '/textures/cassini/enceladus-south.jpg', width: 2048, height: 2048, detailOnly: true}],
@@ -209,6 +229,8 @@ export const textureManifest: readonly TextureAsset[] = [
   earthNightMap,
   enceladusSouth,
   panCassini,
+  waveShadowsCassini,
+  daphnisCassini,
   jupiterCloudMap,
   ...(Object.keys(solarSystemScopeFiles) as (keyof typeof solarSystemScopeFiles)[]).map(solarSystemScopeAsset),
   ...Object.entries(publicDomainMaps).map(([bodyId, map]): TextureAsset => ({

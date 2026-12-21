@@ -280,7 +280,7 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: (wide?: boolean)
   if (view.pan)
     return (
       <group key="pan" pointerEvents="auto" name="Encke Gap">
-        <group visible={view.plate?.status!=='ready'}>
+        <group visible={!view.showingPhoto}>
           <PanWake view={view} tap={tap} />
         </group>
         {view.plate && <PanPhoto view={view} plate={view.plate} tap={tap}/>}
@@ -467,7 +467,7 @@ function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
   camera.aspect = aspect;
   camera.fov = aspect < 0.9 ? 86 : 65;
   if (view.diagram) {
-    const span = view.plate?.status==='ready' ? Math.max(.53,.54/aspect) : (aspect < 0.9 ? 0.82 : 0.58) / view.diagram.zoom;
+    const span = view.showingPhoto ? Math.max(.53,.54/aspect) : (aspect < 0.9 ? 0.82 : 0.58) / view.diagram.zoom;
     camera.fov = (2 * Math.atan(span) * 180) / Math.PI;
     camera.rotation.set(0, 0, 0);
   } else camera.rotation.set(view.pitch, view.angle, 0, 'YXZ');

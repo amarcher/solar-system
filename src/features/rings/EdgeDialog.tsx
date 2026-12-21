@@ -4,7 +4,7 @@ import { orbitComparison, breakupBrief, breakupLabel, minutes, type Breakup } fr
 import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
-import { panSource, panBrief, panCredit, panPhotoLabel, panReturn, plateReading } from './pan';
+import { panSource, panBrief, ringPhotos, panPhotoLabel, panReturn, plateReading } from './pan';
 import { contactSource } from './contact';
 import { edgeBrief, type RingVisit } from './edge';
 import './edge.css';
@@ -51,6 +51,8 @@ export function EdgeDialog({
   const approaching = view.approach < 1;
   const leave = () => study?.paired ? study.showBoth(false) : (view.plate ? view.photograph(false) : view.diagram ? view.setPan(false) : back());
   const dialog = useRef<HTMLDialogElement>(null);
+  const swipe = useRef(false);
+  const photo = view.plate && ringPhotos[view.plate.photo];
   const dragged = useRef(false);
   const start = useRef([0, 0]);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
@@ -132,7 +134,13 @@ export function EdgeDialog({
         e.stopPropagation();
         if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return;
         if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
-        if (view.plate) return;
+        if (view.plate) {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            view.turnPhoto(e.key === 'ArrowRight' ? 1 : -1);
+          }
+          return;
+        }
         if (e.key === ' ') {
           if (study) study.play();
           else view.command(view.paused ? 'play' : 'pause', back);
@@ -170,11 +178,20 @@ export function EdgeDialog({
           }
         }}
         onPointerDown={(e) => {
+          swipe.current = fingers.current.size === 0;
           dragged.current = fingers.current.size > 0;
           start.current = [e.clientX, e.clientY];
           e.currentTarget.setPointerCapture(e.pointerId);
           fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           pinchStart.current = span();
+        }}
+        onPointerUp={(e) => {
+          if (!view.plate || !swipe.current) return;
+          const dx = e.clientX - start.current[0];
+          if (Math.abs(dx) > Math.max(48, 1.5 * Math.abs(e.clientY - start.current[1]))) {
+            dragged.current = true;
+            view.turnPhoto(dx < 0 ? 1 : -1);
+          }
         }}
         onLostPointerCapture={(e) => fingers.current.delete(e.pointerId)}
         onPointerMove={(e) => {
@@ -218,6 +235,7 @@ export function EdgeDialog({
       {view.opening === 1 && guide}
       <header>
         {button('back', study?.paired ? study.pairLabel : view.plate ? panReturn : diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
+        {view.plate?.status === 'ready' && <span className="ice-view__caption" aria-live="polite">{photo?.title}</span>}
         {!approaching && !diagram && view.opening===1 &&
           button(view.sun.shadow?'light':'occultation',view.sun.label,()=>view.selectShadow())}
         {study?.status === 'ready' && !study.paired && button('bothOrbits', study.pairLabel, () => study.showBoth())}
@@ -254,19 +272,19 @@ export function EdgeDialog({
             </>
           ) : view.pan ? (
             <>
-              {view.plate ? <>{plateReading(view.plate)} {panCredit}</> : <>{panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
+              {view.plate ? <>{plateReading(view.plate)} {photo?.credit}</> : <>{panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
               enlarged up to 19× and along-orbit distances divided by six. One second represents about 1.85
               hours. The bright grains trace the ice flow.</>}
               <a
-                href={panSource}
+                href={photo?.source ?? panSource}
                 target="_blank"
                 rel="noreferrer"
               >
-                Cassini · Pan’s wakes ↗
+                Cassini · {photo?.title ?? 'Pan’s wakes'} ↗
               </a>
-              <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">
+              {(!view.plate || view.plate.photo === 'pan') && <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">
                 JPL · Pan’s gravity ↗
-              </a>
+              </a>}
             </>
           ) : (
             <>
@@ -285,8 +303,11 @@ export function EdgeDialog({
       )}
       {view.plate ? (
         <footer>
-          {view.plate.status==='ready' ? button('lens',view.plate.close?'Show both views':'Find Pan in the photograph',()=>view.magnifyPan())
+          {button('previousPhoto', ringPhotos[view.adjacentPhoto(-1)].title, () => view.turnPhoto(-1))}
+          {view.plate.status === 'ready' && photo
+            ? button('lens', view.plate.close ? photo.full : photo.focus, () => view.magnifyPan())
             : <span role="status">{plateReading(view.plate)}</span>}
+          {button('nextPhoto', ringPhotos[view.adjacentPhoto(1)].title, () => view.turnPhoto(1))}
         </footer>
       ) : view.rain ? (
         <footer>

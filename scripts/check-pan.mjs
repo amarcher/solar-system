@@ -44,27 +44,71 @@ try {
     await p.waitForTimeout(1100);
     assert.ok(paused.equals(await image()), 'did not restore held model');
     await press('See Cassini’s photograph of Pan');
-    await p.getByRole('button',{name:'Find Pan in the photograph'}).waitFor();
+    await p.getByRole('button', { name: 'Find Pan in the photograph' }).waitFor();
     await p.waitForTimeout(250);
-    const full=await image();
+    const full = await image();
     assert.ok(!paused.equals(full));
-    if(process.env.SHOTS)await p.screenshot({path:'/tmp/pan-photo-'+touch+'.jpg',quality:95});
-    if(touch){
-      const session=await p.context().newCDPSession(p);
-      const pinch=(type,span)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:span?
-        [-1,1].map((sign,id)=>({id,x:width/2+sign*span,y:height/2})):[]});
-      await pinch('touchStart',40);
-      await pinch('touchMove',90);
-      await pinch('touchEnd',0);
+    if (process.env.SHOTS) await p.screenshot({ path: '/tmp/pan-photo-' + touch + '.jpg', quality: 95 });
+    if (touch) {
+      const session = await p.context().newCDPSession(p);
+      const pinch = (type, span) =>
+        session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: span
+            ? [-1, 1].map((sign, id) => ({ id, x: width / 2 + sign * span, y: height / 2 }))
+            : [],
+        });
+      await pinch('touchStart', 40);
+      await pinch('touchMove', 90);
+      await pinch('touchEnd', 0);
       await session.detach();
-      await p.getByRole('button',{name:'Show both views'}).waitFor();
-    }else await press('Find Pan in the photograph');
+      await p.getByRole('button', { name: 'Show both views' }).waitFor();
+    } else await press('Find Pan in the photograph');
     await p.waitForTimeout(300);
     assert.ok(!full.equals(await image()));
-    if(process.env.SHOTS)await p.screenshot({path:'/tmp/pan-close-'+touch+'.jpg',quality:95});
+    if (process.env.SHOTS) await p.screenshot({ path: '/tmp/pan-close-' + touch + '.jpg', quality: 95 });
+    const ready = (name) => p.getByRole('button', { name, exact: true }).waitFor();
+    const heldPan = await image();
+    let release;
+    const loading = new Promise(resolve => { release = resolve; });
+    const slow = async route => { await loading; await route.continue(); };
+    await p.route('**/PIA21056.jpg', slow);
+    const requested = p.waitForRequest('**/PIA21056.jpg');
+    await press('Daphnis up close');
+    await requested;
+    await p.waitForTimeout(350);
+    assert.ok(heldPan.equals(await image()), 'lost Pan before Daphnis loaded');
+    release();
+    await ready('Find Daphnis');
+    await p.unroute('**/PIA21056.jpg', slow);
+    await p.waitForTimeout(280);
+    const moon = await image();
+    assert.ok(!moon.equals(full));
+    await tap();
+    await ready('Show the Keeler Gap');
+    await p.waitForTimeout(250);
+    assert.ok(!moon.equals(await image()));
+    if (process.env.SHOTS) await p.screenshot({ path: '/tmp/ring287/moon-' + touch + '.png' });
+    if (touch) {
+      const input = await p.context().newCDPSession(p);
+      for (const [type, x] of [
+        ['touchStart', 310],
+        ['touchMove', 155],
+        ['touchEnd', 0],
+      ])
+        await input.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: height / 2 }] : [] });
+      await input.detach();
+    } else await p.keyboard.press('ArrowRight');
+    await ready('Inspect the wave shadows');
+    await p.waitForURL((url) => url.searchParams.get('ringPhoto') === 'shadows');
+    const share = p.url();
+    await press('Inspect the wave shadows');
+    await ready('Show the full shadow photograph');
+    await p.waitForTimeout(300);
+    if (process.env.SHOTS) await p.screenshot({ path: '/tmp/ring287/shadow-' + touch + '.png' });
     await press('Back to Pan’s wakes');
     await p.waitForTimeout(300);
-    assert.ok(paused.equals(await image()),'photo changed the held ring view');
+    assert.ok(paused.equals(await image()), 'photo changed the held ring view');
     await press('Resume drift');
     await p.waitForTimeout(400);
     assert.ok(!paused.equals(await image()), 'motion did not resume');
@@ -75,6 +119,12 @@ try {
     await press('Back to ring ice');
     await press('Back to Saturn');
     await p.locator('.ice-view').waitFor({ state: 'detached' });
+    await p.goto(share);
+    await ready('Inspect the wave shadows');
+    await press('Daphnis up close');
+    await ready('Find Daphnis');
+    await press('Pan’s wakes');
+    await ready('Find Pan in the photograph');
     assert.deepEqual(errors, []);
     console.log('Shared Pan view, held frame, gravity toggles, motion and navigation passed', { touch });
     await p.close();

@@ -29,6 +29,35 @@ describe('Pan and the Encke wakes', () => {
     expect(v.diagram).toBeUndefined();
     expect(back).not.toHaveBeenCalled();
   });
+  it('keeps the right source through a late load, failure and retry', () => {
+    const view = new RingVisit(true);
+    const say = (text: string) => view.command(text, vi.fn());
+    expect(say('Is Daphnis in the Encke Gap?')).toBeUndefined();
+    expect(say('Show me Daphnis')).toContain('Loading Cassini');
+    const first = view.plate!;
+    view.finishPhoto(first, 'ready');
+    expect(view.brief()).toContain('Keeler Gap');
+    say('Zoom in');
+    say('Show me the wave shadows');
+    expect(view.showingPhoto).toBe(true);
+    expect(view.plate?.close).toBe(false);
+    const pending = view.plate!;
+    say('Next photo');
+    view.finishPhoto(pending, 'ready');
+    expect(view.plate?.status).toBe('loading');
+    expect(view.plate?.photo).toBe('pan');
+    say('Previous photo');
+    view.finishPhoto(view.plate!, 'failed');
+    expect(view.brief()).toContain('unavailable');
+    say('Show me the rippling shadows');
+    view.finishPhoto(view.plate!, 'ready');
+    expect(say('How high are the waves?')).toContain('0.5 to 1.5 km');
+    expect(wakeCue(true, view.plate).source).toContain('rippling-shadows');
+    say('Back to the model');
+    expect(view.plate).toBeUndefined();
+    expect(view.paused).toBe(true);
+  });
+
   it('recovers circular shear when only Saturn acts', () => {
     expect(halfGap).toBe(161);
     for (const z of [-halfGap, halfGap]) {

@@ -30,7 +30,7 @@ import {Enceladus} from '../features/plumes/Enceladus';
 import {Plumes,plumeRequest,title as plumeTitle} from '../features/plumes/model';
 import {namedSection,enterSection,requestedLayer,JupiterSection,insideTitle,illustrated,sections,names,type Layer} from '../features/interior/jupiter';
 import {JupiterModel} from '../features/interior/JupiterModel';
-import {panPhotoLabel,panReturn,panCredit,plateReading} from '../features/rings/pan';
+import {panPhotoLabel,panReturn,ringPhotos,daphnisRequest,plateReading} from '../features/rings/pan';
 import {isRingStop,ringScene,visitRing,ringDemo,type RingStop} from '../journey/rings';
 import {showRain} from '../features/rings/rain';
 import {breakupLabel,showBreakup} from '../features/rings/breakup';
@@ -3326,7 +3326,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const plumeNotes=plumes?.notes?plumes.note:undefined;
   const sunsetNote=sunsets?.comparing && sunsets.notes ? sunsets.detail : sunsets?.site ? (sunsets.notes ? sunsets.reading+'. '+sunsets.detail : sunsets.notice) : sunsets?.notes ? sunsets.reading+'. Santa Monica, looking west. Monthly sunset bearings. Enlarged Sun and illustrated coast inspired by NASA APOD, 20 Dec 2026.' : undefined;
   const plate=ice?.ice.plate;
-  const plateNote=plate && (plate.notes||plate.status==='failed') ? plateReading(plate)+' '+panCredit : undefined;
+  const plateNote=plate && (plate.notes||plate.status==='failed') ? plateReading(plate)+' '+ringPhotos[plate.photo].credit : undefined;
   const shadowNote=readingJourney ? undefined : shadowReplay?.note;
   const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stopTitle,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):plateNote?journeyCard('Pan',plateNote):shadowNote?journeyCard('Lunar eclipse',shadowNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):passNote?journeyCard(encounterTitle,passNote):yearNote && year?journeyCard('A year on '+year.name,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):undefined,
@@ -3414,7 +3414,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
     }else if(view.plate){
       const plate=view.plate;
-      if(plate.status==='ready')add('lens',plate.close?'Show both views':'Find Pan in the photograph',()=>view.magnifyPan());
+      const photo = ringPhotos[plate.photo];
+      add('previousPhoto', ringPhotos[view.adjacentPhoto(-1)].title, () => view.turnPhoto(-1));
+      if(plate.status==='ready')add('lens',plate.close?photo.full:photo.focus,()=>view.magnifyPan());
+      add('nextPhoto', ringPhotos[view.adjacentPhoto(1)].title, () => view.turnPhoto(1));
       add('info','Cassini photo notes',()=>{plate.notes=!plate.notes;view.change?.()},plate.notes);
     }else if(view.pan){
       add('photo',panPhotoLabel,()=>view.photograph());
@@ -4262,6 +4265,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           const view=openIce(false,false,'ring-rain');
           view?.setPaths(true);
           return view?.brief()??'Return to the marked spot first.';
+        }
+        if (chartOpen && focusId==='saturn' && daphnisRequest(question)) {
+          return openIce(true)?.command(question,back) ?? 'Return to the marked spot first.';
         }
         if (chartOpen && focusId==='saturn' && (enterEdge(question)||showPan(question)||showBreakup(question))) {
           if (!virtual && (!showPan(question) && !showBreakup(question) || spaceOn)) {

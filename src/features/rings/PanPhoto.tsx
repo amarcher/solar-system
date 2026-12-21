@@ -1,55 +1,65 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { SRGBColorSpace, TextureLoader, type Texture } from 'three';
-import { panCassini } from '../../data/textureManifest';
+import { daphnisCassini, panCassini, waveShadowsCassini } from '../../data/textureManifest';
 import type { RingVisit } from './edge';
-import type { PanPlate } from './pan';
+import { ringPhotos, type PanPlate, type RingPhoto } from './pan';
 
-// One unmodified Cassini plate. Magnification samples the lower rendering
-// around Pan (600, 563 in the 1003 × 739 source), retaining its aspect.
+const sources = { pan: panCassini, daphnis: daphnisCassini, shadows: waveShadowsCassini };
+
 export function PanPhoto({ view, plate, tap }: { view: RingVisit; plate: PanPlate; tap?: () => void }) {
-  const [image, setImage] = useState<Texture>();
+  // Keep the last exposure on screen while the next JPEG is in flight.
+  const [image, setImage] = useState<{ map: Texture; photo: RingPhoto }>();
   useEffect(() => {
     let live = true;
-    const texture = new TextureLoader().load(
-      panCassini.variants[0].path,
+    const { photo } = plate;
+    new TextureLoader().load(
+      sources[photo].variants[0].path,
       (map) => {
-        if (!live || view.plate !== plate) return;
+        if (!live || view.plate !== plate) {
+          map.dispose();
+          return;
+        }
         map.colorSpace = SRGBColorSpace;
-        setImage(map);
-        plate.status = 'ready';
-        view.change?.();
+        setImage({ map, photo });
       },
       undefined,
       () => {
         if (!live || view.plate !== plate) return;
-        plate.status = 'failed';
-        view.change?.();
+        view.finishPhoto(plate, 'failed');
       },
     );
     return () => {
       live = false;
-      texture.dispose();
     };
   }, [view, plate]);
-  useEffect(() => {
-    if (!image) return;
-    const size = plate.close ? 0.32 : 1;
-    image.repeat.set(size, size);
-    image.offset.set(plate.close ? 600 / 1003 - size / 2 : 0, plate.close ? 1 - 563 / 739 - size / 2 : 0);
-  }, [image, plate.close]);
-  if (!image || plate.status !== 'ready') return null;
+  useEffect(() => () => image?.map.dispose(), [image]);
+  useLayoutEffect(() => {
+    if (!image || image.photo !== plate.photo || view.plate !== plate) return;
+    const { map, photo } = image;
+    const { width, height } = sources[photo].variants[0];
+    const target = ringPhotos[photo];
+    const size = plate.close ? target.size : 1;
+    map.repeat.set(size, size);
+    map.offset.set(
+      plate.close ? target.x / width - size / 2 : 0,
+      plate.close ? 1 - target.y / height - size / 2 : 0,
+    );
+    view.finishPhoto(plate, 'ready');
+  }, [image, view, plate, plate.close]);
+  if (!image) return null;
   const width = view.tabletop ? 1.18 : 2;
+  const asset = sources[image.photo].variants[0];
   return (
     <mesh
-      name="Cassini PIA07528"
+      name={'Cassini ' + ringPhotos[image.photo].id}
       position={[0, 0, -width]}
       onPointerDown={(e) => {
         e.stopPropagation();
         tap?.();
       }}
     >
-      <planeGeometry args={[width, (width * 739) / 1003]} />
-      <meshBasicMaterial map={image} toneMapped={false} />
+      <planeGeometry args={[width, (width * asset.height) / asset.width]} />
+      <meshBasicMaterial map={image.map} toneMapped={false} />
     </mesh>
   );
 }

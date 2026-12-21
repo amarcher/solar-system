@@ -53,7 +53,7 @@ import { EdgeDialog } from './features/rings/EdgeDialog';
 import { usePolarWeather } from './features/rings/usePolarWeather';
 import { PolarWeather } from './features/rings/PolarWeather';
 import { showHexagon } from './features/rings/hexagon';
-import { showPan } from './features/rings/pan';
+import { showPan, ringPhotoLink, daphnisRequest } from './features/rings/pan';
 import { RingVisit, enterEdge } from './features/rings/edge';
 import { WorldScenes } from './features/pilot/WorldScenes';
 import { JournalProvider } from './features/journal/access';
@@ -833,6 +833,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }
     if(!(linkedRings.current||linkedPan.current||linkedStudy.current))return;
     const view = openIce(linkedPan.current && !linkedStudy.current,linkedStudy.current);
+    const photo = ringPhotoLink(journeyParams.get('ringPhoto'));
+    if (view.pan && photo) view.photograph(true, photo);
     if (journeyParams.get('breakup')==='both') view.study?.showBoth(true);
     if (!view.diagram && new URLSearchParams(location.search).get('collision')==='1') {
       view.approach = 1;
@@ -844,6 +846,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     linkedPan.current=false;
   });
   const showingStudy=ringVisit?.study ? (ringVisit.study.paired ? 'both' : '1') : undefined;
+  const showingPhoto = ringVisit?.plate?.photo;
   const showingPan=!!ringVisit?.pan;
   const showingRings=!!ringVisit && !ringVisit.diagram && (!journeyLink || journeyLink.id==='outer-worlds');
   const showingContact=showingRings && ringVisit.target===0 && ringVisit.contactTime!==undefined;
@@ -857,10 +860,12 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('collision');
     if(showingStudy)url.searchParams.set('breakup',showingStudy);
     else url.searchParams.delete('breakup');
+    if (showingPhoto) url.searchParams.set('ringPhoto', showingPhoto);
+    else url.searchParams.delete('ringPhoto');
     if(showingPan)url.searchParams.set('pan','1');
     else url.searchParams.delete('pan');
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[showingPan,showingStudy,showingRings,showingContact]);
+  },[showingPhoto,showingPan,showingStudy,showingRings,showingContact]);
   const atVenus=!!worldDock && world.id==='venus' && !wideOrbit && !cinemaMode;
   const atMercury=!!worldDock && world.id==='mercury' && !wideOrbit && !cinemaMode;
   const atJupiter = !!worldDock && world.id === 'jupiter' && !wideOrbit && !cinemaMode;
@@ -1498,6 +1503,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
             sceneChoices.current?.close();
             openIce(false,false,'ring-rain').setPaths(true);
             return 'Showing ring rain at Saturn.';
+          }
+          if (daphnisRequest(message)) {
+            sceneChoices.current?.close();
+            return openIce(true).command(message, closeIce);
           }
           if (!enterEdge(message) && !showPan(message) && !showBreakup(message)) return;
           sceneChoices.current?.close();
