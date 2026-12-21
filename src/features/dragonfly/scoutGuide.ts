@@ -1,9 +1,9 @@
 import { pad, sampleScout, scoutDuration, scoutFlight, type ScoutFlight } from './scout';
 
 export const guideNote =
-  'The solid line traces the flight so far. Dashes show the rest of the loop. Select a point on the line to pause there. The marks below Dragonfly are one meter apart, starting at the sand. This is a simulated flight.';
+  'The solid line traces the flight so far. Dashes show the rest of the loop. Select a point on the line to pause there. The marks below Dragonfly are one meter apart, starting at the sand. The ground ring is two meters across. This is a simulated flight.';
 export const flightCue =
-  'Offer “show the flight path” or “how high is Dragonfly?”. Select the line or say “show me the highest point”, “jump to 10 seconds” or “show the landing” to pause there. Use only the latest simulated reading for the aircraft.';
+  'Offer “show the flight path” or “how high is Dragonfly?”. Select the line or say “show me the highest point”, “jump to 10 seconds” or “show the landing” to pause there. “Pause at the highest point” waits for the top during the climb. “Cancel the stop” keeps flying. Use only the latest simulated reading for the aircraft.';
 
 export function guideRequest(q: string) {
   const match =

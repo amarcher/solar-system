@@ -466,6 +466,14 @@ A [Johns Hopkins APL mission concept, page 10](https://www.jhuapl.edu/sites/defa
 
 Use the scouting checks below to compare the rendered ground with and without the wash at both speeds. With the local scripted guide run `PARTS=1 SCOUT=1 node scripts/check-guide.mjs` and `XR_GUIDE=http://localhost:4324 DRAGONFLY=1 SCOUT=1 node scripts/check-headset.mjs`. These exercise the local commands, pause, stereo flight and return.
 
+### Outer Worlds · fly with Dragonfly
+
+Start [Outer Worlds](https://spaceexplorer.tech/?scene=kraken&journey=outer-worlds). Use the gold journey action or ask Stella “Show me this step” to make it rain, land on the dunes, follow a grain, fly Dragonfly and trace the route. During the climb, choose Pause at the highest point to watch the flight continue to the top. Select the same action again before arrival to cancel. “Show me the highest point” still jumps straight there. Selecting another point on the path replaces the planned stop.
+
+At the top of this imagined flight the middle of the skids is 6.24 m above the dunes. Compare the vertical meter ticks with a two-meter-wide circle projected onto the sand. The follow camera eases back to include the circle. Headset and fixed observers stay still. Resume the flight to watch the landing. The next chapter starts at Saturn only on request. Journey narration, when enabled, follows the aircraft clock through the turn, approach and touchdown. Pausing the guide leaves the flight clock alone.
+
+Run the Titan journey checks below for desktop, reduced-motion touch, room and VR. Verify the delayed hold, cancellation, replay without a hold, and both ends of the ruler in frame. These measurements belong to the simulation.
+
 ### Measuring Dragonfly’s scouting loop
 
 During the loop, choose the arc above a dotted vertical line or ask Stella to “show the flight path”. The solid gold line follows the completed flight. Pale dashes trace the remaining path. The marks below the middle of the skids are one metre apart, starting at the simulated sand. Hide the guide with the same icon or say “hide the flight path”. Landing clears the guide. It stays off until requested on another flight.

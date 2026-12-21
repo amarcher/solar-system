@@ -28,7 +28,16 @@ try {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.scenes = [];
       __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
-        if (s.isScene) scenes.push(s);
+        if (!s.isScene) return;
+        scenes.push(s);
+        s.onAfterRender=(_r,_s,eye)=>{
+          const path=s.getObjectByName('Dragonfly flight path');
+          if(!path || path.material.uniforms.elapsed.value!==14)return;
+          const u=path.material.uniforms;
+          const ground=u.skid.value.clone();
+          ground.y-=u.height.value;
+          window.frame=[ground, u.skid.value.clone()].map(v=>v.project(eye).toArray());
+        };
       });
       window.find = (name) => scenes.map((s) => s.getObjectByName(name)).find((m) => m?.visible);
     });
@@ -71,12 +80,35 @@ try {
       await spoken('scouting loop');
       await press('Trace the scouting loop');
       await spoken('solid line');
-      await p.waitForFunction(
-        () => find('Dragonfly LV')?.material.uniforms.scoutTime.value > 7 && !!find('Dragonfly flight path'),
-      );
+      const time=()=>p.evaluate(()=>find('Dragonfly LV').material.uniforms.scoutTime.value);
+      await press('Pause at the highest point');
+      await spoken('pause at the top');
+      await press('Cancel the stop');
+      await spoken('solid line');
+      await press('Pause at the highest point');
+      await spoken('pause at the top');
+      assert.ok(await time()<14);
+      await p.waitForFunction(()=>find('Dragonfly LV')?.material.uniforms.scoutTime.value>=14,undefined,{timeout:26000});
+      await spoken('6.2 meters');
+      assert.equal(await time(),14);
+      const framing=await p.evaluate(()=>window.frame);
+      console.log('Projected ground and skids',framing);
+      assert.ok(framing.every(([x,y,z])=>Math.abs(x)<.93&&Math.abs(y)<.93&&z<1));
       await shot('flight');
-      await press('Clear the scouting loop');
-      await spoken('scouting loop');
+      await press('About this stop · Dragonfly on Titan');
+      await press('Pause journey');
+      await press('Resume journey');
+      await spoken('18 meters');
+      await p.waitForTimeout(480);
+      assert.equal(await time(),14);
+      await press('Resume the scouting flight');
+      await spoken('two meters across');
+      await spoken('shrinking');
+      await shot('return');
+      await spoken('Back on the same tracks');
+      assert.equal(await time(),0);
+      assert.ok(await p.evaluate(()=>!find('Dragonfly flight path')));
+      await shot('landed');
       await press('Next stop');
       await spoken('water ice');
       await p.waitForFunction(() => !!find('A ring ice'));

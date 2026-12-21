@@ -2257,8 +2257,25 @@ try {
         await context('scouting loop');
         await say('Show me this step');
         await context('solid line');
+        const readFlight=()=>p.evaluate(()=>({
+          eyes:eye.cameras.map(c=>c.matrixWorld.toArray()),
+          t:scene.getObjectByName('Dragonfly LV').material.uniforms.scoutTime.value,
+        }));
+        const first=await readFlight();
+        await say('Show me this step');
+        await context('pause at the top');
         await p.waitForFunction(()=>scene.getObjectByName('Dragonfly flight path') &&
-          scene.getObjectByName('Dragonfly LV').material.uniforms.scoutTime.value>4);
+          scene.getObjectByName('Dragonfly LV').material.uniforms.scoutTime.value>=14,undefined,{timeout:26000});
+        await context('6.2 meters');
+        await p.waitForTimeout(550);
+        assert.deepEqual(await readFlight(),{...first,t:14});
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/xr-scout-top.jpg'});
+        await say('Show me this step');
+        await context('two meters across');
+        await context('shrinking');
+        await context('Back on the same tracks');
+        assert.deepEqual(await readFlight(),{...first,t:0});
+        assert.deepEqual(guideErrors,[]);
         await say('Next stop');
         await arrived(2,'Saturn from Encke');
         await say('Next stop');
