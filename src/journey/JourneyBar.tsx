@@ -106,7 +106,7 @@ export function JourneyBar({
       ) : (
         button('Resume journey', 'M6 4l13 8-13 8Z', () => act('resume'))
       )}
-      {demo &&
+      {demo && !journey.diving &&
         button(demo.label, icons[demo.icon], () => {
           read(false);
           act('demonstrate');

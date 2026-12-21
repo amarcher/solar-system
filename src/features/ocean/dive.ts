@@ -70,7 +70,7 @@ export class Dive {
   }
   depth(deep: boolean) {
     this.deep = deep;
-    this.drag(0, deep ? 0.055 : 0.58);
+    this.drag(0, deep ? (this.body === 'europa' ? -0.37 : 0.055) : 0.58);
     this.zoom = 1;
     this.changed();
   }

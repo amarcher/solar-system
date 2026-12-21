@@ -50,7 +50,8 @@ try {
         ['Pulling on Io', 'Show Europa’s tide on Io', 'europa tidal field'],
         ['A lake of lava', 'Find Loki Patera', 'JIRAM 4.8 μm'],
         ['The return tug', 'Show Io’s tide on Europa', 'io tidal field'],
-        ['Under the ice', null, 'surface-tiles-europa'],
+        ['Across the ice', null, 'surface-tiles-europa'],
+        ['Where water meets rock', null, 'Beneath the ice of Europa'],
       ];
       for (const [i, [title, demo, mesh]] of steps.entries()) {
         if (i) await press('Next stop');
@@ -108,6 +109,19 @@ try {
           await shot('restored');
           await press('Return to Europa’s tide arrows');
           await p.waitForFunction(() => !find('Io mantle') && !!find('europa tidal field'));
+        }
+        if (i === 6) {
+          await press('Descend to the seafloor');
+          await p.waitForFunction(() => find('Beneath the ice of Europa').position.y === 31);
+          await shot('floor');
+          await press('Ascend to the ice');
+          await p.waitForFunction(() => find('Beneath the ice of Europa').position.y === 0);
+          await p.reload();
+          await p.getByRole('button',{name:'About this stop · Where water meets rock'}).waitFor();
+          await press('Previous stop');
+          await p.getByTitle('Across the ice').waitFor();
+          await press('Next stop');
+          await p.getByTitle('Where water meets rock').waitFor();
         }
         await shot(i);
         console.log(touch, title, p.url());

@@ -16,7 +16,7 @@ const sendLight = { icon: 'light', label: 'Send a flash from the Sun', prompt: '
 const hideLight = { icon: 'occultation', label: 'Hide the flash', prompt: 'Hide the flash' } as const;
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
-  moonClock, circular, insideIo, lokiSelected, panView, titanView, tideSource,
+  moonClock, circular, insideIo, lokiSelected, seafloor, panView, titanView, tideSource,
   planetReady,
   available: exploring,
   here,
@@ -32,6 +32,7 @@ export function useJourney({
   tideSource?: TideSource;
   moonClock?: ResonanceClock;
   circular?: boolean;
+  seafloor?: boolean;
   lokiSelected?: boolean;
   insideIo?: boolean;
   panView?: Pick<import('../features/rings/edge').RingVisit,'gravity'|'plate'>;
@@ -106,7 +107,13 @@ export function useJourney({
     line: 'Open the spacecraft images. Look inside the green box on the left. Can you find the same two islands in dark blue on the right?',
     source: ioPhoto('JRM207')?.source,
   } : undefined;
-  const live = titan ?? tide ?? loki;
+  const diving = ready && stop.demo === 'seaFloor';
+  const dive = diving ? {
+    action: seafloor ? 'iceRoof' as const : 'seaFloor' as const,
+    line: seafloor ? stop.discovery : stop.line,
+    source: stop.source,
+  } : undefined;
+  const live = titan ?? tide ?? loki ?? dive;
   const actionId = ready ? (live ? live.action : cue?.action ?? stop.demo) : undefined;
   const reduced = useReducedMotion();
   const canFlash = ready && id === 'long-way-home' && !inSky;
@@ -271,6 +278,7 @@ export function useJourney({
     narrative,
     stopTitle,
     onDunes,
+    diving,
     flash,
     selectLight,
     source: flash ? sunlightSource : live?.source ?? wake?.source ?? stop?.source,

@@ -60,11 +60,30 @@ export function geology(sea: Sea) {
     const x = (random() - 0.5) * 34,
       z = (random() - 0.5) * 34;
     if (Math.hypot(x, z) < 3.4) continue;
-    const g = new IcosahedronGeometry(1, 1);
     const r = 0.055 + 1.05 * random() ** 3;
+    const g = new IcosahedronGeometry(1, sea === 'europa' && !roof && r > .55 ? 2 : 1);
     g.scale(r, r * (roof ? 1.8 : 1), r * 1.55);
     // Keep the two large terrain grids indexed when batching the rubble.
     g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
+    if (sea === 'europa' && !roof) {
+      // Fractured faces and broader bases. Sample the same warp for every
+      // duplicate corner of the icosahedron so the facets stay joined.
+      const vertices = g.attributes.position;
+      for (let j = 0; j < vertices.count; j++) {
+        const u = vertices.getX(j), v = vertices.getY(j), w = vertices.getZ(j);
+        const scale = 1 + .21 * n(x + u * 1.9, z + w * 1.6 + v) - .14 * v / r;
+        vertices.setXYZ(j, u * scale, v * scale * .74, w * scale * .76);
+      }
+      const smooth = g.attributes.normal.clone();
+      g.computeVertexNormals();
+      const normal = g.attributes.normal;
+      const blended = new Vector3();
+      const original = new Vector3();
+      for (let j = 0; j < normal.count; j++) {
+        blended.fromBufferAttribute(normal, j).lerp(original.fromBufferAttribute(smooth, j), .55).normalize();
+        normal.setXYZ(j, blended.x, blended.y, blended.z);
+      }
+    }
     g.rotateY(random() * 0.75);
     g.translate(x, relief(x, z, roof), z);
     g.deleteAttribute('uv');

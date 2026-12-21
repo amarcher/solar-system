@@ -3172,6 +3172,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const exhibitStop=photo?.status==='ready' ? (atHuygens?'huygens':photo.rover?.id) :
     rock?.status==='ready' ? 'bennu' : signal?.model.status==='ready' ? 'voyager' : undefined;
   const journey = useJourney({
+    seafloor:dive?.deep,
     lokiSelected:observation?.site.code === 'JRM207' && !observation.arriving,
     titanView:virtual && surface ? {
       raining, approaching:surface.anchor.motion==='landing', nearby:selectable, drive:byVehicle?drive:undefined,
@@ -3205,6 +3206,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const result=ringDemo(ice.ice,demo);
         if(result)return result;
       }
+      if(dive && (demo==='seaFloor' || demo==='iceRoof'))return dive.command(prompt,back);
       if(demo==='lokiPhoto') return showPhoto('JRM207') ? 'Opening the Voyager and Juno comparison.' : undefined;
       if(demo==='loki'){
         const site=requestedSite(prompt);
