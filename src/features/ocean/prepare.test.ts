@@ -27,6 +27,6 @@ it.each(['enceladus', 'europa'] as const)(
       ),
     ).toBe(true);
     expect(restored.result.userData.preparedOcean).toBe(true);
-    expect(oceanGeometry(body, data).result).not.toBe(restored.result);
+    expect(oceanGeometry(body, data).result === restored.result).toBe(false);
   },
 );
