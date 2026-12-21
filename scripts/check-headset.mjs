@@ -8385,9 +8385,9 @@ try {
       await page.waitForFunction(t=>scene.getObjectByName('Titan surface').children[1].material.uniforms.seconds.value>t, stopped.seconds);
       await Promise.all([
         process.env.TITAN_FRAMES && checkTitanFlight(page),
-        click('Fly over Kraken Mare'),
+        // Check the transient flight controls before they fade during capture.
+        click('Fly over Kraken Mare').then(() => panel('Hover')),
       ]);
-      await panel('Hover');
       await page.evaluate(()=>device.quaternion.set(-Math.sin(.095),0,0,Math.cos(.095)));
       await page.waitForFunction(()=>scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value.y<237);
       if(process.env.SEA_FRAMES){
