@@ -192,6 +192,12 @@ If the browser loses its main WebGL context, keep the scene mounted, stop automa
 
 Run `BASE_URL=http://localhost:4331 node scripts/check-graphics-recovery.mjs` against a production preview. This forces WebGL loss during two stretches of the same Kraken flight, in the Saturn view and on a reduced-motion portrait Titan landing. It checks for missing compositor frames during the flight, verifies subsequent motion and checks for an unwanted camera jump on the stationary landing. A forced interruption reproduced a persistent blank page in the old effects layer. The cause of unprompted transient flashes and any separate Quest compositor issues is still open.
 
+## Headset graphics interruptions
+
+The room canvas stops advancing the scene while its graphics context is lost. When the runtime restores it in the same session, look around from a hover and choose flight again to move. The app cancels held gestures and uses the same travel hold used for headset menus. Context loss and restoration are recorded in the local installed launch log. The runtime owns what the wearer sees while the renderer cannot draw. Losing the session itself still follows the normal exit path.
+
+Run `XR_BOOT=1 XR_RECOVER=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4331` on a production preview. This exercises stereo Kraken Mare flight, waves, hover, intentional restart, installed room entry, Titan infrared and controller exit. The emulator skips its own buffer clear during loss so XR callbacks keep arriving. Confirm recovery, controller tracking and casting on the physical headset separately. A forced loss is not evidence of the cause of brief flashes.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.

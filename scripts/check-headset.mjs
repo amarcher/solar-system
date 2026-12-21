@@ -6480,6 +6480,14 @@ try {
         return session;
       };
     });
+    if (process.env.XR_RECOVER) {
+      const { checkXRRecovery } = await import('./check-xr-recovery.mjs');
+      await checkXRRecovery(page, pressController);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(uploads, []);
+      await browser.close();
+      process.exit(0);
+    }
     // Hold positional tracking. Rendering can run before the headset
     // knows where to put the model, even with every texture cached.
     await page.addInitScript(()=>{

@@ -85,6 +85,33 @@ const store = createXRStore({
 
 const inSession = () => store.getState().session != null;
 
+// XR callbacks can continue even when neither eye can draw. Stop the
+// scene clock until Three has rebuilt its context. Leave session ownership
+// with the runtime, including during the initial makeXRCompatible call.
+function GraphicsWatch({ onLoss }: { onLoss: (lost: boolean) => void }) {
+  const gl = useThree(state => state.gl);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const lost = (event: Event) => {
+      event.preventDefault();
+      onLoss(true);
+      note('Graphics context lost');
+    };
+    const restored = () => {
+      onLoss(false);
+      note('Graphics context restored');
+    };
+    canvas.addEventListener('webglcontextlost', lost);
+    canvas.addEventListener('webglcontextrestored', restored);
+    if (gl.getContext().isContextLost()) onLoss(true);
+    return () => {
+      canvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextrestored', restored);
+    };
+  }, [gl, onLoss]);
+  return null;
+}
+
 /** Reports the first drawn frame, by which time the headset session can be started from code. */
 function FirstFrame({ onFirstFrame }: { onFirstFrame: () => void }) {
   const done = useRef(false);
@@ -204,6 +231,7 @@ export default function ArApp() {
   // to: opening it from the library counts as the viewer's go-ahead. If the
   // headset says no, the page stays as it is, with its button.
   const launched = useRef(false);
+  const [lost, setLost] = useState(false);
   const [drawing, setDrawing] = useState(false);
   useEffect(() => {
     if (supported !== true || !drawing || launched.current) return;
@@ -301,6 +329,7 @@ export default function ArApp() {
   return (
     <div className="ar-page">
       <Canvas
+        frameloop={lost ? 'never' : 'always'}
         camera={{ position: [0, 1.5, 0], rotation: [-0.35, 0, 0], fov: 55 }}
         gl={{ antialias: true, alpha: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.75 }}
         onCreated={({ gl }) => {
@@ -310,6 +339,7 @@ export default function ArApp() {
           if (import.meta.env.PROD) gl.debug.checkShaderErrors = false;
         }}
       >
+        <GraphicsWatch onLoss={setLost} />
         <XR store={store}>
           {openedAsApp && <LaunchSession />}
           {!drawing && <FirstFrame onFirstFrame={() => { note('first frame drawn'); setDrawing(true); }} />}
