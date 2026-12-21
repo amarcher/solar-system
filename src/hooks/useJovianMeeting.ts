@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import {
+  comparePull,
   meetingRequest,
   meetingDistance,
   nextMeeting,
@@ -19,10 +20,31 @@ function describeThird(pair: Pair, time: number) {
 }
 
 const speed = 3600;
-type Event = { pair: Pair; time: number; revision: number; restore: () => void };
+type Stop = 'alignment' | 'opposition';
+type Event = {
+  pair: Pair;
+  time: number;
+  revision: number;
+  restore: () => void;
+  comparison: ReturnType<typeof comparePull>;
+};
+
+function pullReading(event: Event, time: number) {
+  if (!event.comparison) return;
+  const { far, ratio, opposition } = event.comparison;
+  const now = (far / meetingDistance(event.pair, time)) ** 2;
+  const offer = time === opposition ? 'go back to that alignment' : 'show them on opposite sides';
+  return pairNames[event.pair] + ' pull on each other ' +
+    (time === opposition ? 'at the comparison baseline on opposite sides.' :
+      'with ' + now.toFixed(1) + ' times their force at the preceding opposition.') +
+    (time === event.time ? '' : ' At the selected alignment the factor is ' + ratio.toFixed(1) + '.') +
+    ' Halving the distance quadruples the mutual force. Repeated tugs keep the orbits slightly oval. ' +
+    'That lets Jupiter flex the moons as their distances change, generating heat inside. ' +
+    'The factor measures force only. Do not use it as a heating or stretching ratio. Offer “' + offer + '”.';
+}
 
 export function useJovianMeeting(enabled: boolean) {
-  const { engineReady, timeRef, rate, dateRevision, setRate, setDate, saveClock } = useAstronomy();
+  const { engineReady, timeRef, displayTime, rate, dateRevision, setRate, setDate, saveClock } = useAstronomy();
   const reduced = useReducedMotion();
   const [event, setEvent] = useState<Event>();
   const [notice, setNotice] = useState('');
@@ -78,7 +100,7 @@ export function useJovianMeeting(enabled: boolean) {
       );
     setNotice('');
     onPlay?.();
-    setEvent({ time, pair, revision: dateRevision + 1, restore: event?.restore ?? saveClock() });
+    setEvent({ time, pair, comparison: comparePull(pair, time), revision: dateRevision + 1, restore: event?.restore ?? saveClock() });
     setDate(new Date(reduced ? time : Math.max(timeRef.current, time - 8 * 3600000)));
     setRate(reduced ? 0 : speed);
     return (
@@ -92,6 +114,17 @@ export function useJovianMeeting(enabled: boolean) {
         : 'Point out Io across Jupiter. ') +
       'Io makes four circuits while Europa makes two and Ganymede makes one. Repeated tugs help keep the orbits slightly oval. Jupiter’s changing pull flexes Io and heats its interior. Offer “restore my time”.'
     );
+  }
+  function jump(stop: Stop) {
+    if (!event?.comparison) return;
+    const aligned = stop === 'alignment';
+    const time = aligned ? event.time : event.comparison.opposition;
+    setDate(new Date(time));
+    setRate(0);
+    setEvent({ ...event, revision: dateRevision + 1 });
+    return 'Paused with ' + pairNames[event.pair] +
+      (aligned ? ' back at the same alignment. ' : ' on opposite sides of Jupiter. ') +
+      pullReading(event, time);
   }
   function answer(message: string) {
     if (
@@ -111,11 +144,17 @@ export function useJovianMeeting(enabled: boolean) {
     }
     const cue = meetingRequest(message, event?.pair);
     if (!enabled || !cue) return;
+    if (cue.action === 'alignment' || cue.action === 'opposition') return jump(cue.action);
+    if (cue.action === 'pull') return event && pullReading(event, timeRef.current);
     if (cue.action === 'locate')
       return 'At the current Orrery time, ' + describeThird(cue.pair, timeRef.current) + ' Follow the violet spoke.';
     return cue.action === 'restore' ? restore() : request(cue.pair, cue.action === 'watch');
   }
   return {
+    jump,
+    comparison: enabled ? event?.comparison : undefined,
+    stop: rate !== 0 ? undefined : displayTime.getTime() === event?.time ? 'alignment' :
+      displayTime.getTime() === event?.comparison?.opposition ? 'opposition' : undefined,
     pair: enabled ? event?.pair : undefined,
     notice,
     answer,

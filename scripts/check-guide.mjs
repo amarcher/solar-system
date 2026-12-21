@@ -1572,6 +1572,13 @@ try {
       assert.match(await say('How far apart are they?'),/Io and Europa.*center to center/);
       assert.ok(await active());
       assert.match(await say('Where is the third moon?'),/current Orrery time.*Ganymede.*°/);
+      assert.match(await say('Why does this alignment matter?'),/selected alignment.*17\.8/);
+      assert.match(await say('Show them on opposite sides'),/Paused.*Io and Europa.*opposite sides.*17\.8/);
+      await p.waitForTimeout(350);
+      assert.match(await say('How far apart are they?'),/1,08\d,000 km/);
+      assert.match(await say('Go back to that alignment'),/Paused.*same alignment.*17\.8 times/);
+      await p.waitForTimeout(350);
+      assert.match(await say('How far apart are they?'),/257,000 km/);
       const next=await say('Show me the next one');
       console.log(next);
       assert.match(next,/Playing the approach.*Io and Europa.*Ganymede/);
