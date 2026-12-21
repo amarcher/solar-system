@@ -1,3 +1,4 @@
+import { nextBelt } from '../../astronomy/twilight';
 import type { SkyLift, LiftAction } from '../../sceneLayout/skyLift';
 import { icons } from '../../features/pilot/icons';
 import { SkyAlbum } from './SkyAlbum';
@@ -18,7 +19,7 @@ export interface SkyFinderProps {
   shadow: ReturnType<typeof useSkyShadow>;
   planets: Planet[];
   selected: string | null;
-  onDusk: (date: Date) => void;
+  onDusk: (date: Date, opposite?: boolean) => void;
   onLaunch: (id: string) => void;
   onLab?: () => void;
   /** Turn the sky view toward this body. */
@@ -97,13 +98,17 @@ export function SkyFinder({
     return events;
   }, [open, engineReady, minute, observer]);
   const target = up.find((body) => body.id === selected);
+  const belt = useMemo(
+    () => engineReady && open && !shadow.kind ? nextBelt(new Date(minute * 60000), observer) : undefined,
+    [engineReady, open, minute, observer, shadow.kind],
+  );
   const dusk = useMemo(
     () => (engineReady && open ? AstronomyService.nextDarkSky(displayTime, observer) : null),
     [engineReady, open, displayTime, observer],
   );
   if (!engineReady) return null;
   const action=(id:LiftAction,label:string,path:string)=>(
-    <button className={lift?'app__toolbar-btn':undefined} type="button" title={label} aria-label={label} onClick={()=>{if(open)close();liftAction(id)}}>
+    <button className={lift?'app__toolbar-btn':'sky-finder__chip'} type="button" title={label} aria-label={label} onClick={()=>{if(open)close();liftAction(id)}}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
     </button>
   );
@@ -275,6 +280,16 @@ export function SkyFinder({
       )}
       <div className="sky-finder__actions">
         {!shadow.kind && action('up','Rise above Earth',icons.climb)}
+        {belt && (
+          <button className="sky-finder__chip" type="button" title="Belt of Venus opposite sunset" aria-label="Show the Belt of Venus"
+            onClick={() => { close(); onDusk(belt, true); }}>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
+              <path stroke="#ffa1aa" d="M2 11Q12 3 22 11"/>
+              <path stroke="#9dbbf9" d="M2 14Q12 8 22 14"/>
+              <path stroke="currentColor" d="M2 17H22"/>
+            </svg>
+          </button>
+        )}
         {dusk && (
           <button
             className="sky-finder__chip"

@@ -1657,6 +1657,26 @@ try {
           };
           await say('Show me tonight’s sky');
           await context('[Earth observatory]');
+          if(process.env.TWILIGHT){
+            await say('Show me the Belt of Venus');
+            await context('Belt of Venus at dusk');
+            if(!room){
+              await p.evaluate(() => {
+                const sun=scene.getObjectByName('Observer sun');
+                const v=sun.position.clone().negate().applyQuaternion(sun.parent.quaternion);
+                const angle=Math.atan2(-v.x,-v.z);
+                device.quaternion.set(0,Math.sin(angle/2),0,Math.cos(angle/2));
+              });
+            }
+            await shot('twilight');
+            await say('What is that pink band?');
+            await context('scattered back');
+            await say('Show me the Belt of Venus at dawn');
+            await context('Belt of Venus at dawn');
+            await say('Show the sky now');
+            await context('01:30 UTC');
+            await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+          }
           if(room){
             await p.waitForFunction(()=>!!scene.getObjectByName('Earth sky window'));
             await p.waitForTimeout(1600);

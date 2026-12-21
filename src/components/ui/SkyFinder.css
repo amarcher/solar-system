@@ -79,6 +79,7 @@
 }
 .sky-finder__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
   color: #ffda9c;

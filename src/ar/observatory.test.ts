@@ -77,3 +77,22 @@ describe('Earth observatory', () => {
     expect(nightRequest('Why is the sky blue?')).toBe(false);
   });
 });
+
+it('frames twilight in a window without rotating the immersive compass', async () => {
+  const model = new Observatory();
+  await model.start(new Date('2026-12-17T01:30:00Z'));
+  const heading = model.bearing;
+  model.ceiling = true;
+  expect(model.command('Show me the Belt of Venus', () => {})).toContain('window');
+  expect(model.running).toBe(false);
+  expect(model.window).toBe(true);
+  expect(model.target).toBeUndefined();
+  const sun = model.sky.find(b => b.id === 'sun')!;
+  expect(Math.abs(sun.azimuth - model.archBearing!)).toBeCloseTo(180);
+  model.room = false;
+  expect(model.command('Show me the Belt of Venus at dawn', () => {})).toContain('original forward');
+  expect(model.bearing).toBe(heading);
+  model.next();
+  expect(model.archBearing).toBeUndefined();
+  expect(model.target).toBeDefined();
+});

@@ -249,7 +249,7 @@ export function OverviewDock({
               <path d="M12 6v6l4 2" />
             </>,
           )}
-        {panel === 'clock' && <TimeControls precise={skyMode || !!meetings} moonrise={sky?.finder.shadow.kind === 'rise'}>
+        {panel === 'clock' && <TimeControls precise={skyMode || !!meetings} skySpeed={skyMode}>
           {meetings && <>
             <div className="meeting-choices" role="group" aria-label="Next moon alignment">
               {(['inner','outer'] as const).map(pair => (

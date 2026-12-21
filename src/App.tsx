@@ -467,14 +467,14 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       ? { level: 'moon', planetId: 'earth', moonId: 'moon' }
       : { level: 'planet', planetId: id },fromAbove);
   }
-  function jumpToDusk(date: Date) {
+  function jumpToDusk(date: Date, opposite = false) {
     setMoonJump(null);
     setSkyTarget(null);
     setDate(date);
     setRate(0);
     if (deviceOrientation.active) deviceOrientation.stop();
     const sun = getHorizontalPosition('sun', date, observer);
-    setSkyLook(previous => ({ azimuth: sun.azimuth, altitude: 8, horizon: true, key: (previous?.key ?? 0) + 1 }));
+    setSkyLook(previous => ({ azimuth: opposite ? (sun.azimuth + 180) % 360 : sun.azimuth, altitude: 8, horizon: true, key: (previous?.key ?? 0) + 1 }));
   }
   function enterSky() {
     setToolbarOpen(false);

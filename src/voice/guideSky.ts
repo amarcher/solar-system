@@ -1,3 +1,4 @@
+import { beltRequest, beltStory, nextBelt, noBelt } from '../astronomy/twilight';
 import {
   getHorizontalPosition,
   getMoonIllumination,
@@ -26,7 +27,7 @@ import { skyRequest, tonightRequest } from './guideRequests';
 interface Actions {
   shadow(command: ShadowCommand, target?: RiseBody): ShadowResult;
   find(body: SkyBody): void;
-  dusk(date: Date): void;
+  dusk(date: Date, opposite?: boolean): void;
   launch(id: string): void;
   clear(): void;
   lens(request: LensRequest): void;
@@ -93,6 +94,15 @@ export function guideSky(
   selected: string | null,
   actions: Actions,
 ) {
+  const belt = beltRequest(message);
+  if (belt === 'explain') return beltStory;
+  if (belt) {
+    if (!isReady()) return 'Sky positions are loading. Try again shortly.';
+    const at = nextBelt(now, observer, belt);
+    if (!at) return noBelt;
+    actions.dusk(at, true);
+    return 'Looking opposite the Sun at ' + belt + ', paused. ' + beltStory;
+  }
   const reading = lightReading(message, now, observer, selected);
   if (reading) return reading;
   const request = skyRequest(message);
