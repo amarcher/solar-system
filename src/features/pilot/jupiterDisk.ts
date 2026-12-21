@@ -1,3 +1,4 @@
+import { localTideRequest, tideHint, tideKey, tideReading } from './localTide';
 import { useMemo, useReducer } from 'react';
 import { Vector3, type Vector4 } from 'three';
 import { shadowCenter } from './ioTransit';
@@ -33,6 +34,31 @@ export class JupiterDisk {
     this.light.casters = casters;
     this.light.parent = parent;
     this.light.sun = sun;
+  }
+  tideVisible = false;
+  get tideLabel() {
+    return this.tideVisible ? 'Hide the local tide' : 'Show the local tide';
+  }
+  toggleTide(show = !this.tideVisible) {
+    this.tideVisible = show;
+    this.refresh();
+    return show ? tideKey + ' ' + this.readTide() + ' Say “hide the local tide” to close it.' : 'Local tide hidden.';
+  }
+  // Use the true center line rather than the apparent sky direction.
+  // The enlarged host introduces significant parallax at the horizon.
+  private readonly radial = new Vector3();
+  private readonly toward = new Vector3();
+  get siteCosine() {
+    const { ids, casters, parent } = this.light;
+    const host = casters[ids.findIndex(m => m.id === this.site)];
+    if (!parent || !host?.w || this.radius === undefined) return;
+    const up = this.radial.set(host.x,host.y,host.z).negate().add(this.eye);
+    const axis = this.toward.set(parent.x-host.x, parent.y-host.y, parent.z-host.z);
+    if (!up.lengthSq() || !axis.lengthSq()) return;
+    return up.normalize().dot(axis.normalize());
+  }
+  private readTide() {
+    return tideReading(skyNames[this.site], this.siteCosine);
   }
   aboveHorizon() {
     const { ids, casters, parent } = this.light;
@@ -112,16 +138,20 @@ export class JupiterDisk {
   }
   get brief() {
     return (this.natural ? 'Jupiter at its mean apparent size. Other moons are scaled down with it. Offer “enlarge Jupiter”. '
-      : 'Jupiter is enlarged. The moons are enlarged too. Offer “show Jupiter at actual size”. ')+this.explanation;
+      : 'Jupiter is enlarged. The moons are enlarged too. Offer “show Jupiter at actual size”. ')+this.explanation + ' ' + (this.tideVisible ? tideKey + ' Ask “which way is Jupiter pulling here?” for a fresh reading.' : tideHint);
   }
   toggle(enabled = !this.natural) {
     this.natural = enabled;
     this.refresh();
     return this.brief;
   }
-  command(message: string) {
+  command(message: string, showTide?: () => void) {
     const q = message.trim().toLowerCase().replace(/’/g,"'").replace(/[.!?]+$/,'')
       .replace(/^(?:hey )?stella,? /,'').replace(/^(?:(?:can|could|would) (?:you|we) )?(?:please )?/,'');
+    const action = localTideRequest(q);
+    if (action === 'read') return this.readTide();
+    if (action === 'show') showTide?.();
+    if (action) return this.toggleTide(action === 'show');
     if (/^(?:(?:which moon's|whose) shadow is (?:this|that)|is (?:this|that) (?:io|europa|ganymede|callisto)'s shadow) on jupiter$/.test(q))
       return this.shadows();
     const spot = q.match(/^(.+?) (?:(?:that|this|a|the|those|any) )?(?:shadows?|(?:dark|black) (?:spots?|dots?)) on jupiter(?:'s (?:clouds|face|disk))?(?: (?:right )?now)?$/);

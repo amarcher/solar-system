@@ -129,6 +129,7 @@ import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock}
 import { forcingLabel, forcingBrief, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
 import {flexRequest,holdFlex} from '../features/pilot/flexMap';
 import {flexHint,ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
+import { SurfaceTide } from './SurfaceTide';
 import { TideMap } from './TideMap';
 import { mapHint, mapRequest } from '../features/pilot/orbitInset';
 import {resonant} from '../features/pilot/resonance';
@@ -3750,6 +3751,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (canLift) add('resonance','Rise from '+skyNames[visiting.anchor.id],riseFromMoon);
     if (jupiterDisk && returnSite && (shadowVisit || (!visiting.moving && jupiterDisk.aboveHorizon())))
       add('moonShadow', shadowVisit ? restoreLabel : shadowLabel, () => showMoonShadow(shadowVisit ? 'restore' : 'stage'));
+    if (jupiterDisk && !lift) add('tidal',jupiterDisk.tideLabel,()=>jupiterDisk.toggleTide(),jupiterDisk.tideVisible);
     if (jupiterDisk) add('angular', diskLabel, ()=>jupiterDisk.toggle(), jupiterDisk.natural);
     add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
     if (visiting.anchor.id === 'io') add('plume', 'Galileo’s image of Io’s plumes', () => showPhoto(plumePhoto.code));
@@ -4566,7 +4568,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -4579,6 +4581,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       {session && journey.prepareJupiter && <PrepareJupiter/>}
       {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
+        {jupiterDisk?.tideVisible && !lift && <SurfaceTide key={jupiterDisk.site} disk={jupiterDisk} head={trackedHead} heading={heading}/>}
         {canMap && !hideTideMap && <TideMap
           interior={insideIo && visibleOrbits==='eccentric'}
           peak={leg=>{takeTap();pressedButton(true);holdFlex(clock,leg);}}

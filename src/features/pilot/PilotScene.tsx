@@ -40,6 +40,8 @@ import { NeptuneCredit } from '../../components/detail/NeptuneCredit';
 import { advanceHop, planHop } from './moonHop';
 import { planReturn, advanceReturn, type DuneSite } from './dragonflyReturn';
 import { waypointSky, landingSky, horizonSite, siteGeometry } from './landingSky';
+import { LocalTide } from './LocalTideDiagram';
+import { tideKey } from './localTide';
 import { diskLabel, useJupiterDisk } from './jupiterDisk';
 import { markedSkyQuestion, galilean, GalileanSky, skyNames, type Companion } from './galileanSky';
 import { TitanMeter, titanSurfaceAnswer, type TitanAnswer } from './titanReading';
@@ -1714,8 +1716,8 @@ function Flight({ host, saved }: FlightProps) {
     }
     const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
     if (shadowAction) return showMoonShadow(shadowAction);
-    const size = jupiterDisk?.command(question);
-    if (size) return size;
+    const observation = jupiterDisk?.command(question, () => { setCinema(false); close(); });
+    if (observation) return observation;
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
       const forcing = insideIo && forcingRequest(question);
       if (forcing) {
@@ -2494,6 +2496,7 @@ function Flight({ host, saved }: FlightProps) {
           pilot,
         }}
       />
+      {jupiterDisk?.tideVisible && !cinema && <LocalTide disk={jupiterDisk}/>}
       {lineup && <TideGestures cinema={cinema} clock={clock} focus={followPortrait} menu={()=>send('menu')} hide={close}/>}
       {comparing && resonant(world) && !cinema && !hotSpot && (
         <IoOrbitGuide interior={insideIo && !circular} source={tidalArrows ? tideSource?.source ?? 'jupiter' : undefined} clock={clock} focus={world}
@@ -2674,6 +2677,7 @@ function Flight({ host, saved }: FlightProps) {
                 {jupiterDisk && !resonantSky && (shadowVisit || (!flying && horizon && horizon !== 'entirely below')) &&
                   button('moonShadow', shadowVisit ? restoreLabel : shadowLabel,
                     () => showMoonShadow(shadowVisit ? 'restore' : 'stage', true))}
+                {jupiterDisk && button('tidal',jupiterDisk.tideLabel,()=>{jupiterDisk.toggleTide();close();},jupiterDisk.tideVisible)}
                 {jupiterDisk && button('angular',diskLabel,()=>{jupiterDisk.toggle(); close();},jupiterDisk.natural)}
                 {world==='mars' && button('radar','Melas Chasma route map',openMelas)}
                 {overDunes &&
@@ -2867,6 +2871,9 @@ function Flight({ host, saved }: FlightProps) {
                   </small>
                 )}
                 {jupiterDisk && <small className="pilot-note">{jupiterDisk.explanation}{' '}
+                  {jupiterDisk.tideVisible && <>{tideKey}{' '}
+                    <a href="https://cosmo.nyu.edu/roman/courses/astrophysics_2021/Astrophysics7.pdf#page=3" target="_blank" rel="noreferrer">NYU · Tidal forces ↗</a>{' '}
+                  </>}
                   <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noreferrer">JPL · Radius ↗</a>{' '}
                   <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL · Distances ↗</a>
                 </small>}

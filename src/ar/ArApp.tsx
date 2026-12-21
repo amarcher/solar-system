@@ -156,12 +156,14 @@ function LaunchSession() {
 export default function ArApp() {
   const supported = useXRSessionModeSupported('immersive-ar');
   const vrSupported = useXRSessionModeSupported('immersive-vr');
-  const [moonLink] = useState(() => moonView(linkedPath ?? ('/ar' + location.search)));
   const [chapter] = useState(() => {
     const params=new URLSearchParams(location.search);
     if(!linkedPath && ['impossible-worlds','human-footprint','long-way-home'].includes(params.get('journey')??''))return linkedJourney(params);
     return readChapter(linkedPath ?? (params.get('journey')==='standing-in-shadow' ? '/'+location.search : null));
   });
+  // A shared Europa chapter also names a valid standalone landing.
+  // Let the journey open its preview and retain the remaining stops.
+  const [moonLink] = useState(() => chapter ? undefined : moonView(linkedPath ?? ('/ar' + location.search)));
   // Even building a default Kraken pose samples the floor. Resolve the raw
   // destination first so the XR grant and the first frame needn't wait for it.
   const [coastLink] = useState(() => !chapter &&
