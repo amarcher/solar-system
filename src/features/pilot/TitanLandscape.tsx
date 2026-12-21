@@ -622,9 +622,49 @@ void main(){
 const terrain =
   common +
   `
+#ifdef XR_DUNES
+varying float stoneLight;
+flat varying vec4 chipShadow;
+// Sample only the fixed 12.5 cm knots. Both eyes interpolate the same
+// footprint and the shadows stay on the sand when the terrain recenters.
+float cobbleLight(vec2 p, float direct){
+ vec2 cell=floor(p);
+ float reach=1.-smoothstep(2.8,3.5,distance(p,gridCenter));
+ if(reach<=0.)return 1.;
+ float shade=0.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+   vec2 k=cell+vec2(float(i),float(j));
+   vec2 center=k+vec2(hash(k),hash(k+13.));
+   vec2 offset=p-center;
+   float d2=dot(offset,offset);
+   if(d2>=1.)continue;
+   float r=stoneRadius(k,center);
+   // Fade stones too small for this grid rather than snapping a dark
+   // spot to the nearest knot. Smaller gravel uses a separate footprint.
+   if(r<.046 || d2>16.*r*r)continue;
+   vec3 axes=stoneAxes(k);
+   mat2 turn=stoneTurn(k);
+   vec2 q=(offset*turn)/axes.xz;
+   vec2 light=(sun.xz*turn)/axes.xz;
+   float slope=sun.y/axes.y;
+   float along=max(0.,-dot(q,light)/(dot(light,light)+slope*slope));
+   vec3 nearest=vec3(q+along*light,along*slope);
+   float contact=1.-smoothstep(.53,2.6,dot(q,q)/(r*r));
+   float umbra=1.-smoothstep(.32,1.95,dot(nearest,nearest)/(r*r));
+   float fade=smoothstep(.046,.13,r)*(1.-smoothstep(.49,1.,d2));
+   fade*=1.-smoothstep(9.,16.,d2/(r*r));
+   shade=max(shade,fade*(.55*contact+.39*direct*umbra));
+ }
+ return 1.-shade*reach;
+}
+#endif
 varying float sunlit;
 void main(){
  sunlit=1.;
+ #ifdef XR_DUNES
+ stoneLight=1.;
+ chipShadow=vec4(0.);
+ #endif
  vec2 q=position.xy*2.;
  vec2 p=gridCenter+q*(15.+740.*q*q);
  if(!mare){
@@ -648,6 +688,24 @@ void main(){
    p=origin+sign(grid)*reach;
    point=vec3(p.x,duneSurface(p),p.y);
    sunlit=duneLight(point);
+   #ifdef XR_DUNES
+   stoneLight=cobbleLight(p,sunlit);
+   // PlaneGeometry ends both triangles at the upper right vertex.
+   // Its flat output describes the quad half a step down and left.
+   // Each 25 cm gravel cell spans exactly four of these quads.
+   // Include the half-metre grid snap and one quad of padding.
+   if(max(g.x,g.y)<=29.){
+     vec3 chip=gravelAt(floor((p-.0625)*4.));
+     float r=chip.z*(1.-smoothstep(1.8,3.,distance(chip.xy,gridCenter)));
+     if(r>=.003){
+       // Fit even an off-centre shadow inside the gravel cell.
+       vec2 edge=abs(fract(chip.xy*4.)-.5);
+       float limit=.125-.25*max(edge.x,edge.y);
+       float width=min(1.52*r,limit-.26*r);
+       chipShadow=vec4(chip.xy-sun.xz*(.26*r),r,1./(width*width));
+     }
+   }
+   #endif
    gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
    return;
  }else if(photographic && mare){
@@ -709,7 +767,8 @@ vec3 shiftedSand(vec2 p, float footprint, float fleck){
 }
 `;
 const headsetSand = common + sandTraces + `
-varying float sunlit;
+varying float sunlit, stoneLight;
+flat varying vec4 chipShadow;
 void main(){
  vec2 p=point.xz;
  float d=length(point-cameraPosition);
@@ -726,7 +785,12 @@ void main(){
  float footprint=max(length(dFdx(p)),length(dFdy(p)));
  float fleck=(noise(p*33.)-.5)*(1.-smoothstep(.013,.065,footprint));
  float grain=(noise(p*110.)-.5)*(1.-smoothstep(.004,.017,footprint));
- c*=shade*(.81+.27*drift+.39*fleck+.57*grain+.16*(noise(p*3.2)-.5));
+ if(chipShadow.z>0.){
+   vec2 q=p-chipShadow.xy;
+   float cover=1.-smoothstep(.18,1.,dot(q,q)*chipShadow.w);
+   c*=1.-.64*cover*(1.-smoothstep(.35,1.,footprint/chipShadow.z));
+ }
+ c*=stoneLight*shade*(.81+.27*drift+.39*fleck+.57*grain+.16*(noise(p*3.2)-.5));
  c*=shiftedSand(p,footprint,fleck);
  c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit)*landingLight(p,sunlit,0.);
  c=surveyRing(c,p);

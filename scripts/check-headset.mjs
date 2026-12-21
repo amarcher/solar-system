@@ -8644,7 +8644,13 @@ try {
       console.log('VR Titan',start);
       await page.waitForFunction(()=>!panels()['Back to model'] && panels().Leave);
       await shot('dunes');
-      if(process.env.STONE_VISIBILITY)await checkTitanVisibility(page,'dunes');
+      if(process.env.STONE_VISIBILITY){
+        await checkTitanVisibility(page,'dunes');
+        await page.evaluate(()=>device.quaternion.set(-Math.sin(.74),0,0,Math.cos(.74)));
+        await page.waitForTimeout(500);
+        await shot('underfoot');
+        await checkTitanVisibility(page,'underfoot');
+      }
       assert.ok(start.ipd>.045 && start.ipd<.085 && !start.mare);
       await page.evaluate(()=>{device.position.x+=.21;device.quaternion.set(-Math.sin(.17),0,0,Math.cos(.17))});
       await panel('Kraken Mare');

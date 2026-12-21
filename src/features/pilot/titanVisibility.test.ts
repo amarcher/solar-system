@@ -87,6 +87,23 @@ it('skips stationary uploads and restores every cell when stereo tracking is una
   expect([...attribute.array]).toEqual(cells);
 });
 
+it('addresses the same gravel cell from both dune triangles after a grid snap', () => {
+  // Flat shader outputs come from the final index of each triangle.
+  const geometry = new PlaneGeometry(1, 1, 128, 128);
+  const index = geometry.index!;
+  const corner = (i: number) => [(i % 129) - 64, 64 - Math.floor(i / 129)];
+  for (let t = 0; t < index.count; t += 3) {
+    const [a,b,c] = [0,1,2].map(j => corner(index.getX(t+j)));
+    if (Math.max(...c.map(Math.abs)) > 29) continue;
+    for (const axis of [0,1]) {
+      const center = (a[axis]+b[axis]+c[axis])/3;
+      const key = Math.floor((c[axis]-.5)/2);
+      if (key !== Math.floor(center/2)) throw Error('Gravel cell mismatch at triangle '+t/3);
+    }
+  }
+  geometry.dispose();
+});
+
 it.each([128, 144, 192])(
   'keeps the %i grid intact for either eye through motion and tracking loss',
   (n) => {

@@ -226,6 +226,12 @@ The room canvas stops advancing the scene while its graphics context is lost. Wh
 
 Run `XR_BOOT=1 XR_RECOVER=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4331` on a production preview. Add `HAND=1` to repeat the Saturn controller check with a pinch. The test interrupts a held selection, verifies unchanged scale on release and focuses Saturn with a fresh gesture. It checks both eye horizons for the first 180 rendered Kraken Mare frames after graphics restoration, flight restart, a second hover on menu entry and Titan infrared in room mode. The emulator skips its own buffer clear during loss so XR callbacks keep arriving. Confirm recovery, controller tracking and casting on the physical headset separately. A forced loss is not evidence of the cause of brief flashes.
 
+## Titan underfoot
+
+In VR, stand beside Dragonfly, look down and lean over the gravel. Small stones now have soft contact shadows. Larger cobbles also block some light from the low Sun. These are artistic approximations in the first few metres. They use the existing stereo terrain, with no additional render pass. Remote slopes and the shore use their previous lighting.
+
+Run `STONE_VISIBILITY=1 TITAN_FRAMES=1 TITAN_ONLY=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4331` against a production preview. The underfoot check compares the lit ground to a shader with stone shadows disabled, then moves the terrain grid across a snap boundary while keeping both eyes fixed. Check frame pacing, small-stone shimmer and heat on Quest during a longer walk and flight.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.
