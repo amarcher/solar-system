@@ -66,7 +66,7 @@ import {useJourneyNarration} from '../journey/useJourneyNarration';
 import {useDotNarration} from '../features/dot/useDotNarration';
 import {journeyCard,probeStrip} from './textSprite';
 import { RingIce } from '../features/rings/RingIce';
-import { showPan } from '../features/rings/pan';
+import { traceLabel, traceRequest, showPan } from '../features/rings/pan';
 import { enterEdge, flyThroughRings, RingVisit } from '../features/rings/edge';
 import { useSiteJournal, type Site } from './siteJournal';
 import { moonPose, moonReturn, type moonView } from './moonView';
@@ -2306,6 +2306,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(observed&&!active&&!visiting&&!surface&&!pass&&!lineup&&!rhythm&&!toReport)return !!returnSky();
     if(ice?.ice.study?.paired){ice.ice.study.showBoth(false);controls.show();return true;}
     if(ice?.ice.plate){ice.ice.leavePlate();controls.show();return true;}
+    if(ice?.ice.tracing){ice.ice.trace(false);controls.show();return true;}
     if(ice?.ice.diagram && !ice.ice.tabletop){ice.ice.setPan(false);controls.show();return true;}
     if(shadowReplay && (shadowReplay.crater||shadowReplay.loading||shadowReplay.view.perspective==='earth')){
       shadowReplay.show('space');controls.show();return true;
@@ -3536,7 +3537,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
     const view = ice.ice;
-    add('back',view.study?.paired?view.study.pairLabel:view.waves?waveReturn:view.plate?panReturn:view.diagram && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
+    add('back',view.study?.paired?view.study.pairLabel:view.waves?waveReturn:view.plate && view.tracing?'Back to ice paths':view.plate || view.tracing?panReturn:view.diagram && !view.tabletop?'Back to ring ice':'Back to Saturn',back);
     const study=view.study;
     if(view.approach<1){
       add('nextPhoto','Skip approach',()=>view.command('skip approach',back));
@@ -3565,6 +3566,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('info',view.waves?'Wave model notes':'Cassini photo notes',()=>{plate.notes=!plate.notes;view.change?.()},plate.notes);
     }else if(view.pan){
       add('photo',panPhotoLabel,()=>view.photograph());
+      add('flightPath',view.tracing?'Hide ice paths':traceLabel,()=>view.trace(!view.tracing),view.tracing);
       add('gravity',view.gravity?'Turn off Pan’s gravity':'Restore Pan’s gravity',()=>view.togglePull(),view.gravity);
     }else{
       add('gravity','Show Pan’s wakes',()=>view.setPan(true));
@@ -4487,6 +4489,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (chartOpen && focusId==='saturn' && daphnisRequest(question)) {
           return openIce(true)?.command(question,back) ?? 'Return to the marked spot first.';
         }
+        if (chartOpen && focusId==='saturn' && traceRequest(question)) return openIce(true)?.command(question,back);
         if (chartOpen && focusId==='saturn' && (enterEdge(question)||showPan(question)||showBreakup(question))) {
           if (!virtual && (!showPan(question) && !showBreakup(question) || spaceOn)) {
             controls.show();

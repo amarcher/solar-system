@@ -1813,6 +1813,25 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.PAN_PATHS) {
+    await p.goto('/planets/saturn');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    await say('Trace ice near Pan');
+    await wait('horseshoe turn');
+    await p.waitForURL(url=>url.searchParams.has('icePaths'));
+    await say('Pause');
+    await wait('Ice paused');
+    await say('Turn off Pan’s gravity');
+    await wait('Pan’s gravity off');
+    await say('Replay the ice paths');
+    await wait('Ice moving');
+    await say('Back to the wakes');
+    await p.waitForURL(url=>!url.searchParams.has('icePaths') && url.searchParams.has('pan'));
+    assert.deepEqual(errors,[]);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.LOCAL_OFFER) {
     for(const [planet,idea,id,param] of [
       ['mercury','Sun rise twice','prokofiev','site=prokofiev'],

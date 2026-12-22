@@ -2693,6 +2693,20 @@ try {
       const checkPan=async inRoom=>{
         await p.waitForFunction(()=>!!scene.getObjectByName('Pan'));
         await context('The amber inner ice');
+        await press('Trace ice near Pan');
+        await context('horseshoe turn');
+        await p.waitForFunction(()=>scene.getObjectByName('Horseshoe path')?.material.uniforms.clock.value>2);
+        await say('Pause');
+        await context('Ice paused');
+        const grain=()=>p.evaluate(()=>scene.getObjectByName('Horseshoe grain').position.toArray());
+        const heldGrain=await grain();
+        await p.waitForTimeout(450);
+        assert.deepEqual(await grain(),heldGrain);
+        assert.equal(await p.evaluate(()=>scene.getObjectByName('Inner wake').material.uniforms.tracing.value),1);
+        await p.screenshot({path:'/tmp/paths-'+(inRoom?'table':'space')+'.png'});
+        await press('Back to Pan’s wakes');
+        await p.waitForFunction(()=>!scene.getObjectByName('Horseshoe path'));
+        await say('Resume');
         await p.waitForTimeout(800);
         await p.screenshot({path:'/tmp/pan-'+(inRoom?'table':'space')+'.jpg',quality:95});
         const hand=!!process.env.PAN_HAND;
