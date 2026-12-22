@@ -26,6 +26,8 @@ try {
           if (!sky) return;
           const h = sky.material.uniforms.height.value;
           window.h = h;
+          const gas = s.getObjectByName('Venus gas volume');
+          window.gas = gas ? {volume:gas.scale.x ** 3, warm:gas.material.uniforms.thermal.value} : null;
           if (window.flight) flight.push(h);
         };
       });
@@ -48,6 +50,9 @@ try {
       await press('Stop at Earth pressure');
       await p.waitForFunction(() => Math.abs(h - 50.4) < 0.005);
       assert.match(await p.locator('.venus-reading').textContent(), /1.01 bar/);
+      await press('Show pressure balloon');
+      await p.waitForFunction(()=>window.gas && Math.abs(gas.volume-1)<.0001);
+      assert.equal(new URL(p.url()).searchParams.get('balloon'),'1');
       await press('Hide instruments');
       if (!touch) {
         await p.keyboard.press('c');
@@ -61,7 +66,16 @@ try {
       await p.waitForFunction(() => h < 48);
       await press('Land on Venus');
       await p.waitForFunction(() => h === 0);
+      await p.waitForFunction(()=>gas && !gas.warm && Math.abs(gas.volume-.01095)<.0001);
+      await press('Show instruments');
+      await press('Match air temperature');
+      await p.waitForFunction(()=>gas.warm && Math.abs(gas.volume-.0232)<.0001);
+      assert.equal(new URL(p.url()).searchParams.get('balloon'),'thermal');
+      await press('Hold gas temperature constant');
+      await p.waitForFunction(()=>!gas.warm && Math.abs(gas.volume-.01095)<.0001);
+      await press('Hide instruments');
       await press('Show the greenhouse effect');
+      await p.waitForFunction(()=>!window.gas && !location.search.includes('balloon'));
       await press('Pause motion');
       await press('Hide infrared paths');
       await press('About Venus descent');

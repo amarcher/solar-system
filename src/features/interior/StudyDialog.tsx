@@ -30,7 +30,7 @@ import {
   source as seasonsSource,
 } from '../seasons/model';
 import {
-  Descent,
+  Descent, balloonNote, gasSource,
   title as venusTitle,
   greenhouse,
   credit as venusCredit,
@@ -195,7 +195,7 @@ export function StudyDialog({
   }, [model]);
   const button = (icon: keyof typeof icons, title: string, press: () => void) => (
     <button type="button" onClick={press} title={title} aria-label={title}
-      aria-pressed={icon === 'earthRings' && model instanceof Seasons ? model.ringed : undefined}>
+      aria-pressed={model instanceof Descent && icon === 'gasTemp' ? model.thermal : model instanceof Descent && icon === 'balloon' ? model.balloon : icon === 'earthRings' && model instanceof Seasons ? model.ringed : undefined}>
       <svg
         aria-hidden
         width="23"
@@ -434,7 +434,9 @@ export function StudyDialog({
       )}
       {!cinema && !notes && descent?.instruments && (
         <div className="venus-reading">
-          <output>{readout(descent.height)}</output>
+          <output>{readout(descent.height)}{descent.balloon && <small>{descent.gasReading} volume</small>}</output>
+          {button('balloon', descent.balloonLabel, () => descent.setBalloon(!descent.balloon))}
+          {descent.balloon && button('gasTemp', descent.thermalLabel, () => descent.setBalloon(true,!descent.thermal))}
           {button('atmosphere', 'Stop at Earth pressure', () => descent.stop(50.4))}
         </div>
       )}
@@ -520,6 +522,10 @@ export function StudyDialog({
                 At about 50 km, air pressure is close to Earth’s at sea level. The clouds contain sulfuric
                 acid. At the bottom the pressure rises to about 90 times Earth’s.
               </p>
+              {model.balloon && <>
+                <p>{balloonNote}</p>
+                <a href={gasSource} target="_blank" rel="noreferrer">NASA · Ideal gas law ↗</a>
+              </>}
               <p>{greenhouse}</p>
               <p>
                 On the surface, select the arrows to trace heat. Red pulses rise from the ground. Amber pulses

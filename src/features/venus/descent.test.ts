@@ -1,5 +1,15 @@
 import { expect, it } from 'vitest';
-import { air, altitude, Descent, lengthSeconds, readout, requestDescent, timeAt } from './descent';
+import {
+  gasVolume,
+  referenceHeight,
+  air,
+  altitude,
+  Descent,
+  lengthSeconds,
+  readout,
+  requestDescent,
+  timeAt,
+} from './descent';
 import { linkedStudy } from '../../ar/arLink';
 
 it('descends continuously and slows to a landing without penetrating the pad', () => {
@@ -54,4 +64,53 @@ it('distinguishes a request from a question or the free flight', () => {
   expect(requestDescent('Why do we want to land on Venus?', true)).toBe(false);
   expect(linkedStudy('/planets/venus?descent=1')).toBe('venus');
   expect(linkedStudy('/planets/venus?terrain=1')).toBeUndefined();
+});
+
+it('keeps the ideal gas law in absolute units through both experiments', () => {
+  for (const thermal of [false, true]) {
+    expect(gasVolume(referenceHeight, thermal)).toBe(1);
+    for (let km = 0; km <= 76; km += 0.25) {
+      const { bar, celsius } = air(km);
+      const ratio = (gasVolume(km, thermal) * bar) / air(referenceHeight).bar;
+      expect(ratio).toBeCloseTo(thermal ? (celsius + 273.15) / (73.08 + 273.15) : 1, 2);
+    }
+  }
+  expect(gasVolume(0, false)).toBeCloseTo(0.01095, 5);
+  expect(gasVolume(0, true)).toBeCloseTo(0.02325, 4);
+});
+it('ignores unknown links and can scrub above the reference without clipping the model range', () => {
+  const d = new Descent(true);
+  d.restoreBalloon('?balloon=off');
+  expect(d.balloon).toBe(false);
+  d.command('Show me a balloon', () => {});
+  expect(d.instruments).toBe(true);
+  d.stop(76);
+  expect(gasVolume(d.height, false)).toBeGreaterThan(1);
+  d.command('Match the air temperature', () => {});
+  expect(d.height).toBe(76);
+  expect(d.thermal).toBe(true);
+  d.command('Hide the balloon', () => {});
+  expect(d.balloon || d.thermal).toBe(false);
+});
+it('compares both volumes without moving, then switches to infrared and clears the experiment', () => {
+  const d = new Descent(false);
+  d.ready();
+  d.restoreBalloon('?balloon=thermal');
+  expect(d.instruments && d.thermal && d.paused).toBe(true);
+  expect(d.gasReading).toBe('100%');
+  d.stop(0);
+  expect(d.gasReading).toBe('2.32%');
+  d.command('Hold gas temperature constant', () => {});
+  expect(d.gasReading).toBe('1.09%');
+  expect(d.height).toBe(0);
+  d.command('What happens if I warm the gas?', () => {});
+  expect(d.thermal).toBe(false);
+  d.replay();
+  expect(d.height).toBeCloseTo(referenceHeight, 4);
+  d.setHeat(true);
+  expect(d.balloon).toBe(false);
+  expect(d.heat).toBe(true);
+  d.setBalloon(true);
+  expect(d.heat).toBe(false);
+  expect(d.paused).toBe(true);
 });

@@ -2018,6 +2018,8 @@ try {
           await say('Stop at Earth pressure');
           await context('Near Earth pressure paused');
           await press('Show instruments');
+          await press('Show pressure balloon');
+          await p.waitForFunction(()=>Math.abs(scene.getObjectByName('Venus gas volume')?.scale.x-1)<.001);
           await shot(1);
           assert.ok(Math.abs(await height()-50.4)<.01);
           await say('Go to 5 kilometers');
@@ -2027,6 +2029,14 @@ try {
           await context('On the surface paused');
           await shot(3);
           assert.equal(await height(),0);
+          await press('Match air temperature');
+          await p.waitForFunction(()=>{
+            const gas=scene.getObjectByName('Venus gas volume');
+            return gas?.material.uniforms.thermal.value && Math.abs(gas.scale.x**3-.0232)<.0001;
+          });
+          await shot('warm');
+          await say('Hide balloon');
+          await p.waitForFunction(()=>!scene.getObjectByName('Venus gas volume'));
           await press('Hide instruments');
           await shot(4);
           await say('Show me the greenhouse effect');
@@ -2037,6 +2047,10 @@ try {
           if(room){
             await press('Back to my room');
             await p.waitForFunction(()=>!scene.getObjectByName('Venus cloud deck')&&!!scene.getObjectByName('Venus probe window'));
+            await say('Show me the pressure balloon');
+            await context('1.09% of initial volume');
+            await shot('room-balloon');
+            await press('Hide pressure balloon');
           }
           await press('Back to Venus');
           await p.waitForFunction(()=>!scene.getObjectByName('Venus probe'));

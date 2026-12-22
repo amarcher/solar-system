@@ -1079,7 +1079,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(model.lunar)return 'Opening lunar tides. '+model.reading;
     return 'Opening a year on '+model.name+'. Wait for the planet to appear.';
   };
-  const openDescent=()=>{
+  const openDescent=(query='')=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
     setFlight(null);setExpedition(null);closeIce();
@@ -1087,7 +1087,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       history.pushState({fromExplorer:true},'',venusRoute);
       goToPlanet('venus');
     }
-    setSection(new Descent(reducedMotion));
+    const model = new Descent(reducedMotion);
+    model.restoreBalloon(query);
+    setSection(model);
     return 'Opening the descent to Venus. Wait for the probe view.';
   };
   const openDawn=(site:'equator'|'prokofiev'|'shackleton'='equator')=>{
@@ -1178,7 +1180,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(atHomePlanet&&linkedDot.current){linkedDot.current=false;openBlueDot(location.search)}
     if(atNeptune&&linkedEncounter.current){linkedEncounter.current=false;openEncounter(location.search)}
     if(yearOrigin && linkedYear.current===yearOrigin){linkedYear.current=undefined;openSeasons(location.search,yearOrigin)}
-    if(atVenus&&linkedDescent.current){linkedDescent.current=false;openDescent()}
+    if(atVenus&&linkedDescent.current){linkedDescent.current=false;openDescent(location.search)}
     if(atMoon&&linkedPole.current){linkedPole.current=false;openDawn('shackleton')}
     if(atMercury&&linkedDawn.current){linkedDawn.current=false;openDawn(new URLSearchParams(location.search).get('site')==='prokofiev'?'prokofiev':'equator')}
     if((atEuropa||atEnceladus)&&linkedDive.current){
@@ -1201,6 +1203,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   });
   const cassiniId=interior instanceof Plumes ? interior.photo?.source.id : undefined;
   const prokofiev=interior instanceof Dawn && !!interior.polar;
+  const balloon=interior instanceof Descent && interior.balloon ? (interior.thermal?'thermal':'1') : undefined;
   const footprint=interior instanceof JupiterSection?interior.footprint:undefined;
   useEffect(()=>{
     const url=new URL(location.href);
@@ -1229,6 +1232,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if(prokofiev)url.searchParams.set('site','prokofiev');
       else if(url.searchParams.get('site')==='prokofiev')url.searchParams.delete('site');
     }
+    if(key==='descent'){
+      if(balloon)url.searchParams.set('balloon',balloon);
+      else url.searchParams.delete('balloon');
+    }
     if(key==='inside'){
       if(footprint)url.searchParams.set('footprint',footprint);
       else url.searchParams.delete('footprint');
@@ -1240,7 +1247,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if(key==='pale'||key==='encounter'||key==='seasons')url.searchParams.delete('moment');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[interior,yearOrigin,footprint,prokofiev,cassiniId]);
+  },[interior,yearOrigin,footprint,prokofiev,cassiniId,balloon]);
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
