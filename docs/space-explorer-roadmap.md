@@ -463,6 +463,14 @@ Grab anywhere on a track to turn time. A tap on the track seeks the nearest avai
 
 Run `BASE_URL=http://localhost:4331 node scripts/check-tide-dials.mjs` on a production build. For simulated stereo, use `LINEUP=1 TIDE_DIAL=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with the scripted guide server. Add ROOM_GUIDE=1 DIAL_HAND=1 for a room pinch.
 
+### Export the tidal music with the picture
+
+[Open the camera at Jupiter](https://spaceexplorer.tech/?scene=resonance&viewpoint=1,0,0,1,1,2.4231,1,1,0&compose=photo). Choose the aspect ratio, then video. Select the up arrow for the 30-second Europa ascent and the speaker for a synthesized stereo score. Render and play the result before downloading. The ascent begins in silence. As the orbit lines appear the notes emerge, with each note following its moon. The saved MP4 contains a credit and the interactive replay address in its comment.
+
+The speaker is optional and starts off. It appears in the web composer on browsers with AAC encoding and offline audio support for the Jupiter resonance scenes, the comparison portraits and the Europa ascent. The frame clock schedules the synthesized tones independently of elapsed render time. The final fade leaves room for AAC padding. No system audio, microphone, Stella conversation or headset recording is included.
+
+Run `BASE_URL=http://localhost:4390 TIDE_MUSIC=1 RISE=1 CLIP_SECONDS=30 node scripts/check-clip.mjs` for both orientations. Without RISE use `SCENE=resonance` or `SCENE=lineup` to check stereo direction in the decoded AAC. Use `NO_AAC=1 SCENE=resonance` without TIDE_MUSIC for a browser missing its audio encoder.
+
 ### Follow Io, Europa and Ganymede in stereo
 
 [Open orbital resonance](https://spaceexplorer.tech/?scene=resonance). Choose the speaker under More or ask Stella “Let me hear the moons”. Follow Io’s high tone across Jupiter, then listen for the slower motion of Europa and Ganymede. In Compare tides the notes move to the portraits. On a narrow screen the stacked portraits are centered. In a headset, turn your head or walk around the model. Stereo follows the direction of each moon relative to your ears. The illustration uses no distance attenuation, vertical localization or front/back cues. The volume swells encode each moon’s exaggerated flex. Space itself is silent.
@@ -1347,7 +1355,7 @@ Run `BASE_URL=http://localhost:4326 node scripts/check-photo.mjs` for a desktop 
 
 ### Motion from the same saved shot
 
-Choose the frame in the web camera, then the video icon. Choose 6, 15 or 30 seconds. Leave the observer in place for changing light, waves or orbital motion. The paper plane starts forward travel on supported surfaces. Select the triangle to render, review the silent clip and download the MP4. Cancel or reset reloads the original saved pose. After a render, closing the camera reloads that pose in flight. Controls and microphone audio stay out of the file. A comment records the viewpoint link, illustration credit and movement setting.
+Choose the frame in the web camera, then the video icon. Choose 6, 15 or 30 seconds. Leave the observer in place for changing light, waves or orbital motion. The paper plane starts forward travel on supported surfaces. Select the triangle to render, review the clip and download the MP4. Cancel or reset reloads the original saved pose. After a render, closing the camera reloads that pose in flight. Controls and microphone audio stay out of the file. A comment records the viewpoint link, illustration credit and movement setting.
 
 A browser with WebCodecs and H.264 encoding is required. The encoder loads on request. Rendering uses the existing canvas at 30 fixed simulation steps per second of output. Keep the tab visible. The elapsed wait varies with device speed. The lunar replay advances at up to 600×, easing the rate down for a clip that would exceed its end. A counted orbital lap can still stop at its scheduled end. Allow textures to settle before starting. Local video export has no voice or headset recording path.
 
