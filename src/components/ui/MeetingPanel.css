@@ -1,0 +1,105 @@
+.overview .meeting-panel {
+  width: min(340px, calc(100vw - 24px));
+  padding: 5px 10px 12px;
+  gap: 4px;
+  color: #e2ebfa;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 12px 46px #0006;
+}
+.meeting-panel header,
+.meeting-panel__plot,
+.meeting-panel__values {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.meeting-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+}
+.meeting-panel header button:first-child {
+  color: #ffc879;
+  background: #ffc87915;
+  border-radius: 50%;
+}
+.meeting-panel button:hover {
+  background: #ffffff17;
+}
+.meeting-panel button[aria-pressed='true'] {
+  background: #ffd18a13;
+  box-shadow: inset 0 0 0 1px #ffd18a77;
+}
+.meeting-panel .time-controls__display {
+  font: inherit;
+  font-size: 13px;
+  gap: 7px;
+}
+.meeting-panel__heading {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: #becde3;
+}
+.meeting-panel__pair {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.meeting-panel__pair span::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 2px 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.meeting-panel__track {
+  position: relative;
+  flex: 1;
+  height: 55px;
+  margin-inline: 12px;
+}
+.meeting-panel__track svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.meeting-panel__track input {
+  position: absolute;
+  inset: 0 -8px;
+  margin: 0;
+  height: 100%;
+  width: calc(100% + 16px);
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.meeting-panel__track:has(:focus-visible) {
+  outline: 1px solid #eef6ff99;
+  outline-offset: 5px;
+}
+.meeting-panel__plot button:nth-child(2) {
+  order: 1;
+}
+.meeting-panel__values {
+  font-size: 12px;
+  justify-content: space-evenly;
+  padding-top: 3px;
+}
+.meeting-panel__values b {
+  margin-left: 3px;
+  font-size: 14px;
+}

@@ -1,3 +1,4 @@
+import { MeetingPanel } from './MeetingPanel';
 import { pairNames } from '../../astronomy/jovianMeetings';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAstronomy } from '../../astronomy/useAstronomy';
@@ -37,8 +38,20 @@ export function OverviewDock({
   setCinema,
 }: Props) {
   const { mode } = useAstronomy();
-  const comparison = meetings?.comparison;
   const [panel, setPanel] = useState<Exclude<Panel, 'more'> | null>(null);
+  const chart = meetings?.chart;
+  const [graphRequest, setGraphRequest] = useState(0);
+  useEffect(()=>{
+    if (!chart || cinema) return;
+    chart.current = show => {
+      if (show) {
+        setMore(false);
+        setGraphRequest(n=>n+1);
+        setPanel('clock');
+      } else setPanel(current=>current==='clock'?null:current);
+    };
+    return ()=>{chart.current=null;};
+  },[chart, cinema, setMore]);
   const [idle, setIdle] = useState(false);
   const dock = useRef<HTMLDivElement>(null);
   const {events, hint, selected, hide} = useDockHint();
@@ -250,7 +263,8 @@ export function OverviewDock({
               <path d="M12 6v6l4 2" />
             </>,
           )}
-        {panel === 'clock' && <TimeControls precise={skyMode || !!meetings} skySpeed={skyMode}>
+        {panel === 'clock' && <MeetingPanel key={graphRequest} meetings={meetings} close={closeFinder}>
+        <TimeControls precise={skyMode || !!meetings} skySpeed={skyMode}>
           {meetings && <>
             <div className="meeting-choices" role="group" aria-label="Next moon alignment">
               {(['inner','outer'] as const).map(pair => (
@@ -268,34 +282,10 @@ export function OverviewDock({
                 </button>
               ))}
             </div>
-            {comparison && meetings.pair && (
-              <div className="meeting-pull" role="group" aria-label={'Mutual pull of ' + pairNames[meetings.pair]}>
-                <span>Mutual pull</span>
-                {(['opposition','alignment'] as const).map(stop => {
-                  const aligned = stop === 'alignment';
-                  const factor = aligned ? comparison.ratio.toFixed(1) : '1';
-                  const label = aligned ? 'Return to this alignment' : 'Show on opposite sides of Jupiter';
-                  return (
-                    <button key={stop} type="button" title={label} aria-label={label}
-                      aria-description={factor + ' times the mutual force at opposition'}
-                      aria-pressed={meetings.stop === stop}
-                      onClick={() => { meetings.jump(stop); closeFinder(); }}>
-                      <svg width="44" height="18" viewBox="0 0 44 18" aria-hidden>
-                        <path d="M5 9h34" stroke="currentColor" opacity=".45"/>
-                        <circle cx={aligned ? 8 : 22} cy="9" r="7" fill="#b29985"/>
-                        <circle cx={aligned ? 23 : 5} cy="9" r="3.5" fill="#ffc672"/>
-                        <circle cx="39" cy="9" r="4" fill="#94ecff"/>
-                      </svg>
-                      {factor}×
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             {meetings.notice && <span role="status">{meetings.notice}</span>}
             {meetings.pair && <button className="time-controls__now-btn" type="button" onClick={()=>{meetings.restore();closeFinder();}}>Restore time</button>}
           </>}
-        </TimeControls>}
+        </TimeControls></MeetingPanel>}
         {!sky?.finder.lift && button(
           'mode',
           'Change view',

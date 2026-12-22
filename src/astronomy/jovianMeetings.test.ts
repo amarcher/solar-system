@@ -1,6 +1,6 @@
 import { beforeAll, it, expect } from 'vitest';
 import { preload } from './AstronomyService';
-import { comparePull, meetingRequest, nextMeeting, meetingDistance, separation, thirdLongitude, pairs } from './jovianMeetings';
+import { approachTime, relativePull, comparePull, meetingRequest, nextMeeting, meetingDistance, separation, thirdLongitude, pairs } from './jovianMeetings';
 import { referencePole, moonOrbitShape, moonOrbitPoint } from './moonOrbitShape';
 import { getMoonById } from '../data/moons';
 import { sampleGalileanOrbit } from './galileanOrbit';
@@ -30,7 +30,12 @@ it.each(['inner', 'outer'] as const)('finds successive %s meetings in the render
       expect(a.angleTo(b)).toBeLessThan(1e-6);
       expect(meetingDistance(pair, t)).toBeGreaterThan(pair === 'inner' ? 220000 : 370000);
       expect(meetingDistance(pair, t)).toBeLessThan(pair === 'inner' ? 270000 : 430000);
-      const { opposition, far, near, ratio } = comparePull(pair, t)!;
+      const comparison = comparePull(pair,t)!;
+      const { opposition, far, near, ratio, gradient } = comparison;
+      expect(approachTime(comparison, -1)).toBe(opposition);
+      expect(approachTime(comparison, 1.1)).toBe(t);
+      expect(approachTime(comparison, .5)).toBe(Math.round((opposition+t)/2));
+      expect(gradient).toBeCloseTo((meetingDistance(pair,opposition)/meetingDistance(pair,t))**3,9);
       expect(opposition).toBeLessThan(t);
       expect(nextMeeting(pair, opposition)).toBe(t);
       expect(separation(pair, opposition)).toBeGreaterThan(3.14);
@@ -46,6 +51,17 @@ it.each(['inner', 'outer'] as const)('finds successive %s meetings in the render
       start = t;
     }
   }
+});
+it('compares the same pair to its own baseline, with separate force and gradient scales',()=>{
+  expect(relativePull(100,100)).toEqual({ratio:1,gradient:1});
+  expect(relativePull(100,50)).toEqual({ratio:4,gradient:8});
+  expect(meetingRequest('Play the full approach')).toBeUndefined();
+  expect(meetingRequest('Do not play the full approach','inner')).toBeUndefined();
+  expect(meetingRequest('Play the full approach','inner')).toEqual({action:'replay'});
+  expect(meetingRequest('Compare their pull and tides','outer')).toEqual({action:'tide'});
+  expect(meetingRequest('Show the tide graph','inner')).toEqual({action:'graph'});
+  expect(meetingRequest('Show the tide graph')).toBeUndefined();
+  expect(meetingRequest('How strong is the tidal gradient on Titan?','inner')).toBeUndefined();
 });
 it('distinguishes forecasts and playback and leaves unspecified pairs alone', () => {
   expect(meetingRequest('Show me the next one')).toBeUndefined();

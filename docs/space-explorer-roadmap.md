@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Scrub through the approach of two moons
+
+Open [Jupiter in the Orrery](https://spaceexplorer.tech/planets/jupiter), open the clock and choose Io · Europa or Europa · Ganymede. Reopen the clock or ask Stella “Show me the tide graph.” Play covers the interval from the previous opposition to the selected alignment in 16 seconds. Scrub the graph to pause. Tap the date to change the time or pair. The clock with a return arrow restores the original time and speed. “Play the full approach”, “Pause the approach”, “Compare their pull and tides” and “Hide the graph” work during a dated comparison.
+
+Both curves use the same linear scale. Each starts at 1× for the selected pair at opposition. [Mutual pull follows inverse square distance and the leading tidal gradient follows inverse cube distance](https://oceanservice.noaa.gov/education/tutorial_tides/tides02_cause.html). At the December 19, 2026 00:34 UTC Io–Europa alignment, the calculated ratios round to 17.8× and 75.0×. These compare two instants using uncompressed geometric positions. They exclude Jupiter’s own tide and any material response or heating. The XR resonance model keeps its staged clock.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-jovian-meetings.mjs` and `JUPITER_MEET=1 node scripts/check-guide.mjs http://localhost:4393` with a scripted guide server. Check both endpoint readings, phone visibility, scrub, pause, resume and clock restoration.
+
 ### Follow sunlight around Shackleton
 
 [Open Shackleton crater](https://spaceexplorer.tech/planets/earth/moons/moon?site=shackleton) from the Moon’s scene picker or ask Stella “Show me the lunar south pole.” Rotate the relief, scrub the Sun direction, or say “Show persistent shadows.” Back returns to the Moon. On the web, NASA reports that explicitly mention the lunar south pole can also open this related model. Go back again to return to the report.
@@ -214,7 +222,7 @@ Run `BASE_URL=http://localhost:4331 node scripts/check-alignments.mjs` for mouse
 
 ### Compare a pair’s pull at two real dates
 
-In Jupiter’s web Orrery clock, select an alignment and reopen the clock. The two diagrams jump between the preceding opposition and that same alignment. The numbers compare the mutual gravitational force of the selected pair at those two instants. The baseline is 1× at opposition. Both positions use the moons’ calculated longitudes around Jupiter and the force ratio uses their full three-dimensional separation squared, with the larger distance in the numerator. Neither position guarantees a distance extremum.
+In Jupiter’s web Orrery clock, select an alignment and reopen the clock. The diagrams at the ends of the graph jump between the preceding opposition and that same alignment. The dashed curve compares the mutual gravitational force of the selected pair to the force at opposition. The baseline is 1× at opposition. Both positions use the moons’ calculated longitudes around Jupiter and the force ratio uses their full three-dimensional separation squared, with the larger distance in the numerator. Neither position guarantees a distance extremum.
 
 Ask Stella “Why does this alignment matter?”, “Show them on opposite sides” and “Go back to that alignment”. The force ratio quantifies the tug. It cannot predict the tidal deformation or heating. [NASA explains how orbital resonance sustains tidal flexing](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/). The immersive model uses staged orbits, and its gravity readings use mean orbital radii.
 
