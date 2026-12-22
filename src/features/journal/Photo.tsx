@@ -6,12 +6,8 @@ import { credit, creditedPNG } from './photoCredit';
 import { Clip, type Scene } from './Clip';
 import './Photo.css';
 
-const formats = [
-  { label: '16:9', width: 1920, height: 1080 },
-  { label: '1:1', width: 1440, height: 1440 },
-  { label: '4:5', width: 1080, height: 1350 },
-  { label: '9:16', width: 1080, height: 1920 },
-];
+import { draftLink, formats } from './riseDraft';
+import { riseLabel } from '../pilot/flightEntry';
 type Props = Scene & {
   path: string;
 
@@ -38,21 +34,32 @@ function icon(d: string) {
 }
 
 export default function Photo(props: Props) {
+  if (props.draft) return <Composer {...props} title={riseLabel} />;
   const item = destination(props.path);
   if (!item || item.story) return null;
   return <Composer {...props} title={item.title} />;
 }
 
 function Composer({ path, resize, close, title, ...scene }: Props & { title: string }) {
-  const ready = !!scene.visit?.pilot && !scene.manual;
-  const [video, film] = useState(false);
+  const pilot = scene.visit?.pilot;
+  const draft = scene.draft;
+  const staged = useRef(false);
+  useEffect(() => {
+    if (!draft || staged.current || !pilot?.startRise || scene.manual) return;
+    staged.current = true;
+    pilot.startRise(draft.value.seconds, true);
+  }, [draft, pilot, scene.manual]);
+  const ready = !!pilot && !scene.manual && (!draft || (!!pilot.rise && scene.visit?.paused === true));
+  const [video, film] = useState(!!draft);
   const [clip, review] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
-  const [format, choose] = useState(formats[0]);
+  const [selected, choose] = useState<typeof formats[number]>(formats[0]);
+  const format = draft?.value.format ?? selected;
   const [info, toggle] = useState(false);
   const [error, fail] = useState(false);
-  const [visible, show] = useState(false);
+  const [rendered, show] = useState<typeof formats[number]>();
+  const visible = rendered === format;
   const [saving, save] = useState(false);
   const { width, height } = format;
   useEffect(() => {
@@ -96,7 +103,7 @@ function Composer({ path, resize, close, title, ...scene }: Props & { title: str
       try {
         ctx.drawImage(src, 0, 0);
         clearTimeout(timeout);
-        show(true);
+        show(format);
         fail(false);
       } catch {
         fail(true);
@@ -106,7 +113,7 @@ function Composer({ path, resize, close, title, ...scene }: Props & { title: str
       clearTimeout(timeout);
       detach();
     };
-  }, [ready, width, height, scene.manual]);
+  }, [ready, width, height, scene.manual, format]);
 
   function download() {
     if (!preview.current) return;
@@ -174,7 +181,8 @@ function Composer({ path, resize, close, title, ...scene }: Props & { title: str
         )}
         {info && (
           <aside>
-            {credit(path)} <a href={path}>Open viewpoint</a>
+            {draft && 'Illustrated ice and staged ascent. '}{credit(path)} <a href={path}>Open viewpoint</a>
+            {draft && <a href={draftLink(draft.value)}>Reopen this draft</a>}
             {video && (
               <a href="https://www.npmjs.com/package/mediabunny/v/1.66.8" target="_blank" rel="noreferrer">
                 Mediabunny source · MPL 2.0
@@ -187,6 +195,7 @@ function Composer({ path, resize, close, title, ...scene }: Props & { title: str
         {video ? (
           <Clip
             {...scene}
+            prepared={ready && visible && !error}
             canvas={preview}
             path={path}
             title={title}
@@ -204,7 +213,7 @@ function Composer({ path, resize, close, title, ...scene }: Props & { title: str
                 aria-pressed={f === format}
                 onClick={() => {
                   if (f !== format) {
-                    show(false);
+                    show(undefined);
                     fail(false);
                     choose(f);
                   }

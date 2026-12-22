@@ -1,4 +1,4 @@
-import { flightEntry, type FlightEntry } from '../../features/pilot/flightEntry';
+import { flightEntry, riseLink, type FlightEntry } from '../../features/pilot/flightEntry';
 import {Descent} from '../../features/venus/descent';
 import {VenusLayer} from '../../features/venus/Venus';
 import {BlueDot} from '../../features/dot/model';
@@ -109,6 +109,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 }
 
 interface SolarSystemSceneProps {
+  draft?: import('../../features/journal/riseDraft').DraftControls;
   interior?: import('../../features/interior/jupiter').JupiterSection|Plumes|Dive|Dawn|Descent|Seasons|Passage|BlueDot;
   enteringRings?: boolean;
   ringVisit?: import('../../features/rings/edge').RingVisit;
@@ -232,7 +233,7 @@ function MapOpening({ loaded, ready }: { loaded: boolean; ready: () => void }) {
   return expired || loaded ? <AfterFirstFrame ready={ready} /> : null;
 }
 
-function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, enteringRings, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, meetingPlot, stormGuide, orbitGuide, dance, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, meteorNight, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ draft, framedPlanet, recorder, recordLabels, interior, ringVisit, enteringRings, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, meetingPlot, stormGuide, orbitGuide, dance, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, meteorNight, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -255,12 +256,13 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const openingCover = useRef<HTMLDivElement>(null);
   const deferOrbitMaps = !!entryScene;
   const pilot = visit?.settings.pilot;
-  const [photoPath, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
+  const [savedPhoto, setPhotoPath] = useState(() => location.search.endsWith('&compose=photo')
     ? location.pathname + location.search.slice(0, -'&compose=photo'.length) : undefined);
   const renderer = useRef<import('@react-three/fiber').RootState['get'] | null>(null);
   const [graphics, setGraphics] = useState<GraphicsState>('ready');
   const lost = graphics === 'lost';
   const [manual, setManual] = useState(false);
+  const photoPath = draft ? riseLink : savedPhoto;
   const mapCovered = mapOpen && !photoPath;
   const [output, resize] = useState<{ width: number; height: number }>();
   const site = pilot?.place;
@@ -553,9 +555,10 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
       {graphics === 'ready' && opening && <div key={opening} ref={openingCover} aria-hidden="true" data-flight-entry={opening} />}
       {graphics === 'ready' && poster && <div key={poster} ref={landscapeCover} aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>
-        <Photo path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {
+        <Photo draft={draft} path={photoPath} visit={visit?.settings} renderer={renderer} manual={manual} setManual={setManual} resize={resize} close={() => {
           if (manual) return location.replace(photoPath);
           resize(undefined);
+          draft?.change(undefined);
           setPhotoPath(undefined);
           const url = new URL(location.href);
           url.searchParams.delete('compose');

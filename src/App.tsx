@@ -1,3 +1,4 @@
+import {readDraft, type RiseDraft} from './features/journal/riseDraft';
 import { summitPair } from './features/pilot/melas';
 import { flightEntry } from './features/pilot/flightEntry';
 import { auroraRequest } from './features/pilot/auroraStudy';
@@ -670,6 +671,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else setLab(null);
   }
 
+  const [draft, setDraft] = useState<RiseDraft | undefined>(()=>readDraft(location.search));
   const [normalExpedition,setExpedition]=useState<Expedition|'link'|'orbit'|null>(readExpedition() ?? (prototype ? 'link' : null));
   const expedition = shadow.surface ? 'eclipse' : normalExpedition;
   const [published,setFlight]=useState<FlightSettings|null>(null);
@@ -704,6 +706,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       delete state.fromExplorer;
       history.replaceState(state,'',url);
     }
+    setDraft(undefined);
     setExpedition(null);
     setFlight(null);
   },[]);
@@ -715,6 +718,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const restore=()=>{
       if (prototype && !readExpedition() && expedition === 'link') return;
       setFlight(null);
+      setDraft(readDraft(location.search));
       setExpedition(readExpedition() ?? (prototype ? 'link' : null));
       setToolbarOpen(false);
     };
@@ -1639,6 +1643,14 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return runFlightAction(flight.pilot, action);
     },
     scene: {
+      draft,
+      composeRise: draft || (!journey.active && !interior && !news.reader && !news.atlas && !opal.brief &&
+        !ringVisit && !wideOrbit && !cinemaMode && (flight?.pilot.startRise ||
+          (canExplore && !expedition && (atEuropa || atJupiter || nav.level==='system'))))
+        ? value => {
+          if(!expedition)openFlight('resonance');
+          setDraft(value);
+        } : undefined,
       portraitChapter: interior instanceof BlueDot ? () => interior.data ? interior.chapter : undefined : undefined,
       journey,
       startEuropaRise: canExplore && !expedition && !interior && !news.reader && !news.atlas && !opal.brief && !journey.active &&
@@ -2117,6 +2129,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       </>}
       <WorldPeek scope={holdScope} open={inspectWorld}>
       <SolarSystemScene
+        draft={draft && {value:draft, change:setDraft}}
         mapOpen={!!dragonfly.view}
         enteringEuropa={expedition === 'europa'}
         prepareJupiter={prepareJupiter || !!holdingOcean}

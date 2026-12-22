@@ -9,7 +9,8 @@ const browser = await chromium.launch({
 const seconds = Number(process.env.CLIP_SECONDS || 6);
 const frames = seconds * 30;
 const music = process.env.TIDE_MUSIC === '1';
-const rise = process.env.RISE === '1';
+const draft = process.env.DRAFT === '1';
+const rise = draft || process.env.RISE === '1';
 const scenes = {
   eclipse: '/?scene=eclipse&viewpoint=1,0,0,0.125,' + Date.parse('2025-03-14T04:55:00Z') + ',2,0',
   kraken: '/?scene=kraken&coast=2&viewpoint=1,0,-0.115,1,0,-52.385834,3.799999,3.8,3.9782,1,0',
@@ -70,18 +71,48 @@ try {
       await (touch ? el.tap() : el.click());
     };
     try {
-      await p.goto(path + '&compose=photo', { waitUntil: 'networkidle' });
-      if (touch) await press('9:16');
-      await press('Compose video');
-      if (rise) await press('Rise from Europa');
-      if (music) {
-        const toggle = p.getByRole('button', { name: 'Include tidal music' });
-        await toggle.waitFor();
-        assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
-        await press('Include tidal music');
-        assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+      if (draft) {
+        await p.goto(
+          '/?scene=resonance&compose=rise-' +
+            (touch ? 'vertical' : 'wide') +
+            '-' +
+            seconds +
+            (music || process.env.NO_AAC ? '-music' : ''),
+          { waitUntil: 'networkidle' },
+        );
+        if (process.env.NO_AAC) {
+          await p.getByRole('button', { name: 'Continue without music' }).waitFor();
+          assert.ok(await p.getByRole('button', { name: 'Render MP4' }).isDisabled());
+          await press('Continue without music');
+        }
+        await p.locator('button[aria-label="Render MP4"]:enabled').waitFor();
+        assert.equal(
+          await p.getByRole('button', { name: seconds + 's', exact: true }).getAttribute('aria-pressed'),
+          'true',
+        );
+        assert.equal(
+          await p.getByRole('button', { name: 'Change framing' }).textContent(),
+          touch ? '9:16' : '16:9',
+        );
+        if (music)
+          assert.equal(
+            await p.getByRole('button', { name: 'Include tidal music' }).getAttribute('aria-pressed'),
+            'true',
+          );
+      } else {
+        await p.goto(path + '&compose=photo', { waitUntil: 'networkidle' });
+        if (touch) await press('9:16');
+        await press('Compose video');
+        if (rise) await press('Rise from Europa');
+        if (music) {
+          const toggle = p.getByRole('button', { name: 'Include tidal music' });
+          await toggle.waitFor();
+          assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+          await press('Include tidal music');
+          assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+        }
+        await press(seconds + 's');
       }
-      await press(seconds + 's');
       if (scene === 'kraken') await press('Forward flight');
       await p.waitForTimeout(750);
       const before = await p.locator('.scene-photo canvas').evaluate((canvas) => {
@@ -179,8 +210,17 @@ try {
         ['-v', 'error', '-i', file, '-vf', 'scale=160:90,format=gray', '-f', 'rawvideo', '-'],
         { maxBuffer: frames * 15000 },
       );
+      assert.equal(data.length, frames * 14400);
+      if (rise) {
+        for (let i = 0; i < frames; i++) {
+          assert.ok(
+            data.subarray(i * 14400, (i + 1) * 14400).some((v) => v > 12),
+            'Dark frame ' + i,
+          );
+        }
+      }
       const first = before.reduce((sum, luma, i) => sum + Math.abs(luma - data[i]), 0) / before.length;
-      if (!rise) console.log('First frame luma difference', first);
+      if (!rise || draft) console.log('First frame luma difference', first);
       if (scene === 'kraken') {
         const trace = await p.evaluate((n) => window.traces.slice(-n), frames);
         assert.equal(trace.length, frames);
@@ -190,7 +230,7 @@ try {
         });
         assert.ok(trace.at(-1)[2] < trace[0][2] - 50);
       }
-      if (!rise) assert.ok(first < 8);
+      if (!rise || draft) assert.ok(first < 8);
       const delta = [];
       for (let i = 14400; i < data.length; i += 14400) {
         let diff = 0;

@@ -1722,14 +1722,14 @@ function Flight({ host, saved }: FlightProps) {
   function followPortrait(id: keyof typeof flexScenes) {
     explore(id === 'io' && portraitHeat ? 'io-heat' : flexScenes[id]);
   }
-  function startRise(seconds=30) {
+  function startRise(seconds=30, hold=false) {
     close();
     setGravity(undefined);
     setCircular(false);
     setCinema(false);
     setResonance(true);
     setLight(false);
-    setPaused(false);
+    setPaused(hold);
     setPlayedMoons(true);
     clock.restoreSnapshot(0,undefined,.5);
     clock.release();
