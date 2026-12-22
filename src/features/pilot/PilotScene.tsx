@@ -2849,7 +2849,7 @@ function Flight({ host, saved }: FlightProps) {
                 {(titan || shareMoon || countable) && (
                   <><CopyView link={snapshotLink} />{!rise && <JournalButton target={{link:journalLink}} />}</>
                 )}
-                {headset && !rise && (countable || titan || shareMoon) && button('headset', 'Open this view in headset', openHeadset)}
+                {headset && (rise || countable || titan || shareMoon) && button('headset', 'Open this view in headset', openHeadset)}
                 {!direct
                   ? button('exit', 'Exit exploration', host.exit)
                   : button('exit', 'Exit prototype', () =>

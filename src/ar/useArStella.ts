@@ -108,6 +108,7 @@ export interface ArControls {
   liftStatus?: 'paused'|'rising';
   launchSite?: Companion;
   canLift?: boolean;
+  riseEntry?: boolean;
   moonMoving?: boolean;
   sharedPaused?: boolean;
   pauseSharedSky: (paused: boolean) => void;
@@ -240,6 +241,8 @@ function describeView(id: string | null, view: ArControls | null) {
   const shared = view?.sharedPaused === undefined ? '' : view.sharedPaused
     ? ' Shared moon view. Orbits paused. Offer “resume”.'
     : ' Shared moon view. Orbits moving. Offer “pause”.';
+  if (view?.riseEntry && !view.virtual)
+    return '[AR · Europa launch site] Gold marks the ice. Ask the visitor to choose Enter Europa. Only then offer “Rise from Europa”.' + shared;
   if (shared && view && !view.virtual) return '[AR · ' + id + '] Gold marks the shared site on this moon.' + shared;
   if(view?.liftStatus && view.moonSite)return '[VR · '+skyNames[view.moonSite]+' ascent] '+view.liftStatus+'. The terrain shrinks into the 4:2:1 teaching model. Orbits, moon sizes and flexing are exaggerated. Offer “pause ascent”, “resume ascent” or “back to my spot”. The orbital clock is separate.';
   if(view?.moonSite) return '[VR · '+skyNames[view.moonSite]+'] '+(view.moonMoving

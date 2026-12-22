@@ -148,7 +148,7 @@ import { mapHint, mapRequest } from '../features/pilot/orbitInset';
 import {resonant} from '../features/pilot/resonance';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { XROrigin, useXR } from '@react-three/xr';
+import { XROrigin, useXR, useXRStore } from '@react-three/xr';
 import { linkedPath, note } from './launch';
 import type { SceneStatus } from './sceneStatus';
 import {
@@ -845,6 +845,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const camera = useThree((state) => state.camera);
   const xr = useThree((state) => state.gl.xr);
   const canvas = useThree(state => state.gl.domElement);
+  const store = useXRStore();
   const session = useXR((xr) => xr.session);
   const [diameters] = useState(() => new DiameterDisplay());
   const sizePair = useSyncExternalStore(diameters.subscribe, diameters.snapshot);
@@ -1051,6 +1052,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const savedSpot = landingMoon && pin?.session === session && pin?.spot.id === landingMoon ? pin.spot : undefined;
   const linkedPin = !visiting && !rhythm && !active && session && pin?.session === session &&
     pin.shared && pin.spot.id === focusId ? pin : undefined;
+  const risePin = moonLink?.rise && linkedPin?.pose === moonLink ? linkedPin : undefined;
+  const riseEntry = !!(moonLink?.rise && (risePin || visiting?.display === moonLink));
   const sharedSky = !rhythm ? visiting?.shared ?? linkedPin?.shared : undefined;
   // All planets participate in the same web snapshot. Keep the final
   // flight when the visitor backs out to the globe or ends XR directly.
@@ -1875,6 +1878,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   useFrame(({ gl, camera: viewer }, delta, frame: XRFrame | undefined) => {
     const flight = flightRef.current;
     if (!origin.current || !system.current) return;
+    // The point sky needs neither a tracked position nor a texture fetch.
+    // Read the XR mode synchronously while React catches up to session start.
+    if (gl.xr.isPresenting && (!flight.placed || gl.xr.getSession() !== session) && skyGroup.current) {
+      const vr = store.getState().mode === 'immersive-vr';
+      skyGroup.current.visible = vr;
+      if (vr) {
+        sky.opacity.value = 1;
+        if (stars.current) stars.current.opacity = 1;
+        spaceDim.current = 0;
+      }
+    }
     // The first stereo frame can arrive before React receives the XR
     // session. Never show the flat preview at its old room coordinates.
     if (gl.xr.isPresenting && gl.xr.getSession() !== session) {
@@ -1962,7 +1976,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         } else {
           const spot = { id: moonLink.id, normal: moonLink.normal };
           aimPin.current = spot;
-          setPin({ session, spot, pose: moonLink, shared: { frame, paused: true } });
+          setPin({ session, spot, pose: moonLink, shared: { frame, paused: !moonLink.rise || reducedMotion } });
         }
         system.current.visible = false;
         return;
@@ -3928,7 +3942,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (visiting.marker || visiting.trail?.length)
       add('back',visiting.marker ? 'Cancel marker' : 'Back to my spot',undoMoonStep);
     else add('up','Back to model',back);
-    if (canLift) add('resonance','Rise from '+skyNames[visiting.anchor.id],riseFromMoon);
+    if (canLift) add('resonance','Rise from '+skyNames[visiting.anchor.id],riseFromMoon,false,riseEntry);
     if (jupiterDisk && returnSite && (shadowVisit || (!visiting.moving && jupiterDisk.aboveHorizon())))
       add('moonShadow', shadowVisit ? restoreLabel : shadowLabel, () => showMoonShadow(shadowVisit ? 'restore' : 'stage'));
     if (jupiterDisk && !lift) add('tidal',jupiterDisk.tideLabel,()=>jupiterDisk.toggleTide(),jupiterDisk.tideVisible);
@@ -4188,6 +4202,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     for(const action of book.actions)buttons.push({...action,press:()=>{controls.show(14);action.press();}});
   } else if(canJournal) add('journal','Expedition journal',()=>book.open(!!bookmark));
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
+  else if (risePin && moonLink && session && !nativeVR && !browsing && !portal && !book.visible) {
+    add('stella', 'Enter Europa', () => {
+      if (session.visibilityState !== 'visible') return;
+      toggleSpace();
+      setLunar({ session, anchor: moonLink.enter(trackedHead(), heading()), moving: false,
+        display: moonLink, shared: risePin.shared });
+      controls.show(4.5);
+    }, true, true);
+  }
   else if (tychoEntry && shadowReplay && !browsing) {
     add('stella','Enter Tycho',()=>{
       if(!shadowReplay.geometry)return;
@@ -4430,7 +4453,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       eclipsePaused:visiting?.eclipse?.paused ?? eclipse?.paused,openEclipse:()=>openEclipse(),pauseEclipse,
       moonMarker:!!visiting?.marker,moonReturn:!lift && !!visiting?.trail?.length,confirmMoonStep,undoMoonStep,
       liftStatus:lift ? (visiting?.liftHeld?'paused':'rising') : undefined,
-      launchSite:launchSpot?.id,canLift,
+      launchSite:launchSpot?.id,canLift,riseEntry,
       plumePaths:plumePaths.visible,moonPin:markedSpot,ioOrigin:visiting?.ioOrigin,moonSite:portal?undefined:visiting?.anchor.id,moonMoving:visiting?.moving,visitMoon,steerMoon,
       titanAction,inspectDragonfly,stepAround,byVehicle,selectable,
       titanMotion:surface?.anchor.motion,
@@ -4462,6 +4485,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           return returnToSite()?'Returning to your launch site in hover.':'Wait for the model.';
         }
         const rise=/^(?:stella,? )?(?:(?:can|could|would) (?:we|you) |please |let['’]s )?(?:rise|lift off|launch|fly up|pull back) from (?:the (?:ice|surface) (?:of|on) )?(europa|io|ganymede)(?: to (?:orbit|the resonant moons))?[.!?]?$/i.exec(question.trim());
+        if (rise && risePin && !virtual && rise[1].toLowerCase() === 'europa')
+          return 'Choose Enter Europa in your room first. Once on the ice, ask me to rise again.';
         if(rise && canLift && visiting && rise[1].toLowerCase()===visiting.anchor.id){
           if (lift)return 'The ascent has already started.';
           return riseFromMoon()?'Opening the floating 4:2:1 model from your site. Wait for the scene update.':'Wait for the landing to settle.';
@@ -4792,7 +4817,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
