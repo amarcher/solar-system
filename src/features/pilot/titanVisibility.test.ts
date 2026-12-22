@@ -257,3 +257,42 @@ it('keeps the full visible sky in asymmetric eyes through roll, turns and tracki
   select(sky);
   expect(sky.drawRange.count).toBeLessThan(index.count);
 });
+
+it.each([128, 144, 192])('streams complete %i grid prefixes through turns and skipped draws', n => {
+  const grid = new PlaneGeometry(1, 1, n, n);
+  const index = grid.index!;
+  const gpu = index.array.slice();
+  const mask = new TitanVisibility();
+  const select = mask.grid();
+  const eyes = [-.032, .032].map(x => {
+    const eye = new PerspectiveCamera(90, 1, .01, 1800);
+    eye.position.x = x;
+    return eye;
+  });
+  let uploaded = 0, full = 0, partial = 0;
+  for (let frame = 0; frame <= 360; frame++) {
+    const angle = frame * Math.PI / 180;
+    const z = 246 - frame * .05;
+    for (const eye of eyes) {
+      eye.rotation.set(1.56 * Math.sin(2 * angle), angle, 0, 'YXZ');
+      eye.updateMatrix();
+    }
+    mask.update(frame === 360 ? [] : eyes, new Matrix4().makeTranslation(-26, 3, z));
+    select(grid, -26, z);
+    // Leave pending ranges intact when the renderer skips a draw.
+    if (frame % 13 === 8) continue;
+    expect(index.updateRanges.length).toBeLessThanOrEqual(2);
+    const count = Math.min(grid.drawRange.count, index.count);
+    if (index.updateRanges.length) full += count;
+    for (const { start, count: length } of index.updateRanges) {
+      gpu.set(index.array.subarray(start, start + length), start);
+      uploaded += length;
+      if (length < count) partial++;
+    }
+    index.clearUpdateRanges();
+    for (let i = 0; i < count; i++)
+      if (gpu[i] !== index.array[i]) throw Error('Stale index at frame ' + frame + ', element ' + i);
+  }
+  expect(partial).toBeGreaterThan(10);
+  expect(uploaded).toBeLessThan(full * .8);
+});

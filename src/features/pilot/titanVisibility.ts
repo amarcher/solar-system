@@ -112,6 +112,18 @@ function reach(i: number, segments: number) {
   return Math.sign(i) * (g * 0.125 + rim * rim * (32 + rim * rim * 660));
 }
 
+interface Tile {
+  x: number;
+  z: number;
+  radius: number;
+  local: boolean;
+  padded: number;
+  indices: Uint16Array;
+  slot: number;
+  visible: boolean;
+  next: boolean;
+}
+
 // Partition only the index list. Keep every vertex, cell diagonal and
 // normal in the shader's original coordinate system, with one draw per eye.
 function partition(geometry: BufferGeometry) {
@@ -120,7 +132,7 @@ function partition(geometry: BufferGeometry) {
   const n = Math.sqrt(index.count / 6);
   if (n !== 128 && n !== 144 && n !== 192) return;
   const size = 8;
-  const tiles = [];
+  const tiles: Tile[] = [];
   const data = new Uint16Array(index.count);
   let offset = 0;
   for (let row = 0; row < n; row += size) {
@@ -147,13 +159,53 @@ function partition(geometry: BufferGeometry) {
         local: n === 192 && row >= 32 && row < 160 && col >= 32 && col < 160,
         padded: radius + 0.04 + 0.035 * Math.hypot(x, z),
         indices: data.subarray(start, offset),
+        slot: Infinity,
         visible: true,
         next: true,
       });
     }
   }
   index.setUsage(DynamicDrawUsage);
-  return { index, tiles, n };
+  // Keep tiles in their existing draw slots as the view moves. Fill holes
+  // with incoming tiles or retained tiles displaced by a shorter draw range.
+  const slots: Tile[] = [];
+  const incoming: Tile[] = [];
+  const stride = size * size * 6;
+  const pack = (count: number) => {
+    incoming.length = 0;
+    for (const tile of tiles) {
+      if (tile.next && (!tile.visible || tile.slot >= count)) incoming.push(tile);
+      tile.visible = tile.next;
+    }
+    slots.length = count;
+    geometry.setDrawRange(0, count * stride);
+    if (!incoming.length) return;
+
+    // Skip the largest clean span, bounding the driver cost at two uploads.
+    let first = count, last = -1, gapStart = 0, gapEnd = 0, cursor = 0;
+    for (let i = 0; i < count; i++) {
+      if (slots[i]?.visible) continue;
+      const tile = slots[i] = incoming[cursor++];
+      tile.slot = i;
+      index.array.set(tile.indices, i * stride);
+      if (last < 0) first = i;
+      else if (i - last - 1 > gapEnd - gapStart) {
+        gapStart = last + 1;
+        gapEnd = i;
+      }
+      last = i;
+    }
+    // A skipped draw can leave unconsumed changes from the previous pose.
+    if (index.updateRanges.length) {
+      index.clearUpdateRanges();
+      index.addUpdateRange(0, count * stride);
+    } else if (gapEnd - gapStart >= 8) {
+      index.addUpdateRange(first * stride, (gapStart - first) * stride);
+      index.addUpdateRange(gapEnd * stride, (last + 1 - gapEnd) * stride);
+    } else index.addUpdateRange(first * stride, (last + 1 - first) * stride);
+    index.needsUpdate = true;
+  };
+  return { pack, tiles, n };
 }
 
 export class TitanVisibility {
@@ -196,7 +248,7 @@ export class TitanVisibility {
         cache = partition(geometry);
       }
       if (!cache) return;
-      const { index, tiles, n } = cache;
+      const { pack, tiles, n } = cache;
       const vertical = this.vertical && n !== 128;
       // The decoded RG range is [-20,44), with room for interpolation and chips.
       const bottom = !vertical ? -Infinity : n === 144 ? -waveLimit : -21;
@@ -204,7 +256,7 @@ export class TitanVisibility {
       // Keep a small guard band around both eyes. A missing visible tile
       // always forces a rebuild. A few extra tiles can stay resident through
       // head jitter instead of uploading both grids on every small turn.
-      let missing = false, any = false, extra = 0;
+      let missing = false, count = 0, extra = 0;
       for (const tile of tiles) {
         const a = x + tile.x,
           b = z + tile.z;
@@ -218,24 +270,13 @@ export class TitanVisibility {
           required ||
           this.left.includes(a, b, tile.padded, top, bottom) ||
           this.right.includes(a, b, tile.padded, top, bottom);
-        if (tile.next) any = true;
+        if (tile.next) count++;
         else if (tile.visible) extra++;
       }
       // Preserve the jitter allowance unless the entire surface has left
       // both eyes. Then even the final few tiles can skip their draw call.
-      if (!missing && (!extra || (any && extra <= tiles.length * 0.045))) return;
-      let length = 0;
-      for (const tile of tiles) {
-        tile.visible = tile.next;
-        if (!tile.visible) continue;
-        index.array.set(tile.indices, length);
-        length += tile.indices.length;
-      }
-      geometry.setDrawRange(0, length);
-      if (!length) return;
-      index.clearUpdateRanges();
-      index.addUpdateRange(0, length);
-      index.needsUpdate = true;
+      if (!missing && (!extra || (count && extra <= tiles.length * 0.045))) return;
+      pack(count);
     };
   }
 
