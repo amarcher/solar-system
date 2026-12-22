@@ -30,6 +30,7 @@ import { siteSunsetRequest } from './features/sunsets/model';
 import { GaiaDialog } from './features/gaia/GaiaDialog';
 import { SunsetDialog } from './features/sunsets/SunsetDialog';
 import {FlybyDialog} from './features/clipper/FlybyDialog';
+import { doubleBrief, doubleRequest } from './astronomy/doubleEclipse';
 import { useJovianMeeting } from './hooks/useJovianMeeting';
 import { rockyWorld } from './features/pilot/rockyWorld';
 import { cloudWorld } from './features/pilot/cloudWorld';
@@ -1234,6 +1235,16 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
+    if(canExplore&&!expedition&&!interior&&!wideOrbit&&!cinemaMode&&!factsOpen&&!opal.brief&&!gallery.current?.open&&
+      (nav.level==='system'||atJupiter)&&!meetings.pair&&doubleRequest(message)){
+      const reply=meetings.showDouble();
+      if(mode!=='orrery')setMode('orrery');
+      if(nav.level==='system'){
+        history.pushState({fromExplorer:true},'',navToPath({level:'planet',planetId:'jupiter'}));
+        goToPlanet('jupiter');
+      }
+      return reply;
+    }
     if ((nav.level === 'system' || atHomePlanet) && canExplore && !wideOrbit && !cinemaMode &&
       !expedition && !factsOpen && !gallery.current?.open && apolloCommand(message, false)) {
       sceneChoices.current?.close();
@@ -1731,6 +1742,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         } : !news.reader && !news.atlas && !dragonfly.brief ? (flight?.pilot.sceneReading ? message=>tryLandscape(message)??flight.pilot.sceneReading?.(message):undefined) ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
+      eclipseBrief:meetings.double&&atJupiter?doubleBrief(displayTime.getTime(),rate===0):undefined,
       canRestoreLaunch: !!restoreLaunch,
       activeScene:flight?.pilot.activeScene, discovery:flight?.pilot.discovery, locateHeat:news.reader||news.atlas||!canExplore ? undefined : flight?.pilot.locateHeat ?? openIoSite, transit: flight?.pilot.place.feature === 'io-transit' || flight?.pilot.place.feature === 'europa-eclipse', surfaceParent: flight?.pilot.lookParent ? flight.pilot.place.planet : undefined, atlas: sequence.brief ?? currentLift?.brief ?? (replay ? meteorBrief(replay.night) : undefined) ?? (interior ? interior.brief() : ringVisit ? ringVisit.brief() : opal.brief ?? dragonfly.brief ?? (news.atlas || news.reader?.sunsets || news.reader?.clip || news.reader?.terra || news.reader?.haumea || news.reader?.odyssey || news.reader?.panorama || news.reader?.voyager || news.reader?.bennu ? news.brief : undefined)), expedition:flight?describeFlight(flight):undefined, canExplore, quasiMoon: quasiOpen ? quasiView : null, belts: showBelts, detailsVisible: !hideDetails && !tides.state, constellations: showConstellations, quality: graphics.preference, missionActive: orreryMissionActive || nav.level === 'mission', rubin: { visible: showRubin, selectedId: rubinSelectedId } },
     onOpenQuasiMoon: openQuasi,

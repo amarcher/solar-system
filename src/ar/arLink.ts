@@ -1,3 +1,4 @@
+import {readDouble} from '../astronomy/doubleEclipse';
 import {readMeeting} from '../astronomy/jovianMeetings';
 import { seasonLaunch } from '../features/seasons/model';
 import { findBodyId, findMoonId } from './arVoice';
@@ -24,7 +25,7 @@ export function linkedStudy(path: string | null) {
   const [route, query] = path.split('#')[0].split('?');
   const params = new URLSearchParams(query);
   if (['/', '/ar', '/ar/'].includes(route) && params.getAll('scene').length === 1 && params.get('scene') === 'eclipse') return 'lunar';
-  if (['/planets/jupiter','/ar','/ar/'].includes(route) && readMeeting(query)) return 'approach';
+  if (['/planets/jupiter','/ar','/ar/'].includes(route) && (readMeeting(query)||readDouble(query))) return 'approach';
   if (route === '/planets/saturn' && params.get('rings') === '1' && !params.has('journey')) return 'rings';
   if (route === '/planets/earth' && params.get('sky') === 'tonight') return 'earth';
   if (route === '/planets/earth' && params.get('pale') === '1') return 'pale';

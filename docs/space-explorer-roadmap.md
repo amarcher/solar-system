@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Watch two moons disappear into Jupiter’s shadow
+
+[Play the double eclipse](https://spaceexplorer.tech/planets/jupiter?shadowPair=io-europa) or [pause on the overlap](https://spaceexplorer.tech/planets/jupiter?shadowPair=io-europa&instant=1815601554689). Ask Stella “Show me a double eclipse” from the overview or Jupiter. Open the clock at Jupiter and choose the two hollow circles, or use the eclipse action in Jupiter’s headset controls. The two-circle button in the replay pauses with both moons in shadow. The chain icon copies the exact web instant for another browser or the installed Quest app. Reduced motion starts paused on the overlap.
+
+Six hours from July 14, 2027 at 18:30 UTC play in 24 seconds. Each dot goes dark inside its blue interval. Europa enters first at about 19:10, Io follows at 21:31, Europa emerges around 21:59, then Io at 23:48. These are estimated geometric times at the moons, using the calculations below. Jupiter blocks sunlight for each separately. The amber and blue guides and enlarged moons are illustrative.
+
+Run `node scripts/check-double-eclipse.mjs` against a production preview on 4331, or specify `BASE_URL`. Use `DOUBLE_ECLIPSE=1 node scripts/check-guide.mjs http://localhost:4393` with scripted Stella. For the stereo controller checks below, substitute `DOUBLE_ECLIPSE=1` for `JOVIAN_DATE=1` and run both installed and guided paths.
+
 ### Follow Io into Jupiter’s shadow
 
 [Io in eclipse](https://spaceexplorer.tech/planets/jupiter?meeting=inner&alignment=1797640490965&instant=1797561082805) opens paused. Play to see Io emerge, or scrub back to watch the whole passage. The eclipse icon between the readings cycles through passages in the current interval. In Quest use More, then the eclipse icon. Try “Show me Io in Jupiter’s shadow” and “Which moon is in shadow?” Open [the Europa and Ganymede encounter](https://spaceexplorer.tech/planets/jupiter?meeting=outer&alignment=1797792811028&instant=1797787968340) and ask “Show me a double eclipse.”

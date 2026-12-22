@@ -1641,9 +1641,9 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.JUPITER_CHART || process.env.JUPITER_MEET) {
+  if (process.env.JUPITER_CHART || process.env.JUPITER_MEET || process.env.DOUBLE_ECLIPSE) {
     await p.addInitScript(()=>localStorage.setItem('graphics-quality','detailed'));
-    await p.goto('/planets/jupiter');
+    await p.goto(process.env.DOUBLE_ECLIPSE?'/':'/planets/jupiter');
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
     await p.waitForFunction(()=>window.session);
     const say = message => p.evaluate(message=>{
@@ -1651,6 +1651,27 @@ try {
       return updates.at(-1);
     },message);
     const tool = (name,params)=>p.evaluate(([name,params])=>session.clientTools[name](params),[name,params]);
+    if(process.env.DOUBLE_ECLIPSE){
+      const open=await say('Show me a double eclipse');
+      console.log(open);
+      assert.match(open,/Opening the July 14/);
+      const slider=p.getByRole('slider',{name:'Double eclipse time'});
+      await slider.waitFor({timeout:12000});
+      await p.waitForTimeout(700);
+      assert.ok(Number(await slider.inputValue())>0);
+      assert.match(await say('Pause when both are in shadow'),/Io and Europa in Jupiter/);
+      await p.waitForTimeout(300);
+      const hold=await slider.inputValue();
+      assert.match(await say('Which moons are in shadow?'),/Io and Europa in Jupiter/);
+      assert.equal(await slider.inputValue(),hold);
+      assert.match(await say('Replay the double eclipse'),/playing at 15/);
+      await p.waitForTimeout(700);
+      assert.ok(Number(await slider.inputValue())<Number(hold));
+      await p.getByRole('button',{name:'Restore time',exact:true}).click();
+      await slider.waitFor({state:'detached'});
+      console.log('Double eclipse from home passed');
+      await browser.close();process.exit(0);
+    }
     if (process.env.JUPITER_MEET) {
       await tool('set_time_speed',{speed:'paused'});
       await tool('set_time',{date:'2026-12-17T05:30:00Z'});

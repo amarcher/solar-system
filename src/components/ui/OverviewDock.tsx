@@ -281,6 +281,14 @@ export function OverviewDock({
                   {pairNames[pair].replace(' and ', ' · ')}
                 </button>
               ))}
+              <button type="button" disabled={!meetings.ready} aria-label="Play Jupiter’s double eclipse"
+                title="Play Jupiter’s double eclipse" onClick={meetings.showDouble} style={{flex:'0 0 44px'}}>
+                <svg width="34" height="28" viewBox="0 0 34 28" fill="none" aria-hidden>
+                  <path d="M0 6h34v16H0z" fill="#88afff" opacity=".18"/>
+                  <circle cx="10" cy="14" r="5" stroke="#ffc672" strokeWidth="2"/>
+                  <circle cx="24" cy="14" r="6" stroke="#94ecff" strokeWidth="2"/>
+                </svg>
+              </button>
             </div>
             {meetings.notice && <span role="status">{meetings.notice}</span>}
             {meetings.pair && <button className="time-controls__now-btn" type="button" onClick={()=>{meetings.restore();closeFinder();}}>Restore time</button>}
