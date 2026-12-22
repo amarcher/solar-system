@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Follow Huygens down to Titan
+
+Open [the descent](https://spaceexplorer.tech/?observation=huygens-descent) or [the XR board](https://spaceexplorer.tech/ar?observation=huygens-descent), or ask Stella “Show me the Huygens descent.” Select the circle on the upper mosaic, then the X to see the ground photo and compare pebble sizes. Back retraces the observations. The up arrow on the web ground photo opens the descent.
+
+These are still observations from 2005. The [17–8 km mosaic](https://science.nasa.gov/resource/titans-surface-4/) and [7 km–500 m mosaic](https://science.nasa.gov/resource/titans-surface-2/) trace the probe track with white dots. The [processed color surface photo](https://science.nasa.gov/resource/first-color-view-of-titans-surface-2/) shows the landing site. Credit ESA/NASA/JPL/University of Arizona. The zoom and gold targets are interface cues. Keep Dragonfly’s illustrated landing separate.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-huygens-descent.mjs` against a production preview. Hold the lower image request through the transition and check the previous image stays visible. Use `DISR=1` with check-guide and check-headset for scripted navigation and `ROOM_GUIDE=1` for room mode. Physical Quest controller aim, offline shell refresh and live conversation still need device checks.
+
 ### Stop Io just inside Jupiter’s limb
 
 [Watch from Europa](https://spaceexplorer.tech/?scene=io-transit) and ask Stella “Pause at full transit” or open More and select the disk with pause bars. This replays from the beginning, then holds when Io is nearer and its whole disk fits inside Jupiter’s as seen from the ice. The web replay shows the four Galilean moons. Pull back with ↑ and return with ↓. Space resumes. The [headset model](https://spaceexplorer.tech/ar?scene=io-transit) stages Io and Europa relative to the visitor’s heading. It opens a fresh replay. A gold cone shows Jupiter’s apparent disk from Europa and blue follows Io’s shadow. Both scenes use compressed distances and exaggerated disks.

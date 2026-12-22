@@ -2014,7 +2014,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         hangUp={voice.status!=='off' ? voice.toggle : undefined}/>}
       {opal.dialog && <JupiterPhoto {...opal.dialog} talking={voice.status!=='off'}
         voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined} />}
-      {visibleMap && <DragonflyMap pending={visibleMap !== dragonfly.view} guide={journeyBar} coastMemory={dragonfly.coastMemory} key={mapPlate(visibleMap)} flyover={dragonfly.flyover} report={dragonfly.report} view={visibleMap} choose={dragonfly.choose} back={dragonfly.back} land={dragonfly.land}
+      {visibleMap && <DragonflyMap descending={dragonfly.descending} origin={dragonfly.origin} pending={visibleMap !== dragonfly.view} guide={journeyBar} coastMemory={dragonfly.coastMemory} key={mapPlate(visibleMap)} flyover={dragonfly.flyover} report={dragonfly.report} view={visibleMap} choose={dragonfly.choose} back={dragonfly.back} land={dragonfly.land}
         talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
         notice={voice.micError?'Stella could not connect.':undefined}/>}
       {news.atlas ? <AtlasDialog atlas={news.atlas} browse={news.browsePhoto} back={news.back} hangUp={voice.status==='off'?undefined:voice.toggle} /> :

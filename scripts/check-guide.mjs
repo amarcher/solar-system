@@ -1796,6 +1796,32 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.DISR) {
+    await p.goto('/?scene=titan');
+    await p.locator('.pilot').waitFor({state:'attached'});
+    await p.keyboard.press('v');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    try {
+      await say('Show me the Huygens descent');
+      await wait('from 17 to 8 km');
+      await say('Go lower');
+      await wait('from 7 km down to 500 m');
+      await say('Show me the touchdown photo');
+      await wait('Huygens photographed Titan');
+      await say('Compare the pebbles');
+      await p.locator('[data-view="sizes"]').waitFor();
+      await say('Back to the photo');
+      await say('Close the photo');
+      await p.locator('dialog.dragonfly-map').waitFor({state:'detached'});
+      assert.deepEqual(errors,[]);
+      console.log('Stella followed Huygens from Titan and returned');
+    } catch(error) {
+      console.log(await p.evaluate(()=>updates.slice(-4).map(m=>m.slice(0,260))));
+      throw error;
+    }
+    await browser.close();process.exit(0);
+  }
   if (process.env.IO_CONTACT) {
     await p.goto('/');
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
