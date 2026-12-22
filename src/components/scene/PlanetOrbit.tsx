@@ -144,10 +144,11 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
   const angleRef = useRef(startingAngle(planet.id));
 
   const music = tideSound ?? visit?.pilot?.tideSound;
-  useFrame(({gl}, delta) => {
+  useFrame(({gl, camera, size}, delta) => {
     if (music && resonance && clock) {
       const hidden = gl.xr.isPresenting && gl.xr.getSession()?.visibilityState !== 'visible';
-      music.render(hidden || (visit?.pilot ? visit.paused : paused) || clock.held || clock.scrubbing, clock.figures);
+      music.render(hidden || (visit?.pilot ? visit.paused : paused) || clock.held || clock.scrubbing,
+        clock, camera, size.width, gl.xr.isPresenting ? gl.xr.getCamera().cameras : undefined);
     }
     guides?.fade(roomLift?.ink ?? visit?.pilot?.rise?.ink ?? 1, clock?.sweepPreview);
     // Under reduced motion the pilot holds the illustration until explicit

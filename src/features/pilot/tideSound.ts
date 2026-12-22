@@ -1,9 +1,10 @@
+import type { Camera } from 'three';
 import type { ResonanceClock } from './alignment';
 import { useEnvironmentSound } from './environmentSound';
 import { beats, type ResonantMoon } from './resonance';
 
 export const tideMusic =
-  'Illustrated music. Io is the high note, Europa the middle and Ganymede the low note. Each gets louder as its shape stretches. Compare timing only. Circular orbits give a steady chord. These are composed tones, not recordings or heat measurements.';
+  'Illustrated music. Io is the high note, Europa the middle and Ganymede the low note. Listen in stereo to follow each moon from side to side. Each gets louder as its shape stretches. Compare timing only. Circular orbits give a steady chord. These are composed tones, not recordings or heat measurements.';
 export const tideHint = 'Choose the speaker under More controls to hear the illustrated tidal rhythm.';
 
 export function tideLevel(id: ResonantMoon, stretch: number) {
@@ -13,11 +14,10 @@ export function tideLevel(id: ResonantMoon, stretch: number) {
 }
 
 function score(ctx: AudioContext, bus: GainNode) {
-  function voice(id: ResonantMoon, hz: number, side: number) {
+  function voice(id: ResonantMoon, hz: number) {
     const gain = ctx.createGain();
     gain.gain.value = 0;
     const pan = ctx.createStereoPanner();
-    pan.pan.value = side;
     gain.connect(pan).connect(bus);
     for (const [multiple, amplitude] of [
       [1, 1],
@@ -31,13 +31,16 @@ function score(ctx: AudioContext, bus: GainNode) {
       wave.connect(partial).connect(gain);
       wave.start();
     }
-    return (figures: ResonanceClock['figures']) =>
-      gain.gain.setTargetAtTime(tideLevel(id, figures[id].stretch), ctx.currentTime, 0.05);
+    return (clock: ResonanceClock, camera: Camera, width: number, eyes?: readonly Camera[]) => {
+      const now = ctx.currentTime;
+      gain.gain.setTargetAtTime(tideLevel(id, clock.figures[id].stretch), now, 0.05);
+      pan.pan.setTargetAtTime(clock.stereo.pan(id, camera, width, eyes), now, 0.035);
+    };
   }
   // A fixed G major chord. Only the rendered deformation drives dynamics.
-  const voices = [voice('io', 490, -0.55), voice('europa', 294, 0), voice('ganymede', 196, 0.55)];
-  return (figures: ResonanceClock['figures']) => {
-    for (const play of voices) play(figures);
+  const voices = [voice('io', 490), voice('europa', 294), voice('ganymede', 196)];
+  return (clock: ResonanceClock, camera: Camera, width: number, eyes?: readonly Camera[]) => {
+    for (const play of voices) play(clock, camera, width, eyes);
   };
 }
 

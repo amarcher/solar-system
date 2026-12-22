@@ -3,7 +3,7 @@ import { dialRadius, dialWidth, placeDial, portraitDial, type PortraitDial } fro
 import { IoHeat } from './IoHotSpots';
 import { createPortal, useFrame } from '@react-three/fiber';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Vector3, Color, OrthographicCamera, Scene, type Mesh, type Group, type ShaderMaterial } from 'three';
 import { ganymedeBalance } from '../../components/scene/ganymedeBalance';
 import { usePlanetTexture } from '../../utils/textures';
@@ -114,6 +114,7 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
   const dial = useRef<Group>(null);
   const eye = useMemo(() => new Vector3(), []);
   const reduced = useReducedMotion();
+  useLayoutEffect(() => clock.stereo.bind('portrait', id, group.current!), [clock, id]);
   useEffect(() => () => clock.portraits.clear(), [clock, cinema]);
   const ink = useRef<ShaderMaterial>(null);
   const map = usePlanetTexture(id);

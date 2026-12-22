@@ -1,6 +1,7 @@
 import { phaseAt } from './orbitDrag';
 import { callistoReading } from './callistoLap';
 import { advanceForcing, type IoForcing } from './ioForcing';
+import { TideStereo } from './tideStereo';
 import { PortraitGuide } from './portraitGuide';
 import { pullNames, pullPairs, type PullPair, type PullStop } from './pullGuide';
 import { MoonReading } from './moonReading';
@@ -457,6 +458,7 @@ export class ResonanceClock {
     return 'Moon playback speed set to ' + this.rate + '×. ' +
       'Speed changes preserve a pause. Offer “slow down” or “normal speed”. For a live reading, invite “Which moons are lining up?” or “Is Io stretching?” Use the latest reading as a snapshot of the illustration.';
   }
+  readonly stereo = new TideStereo();
   readonly portraits = new PortraitGuide();
   readonly figures = {
     io: {angle: 0, stretch: 1, eccentricity: 0},

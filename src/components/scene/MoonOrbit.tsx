@@ -21,7 +21,7 @@ import type {LocalLight} from '../../features/pilot/localLight';
 import { IceField } from '../../features/visit/IceField';
 import { transitRadius } from '../../features/pilot/ioTransit';
 import { moonVisualRadius } from '../../utils/moonFraming';
-import { useRef, useMemo, useEffect } from 'react';
+import { useRef, useMemo, useEffect, useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import './SceneLabels.css';
@@ -154,7 +154,7 @@ interface MoonOrbitProps {
   ioMap?: React.RefObject<import('three').Points | null>;
   ioHeat?: boolean;
   insideIo?: boolean;
-  cycle?: React.RefObject<number> & Partial<Pick<import('../../features/pilot/alignment').ResonanceClock,'drawMoon' | 'ioForcing'>>;
+  cycle?: React.RefObject<number> & Partial<Pick<import('../../features/pilot/alignment').ResonanceClock,'drawMoon' | 'ioForcing' | 'stereo'>>;
   circular?: boolean;
   surfaceCycle?: boolean;
   guides?: Guides;
@@ -227,6 +227,9 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
 
   const radius = exploreMoonOrbitRadius(moon, spacing);
   const participant=cycle && resonant(moon.id) ? moon.id : undefined;
+  useLayoutEffect(() => {
+    if (participant && groupRef.current) return cycle?.stereo?.bind('orbit', participant, groupRef.current);
+  }, [participant, cycle]);
   const slice = useMemo(() => insideIo && participant==='io' ? ioSlice() : undefined, [insideIo,participant]);
   const stereoMap = !!headsetSpectrum;
   const surface = useMemo(() => {
