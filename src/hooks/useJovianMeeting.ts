@@ -1,3 +1,4 @@
+import {doubleCommand,doubleEclipse,readDouble,shadowCursor,shadowEnd,shadowIntro,shadowRate,shadowStart,shadowTime,type ShadowLaunch} from '../astronomy/doubleEclipse';
 import { shadowCommand } from '../astronomy/jovianLight';
 import { useLayoutEffect, useState, useRef } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
@@ -31,6 +32,7 @@ type Event = {
   restore: () => void;
   comparison: ReturnType<typeof comparePull>;
   playback?: number;
+  double?:boolean;
 };
 
 function pullReading(event: Event, time: number) {
@@ -91,6 +93,39 @@ export function useJovianMeeting(enabled: boolean) {
     frame.current = requestAnimationFrame(() => step(event));
     return cancelStop;
   }, [enabled, event, dateRevision, rate, setDate, setRate, timeRef]);
+
+  const [pending,setPending]=useState<{launch:ShadowLaunch;restore?:()=>void}|undefined>(()=>{
+    const launch=location.pathname==='/planets/jupiter'?readDouble(location.search):undefined;
+    return launch?{launch}:undefined;
+  });
+  function showDouble(){
+    cancelStop();
+    setPending({launch:{},restore:event?.restore??saveClock()});
+    return shadowIntro;
+  }
+  useLayoutEffect(()=>{
+    if(!pending||!enabled||!engineReady)return;
+    const id=requestAnimationFrame(()=>{
+      if(!chart.current)return;
+      const {comparison,both}=doubleEclipse();
+      const {instant}=pending.launch;
+      const autoplay=instant===undefined&&!reduced;
+      const url=new URL(location.href);
+      if(url.searchParams.has('shadowPair')){
+        url.searchParams.delete('shadowPair');
+        url.searchParams.delete('instant');
+        history.replaceState(history.state,'',url);
+      }
+      setPending(undefined);
+      setNotice('');
+      setEvent({double:true,pair:'inner',comparison,time:shadowEnd,revision:dateRevision+1,
+        restore:pending.restore??saveClock(),playback:shadowRate});
+      setDate(new Date(instant??(autoplay?shadowStart:both)));
+      setRate(autoplay?shadowRate:0);
+      chart.current(true);
+    });
+    return ()=>cancelAnimationFrame(id);
+  },[pending,enabled,engineReady,dateRevision,reduced,saveClock,setDate,setRate]);
 
   const [incoming] = useState(() => location.pathname==='/planets/jupiter' ? readMeeting(location.search) : undefined);
   const opened = useRef(false);
@@ -162,12 +197,20 @@ export function useJovianMeeting(enabled: boolean) {
   function seek(fraction: number) {
     if (!event?.comparison) return;
     cancelStop();
-    setDate(new Date(approachTime(event.comparison, fraction)));
+    setDate(new Date(event.double?shadowTime(fraction):approachTime(event.comparison, fraction)));
     setRate(0);
     setEvent({ ...event, revision: dateRevision + 1 });
   }
   function play(restart = false) {
     if (!event?.comparison) return;
+    if(event.double){
+      const reset=restart||timeRef.current>=shadowEnd;
+      cancelStop();
+      if(reset)setDate(new Date(shadowStart));
+      setEvent({...event,revision:dateRevision+Number(reset)});
+      setRate(shadowRate);
+      return 'Playing the double eclipse.';
+    }
     const {opposition, alignment}=event.comparison;
     const fromStart = restart || timeRef.current >= alignment || timeRef.current < opposition;
     const playback = (alignment-opposition)/(1000*approachSeconds);
@@ -207,9 +250,18 @@ export function useJovianMeeting(enabled: boolean) {
         ' km apart, center to center, at the current Orrery time. The gold ring marks the inner moon and cyan marks the outer one. The display compresses distances.'
       );
     }
+    if(enabled&&event?.double){
+      const reply=doubleCommand(message,timeRef.current,rate===0,seek,play);
+      if(reply)return reply;
+      const cue=meetingRequest(message,event.pair);
+      if(cue?.action==='restore')return restore();
+      if(cue?.action==='watch')return request(cue.pair,true);
+      return;
+    }
     if(enabled&&event?.comparison){
+      if(/^play jupiter['’]s double eclipse[.!?]?$/i.test(message.trim()))return showDouble();
       const shadow=shadowCommand(message,event.comparison,timeRef.current,seek);
-      if(shadow)return shadow;
+      if(shadow)return shadow.startsWith('No overlapping')?shadow+' Offer “play Jupiter’s double eclipse” for the July 2027 replay.':shadow;
     }
     const cue = meetingRequest(message, event?.pair);
     if (!enabled || !cue) return;
@@ -230,6 +282,8 @@ export function useJovianMeeting(enabled: boolean) {
   }
   return {
     jump, seek, play, pause, chart, plot, setPlot,
+    showDouble,double:!!event?.double,
+    overlap:()=>seek(shadowCursor(doubleEclipse().both)),
     comparison: enabled ? event?.comparison : undefined,
     stop: rate !== 0 ? undefined : displayTime.getTime() === event?.time ? 'alignment' :
       displayTime.getTime() === event?.comparison?.opposition ? 'opposition' : undefined,

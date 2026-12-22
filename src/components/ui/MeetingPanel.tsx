@@ -1,3 +1,4 @@
+import { doubleEclipse, doubleLink, shadowCursor, shadowEnd } from '../../astronomy/doubleEclipse';
 import { shadowPassages, nextShadow, midpoint, moonName, trio } from '../../astronomy/jovianLight';
 import { pairs } from '../../astronomy/jovianMeetings';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -83,7 +84,7 @@ function Approach({
     1,
     Math.max(0, (time - comparison.opposition) / (comparison.alignment - comparison.opposition)),
   );
-  const bars = shadowPassages(comparison);
+  const bars = model.double ? doubleEclipse().lanes : shadowPassages(comparison);
   const next = nextShadow(comparison, time);
   const dark = bars
     .filter((p) => p.start <= time && p.end >= time)
@@ -92,18 +93,24 @@ function Approach({
   const barScale = 200 / (comparison.alignment - comparison.opposition);
   const date = new Date(time);
   const values = relativePull(comparison.far, meetingDistance(pair, time));
-  const playLabel = rate
-    ? 'Pause approach'
-    : model.stop === 'alignment'
-      ? 'Replay full approach'
-      : 'Play approach';
+  const playLabel = model.double
+    ? rate
+      ? 'Pause double eclipse'
+      : time >= shadowEnd
+        ? 'Replay double eclipse'
+        : 'Play double eclipse'
+    : rate
+      ? 'Pause approach'
+      : model.stop === 'alignment'
+        ? 'Replay full approach'
+        : 'Play approach';
   const pairLabel = pairNames[pair];
   return (
     <div
       ref={setPlot}
       className="time-controls meeting-panel"
       role="group"
-      aria-label={'Mutual pull of ' + pairLabel}
+      aria-label={model.double ? 'Jupiter double eclipse' : 'Mutual pull of ' + pairLabel}
     >
       <header>
         <button
@@ -167,128 +174,212 @@ function Approach({
           </svg>
         </button>
         <CopyView
-          label="Copy moon approach"
-          link={() => new URL(meetingLink(pair, comparison, timeRef.current), location.origin).href}
+          label={model.double ? 'Copy double eclipse' : 'Copy moon approach'}
+          link={() =>
+            new URL(
+              model.double ? doubleLink(timeRef.current) : meetingLink(pair, comparison, timeRef.current),
+              location.origin,
+            ).href
+          }
         />
       </header>
-      <div className="meeting-panel__plot">
-        {(['opposition', 'alignment'] as const).map((stop) => {
-          const aligned = stop === 'alignment';
-          const label = aligned ? 'Return to this alignment' : 'Show on opposite sides of Jupiter';
-          return (
-            <button
-              key={stop}
-              type="button"
-              title={label}
-              aria-label={label}
-              aria-pressed={model.stop === stop}
-              onClick={() => {
-                model.jump(stop);
-                close();
-              }}
-            >
-              <svg width="44" height="18" viewBox="0 0 44 18" aria-hidden>
-                <path d="M5 9h34" stroke="currentColor" opacity=".45" />
-                <circle cx={aligned ? 8 : 22} cy="9" r="7" fill="#b29985" />
-                <circle cx={aligned ? 23 : 5} cy="9" r="3.5" fill="#ffc672" />
-                <circle cx="39" cy="9" r="4" fill="#94ecff" />
-              </svg>
-            </button>
-          );
-        })}
-        <div className="meeting-panel__track">
-          <svg viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden>
-            <path d="M0 48H200M0 27H200M0 6H200" stroke="#ffffff20" strokeDasharray="2 3" />
-            {bars.map(({ id, start, end }) => (
-              <rect
-                key={start + id}
-                x={(start - comparison.opposition) * barScale}
-                y={trio.indexOf(id) * 5 + 1}
-                rx="1"
-                width={(end - start) * barScale}
-                height="3.6"
-                fill={
-                  pairs[pair][0] === id ? colors.ratio : pairs[pair][1] === id ? colors.gradient : '#d4acff'
-                }
-                opacity={start <= time && end >= time ? 1 : 0.68}
-              />
-            ))}
-            <path d={'M' + fraction * 200 + ' 0v50'} stroke="white" opacity=".75" />
-            {(['gradient', 'ratio'] as const).map((key) => (
-              <g key={key}>
-                <path
-                  d={graph[key]}
-                  fill="none"
-                  stroke={colors[key]}
-                  strokeWidth="2"
-                  strokeDasharray={key === 'ratio' ? '4 2' : undefined}
-                />
-                <circle
-                  cx={fraction * 200}
-                  cy={graph.y(values[key])}
-                  r="4"
-                  fill={colors[key]}
-                  stroke="#101725"
-                />
-              </g>
-            ))}
-          </svg>
-          <input
-            type="range"
-            min={0}
-            max={steps}
-            value={Math.round(steps * fraction)}
-            aria-label={'Approach of ' + pairLabel}
-            aria-valuetext={
-              formatDate(date) +
-              ' ' +
-              formatTime(date) +
-              ' UTC. Mutual pull ' +
-              values.ratio.toFixed(1) +
-              ' times, tidal gradient ' +
-              values.gradient.toFixed(1) +
-              ' times opposition.' +
-              (dark ? ' ' + dark + ' in Jupiter’s shadow.' : '')
-            }
-            onClick={(e) => {
-              // The invisible native thumb can swallow taps just beside the current instant.
-              if (!e.detail) return;
-              const track = e.currentTarget.parentElement!.getBoundingClientRect();
-              model.seek(Math.round((steps * (e.clientX - track.left)) / track.width) / steps);
-            }}
-            onChange={(e) => model.seek(e.currentTarget.valueAsNumber / steps)}
-          />
-        </div>
-      </div>
-      <div className="meeting-panel__values">
-        <span title="Mutual force relative to opposition" style={{ color: colors.ratio }}>
-          Pull <b>{values.ratio.toFixed(1)}×</b>
-        </span>
-        {next && (
+      {model.double ? (
+        <div className="meeting-panel__plot">
           <button
             type="button"
-            aria-label="Next eclipse in this approach"
-            className="meeting-panel__eclipse"
-            title={
-              (dark ? dark + ' in Jupiter’s shadow. ' : '') + 'Jump to ' + moonName(next.id) + ' in eclipse'
-            }
-            onClick={() =>
-              model.seek(
-                (midpoint(next) - comparison.opposition) / (comparison.alignment - comparison.opposition),
-              )
-            }
+            title="Replay double eclipse from the start"
+            aria-label="Restart double eclipse"
+            onClick={() => model.play(true)}
           >
-            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <circle cx="12" cy="12" r="8" stroke={dark ? '#ffda98' : '#bccbe4'} strokeWidth="1.5" />
-              <path d="M12 4a8 8 0 0 0 0 16q-8-8 0-16" fill="#ffda98" opacity={dark ? 0 : 1} />
-              {dark && <circle cx="12" cy="12" r="10.5" stroke="#ffda98" opacity=".5" />}
+            <svg
+              viewBox="0 0 24 24"
+              width="21"
+              height="21"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              aria-hidden
+            >
+              <path d="M4 4v6h6M4 10a8 8 0 1 1 1 7" />
             </svg>
           </button>
-        )}
-        <span title="Direct tidal gradient relative to opposition" style={{ color: colors.gradient }}>
-          Tidal gradient <b>{values.gradient.toFixed(1)}×</b>
-        </span>
-      </div>
+          <div className="meeting-panel__track">
+            <svg viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden>
+              {doubleEclipse().lanes.map(({ id, start, end }, i) => {
+                const color = i ? colors.gradient : colors.ratio;
+                return (
+                  <g key={id} transform={'translate(0 ' + (13 + i * 24) + ')'}>
+                    <rect
+                      x={shadowCursor(start) * 200}
+                      y="-9"
+                      width={(shadowCursor(end) - shadowCursor(start)) * 200}
+                      height="18"
+                      rx="6"
+                      fill="#2c4a76"
+                    />
+                    <path d="M0 0H200" stroke={color} opacity=".6" strokeDasharray="3 2" />
+                    <circle
+                      cx={200 * shadowCursor(time)}
+                      r="5.5"
+                      stroke={color}
+                      strokeWidth="2"
+                      fill={time >= start && time <= end ? '#09101c' : color}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+            <input
+              type="range"
+              min="0"
+              max={steps}
+              aria-label="Double eclipse time"
+              aria-valuetext={formatTime(date) + ' UTC. ' + (dark ? dark + ' in shadow.' : 'Both sunlit.')}
+              value={Math.round(steps * shadowCursor(time))}
+              onChange={(e) => model.seek(e.currentTarget.valueAsNumber / steps)}
+            />
+          </div>
+          <button
+            type="button"
+            aria-label="Pause with both moons in shadow"
+            title="Pause with both moons in shadow"
+            onClick={model.overlap}
+          >
+            <svg viewBox="0 0 32 24" width="28" height="24" fill="none" strokeWidth="2" aria-hidden>
+              <circle cx="9" cy="12" r="5" stroke="#ffc672" />
+              <circle cx="23" cy="12" r="6" stroke="#94ecff" />
+            </svg>
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="meeting-panel__plot">
+            {(['opposition', 'alignment'] as const).map((stop) => {
+              const aligned = stop === 'alignment';
+              const label = aligned ? 'Return to this alignment' : 'Show on opposite sides of Jupiter';
+              return (
+                <button
+                  key={stop}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={model.stop === stop}
+                  onClick={() => {
+                    model.jump(stop);
+                    close();
+                  }}
+                >
+                  <svg width="44" height="18" viewBox="0 0 44 18" aria-hidden>
+                    <path d="M5 9h34" stroke="currentColor" opacity=".45" />
+                    <circle cx={aligned ? 8 : 22} cy="9" r="7" fill="#b29985" />
+                    <circle cx={aligned ? 23 : 5} cy="9" r="3.5" fill="#ffc672" />
+                    <circle cx="39" cy="9" r="4" fill="#94ecff" />
+                  </svg>
+                </button>
+              );
+            })}
+            <div className="meeting-panel__track">
+              <svg viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden>
+                <path d="M0 48H200M0 27H200M0 6H200" stroke="#ffffff20" strokeDasharray="2 3" />
+                {bars.map(({ id, start, end }) => (
+                  <rect
+                    key={start + id}
+                    x={(start - comparison.opposition) * barScale}
+                    y={trio.indexOf(id) * 5 + 1}
+                    rx="1"
+                    width={(end - start) * barScale}
+                    height="3.6"
+                    fill={
+                      pairs[pair][0] === id
+                        ? colors.ratio
+                        : pairs[pair][1] === id
+                          ? colors.gradient
+                          : '#d4acff'
+                    }
+                    opacity={start <= time && end >= time ? 1 : 0.68}
+                  />
+                ))}
+                <path d={'M' + fraction * 200 + ' 0v50'} stroke="white" opacity=".75" />
+                {(['gradient', 'ratio'] as const).map((key) => (
+                  <g key={key}>
+                    <path
+                      d={graph[key]}
+                      fill="none"
+                      stroke={colors[key]}
+                      strokeWidth="2"
+                      strokeDasharray={key === 'ratio' ? '4 2' : undefined}
+                    />
+                    <circle
+                      cx={fraction * 200}
+                      cy={graph.y(values[key])}
+                      r="4"
+                      fill={colors[key]}
+                      stroke="#101725"
+                    />
+                  </g>
+                ))}
+              </svg>
+              <input
+                type="range"
+                min={0}
+                max={steps}
+                value={Math.round(steps * fraction)}
+                aria-label={'Approach of ' + pairLabel}
+                aria-valuetext={
+                  formatDate(date) +
+                  ' ' +
+                  formatTime(date) +
+                  ' UTC. Mutual pull ' +
+                  values.ratio.toFixed(1) +
+                  ' times, tidal gradient ' +
+                  values.gradient.toFixed(1) +
+                  ' times opposition.' +
+                  (dark ? ' ' + dark + ' in Jupiter’s shadow.' : '')
+                }
+                onClick={(e) => {
+                  // The invisible native thumb can swallow taps just beside the current instant.
+                  if (!e.detail) return;
+                  const track = e.currentTarget.parentElement!.getBoundingClientRect();
+                  model.seek(Math.round((steps * (e.clientX - track.left)) / track.width) / steps);
+                }}
+                onChange={(e) => model.seek(e.currentTarget.valueAsNumber / steps)}
+              />
+            </div>
+          </div>
+          <div className="meeting-panel__values">
+            <span title="Mutual force relative to opposition" style={{ color: colors.ratio }}>
+              Pull <b>{values.ratio.toFixed(1)}×</b>
+            </span>
+            {next && (
+              <button
+                type="button"
+                aria-label="Next eclipse in this approach"
+                className="meeting-panel__eclipse"
+                title={
+                  (dark ? dark + ' in Jupiter’s shadow. ' : '') +
+                  'Jump to ' +
+                  moonName(next.id) +
+                  ' in eclipse'
+                }
+                onClick={() =>
+                  model.seek(
+                    (midpoint(next) - comparison.opposition) / (comparison.alignment - comparison.opposition),
+                  )
+                }
+              >
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <circle cx="12" cy="12" r="8" stroke={dark ? '#ffda98' : '#bccbe4'} strokeWidth="1.5" />
+                  <path d="M12 4a8 8 0 0 0 0 16q-8-8 0-16" fill="#ffda98" opacity={dark ? 0 : 1} />
+                  {dark && <circle cx="12" cy="12" r="10.5" stroke="#ffda98" opacity=".5" />}
+                </svg>
+              </button>
+            )}
+            <span title="Direct tidal gradient relative to opposition" style={{ color: colors.gradient }}>
+              Tidal gradient <b>{values.gradient.toFixed(1)}×</b>
+            </span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

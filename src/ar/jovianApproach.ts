@@ -1,3 +1,13 @@
+import {
+  doubleBrief,
+  doubleCommand,
+  doubleEclipse,
+  shadowCursor,
+  shadowDuration,
+  shadowStage,
+  shadowTime,
+  type ShadowLaunch,
+} from '../astronomy/doubleEclipse';
 import { MathUtils } from 'three';
 import { preload } from '../astronomy/AstronomyService';
 import { inShadow, moonCenters, shadowCommand } from '../astronomy/jovianLight';
@@ -23,11 +33,12 @@ export const approachNote =
   'Astronomy Engine positions at the displayed UTC time. Rings trace one orbit. Bodies enlarged. Amber faces the Sun. Blue traces the projected shadow. Bars mark eclipses by Jupiter. Fill light and map orientation are illustrative. Each curve starts at 1× at opposition. Direct tidal gradient excludes Jupiter. Neither curve measures heat.';
 export { trio, type Orbiter } from '../astronomy/jovianLight';
 export function positions(time: number) {
-  return moonCenters(time).map(p=>p.divideScalar(1070400));
+  return moonCenters(time).map((p) => p.divideScalar(1070400));
 }
 
 export class JovianApproach {
   comparison?: Comparison;
+  double = false;
   pair: Pair;
   fraction = 0;
   paused = true;
@@ -57,15 +68,22 @@ export class JovianApproach {
       this.paused,
       this.notes,
       this.graph,
-      this.paused ? this.fraction : '',
+      this.paused ? this.fraction : this.double ? shadowStage(this.time) : '',
     ].join('/');
   changed() {
     this.listeners.forEach((fn) => fn());
   }
-  async load(link?: MeetingLink) {
+  async load(link?: MeetingLink, replay?: ShadowLaunch) {
     try {
       await preload();
-      if (link) {
+      if (replay) {
+        const { comparison, both } = doubleEclipse();
+        this.double = true;
+        this.comparison = comparison;
+        this.pair = 'inner';
+        if (replay.instant !== undefined || this.reduced) this.seek(shadowCursor(replay.instant ?? both));
+        else this.play(true);
+      } else if (link) {
         const result = resolveMeeting(link);
         if (!result) throw Error('Invalid crossing');
         this.pair = link.pair;
@@ -81,6 +99,7 @@ export class JovianApproach {
     }
   }
   get time() {
+    if (this.double) return shadowTime(this.fraction);
     return this.comparison ? approachTime(this.comparison, this.fraction) : 0;
   }
   get reading() {
@@ -110,8 +129,10 @@ export class JovianApproach {
   }
   tick(dt: number) {
     if (this.paused || !this.comparison) return;
-    this.fraction += Math.min(0.1, dt) / approachSeconds;
+    const stage = this.double ? shadowStage(this.time) : undefined;
+    this.fraction += Math.min(0.1, dt) / (this.double ? shadowDuration : approachSeconds);
     if (this.fraction >= 1) this.seek(1);
+    else if (this.double && stage !== shadowStage(this.time)) this.changed();
   }
   drag(yaw: number, pitch = this.pitch) {
     this.target = yaw;
@@ -123,6 +144,7 @@ export class JovianApproach {
   brief() {
     if (this.failed) return 'Dated encounter unavailable. Go back to Jupiter.';
     if (!this.comparison) return 'Preparing the dated Jupiter encounter. Wait for the orbital data.';
+    if (this.double) return doubleBrief(this.time, this.paused);
     const { distance, ratio, gradient } = this.reading;
     const angle = thirdLongitude(this.pair, this.time);
     return (
@@ -150,7 +172,8 @@ export class JovianApproach {
       (this.graph
         ? 'Select the graph to scrub. Gold dashes show force, blue shows the gradient. '
         : 'Graph hidden. ') +
-      (inShadow(this.time) || 'No moon center') + ' in Jupiter’s shadow. Offer “show me the next eclipse”. ' +
+      (inShadow(this.time) || 'No moon center') +
+      ' in Jupiter’s shadow. Offer “show me the next eclipse”. ' +
       approachNote +
       ' Force scales as inverse distance squared, the gradient as inverse distance cubed. Repeated tugs help keep the orbits oval so Jupiter flexes the moons. Offer “play the full approach”, “show the other pair” or “go back”.'
     );
@@ -165,8 +188,22 @@ export class JovianApproach {
       return 'Returning to Jupiter.';
     }
     if (!this.comparison) return this.brief();
-    const eclipse=shadowCommand(message,this.comparison,this.time,v=>this.seek(v));
-    if(eclipse)return eclipse;
+    if (this.double) {
+      if (/^(?:show|hide) (?:the )?(?:eclipse )?timeline$/.test(text)) {
+        this.graph = text.startsWith('show');
+        this.changed();
+        return this.brief();
+      }
+      return doubleCommand(
+        message,
+        this.time,
+        this.paused,
+        (v) => this.seek(v),
+        (restart) => this.play(restart),
+      );
+    }
+    const eclipse = shadowCommand(message, this.comparison, this.time, (v) => this.seek(v));
+    if (eclipse) return eclipse;
     const cue = meetingRequest(message, this.pair);
     if (cue?.action === 'watch') return this.watch(cue.pair);
     if (cue?.action === 'predict') {

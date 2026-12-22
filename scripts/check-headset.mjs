@@ -2046,6 +2046,37 @@ try {
         }catch(e){console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
         await browser.close();process.exit(0);
       }
+      if(process.env.DOUBLE_ECLIPSE){
+        await p.evaluate(()=>window.keepHeadsetScene=true);
+        await say('Show me a double eclipse');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Moon approach graph'),undefined,{timeout:11000});
+        const point=()=>p.evaluate(()=>scene.getObjectByName('Dated position io').position.toArray());
+        const start=await point();
+        await p.waitForTimeout(800);
+        assert.notDeepEqual(await point(),start);
+        await say('Pause when both are in shadow');
+        const dark=()=>p.waitForFunction(()=>['io','europa'].every(id=>scene.getObjectByName('Dated '+id).material.uniforms.offset.value < -1),undefined,{timeout:4000});
+        await dark();
+        const middle=await point();
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/double-'+(room?'room':'vr')+'.png'});
+        await press('Restart double eclipse');
+        await p.waitForTimeout(600);
+        assert.notDeepEqual(await point(),middle);
+        await press('Pause with both moons in shadow');
+        await dark();
+        assert.deepEqual(await point(),middle);
+        await press('Back to Jupiter');
+        await p.waitForFunction(()=>!scene.getObjectByName('Jovian encounter'));
+        await press('Play Jupiter’s double eclipse');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Moon approach graph'));
+        await press('Pause with both moons in shadow');
+        await dark();
+        assert.deepEqual(await point(),middle);
+        assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+        assert.deepEqual(guideErrors,[]);
+        console.log('Double eclipse in headset',room);
+        await browser.close();process.exit(0);
+      }
       if(process.env.JOVIAN_DATE){
         p.setDefaultTimeout(9000);
         const point=()=>p.evaluate(()=>scene.getObjectByName('Dated position io').position.toArray());
@@ -7391,6 +7422,22 @@ try {
       console.log('Haumea app link, core, ice and return passed');
       await browser.close();
       process.exit(0);
+    }
+    if(process.env.DOUBLE_ECLIPSE){
+      const link='/planets/jupiter?shadowPair=io-europa&instant=1815601554689';
+      await page.goto('/ar?launch=app&link='+encodeURIComponent(link));
+      await page.waitForFunction(()=>window.xr?.isPresenting&&!!scene.getObjectByName('Moon approach graph')&&!!panels()['Resume']);
+      const dark=()=>page.evaluate(()=>['io','europa'].map(id=>scene.getObjectByName('Dated '+id).material.uniforms.offset.value < -1));
+      await page.waitForTimeout(500);
+      assert.deepEqual(await dark(),[true,true]);
+      await pressController('Resume');
+      await page.waitForFunction(()=>scene.getObjectByName('Dated europa').material.uniforms.offset.value>1);
+      assert.deepEqual(await dark(),[true,false]);
+      await pressController('Back to Jupiter');
+      await page.waitForFunction(()=>!scene.getObjectByName('Jovian encounter'));
+      assert.equal(await page.evaluate(()=>starts.length),1);
+      console.log('Shared double eclipse, emergence and return passed');
+      await browser.close();process.exit(0);
     }
     if (process.env.JOVIAN_DATE) {
       // Copied from the desktop Orrery at the midpoint of the Dec 19 alignment.

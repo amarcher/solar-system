@@ -1,3 +1,4 @@
+import { doubleEclipse, shadowCursor } from '../astronomy/doubleEclipse';
 import { JupiterLightGuide } from '../components/scene/JupiterLightGuide';
 import { jovianLight, shadowPassages } from '../astronomy/jovianLight';
 import { getPlanetById } from '../data/planets';
@@ -167,6 +168,36 @@ function createPlot(model: JovianApproach, comparison: Comparison) {
     ctx.textAlign = 'right';
     ctx.fillText(formatDate(date) + '   ' + formatTime(date) + ' UTC', 732, 39);
     ctx.textAlign = 'left';
+    if (model.double) {
+      doubleEclipse().lanes.forEach(({ start, end, id }, i) => {
+        const y = 83 + i * 58;
+        ctx.fillStyle = '#2c4a76';
+        ctx.beginPath();
+        ctx.roundRect(
+          left + shadowCursor(start) * width,
+          y - 20,
+          (shadowCursor(end) - shadowCursor(start)) * width,
+          40,
+          12,
+        );
+        ctx.fill();
+        ctx.strokeStyle = colorFor(model.pair, id);
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(732, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = model.time >= start && model.time <= end ? '#09101c' : colorFor(model.pair, id);
+        ctx.beginPath();
+        ctx.arc(left + model.fraction * width, y, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      texture.needsUpdate = true;
+      return;
+    }
     const scale = width / (comparison.alignment - comparison.opposition);
     for (const bar of bars) {
       ctx.fillStyle = colorFor(model.pair, bar.id);

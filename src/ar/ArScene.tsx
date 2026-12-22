@@ -15,6 +15,7 @@ import {DotModel} from '../features/dot/BlueDot';
 import {Passage as Encounter,passageRequest,title as encounterTitle} from '../features/neptune/passage';
 import {JovianApproach,approachTitle,approachNote} from './jovianApproach';
 import {JovianTable} from './JovianTable';
+import {doubleRequest,readDouble,shadowIntro} from '../astronomy/doubleEclipse';
 import {meetingRequest,readMeeting,type Pair as MeetingPair} from '../astronomy/jovianMeetings';
 import {EncounterModel} from '../features/neptune/Encounter';
 import { siteSunsetRequest, Sunsets, sunsetTitle } from '../features/sunsets/model';
@@ -1424,7 +1425,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
   const openApproach=(pair:MeetingPair='inner',query?:string)=>{
     const link=query?readMeeting(query):undefined;
-    if(query&&!link)return;
+    const double=query?readDouble(query):undefined;
+    if(query&&!link&&!double)return;
     if(!session||!flyTo(BODY_BY_ID.get('jupiter')!,true))return;
     holdTravel();takeTap();setHoveredId(null);setOrbits('all');
     const direction=heading();
@@ -1432,8 +1434,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const anchor=anchorInFront(trackedHead(),direction,{distance:1.55,drop:.04});
     const model=new JovianApproach(link?.pair??pair,reducedMotion);
     setExhibit({session,section:model,anchor,right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
-    void model.load(link);
+    void model.load(link,double);
     controls.show();
+    if(double)return shadowIntro;
     return 'Opening the dated Jupiter encounter. Wait for orbital data.';
   };
   const openEncounter=(query?:string)=>{
@@ -3720,7 +3723,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
   } else if(approach){
     add('back','Back to Jupiter',back);
-    if(approach.comparison){
+    if(approach.double&&approach.comparison){
+      motion(approach.paused,()=>approach.paused?approach.play():approach.seek(approach.fraction));
+      add('occultation','Pause with both moons in shadow',()=>approach.command('pause when both are in shadow',back));
+      add('replay','Restart double eclipse',()=>approach.play(true));
+      add('clock',approach.graph?'Hide eclipse timeline':'Show eclipse timeline',()=>{approach.graph=!approach.graph;approach.changed()});
+      add('info',approach.notes?'Hide eclipse notes':'About the double eclipse',()=>{approach.notes=!approach.notes;approach.changed()});
+    }else if(approach.comparison){
       add('weakPull','Show on opposite sides of Jupiter',()=>approach.seek(0));
       motion(approach.paused,()=>approach.paused?approach.play():approach.seek(approach.fraction));
       add('strongPull','Show selected alignment',()=>approach.seek(1));
@@ -4161,7 +4170,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(chartOpen && seasonOrigin)add('light','A year on '+BODY_BY_ID.get(seasonOrigin)!.name,()=>openYear(undefined,seasonOrigin));
     if(chartOpen && focusId==='venus')add('land',venusTitle,()=>openDescent());
     if(chartOpen && focusId==='mercury')add('sunrise',sunriseTitle,()=>openDawn());
-    if(chartOpen && focusId==='jupiter')add('clock',approachTitle,()=>openApproach());
+    if(chartOpen && focusId==='jupiter'){
+      add('clock',approachTitle,()=>openApproach());
+      add('occultation','Play Jupiter’s double eclipse',()=>openApproach('inner','shadowPair=io-europa'));
+    }
     if(chartOpen && focusId==='jupiter')add('interior',insideTitle,()=>openSection());
     if (virtual && hasCloudFlight(focusId) && !lineup && !pass) add('wind','Visit '+cloudNames[focusId]+' clouds',()=>cloudCommand(focusId));
     if(session && focusId==='saturn' && (virtual||!spaceOn))add('stretch',breakupLabel,()=>openIce(false,true));
@@ -4676,6 +4688,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const skyFlight=lookout&&fromSky(question);
         if(skyFlight)return launchSky(skyFlight);
         if(!active&&!browsing&&!surface&&!visiting&&!pass&&!lineup){
+          if(!globe&&doubleRequest(question))return openApproach('inner','shadowPair=io-europa');
           const meeting=meetingRequest(question);
           if(meeting?.action==='watch' && !rhythm)return openApproach(meeting.pair);
           if(/^(?:show(?: me| us)?|open|watch) (?:the )?(?:dated jupiter encounter|jupiter['’]s moon approaches|dated moon approach)(?:[.!?])?$/i.test(question.trim()))return openApproach();

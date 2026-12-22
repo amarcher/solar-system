@@ -26,6 +26,7 @@ export interface SceneVoiceState {
   portraitChapter?: () => number | undefined;
   journey?: import('../journey/useJourney').Journey;
   expedition?: string;
+  eclipseBrief?: string;
   flightWorld?: string;
   startEuropaRise?: () => void;
   startPlanetFlight?: (world: import('../features/pilot/rockyWorld').FlightPlanet) => string;

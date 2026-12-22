@@ -321,6 +321,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     }
     const journey=sceneRef.current.journey?.brief ?? '';
     if(sceneRef.current.atlas)return sceneRef.current.atlas+' '+journey;
+    if(sceneRef.current.eclipseBrief)return sceneRef.current.eclipseBrief;
     if(sceneRef.current.expedition)return sceneRef.current.expedition+' '+journey;
     return [
     buildSceneContext(sceneRef.current),journey,
@@ -882,7 +883,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     if (!convRef.current || rawStatus !== 'connected') return;
     try { convRef.current.sendContextualUpdate(sceneContext()); }
     catch (error) { console.error('[voice] scene context failed:', error); }
-  }, [scene.journey?.brief, scene.atlas, scene.expedition, lunar.active, currentNav, currentMode, currentTides, scene.quasiMoon, scene.constellations, scene.belts, scene.quality, scene.missionActive, scene.detailsVisible, scene.rubin.visible, scene.rubin.selectedId, currentRate, currentObserver, rawStatus, sceneContext]);
+  }, [scene.journey?.brief, scene.atlas, scene.expedition, scene.eclipseBrief, lunar.active, currentNav, currentMode, currentTides, scene.quasiMoon, scene.constellations, scene.belts, scene.quality, scene.missionActive, scene.detailsVisible, scene.rubin.visible, scene.rubin.selectedId, currentRate, currentObserver, rawStatus, sceneContext]);
 
   useEffect(() => {
     if (rawStatus !== 'connected' || (!lunar.active && currentMode === 'artistic')) return;
