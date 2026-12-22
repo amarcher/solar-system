@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Find the sideways tide on a moon of Jupiter
+
+On [Europa](https://spaceexplorer.tech/?scene=europa), Io, Ganymede or Callisto ask “Where does the tide pull sideways?” for an explanation in place. Say “Take me where the tide pulls sideways” to visit the near diamond, or add “on the far side”. The local tide diagram opens on request. Tap the upper arc or point with the headset controller. On screen, drag along it to preview a mint arrow while the white dot stays at your site. Release to visit. Say “Back to my spot” to return.
+
+The two diamonds are example sites in an equatorial slice. In the [leading tidal field](https://www.pmf.unizg.hr/_download/repository/A_Student__039_s_Guide_to_Geophysical_Equations.pdf#page=137), the radial term vanishes at cos² θ = 1/3. The dashed line shows the local tangent. Arrows describe differences in gravity relative to the moon’s centre. They do not predict terrain displacement.
+
+Run `node scripts/check-local-tide.mjs` against the production preview on port 4331. Use `JUPITER_SHADOW=1` with the scripted guide and the Europa Outer Worlds shared chapter with the headset check. Verify physical target size and comfort on a worn headset.
+
 ### Hear the shoreline around you
 
 [Listen from the bank of Kraken Mare](https://spaceexplorer.tech/?scene=kraken&coast=2&viewpoint=1,0,-0.14,1,-26,246,3.4,3,0,0,0). With headphones on, open More, enable the speaker and turn away from the sea. The nearest breaker and up to two flanking patches follow the rendered bank. Their timing follows the three long illustrated swells. Head or camera orientation changes their binaural positions. Ripples directly below fade over dry ground. These sounds are an artistic interpretation.

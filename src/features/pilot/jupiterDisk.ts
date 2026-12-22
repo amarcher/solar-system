@@ -148,6 +148,8 @@ export class JupiterDisk {
   command(message: string, showTide?: () => void) {
     const q = message.trim().toLowerCase().replace(/’/g,"'").replace(/[.!?]+$/,'')
       .replace(/^(?:hey )?stella,? /,'').replace(/^(?:(?:can|could|would) (?:you|we) )?(?:please )?/,'');
+    if (/^where (?:does (?:the tide|jupiter's tide) (?:pull|act)|is (?:the tide|jupiter's tide)) (?:entirely |only )?sideways$/.test(q))
+      return 'In this model the tide acts sideways about 55 degrees from the point facing Jupiter, and the same distance from the opposite point. The two diamonds mark examples. Offer “take me where the tide pulls sideways”.';
     const action = localTideRequest(q);
     if (action === 'read') return this.readTide();
     if (action === 'show') showTide?.();

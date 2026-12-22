@@ -26,9 +26,7 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.route('**/*', (r) =>
-      new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort(),
-    );
+    await page.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
     await page.addInitScript((site) => {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
@@ -41,10 +39,7 @@ try {
           });
           if (!bodies[site] || !bodies.jupiter) return;
           const center = bodies[site].getWorldPosition(eye.position.clone());
-          const axis = bodies.jupiter
-            .getWorldPosition(eye.position.clone())
-            .sub(center)
-            .normalize();
+          const axis = bodies.jupiter.getWorldPosition(eye.position.clone()).sub(center).normalize();
           window.cosine = eye.position.clone().sub(center).normalize().dot(axis);
         };
       });
@@ -79,6 +74,45 @@ try {
       await page.screenshot({
         path: process.env.SHOTS + '/after' + scene + (mobile ? 'phone' : '') + '.png',
       });
+    const box = await map.boundingBox();
+    const point = (cos) => ({
+      x: box.x + ((216 + 127 * cos) * box.width) / 512,
+      y: box.y + ((256 - 127 * Math.sqrt(1 - cos * cos)) * box.height) / 512,
+    });
+    const from = point(0),
+      to = point(-0.33);
+    const cd = await page.context().newCDPSession(page);
+    const finger = (type, pt) => cd.send('Input.dispatchTouchEvent', { type, touchPoints: pt ? [pt] : [] });
+    if (mobile) {
+      await finger('touchStart', from);
+      await finger('touchMove', to);
+    } else {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 8 });
+    }
+    await page.waitForTimeout(250);
+    assert.ok(Math.abs((await page.evaluate(() => window.cosine)) - start) < 0.001);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/drag-' + site + '.png' });
+    if (mobile) await finger('touchEnd');
+    else await page.mouse.up();
+    await page.waitForFunction(() => Math.abs(window.cosine + 0.33) < 0.04);
+    const picked = await check();
+    console.log(site, 'drag', picked);
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction((x) => Math.abs(window.cosine - x) < 0.001, start);
+    for (const [name, sign] of [
+      ['near', 1],
+      ['far', -1],
+    ]) {
+      await press('Visit the ' + name + ' diamond');
+      await page.waitForFunction((s) => Math.abs(window.cosine - s / Math.sqrt(3)) < 0.001, sign);
+      const cosine = await check();
+      assert.ok(Math.abs(3 * cosine * cosine - 1) < 0.001);
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + name + '-' + site + '.png' });
+      await page.keyboard.press('ArrowDown');
+      await page.waitForFunction((x) => Math.abs(window.cosine - x) < 0.001, start);
+    }
     for (const [name, expected] of [
       ['near side', 1],
       ['dividing line', 0],

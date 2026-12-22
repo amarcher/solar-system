@@ -1739,8 +1739,12 @@ function Flight({ host, saved }: FlightProps) {
     }
     const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
     if (shadowAction) return showMoonShadow(shadowAction);
-    const tideSite = jupiterDisk?.tideVisible && tideSiteRequest(question);
-    if (tideSite) return visitTideSite(tideSite);
+    const tideSite = jupiterDisk && tideSiteRequest(question,jupiterDisk.tideVisible);
+    if (jupiterDisk && tideSite) {
+      setCinema(false);
+      if(!jupiterDisk.tideVisible) jupiterDisk.toggleTide(true);
+      return visitTideSite(tideSite);
+    }
     const observation = jupiterDisk?.command(question, () => { setCinema(false); close(); });
     if (observation) return observation;
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
@@ -2409,7 +2413,7 @@ function Flight({ host, saved }: FlightProps) {
     if (!jupiterDisk) return;
     const id = jupiterDisk.site;
     const cruise = siteCruise(id, tideNormal(site));
-    const pitch = (site.id === 'near' ? 1.51 : 0.06) - surfacePitch(true, 0, id);
+    const pitch = Math.max(.06, Math.asin(site.cosine) - .12) - surfacePitch(true, 0, id);
     move(place, { ...neutral(), cruise, pitch }, true);
     close();
     return tideArrival(site);

@@ -4479,8 +4479,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         }
         const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
         if (shadowAction) return showMoonShadow(shadowAction);
-        const tideSite = jupiterDisk?.tideVisible && tideSiteRequest(question);
-        if (tideSite) return visitTideSite(tideSite);
+        const tideSite = jupiterDisk && tideSiteRequest(question,jupiterDisk.tideVisible);
+        if (jupiterDisk && tideSite) {
+          if(!jupiterDisk.tideVisible) jupiterDisk.toggleTide(true);
+          return visitTideSite(tideSite);
+        }
         const size=jupiterDisk?.command(question);
         if(size)return size;
         const map = canMap && mapRequest(question);
