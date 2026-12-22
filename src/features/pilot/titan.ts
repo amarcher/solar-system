@@ -24,7 +24,15 @@ export function duneHeight(x: number, z: number) {
     0.18 * Math.cos(0.16 * z) +
     0.085 * Math.sin(0.33 * x - 0.21 * z);
   const swell = 0.5 + 0.5 * Math.cos(0.034 * z - 0.012 * x - 0.39 + 0.4 * Math.sin(0.03 * x + 0.015 * z));
-  return base + amplitude * ridge ** 1.42 + 2.9 * swell * swell;
+  // A second family of lower crests branches away from the long dunes.
+  // Let a spur thin out as the two crests meet. Keep the skid bed and
+  // its surrounding rotor wash on their original slope.
+  const bend = Math.sin(1.56 * along + 0.43 * a);
+  const phase = 3.62 * a + 1.75 * bend + 0.46 * Math.sin(4.2 * along - a);
+  const apron = 0.5 + 0.5 * Math.cos(phase);
+  const spread = (1 - ridge) * (1.6 + 1.22 * Math.sin(0.87 * a - along));
+  const spur = spread * apron ** 3 * MathUtils.smoothstep(x * x + z * z, 144, 1024);
+  return base + amplitude * ridge ** 1.42 + 2.9 * swell * swell + spur;
 }
 // One parked rotorcraft, in metres from the illustrated touchdown.
 // The skirt gives a low pass time to rise above the booms and antenna.

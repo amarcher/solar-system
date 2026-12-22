@@ -1,5 +1,6 @@
 // Drive the actual landing and takeoff at a fixed simulation rate. Compare
 // uncompressed WebGL readbacks before writing any optional preview frames.
+import { runnerImport } from 'vite';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -30,6 +31,9 @@ try {
       s.onBeforeRender = (_, scene, eye) => {
         if (!scene.children.some((m) => m.material?.uniforms?.gridCenter)) return;
         window.position = eye.position.toArray();
+        window.duneShader ??= scene.children.find((m) =>
+          m.material?.vertexShader?.includes('float duneLight('),
+        )?.material.vertexShader;
       };
     });
   });
@@ -50,16 +54,20 @@ try {
         await new Promise(requestAnimationFrame);
         ctx.drawImage(src, 0, 0, 960, 600);
         const pix = ctx.getImageData(80, 394, 800, 186).data;
+        // Titan's sunlit ground must remain visible even during the two descents.
+        let lit = 0;
         let jumps = 0,
           diff = 0,
           texture = 0;
         for (let j = 1; j < pix.length - 16; j += 8) {
           const d = prev ? Math.abs(pix[j] - prev[j]) : 0;
           diff += d;
+          if (pix[j] > 8) lit++;
           if (d > 28) jumps++;
           texture += Math.abs(pix[j] - pix[j + 16]);
         }
         const scale = 8 / pix.length;
+        if (lit * scale < 0.025) throw Error('Dark Titan frame at ' + window.ms + ' ms');
         frames.push({
           pos: window.position,
           texture: texture * scale,
@@ -120,6 +128,62 @@ try {
   assert.ok(flight.reduce((sum, row) => sum + row.jumps, 0) / flight.length < 3.2);
   const again = await measure('landed again', 15);
   assert.ok(again.every((r) => r.diff === 0 && r.texture > 2.4));
+  // Compare the flight planner to the deployed shader, including
+  // off-route spurs. Transform feedback keeps the measurements in metres
+  // and isolates the height field from the separate centimetre ripples.
+  const {
+    module: { duneHeight },
+  } = await runnerImport('./src/features/pilot/titan.ts');
+  const route = [...arrival, ...still, ...flight, ...descent, ...again];
+  const points = route.map(({ pos: [x, , z] }) => [x, z]);
+  for (let z = -400; z <= 400; z += 10) for (let x = -400; x <= 400; x += 10) points.push([x, z]);
+  const heights = await p.evaluate((points) => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const program = gl.createProgram();
+    const add = (type, code) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, '#version 300 es\nprecision highp float;\n' + code);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program, shader);
+    };
+    const source = window.duneShader.split('float duneLight(')[0];
+    add(
+      gl.VERTEX_SHADER,
+      `#define varying out
+      uniform vec3 cameraPosition;
+      ${source}
+      layout(location=0) in vec2 site;
+      out float metres;
+      void main(){metres=height(site);gl_Position=vec4(0.,0.,0.,1.);}`,
+    );
+    add(gl.FRAGMENT_SHADER, 'out vec4 pixel; void main(){pixel=vec4(1.);}');
+    gl.transformFeedbackVaryings(program, ['metres'], gl.INTERLEAVED_ATTRIBS);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points.flat()), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const output = gl.createBuffer(),
+      result = new Float32Array(points.length);
+    gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, output);
+    gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, result.byteLength, gl.STREAM_READ);
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, output);
+    gl.enable(gl.RASTERIZER_DISCARD);
+    gl.beginTransformFeedback(gl.POINTS);
+    gl.drawArrays(gl.POINTS, 0, points.length);
+    gl.endTransformFeedback();
+    gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, result);
+    if (gl.getError() !== gl.NO_ERROR) throw Error('Failed to sample terrain shader');
+    return Array.from(result);
+  }, points);
+  const error = Math.max(...points.map(([x, z], i) => Math.abs(heights[i] - duneHeight(x, z))));
+  const clearance = Math.min(...route.map(({ pos }, i) => pos[1] - heights[i]));
+  console.log('Dune surface', { samples: points.length, error, clearance });
+  assert.ok(error < 0.005, 'GPU height disagrees with the flight planner');
+  assert.ok(clearance > 1.4, 'Camera crossed into the dunes');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
