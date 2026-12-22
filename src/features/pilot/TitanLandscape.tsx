@@ -149,7 +149,12 @@ float height(vec2 p){
  float amplitude=16.+3.9*sin(.015*z+.013*x)+1.8*sin(along*1.83);
  float base=1.28*sin(.037*z-.013*x)+.32*sin(.124*x+.031*z)+.18*cos(.16*z)+.085*sin(.33*x-.21*z);
  float swell=.5+.5*cos(.034*z-.012*x-.39+.4*sin(.03*x+.015*z));
- return base+amplitude*pow(ridge,1.42)+2.9*swell*swell;
+ float bend=sin(1.56*along+.43*a);
+ float phase=3.62*a+1.75*bend+.46*sin(4.2*along-a);
+ float apron=.5+.5*cos(phase);
+ float spread=(1.-ridge)*(1.6+1.22*sin(.87*a-along));
+ float spur=spread*apron*apron*apron*smoothstep(144.,1024.,dot(p,p));
+ return base+amplitude*pow(ridge,1.42)+2.9*swell*swell+spur;
 }
 // Estimate the angular height of the skyline toward the Sun. A broad
 // source in the haze keeps the lee slopes lit by diffuse skylight.
@@ -753,6 +758,32 @@ const sandTraces = surveyRing + `
 uniform sampler2D washMap;
 uniform float washLevel;
 uniform bool originalBed;
+// In the interdune lanes, streams of darker grains wrap around patches
+// of bright exposed ground. Work in metres so both eyes and all terrain
+// resolutions see the same branches. Fade detail before it undersamples.
+vec3 windBeds(vec2 p, float footprint){
+ vec2 crossAxis=vec2(.8944,.4472);
+ vec2 g=vec2(dot(p,crossAxis),dot(p,vec2(-crossAxis.y,crossAxis.x)));
+ float turn=noise(g*vec2(.032,.045)+18.);
+ float scatter=noise(g*vec2(.118,.063)+turn*2.);
+ float lobe=noise(g*vec2(.047,.019)+turn*1.48+.32*scatter);
+ float channel=lobe+.18*scatter;
+ float edge=smoothstep(.56,.72,channel);
+ float dunes=smoothstep(1.,11.,point.y);
+ // A broad streak survives the flight. Narrow traces on the bank
+ // dissolve into it when the exposure spans several adjacent ridges.
+ float stripe=(channel-.55)*57.+1.9*noise(g*.35);
+ float limit=max(fwidth(stripe),footprint*8.);
+ float seam=cos(stripe)*(1.-smoothstep(.45,3.6,limit));
+ #ifndef XR_DUNES
+ float filament=2.86*stripe+6.*noise(g*vec2(.31,1.26));
+ seam+=.62*cos(filament)*(1.-smoothstep(1.,4.,max(fwidth(filament),footprint*28.)));
+ #endif
+ float crust=smoothstep(.36,.57,channel)*(1.-smoothstep(.59,.82,channel));
+ vec3 tint=mix(vec3(.79,.75,.76),vec3(1.29,1.36,1.41),edge);
+ tint+=crust*seam*vec3(.14,.16,.19);
+ return mix(vec3(1.),tint,(.89-.32*dunes)*(1.-smoothstep(.8,8.,footprint)));
+}
 vec3 shiftedSand(vec2 p, float footprint, float fleck){
  if(washLevel<=0. || originalBed)return vec3(1.);
  vec2 uv=.5+(p-landing)/${bedWidth}.;
@@ -791,7 +822,7 @@ void main(){
    c*=1.-.64*cover*(1.-smoothstep(.35,1.,footprint/chipShadow.z));
  }
  c*=stoneLight*shade*(.81+.27*drift+.39*fleck+.57*grain+.16*(noise(p*3.2)-.5));
- c*=shiftedSand(p,footprint,fleck);
+ c*=windBeds(p,footprint)*shiftedSand(p,footprint,fleck);
  c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit)*landingLight(p,sunlit,0.);
  c=surveyRing(c,p);
  gl_FragColor=atmosphere(c,0.);
@@ -902,7 +933,7 @@ void main(){
    // A mix of darker grains, irregular pale inclusions and low ridges.
    float gritBand=noise(p*vec2(12.,19.)+.49*s)-.5;
    c=sediment*shade*(1.+lee*2.2+.39*fleck+.57*grains+.18*(crust-.5)+.27*gritBand*(1.-smoothstep(.022,.11,fine)));
-   c*=shiftedSand(p,fine,fleck);
+   c*=windBeds(p,fine)*shiftedSand(p,fine,fleck);
    if(d<12.){
      vec2 key=floor(p*4.);
      vec3 pebble=gravelAt(key);

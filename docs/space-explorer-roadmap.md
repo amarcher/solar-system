@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Skim the dunes on Titan
+
+[Land beside Dragonfly](https://spaceexplorer.tech/?scene=titan). Press F to fly over the low crests, then L to settle in another lane. Look for bands of darker grains wrapping around lighter ground. [Cassini’s view of Titan](https://science.nasa.gov/resource/titan-features-and-interactions/) inspired the long dunes. The local relief, scale and colours are an artist’s interpretation.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-dune-flight.mjs` against a preview build. It checks both landings for dark frames and movement, then compares the active WebGL height function with the flight planner along the route and on an 800 m square grid.
+
 ### Watch two moons disappear into Jupiter’s shadow
 
 [Play the double eclipse](https://spaceexplorer.tech/planets/jupiter?shadowPair=io-europa) or [pause on the overlap](https://spaceexplorer.tech/planets/jupiter?shadowPair=io-europa&instant=1815601554689). Ask Stella “Show me a double eclipse” from the overview or Jupiter. Open the clock at Jupiter and choose the two hollow circles, or use the eclipse action in Jupiter’s headset controls. The two-circle button in the replay pauses with both moons in shadow. The chain icon copies the exact web instant for another browser or the installed Quest app. Reduced motion starts paused on the overlap.
