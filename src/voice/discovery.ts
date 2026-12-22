@@ -4,8 +4,8 @@ import type { Expedition } from '../features/pilot/expedition';
 // A visitor chooses each step. There is no timer or saved tour position.
 const routes: Record<'screen' | 'vr' | 'ar', readonly Expedition[]> = {
   screen: ['kraken', 'titan', 'europa', 'io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'europa-flex', 'ganymede-flex', 'io-heat', 'io-plains', 'ganymede-grooves', 'callisto-basin', 'eclipse'],
-  vr: ['kraken', 'titan', 'europa', 'io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'io-heat', 'io-plains', 'ganymede-grooves', 'callisto-basin'],
-  ar: ['io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'io-heat'],
+  vr: ['kraken', 'titan', 'europa', 'io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'io-heat', 'io-plains', 'europa-flex', 'ganymede-flex', 'ganymede-grooves', 'callisto-basin'],
+  ar: ['io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'io-heat', 'europa-flex', 'ganymede-flex'],
 };
 
 export function nextDiscovery(
@@ -21,6 +21,9 @@ export function nextDiscovery(
     if (world === 'callisto') return 'callisto-basin';
     if (world === 'europa') return 'europa';
   }
+  // Room mode can examine the moon in place without requesting a landing.
+  if (platform === 'ar' && world === 'europa') return 'europa-flex';
+  if (platform === 'ar' && world === 'ganymede') return 'ganymede-flex';
   if (world === 'io') return 'io-flex';
   if (world === 'ganymede' || world === 'callisto') return 'resonance';
   if (world === 'jupiter' || world === 'europa') return 'io-transit';

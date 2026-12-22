@@ -11,7 +11,7 @@ const invitations = {
   'tide-lineup': 'Want to compare all three moons side by side as Jupiter stretches them?',
   'io-flex': 'Want to see how Jupiter’s pull flexes Io and heats it from within?',
   'europa-flex': 'Want to watch Europa stretch twice during one orbit of Ganymede?',
-  'ganymede-flex': 'Want to see how slowly Ganymede flexes compared with Io?',
+  'ganymede-flex': 'Want to see Ganymede flex once in the time Europa flexes twice?',
   'io-heat': 'Want to see the volcanic hot spots Juno measured on Io?',
   'io-plains': 'Want to see a volcanic plume rise over Io’s lava fields?',
   'ganymede-grooves': 'Want to fly over the illustrated grooves in Ganymede’s ice?',
@@ -67,6 +67,8 @@ function options({ platform, world, current }: Context): Stop[] {
   if (current === 'kraken') return ['polar', 'titan'];
   if (current === 'titan') return ['kraken', 'polar'];
   if (current === 'io-flex') return ['io-heat', 'tide-lineup'];
+  if (current === 'europa-flex') return ['ganymede-flex', 'tide-lineup'];
+  if (current === 'ganymede-flex') return ['tide-lineup', 'resonance'];
   if (current === 'tide-lineup') return ['io-flex', 'resonance'];
   if (current === 'resonance') return ['tide-lineup', 'io-transit'];
   if (current === 'io-heat') return [platform === 'ar' ? 'io-flex' : 'io-plains', 'resonance'];
