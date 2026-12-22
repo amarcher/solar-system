@@ -88,6 +88,7 @@ export interface ArControls {
   pointOrbit?: PointOrbit;
   showDiameters?:(pair:import('../voice/diameterPair').DiameterPair)=>boolean;
   diameterPair?:import('../voice/diameterPair').DiameterPair;
+  localGallery?: import('../voice/suggestions').LocalGallery;
   choosePreview?: (message: string) => string | undefined;
   earthView: (side: 'day' | 'night') => boolean;
   spectrum: (infrared: boolean) => boolean;
@@ -579,6 +580,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           }
           const selection = controls.current?.choosePreview?.(message);
           if (selection) {
+            suggestions.clear();
             turn.begin('nearby');
             conversation.current?.sendContextualUpdate(selection);
             return;
@@ -628,11 +630,11 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             }
           }
           const suggestion = suggestions.reply(message, here && !here.photo && !here.signal && !here.rock && !here.craftStatus
-            ? {platform:here.virtual?'vr':'ar',...headsetLocation(here)} : undefined);
+            ? {platform:here.virtual?'vr':'ar',...headsetLocation(here),gallery:here.localGallery} : undefined);
           if (suggestion) {
             turn.begin('discover');
             if ('message' in suggestion) {
-              conversation.current?.sendContextualUpdate(spokenSuggestion(suggestion.message));
+              conversation.current?.sendContextualUpdate(suggestion.handled ? suggestion.message : spokenSuggestion(suggestion.message));
               return;
             }
             const id = suggestion.open;

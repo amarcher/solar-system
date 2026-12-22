@@ -721,11 +721,11 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
             }
             const suggest = suggestions.reply(m.message ?? '', state.canExplore && !state.atlas &&
               !sceneHandlersRef.current.onCloseNews && !lunarRef.current.active && !state.missionActive
-              ? {platform:'screen',world:focus,current:state.activeScene} : undefined);
+              ? {platform:'screen',world:focus,current:state.activeScene,gallery:state.localGallery?.()} : undefined);
             if (suggest) {
               turn.begin('discover');
               if ('message' in suggest) {
-                convRef.current?.sendContextualUpdate(spokenSuggestion(suggest.message));
+                convRef.current?.sendContextualUpdate(suggest.handled ? suggest.message : spokenSuggestion(suggest.message));
                 return;
               }
               const id = suggest.open;

@@ -4270,6 +4270,33 @@ try {
         const path = new URL(r.url()).pathname;
         if (path.endsWith('.mp4')) movies.add(path);
       });
+      if (process.env.LOCAL_OFFER) {
+        await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Mercury'}));
+        await p.waitForTimeout(2700);
+        await say("What's interesting here?");
+        await context('Sun rise twice');
+        await say('Something else');
+        await context('ice can hide');
+        assert.equal(movies.size,0);
+        assert.ok(await p.evaluate(()=>!panels()['Close scenes'] && !scene.getObjectByName('Mercury polar shadows')));
+        await say('Preview it');
+        await context('Requested a silent preview of Ice on Mercury');
+        await p.waitForFunction(()=>panels()['Ice on Mercury']?.material.map.image.width===240);
+        await p.evaluate(()=>{
+          const map=panels()['Ice on Mercury'].material.map;
+          window.offerFrames=0;
+          map.onUpdate=()=>offerFrames++;
+        });
+        await p.waitForFunction(()=>window.offerFrames>=4);
+        assert.deepEqual([...movies],['/scenes/prokofiev.mp4']);
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/offered-'+room+'.png'});
+        await say(room?'Yes':'Open that one');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Mercury polar shadows'));
+        assert.deepEqual(guideErrors,[]);
+        console.log('Local suggestion, preview and opening passed',room);
+        await browser.close();
+        process.exit(0);
+      }
       if (process.env.STUDY_PEEK) {
         await say('Which one is Mercury?');
         await context('Tracing its orbit in gold');

@@ -1813,6 +1813,60 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.LOCAL_OFFER) {
+    for(const [planet,idea,id,param] of [
+      ['mercury','Sun rise twice','prokofiev','site=prokofiev'],
+      ['venus','clouds of Venus','venus-descent','descent=1'],
+      ['earth','lights of cities','earth-night','shot=night'],
+      ['mars','photographs from Curiosity','gale-sunset',null],
+      ['saturn','beside Dragonfly','titan','scene=titan'],
+      ['uranus','year on Uranus','uranus-year','seasons=1'],
+      ['neptune','flyby of Neptune','neptune-pass','encounter=1'],
+      ['jupiter','from Io to a glowing spot','io-footprint','footprint=io'],
+    ]) {
+      await p.goto('/planets/'+planet);
+      await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+      await p.waitForFunction(()=>window.session);
+      const start=p.url();
+      await say("What's interesting here?");
+      await wait(idea);
+      if(planet==='mercury'){
+        await say('Preview it');
+        await p.locator('dialog[open] [data-scene-id="mercury-dawn"] video[data-ready]').waitFor();
+        await p.locator('dialog[open] [data-scene-id="mercury-flight"]').hover();
+        await say('Yes');
+        await wait('That suggestion has expired');
+        assert.equal(p.url(),start);
+        await p.keyboard.press('Escape');
+        await p.mouse.move(5,5);
+        await say('Any suggestions?');
+        await say('What else?');
+        await wait('ice can hide');
+      }
+      assert.equal(p.url(),start);
+      assert.equal(await p.locator('dialog[open]').count(),0);
+      if(planet==='venus'){
+        await say('Yes, please');
+      }else{
+        await say('Can I see a preview?');
+        const tile=p.locator('dialog[open] [data-scene-id="'+id+'"]');
+        if (planet==='mars') {
+          await tile.waitFor();
+          assert.equal(await tile.locator('video').count(),0);
+        } else await tile.locator('video[data-ready]').waitFor();
+        assert.equal(p.url(),start);
+        assert.equal(await tile.evaluate(el=>el===document.activeElement),true);
+        if (process.env.SHOTS) await p.screenshot({path:'/tmp/offered-'+planet+'.png'});
+        await say(planet==='mercury'?'Open that one':'Yes');
+      }
+      if (planet==='mars') await p.locator('[data-gale] .polar-frames video').waitFor();
+      else await p.waitForURL(url=>url.search.includes(param));
+      console.log(planet,idea,p.url());
+    }
+    assert.deepEqual(errors,[]);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.STUDY_PEEK) {
     for (const [planet,title,param] of [
       ['Mercury','Ice on Mercury','site=prokofiev'],

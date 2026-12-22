@@ -4284,6 +4284,22 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         controls.expand();
         return buttons.filter(b => !b.fixed).map(b => b.label).join(', ');
       },
+      localGallery: chartOpen && focusId && !journey.active && !sizePair && sceneScope ? {
+        ids: scenes.map(item => sceneIdForPoster(item.path)),
+        focused: browsing && controls.opacity > .35 && clips.playing?.voice
+          ? sceneIdForPoster(scenes.find(item => item.label === clips.playing?.label)?.path) : undefined,
+        select: (id, preview) => {
+          const item = scenes.find(choice => sceneIdForPoster(choice.path) === id);
+          if (!item) return;
+          if (!preview) {
+            choose(item);
+            return 'Requested ' + item.label + '. Wait for confirmation.';
+          }
+          openPicker();
+          return (clips.start(item, true, sceneScope) ? 'Requested a silent preview of ' : 'Showing the still for ') +
+            item.label + '. Stay here. Offer “open that one”.';
+        },
+      } : undefined,
       choosePreview: browsing ? message => {
         if (controls.opacity <= .35) return;
         if (/^(?:go back|back|close (?:the )?(?:scenes|choices|previews|journeys|tours))[.!]?$/i.test(message.trim())) {

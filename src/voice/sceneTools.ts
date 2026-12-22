@@ -28,6 +28,7 @@ export interface SceneVoiceState {
   expedition?: string;
   flightWorld?: string;
   startPlanetFlight?: (world: import('../features/pilot/rockyWorld').FlightPlanet) => string;
+  localGallery?: () => import('./suggestions').LocalGallery | undefined;
   choosePreview?: (message: string) => string | undefined;
   pointOrbit?: PointOrbit;
   canRestoreLaunch?: boolean;

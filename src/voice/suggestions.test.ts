@@ -40,3 +40,61 @@ it('chooses reachable subjects by world and device', () => {
     preview: 'io-heat',
   });
 });
+
+it('offers reachable pictures and waits for a request before showing anything', () => {
+  const s = sceneSuggestions();
+  const actions: string[] = [];
+  const select = (id: string, preview: boolean) => {
+    actions.push((preview ? 'preview ' : 'open ') + id);
+    return 'handled';
+  };
+  const gallery = { ids: ['prokofiev', 'mercury-dawn'], select };
+  const view = { world: 'mercury', platform: 'ar', gallery } as const;
+  expect(s.reply('What is interesting here?', view)).toMatchObject({
+    message: expect.stringContaining('rise twice'),
+  });
+  expect(s.reply('Another idea?', view)).toMatchObject({ message: expect.stringContaining('ice can hide') });
+  expect(actions).toEqual([]);
+  s.reply('Can I see a preview?', view);
+  expect(actions).toEqual(['preview prokofiev']);
+  const focused = { ...view, gallery: { ...gallery, focused: 'prokofiev' } };
+  s.reply('Yes', focused);
+  s.reply('Yes', focused);
+  expect(actions).toEqual(['preview prokofiev', 'open prokofiev']);
+});
+
+it('never accepts an expired or displaced picture', () => {
+  const s = sceneSuggestions();
+  const gallery = {
+    ids: ['uranus-year', 'uranus-flight'],
+    select: (_id: string, preview: boolean) => {
+      expect(preview).toBe(true);
+      return 'previewing';
+    },
+  };
+  const view = { world: 'uranus', platform: 'vr', gallery } as const;
+  for (const change of [
+    { gallery: undefined },
+    { gallery: { ...gallery, focused: 'uranus-flight' } },
+    { gallery: { ...gallery, focused: 'uranus-year', ids: ['uranus-year'] } },
+    { gallery: { ...gallery, focused: 'uranus-year' }, world: 'neptune' },
+  ]) {
+    s.reply('Any suggestions?', view);
+    s.reply('Preview it', view);
+    expect(s.reply('Sure', { ...view, ...change })).toMatchObject({ message: expect.stringContaining('expired') });
+  }
+  s.reply('Any suggestions?', view, 10);
+  expect(s.reply('Preview it', view, 45011)).toMatchObject({ message: expect.stringContaining('expired') });
+});
+
+it('does not offer an unavailable cloud flight in the room', () => {
+  const s = sceneSuggestions();
+  const room = {
+    platform: 'ar',
+    world: 'neptune',
+    gallery: { ids: ['neptune-pass'], select: () => undefined },
+  } as const;
+  expect(s.reply("What's cool here?", room)).toMatchObject({ message: expect.stringContaining('Voyager 2') });
+  expect(s.reply('What else?', room)).toMatchObject({ message: expect.stringContaining('my picks here') });
+  expect(s.reply('Yes', room)).toBeUndefined();
+});

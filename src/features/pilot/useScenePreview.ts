@@ -3,7 +3,7 @@ import { galleryRequest } from './nearby';
 import { canPreviewScene } from './sceneClips';
 import { useImperativeHandle, type Ref, type RefObject, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 
-export type GalleryChoice = (message: string) => string | undefined;
+export type GalleryChoice = (message: string | { id: string; preview: boolean } | { focused: true }) => string | undefined;
 
 export function useScenePreview(dialog?: RefObject<HTMLDialogElement | null>, choice?: Ref<GalleryChoice>) {
   const [playing, setPlaying] = useState<string>();
@@ -104,8 +104,13 @@ export function useScenePreview(dialog?: RefObject<HTMLDialogElement | null>, ch
     const items = gallery.querySelectorAll<HTMLElement>('[data-scene-title]');
     const focused = Array.from(items).findIndex(tile => tile === document.activeElement);
     const over = Array.from(items).findIndex(tile => tile === hovered.current && tile.matches(':hover'));
-    const request = galleryRequest(message, items.length, over >= 0 ? over : focused, Array.from(items,t=>t.dataset.sceneId));
-    if (!request) return;
+    const ids = Array.from(items,t=>t.dataset.sceneId);
+    const current = over >= 0 ? over : focused;
+    if (typeof message !== 'string' && 'focused' in message) return ids[current];
+    const request = typeof message === 'string'
+      ? galleryRequest(message, items.length, current, ids)
+      : { index: ids.indexOf(message.id), preview: message.preview, describe: false };
+    if (!request || request.index < 0) return;
     const tile = items[request.index];
     const name = tile.dataset.sceneTitle;
     if (request.describe) return 'Answer in place. Scene ' + (request.index + 1) + ' is ' + name +

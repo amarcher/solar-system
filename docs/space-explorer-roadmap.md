@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Choosing a destination by conversation
+
+Focus [Mercury](https://spaceexplorer.tech/planets/mercury) and ask Stella “What’s interesting here?” Try “Preview it”, “Something else”, “Preview it”, then “Yes”. The first offer is a double sunrise. The second is the ice study at Prokofiev. An offer leaves the view alone. Asking for a preview focuses a picture in the existing gallery. Accepting it uses the same action as selecting that picture. After a preview, moving to another picture or closing the gallery invalidates the old “yes”.
+
+Each planet has local suggestions filtered by the pictures available in the current mode. Room mode excludes flights that require immersive VR. Run `LOCAL_OFFER=1 node scripts/check-guide.mjs http://localhost:4393` with the scripted Stella server for all eight web orbits. Use `WORLD_PEEK=1 LOCAL_OFFER=1 XR_GUIDE=http://localhost:4393 node scripts/check-headset.mjs http://localhost:4393` for Mercury in simulated VR and add `ROOM_GUIDE=1` for room mode. These tests exercise conversation callbacks, navigation and rendering. Live speech and physical headset checks remain separate.
+
 ### Browsing a world with Stella
 
 Ask “Which one is Saturn?”, “What can I see there?”, “Show me the scenes there”, then “Open the second one”. On the web the same ordered list drives the answer and the pictures. In the headset Stella describes the choices available in the current mode. Try “Preview ice on Mercury” in Mercury’s gallery, then “What is that one?” and “Open that one”. Six new silent clips play on deliberate request, with still images for reduced motion or data saving.

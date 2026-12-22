@@ -24,10 +24,43 @@ const invitations = {
 } satisfies Record<Expedition | 'curiosity' | 'polar' | 'inspect-dragonfly' | 'clipper-earth', string>;
 
 type Stop = keyof typeof invitations;
+// The host supplies only pictures that can actually be opened in this view.
+// The order here is editorial, independent of each device's gallery layout.
+const highlights = {
+  'mercury-dawn': 'Want to watch the Sun rise twice over the same ridge on Mercury?',
+  prokofiev: 'Want to look inside a crater on Mercury where ice can hide from the Sun?',
+  'venus-descent': 'Want to descend through the clouds of Venus in a simulated probe?',
+  'uranus-year': 'Want to watch a whole year on Uranus and see how its poles take turns facing the Sun?',
+  'neptune-pass': 'Want to ride along with Voyager 2 on its flyby of Neptune?',
+  'io-footprint': 'Want to follow the magnetic connection from Io to a glowing spot on Jupiter?',
+  'earth-night': 'Want to see the lights of cities trace the coastlines of Earth at night?',
+  'earth-day': 'Want to see the same Earth in daylight?',
+  'gale-sunset': 'Want to watch the Sun set on Mars in photographs from Curiosity?',
+  curiosity: invitations.curiosity,
+  perseverance: 'Want to look around Mars from the Perseverance rover?',
+  'tide-lineup': invitations['tide-lineup'],
+  resonance: invitations.resonance,
+  titan: invitations.titan,
+  kraken: invitations.kraken,
+  hexagon: 'Want to see the six-sided jet stream around Saturn’s north pole?',
+  'saturn-year': 'Want to watch Saturn’s rings turn edge-on as the seasons change?',
+  'venus-flight': 'Want to skim the volcanic landscape of Venus?',
+  'uranus-flight': 'Want to see the clouds of Uranus from inside the atmosphere?',
+  'neptune-flight': 'Want to see the clouds of Neptune from inside the atmosphere?',
+  'mercury-flight': 'Want to fly low across the craters of Mercury?',
+} satisfies Partial<Record<import('../features/pilot/worldShortcuts').Shortcut | 'hexagon', string>>;
+
+export type LocalGallery = {
+  ids: readonly string[];
+  focused?: string;
+  select: (id: string, preview: boolean) => string | undefined;
+};
+
 type Context = {
   platform: 'screen' | 'vr' | 'ar';
   world?: string;
   current?: Expedition;
+  gallery?: LocalGallery;
 };
 function options({ platform, world, current }: Context): Stop[] {
   if (current === 'kraken') return ['polar', 'titan'];
@@ -52,11 +85,11 @@ function options({ platform, world, current }: Context): Stop[] {
   return [first, first === 'io-transit' ? 'tide-lineup' : 'io-transit'];
 }
 
-type Reply = { message: string; preview?: Stop } | { open: Stop };
+type Reply = { message: string; preview?: Stop; handled?: boolean } | { open: Stop };
 // A suggestion belongs to one visitor turn in one scene. Never save
 // transcripts or interpret a standalone yes as a navigation command.
 export function sceneSuggestions() {
-  let pending: { key: string; index: number; time: number } | undefined;
+  let pending: { key: string; index: number; time: number; picture?: string; sampled?: boolean } | undefined;
   return {
     clear() {
       pending = undefined;
@@ -72,16 +105,33 @@ export function sceneSuggestions() {
         .trim()
         .replace(/^(?:hey )?stella /, '')
         .replace(/ please$/, '');
-      const key = context && [context.platform, context.world, context.current].join('/');
-      const valid = last && last.key === key && now - last.time < 45000;
+      const key =
+        context && [context.platform, context.world, context.current, context.gallery?.ids.join(',')].join('/');
+      const valid =
+        last &&
+        last.key === key &&
+        now - last.time < 45000 &&
+        (!last.sampled || context?.gallery?.focused === last.picture);
       if (last && /^(?:no|no thanks|not now|stay here|never mind|nevermind)$/.test(text))
         return { message: 'We can stay here.' };
+      const sample =
+        !!last?.picture &&
+        /^(?:(?:can|could) (?:i|we|you) )?(?:preview (?:that|it|that one)|(?:see|show me|let me see) a preview)$/.test(
+          text,
+        );
       if (
         last &&
-        /^(?:yes|yes show me|sure|let's go|take me there|show me that|let's see it|go for it)$/.test(text)
+        (sample ||
+          /^(?:yes|yes show me|sure|let's go|take me there|show me that|let's see it|go for it|open it|yes let's go)$/.test(
+            text,
+          ))
       ) {
-        if (!context || !valid)
-          return { message: 'That suggestion has expired. Ask for a new one from here.' };
+        if (!context || !valid) return { message: 'That suggestion has expired. Ask for a new one from here.' };
+        if (last.picture) {
+          const answer = context.gallery?.select(last.picture, sample);
+          if (sample && answer) pending = { ...last, sampled: true, time: now };
+          return { handled: true, message: answer ?? 'That picture is unavailable. Stay here.' };
+        }
         return { open: options(context)[last.index] };
       }
       if (!context || !key) return;
@@ -89,13 +139,25 @@ export function sceneSuggestions() {
         valid && /^(?:something else|another idea|another suggestion|what else|any other ideas)$/.test(text);
       if (
         !more &&
-        !/^(?:what (?:should|could) (?:i|we) (?:see|explore|visit|look at)(?: next| here)?|where should (?:i|we) go(?: next)?|what do you recommend|(?:can|could) you (?:recommend|suggest) (?:a scene|something)|any suggestions|what's (?:interesting|cool) (?:here|nearby))$/.test(
+        !/^(?:what (?:should|could) (?:i|we) (?:see|explore|visit|look at)(?: next| here)?|where should (?:i|we) go(?: next)?|what do you recommend|(?:can|could) you (?:recommend|suggest) (?:a scene|something)|any suggestions|(?:what's|what is) (?:interesting|cool) (?:here|nearby))$/.test(
           text,
         )
       )
         return;
+      const gallery = context.gallery;
+      if (gallery && !context.current) {
+        const local = Object.entries(highlights).filter(([id]) => gallery.ids.includes(id));
+        if (local.length) {
+          const index = more ? last.index + 1 : 0;
+          if (index >= local.length)
+            return { message: 'Those are my picks here. Want to ask about another world?' };
+          const [picture, message] = local[index];
+          pending = { key, index, picture, time: now };
+          return { message };
+        }
+      }
       const choices = options(context);
-      const index = more ? (last.index + 1) % choices.length : 0;
+      const index = more && !last.picture ? (last.index + 1) % choices.length : 0;
       pending = { index, key, time: now };
       return { message: invitations[choices[index]], preview: choices[index] };
     },
