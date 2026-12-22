@@ -24,3 +24,67 @@ export const eruption = {
   flight: (2 * speed) / io.gravity,
   spread: 114 / speed,
 };
+
+// Galileo PIA00703 gives approximate plume heights, not launch velocities.
+// Compare both at one invented vent, with equal horizontal speeds. A flat
+// tangent plane and constant g make this a flight model, not a deposit map.
+const horizontal = 100;
+function arc(name: string, km: number, color: string) {
+  const speed = Math.sqrt(2 * km * 1000 * io.gravity);
+  const flight = (2 * speed) / io.gravity;
+  return { name, km, color, speed, flight, height: (km * 1000) / meters, range: (horizontal * flight) / meters };
+}
+export const plumeArcs = [arc('Prometheus', 75, '#ffc464'), arc('Pillan', 140, '#66eeff')];
+export const plumeCycle = plumeArcs[1].flight + 65;
+export const plumeLabel = 'Compare plume heights';
+export const hidePlumeLabel = 'Hide plume paths';
+export const plumeStory =
+  'Two simulated grains leave the same imagined vent together. Gold reaches about 75 km, like the plume Galileo saw at Prometheus. Blue reaches about 140 km, like Pillan. They move sideways at the same speed. Blue starts faster upward, so it stays aloft longer and travels farther. We use constant gravity, a flat launch plane and 60× time. These are illustrative paths, separate from the blue plume. Galileo saw two different volcanoes.';
+export function plumeGuide(visible?: boolean) {
+  return visible
+    ? 'The gold Prometheus and blue Pillan paths show simulated grains at equal sideways speeds. Offer “hide plume paths”.'
+    : 'Offer “compare plume heights” to hover and trace two simulated paths.';
+}
+export function plumeRequest(message: string, active: boolean) {
+  const q = message
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:(?:can|could|would) (?:we|you) )?(?:please )?/, '');
+  if (
+    /^(?:compare|show(?: me| us)?|trace|watch) (?:the |both |two )?(?:(?:two )?plumes|(?:volcanic )?plume (?:heights|paths|arcs)|prometheus and pillan|pillan and prometheus|plume grains|grains in the plume)$/.test(
+      q,
+    )
+  )
+    return 'show';
+  if (/^(?:trace the grains|show both paths)$/.test(q)) return 'show';
+  if (/^(?:hide|remove|turn off|stop) (?:the )?plume (?:comparison|paths|arcs|traces)$/.test(q)) return 'hide';
+  if (
+    active &&
+    /^(?:why does (?:the )?(?:blue|one) (?:grain |one )?(?:go farther|stay up longer|go higher)|what are (?:the |those )?(?:two )?(?:arcs|paths|lines)|how (?:fast|high|far) (?:are they|do they go)|how long (?:are they in the air|do they fly|do they stay up))$/.test(
+      q,
+    )
+  )
+    return 'explain';
+}
+export function plumeAnswer() {
+  return (
+    plumeStory +
+    ' In this model, ' +
+    plumeArcs
+      .map(
+        ({ name, speed, flight }) =>
+          name +
+          ' needs about ' +
+          Math.round(speed) +
+          ' meters per second upward for a ' +
+          (flight / 60).toFixed(1) +
+          ' minute flight',
+      )
+      .join(' and ') +
+    '. The assumed sideways speed is ' +
+    horizontal +
+    ' meters per second. Offer “hide plume paths” or “show me Galileo’s photo of the plume”.'
+  );
+}

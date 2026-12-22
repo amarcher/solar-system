@@ -123,6 +123,7 @@ import { requestedSite, portraitReading, ioSurfaceAnswer, ioNormal, measurement,
 import type { Points } from 'three';
 import { titanReading, titanSurfaceAnswer } from '../features/pilot/titanReading';
 import { lander, nearLander, duneHeight } from '../features/pilot/titan';
+import { usePlumePaths } from '../features/pilot/usePlumePaths';
 import { useLightning } from '../features/pilot/lightning';
 import { useCloudSound } from '../features/pilot/cloudSound';
 import { useTideSound, tideMusic, tideHint } from '../features/pilot/tideSound';
@@ -1020,6 +1021,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
   const watchingEuropa = portal?.world==='europa';
   const jupiterDisk = useJupiterDisk(!portal && !visiting?.eclipse ? visiting?.anchor.id : undefined, visiting?.meanSky ?? (!!moonLink?.meanSky && visiting?.anchor.id===moonLink.id));
+  const plumePaths=usePlumePaths(moon?.anchor.id==='io',()=>{if(visiting?.moving)steerMoon(false)});
   const lightning=useLightning(clouds?.world === 'jupiter',reducedMotion);
   const windSound = useCloudSound(clouds?.world, stella === 'on' || stella === 'connecting', !!clouds?.paused);
   const [soundRight] = useState(() => new Vector3());
@@ -3318,6 +3320,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     rock?.status==='ready' ? 'bennu' : signal?.model.status==='ready' ? 'voyager' : undefined;
   const journey = useJourney({
     seafloor:dive?.deep,
+    plumePaths:plumePaths.visible,
     lokiSelected:observation?.site.code === 'JRM207' && !observation.arriving,
     titanView:virtual && surface ? {
       raining, approaching:surface.anchor.motion==='landing', nearby:selectable, drive:byVehicle?drive:undefined,
@@ -3882,6 +3885,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (jupiterDisk && !lift) add('tidal',jupiterDisk.tideLabel,()=>jupiterDisk.toggleTide(),jupiterDisk.tideVisible);
     if (jupiterDisk) add('angular', diskLabel, ()=>jupiterDisk.toggle(), jupiterDisk.natural);
     add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
+    if (visiting.anchor.id === 'io') add('flightPath',plumePaths.label,plumePaths.toggle,plumePaths.visible);
     if (visiting.anchor.id === 'io') add('plume', 'Galileo’s image of Io’s plumes', () => showPhoto(plumePhoto.code));
     if (visiting.eclipse) {
       add('replay','Replay Europa eclipse',()=>openEclipse());
@@ -4373,7 +4377,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       moonMarker:!!visiting?.marker,moonReturn:!lift && !!visiting?.trail?.length,confirmMoonStep,undoMoonStep,
       liftStatus:lift ? (visiting?.liftHeld?'paused':'rising') : undefined,
       launchSite:launchSpot?.id,canLift,
-      moonPin:markedSpot,ioOrigin:visiting?.ioOrigin,moonSite:portal?undefined:visiting?.anchor.id,moonMoving:visiting?.moving,visitMoon,steerMoon,
+      plumePaths:plumePaths.visible,moonPin:markedSpot,ioOrigin:visiting?.ioOrigin,moonSite:portal?undefined:visiting?.anchor.id,moonMoving:visiting?.moving,visitMoon,steerMoon,
       titanAction,inspectDragonfly,stepAround,byVehicle,selectable,
       titanMotion:surface?.anchor.motion,
       savedSite:saved?.site,
@@ -4555,7 +4559,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           if (answer) return answer.answer;
         }
         if (visiting?.anchor.id === 'io') {
-          const answer = ioSurfaceAnswer(question)?.answer;
+          const answer = plumePaths.answer(question) ?? ioSurfaceAnswer(question)?.answer;
           if (answer) return answer;
         }
         const reverse = reciprocalTide(question, tideSource, !!canMap && !hideTideMap);
@@ -5021,6 +5025,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             planet={planet}
             roomDisk={jupiterDisk}
             roomLift={planet.id==='jupiter'?lift:undefined}
+            roomPlumePaths={plumePaths.visible}
             roomSite={planet.id==='jupiter' ? visiting?.anchor.id : undefined}
             roomFrame={returnFrame ?? (planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame : undefined)}
             roomSun={planet.id==='jupiter' && (visiting || eclipse) ? moonSun : undefined}

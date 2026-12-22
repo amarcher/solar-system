@@ -59,6 +59,8 @@ export const demonstrations = {
   returnPull: { icon: 'tidal', label: 'Return to Europa’s tide arrows', prompt: 'Close the cutaway' },
   europaPull: { icon: 'tidal', label: 'Show Europa’s tide on Io', prompt: 'Show Europa’s tide on Io' },
   ioPull: { icon: 'tidal', label: 'Show Io’s tide on Europa', prompt: 'Show Io’s tide on Europa' },
+  comparePaths: { icon: 'flightPath', label: 'Compare plume heights', prompt: 'Compare plume heights' },
+  hidePaths: { icon: 'flightPath', label: 'Hide plume paths', prompt: 'Hide plume paths' },
   lokiPhoto: { icon: 'photo', label: 'Compare Voyager and Juno at Loki', prompt: 'Show me the spacecraft image' },
   loki: { icon: 'heat', label: 'Find Loki Patera', prompt: 'Show me Loki Patera' },
 } as const;

@@ -11,7 +11,8 @@ import {
   Vector3,
 } from 'three';
 import { groundHeight, toSite } from './relief';
-import { eruption, ioVent } from './ioEruption';
+import { PlumePaths } from './PlumePaths';
+import { eruption, ioPlainsSite, ioVent } from './ioEruption';
 
 function grains() {
   const geometry = new InstancedBufferGeometry();
@@ -65,12 +66,15 @@ const fragmentShader = /* glsl */ `
  }
 `;
 
-export function IoPlume({ radius, paused }: { radius: number; paused: boolean }) {
+export function IoPlume({ radius, paused, paths }: { radius: number; paused: boolean; paths?: boolean }) {
   const plume = useMemo(() => {
     const vent = ioVent();
     const height = groundHeight(toSite(vent, new Vector3()), 'io');
+    const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), vent);
+    const right = vent.clone().cross(ioPlainsSite()).applyQuaternion(rotation.clone().invert());
     return {
-      rotation: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), vent),
+      rotation,
+      yaw: Math.atan2(-right.z, right.x),
       base: vent.multiplyScalar(1 + height - 0.0002),
       geometry: grains(),
       uniforms: {
@@ -111,6 +115,7 @@ export function IoPlume({ radius, paused }: { radius: number; paused: boolean })
         depthWrite={false}
         blending={AdditiveBlending}
       />
+      {paths && <PlumePaths paused={paused} yaw={plume.yaw} />}
     </mesh>
   );
 }

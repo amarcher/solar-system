@@ -2241,7 +2241,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  await p.goto(process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
+  await p.goto(process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
   await p.locator('.pilot').waitFor({ state: 'attached' });
   await p.keyboard.press('v');
   await p.getByRole('button', { name: 'Talk to Stella' }).click();
@@ -2575,10 +2575,36 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.PLUME_TRIP) {
+    await wait('A lake of lava');
+    await say('Show me the plume on Io');
+    await wait('4 of 7] Above the volcanic plains');
+    await say('Show me this step');
+    await wait('Watch gold fall first');
+    await say('Pause journey');
+    await wait('Journey paused');
+    await say('Resume journey');
+    await p.getByRole('button',{name:'Hide plume paths',exact:true}).first().waitFor({state:'attached'});
+    await say('Next stop');
+    await wait('5 of 7]');
+    assert.deepEqual(errors, []);
+    console.log('Io plains side trip and return to the Dance passed');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.IO_CAUSE) {
     await wait('Flying over Io');
     await say('How high is that plume?');
     await wait('Answer in place. Galileo saw a plume');
+    await say('Compare the two plumes');
+    await wait('Two simulated grains');
+    await wait('The gold Prometheus and blue Pillan paths');
+    await say('Why does the blue grain go farther?');
+    await wait('The assumed sideways speed');
+    await say('Hide plume paths');
+    await wait('Plume comparison hidden');
+    await say('Start flying');
+    await wait('Flying over Io');
     await say('Show me Galileo’s photo of the plume');
     const plate = p.getByRole('dialog',{name:'Io’s plumes · Galileo'});
     await plate.waitFor();

@@ -54,6 +54,7 @@ interface PlanetOrbitProps {
   acceleration?: boolean;
   pullPair?: import('../../features/pilot/pullGuide').PullPair;
   showResonance?:boolean;
+  roomPlumePaths?: boolean;
   roomSite?: string;
   roomLift?: { readonly ink: number };
   roomDisk?: import('../../features/pilot/jupiterDisk').JupiterDisk;
@@ -79,7 +80,7 @@ interface PlanetOrbitProps {
   hideGlobe?: boolean;
 }
 
-export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomSite, roomLift, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
+export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, pointedIds, tideSource, tidalArrows, pullPair, acceleration, headsetSpectrum, overview, ioFlex, ioMap, ioSpot, roomPlumePaths, roomSite, roomLift, roomDisk, roomFrame, roomSun, roomPass, room, alignmentClock, showResonance, circularOrbits, rotationRef, visit, planet, moons = [], missions = [], onClick, onMoonClick, paused, showLabel = true, showMoonLabels = true, showMoons = false, selectedMoonId, moonsInteractive = true, hideGlobe = false, visible = true }: PlanetOrbitProps) {
   const space = useFocusedSpace();
   const locating = useContext(EarthSiteContext)?.locate;
   const globe = useRef<Group>(null);
@@ -240,6 +241,7 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
             surfaceCycle={!!surfaceClock && !roomLift}
             circular={circularOrbits ?? visit?.pilot?.circular}
             tilt={planet.axialTilt}
+            plumePaths={roomPlumePaths ?? visit?.pilot?.plumePaths}
             lighting={lighting}
             spacing={spacing}
             landing={roomSite === moon.id || visit?.moonId === moon.id || (!!visit?.pilot?.rise && moon.id==='europa')}

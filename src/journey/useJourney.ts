@@ -17,7 +17,7 @@ const sendLight = { icon: 'light', label: 'Send a flash from the Sun', prompt: '
 const hideLight = { icon: 'occultation', label: 'Hide the flash', prompt: 'Hide the flash' } as const;
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
-  moonClock, circular, insideIo, lokiSelected, seafloor, panView, titanView, tideSource,
+  moonClock, circular, insideIo, lokiSelected, plumePaths, seafloor, panView, titanView, tideSource,
   planetReady,
   available: exploring,
   here,
@@ -35,6 +35,7 @@ export function useJourney({
   circular?: boolean;
   seafloor?: boolean;
   lokiSelected?: boolean;
+  plumePaths?: boolean;
   insideIo?: boolean;
   panView?: Pick<import('../features/rings/edge').RingVisit,'gravity'|'plate'>;
   room?: boolean;
@@ -70,8 +71,10 @@ export function useJourney({
   const titan = id === 'outer-worlds' && stop?.scene === 'kraken' && titanView
     ? titanCue(here, titanView) : undefined;
   const onDunes = !!titan && here === 'titan';
-  const stopTitle = onDunes ? 'Dragonfly on Titan' : stop?.title;
-  const present = active && available && (here === stop.scene || atPan || onDunes);
+  const onPlains = id === 'dance-of-moons' && stop?.scene === 'io-heat' && (here === 'io-plains' || here === 'io');
+  const sideTrip = atPan || onDunes || onPlains;
+  const stopTitle = onPlains ? 'Above the volcanic plains' : onDunes ? 'Dragonfly on Titan' : stop?.title;
+  const present = active && available && (here === stop.scene || sideTrip);
   // Give the matching scene a paint before offering an arrival cue. A
   // detour cancels the pending cue and never triggers automatic navigation.
   const framed = useEffectEvent(() =>
@@ -114,7 +117,14 @@ export function useJourney({
     line: seafloor ? stop.discovery : stop.line,
     source: stop.source,
   } : undefined;
-  const live = titan ?? tide ?? loki ?? dive;
+  const plume = ready && onPlains ? {
+    action: plumePaths ? 'hidePaths' as const : 'comparePaths' as const,
+    line: plumePaths
+      ? 'Both grains move sideways just as fast. Watch gold fall first. Blue travels farther because it stays up longer. Galileo saw these heights at two different volcanoes.'
+      : 'Look left of Jupiter for the illustrated plume. How far would a grain fly if it rose nearly twice as high? Compare two heights Galileo saw on Io.',
+    source: ioPhoto('PIA00703')?.source,
+  } : undefined;
+  const live = plume ?? titan ?? tide ?? loki ?? dive;
   const actionId = ready ? (live ? live.action : cue?.action ?? stop.demo) : undefined;
   const reduced = useReducedMotion();
   const canFlash = ready && id === 'long-way-home' && !inSky;
@@ -144,6 +154,7 @@ export function useJourney({
         stopTitle +
         '. Use this observation in your own words when guiding. ' +
         narrative +
+        (stop.scene === 'io-heat' && !onPlains && !room ? ' Offer “show me the plume on Io” to visit an imagined vent away from Loki within this chapter.' : '') +
         (canFlash ? flash ? ' Offer “Where is the flash?” or “Hide the flash”.' : ' Offer “Send a flash from the Sun”.' : '') +
         (demo && !canFlash ? ' Offer “show me this step” to run this action here: ' + demo.label + '.' : '') +
         (needsSpace ? id==='standing-in-shadow' ? ' Only the visitor can choose Enter Tycho for the crater.' : ' The next stop is immersive. Select Go to space before advancing.' : '') +
@@ -237,7 +248,7 @@ export function useJourney({
     const target = route.chapters[next];
     const move = () => {
       if (action === 'shadow') visit(target.scene, true);
-      else if (action === 'rings' || (target.scene !== here && !(action === 'resume' && (atPan || onDunes)))) visit(target.scene);
+      else if (action === 'rings' || (target.scene !== here && !(action === 'resume' && sideTrip))) visit(target.scene);
       setPlace({ id: nextId, index: next, paused: false, session });
     };
     // Blend the outgoing screen into the live chapter. The Titan crossing
@@ -256,7 +267,7 @@ export function useJourney({
     return (
       route.title +
       ' requested ' +
-      (action === 'resume' && onDunes ? stopTitle : target.title) +
+      (action === 'resume' && (onDunes || onPlains) ? stopTitle : target.title) +
       '. Wait for arrival confirmation. No further navigation tools needed.'
     );
   }

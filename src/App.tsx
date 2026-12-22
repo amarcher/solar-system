@@ -1299,6 +1299,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }:undefined,
     panView:ringVisit?.pan ? ringVisit : undefined,
     seafloor:interior instanceof Dive && interior.deep,
+    plumePaths:flight?.pilot.plumePaths,
     lokiSelected:flight?.pilot.lastSpot?.code === 'JRM207',
     insideIo:flight?.pilot.insideIo, tideSource:flight?.pilot.tideSource, moonClock:flight?.pilot.alignmentClock, circular:flight?.pilot.circular,
     available:canExplore && !(interior instanceof JupiterSection) && !opal.brief && !news.reader && !news.atlas && !dragonfly.view && !shadow.surface && !cinemaMode && !wideOrbit,

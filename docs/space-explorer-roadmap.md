@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Two plume heights on Io
+
+Open `/?scene=io-plains` and choose **More → Compare plume heights**, or ask Stella to compare the two plumes. On the web or in full VR, “Show me the plume on Io” during **A lake of lava** in The Dance of the Moons leaves Loki for an imagined vent on the plains. “Show me this step” compares the paths. Next continues to Europa. Ask for Galileo’s photo to inspect the two observations separately.
+
+[Galileo image PIA00703](https://science.nasa.gov/photojournal/active-volcanic-plumes-on-io/) supplies approximate heights for two different eruptions. Gold reaches 75 km like Prometheus and blue reaches 140 km like Pillan. Both simulated grains start together at one vent with an assumed 100 m/s horizontal velocity. Constant local gravity, a flat tangent plane and 60× playback isolate the effect of time aloft. Neither the launch speeds nor the landing sites are spacecraft measurements. The existing blue particle cloud is a separate illustration.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-plume-paths.mjs` for desktop and reduced-motion touch. Run `PLUME_TRIP=1 node scripts/check-guide.mjs http://localhost:4393` against the scripted Stella server for the optional chapter visit. The Io guide and full VR checks below also exercise the comparison.
+
 ### The Moon beside a planet
 
 In [Earth’s sky](https://spaceexplorer.tech/planets/earth?sky=tonight), open Find in sky and select the crescent with a star. Or ask Stella “Show the Moon near a planet” and “How far apart are they?” Restore time in the finder or say “Restore my sky” to recover the previous view.

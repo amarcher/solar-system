@@ -142,6 +142,7 @@ interface MoonOrbitProps {
   tideSource?: import('../../features/pilot/tideSource').TideSource;
   tidalArrows?: boolean;
   tideReference?: boolean;
+  plumePaths?: boolean;
   lighting?: LocalLight;
   moon: Moon;
   hidePath?: boolean;
@@ -175,7 +176,7 @@ interface MoonOrbitProps {
 const upAxis = new Vector3(0,1,0);
 const ignoreRaycast = () => null;
 
-export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
+export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, pointed, tideSource, tidalArrows, surfaceCycle, skyFrame, headsetSpectrum, showSweep, tideReference, ioMap, hotSpot, ioHeat, passDirection, ioPass, guides, circular, cycle, tilt=0, lighting, plumePaths, landing, parentRadius, spacing=1, startBearing, hidePath, moon, onClick, showLabel = true, paused = false, selected = false, interactive = true }: MoonOrbitProps) {
   const tideInk = useRef<ShaderMaterial>(null);
   const groupRef = useRef<Group>(null);
   const moonMeshRef = useRef<Mesh>(null);
@@ -435,7 +436,7 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
           {slice && <IoSection radius={visualRadius} slice={slice}/>}
           {participant && tidalArrows && <TidalArrows field={tideSource} radius={visualRadius} ink={tideInk} />}
           {participant === 'io' && ioHeat && <IoHeat mapRef={ioMap} selected={hotSpot} radius={visualRadius}/>}
-          {landing && lighting && moon.id==='io' && <IoPlume radius={visualRadius} paused={paused} />}
+          {landing && lighting && moon.id==='io' && <IoPlume radius={visualRadius} paused={paused} paths={plumePaths} />}
           {landing && lighting && (moon.id==='moon'||galilean(moon.id)) && <MoonTerrain blendIce={moon.id==='europa' && !!guides} id={moon.id} lighting={lighting} radius={visualRadius}/>}
           {landing && !lighting && moon.id==='europa' && <IceField radius={visualRadius}/>}
           {!irregularGeo && <sphereGeometry args={[visualRadius, parentRadius || selected ? 128 : 24, parentRadius || selected ? 96 : 24, lighting && moon.id==='moon' ? Math.PI : 0]} />}

@@ -5661,6 +5661,12 @@ try {
         if (plume) {
           await say('How high is that plume?');
           await context('Answer in place. Galileo saw a plume');
+          await say('Compare plume heights');
+          await p.waitForFunction(()=>messages.some(m=>m.includes('Two simulated grains')));
+          await p.waitForFunction(()=>scene.getObjectByName('Pillan plume path')?.material.uniforms.elapsed.value>240);
+          if (process.env.PLUME_SHOT) await p.screenshot({path:process.env.PLUME_SHOT});
+          await say('Hide plume paths');
+          await p.waitForFunction(()=>!scene.getObjectByName('Pillan plume path'));
           await say('Show me Galileo’s photo of the plume');
           await context('Galileo imaged Io');
           await p.waitForFunction(()=>scene.getObjectByName('Telescope photograph')?.material.map.image.width===1000);
