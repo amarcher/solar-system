@@ -42,6 +42,7 @@ const covers: Record<string, string> = {
   dragonfly: 'ahmakiq.webp',
   'juno-io': 'inside-io.webp',
   'ganymede-aurora': 'ganymede-stis.jpg',
+  'cassini-plumes': 'enceladus.jpg',
   'cassini-glint': 'PIA18432.jpg',
 };
 

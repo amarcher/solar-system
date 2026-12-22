@@ -7,13 +7,14 @@ const now = Date.parse('2026-12-17T18:00Z');
 
 it('keeps the release date separate from observation time and the fresh feed', () => {
   const stories = storyArchive('Mars', now);
-  expect(new Set(stories.map(item => item.link)).size).toBe(15);
+  expect(new Set(stories.map(item => item.link)).size).toBe(16);
   expect(stories[0].published).toBe('2026-12-08');
   expect(stories[0].excerpt).toContain('2025');
   expect(newsBrief(stories)).toContain('Never present it as current news');
-  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name', 'How Juno looked inside Io without landing', 'Why Ganymede’s auroras hint at an ocean', 'Cassini caught sunlight bouncing off a sea on Titan']);
-  expect(storyArchive(undefined, Date.parse('2025-01-01')).map(s=>s.archived)).toEqual(['juno-io', 'ganymede-aurora', 'cassini-glint']);
-  expect(storyArchive(undefined, Date.parse('2014-10-29'))).toEqual([]);
+  expect(storyArchive(undefined, Date.parse('2026-12-01')).map(s=>s.title)).toEqual(['Voyager 1, a light-day from home', 'Dragonfly’s landing region on Titan gets a name', 'How Juno looked inside Io without landing', 'Why Ganymede’s auroras hint at an ocean', 'Cassini caught sunlight bouncing off a sea on Titan', 'Cassini catches a plume on Enceladus']);
+  expect(storyArchive(undefined, Date.parse('2025-01-01')).map(s=>s.archived)).toEqual(['juno-io', 'ganymede-aurora', 'cassini-glint', 'cassini-plumes']);
+  expect(storyArchive(undefined, Date.parse('2014-10-29')).map(s=>s.archived)).toEqual(['cassini-plumes']);
+  expect(storyArchive(undefined, Date.parse('2012-03-11'))).toEqual([]);
 });
 
 it('only opens the archive on explicit requests', () => {
@@ -133,4 +134,27 @@ it('offers Ganymede only after the Hubble release and keeps its archive context'
   const report = storyArchive('Ganymede', Date.parse('2015-03-12'))[0];
   expect(report.archived).toBe('ganymede-aurora');
   expect(newsBrief([report])).toContain('Never present it as current news');
+});
+
+it('keeps the Enceladus observation separate from publication, live news and the Titan story', async () => {
+  const visit = vi.fn(() => true);
+  const load = vi.fn(async () => []);
+  const guide = headsetNews(visit, load);
+  expect(await guide.begin('Any news about Enceladus?', true)).toContain('open the Enceladus story');
+  expect(load).toHaveBeenCalledOnce();
+  expect(guide.begin('Do not open the Enceladus story', false)).toBeUndefined();
+  const story = await guide.begin('Open the Cassini story about Enceladus', false);
+  expect(story).toContain('2012-03-12');
+  expect(story).toContain('NASA archive');
+  expect(await guide.begin('When was this photo taken?', false)).toContain('February 20, 2012');
+  expect(await guide.begin('Where was the Sun?', false)).toContain('165 degrees');
+  expect(visit).not.toHaveBeenCalled();
+  for (const [message, id] of [['Show me the photo', 'limb'], ['Show the mosaic', 'jets'], ['Explore the model', 'model']]) {
+    await guide.begin(message, false);
+    expect(visit).toHaveBeenLastCalledWith('plumes-' + id);
+    expect(await guide.begin('Back to the story', false)).toBe(story);
+    expect(visit).toHaveBeenLastCalledWith('close-plumes');
+  }
+  expect(await guide.begin('Open the Cassini story', false)).toContain('2014-10-30');
+  expect(load).toHaveBeenCalledOnce();
 });

@@ -1,3 +1,4 @@
+import { plumeEvidence } from '../../voice/enceladusStory';
 import { photoRequest, PlumePhoto, type Exposure } from './photos';
 import { MathUtils } from 'three';
 import { escapeSpeed, period } from './flight';
@@ -250,6 +251,10 @@ export class Plumes {
   }
   command(message: string, back: () => void) {
     const q = clean(message);
+    if (this.photo?.exposure === 'limb' && this.photo.ready) {
+      const evidence = plumeEvidence(q);
+      if (evidence) return evidence;
+    }
     const exposure = photoRequest(q, true);
     if (exposure) {
       this.photograph(exposure);

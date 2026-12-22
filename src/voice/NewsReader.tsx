@@ -284,6 +284,20 @@ export function NewsReader({
                     <span>VISIONS · ESCAPADE</span>
                   </button>
                 )}
+                {news.isPlumeStory && (
+                  <div className="news-reader__plumes">
+                    <button type="button" className="news-reader__model" onClick={() => news.openPlumeStudy()}
+                      aria-label="Open Cassini’s photograph of Enceladus">
+                      <img src="/textures/cassini/PIA14599.jpg" alt="" draggable={false} />
+                      <span>Cassini ↗<small>PIA14599</small></span>
+                    </button>
+                    <button type="button" className="news-reader__model" onClick={() => news.openPlumeStudy('model')}
+                      aria-label="Explore the plume model">
+                      <img src="/scenes/enceladus.jpg" alt="" draggable={false} />
+                      <span>Ice jets ↗<small>3D illustration</small></span>
+                    </button>
+                  </div>
+                )}
                 {news.isGaia && <button type="button" className="news-reader__model" onClick={news.openDance}
                   aria-label="Explore Gaia star motion">
                   <img style={{objectFit:'cover'}} src="/scenes/gaia.webp" alt="" draggable={false}/>
@@ -381,7 +395,7 @@ export function NewsReader({
                   <img src="/scenes/curiosity.webp" alt="" />
                   <img src="/scenes/bennu.webp" alt="" />
                 </span>
-                NASA archive{archiveHint(reader.topic) && (reader.topic === 'Ganymede' ? ' · Hubble (2015)' : /^(Io|Juno)$/i.test(reader.topic ?? '') ? ' · Juno (2024)' : /^(Cassini|Kraken Mare)$/i.test(reader.topic ?? '') ? ' · Cassini (2014)' : ' · Dragonfly (2026)')} <span aria-hidden="true">→</span>
+                NASA archive{archiveHint(reader.topic) && (reader.topic === 'Enceladus' ? ' · Cassini (2012)' : reader.topic === 'Ganymede' ? ' · Hubble (2015)' : /^(Io|Juno)$/i.test(reader.topic ?? '') ? ' · Juno (2024)' : /^(Cassini|Kraken Mare)$/i.test(reader.topic ?? '') ? ' · Cassini (2014)' : ' · Dragonfly (2026)')} <span aria-hidden="true">→</span>
               </button>
             )}
           </div>

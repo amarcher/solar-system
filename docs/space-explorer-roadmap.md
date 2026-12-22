@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### From a NASA archive story to Enceladus
+
+[Open the archived report](https://spaceexplorer.tech/?story=cassini-plumes) or say “Open the Enceladus story”. Choose Cassini for the photograph or Ice jets for the 3D illustration. Ask Stella “When was this taken?” or “Where was the Sun?” from the story or crescent. Try “Show me the photo”, “Next photo”, “Back to the model”, “Compare the grains” and “Back to the story”. In XR the report is spoken. The room keeps the tabletop model and VR adds the flyover.
+
+[NASA’s PIA14599 release](https://science.nasa.gov/photojournal/dark-moon-dramatic-plume/) distinguishes the February 20, 2012 exposure from the March 12, 2012 publication. The app offers the archive separately when a current search finds nothing. A shared story or journal entry opens the archived report. Copying the image link from the viewer opens the standalone photograph.
+
+Run `node scripts/check-enceladus.mjs http://localhost:4331` against a build. Use `PLUME_STORY=1 node scripts/check-guide.mjs http://localhost:4393` with scripted Stella for an unavailable feed and a voluntary archive visit. Use `PLUME_STORY=1 XR_GUIDE=http://localhost:4393 node scripts/check-headset.mjs http://localhost:4393` for simulated VR and add `ROOM_GUIDE=1` for mixed reality.
+
 ### Reduce stereo work along Kraken Mare
 
 The XR shoreline checks the full range of elevations beneath each possible stone position before drawing either eye. Cells entirely outside the shader’s height band can skip both draws. The local cache lasts until the cell grid moves or the coast map changes. Eyes, poses, shore textures, wave motion and visible stone detail stay unchanged.

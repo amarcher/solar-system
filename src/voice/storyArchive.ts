@@ -1,3 +1,4 @@
+import { plumeReport } from './enceladusStory';
 import { spiralReport } from '../data/ngc1365';
 export { glintAnswer } from '../features/dragonfly/mission';
 import { source as landingSource, mapCommand, vimsSource } from '../features/dragonfly/mission';
@@ -67,6 +68,7 @@ const stories: Record<string, NewsItem> = {
     link: vimsSource,
     excerpt: 'On August 21, 2014, Cassini saw the Sun reflected in Kraken Mare. The glint was so bright it overwhelmed the infrared detector. For the first time, Cassini captured both the reflection and Titan’s northern seas together in one view.',
   },
+  'cassini-plumes': plumeReport,
 };
 
 // Start with a relevant story if the failed search had a subject. Never
@@ -96,6 +98,8 @@ export function reflectionRequest(message: string) {
 }
 
 export function archiveHint(topic?: string, now = Date.now()) {
+  if (topic === 'Enceladus' && now >= Date.parse(plumeReport.published))
+    return ' A separate NASA archive story from March 12, 2012 shows ice shining below Enceladus. Offer “open the Enceladus story”. Wait for a request.';
   if (topic === 'Ganymede' && now >= Date.parse(auroraReport.published))
     return ' A separate NASA archive report from March 12, 2015 explores the ultraviolet auroras. Offer “open the Ganymede story”. Wait for a request.';
   if (/^(Cassini|Kraken Mare)$/i.test(topic ?? '') && now >= Date.parse(stories['cassini-glint'].published))

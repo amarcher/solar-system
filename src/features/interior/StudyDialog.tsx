@@ -130,7 +130,9 @@ export function StudyDialog({
   showOceanLesson,
   guide,
   dive,
+  fromStory,
 }: {
+  fromStory?: boolean;
   model: JupiterSection | Plumes | Dive | Dawn | Descent | Seasons | Passage | BlueDot;
   guide?: React.ReactNode;
   dive?: () => void;
@@ -385,7 +387,7 @@ export function StudyDialog({
                       : sea
                         ? 'Back to ' + sea.name
                         : plume
-                          ? plume.photo ? returnAction : 'Back to Enceladus'
+                          ? plume.photo ? returnAction : fromStory ? 'Back to the story' : 'Back to Enceladus'
                           : 'Back to Jupiter',
             returnFromView,
           )}
