@@ -18,6 +18,7 @@ import {
 class Footprint {
   private world = new Matrix4();
   readonly corners = Array.from({ length: 4 }, () => new Vector3());
+  private planes = Array.from({ length: 4 }, () => new Vector3());
   private edges = Array.from({ length: 4 }, () => new Vector3());
   private count = 0;
   private slope = 0;
@@ -35,6 +36,12 @@ class Footprint {
         .transformDirection(world);
     }
     const [a, b, c, d] = this.corners;
+    // Inward side planes of this eye's actual lens, including cant and roll.
+    // Corner order is lower left, lower right, upper left, upper right.
+    this.planes[0].crossVectors(b, a).normalize();
+    this.planes[1].crossVectors(d, b).normalize();
+    this.planes[2].crossVectors(c, d).normalize();
+    this.planes[3].crossVectors(a, c).normalize();
     const lowY = Math.min(a.y, b.y, c.y, d.y);
     const highY = Math.max(a.y, b.y, c.y, d.y);
     // Every ray is a positive combination of corner rays. When all point
@@ -62,6 +69,24 @@ class Footprint {
       }
       this.edges[this.count++].set(x, z, -x * world.elements[12] - z * world.elements[14]);
     }
+  }
+
+  // Reject only if even the most inward corner is outside one plane.
+  // Every displaced triangle lies within the box of its grid knots.
+  // Return 2 for required, 1 for the head-motion margin, 0 for excluded.
+  coverage(tile: Tile, x: number, z: number, extraX: number, extraZ: number, padding: number) {
+    let result = 2;
+    const e = this.world.elements;
+    const dx = x - e[12], dz = z - e[14];
+    for (let i = 0; i < 4; i++) {
+      const p = this.planes[i];
+      const height = p.y > 0 ? tile.top : tile.bottom;
+      const distance = p.x * dx + p.z * dz + p.y * (height - e[13]) +
+        Math.abs(p.x) * (tile.halfX + extraX) + Math.abs(p.z) * (tile.halfZ + extraZ);
+      if (distance < -padding) return 0;
+      if (distance < 0) result = 1;
+    }
+    return result;
   }
 
   get vertical() {
@@ -116,6 +141,10 @@ interface Tile {
   x: number;
   z: number;
   radius: number;
+  halfX: number;
+  halfZ: number;
+  top: number;
+  bottom: number;
   local: boolean;
   padded: number;
   indices: Uint16Array;
@@ -154,6 +183,10 @@ function partition(geometry: BufferGeometry) {
         x,
         z,
         radius,
+        halfX: (right - left) / 2 + 0.01,
+        halfZ: (top - bottom) / 2 + 0.01,
+        top: n === 144 ? waveLimit : 45,
+        bottom: n === 144 ? -waveLimit : -21,
         // marineTerrain uses only the spline through knot 64. Beyond that
         // the wider mip footprint needs the global decoded height bound.
         local: n === 192 && row >= 32 && row < 160 && col >= 32 && col < 160,
@@ -225,11 +258,11 @@ export class TitanVisibility {
     if (!this.stereo) return;
     this.left.update(eyes[0], origin);
     this.right.update(eyes[1], origin);
+    if (coast) (this.coast ??= new BankCeiling()).use(coast);
     if (coast && (this.left.vertical || this.right.vertical)) {
       this.vertical = true;
       if (this.left.above || this.right.above) {
-        this.overhead = this.coast ??= new BankCeiling();
-        this.overhead.use(coast);
+        this.overhead = this.coast;
       }
     }
   }
@@ -243,35 +276,58 @@ export class TitanVisibility {
   grid() {
     let current: BufferGeometry | undefined;
     let cache: ReturnType<typeof partition>;
+    let previous: Uint8Array | undefined;
+    let lastX = NaN, lastZ = NaN;
     return (geometry: BufferGeometry | undefined, x: number, z: number) => {
       if (!geometry) return;
       if (current !== geometry) {
         current = geometry;
         cache = partition(geometry);
+        previous = undefined;
       }
       if (!cache) return;
       const { pack, tiles, n } = cache;
-      const vertical = this.vertical && n !== 128;
-      // The decoded RG range is [-20,44), with room for interpolation and chips.
-      const bottom = !vertical ? -Infinity : n === 144 ? -waveLimit : -21;
-      const limit = !vertical ? Infinity : n === 144 ? waveLimit : 45;
+      const marine = this.stereo && !!this.heights && n !== 128;
+      // Match the float uniform before snapping, even just below an integer.
+      // Bank vertices blend from floor(center) to center. Bound the union
+      // of those positions instead of expanding a metre in both directions.
+      if (marine) {
+        x = Math.fround(x);
+        z = Math.fround(z);
+      }
+      const extraX = marine && n === 192 ? (x - Math.floor(x)) / 2 : 0;
+      const extraZ = marine && n === 192 ? (z - Math.floor(z)) / 2 : 0;
+      if (marine && n === 192 && this.coast &&
+          (previous !== this.heights || lastX !== Math.floor(x) || lastZ !== Math.floor(z))) {
+        previous = this.heights;
+        lastX = Math.floor(x);
+        lastZ = Math.floor(z);
+        // All knots interpolate between the snapped and continuous centres.
+        // The 1.5 m radius allowance covers a whole diagonal grid step.
+        for (const t of tiles) if (t.local)
+          t.top = this.coast.maximum(lastX + t.x, lastZ + t.z, t.radius, t);
+      }
       // Keep a small guard band around both eyes. A missing visible tile
       // always forces a rebuild. A few extra tiles can stay resident through
       // head jitter instead of uploading both grids on every small turn.
       let missing = false, count = 0, extra = 0;
       for (const tile of tiles) {
-        const a = x + tile.x,
-          b = z + tile.z;
-        const top = this.overhead && tile.local ? this.overhead.maximum(a, b, tile.radius) : limit;
-        const required =
-          !this.stereo ||
-          this.left.includes(a, b, tile.radius, top, bottom) ||
-          this.right.includes(a, b, tile.radius, top, bottom);
-        if (required && !tile.visible) missing = true;
-        tile.next =
-          required ||
-          this.left.includes(a, b, tile.padded, top, bottom) ||
-          this.right.includes(a, b, tile.padded, top, bottom);
+        const a = x + tile.x - extraX,
+          b = z + tile.z - extraZ;
+        if (marine) {
+          // Allow about three degrees of rotation and a small head translation.
+          const margin = 1.5 * (tile.padded - tile.radius) + 0.05;
+          const left = this.left.coverage(tile, a, b, extraX, extraZ, margin);
+          const coverage = left === 2 ? left : Math.max(left, this.right.coverage(tile, a, b, extraX, extraZ, margin));
+          if (coverage === 2 && !tile.visible) missing = true;
+          tile.next = coverage > 0;
+        } else {
+          const required = !this.stereo ||
+            this.left.includes(a, b, tile.radius) || this.right.includes(a, b, tile.radius);
+          if (required && !tile.visible) missing = true;
+          tile.next = required ||
+            this.left.includes(a, b, tile.padded) || this.right.includes(a, b, tile.padded);
+        }
         if (tile.next) count++;
         else if (tile.visible) extra++;
       }
