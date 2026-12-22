@@ -737,8 +737,14 @@ export class ResonanceClock {
     this.drop++;
     this.notify();
   }
+  // Separate from manual alignment stops. A playback pause must preserve
+  // any pending cue, lap and return point for Resume.
+  private playbackPaused = false;
+  setPlaybackPaused(paused: boolean) {
+    this.playbackPaused = paused;
+  }
   advance(delta: number) {
-    if (this.dragging || this.manual) return;
+    if (this.playbackPaused || this.dragging || this.manual) return;
     const dt = Math.min(0.1, delta) * this.rate;
     // A seek or hand scrub changes the viewing phase only. Age the
     // experiment during playback, including across the phase wrap.

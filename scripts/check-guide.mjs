@@ -2441,11 +2441,47 @@ try {
     await browser.close();
     process.exit(0);
   }
-  await p.goto(process.env.TIDAL_SUGGEST ? '/?scene=europa-flex' : process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
+  await p.goto(process.env.FREEZE_ANGLES ? '/?scene=resonance' : process.env.TIDAL_SUGGEST ? '/?scene=europa-flex' : process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
   await p.locator('.pilot').waitFor({ state: 'attached' });
   await p.keyboard.press('v');
   await p.getByRole('button', { name: 'Talk to Stella' }).click();
   const tool = (name, args) => p.evaluate(([n, a]) => window.session.clientTools[n](a), [name, args]);
+  async function checkPausedAngles() {
+    await p.evaluate(() => window.updates.length = 0);
+    await say('Freeze there');
+    await wait('Paused model, angles seen from Jupiter');
+    const measured = await p.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      const scene = scenes.findLast(s => s.getObjectByName('resonance-plane-io'));
+      const directions = ['io','europa','ganymede'].map(id =>
+        scene.getObjectByName('resonance-plane-' + id).children.find(m => m.isGroup).position);
+      return [directions[0].angleTo(directions[1]), directions[1].angleTo(directions[2])]
+        .map(a => a * 180 / Math.PI);
+    });
+    const report = await p.evaluate(() => updates.findLast(u => u.includes('Paused model')));
+    console.log('Measured from the three rendered moons', measured, report.match(/Paused model.*?forward playback: [^.]+/)[0]);
+    for (const [index, pair] of ['Io and Europa', 'Europa and Ganymede'].entries()) {
+      const angle = measured[index];
+      const gap = angle < 1e-5 ? 'aligned' : angle < 1 ? 'less than 1° apart' : 'about ' + Math.round(angle) + '° apart';
+      assert.ok(report.includes(pair + ' are ' + gap), pair + ' should be ' + gap);
+    }
+    return measured;
+  }
+  if (process.env.FREEZE_ANGLES) {
+    await wait('Ganymede (violet)');
+    await p.waitForTimeout(1600);
+    let previous;
+    for (let i = 0; i < 45; i++) {
+      await p.waitForTimeout(103 + 19 * (i % 5));
+      const angles = await checkPausedAngles();
+      assert.notDeepEqual(angles, previous, 'Resume should advance the moons');
+      previous = angles;
+      await say('Resume');
+    }
+    assert.deepEqual(errors, []);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.TIDAL_SUGGEST) {
     await wait('equal-volume sphere for Europa');
     for (const [cue, scene, arrival] of [
@@ -4147,20 +4183,7 @@ try {
   await wait('Ganymede (violet)');
   await p.waitForTimeout(2300);
   if (process.env.GUIDE_SHOT) await p.screenshot({ path: process.env.GUIDE_SHOT });
-  await say('Freeze there');
-  await wait('Paused model, angles seen from Jupiter');
-  const measured = await p.evaluate(async () => {
-    await new Promise(requestAnimationFrame);
-    const solarScene = scenes.findLast(s => s.getObjectByName('resonance-plane-io'));
-    const directions = ['io','europa','ganymede'].map(id =>
-      solarScene.getObjectByName('resonance-plane-' + id).children.find(m => m.isGroup).position);
-    return [directions[0].angleTo(directions[1]), directions[1].angleTo(directions[2])]
-      .map(a => Math.round(a * 180 / Math.PI));
-  });
-  const report = await p.evaluate(() => updates.findLast(u => u.includes('Paused model')));
-  console.log('Measured from the three rendered moons', measured, report.match(/Paused model.*?forward playback: [^.]+/)[0]);
-  assert.ok(report.includes('Io and Europa are about ' + measured[0] + '° apart'));
-  assert.ok(report.includes('Europa and Ganymede are about ' + measured[1] + '° apart'));
+  await checkPausedAngles();
   await say('Show me Io and Europa lining up');
   await wait('Held at Io and Europa conjunction.');
   await wait('Io and Europa are aligned.');
