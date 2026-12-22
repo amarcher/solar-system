@@ -2373,12 +2373,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       controls.show();
       return true;
     }
+    if (photo && !toReport && 'instrument' in photo.image && photo.image.instrument === 'disr-descent') {
+      if (photo.detail) { changePhoto({...photo,detail:undefined}); return true; }
+      if (photo.image.id === 'huygens-low') return showPhoto('huygens-descent');
+    }
     if (photo?.odysseyOrigin && !toReport) return showPhoto('odyssey', photo.fromReport);
     if(photo?.pebbles && !toReport){
       changePhoto({...photo,pebbles:false});
       controls.show();
       return true;
     }
+    if(photo?.descentOrigin && !toReport) return showPhoto(photo.descentOrigin);
     if(canyon && photo && !toReport){
       changePhoto({...photo,canyon:undefined});
       controls.show();
@@ -2549,6 +2554,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return;
     }
     if (photo) {
+      if (detail && !photo.detail && 'instrument' in photo.image && photo.image.instrument === 'disr-descent' &&
+          Math.hypot(detail.x-photo.image.x, 1-detail.y-photo.image.y) < photo.image.radius+.025) {
+        showPhoto(photo.image.next);
+        return;
+      }
       if (photo.relief && detail) {
         const marks = photo.relief.marks.length === 1 ? [...photo.relief.marks, detail] : [detail];
         return changePhoto({...photo, relief:{...photo.relief,marks}});
@@ -3147,6 +3157,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (!view) return false;
     if (encounter) view.flyby=new Flyby(reducedMotion,true);
     if (photo) {
+      if (id === 'huygens' && 'instrument' in photo.image && photo.image.instrument === 'disr-descent')
+        view.descentOrigin = photo.image.id;
       if (photo.image === odyssey && id === 'curiosity') {
         view.odysseyOrigin = { detail: photo.detail?.clone() };
         view.fromReport = photo.fromReport;
@@ -3832,7 +3844,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     motion(!photo.flyby.playing,()=>controlFlyby());
     add('replay','Replay flyby',()=>{photo.flyby!.command('replay');changePhoto({...photo});});
   } else if (photo) {
-    add('back', photo.odysseyOrigin ? 'Back to Odyssey' : photo.pebbles?'Back to photo':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
+    const approach = 'instrument' in photo.image && photo.image.instrument === 'disr-descent' ? photo.image : undefined;
+    add('back', approach && photo.detail ? 'Back to mosaic' : approach?.id === 'huygens-low' ? 'Back to upper mosaic' : photo.odysseyOrigin ? 'Back to Odyssey' : photo.pebbles?'Back to photo':photo.descentOrigin?'Back to descent mosaic':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
+    if (atHuygens && photo.status==='ready' && !photo.pebbles && !photo.detail)
+      add('up','Show Huygens descent',()=>showPhoto('huygens-descent'));
     if('instrument' in photo.image && photo.image.instrument==='disr' && photo.status==='ready')
       add('lineup',photo.pebbles?'Hide models':'Compare pebbles',()=>changePhoto({...photo,pebbles:!photo.pebbles,credits:false}),photo.pebbles);
     // Avoid implying that Kraken is the highlighted site on other seas.
@@ -3918,6 +3933,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const next = pointOut(photo, 'Find Neil Armstrong');
         if (next) changePhoto(next);
       });
+    } else if (approach) {
+      if (photo.status === 'ready') add('land',approach.action,()=>showPhoto(approach.next));
     } else if ('instrument' in photo.image && (photo.image.instrument === 'stis' || photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
       if ((photo.image === plumePhoto || photo.image === ioPhoto('JRM207')) && photo.detail) {
         const other = photo.image === plumePhoto

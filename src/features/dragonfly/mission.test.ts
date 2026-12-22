@@ -1,5 +1,19 @@
 import { expect, it } from 'vitest';
-import { backToTitanMap, mapCommand, mapBrief } from './mission';
+import { mapPlate, parentMap, backToTitanMap, mapCommand, mapBrief } from './mission';
+
+it('steps through two distinct DISR mosaics and the surface without hijacking flight commands', () => {
+  expect(mapCommand('Stella, show me Huygens’ descent.')).toBe('huygens-descent');
+  expect(mapCommand('Show me the Huygens descent images')).toBe('huygens-descent');
+  expect(mapPlate('huygens-low')).not.toBe(mapPlate('huygens-descent'));
+  expect(mapCommand('Follow the probe','huygens-descent')).toBe('huygens-low');
+  expect(mapCommand('Go lower','huygens-low')).toBe('huygens');
+  expect(parentMap('huygens-low')).toBe('huygens-descent');
+  expect(mapBrief('huygens-low')).toContain('500 m');
+  expect(mapBrief('huygens-descent')).toContain('North is up');
+  for (const request of ['Go lower', 'Descend', 'How did Huygens descend?', 'Do not show me the Huygens descent'])
+    expect(mapCommand(request)).toBeUndefined();
+  expect(mapCommand('Land there','huygens-low')).toBeUndefined();
+});
 
 it('distinguishes showing the mission region from landing or asking a question', () => {
   expect(mapCommand('Stella, can you show me where Dragonfly will land?')).toBe('titan');

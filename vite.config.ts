@@ -114,7 +114,7 @@ function offlineRoom(): Plugin {
         'scenes/curiosity/preview.webp', 'scenes/perseverance/preview.webp',
         'audio/jezero/filtered.mp3', 'audio/jezero/original.mp3',
         'scenes/bennu-ola.bin', 'scenes/bennu-preview.bin', 'models/voyager.glb',
-        'scenes/PIA07232.jpg', 'scenes/hexagon.jpg', 'scenes/gale-sunset.jpg', 'scenes/earth-night.webp', 'scenes/io-plains.webp', 'scenes/io-heat.webp',
+        'scenes/PIA06438.jpg', 'scenes/PIA06439.jpg', 'scenes/PIA07232.jpg', 'scenes/hexagon.jpg', 'scenes/gale-sunset.jpg', 'scenes/earth-night.webp', 'scenes/io-plains.webp', 'scenes/io-heat.webp',
         'scenes/kraken.webp', 'scenes/ring-ice.webp', 'scenes/inside-io.webp', 'scenes/titan.webp']) files.add(path)
       for (const size of ['1k', '2k']) {
         const folder = 'textures/' + size

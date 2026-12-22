@@ -81,6 +81,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
   const slide = useRef(view.earth?.value ?? 1);
   const reduced = useReducedMotion();
   const polar = image === hexagon;
+  const approach = 'instrument' in image && image.instrument === 'disr-descent' ? image : undefined;
   const frame = image === huygens ? huygens.frame : undefined;
   const details = useGalaxyDetails(image, view.status === 'ready');
   const clipper = image === clipperPair;
@@ -251,6 +252,11 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     {scale && later && <mesh ref={earth} name="Earth for scale" position-z={.001} raycast={() => {}}>
       <circleGeometry args={[scale.diameter / 2, 128]} />
       <meshBasicMaterial map={later} toneMapped={false} />
+    </mesh>}
+    {map && approach && !view.detail && <mesh name="Huygens descent marker" raycast={()=>{}}
+      position={[width*(approach.x-.5), height*(.5-approach.y),.002]}>
+      <ringGeometry args={[approach.radius*width, approach.radius*width+.005,96]}/>
+      <meshBasicMaterial color="#ffd48f" toneMapped={false}/>
     </mesh>}
     {map && view.marker && view.detail && <mesh name="Telescope landmark" position={[
       width * landmarkOffset(view.detail.x, detailSpan(view)),

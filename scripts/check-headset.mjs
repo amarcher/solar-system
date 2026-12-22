@@ -203,6 +203,7 @@ try {
     }
     const lesson = process.env.XR_LESSON;
     await p.goto(process.env.OUTER_LINK ? '/ar?launch=app&link='+encodeURIComponent(process.env.OUTER_LINK)
+      : process.env.DISR ? (room ? '/ar?observation=huygens-descent' : '/ar?launch=app&link='+encodeURIComponent('/?observation=huygens-descent'))
       : process.env.IO_CONTACT ? (room ? '/ar?scene=io-transit' : '/ar?launch=app&link='+encodeURIComponent('/?scene=io-transit'))
       : process.env.IO_SECTION ? '/ar?launch=app&link='+encodeURIComponent('/?scene=io-flex&section=io')
       : process.env.RAIN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/?scene=kraken&rain=1&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0')
@@ -262,7 +263,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.IO_CONTACT || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.DISR || process.env.IO_CONTACT || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3644,6 +3645,38 @@ try {
       assert.deepEqual(guideErrors,[]);
       console.log(room?'AR':'VR','Cassini archive → infrared → glint → story passed');
       await browser.close(); process.exit(0);
+    }
+    if (process.env.DISR) {
+      try {
+        const capture=async name=>{
+          await p.waitForTimeout(550);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/disr-'+name+(room?'-room':'-vr')+'.png'});
+        };
+        await context('from 17 to 8 km');
+        await capture('high');
+        if(room)await say('Go lower');
+        else await select('Telescope photograph',[0,0,0]);
+        await context('from 7 km down to 500 m');
+        await capture('low');
+        if(room)await say('Show me the touchdown photo');
+        else await select('Telescope photograph',[-.074,-.065,0]);
+        await context('Huygens photographed Titan');
+        await say('Compare the pebbles');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Huygens size comparison'));
+        await capture('pebbles');
+        await say('Back to the photo');
+        await p.waitForFunction(()=>!scene.getObjectByName('Huygens size comparison'));
+        await say('Go back');
+        await context('from 7 km down to 500 m');
+        await say('Go back');
+        await context('from 17 to 8 km');
+        assert.deepEqual(guideErrors,[]);
+        console.log(room?'Room':'VR','Huygens link, descent, landing and size comparison passed');
+      } catch(error) {
+        console.log(await p.evaluate(()=>[Object.keys(panels()),messages.slice(-3).map(m=>m.slice(0,320))]),guideErrors);
+        throw error;
+      }
+      await browser.close();process.exit(0);
     }
     if (process.env.IO_CONTACT) {
       try {

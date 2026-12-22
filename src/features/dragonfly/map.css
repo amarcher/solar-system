@@ -395,3 +395,36 @@
   box-shadow: 0 0 0 1px #261808aa, inset 0 0 0 1px #261808aa;
   cursor: zoom-in;
 }
+
+.dragonfly-map__descent {
+  position: relative;
+  width: min(100cqw, 98cqh);
+}
+.dragonfly-map__terrain,
+.dragonfly-map__terrain img {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.dragonfly-map button.dragonfly-map__track {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 50%;
+  min-width: 46px;
+  aspect-ratio: 1;
+  border: 2px solid #ffd48f;
+  box-shadow: 0 0 0 1px #1d1209b0, 0 0 16px #e6b56755;
+}
+.dragonfly-map__track:hover { background: #ffdc9230; }
+@media (prefers-reduced-motion: no-preference) {
+  .dragonfly-map__terrain img { transition: transform .48s ease; }
+  .dragonfly-map__descent { animation: huygens-arrive .44s ease-out; }
+  @keyframes huygens-arrive { from { transform: scale(.92); } }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-descending] .dragonfly-map__descent {
+    animation: huygens-approach .56s cubic-bezier(.3, 0, .4, 1) forwards;
+  }
+  [data-descending] .dragonfly-map__track { opacity: 0; }
+  @keyframes huygens-approach { to { transform: scale(2.25); } }
+}

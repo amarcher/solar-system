@@ -288,7 +288,7 @@ export default function ArApp() {
     if (path === '/planets/earth/moons/moon' && values.length === 1 && values[0] === 'apollo11') return 'apollo11';
     if (path==='/planets/mars' && values.length===1 && values[0]==='gale-sunset') return 'gale-sunset';
     if (!['/', '/ar', '/ar/'].includes(path) || values.length!==1) return;
-    if (values[0]==='apollo11' || values[0]==='haumea' || values[0]==='odyssey' || values[0]==='gale-sunset' || values[0]==='gaia' || values[0]==='solargraph' || values[0]==='sunsets' || values[0]==='huygens' || values[0]==='hexagon') return values[0];
+    if (values[0]==='apollo11' || values[0]==='haumea' || values[0]==='odyssey' || values[0]==='gale-sunset' || values[0]==='gaia' || values[0]==='solargraph' || values[0]==='sunsets' || values[0]==='huygens-descent' || values[0]==='huygens' || values[0]==='hexagon') return values[0];
   });
   const lunarLink=linkedStudy(linkedPath ?? '/ar'+location.search)==='lunar';
   const linked = useRef(transitLink ? 'io-transit' : lunarLink?'lunar':observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath)));
@@ -299,7 +299,7 @@ export default function ArApp() {
       const study=lunarLink?'lunar':observationLink==='gaia'?'gaia':observationLink==='solargraph'?'solargraph':observationLink==='sunsets'?'sunsets':linkedStudy(linkedPath);
       const opened = transitLink ? controls.current.openPass() : sizes ? controls.current.showDiameters?.(sizes)
         : chapter ? controls.current.openChapter?.(chapter)
-        : observationLink==='apollo11' || observationLink==='haumea' || observationLink==='odyssey' || observationLink==='gale-sunset' || observationLink==='huygens' || observationLink==='hexagon' ? controls.current.showPhoto(observationLink)
+        : observationLink==='apollo11' || observationLink==='haumea' || observationLink==='odyssey' || observationLink==='gale-sunset' || observationLink==='huygens-descent' || observationLink==='huygens' || observationLink==='hexagon' ? controls.current.showPhoto(observationLink)
         : study ? controls.current.openStudy(study,linkedPath?.split('?')[1] ?? location.search)
         : controls.current.flyTo(linked.current);
       if (!opened) return;
@@ -360,7 +360,7 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='apollo11' ? 'Tranquility Base' : observationLink==='haumea' ? 'Inside Haumea' : observationLink==='odyssey' ? 'Mars Odyssey' : observationLink==='gale-sunset' ? 'Sunset on Mars' : observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='gaia' ? 'Gaia star dance' : observationLink==='solargraph' ? 'Sunsets at 60° N' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink?.rise ? 'Rise from Europa' : moonLink ? skyNames[moonLink.id] : transitLink ? 'Io crosses Jupiter' : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='apollo11' ? 'Tranquility Base' : observationLink==='haumea' ? 'Inside Haumea' : observationLink==='odyssey' ? 'Mars Odyssey' : observationLink==='gale-sunset' ? 'Sunset on Mars' : observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens-descent' ? 'Huygens descent' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='gaia' ? 'Gaia star dance' : observationLink==='solargraph' ? 'Sunsets at 60° N' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink?.rise ? 'Rise from Europa' : moonLink ? skyNames[moonLink.id] : transitLink ? 'Io crosses Jupiter' : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route.href}>
             {route.label}
           </a>}
@@ -371,7 +371,7 @@ export default function ArApp() {
             </p>
           ) : (
             <>
-              <p className="ar-page__text">{coastLink&&!prepared?'Preparing the shore…':lunarLink?'Select the Moon to see the eclipse from Earth. In VR, choose Tycho and look up.':observationLink==='apollo11' ? 'Find the photographer in Buzz Aldrin’s visor.' : observationLink==='haumea' ? 'Explore an artist’s view of a world with two moons.' : observationLink==='odyssey' ? 'Explore Gale Crater from orbit and with Curiosity.' : observationLink==='gale-sunset' ? 'Watch the Sun set from Curiosity’s camera in Gale Crater.' : observationLink==='hexagon' ? 'Watch ten hours of polar weather through Cassini’s cameras.' : observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='gaia' ? 'Select the sky to follow one star. Compare the annual loop with its steady drift.' : observationLink==='solargraph' ? 'Face west near Saint Petersburg. Select a sunset or compare June and December.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink?.rise
+              <p className="ar-page__text">{coastLink&&!prepared?'Preparing the shore…':lunarLink?'Select the Moon to see the eclipse from Earth. In VR, choose Tycho and look up.':observationLink==='apollo11' ? 'Find the photographer in Buzz Aldrin’s visor.' : observationLink==='haumea' ? 'Explore an artist’s view of a world with two moons.' : observationLink==='odyssey' ? 'Explore Gale Crater from orbit and with Curiosity.' : observationLink==='gale-sunset' ? 'Watch the Sun set from Curiosity’s camera in Gale Crater.' : observationLink==='hexagon' ? 'Watch ten hours of polar weather through Cassini’s cameras.' : observationLink==='huygens-descent' ? 'Select the gold circle to follow Huygens to the ground.' : observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='gaia' ? 'Select the sky to follow one star. Compare the annual loop with its steady drift.' : observationLink==='solargraph' ? 'Face west near Saint Petersburg. Select a sunset or compare June and December.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink?.rise
                 ? 'Start on the ice in VR or choose Enter Europa in your room. Select the orbit icon or say “Rise from Europa” to lift off.'
                 : moonLink
                 ? 'Hover above the site in VR or find the gold marker on the moon in your room.'

@@ -163,6 +163,23 @@ it('keeps a single route position across the radar and relief comparison', async
   expect(archiveRequest('Tilt the map', ready('opal'))).toBeUndefined();
 });
 
+it('follows the DISR mosaics without suggesting a simulated landing or live weather', () => {
+  expect(archiveRequest('Can we see the Huygens descent?')).toBe('huygens-descent');
+  const high = ready('huygens-descent');
+  const low = ready('huygens-low');
+  expect(archiveRequest('Go lower', high)).toBe('huygens-low');
+  expect(archiveRequest('Show me the touchdown photo', low)).toBe('huygens');
+  expect(photoBrief(high)).toContain('PIA06438');
+  expect(photoBrief(low)).toContain('PIA06439');
+  for (const view of [high,low]) {
+    expect(titanPhotoSite(view)).toBeUndefined();
+    expect(landmark(view)).toBeUndefined();
+    expect(photoVisitRequest(view,'Land there')).toBeUndefined();
+    expect(photoBrief({...view,status:'failed'})).toContain('unavailable');
+    expect(photoBrief({...view,status:'loading'})).not.toContain('ground track');
+  }
+});
+
 it('keeps the Huygens landing photograph separate from both illustrated destinations', () => {
   const view = ready('huygens');
   expect(archiveRequest('Show me the Huygens photo')).toBe('huygens');

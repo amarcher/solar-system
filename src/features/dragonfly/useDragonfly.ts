@@ -1,12 +1,14 @@
+import { descentPhoto, type DescentId } from './descent';
 import { isSelk, selkAnswer, selkRadar } from './selk';
 import { returnToReport } from '../../voice/newsWorlds';
 import type { CoastMemory } from './Coast';
-import { useEffect, useRef, useState } from 'react';
-import { glintAnswer, mapPlate, parentMap, mapBrief, mapCommand, type MapView } from './mission';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import { huygens, glintAnswer, mapPlate, parentMap, mapBrief, mapCommand, type MapView } from './mission';
 
 function initial(): MapView | undefined {
   const url = new URL(location.href);
   if (url.searchParams.get('observation') === 'vid-flumina' && !url.searchParams.has('atlas')) return 'canyons';
+  if (url.searchParams.get('observation') === 'huygens-descent' && !url.searchParams.has('atlas')) return 'huygens-descent';
   if (url.searchParams.get('observation') === 'huygens' && !url.searchParams.has('atlas')) return 'huygens';
   if (url.searchParams.get('observation') === 'sunglint' && !url.searchParams.has('atlas')) return history.state?.cassiniStory && history.state?.glintCrop ? 'glint' : 'vims';
   if (url.searchParams.get('observation') === 'survey' && !url.searchParams.has('atlas'))
@@ -22,12 +24,19 @@ function initial(): MapView | undefined {
 export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: MapView) => void) {
   const handle = useRef<CoastMemory>(null);
   const [crop, remember] = useState<CoastMemory['pose']>();
-  const [view, choose] = useState(initial);
+  const [{view, origin}, choose] = useReducer(
+    (previous: {view?: MapView; origin?: DescentId}, next: MapView | undefined) => ({
+      view: next,
+      origin: next && mapPlate(next) === 'huygens'
+        ? descentPhoto(previous.view)?.id ?? previous.origin : undefined,
+    }), undefined, (): {view?: MapView; origin?: DescentId} => ({view: initial()}),
+  );
+  const parent = view === 'huygens' ? origin : view && parentMap(view);
   // Never describe the previous instrument's image during a plate change.
   const [loaded, report] = useState<{ plate: ReturnType<typeof mapPlate>; status: 'ready' | 'failed' }>();
   function describe(next: MapView) {
     const plate = mapPlate(next);
-    const name = { selkRadar: 'Cassini radar of Selk', canyons: 'Cassini canyon radar', huygens: 'Huygens photograph', coast: 'Cassini coastline', radar: 'Cassini radar', vims: 'Cassini near-infrared image', landing: 'Dragonfly landing map' }[
+    const name = { 'huygens-descent':'Huygens upper mosaic', 'huygens-low':'Huygens lower mosaic', selkRadar: 'Cassini radar of Selk', canyons: 'Cassini canyon radar', huygens: 'Huygens photograph', coast: 'Cassini coastline', radar: 'Cassini radar', vims: 'Cassini near-infrared image', landing: 'Dragonfly landing map' }[
       plate
     ];
     if (loaded?.plate !== plate) return 'Loading ' + name + '. Wait for confirmation.';
@@ -46,7 +55,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
   function close() {
     remember(undefined);
     const url = new URL(location.href);
-    if (['vid-flumina', 'huygens', 'dragonfly', 'cassini', 'sunglint', 'coast', 'aerial', 'survey'].includes(url.searchParams.get('observation') ?? '')) {
+    if (['vid-flumina', 'huygens-descent', 'huygens', 'dragonfly', 'cassini', 'sunglint', 'coast', 'aerial', 'survey'].includes(url.searchParams.get('observation') ?? '')) {
       url.searchParams.delete('observation');
       history.replaceState(history.state, '', url);
     }
@@ -62,7 +71,6 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     return false;
   }
   function back() {
-    const parent = view && parentMap(view);
     if (view === 'coast') remember(undefined);
     if (parent) choose(parent);
     else if (!leaveStoryMap()) close();
@@ -111,7 +119,6 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
       return 'Opening the illustrated Titan dune landing. Wait for the scene update.';
     }
     if (next === 'close' || next === 'back') {
-      const parent = view && parentMap(view);
       if (next === 'back' && parent) {
         back();
         return describe(parent);
@@ -128,24 +135,31 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
   // Keep the old image on screen while the replacement downloads and
   // decodes. Navigation and guide status still follow the requested view.
   const [displayed, display] = useState(view);
-  const swapping = view && displayed && isSelk(view) !== isSelk(displayed) &&
+  const approach = !!(view && displayed && mapPlate(view) !== mapPlate(displayed) &&
+    (descentPhoto(view) || mapPlate(view) === 'huygens') &&
+    (descentPhoto(displayed) || mapPlate(displayed) === 'huygens'));
+  const descending = approach && descentPhoto(displayed)?.next === view;
+  const swapping = approach || view && displayed && isSelk(view) !== isSelk(displayed) &&
     (isSelk(view) || mapPlate(view) === 'landing') &&
     (isSelk(displayed) || mapPlate(displayed) === 'landing');
   if (!swapping && displayed !== view) display(view);
   useEffect(() => {
-    if (!swapping) return;
+    if (!swapping || !view) return;
     let current = true;
     const image = new Image();
-    image.src = isSelk(view) ? selkRadar.src : '/scenes/ahmakiq.webp';
+    image.src = approach ? descentPhoto(view)?.src ?? huygens.src : isSelk(view) ? selkRadar.src : '/scenes/ahmakiq.webp';
     // Let the normal image error state handle a failed request.
     const finish = () => { if (current) display(view); };
-    image.decode().then(finish, finish);
-    return () => { current = false; };
-  }, [view, swapping]);
+    const animate = descending && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let timer: number | undefined;
+    const glide = animate ? new Promise<void>(done => { timer = window.setTimeout(done, 560); }) : undefined;
+    Promise.allSettled([image.decode(), glide]).then(finish);
+    return () => { current = false; clearTimeout(timer); };
+  }, [view, swapping, approach, descending]);
   const brief = view && describe(view);
   return {
     ready: !!view && loaded?.plate === mapPlate(view) && loaded.status === "ready",
-    displayed,
+    displayed, descending, origin,
     coastMemory: {handle, initial: crop},
     view,
     choose,

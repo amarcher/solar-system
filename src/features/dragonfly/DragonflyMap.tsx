@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSelk, selkDetails, selkRadar } from './selk';
+import { descentPhoto } from './descent';
 import { icons } from '../pilot/icons';
 import {PebblePanel} from './Pebbles';
 import { Coast, type CoastControl } from './Coast';
@@ -7,6 +8,8 @@ import { canyons, huygens, coastSource, isRadar, radarSource, vimsSource, seas, 
 import './map.css';
 export function DragonflyMap({
   guide,
+  descending,
+  origin,
   pending,
   view,
   coastMemory,
@@ -20,6 +23,8 @@ export function DragonflyMap({
   report,
 }: {
   guide?: React.ReactNode;
+  descending: boolean;
+  origin?: string;
   pending?: boolean;
   view: MapView;
   coastMemory: CoastControl;
@@ -90,6 +95,9 @@ export function DragonflyMap({
       dialog.removeEventListener('focusin', wake);
     };
   }, [aerial, guiding, ready, failed, notice]);
+  const approach = descentPhoto(view);
+  const [crop, setCrop] = useState<string>();
+  const retreat = () => crop ? setCrop(undefined) : back();
   const selk = isSelk(view);
   const detail = selk && view !== 'selkRadar' ? selkDetails[view] : undefined;
   const channels = view === 'canyons' || view === 'branches';
@@ -100,6 +108,7 @@ export function DragonflyMap({
   const vims = view === 'vims' || view === 'glint';
   const global = view === 'vims' || view === 'titan' || view === 'polar';
   const zoom = () => {
+    if (approach) choose(approach.next);
     if (view === 'selk') choose('selkRadar');
     if (view === 'selkRadar') choose('crater');
     if (channels) choose('branches');
@@ -111,7 +120,7 @@ export function DragonflyMap({
     <dialog
       ref={ref}
       aria-label={
-        selk ? selkRadar.label : channels ? canyons.label : surface ? 'Huygens surface photograph' : vims
+        approach ? approach.label : selk ? selkRadar.label : channels ? canyons.label : surface ? 'Huygens surface photograph' : vims
           ? 'Cassini near-infrared view of Titan'
           : aerial ? 'Illustrated aerial view of Titan' : radar || coast
             ? 'Cassini radar of Titan'
@@ -120,11 +129,12 @@ export function DragonflyMap({
       className="dragonfly-map"
       aria-busy={pending || undefined}
       data-view={view}
+      data-descending={descending || undefined}
       data-coast={coast || undefined}
       data-talking={talking || undefined}
       onCancel={(e) => {
         e.preventDefault();
-        back();
+        retreat();
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
@@ -132,7 +142,7 @@ export function DragonflyMap({
         // its parent map is still selected. Step back inside the modal.
         if (e.key === 'Escape') {
           e.preventDefault();
-          if (!e.repeat) back();
+          if (!e.repeat) retreat();
           return;
         }
         if (pending) return;
@@ -141,14 +151,14 @@ export function DragonflyMap({
           if (!e.repeat) toggleRoute();
         }
         if (e.key === '+' || e.key === '=') zoom();
-        if (e.key === '-') back();
+        if (e.key === '-') retreat();
       }}
     >
       {guide}
       <header>
         {control(
           'back',
-          selk ? (detail ? 'Show full radar' : 'Back to landing map') : channels ? (view === 'branches' ? 'Show full image' : 'Close image') : surface ? (sizes ? 'Back to photo' : view === 'pebbles' ? 'Show full photo' : 'Close photo') : vims
+          crop ? 'Show full mosaic' : approach ? (view === 'huygens-low' ? 'Back to upper mosaic' : 'Close image') : selk ? (detail ? 'Show full radar' : 'Back to landing map') : channels ? (view === 'branches' ? 'Show full image' : 'Close image') : surface ? (sizes ? 'Back to photo' : view === 'pebbles' ? 'Show full photo' : origin ? 'Back to descent mosaic' : 'Close photo') : vims
             ? global
               ? 'Close photo'
               : 'Show full photo'
@@ -157,10 +167,10 @@ export function DragonflyMap({
               : aerial ? 'Return to radar' : coast ? 'Show labels' : radar
                 ? 'Show northern seas'
                 : 'Show Titan',
-          back,
+          retreat,
         )}
         <strong>
-          {selk ? (detail?.label ?? selkRadar.label) : channels ? canyons.label : surface ? huygens.label : vims
+          {approach ? approach.label : selk ? (detail?.label ?? selkRadar.label) : channels ? canyons.label : surface ? huygens.label : vims
             ? global
               ? 'Titan · Near infrared'
               : 'Kraken Mare · Glint'
@@ -177,7 +187,26 @@ export function DragonflyMap({
         {voice && control('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
       </header>
       <div className="dragonfly-map__stage" inert={pending}>
-        {selk ? (
+        {approach ? (
+          <div className="dragonfly-map__descent" style={{transformOrigin:approach.x*100+'% '+approach.y*100+'%'}}>
+            <button className="dragonfly-map__terrain" aria-label={crop ? 'Zoom out' : 'Inspect terrain'}
+              onClick={event => {
+                if (crop) return setCrop(undefined);
+                const rect = event.currentTarget.getBoundingClientRect();
+                const x = (event.clientX - rect.left) / rect.width;
+                const y = (event.clientY - rect.top) / rect.height;
+                setCrop(event.detail ? x*100+'% '+y*100+'%' : '40% 40%');
+              }}>
+              <img src={approach.src} draggable={false} alt={approach.alt}
+                style={{transformOrigin:crop,transform:crop?'scale(2.3)':'none'}}
+                onLoad={()=>{setReady(true);report('ready')}}
+                onError={()=>{setFailed(true);report('failed')}}/>
+            </button>
+            {ready && !failed && !crop && <button className="dragonfly-map__track"
+              aria-label={view === 'huygens-low' ? 'Select touchdown X' : 'Select descent circle'} title={approach.action} onClick={zoom}
+              style={{left:approach.x*100+'%',top:approach.y*100+'%',width:approach.radius*200+'%'}}/>}
+          </div>
+        ) : selk ? (
           <div className="dragonfly-map__selk">
             <img src={selkRadar.src} draggable={false}
               alt="Cassini radar mosaic with Selk Crater near the center and parallel dunes at lower right."
@@ -298,8 +327,8 @@ export function DragonflyMap({
         {!failed && !ready && <p role="status">Loading Titan…</p>}
       </div>
       <footer inert={pending}>
-        <a href={selk ? '/scenes/selk-credit.txt' : channels ? canyons.source : surface ? huygens.source : coast ? coastSource : vims ? vimsSource : radar ? radarSource : source} target="_blank" rel="noreferrer">
-          {selk ? 'Lorenz et al. · PSJ 2:24 · CC BY 4.0' : channels ? canyons.credit : surface ? huygens.credit : vims
+        <a href={approach ? approach.source : selk ? '/scenes/selk-credit.txt' : channels ? canyons.source : surface ? huygens.source : coast ? coastSource : vims ? vimsSource : radar ? radarSource : source} target="_blank" rel="noreferrer">
+          {approach ? approach.credit : selk ? 'Lorenz et al. · PSJ 2:24 · CC BY 4.0' : channels ? canyons.credit : surface ? huygens.credit : vims
             ? 'NASA/JPL-Caltech/Univ. Arizona/Univ. Idaho'
             : radar || coast
               ? 'NASA/JPL-Caltech/ASI/USGS'
@@ -310,6 +339,8 @@ export function DragonflyMap({
         {(view === 'selk' || view === 'region') && control('radar', 'Open Selk radar', () => choose('selkRadar'))}
         {view === 'dunes' && ready && control('land', 'Visit illustrated dunes', land)}
         {selk && ready && control('lens', view === 'crater' ? 'Find linear dunes' : 'Find Selk Crater', () => choose(view === 'crater' ? 'dunes' : 'crater'))}
+        {approach && ready && !failed && control('land',approach.action,zoom)}
+        {view==='huygens' && ready && !failed && control('up','Show Huygens descent',()=>choose('huygens-descent'))}
         {surface && ready && !failed && control(sizes?'photo':'lineup',sizes?'Hide models':'Compare pebbles', () => choose(sizes?'huygens':'sizes'))}
         {aerial && ready && control(guiding ? 'pause' : 'play', guiding ? 'Pause coastal flight' : 'Follow Kraken Mare coastline', toggleRoute)}
         {view === 'coast' && ready && control('sunrise', 'Tilt into illustrated aerial view', () => choose('aerial'))}
@@ -322,8 +353,8 @@ export function DragonflyMap({
         {(view === 'kraken' || coast || view === 'glint') && <small>Illustrated flight</small>}
         {radar && !failed && global && control('lens', 'Zoom into Kraken Mare', zoom)}
         {(view === 'kraken' || coast || view === 'glint') && control('fly', 'Fly over Kraken Mare', flyover)}
-        {!selk && !channels && !surface && !vims && !radar && !coast && !global && <small>Illustrated dune landing</small>}
-        {!selk && !channels && !surface && !vims &&
+        {!approach && !selk && !channels && !surface && !vims && !radar && !coast && !global && <small>Illustrated dune landing</small>}
+        {!approach && !selk && !channels && !surface && !vims &&
           !radar && !coast &&
           !failed &&
           (global
