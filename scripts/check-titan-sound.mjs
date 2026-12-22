@@ -290,10 +290,11 @@ try {
   }else{
   const world=process.env.SOUND_WORLD ?? 'Titan';
   const titan=world==='Titan';
-  await p.goto(titan?'/?scene=kraken':'/planets/'+world.toLowerCase()+'?scene=orbit&clouds=1');
+  const shore=titan && process.env.SHORE;
+  await p.goto(shore?'/?scene=kraken&coast=2&viewpoint=1,0,-0.14,1,-26,246,3.4,3,0,0,0':titan?'/?scene=kraken':'/planets/'+world.toLowerCase()+'?scene=orbit&clouds=1');
   await p.waitForSelector('.pilot',{state:'attached'});
   await p.waitForTimeout(3000);
-  await p.mouse.click(400,280);
+  if(touch)await p.touchscreen.tap(60,95);else await p.mouse.click(400,280);
   await press('More');
   assert.equal(await p.evaluate(()=>!!window.meter),false);
   await press('Enable illustrated '+world+' sounds');
@@ -303,13 +304,40 @@ try {
   const high = await sample();
   assert.ok(high.volume>1.8*soft.volume && high.rms.every(v=>v>.0002 && v<.25));
   await press('Close');
+  if(shore){
+    const readBank=()=>p.evaluate(()=>panners.map(p=>[p.positionX.value,p.positionY.value,p.positionZ.value]));
+    const start=await readBank();
+    assert.equal(start.length,3);
+    assert.ok(Math.abs(start[0][1]+3.4)<1);
+    if(touch){
+      const cd=await p.context().newCDPSession(p);
+      const finger=(type,t)=>cd.send('Input.dispatchTouchEvent',{
+        type,touchPoints:type==='touchEnd'?[]:[{x:300-175*t,y:300-60*t}],
+      });
+      await finger('touchStart',0);
+      for(let i=1;i<=16;i++)await finger('touchMove',i/16);
+      await finger('touchEnd');
+    } else {
+      await p.mouse.move(300,260);
+      await p.mouse.down();
+      await p.mouse.move(90,170,{steps:16});
+      await p.mouse.up();
+    }
+    await p.waitForTimeout(700);
+    const turned=await readBank();
+    console.log('Shore before and after pan',start[0],turned[0]);
+    for(const [i,point] of start.entries()){
+      assert.ok(Math.abs(Math.hypot(...point)-Math.hypot(...turned[i]))<.1);
+      assert.ok(Math.hypot(...point.map((v,j)=>v-turned[i][j]))>.5);
+    }
+  }
   await p.keyboard.press('Space');
   const paused = await sample();
   assert.ok(paused.rms.every(v=>v<.00001),JSON.stringify(paused));
   await p.keyboard.press('Space');
   const resumed = await sample();
   assert.ok(resumed.rms.every(v=>v>.0002));
-  await p.mouse.click(400,280);
+  if(touch)await p.touchscreen.tap(60,95);else await p.mouse.click(400,280);
   await press('More');
   await press('Mute '+world+' sounds');
   await p.waitForFunction(()=>meter.ctx.state==='closed');

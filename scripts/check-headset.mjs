@@ -2908,26 +2908,62 @@ try {
       };
       await atSea();
       if (process.env.XR_SOUND) {
-        // Watch the water panner in the real Web Audio graph. No microphone.
+        // Meter the nearest breaking wave separately from the diffuse wind.
         await p.evaluate(() => {
           window.pans = [];
-          const make = AudioContext.prototype.createStereoPanner;
+          window.breakers = [];
+          const stereo = AudioContext.prototype.createStereoPanner;
           AudioContext.prototype.createStereoPanner = function() {
-            const pan = make.call(this);
+            const pan = stereo.call(this);
             pans.push(pan);
+            return pan;
+          };
+          const spatial = AudioContext.prototype.createPanner;
+          AudioContext.prototype.createPanner = function() {
+            const pan = spatial.call(this);
+            if (!breakers.length) {
+              const split = this.createChannelSplitter(2);
+              pan.connect(split);
+              window.ears = [0,1].map(i=>{
+                const analyser = this.createAnalyser();
+                analyser.fftSize = 8192;
+                split.connect(analyser,i);
+                return analyser;
+              });
+            }
+            breakers.push(pan);
             return pan;
           };
         });
         await press('Enable illustrated Titan sounds');
-        await p.waitForFunction(() => pans.length === 3 && pans[2].context.state === 'running');
-        const turnHead = async angle => {
-          await p.evaluate(a => device.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2)),angle);
-          await p.waitForTimeout(600);
-          return p.evaluate(() => pans[2].pan.value);
+        await p.waitForFunction(() => breakers.length===3 && breakers.every(p =>
+          p.context.state==='running' && p.panningModel==='HRTF') && breakers[0].positionY.value < -1);
+        const turnHead = async (yaw,pitch=0) => {
+          await p.evaluate(([a,b]) => {
+            const c=Math.cos(a/2),s=Math.sin(a/2),d=Math.cos(b/2),t=Math.sin(b/2);
+            device.quaternion.set(c*t,s*d,-s*t,c*d);
+          },[yaw,pitch]);
+          await p.waitForTimeout(750);
+          return p.evaluate(()=>({
+            points:breakers.map(p=>[p.positionX.value,p.positionY.value,p.positionZ.value]),
+            rms:ears.map(analyser=>{
+              const v=new Float32Array(analyser.fftSize);
+              analyser.getFloatTimeDomainData(v);
+              return Math.sqrt(v.reduce((sum,x)=>sum+x*x,0)/v.length);
+            }),
+          }));
         };
-        const left = await turnHead(-.7), right = await turnHead(.7);
-        console.log('Shore panning',left,right);
-        assert.ok(Math.abs(left-right) > .45);
+        const front=await turnHead(0);
+        console.log('Shoreline relative to head',front);
+        const [x,y,z]=front.points[0];
+        const bearing=Math.atan2(-x,-z);
+        const left=await turnHead(bearing-Math.PI/2),right=await turnHead(bearing+Math.PI/2);
+        const behind=await turnHead(bearing+Math.PI),down=await turnHead(bearing,-Math.PI/2);
+        console.log('Breaker ears',left.rms,right.rms,'behind',behind.points[0],'down',down.points[0]);
+        assert.ok(left.rms[0]>left.rms[1]*1.1 && right.rms[1]>right.rms[0]*1.1);
+        assert.ok(behind.points[0][2]>0 && Math.abs(down.points[0][2]-y)<.2);
+        for(const pose of [left,right,behind,down])
+          assert.ok(Math.abs(Math.hypot(...pose.points[0])-Math.hypot(x,y,z))<.25);
         await turnHead(0);
         if(process.env.XR_RAIN){
           await say('Make it rain');
@@ -2952,7 +2988,7 @@ try {
           assert.ok(await elapsed()>held);
           await press('Make it rain');
           await p.waitForFunction(()=>scene.getObjectByName('Methane shower').visible);
-          console.log('Two eyes, five audio layers, shower start, pause, stop, resume and restart passed');
+          console.log('Two eyes, three breakers, ripple, wind and rain, shower start, pause, stop, resume and restart passed');
         }
         await say('Are these sounds real?');
         await context('artistic interpretation');

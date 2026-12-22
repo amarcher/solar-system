@@ -1941,9 +1941,8 @@ export function TitanLandscape({
       }
     }
     if (sound) {
-      eye.updateMatrix();
-      sound.update(eye.position.x, eye.position.y, eye.position.z, eye.matrix.elements[0],
-        eye.matrix.elements[2], mare, uniforms.seconds.value, amount < .95,uniforms.rain.value,drive?.motion);
+      sound.update(eye.position.x, eye.position.y, eye.position.z, eye.quaternion,
+        mare, uniforms.seconds.value, amount < .95,uniforms.rain.value,drive?.motion);
     }
     eye.updateProjectionMatrix();
     const entryHaze = !mare && cruise ? 0.38 * MathUtils.smoothstep(cruise.height, 7, 39) : 0;
