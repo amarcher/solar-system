@@ -131,6 +131,12 @@
         document.getElementById('root').dataset.titanEntry = arrival;
       } else if (['tide-lineup', 'eclipse', 'europa', 'io-plains', 'ganymede-grooves', 'callisto-basin'].includes(arrival)) {
         document.getElementById('root').dataset.flightEntry = arrival;
+      } else if (!arrival && location.pathname === '/planets/saturn' &&
+          !['breakup', 'ringPhoto', 'collision', 'observation'].some(key => entryQuery.has(key)) &&
+          (!entryQuery.has('journey') || entryQuery.get('journey') === 'outer-worlds')) {
+        const root = document.getElementById('root');
+        if (entryQuery.get('pan') === '1') root.dataset.flightEntry = 'pan-wakes';
+        else if (entryQuery.get('rings') === '1') root.dataset.flightEntry = 'ring-approach';
       }
     </script>
     <script type="module" src="/src/main.tsx"></script>

@@ -55,6 +55,38 @@ try {
         };
       });
     });
+    // Check what the browser composites across document replacement.
+    // Canvas readback misses the interval before WebGL has taken over.
+    const reloadRings = async () => {
+      const client = await p.context().newCDPSession(p);
+      const frames = [];
+      client.on('Page.screencastFrame', ({ sessionId, data }) => {
+        frames.push(data);
+        void client.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+      });
+      await client.send('Page.startScreencast', { format: 'jpeg', maxWidth: 320, maxHeight: 320 });
+      await p.reload();
+      await p.waitForFunction(() => (window.latest === 'A ring ice' || window.wake) &&
+        !document.querySelector('[data-solar-canvas] > [data-flight-entry]'));
+      await client.send('Page.stopScreencast');
+      await client.detach();
+      const peaks = await p.evaluate(async frames => {
+        const ctx = new OffscreenCanvas(80, 80).getContext('2d', { willReadFrequently: true });
+        const result = [];
+        for (const data of frames) {
+          const image = new Image();
+          image.src = 'data:image/jpeg;base64,' + data;
+          await image.decode();
+          ctx.drawImage(image, 0, 0, 80, 80);
+          // Exclude controls and captions. Both Saturn and Pan are central.
+          const pixels = ctx.getImageData(26, 33, 28, 20).data;
+          result.push(Math.max(...pixels.filter((_, i) => i % 4 !== 3)));
+        }
+        return result;
+      }, frames);
+      console.log('Ring reload frames and lowest peak', peaks.length, Math.min(...peaks));
+      assert.ok(peaks.length > 1 && Math.min(...peaks) > 32, 'Blank ring reload frame');
+    };
     const press = async (name) => {
       const el = p.getByRole('button', { name, exact: true });
       if (mobile) await el.tap();
@@ -91,7 +123,7 @@ try {
     assert.ok(overlap.length > 5);
     assert.ok(overlap[0].every((value, i) => value < overlap.at(-1)[i]));
     assert.equal(new URL(p.url()).searchParams.get('stop'),'ice');
-    await p.reload();
+    await reloadRings();
     await chapter('Saturn’s rings', 'A ring ice');
     assert.equal(new URL(p.url()).searchParams.get('rings'),'1');
     await press('Explore Pan’s wakes');
@@ -104,7 +136,7 @@ try {
     await press('Pause journey');
     await press('Resume journey');
     await p.getByRole('button',{name:'Compare the wakes without Pan'}).waitFor();
-    await p.reload();
+    await reloadRings();
     await p.waitForFunction(()=>window.wake?.pull.value===1);
     await chapter('Saturn’s rings');
     await press('See Cassini’s photograph of Pan');

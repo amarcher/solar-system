@@ -198,6 +198,10 @@ export class RingVisit {
   private reveal = 1;
   private waited = 0;
   private fallback = false;
+  // Includes the procedural fallback when the maps are unavailable.
+  get hasSurface() {
+    return this.textured;
+  }
   get ready() {
     return this.approach === 1 && this.textured && this.reveal === 1;
   }
