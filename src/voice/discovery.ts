@@ -89,6 +89,7 @@ const galleryCues: Record<string, string> = {
   'europa-rise':'Start on Europa’s ice and pull back to compare the three moons in an illustrated 4:2:1 orbit model.',
   'io-footprint':'Follow the illustrated magnetic path from Io to a moving patch of aurora on Jupiter.',
   pale:'Find Earth in the photograph Voyager 1 took from the outer solar system.',
+  'orion-flyby':'Watch Earth slip behind the Moon in a simulation of the Artemis II flyby. Go back to see the crew’s photograph.',
   apollo11:'See the Moon through the eyes of Apollo 11.',
   ocean:'Descend through an illustrated ice shell into the ocean below.',
   odyssey:'Look for Mount Sharp in the Mars Odyssey view of Gale Crater.',

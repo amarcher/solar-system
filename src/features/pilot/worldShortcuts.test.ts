@@ -18,6 +18,7 @@ it('offers unique illustrated choices with a spoken description', () => {
 
 it('keeps named study previews scoped to the open world', () => {
   for (const id of [
+    'orion-flyby',
     'mercury-dawn',
     'prokofiev',
     'venus-descent',

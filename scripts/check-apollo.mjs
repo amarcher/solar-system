@@ -41,6 +41,25 @@ try {
     await press('Explore scenes at The Moon');
     await page.waitForTimeout(700);
     await shot('gallery');
+    const earthset = page.locator('[data-scene-id="orion-flyby"]');
+    assert.equal(await earthset.locator('video').count(),0);
+    if (!touch) {
+      await earthset.hover();
+      await page.waitForFunction(()=>document.querySelector('[data-scene-id="orion-flyby"] video')?.currentTime>0);
+    }
+    await press('Earthset');
+    await page.locator('.flyby input').waitFor();
+    await press('Earthrise');
+    await page.waitForTimeout(600);
+    await shot('earthrise');
+    await press('Back to photo');
+    await press('Crescent Earth');
+    await press('Replay Earthset');
+    await press('Back to photo');
+    await press('Back to the Moon');
+    await page.mouse.move(105,84);
+    await press('Explore scenes at The Moon');
+    assert.equal(new URL(page.url()).pathname,path);
     await press('Apollo 11');
     await page.getByRole('button',{name:'Find Neil Armstrong'}).waitFor();
     const frame = await photo.boundingBox();
@@ -50,6 +69,12 @@ try {
     await page.getByRole('button',{name:'Full image'}).waitFor();
     await page.keyboard.press('Escape');
     await photo.waitFor({state:'detached'});
+    await page.goto(path+'?observation='+(touch?'earthset':'orion-flyby'));
+    if(!touch) await press('Back to photo');
+    await press('Back to the Moon');
+    await page.getByRole('button',{name:'Explore scenes at The Moon'}).waitFor();
+    await page.waitForFunction(()=>!new URL(location.href).searchParams.has('observation'));
+    assert.equal(new URL(page.url()).pathname,path);
     assert.deepEqual(errors,[]);
     console.log({touch,x,y});
     await page.close();

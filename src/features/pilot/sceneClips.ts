@@ -18,11 +18,12 @@ const covers:Record<string,string> = {
 };
 export const coverPath=(id:string)=>covers[id]??id+'.webp';
 
-export const sceneIdForPoster=(path?:string)=>path?.replace(/\.(webp|jpg)$/,'')??'';
+export const sceneIdForPoster=(path?:string)=>path === covers.apollo11 ? 'apollo11' : path?.replace(/\.(webp|jpg)$/,'')??'';
 
 // Silent WebGL captures from scripts/capture-scene-previews.mjs. Never
 // download a clip just because somebody opened the picker or swiped by.
 const clips = new Set([
+  'orion-flyby',
   'mercury-dawn',
   'prokofiev',
   'venus-descent',

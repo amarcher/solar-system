@@ -104,6 +104,8 @@ export function galleryRequest(message: string, count: number, focused = -1, ids
       : /^(?:io's )?volcanic plains$/.test(name) ? 'io-plains'
       : /^(?:io's )?(?:volcanoes|hot spots)$/.test(name) ? 'io-heat'
       : /^(?:mercury's )?double sunrise(?: on mercury)?$/.test(name) ? 'mercury-dawn'
+      : /^(?:earth ?set|(?:orion|artemis (?:ii|2|two))(?: lunar)? flyby)$/.test(name) ? 'orion-flyby'
+      : /^apollo (?:11|eleven)$/.test(name) ? 'apollo11'
       : /^(?:shackleton(?: crater)?|lunar south pole)$/.test(name) ? 'shackleton'
       : /^(?:prokofiev(?: crater)?|ice on mercury|mercury's (?:polar )?ice)$/.test(name) ? 'prokofiev'
       : /^(?:descent to venus|venus descent)$/.test(name) ? 'venus-descent'
