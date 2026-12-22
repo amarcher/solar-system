@@ -283,17 +283,20 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
     const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
     fade.onfinish = remove;
   }
+  const [firstLight, setFirstLight] = useState(() => !!document.getElementById('root')?.hasAttribute('data-first-light'));
   const showLabels = requestedLabels && !covered && !poster && !opening;
   const deferring = !!(initialEntry && deferOrbitMaps && (covered || lineup || lunarLighting));
   useEffect(() => {
     if (initialEntry && !deferring) setInitialEntry(false);
   }, [initialEntry, deferring]);
   function revealFlight() {
-    const remove = () => setPendingFlight(current => current === opening ? undefined : current);
+    const remove = firstLight
+      ? () => setFirstLight(false)
+      : () => setPendingFlight(current => current === opening ? undefined : current);
     const cover = openingCover.current;
     if (!cover?.animate || reducedMotion || opening === 'eclipse' || opening === 'tide-lineup') return remove();
     if (cover.getAnimations().length) return;
-    // The sky and moving flight have advanced since the still was captured.
+    // The live sky has advanced since the still was captured.
     const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
     fade.onfinish = remove;
   }
@@ -304,6 +307,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
     ? { id: rubinSelection.id, view: rubin.view, fitRadius: rubinSceneExtent(rubinSelection) * 1.1, bodyRadius: rubinVisualRadius(rubinSelection.diameterKm) }
     : null;
   const { mode } = useAstronomy();
+  if (firstLight && (mode !== 'orrery' || nav.level !== 'system' || visit || entryScene)) setFirstLight(false);
   const [benchmarkReport, setBenchmarkReport] = useState('Preparing benchmark…');
   const [benchmarkRun, setBenchmarkRun] = useState(0);
   const reducedMotion = useReducedMotion();
@@ -363,6 +367,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         }}
       >
         <GraphicsRecovery change={setGraphics} />
+        {firstLight && <AfterFirstFrame ready={revealFlight} />}
         {graphics === 'restoring' && <AfterFirstFrame ready={() => setGraphics('ready')} />}
         {opening && visit && graphics === 'ready' && (lineup
           ? <LineupOpening ready={revealFlight} />
@@ -529,6 +534,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         </EntryIce.Provider>
       </Canvas>
       {graphics !== 'ready' && <RecoveryCover titan={onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined} />}
+      {graphics === 'ready' && firstLight && <div key="first-light" ref={openingCover} aria-hidden="true" data-first-light />}
       {graphics === 'ready' && ringOpening && <div aria-hidden="true" data-flight-entry={ringOpening} />}
       {graphics === 'ready' && opening && <div key={opening} ref={openingCover} aria-hidden="true" data-flight-entry={opening} />}
       {graphics === 'ready' && poster && <div key={poster} ref={landscapeCover} aria-hidden="true" data-titan-entry={poster} />}

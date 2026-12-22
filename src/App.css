@@ -1,4 +1,22 @@
 @import './arrival-previews.css';
+@import './first-light.css';
+
+/* Same centered Sun before and after React mounts. The WebGL capture
+   spans half the wide viewport height. Narrow screens fit by width. */
+#root[data-first-light]:empty,
+[data-solar-canvas] > [data-first-light] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: black var(--first-light) center / min(50dvh, 52vw) auto no-repeat;
+}
+
+/* Keep the accessible status. On slow connections show it below the
+   Sun and its label, leaving the first composition unobstructed. */
+#root[data-first-light] .app__scene-loading[data-home] {
+  inset: 55% 0 10%;
+  animation-delay: 2.5s;
+}
 
 /* Global styles */
 
