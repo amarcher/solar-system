@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Follow Io into Jupiter’s shadow
+
+[Io in eclipse](https://spaceexplorer.tech/planets/jupiter?meeting=inner&alignment=1797640490965&instant=1797561082805) opens paused. Play to see Io emerge, or scrub back to watch the whole passage. The eclipse icon between the readings cycles through passages in the current interval. In Quest use More, then the eclipse icon. Try “Show me Io in Jupiter’s shadow” and “Which moon is in shadow?” Open [the Europa and Ganymede encounter](https://spaceexplorer.tech/planets/jupiter?meeting=outer&alignment=1797792811028&instant=1797787968340) and ask “Show me a double eclipse.”
+
+Amber points toward the Sun. Blue marks the projected shadow direction in Jupiter’s equatorial plane. The guide narrows with the Orrery’s distance compression. Its edges are illustrative. The colored bars use each moon center’s 3D position relative to the estimated umbra. At high playback rates an entire passage can take less than a second. The rings and faint surface fill keep eclipsed moons visible. [NASA’s New Horizons image](https://science.nasa.gov/photojournal/io-in-eclipse/) shows how different Io actually looks in darkness.
+
+The geometric clock excludes Earth light travel time. The estimate projects Jupiter’s oblate limb, includes the Sun’s finite angular size, and ignores atmospheric refraction, mutual eclipses and very short grazing events that fall between half-hour samples. Do not use it for contact predictions. See [JPL physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html) and the eclipse and shared-cursor checks in `src/astronomy/jovianLight.test.ts`.
+
 ### Scrub through the approach of two moons
 
 Open [Jupiter in the Orrery](https://spaceexplorer.tech/planets/jupiter), open the clock and choose Io · Europa or Europa · Ganymede. Reopen the clock or ask Stella “Show me the tide graph.” Play covers the interval from the previous opposition to the selected alignment in 16 seconds. Scrub the graph to pause. Tap the date to change the time or pair. The clock with a return arrow restores the original time and speed. “Play the full approach”, “Pause the approach”, “Compare their pull and tides” and “Hide the graph” work during a dated comparison.

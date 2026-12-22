@@ -1,6 +1,6 @@
-import { MathUtils, Quaternion, Vector3 } from 'three';
-import { loadedEngine, preload } from '../astronomy/AstronomyService';
-import { referencePole } from '../astronomy/moonOrbitShape';
+import { MathUtils } from 'three';
+import { preload } from '../astronomy/AstronomyService';
+import { inShadow, moonCenters, shadowCommand } from '../astronomy/jovianLight';
 import {
   approachSeconds,
   approachTime,
@@ -20,18 +20,10 @@ import {
 
 export const approachTitle = 'Jupiter’s moon approaches';
 export const approachNote =
-  'Astronomy Engine positions at the displayed UTC time. Rings trace one orbit. Bodies enlarged. Lighting and map orientation are illustrative. Each curve starts at 1× at opposition. Direct tidal gradient excludes Jupiter. Neither curve measures heat.';
-export const trio = ['io', 'europa', 'ganymede'] as const;
-export type Orbiter = (typeof trio)[number];
-const local = new Quaternion().setFromUnitVectors(referencePole('jupiter'), new Vector3(0, 1, 0));
+  'Astronomy Engine positions at the displayed UTC time. Rings trace one orbit. Bodies enlarged. Amber faces the Sun. Blue traces the projected shadow. Bars mark eclipses by Jupiter. Fill light and map orientation are illustrative. Each curve starts at 1× at opposition. Direct tidal gradient excludes Jupiter. Neither curve measures heat.';
+export { trio, type Orbiter } from '../astronomy/jovianLight';
 export function positions(time: number) {
-  const A = loadedEngine(),
-    states = A.JupiterMoons(new Date(time)),
-    rotation = A.Rotation_EQJ_ECL();
-  return trio.map((id) => {
-    const p = A.RotateState(rotation, states[id]);
-    return new Vector3(p.x, p.z, -p.y).applyQuaternion(local).multiplyScalar(A.KM_PER_AU / 1070400);
-  });
+  return moonCenters(time).map(p=>p.divideScalar(1070400));
 }
 
 export class JovianApproach {
@@ -158,6 +150,7 @@ export class JovianApproach {
       (this.graph
         ? 'Select the graph to scrub. Gold dashes show force, blue shows the gradient. '
         : 'Graph hidden. ') +
+      (inShadow(this.time) || 'No moon center') + ' in Jupiter’s shadow. Offer “show me the next eclipse”. ' +
       approachNote +
       ' Force scales as inverse distance squared, the gradient as inverse distance cubed. Repeated tugs help keep the orbits oval so Jupiter flexes the moons. Offer “play the full approach”, “show the other pair” or “go back”.'
     );
@@ -172,6 +165,8 @@ export class JovianApproach {
       return 'Returning to Jupiter.';
     }
     if (!this.comparison) return this.brief();
+    const eclipse=shadowCommand(message,this.comparison,this.time,v=>this.seek(v));
+    if(eclipse)return eclipse;
     const cue = meetingRequest(message, this.pair);
     if (cue?.action === 'watch') return this.watch(cue.pair);
     if (cue?.action === 'predict') {

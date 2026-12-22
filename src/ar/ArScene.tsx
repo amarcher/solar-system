@@ -3726,6 +3726,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('strongPull','Show selected alignment',()=>approach.seek(1));
       add('nextPhoto','Next alignment',()=>approach.watch(approach.pair));
       add('moonPair',approach.pair==='inner'?'Europa and Ganymede':'Io and Europa',()=>approach.watch(approach.pair==='inner'?'outer':'inner'));
+      add('occultation','Next eclipse in this approach',()=>approach.command('show me the next eclipse',back));
       add('clock',approach.graph?'Hide tide graph':'Show tide graph',()=>approach.command(approach.graph?'hide graph':'show graph',back));
       add('resonance','4 : 2 : 1 resonance',()=>resonance('jupiter'));
       add('info',approach.notes?'Hide approach notes':'About moon approaches',()=>{approach.notes=!approach.notes;approach.changed()});

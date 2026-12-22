@@ -1,3 +1,5 @@
+import { JupiterLightGuide } from './JupiterLightGuide';
+import { useAstronomy } from '../../astronomy/useAstronomy';
 import { useContext, useRef, useLayoutEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera } from 'three';
@@ -108,10 +110,12 @@ function usePlotSpace(plot?: HTMLDivElement | null) {
   }, -1);
 }
 export function JovianMeeting({ pair, plot }: { pair: Pair; plot?: HTMLDivElement | null }) {
+  const {timeRef}=useAstronomy();
   usePlotSpace(plot);
   const [a, b] = pairs[pair];
   return (
     <>
+      <JupiterLightGuide clock={()=>timeRef.current}/>
       <Spoke id={a} color="#ffc672" />
       <Spoke id={b} color="#94ecff" />
       <Spoke id={thirdMoon[pair].toLowerCase()} color="#d4acff" third />

@@ -1,3 +1,4 @@
+import { galileanStates } from './galileanOrbit';
 import { Vector3 } from 'three';
 import { loadedEngine } from './AstronomyService';
 import { referencePole } from './moonOrbitShape';
@@ -22,7 +23,7 @@ const hour = 3600000;
 // Jupiter's spin axis. Use the same geometric states as the dated scene.
 export function separation(pair: Pair, time: number) {
   const A = loadedEngine();
-  const states = A.JupiterMoons(new Date(time));
+  const states = galileanStates(time);
   const rotation = A.Rotation_EQJ_ECL();
   const [inner, outer] = pairs[pair].map((id) => {
     const v = A.RotateState(rotation, states[id]);
@@ -134,7 +135,7 @@ export function meetingRequest(message: string, active?: Pair) {
 // An alignment is not a zero separation or necessarily closest approach.
 export function meetingDistance(pair: Pair, time: number) {
   const A = loadedEngine();
-  const states = A.JupiterMoons(new Date(time));
+  const states = galileanStates(time);
   const [a, b] = pairs[pair].map((id) => states[id]);
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * A.KM_PER_AU;
 }

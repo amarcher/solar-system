@@ -1669,6 +1669,9 @@ try {
       assert.ok(await active());
       assert.match(await say('Where is the third moon?'),/current Orrery time.*Ganymede.*°/);
       assert.match(await say('Why does this alignment matter?'),/selected alignment.*17\.8/);
+      assert.match(await say('Show me Io in Jupiter’s shadow'),/Paused on Io.*02:31 UTC/);
+      assert.match(await say('Which moon is in shadow?'),/Io in Jupiter’s shadow/);
+      assert.match(await say('Show me a double eclipse'),/No overlapping eclipses/);
       assert.match(await say('Show them on opposite sides'),/Paused.*Io and Europa.*opposite sides.*17\.8/);
       await p.waitForTimeout(350);
       assert.match(await say('How far apart are they?'),/1,08\d,000 km/);

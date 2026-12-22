@@ -1,3 +1,4 @@
+import { shadowCommand } from '../astronomy/jovianLight';
 import { useLayoutEffect, useState, useRef } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import {
@@ -205,6 +206,10 @@ export function useJovianMeeting(enabled: boolean) {
         distance.toLocaleString('en-US') +
         ' km apart, center to center, at the current Orrery time. The gold ring marks the inner moon and cyan marks the outer one. The display compresses distances.'
       );
+    }
+    if(enabled&&event?.comparison){
+      const shadow=shadowCommand(message,event.comparison,timeRef.current,seek);
+      if(shadow)return shadow;
     }
     const cue = meetingRequest(message, event?.pair);
     if (!enabled || !cue) return;

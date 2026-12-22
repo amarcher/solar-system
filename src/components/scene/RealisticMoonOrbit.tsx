@@ -1,4 +1,5 @@
 import { EarthSiteContext } from './earthSiteContext';
+import { jovianLight, trio } from '../../astronomy/jovianLight';
 import { MeetingPair } from './labelLayout';
 import { pairs, thirdMoon } from '../../astronomy/jovianMeetings';
 import { ganymedeBalance } from './ganymedeBalance';
@@ -115,6 +116,7 @@ interface RealisticMoonOrbitProps {
 export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onClick, selected = false }: RealisticMoonOrbitProps) {
   const groupRef = useRef<Group>(null);
   const pair = useContext(MeetingPair);
+  const satellite=trio.findIndex(id=>id===moon.id);
   const opacity = !pair ? .12 : pairs[pair].some(id=>id===moon.id) ? .21
     : moon.id === thirdMoon[pair].toLowerCase() ? .15 : .018;
   const moonMeshRef = useRef<Mesh>(null);
@@ -220,6 +222,13 @@ export function RealisticMoonOrbit({ teachingPhases, moon, showLabel = true, onC
       }
     }
 
+    if(satellite>=0 && engineReady && moonMeshRef.current){
+      // Keep a faint fill under the guide ring, even in total eclipse.
+      const mat=moonMeshRef.current.material as MeshStandardMaterial;
+      const light=jovianLight(simTime).shadows[satellite].light;
+      mat.color.copy(tintColor).multiplyScalar(.04+.96*light);
+      mat.emissiveIntensity=fill ? .38*(.04+.96*light) : 0;
+    }
     groupRef.current.getWorldPosition(worldPos.current);
     setMoonPosition(moon.id, worldPos.current.x, worldPos.current.y, worldPos.current.z);
 

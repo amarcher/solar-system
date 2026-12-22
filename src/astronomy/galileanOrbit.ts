@@ -9,10 +9,14 @@ let last: { time: number; states: JupiterMoonsInfo } | undefined;
 
 // A single engine evaluation returns all four moons. The Orrery shows
 // geometric positions at its clock time, without Earth's light-time delay.
+export function galileanStates(time:number) {
+  if (last?.time !== time) last = { time, states: loadedEngine().JupiterMoons(new Date(time)) };
+  return last.states;
+}
+
 export function sampleGalileanOrbit(shape: MoonOrbitShape, id: SatelliteId, time: number) {
   const A = loadedEngine();
-  if (last?.time !== time) last = { time, states: A.JupiterMoons(new Date(time)) };
-  const s = A.RotateState(A.Rotation_EQJ_ECL(), last.states[id]);
+  const s = A.RotateState(A.Rotation_EQJ_ECL(), galileanStates(time)[id]);
   const position = new Vector3(s.x, s.z, -s.y);
   const velocity = new Vector3(s.vx, s.vz, -s.vy);
   const momentum = new Vector3().crossVectors(position, velocity);
