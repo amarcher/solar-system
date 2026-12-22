@@ -12,6 +12,8 @@ try {
     ['resonance', 'resonance', '/planets/jupiter?scene=resonance&journey=outer-worlds'],
     ['resonance-phone', 'resonance', '/?scene=resonance'],
     ['gallery-resonance', 'resonance', '/'],
+    ['gallery-rise', 'europa-rise', '/planets/jupiter'],
+    ['gallery-rise-phone', 'europa-rise', '/planets/jupiter/moons/europa'],
     ['rise', 'europa-rise', '/?scene=resonance&rise=europa'],
     ['rise-phone', 'europa-rise', '/?scene=resonance&rise=europa'],
     ...moons.flatMap(id => [[id, id, '/?scene=' + id], [id + '-phone', id, '/?scene=' + id]]),
@@ -84,8 +86,9 @@ try {
     if (gallery) {
       assert.equal(covers.size, 0, 'ordinary overview fetched Titan covers');
       const open = async () => {
-        const scenes = page.getByRole('button', { name: 'Explore scenes', exact: true });
-        const tile = page.locator('.scene-picker [data-scene-id="' + entry + '"]');
+        const local = entry === 'europa-rise';
+        const scenes = page.getByRole('button', { name: local ? 'Explore scenes at ' + (portrait ? 'Europa' : 'Jupiter') : 'Explore scenes', exact: true });
+        const tile = page.locator((local ? '.world-scenes' : '.scene-picker') + ' [data-scene-id="' + entry + '"]');
         if (portrait) await scenes.tap();
         else await scenes.click();
         const image = flight ? entry : entry === 'titan' ? 'dunes' : 'coast';

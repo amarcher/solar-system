@@ -4,6 +4,8 @@
 
 ### From Europa’s ice to Jupiter’s rhythm
 
+Open the scene gallery at Jupiter or Europa and choose **Rise from Europa**. Stella can preview the flight in either gallery or launch it on request from the overview or either world. The six-second preview compresses a flight captured in the app. In XR, selecting the scene prepares the launch site and leaves the climb to the visitor.
+
 [Start on the ice](https://spaceexplorer.tech/?scene=resonance&rise=europa) and watch the camera rise into the [4:2:1 demonstration](https://spaceexplorer.tech/planets/jupiter?scene=resonance&journey=outer-worlds). Opening the demonstration directly reveals the live orbit tracks over a rendered Jupiter. No moon positions are prepainted on the globe. The ascent uses a separate view of the ice for each orientation.
 
 Open More and select the headset icon to start at the same site in VR. In room mode, the gold pin marks the launch site. Select Enter Europa to step onto the ice. The headset waits for the visitor to choose the orbit icon or ask Stella to “Rise from Europa”. Pause holds the climb while moving moons keep their time. The return action restores the launch site. Head tracking controls the view throughout.

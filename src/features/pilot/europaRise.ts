@@ -4,12 +4,7 @@ import { moonVisualRadius } from '../../utils/moonFraming';
 import { configureLens } from '../visit/lens';
 import { eyeHeight } from './relief';
 
-export const riseLink = '/?scene=resonance&rise=europa';
-export const riseLabel = 'Rise from Europa';
-export const riseRequest = (text: string) =>
-  /^(?:stella,? )?(?:(?:can|could|would) (?:we|you) |let['’]s |please )?(?:rise|lift off|launch|fly up|pull back) from (?:the (?:ice|surface) (?:of|on) )?europa(?: to (?:orbit|the resonant moons))?[.!?]?$/i.test(
-    text.trim(),
-  );
+export { riseLink, riseLabel, riseRequest } from './flightEntry';
 const north = new Vector3(0, 1, 0);
 const radius = moonVisualRadius(getMoonById('europa')!.diameter);
 const ease = MathUtils.smootherstep;

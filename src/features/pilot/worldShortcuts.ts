@@ -1,3 +1,4 @@
+import { riseLabel } from './flightEntry';
 import type { Expedition } from './expedition';
 
 export const flightTitles = {
@@ -17,6 +18,7 @@ const studyTitles = {
   'saturn-year': 'A year on Saturn',
   'uranus-year': 'A year on Uranus',
   'neptune-pass': 'Voyager 2 at Neptune',
+  'europa-rise': riseLabel,
   'io-footprint': 'Io’s auroral footprint',
   pale: 'A Pale Blue Dot',
   odyssey: 'Gale Crater from orbit',
@@ -44,8 +46,8 @@ export const nearby: Record<string, Shortcut[]> = {
   mars: ['curiosity', 'perseverance', 'odyssey', 'gale-sunset'],
   titan: ['kraken', 'titan', 'survey'],
   saturn: ['kraken', 'titan', 'survey', 'saturn-year', 'plumes'],
-  jupiter: ['resonance', 'tide-lineup', 'io-flex', 'europa', 'io-footprint'],
-  europa: ['europa', 'europa-flex', 'io-transit', 'europa-eclipse', 'resonance', 'ocean'],
+  jupiter: ['resonance', 'tide-lineup', 'io-flex', 'europa', 'io-footprint', 'europa-rise'],
+  europa: ['europa', 'europa-flex', 'io-transit', 'europa-eclipse', 'resonance', 'ocean', 'europa-rise'],
   io: ['io-plains', 'io-heat', 'io-flex', 'resonance', 'io-transit'],
   ganymede: ['ganymede-grooves', 'ganymede-flex', 'resonance'],
   callisto: ['callisto-basin', 'resonance'],

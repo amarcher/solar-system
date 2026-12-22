@@ -40,6 +40,7 @@ const starts = {
   resonance: 5,
   'io-transit': 6.5,
   'europa-eclipse': 0.23,
+  'europa-rise': 0,
   'tide-lineup': 2,
   'io-flex': 3.8,
   'inside-io': 1.6,
@@ -115,7 +116,7 @@ try {
         await page.locator('dialog.bennu').waitFor();
         await page.locator('dialog.bennu [role=status]').waitFor({ state: 'detached' });
       } else {
-        const route = scene==='inside-io' ? 'io-flex&section=io' : scene.startsWith('kraken-') ? 'kraken&reach=' + scene.slice(7) : scene;
+        const route = scene==='europa-rise' ? 'resonance&rise=europa' : scene==='inside-io' ? 'io-flex&section=io' : scene.startsWith('kraken-') ? 'kraken&reach=' + scene.slice(7) : scene;
         await page.goto(base + '/?scene=' + route);
         await page.locator('.pilot').waitFor({ state: 'attached' });
       }
@@ -146,14 +147,14 @@ try {
           const frames = [];
           const earth = scene.startsWith('earth-');
           if (earth) window.copyEarth = source => ctx.drawImage(source, 0, 0, 960, 600);
-          for (let i = -Math.round(start * fps); i < fps * (scene === 'europa-eclipse' ? 9 : scene === 'ring-ice' ? 6 : 4); i++) {
+          for (let i = -Math.round(start * fps); i < fps * (scene === 'europa-rise' ? 30 : scene === 'europa-eclipse' ? 9 : scene === 'ring-ice' ? 6 : 4); i++) {
             if (scene === 'bennu' && i === fps)
               document
                 .querySelector('dialog.bennu')
                 .dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
             window.ms += 1000 / fps;
             await new Promise(requestAnimationFrame);
-            if (i < 0) continue;
+            if (i < 0 || (scene === 'europa-rise' && i % 5 !== 0)) continue;
             if (earth) {
               const disk = ctx.getImageData(360, 180, 240, 240).data;
               if (!disk.some((value, index) => index % 4 === 0 && value > 50))
@@ -203,7 +204,7 @@ try {
         scene.startsWith('kraken-') ? '240' : '720',
         scene.startsWith('kraken-') ? '150' : '450',
         // Three seconds into the descent Dragonfly fills the phone thumbnail.
-        join(folder, (scene === 'titan' ? 3 * fps : 0) + '.jpg'),
+        join(folder, (scene === 'titan' ? 3 * fps : scene === 'europa-rise' ? 2 * fps : 0) + '.jpg'),
         '-o',
         join(output, scene + '.webp'),
       ]);

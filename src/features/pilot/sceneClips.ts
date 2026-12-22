@@ -43,6 +43,7 @@ const clips = new Set([
   'resonance',
   'io-transit',
   'europa-eclipse',
+  'europa-rise',
   'io-flex',
   'inside-io',
   'ring-ice',

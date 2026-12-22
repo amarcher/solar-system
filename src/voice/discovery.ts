@@ -82,6 +82,7 @@ const galleryCues: Record<string, string> = {
   'saturn-year':'Watch the rings turn edge-on to the Sun as Saturn moves along its orbit.',
   'uranus-year':'Watch the poles of sideways Uranus take turns facing the Sun.',
   'neptune-pass':'Follow the reconstructed Voyager 2 encounter with Neptune and Triton.',
+  'europa-rise':'Start on Europa’s ice and pull back to compare the three moons in an illustrated 4:2:1 orbit model.',
   'io-footprint':'Follow the illustrated magnetic path from Io to a moving patch of aurora on Jupiter.',
   pale:'Find Earth in the photograph Voyager 1 took from the outer solar system.',
   apollo11:'See the Moon through the eyes of Apollo 11.',

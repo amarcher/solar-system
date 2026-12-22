@@ -636,6 +636,46 @@ try {
     const context = (fragment) =>
       p.waitForFunction((fragment) => window.messages?.at(-1)?.includes(fragment), fragment);
     const say = (message) => p.evaluate((message) => guide.onMessage({ source: 'user', message }), message);
+    if (process.env.XR_RISE_GUIDE) {
+      await p.waitForFunction(()=>window.guide);
+      if (process.env.XR_RISE_GUIDE === 'picker') {
+        await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Jupiter'}));
+        await p.waitForFunction(()=>!!panels()['Fly home'] && Math.abs(eye.parent.scale.x-.9/.35)<.001);
+        await say('Show me nearby scenes');
+        await p.waitForFunction(()=>!!panels()['Rise from Europa']);
+        await say('Preview Rise from Europa');
+        await p.waitForFunction(()=>messages.some(m=>m.includes('silent preview of Rise from Europa')));
+        assert.ok(await p.evaluate(()=>!scene.getObjectByName('surface-tiles-europa')));
+        await p.waitForFunction(()=>panels()['Rise from Europa']?.material.map.image.width===240);
+        await p.evaluate(()=>{
+          window.riseFrames=0;
+          panels()['Rise from Europa'].material.map.onUpdate=()=>riseFrames++;
+        });
+        await p.waitForFunction(()=>window.riseFrames>=4);
+        if (process.env.SHOTS) await p.screenshot({path:`/tmp/headset-rise-picker-${room?'room':'vr'}.jpg`, quality:95});
+        await select('Rise from Europa');
+      } else await say('Rise from Europa');
+      if (room) {
+        await context('[AR · Europa launch site]');
+        await say('Rise from Europa');
+        await p.waitForTimeout(300);
+        assert.ok(await p.evaluate(()=>!scene.getObjectByName('surface-tiles-europa')));
+        await select('Enter Europa');
+      }
+      await context('[VR · Europa]');
+      await p.waitForFunction(()=>!!scene.getObjectByName('surface-tiles-europa'));
+      await p.waitForTimeout(800);
+      await say('Rise from Europa');
+      await context('[VR · Europa ascent]');
+      await say('Pause ascent');
+      await context('ascent] paused');
+      await say('Back to my spot');
+      await context('[VR · Europa]');
+      assert.deepEqual(guideErrors,[]);
+      console.log('Stella launch, deliberate ascent, hold and return passed',room);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.XR_EARLY_COAST) {
       await p.waitForFunction(()=>window.guide && window.releaseShore);
       const before = await p.evaluate(()=>draws);

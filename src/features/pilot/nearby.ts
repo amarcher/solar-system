@@ -1,3 +1,4 @@
+import { riseRequest } from './flightEntry';
 import type { Expedition } from './expedition';
 import type { Place } from './model';
 
@@ -83,6 +84,10 @@ export function galleryRequest(message: string, count: number, focused = -1, ids
   const command = message.toLowerCase().replace(/[,.!?]/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(?:hey )?stella /, '').replace(/^(?:can|could|would) (?:you|we) /, '')
     .replace(/^please /, '').replace(/ please$/, '');
+  if (ids && riseRequest(message)) {
+    const index = ids.indexOf('europa-rise');
+    if (index >= 0 && index < count) return { index, preview: false };
+  }
   // A named preview only addresses a tile the visitor can actually see.
   // In the room, keep the live portal closed until an explicit selection.
   const named = /^(preview|open|visit) (?:the )?(.+)$/.exec(command.replace(/’/g,"'"));
@@ -104,6 +109,7 @@ export function galleryRequest(message: string, count: number, focused = -1, ids
       : /^(?:a )?year on (earth|uranus|saturn)$/.test(name) ? name.split(' ').at(-1)+'-year'
       : /^voyager (?:2|two) at neptune$/.test(name) ? 'neptune-pass'
       : /^(?:io's )?(?:auroral )?footprint$/.test(name) ? 'io-footprint'
+      : name==='rise from europa' ? 'europa-rise'
       : name==='dragonfly' ? 'titan' : undefined;
     const index=id ? ids.indexOf(id) : -1;
     if (index>=0 && index<count) return {index,preview:named[1]==='preview'};

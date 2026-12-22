@@ -673,6 +673,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(readExpedition()){
       const url=new URL(location.href);
       url.searchParams.delete('scene');
+      url.searchParams.delete('rise');
       if(url.searchParams.get('compare')==='aurora')url.searchParams.delete('compare');
       url.searchParams.delete('clouds');
       url.searchParams.delete('terrain');
@@ -716,7 +717,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   },[expedition]);
   const sequence = usePlanetSequence();
   const canExplore=!sequence.visible && canOpenLab && mode!=='sky' && !visiting;
-  const openFlight = useCallback((next: Expedition | 'orbit' | 'clouds' | 'terrain' | 'inside-io' | 'dragns', stop?: NamedStop, site?: IoSite, pair?: PullPair, tide?: ReturnType<typeof sourceRequest>) => {
+  const openFlight = useCallback((next: Expedition | 'europa-rise' | 'orbit' | 'clouds' | 'terrain' | 'inside-io' | 'dragns', stop?: NamedStop, site?: IoSite, pair?: PullPair, tide?: ReturnType<typeof sourceRequest>) => {
     if (!canExplore) return;
     const url=new URL(location.href);
     url.searchParams.delete('viewpoint');
@@ -736,7 +737,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (next === 'terrain') url.searchParams.set('terrain','1');
     else url.searchParams.delete('terrain');
     if (next === 'dragns') url.searchParams.set('part','dragns');
-    const scene = next === 'dragns' ? 'titan' : next === 'clouds' || next === 'terrain' ? 'orbit' : next === 'inside-io' ? 'io-flex' : next;
+    if (next === 'europa-rise') url.searchParams.set('rise', 'europa');
+    else url.searchParams.delete('rise');
+    const scene = next === 'europa-rise' ? 'resonance' : next === 'dragns' ? 'titan' : next === 'clouds' || next === 'terrain' ? 'orbit' : next === 'inside-io' ? 'io-flex' : next;
     const fromJuno = next === 'inside-io' && url.searchParams.get('story') === 'juno-io';
     if (fromJuno) url.searchParams.delete('story');
     const fromLandingMap = next === 'titan' && history.state?.dragonflyStory && url.searchParams.get('observation') === 'dragonfly';
@@ -1590,6 +1593,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     scene: {
       portraitChapter: interior instanceof BlueDot ? () => interior.data ? interior.chapter : undefined : undefined,
       journey,
+      startEuropaRise: canExplore && !expedition && !interior && !news.reader && !news.atlas && !opal.brief && !journey.active &&
+        !ringVisit && !wideOrbit && !cinemaMode && (atEuropa || atJupiter || nav.level === 'system')
+        ? () => openFlight('europa-rise') : undefined,
       startPlanetFlight: !canExplore || interior || news.reader || news.atlas || opal.brief || dragonfly.brief
         ? undefined : expedition ? flight?.pilot.startPlanetFlight : planet => {
           sceneChoices.current?.close();
@@ -1800,7 +1806,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
 
   const worldScenes = worldDock && !wideOrbit && (
-    <WorldScenes apollo={atMoon ? () => opal.show('full', apollo) : undefined} pale={atHomePlanet?openBlueDot:undefined} encounter={atNeptune?openEncounter:undefined} seasons={yearOrigin?()=>openSeasons(undefined,yearOrigin):undefined} descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} polar={atMercury?()=>openDawn(true):undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} footprint={atJupiter?()=>openInterior().traceMoon('io'):undefined} interior={atJupiter?()=>openInterior():undefined} odyssey={()=>news.openOdyssey('full',true)} galeSunset={()=>sequence.open('gale-sunset')} hexagon={sequence.open} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
+    <WorldScenes rise={atJupiter || atEuropa ? () => openFlight('europa-rise') : undefined} apollo={atMoon ? () => opal.show('full', apollo) : undefined} pale={atHomePlanet?openBlueDot:undefined} encounter={atNeptune?openEncounter:undefined} seasons={yearOrigin?()=>openSeasons(undefined,yearOrigin):undefined} descent={atVenus?openDescent:undefined} dawn={atMercury?openDawn:undefined} polar={atMercury?()=>openDawn(true):undefined} dive={atEuropa||atEnceladus?()=>openOcean(atEuropa?'europa':'enceladus'):undefined} plumes={nearSaturn||atEnceladus?()=>openPlumes():undefined} footprint={atJupiter?()=>openInterior().traceMoon('io'):undefined} interior={atJupiter?()=>openInterior():undefined} odyssey={()=>news.openOdyssey('full',true)} galeSunset={()=>sequence.open('gale-sunset')} hexagon={sequence.open} ringVisit={openIce} breakup={()=>openIce(false,true)} observer={observer} locate={site => mark({
       view: nav, site, locate: true, x: window.innerWidth / 2, y: window.innerHeight / 2,
     })} tonight={homeEarth ? ()=>{journey.act('next');return undefined;} : openTonight} sunsets={sunsetsHere} restoreLaunch={restoreLaunch} returnToObserver={returnToObserver} site={earthSite} tap={earthSite ? marked : null} clearSite={() => mark(null)} terrain={() => openFlight('terrain')} clouds={() => openFlight('clouds')} localSky={earthSite ? skyAtPoint : enterSky} earthView={side => goToPlanet('earth', side)} survey={() => dragonfly.choose(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey')} jupiterMap={atJupiter ? () => opal.show('full') : undefined} choice={localChoice} news={news.open} terra={()=>news.compareTerra()} curiosity={news.openCuriosity} perseverance={news.openPerseverance} dialog={sceneChoices} facts={() => setFactsFor(nav)} dragonfly={()=>dragonfly.choose('titan')} world={world} companion={world.id === 'earth' ? () => openQuasi() : undefined} phases={openLab} open={startFlight}
       compare={currentMoon?undefined:enterVisit} />

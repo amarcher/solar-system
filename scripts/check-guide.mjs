@@ -1696,6 +1696,29 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.EUROPA_ENTRY) {
+    for (const path of ['/', '/planets/jupiter','/planets/jupiter/moons/europa']) {
+      await p.goto(path);
+      await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+      await p.waitForFunction(()=>window.session);
+      const ask = text => p.evaluate(message=>session.onMessage({source:'user',message}), text);
+      if (path !== '/') {
+        await p.getByRole('button',{name:/Explore scenes at/}).first().click();
+        await ask('Preview Rise from Europa');
+        await p.waitForFunction(()=>document.querySelector('dialog[open] video')?.currentTime>.25);
+        await p.keyboard.press('Escape');
+      }
+      await ask('Do not rise from Europa');
+      assert.ok(!new URL(p.url()).searchParams.has('rise'));
+      await ask('Stella, can we rise from Europa?');
+      await p.waitForURL(url=>url.searchParams.get('rise')==='europa');
+      await p.waitForFunction(()=>updates.some(m=>m.includes('Illustrated ascent from Europa')));
+      assert.deepEqual(errors, []);
+      console.log('Spoken ascent from',path);
+    }
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.GALLERY) {
     for (const [path, title, clip, scene] of [
       ['/', 'Explore scenes', 'kraken', 'kraken'],

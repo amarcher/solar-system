@@ -32,6 +32,18 @@ try {
   const button = (name) => p.getByRole('button', { name, exact: true });
   const press = (name) => button(name).tap();
   const space = () => p.keyboard.press('Space');
+  for (const [path,name] of [['/planets/jupiter','Jupiter'],['/planets/jupiter/moons/europa','Europa']]) {
+    await p.goto(path,{waitUntil:'networkidle'});
+    await press('Explore scenes at '+name);
+    const canvas = await p.locator('[data-solar-canvas] canvas').first().elementHandle();
+    await press('Rise from Europa');
+    await p.waitForFunction(()=>window.view?.ground === 'europa');
+    assert.equal(new URL(p.url()).searchParams.get('rise'), 'europa');
+    assert.ok(await canvas.evaluate(el=>el.isConnected));
+    await p.keyboard.press('Escape');
+    await p.waitForURL(url=>url.pathname===path && !url.searchParams.has('scene') && !url.searchParams.has('rise'));
+    await button('Explore scenes at '+name).waitFor();
+  }
   await p.goto('/?scene=resonance&rise=europa', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => window.view?.ground === 'europa');
   const paused = await p.evaluate(() => view);

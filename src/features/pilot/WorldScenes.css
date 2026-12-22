@@ -208,16 +208,20 @@
   .world-scenes__gallery:has(:nth-child(5)) {
     grid-template-columns: repeat(2,minmax(0, 1fr));
   }
-  /* Keep the first pair together for horizontal touch previews. */
-  .world-scenes__gallery:has([data-scene-id="io-footprint"]:last-child) .world-scenes__shot:first-child {
-    grid-column: auto;
-  }
-  .world-scenes__gallery .world-scenes__shot[data-scene-id="io-footprint"]:last-child {
-    grid-column: span 2;
-  }
   .world-scenes__gallery:has(:nth-child(5)) img {
     height: clamp(52px, calc((100dvh - 204px) / 3), 104px);
   }
+  .world-scenes__gallery:has([data-scene-id="europa-rise"]:nth-child(7)) img {
+    height: clamp(52px, calc((100dvh - 204px) / 4), 104px);
+  }
+}
+
+.world-scenes__shot[data-scene-id="europa-rise"]:nth-child(7) {
+  grid-column: 1 / -1;
+}
+
+.world-scenes__shot[data-scene-id="europa-rise"]:nth-child(7) img {
+  object-position: center 30%;
 }
 
 /* Balance Earth’s final row when the seasonal view is available. */

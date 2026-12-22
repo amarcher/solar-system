@@ -71,7 +71,8 @@ import { traceLabel, traceRequest, showPan } from '../features/rings/pan';
 import { enterEdge, flyThroughRings, RingVisit } from '../features/rings/edge';
 import { useSiteJournal, type Site } from './siteJournal';
 import type { MoonDisplay } from '../features/pilot/viewpoint';
-import { moonPose, moonReturn, type moonView } from './moonView';
+import { riseLink } from '../features/pilot/flightEntry';
+import { moonPose, moonReturn, moonView } from './moonView';
 import { MoonShadow, moonShadowRequest, shadowLabel, restoreLabel, shadowHint, stagedHint } from '../features/pilot/moonShadow';
 import { SkyFrame } from '../features/pilot/skyFrame';
 import { stretchLapRequest } from '../features/pilot/portraitGuide';
@@ -1052,8 +1053,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const savedSpot = landingMoon && pin?.session === session && pin?.spot.id === landingMoon ? pin.spot : undefined;
   const linkedPin = !visiting && !rhythm && !active && session && pin?.session === session &&
     pin.shared && pin.spot.id === focusId ? pin : undefined;
-  const risePin = moonLink?.rise && linkedPin?.pose === moonLink ? linkedPin : undefined;
-  const riseEntry = !!(moonLink?.rise && (risePin || visiting?.display === moonLink));
+  const europaLaunch = useMemo(() => moonLink?.rise ? moonLink : moonView(riseLink)!, [moonLink]);
+  const risePin = linkedPin?.pose === europaLaunch ? linkedPin : undefined;
+  const riseEntry = !!risePin || visiting?.display === europaLaunch;
   const sharedSky = !rhythm ? visiting?.shared ?? linkedPin?.shared : undefined;
   // All planets participate in the same web snapshot. Keep the final
   // flight when the visitor backs out to the globe or ends XR directly.
@@ -1756,6 +1758,21 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     takeTap();
     return true;
   };
+  function stageMoon(link: NonNullable<ArSceneProps['moonLink']>, head?: Vector3, direction?: Vector3) {
+    if (!session || !flyTo(BODY_BY_ID.get(link.id)!, true)) return false;
+    flightRef.current.elapsed = FLIGHT_SECONDS;
+    const frame = link.frame();
+    if (virtual) {
+      setLunar({ session, anchor: link.enter(head ?? trackedHead(), direction ?? heading()), moving: false,
+        display: link, shared: { frame, paused: reducedMotion || link.paused } });
+    } else {
+      const spot = { id: link.id, normal: link.normal };
+      aimPin.current = spot;
+      setPin({ session, spot, pose: link, shared: { frame, paused: !link.rise || reducedMotion } });
+    }
+    return true;
+  }
+
   // Native VR enters the shared view directly. Installed room mode
   // first presents Cassini's map and waits for a deliberate visit.
   const linkedLanding = (view: TitanView, head: Vector3, direction: Vector3): Landing => ({
@@ -1967,17 +1984,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       controls.show(4.5);
       if (session && moonLink) {
         flight.now.turn.identity();
-        flyTo(BODY_BY_ID.get(moonLink.id)!, true);
-        flight.elapsed = FLIGHT_SECONDS;
-        const frame = moonLink.frame();
-        if (virtual) {
-          setLunar({ session, anchor: moonLink.enter(head, direction), moving: false, display: moonLink,
-            shared: { frame, paused: reducedMotion || moonLink.paused } });
-        } else {
-          const spot = { id: moonLink.id, normal: moonLink.normal };
-          aimPin.current = spot;
-          setPin({ session, spot, pose: moonLink, shared: { frame, paused: !moonLink.rise || reducedMotion } });
-        }
+        stageMoon(moonLink, head, direction);
         system.current.visible = false;
         return;
       }
@@ -3193,6 +3200,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return true;
   }
   const sea = surface?.anchor.mare && photographic;
+  // Match a shared ascent link without restarting the session. The visitor
+  // chooses when to leave passthrough and when to start the climb.
+  function prepareEuropaRise() {
+    if (session?.visibilityState !== 'visible' || !stageMoon(europaLaunch)) return false;
+    controls.show(4.5);
+    return true;
+  }
   // Describe the same actions that will appear after focus changes. Only
   // the rendered row invokes them, with the new tracked pose and focus.
   function choicesFor(target: string | null) {
@@ -3296,6 +3310,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (lineup || !rhythm || target !== 'jupiter')
         choices.push({path:'resonance.webp',icon:'resonance',label:nearbyTitles.resonance,press:()=>resonance()});
       if (!rhythm && !lineup && target==='jupiter') study('io-footprint','footprint',()=>openSection('','io'));
+      if (!rhythm && !lineup && (target === 'jupiter' || target === 'europa'))
+        study('europa-rise', 'resonance', prepareEuropaRise);
     }
     return choices;
   }
@@ -4202,12 +4218,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     for(const action of book.actions)buttons.push({...action,press:()=>{controls.show(14);action.press();}});
   } else if(canJournal) add('journal','Expedition journal',()=>book.open(!!bookmark));
   if (spaceOn) add('room', 'Back to my room', toggleSpace, false, true);
-  else if (risePin && moonLink && session && !nativeVR && !browsing && !portal && !book.visible) {
+  else if (risePin && session && !nativeVR && !browsing && !portal && !book.visible) {
     add('stella', 'Enter Europa', () => {
       if (session.visibilityState !== 'visible') return;
       toggleSpace();
-      setLunar({ session, anchor: moonLink.enter(trackedHead(), heading()), moving: false,
-        display: moonLink, shared: risePin.shared });
+      setLunar({ session, anchor: europaLaunch.enter(trackedHead(), heading()), moving: false,
+        display: europaLaunch, shared: risePin.shared });
       controls.show(4.5);
     }, true, true);
   }
@@ -4487,6 +4503,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const rise=/^(?:stella,? )?(?:(?:can|could|would) (?:we|you) |please |let['’]s )?(?:rise|lift off|launch|fly up|pull back) from (?:the (?:ice|surface) (?:of|on) )?(europa|io|ganymede)(?: to (?:orbit|the resonant moons))?[.!?]?$/i.exec(question.trim());
         if (rise && risePin && !virtual && rise[1].toLowerCase() === 'europa')
           return 'Choose Enter Europa in your room first. Once on the ice, ask me to rise again.';
+        if (rise?.[1].toLowerCase() === 'europa' && !visiting && !surface && !active && !pass &&
+          !rhythm && !lineup && !browsing && !journey.active && !sizePair && (!focusId || focusId === 'jupiter' || focusId === 'europa')) {
+          if (!prepareEuropaRise()) return 'Wait for the model to settle.';
+          return virtual ? 'Opening Europa in hover. Wait for the ice, then offer “Rise from Europa” to begin moving.'
+            : 'Gold marks the launch site. Ask the visitor to choose Enter Europa before the ascent.';
+        }
         if(rise && canLift && visiting && rise[1].toLowerCase()===visiting.anchor.id){
           if (lift)return 'The ascent has already started.';
           return riseFromMoon()?'Opening the floating 4:2:1 model from your site. Wait for the scene update.':'Wait for the landing to settle.';
