@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Investigate an intermittent black frame
+
+With the local preview running, use `BASE_URL='http://localhost:4331/?scene=kraken' node scripts/watch-preview.mjs`. Navigate normally in the new Chrome window. Press F8 just after a flash, even if it has already disappeared. A sudden drop from a lit center to almost black also triggers a trace. Close the preview window to finish.
+
+Open the printed local `index.html` and step with the arrow keys. Each trace keeps up to 180 preceding and 24 following compositor samples, plus approximate input, visibility, resize and WebGL context events in `trace.json`. The displayed mean averages the brightest RGB channel of each pixel in the central crop. The tool saves at most ten traces in a temporary folder. Screenshots include anything visible in the tab. Inspect before sharing. The tool uploads nothing.
+
+Use `node scripts/watch-preview.mjs --check` against the default Kraken Mare preview on port 4331 to test ascent, return, F8 and a deliberate blackout in an isolated browser. Chrome may omit frames, capture adds overhead, and request interception disables the browser cache. Dark space may trigger a false alarm. This tool samples browser output only. It cannot verify a headset display or TV cast.
+
 ### Skim the dunes on Titan
 
 [Land beside Dragonfly](https://spaceexplorer.tech/?scene=titan). Press F to fly over the low crests, then L to settle in another lane. Look for bands of darker grains wrapping around lighter ground. [Cassini’s view of Titan](https://science.nasa.gov/resource/titan-features-and-interactions/) inspired the long dunes. The local relief, scale and colours are an artist’s interpretation.
