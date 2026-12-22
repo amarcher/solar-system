@@ -80,6 +80,7 @@ import { europaObserver } from '../features/pilot/flight';
 import { eclipseVisit } from './eclipseVisit';
 import { SurfaceSun } from './EuropaEclipse';
 import { melasLink } from './melasModel';
+import { useJezero } from '../features/curiosity/jezero';
 import { marsCommand } from '../features/curiosity/mars';
 import { RoomFlyby } from '../features/clipper/FlybyLayer';
 import { Flyby, closest } from '../features/clipper/model';
@@ -884,6 +885,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const clouds = virtual && active && 'clouds' in active ? active.clouds : undefined;
   const display = active && 'photo' in active ? active : undefined;
   const photo = display?.photo;
+  const jezero = useJezero(photo?.rover?.singing && photo.status==='ready' ? photo.rover : undefined,session);
   const windGrid = useWindGrid(!!photo?.earth && photo.winds !== 'off');
   useEffect(() => {
     if (session && photo?.relief) {
@@ -3795,7 +3797,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       const rover = photo.rover;
       if (photo.status === 'ready') {
         add('previousPhoto','Pan left',()=>rover.go('left',reducedMotion));
-        if(rover.singing)add('photo','Wheel tracks',()=>rover.go('tracks',reducedMotion));
+        if (rover.singing) {
+          add('photo','Wheel tracks',()=>rover.go('tracks',reducedMotion));
+          add(jezero.active?'soundOff':'soundHigh',jezero.label,jezero.toggle,jezero.active);
+          if (jezero.playing) {
+            const raw = jezero.state === 'original';
+            add(raw?'wind':'soundLow',raw?'Filter rover noise':'Play original audio',()=>void jezero.start(raw?'filtered':'original'));
+          }
+        }
         add('home',rover.singing?'Singing Canyon':'Mishe Mokwa',()=>rover.go('home',reducedMotion));
         add('nextPhoto','Pan right',()=>rover.go('right',reducedMotion));
       }
@@ -4261,6 +4270,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       gravity: aurora.compare ? goldGuide + ' Offer “hide the gold trace” to return.' : tidalView ? (canMap ? hideTideMap ? 'Orbit map hidden. Offer “show the orbit map”. ' : mapHint : '') + 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity ? (gravity ? pullExplanation(gravity, acceleration) + ' ' : '') + angleHint : undefined,
       section:globe?.section,rock,openBennu,openDetector,signal:signal?.model,openSignal,
       photo,
+      jezero:photo?.rover?.singing ? jezero : undefined,
       reducedWinds: reducedMotion,
       windGrid,
       refreshFlyby:()=>{if(photo?.flyby)changePhoto({...photo});},
@@ -4735,7 +4745,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused

@@ -3197,6 +3197,17 @@ try {
     await wait('Perseverance looking toward Singing Canyon');
     const photo=p.locator('.curiosity');
     await photo.waitFor();
+    await say('Can I hear the wind on Mars?');
+    await wait('Playing filtered wind.');
+    await say('Play the original');
+    await wait('Playing original audio with rover noise.');
+    await p.evaluate(()=>{updates.length=0});
+    await say('Filter out the rover');
+    await wait('Playing filtered wind.');
+    await say('Play the gust');
+    await p.waitForFunction(()=>Number(document.querySelector('.wind-player input')?.value)>260);
+    await say('Stop the recording');
+    await wait('Audio off. Offer');
     await say('Show me the wheel tracks');
     await wait('curving wheel tracks. Zoomed in.');
     await say('Show me the layers');

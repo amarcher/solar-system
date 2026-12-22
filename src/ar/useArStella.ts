@@ -70,6 +70,7 @@ export interface ArControls {
   previewWorld?:(world:WindowWorld)=>boolean;
   journey?:import('../journey/useJourney').Journey;
   ringVisit?:RingVisit;
+  jezero?: import('../features/curiosity/jezero').Jezero;
   photo?: PhotoView;
   windGrid?: Uint8Array | null;
   reducedWinds?: boolean;
@@ -219,7 +220,7 @@ function describeView(id: string | null, view: ArControls | null) {
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
   if (view?.photo) {
     const site = view.virtual && titanPhotoSite(view.photo);
-    return photoBrief(view.photo) + (view.photo.earth && view.photo.status === 'ready'
+    return photoBrief(view.photo) + (view.jezero ? ' ' + view.jezero.brief : '') + (view.photo.earth && view.photo.status === 'ready'
       ? windBrief(view.photo.winds, view.windGrid, view.reducedWinds) : '') + (site === 'titan'
       ? ' Offer “land there” to stand beside Dragonfly in illustrated dunes, away from the crater. Back returns to this map.'
       : site === 'kraken' ? ' Offer “fly over Kraken Mare” to enter a stationary hover above an imagined coast. Back returns to this image.' : '');
@@ -654,6 +655,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
               conversation.current?.sendContextualUpdate('Stepped one eighth of the way around Dragonfly. Still on the dunes. Keep the new viewpoint.');
               return;
             }
+          }
+          const listening = view?.jezero?.answer(message);
+          if (listening) {
+            turn.begin('stay');
+            conversation.current?.sendContextualUpdate(listening);
+            return;
           }
           if (view?.photo?.flyby) {
             const result = view.photo.flyby.command(message);

@@ -108,7 +108,7 @@ export function NewsReader({
           hangUp={hangUp}
         />
       ) : reader.panorama ? (
-        <Curiosity backLabel={reader.odyssey ? 'Back to Odyssey' : undefined} key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
+        <Curiosity jezero={news.jezero} backLabel={reader.odyssey ? 'Back to Odyssey' : undefined} key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
       ) : reader.haumea ? (
         <ImagePlate key="haumea" image={haumeaPlate} focus={reader.haumea.focus} change={news.openHaumea}
           report={news.haumeaLoaded} failed={reader.haumea.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>

@@ -14,7 +14,7 @@ export const singingImage = {
   instrument: 'mastcam',
   label: 'Perseverance · Mars',
   src: '/scenes/perseverance/preview.webp',
-  credit: singingCredit + ' · Mastcam-Z · Enhanced color',
+  credit: singingCredit + ' · Mastcam-Z · Enhanced color · Audio NASA/JPL-Caltech · Jezero 2021',
   source: singingSource,
 } as const;
 

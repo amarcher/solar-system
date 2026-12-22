@@ -112,6 +112,7 @@ function offlineRoom(): Plugin {
         // Keep the full panorama tile sets on demand. The curved displays
         // can pan and zoom the overview images without the network.
         'scenes/curiosity/preview.webp', 'scenes/perseverance/preview.webp',
+        'audio/jezero/filtered.mp3', 'audio/jezero/original.mp3',
         'scenes/bennu-ola.bin', 'scenes/bennu-preview.bin', 'models/voyager.glb',
         'scenes/PIA07232.jpg', 'scenes/hexagon.jpg', 'scenes/gale-sunset.jpg', 'scenes/earth-night.webp', 'scenes/io-plains.webp', 'scenes/io-heat.webp',
         'scenes/kraken.webp', 'scenes/ring-ice.webp', 'scenes/inside-io.webp', 'scenes/titan.webp']) files.add(path)

@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { audioSource, recording, type Jezero } from './jezero';
+import { WindPlayer } from './WindPlayer';
 import { icons } from '../pilot/icons';
 import { singingCredit } from './singing';
 import { width, type Motion, type Panorama } from './mars';
@@ -11,11 +13,13 @@ function gesture(touches: Map<number, Point>) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
 }
 export function Curiosity({
+  jezero,
   view,
   back, backLabel = 'Back to story',
   hangUp,
   talk,
 }: {
+  jezero: Jezero;
   view: Panorama;
   talk?: () => void;
   backLabel?: string;
@@ -129,7 +133,7 @@ export function Curiosity({
       onPointerMove={reveal}
       onPointerDown={reveal}
       onKeyDown={(e) => {
-        if ((e.target as HTMLElement).closest('button,a')) return;
+        if ((e.target as HTMLElement).closest('button,a,input')) return;
         const action = (
           {
             ArrowLeft: 'left',
@@ -268,6 +272,11 @@ export function Curiosity({
             </svg>
           </button>
         )}
+        {singing && <button aria-label={jezero.label} title={jezero.label} onClick={jezero.toggle} aria-pressed={jezero.active}>
+          <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none">
+            <path d={jezero.active ? icons.soundOff : icons.soundHigh} />
+          </svg>
+        </button>}
         <button aria-label="About this panorama" popoverTarget="mars-credit">
           ⓘ
         </button>
@@ -284,6 +293,7 @@ export function Curiosity({
           </button>
         )}
       </nav>
+      {singing && <WindPlayer audio={jezero} />}
       {failure && (
         <a className="curiosity__error" href={source} target="_blank" rel="noreferrer">
           Some detail unavailable · Open NASA image ↗
@@ -301,6 +311,8 @@ export function Curiosity({
             <a href={source} target="_blank" rel="noreferrer">
               {singingCredit} ↗
             </a>
+            <p>{recording}</p>
+            <a href={audioSource} target="_blank" rel="noreferrer">NASA/JPL-Caltech · Mars audio ↗</a>
           </>
         ) : (
           <>
