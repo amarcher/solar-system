@@ -454,6 +454,14 @@ In VR, stand beside Dragonfly, look down and lean over the gravel. Small stones 
 
 Run `STONE_VISIBILITY=1 TITAN_FRAMES=1 TITAN_ONLY=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4331` against a production preview. The underfoot check compares the lit ground to a shader with stone shadows disabled, then moves the terrain grid across a snap boundary while keeping both eyes fixed. Check frame pacing, small-stone shimmer and heat on Quest during a longer walk and flight.
 
+## Browser arrivals on Titan
+
+Start linking the visible site's shaders together on the first frame of haze. The shore and dune groups share the sky and bed. The browser still draws the same meshes, with the same diagnostics. Headsets keep their separate frame-by-frame preparation.
+
+Run `BEFORE_URL=http://localhost:4331 BASE_URL=http://localhost:4384 RUNS=6 node scripts/check-titan-programs.mjs` with production previews of main and the candidate. The order alternates. On Chrome with Metal the median longest animation callback fell from 67.9 to 49.2 ms for Kraken Mare and 62.7 to 50.8 ms for the dunes. Both builds linked nine programs at the shore and eleven at the dunes. Timing varies by hardware. The test checks batching rather than enforcing a time limit.
+
+The reported black flash is still unconfirmed. A separate Chrome compositor check on main found the center illuminated in 845 Kraken Mare samples through automatic quality reduction (2040 to 1360 drawing pixels wide). Retest the specific device, scene and action when known. Callback duration alone cannot identify a blank frame.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.
