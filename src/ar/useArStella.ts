@@ -3,6 +3,7 @@ import { distanceReading, moonRuler, ringReading } from '../voice/diameterPair';
 import {hint as descentHint} from '../features/venus/descent';
 import {hint as dawnHint} from '../features/mercury/dawn';
 import {hint as plumeHint} from '../features/plumes/model';
+import { plumeGuide } from '../features/pilot/ioEruption';
 import { rainBrief } from '../features/pilot/titanRain';
 import { cloudAction, type CloudFlight, type CloudAction } from './cloudFlight';
 import { windRequest, windBrief } from '../features/pilot/jovianWind';
@@ -100,6 +101,7 @@ export interface ArControls {
   moonPin?: import('./moonSite').MoonSpot;
   diskBrief?:string;
   moonSite?: Companion;
+  plumePaths?: boolean;
   liftCommand?: (question:string)=>string | undefined;
   liftStatus?: 'paused'|'rising';
   launchSite?: Companion;
@@ -248,7 +250,7 @@ function describeView(id: string | null, view: ArControls | null) {
       : view.moonMoving ? '' : ' Select nearby terrain to mark a destination.') +
     (view.moonReturn ? ' Say “back to my spot” for the previous surface viewpoint.' : '') +
     galileoContext(view.moonSite) +
-    (view.moonSite === 'io' ? ' The lava and plume near the default plains launch are imagined. Look left of Jupiter at launch. Elsewhere the plume may be out of sight. The 72 km illustration uses enhanced color and 60× speed. Galileo measured roughly 75 km at Prometheus. Offer “show me Galileo’s photo of the plume” to compare. Offer “show me Io flex” to explain the heat, then “back to my spot” to return in hover.' : '') +
+    (view.moonSite === 'io' ? ' The lava and plume near the default plains launch are imagined. Look left of Jupiter at launch. Elsewhere the plume may be out of sight. The 72 km illustration uses enhanced color and 60× speed. Galileo measured roughly 75 km at Prometheus. '+plumeGuide(view.plumePaths)+' Offer “show me Galileo’s photo of the plume” to compare. Offer “show me Io flex” to explain the heat, then “back to my spot” to return in hover.' : '') +
     (view.ioOrigin ? ' Started at the coordinates of ' + view.ioOrigin.name + ' (' + view.ioOrigin.code + '). Juno measured infrared emission there.' : '') +
     ' Offer “show me the original Hubble map” for Jupiter’s clouds. This is an artist’s impression with exaggerated terrain. The sky follows the accelerated model. Jupiter may be behind you or below the horizon. Offer “where is Jupiter?” or “which moons are above the horizon?” for the current viewpoint. Ask “What’s blocking the Sun?” about simulated eclipses. Face a disk and ask “What am I looking at?” to identify it by head direction. Say “go back to orbit” to leave.' +
     (view.orbits === 'all' ? '' : ' The 4:2:1 cycle continues here on ' + view.orbits +

@@ -9,6 +9,8 @@ import { useJournal } from '../journal/useJournal';
 import {sandStudy,sandNote} from '../dragonfly/washField';
 import {scoutFlight,scoutNote} from '../dragonfly/scout';
 import {useRotorDrive,rotorNote} from '../dragonfly/useRotorDrive';
+import { usePlumePaths } from './usePlumePaths';
+import { plumeStory } from './ioEruption';
 import { useLightning, lightningSource } from './lightning';
 import { useCloudSound } from './cloudSound';
 import { useTideSound } from './tideSound';
@@ -533,10 +535,15 @@ function Flight({ host, saved }: FlightProps) {
     if (!countable && !resonantSky) clock.clearLap();
   }, [countable, resonantSky, clock]);
   const holdMoons = inCycle && reducedMotion && !playedMoons;
+  const onIo = watchSky && world === 'io';
+  const paths = usePlumePaths(onIo, () => { if (flying) send('hover'); });
+  const [playedPaths, setPlayedPaths] = useState(false);
+  if (playedPaths && (!paths.visible || !reducedMotion)) setPlayedPaths(false);
+  const holdPaths = paths.visible && reducedMotion && !playedPaths;
   const paused = dated
     ? rate === 0
     // Hold the starting alignment through the camera handoff.
-    : (mutual && reading?.place !== place) || scenePaused || holdPass || holdMoons || (inCycle && clock.held);
+    : (mutual && reading?.place !== place) || scenePaused || holdPaths || holdPass || holdMoons || (inCycle && clock.held);
   const lastSpeed = useRef(3600);
   useEffect(() => {
     if (!shared && (direct || dated)) setMode(dated ? 'orrery' : 'artistic');
@@ -696,7 +703,6 @@ function Flight({ host, saved }: FlightProps) {
   const fainter = hotSpot && nextFainter(hotSpot);
   const observationNote = hotSpot && ioObservation(hotSpot);
   const readingSite = showingHeat ? selected?.hotSpot : undefined;
-  const onIo = watchSky && world === 'io';
   const atAuroras = place.level==='orbit' && world==='ganymede' && !comparing;
   const spacecraft = onIo ? plumePhoto : ioPhoto(readingSite?.code);
   const opal = useJupiterPhoto(place.level !== 'system' && place.planet === 'jupiter', false, close, atAuroras ? auroraPhoto : spacecraft,
@@ -1271,6 +1277,7 @@ function Flight({ host, saved }: FlightProps) {
         else setPaused(true);
         break;
       case 'play':
+        if (paths.visible && reducedMotion) setPlayedPaths(true);
         if (place.ioPass) setPlayedPass(place.ioPass);
         if (holdMoons) setPlayedMoons(true);
         if (inCycle && clock.held) clock.release();
@@ -1665,7 +1672,10 @@ function Flight({ host, saved }: FlightProps) {
       if (answer) return {scene: 'landingMap' as const, answer};
     }
     if (titan && host.dragonfly && !entry.aim.dragonfly) return titanSurfaceAnswer(question, !!entry.aim.mare);
-    if (world === 'io' && place.level === 'surface') return ioSurfaceAnswer(question);
+    if (world === 'io' && place.level === 'surface') {
+      const answer=paths.answer(question);
+      return answer ? {scene:'io-heat' as const,answer} : ioSurfaceAnswer(question);
+    }
   }
   function playLap(request = '', light = false) {
     if (holdMoons) setPlayedMoons(true);
@@ -2433,7 +2443,7 @@ function Flight({ host, saved }: FlightProps) {
     closeChoices: panel === 'more' || panel === 'nearby' ? close : undefined,
     choosePreview: (panel === 'more' || panel === 'nearby') && choices.length ? choosePreview : undefined,
     skyFrame: place.planet === 'jupiter' && !place.ioPass ? skyFrame : undefined,
-    resumeSky: (europaPass || (!!saved?.phases && watchSky)) && !!galileanSky && !place.ioPass && !paused,
+    resumeSky: playedPaths || (europaPass || (!!saved?.phases && watchSky)) && !!galileanSky && !place.ioPass && !paused,
     stormGuide: cinema || photo || lineup ? undefined : stormGuide,
     photoBrief: chart ? reliefBrief(chart, 'browser') : opal.brief,
     sceneReading: (question: string) => surfaceAnswer(question)?.answer ?? sceneReading(question),
@@ -2441,6 +2451,7 @@ function Flight({ host, saved }: FlightProps) {
     jupiterDisk,
     galileanSky: watchSky || aboveEclipse ? galileanSky : undefined,
     compareAurora:aurora.compare,
+    plumePaths:paths.visible,
     lightning:lightning.storm,
     cloudSound: windSound.enabled ? windSound : undefined,
     drive: inspectingCraft?drive:undefined,
@@ -2766,6 +2777,7 @@ function Flight({ host, saved }: FlightProps) {
                 {titan && entry.aim.mare && button('rain',shower.enabled?'Stop the rain':'Make it rain',()=>setRain(!shower.enabled),shower.enabled)}
                 {titan && button(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled)}
                 {entry.aim.mare && !entry.aim.shoreRun && button('brightest', 'Look at the reflection', () => flightControl('look-glint'))}
+                {onIo && button('flightPath', paths.label, () => {paths.toggle();close();}, paths.visible)}
                 {onIo && button('plume', 'Galileo’s image of Io’s plumes', () => opal.show('full', plumePhoto))}
                 {place.level !== 'system' && place.planet === 'jupiter' &&
                   (atAuroras ? button('photo', auroraPhotoLabel, () => opal.show('full', auroraPhoto)) : button('photo', 'Hubble map of Jupiter', () => opal.show('full')))}
@@ -2886,6 +2898,7 @@ function Flight({ host, saved }: FlightProps) {
                 </small>}
                 {world === 'io' && place.level === 'surface' && <small className="pilot-note">
                   Illustrated lava and terrain. Imagined vent, enhanced color and 60× playback.
+                  {paths.visible && <> {plumeStory} <a href={plumePhoto.source} target="_blank" rel="noreferrer">Galileo plume heights</a>.</>}
                   {' '}Plume height inspired by{' '}
                   <a href="https://science.nasa.gov/image-article/apod-2002-june-22-io-the-prometheus-plume/" target="_blank" rel="noreferrer">Galileo at Prometheus</a>.
                 </small>}
