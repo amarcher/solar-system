@@ -10,6 +10,10 @@ Both curves use the same linear scale. Each starts at 1× for the selected pair 
 
 Run `BASE_URL=http://localhost:4331 node scripts/check-jovian-meetings.mjs` and `JUPITER_MEET=1 node scripts/check-guide.mjs http://localhost:4393` with a scripted guide server. Check both endpoint readings, phone visibility, scrub, pause, resume and clock restoration. Repeat the browser check with `LAYOUT=1` to check short portrait, landscape, tablet and tall portrait framing and restoration.
 
+Use the chain icon on the plot to copy a paused instant. [Open the December 18 midpoint](https://spaceexplorer.tech/planets/jupiter?meeting=inner&alignment=1797640490965&instant=1797564336006) in a browser or the installed Quest app. In VR or passthrough, expand Jupiter’s controls and select the clock, or ask Stella “Show me the next Io and Europa alignment.” Select a point on the graph to pause there, use the clock to hide it, or ask “Show the other pair.” The 4:2:1 control switches to the illustrative resonance model. Back returns to Jupiter. The dated model uses enlarged bodies with illustrative lighting and surface orientation. Its local clock leaves the rest of the room alone.
+
+Run `JOVIAN_DATE=1 XR_BOOT=1 node scripts/check-headset.mjs http://localhost:4331` for installed link, stereo framing, resume and return. Use `JOVIAN_DATE=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4393 node scripts/check-headset.mjs http://localhost:4331` with the scripted guide server for the controller and voice sequence. Repeat with `ROOM_GUIDE=1` for simulated passthrough.
+
 ### Follow sunlight around Shackleton
 
 [Open Shackleton crater](https://spaceexplorer.tech/planets/earth/moons/moon?site=shackleton) from the Moon’s scene picker or ask Stella “Show me the lunar south pole.” Rotate the relief, scrub the Sun direction, or say “Show persistent shadows.” Back returns to the Moon. On the web, NASA reports that explicitly mention the lunar south pole can also open this related model. Go back again to return to the report.

@@ -80,7 +80,7 @@ export interface ArControls {
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
   showPhoto: (id: string, fromReport?: boolean) => boolean;
-  section?:import('./lunarShadow').LunarShadow|StarDance|Sunsets|import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
+  section?:import('./jovianApproach').JovianApproach|import('./lunarShadow').LunarShadow|StarDance|Sunsets|import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
   rock?:Bennu;
   openBennu:(site?:boolean)=>boolean;
   signal?:Signal;
@@ -170,7 +170,7 @@ export interface ArControls {
   align:(request:AlignmentRequest|'pause'|'play')=>string;
   compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
-  openStudy: (body:'shackleton'|'earth-year'|'saturn-year'|'lunar'|'solargraph'|'gaia'|'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
+  openStudy: (body:'approach'|'shackleton'|'earth-year'|'saturn-year'|'lunar'|'solargraph'|'gaia'|'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
   back: (toReport?:boolean) => boolean;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  approachTime,
+  approachSamples, meetingLink,
   meetingDistance,
   pairNames,
   relativePull,
@@ -10,6 +10,7 @@ import {
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import type { useJovianMeeting } from '../../hooks/useJovianMeeting';
 import { formatDate, formatTime } from './clockFormat';
+import { CopyView } from '../../features/pilot/CopyView';
 import './MeetingPanel.css';
 
 type Meetings = ReturnType<typeof useJovianMeeting>;
@@ -35,9 +36,7 @@ const steps = 1000;
 function curve(pair: Pair, comparison: Comparison) {
   // Both lines use the same linear scale. Sample the ephemeris once per
   // selected event. Live readings and the cursor use the exact clock time.
-  const points = Array.from({ length: 101 }, (_, i) =>
-    relativePull(comparison.far, meetingDistance(pair, approachTime(comparison, i / 100))),
-  );
+  const points = approachSamples(pair,comparison);
   const peak = Math.max(...points.map((p) => Math.max(p.gradient, p.ratio)));
   const y = (v: number) => 48 - (42 * v) / peak;
   const path = (key: keyof typeof colors) =>
@@ -157,6 +156,7 @@ function Approach({
             <path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2" />
           </svg>
         </button>
+        <CopyView label="Copy moon approach" link={()=>new URL(meetingLink(pair,comparison,timeRef.current),location.origin).href}/>
       </header>
       <div className="meeting-panel__plot">
         {(['opposition', 'alignment'] as const).map((stop) => {
