@@ -1122,6 +1122,29 @@ try {
       assert.equal(await p.evaluate(()=>history.length), depth+1);
       await p.screenshot({path:'/tmp/named-'+id+'.jpg'});
       console.log('Opened',ask,p.url());
+      if (id==='mars') {
+        await say('Look at the Sun');
+        await wait('Turning toward the Sun over Mars');
+        await p.evaluate(()=>{
+          const sky=window.scenes.map(scene=>scene.getObjectByName('Martian sky')).find(s=>s?.visible);
+          const previous=sky.onAfterRender;
+          sky.onAfterRender=function(...args){
+            previous.apply(this,args);
+            const camera=args[2];
+            const point=camera.position.clone().add(sky.material.uniforms.sun.value).project(camera);
+            if(point.z<1 && Math.abs(point.x)<.01 && Math.abs(point.y-.54)<.02){
+              window.projectedSun=[point.x,point.y];
+              sky.onAfterRender=previous;
+            }
+          };
+        });
+        await p.waitForFunction(()=>window.projectedSun);
+        await p.waitForTimeout(350);
+        const alignment=await p.evaluate(()=>window.projectedSun);
+        console.log('Mars solar alignment',alignment);
+        assert.ok(Math.abs(alignment[0])<.04 && alignment[1]>.1 && alignment[1]<.65);
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/mars-sun-'+(ask.includes('Olympus')?'summit':'melas')+'.png'});
+      }
       if (id==='neptune') {
         const normal = () => p.evaluate(() => {
           for (const scene of window.scenes) {

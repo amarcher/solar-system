@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, BufferGeometry, Float32BufferAttribute, type Group } from 'three';
+import { marsSky, useMarsWeather } from '../features/pilot/marsSky';
 import { altitude, row, metresPerUnit, type MelasFlight } from './melasFlight';
 
 // Preserve every measured cell across the selectable region. A coarser
@@ -32,7 +33,8 @@ function flightMesh(grid: DataView, col: number) {
         if (v - r < -128) break;
         slope = Math.max(slope, (altitude(grid, u + r, v - r) - h) / (r * 650));
       }
-      for (const k of [-8, 8]) for (const l of [-8, 8]) shade += Math.max(0, altitude(grid, u + k, v + l) - h);
+      for (const k of [-8, 8])
+        for (const l of [-8, 8]) shade += Math.max(0, altitude(grid, u + k, v + l) - h);
       light.push(slope, Math.min(1, shade / 8000));
       const a = j * n + i;
       if (i && j) tri.push(a - n - 1, a - 1, a - n, a - n, a - 1, a);
@@ -117,6 +119,11 @@ void main(){
 export function MelasFlightView({ flight, arrived }: { flight: MelasFlight; arrived: () => void }) {
   const terrain = useRef<Group>(null);
   const mesh = useMemo(() => flightMesh(flight.grid, flight.col), [flight.grid, flight.col]);
+  const tile = useMarsWeather();
+  const skyUniforms = useMemo(
+    () => ({ eye: { value: flight.eye }, weatherField: { value: tile } }),
+    [flight, tile],
+  );
   const uniforms = useMemo(() => ({ eye: { value: flight.eye } }), [flight]);
   useEffect(() => () => mesh.dispose(), [mesh]);
   useFrame((_, dt) => {
@@ -125,19 +132,51 @@ export function MelasFlightView({ flight, arrived }: { flight: MelasFlight; arri
   });
   return (
     <group position={flight.anchor} rotation-y={flight.yaw}>
-      <mesh raycast={() => {}} frustumCulled={false} renderOrder={-100}>
+      <mesh raycast={() => {}} frustumCulled={false} renderOrder={1} name="Martian sky">
         <sphereGeometry args={[380, 48, 24]} />
         <shaderMaterial
           side={BackSide}
           depthWrite={false}
           toneMapped={false}
-          vertexShader={`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
-          fragmentShader={sky + `varying vec3 dir;void main(){gl_FragColor=vec4(atmosphere(normalize(dir)),1.);}`}
+          uniforms={skyUniforms}
+          vertexShader={`varying vec3 dir;void main(){
+            dir=position;
+            gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);
+          }`}
+          fragmentShader={
+            marsSky +
+            `
+            uniform vec3 eye;
+            varying vec3 dir;
+            void main(){
+              vec3 d=normalize(dir);
+              vec3 sun=normalize(vec3(.71,.37,-.72));
+              float h=max(0.,d.y);
+              float height=max(10000.,31000.-eye.y);
+              float range=2.*height/(sqrt(h*h+2.*height/3389500.)+h);
+              vec2 field=(eye.xz+d.xz*range)/18000.;
+              vec3 sky=martianSky(d,d.y,sun,sun.y,field);
+              // The canyon renderer writes display colors directly.
+              vec3 tint=sky*vec3(1.01,.925,.753);
+              gl_FragColor=vec4(sqrt(max(tint,vec3(0.))),1.);
+            }`
+          }
         />
       </mesh>
       <group ref={terrain} scale={1 / metresPerUnit}>
-        <mesh name={flight.olympus ? 'Olympus flight' : 'Melas flight'} geometry={mesh} userData={{ flight }} raycast={() => {}} frustumCulled={false}>
-          <shaderMaterial vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms} toneMapped={false} />
+        <mesh
+          name={flight.olympus ? 'Olympus flight' : 'Melas flight'}
+          geometry={mesh}
+          userData={{ flight }}
+          raycast={() => {}}
+          frustumCulled={false}
+        >
+          <shaderMaterial
+            vertexShader={vertex}
+            fragmentShader={fragment}
+            uniforms={uniforms}
+            toneMapped={false}
+          />
         </mesh>
       </group>
     </group>

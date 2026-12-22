@@ -1545,6 +1545,24 @@ function Flight({ host, saved }: FlightProps) {
     close();
     return frame.brief;
   }
+  const marsSky = world === 'mars' && place.level === 'sky';
+  function lookSun() {
+    if (!marsSky || entry.aim.sunAboveHorizon === undefined) return 'Wait for the Mars descent to finish.';
+    if (!entry.aim.sunAboveHorizon) return 'The Sun is below the local horizon. Staying here.';
+    const aim = { ...entry.aim };
+    takeAim(aim, place);
+    if (aim.cruise?.moving) {
+      aim.course ??= aim.yaw;
+      aim.cruise = { ...aim.cruise, tilt: 1 };
+    }
+    // Open up the summit's default flight shot for its higher morning Sun.
+    // Keep any lens the visitor chose.
+    if (place.olympus && aim.zoom === .6) aim.zoom = optics.natural.scale;
+    aim.pan = { solar: true, elapsed: 0, yaw: aim.yaw, pitch: aim.pitch };
+    close();
+    setEntry({ ...entry, aim });
+    return 'Turning toward the Sun over Mars. Terrain may obscure it. Course unchanged.';
+  }
   function lookParent(target?:Companion) {
     if(target && !galileanSky)return 'Choose a site on a Galilean moon first.';
     const name = target ? skyNames[target] : galileanSky ? 'Jupiter' : 'Earth';
@@ -1787,6 +1805,7 @@ function Flight({ host, saved }: FlightProps) {
       const answer = lightning.answer(question) ?? (titan?titanSound:windSound).answer(question);
       if (answer) return answer;
     }
+    if (marsSky && /^(?:(?:can|could) (?:we|you) )?(?:look (?:at|towards?)|face|turn (?:to|towards?)|show(?: me| us)?) (?:the )?(?:martian )?sun[.!?]?$/i.test(question.trim())) return lookSun();
     if (world==='mars' && !shared && !dated && /^(?:show|open|visit|take|fly)(?: me| us)? (?:to |over )?(?:the )?(?:olympus mons|summit)(?: map)?[.!]?$/i.test(question.trim())) {
       openMelas('olympus');
       return 'Opening the Olympus Mons summit map. Offer “fly this route” to cross the western rim.';
@@ -2815,6 +2834,10 @@ function Flight({ host, saved }: FlightProps) {
                 {(tideSource || pullPair || (flexing && !circular) || (comparing && clock.held && !clock.ioExtreme && !clock.opposite)) && comparisonButton}
                 {aurora.focused && button('waves',aurora.label,()=>{aurora.toggle();close();},aurora.compare)}
                 {cloudFlight && world==='jupiter' && button('lightning',lightning.label,()=>{lightning.toggle();close();},!!lightning.storm)}
+                {marsSky && button('brightest', 'Look at the Sun', () => {
+                  const result = lookSun();
+                  if (!entry.aim.sunAboveHorizon) { setMessage(result); setPanel('voice'); }
+                })}
                 {cloudFlight && button(windSound.icon, windSound.label, windSound.cycle, windSound.enabled)}
                 {titan && entry.aim.mare && button('rain',shower.enabled?'Stop the rain':'Make it rain',()=>setRain(!shower.enabled),shower.enabled)}
                 {titan && button(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled)}

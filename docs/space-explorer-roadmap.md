@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Follow the Sun over Mars
+
+[Fly through Melas Chasma](https://spaceexplorer.tech/planets/mars?scene=orbit&terrain=1) or [cross Olympus Mons](https://spaceexplorer.tech/planets/mars?scene=orbit&terrain=1&olympus=34904-30768). Ask Stella to “look at the Sun” or select the sunburst under More. This turns your gaze once while the selected route continues. On the summit route the default lens widens to Natural. Drag to take over. In VR, look around freely at either site.
+
+The sky, weather, Sun size and lighting are artistic. [NASA’s images of Martian skies](https://science.nasa.gov/solar-system/planets/mars/what-does-a-sunrise-sunset-look-like-on-mars/) inform the warmer horizon and cooler glow. The browser samples a planet-fixed layer. VR uses local coordinates over the relief model and leaves head orientation untouched.
+
+Run the Melas and Olympus route checks below with `MARS_SKY=1` to verify framing and arrival on desktop and touch. `NAMED_FLIGHT=1` checks scripted Stella, and the simulated VR crossings exercise both eyes. Check frame pacing and comfort on the physical Quest separately.
+
 ### Compare Jupiter’s auroral footprints
 
 Open [the polar view](https://spaceexplorer.tech/planets/jupiter?inside=1&footprint=all) or ask Stella to “compare all three footprints”. Select a moon to isolate its magnetic connection. Select it again to compare all three. Drag to turn Jupiter and zoom to inspect the luminous curtains. Pause holds the moons and the light still while you change views.
