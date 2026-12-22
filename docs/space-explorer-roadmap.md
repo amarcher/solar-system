@@ -83,6 +83,10 @@ Run `node scripts/check-follow.mjs http://localhost:4331` against a production p
 
 ### Investigate an intermittent black frame
 
+A WebKit Kraken Mare stress run caught 9 near-black crops among 270 samples during resizing under load. With the drawing buffer resize moved to the start of the next render, the old image scales briefly to fill the available area. This addresses the resize gap. Flashes at a fixed viewport, in the headset or on a cast still need independent traces.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-resize-frames.mjs` on a production preview after `node node_modules/playwright-core/cli.js install webkit`. Set `CHROME=1` for Chrome or `SHOTS=/tmp/resize` for captures. This deliberately delays the next animation callback through three viewport changes and checks the actual visible terrain before, during and after. The separate live monitor below samples ordinary playback.
+
 With the local preview running, use `BASE_URL='http://localhost:4331/?scene=kraken' node scripts/watch-preview.mjs`. Navigate normally in the new Chrome window. Press F8 just after a flash, even if it has already disappeared. A sudden drop from a lit center to almost black also triggers a trace. Close the preview window to finish.
 
 Open the printed local `index.html` and step with the arrow keys. Each trace keeps up to 180 preceding and 24 following compositor samples, plus approximate input, visibility, resize and WebGL context events in `trace.json`. The displayed mean averages the brightest RGB channel of each pixel in the central crop. The tool saves at most ten traces in a temporary folder. Screenshots include anything visible in the tab. Inspect before sharing. The tool uploads nothing.
