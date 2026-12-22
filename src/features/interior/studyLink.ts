@@ -25,9 +25,11 @@ export function studyLink(model: Study, origin: string) {
       : year
         ? [
             model.world,
-            (model.ringed ? 'ringed-' : '') +
-              (model.upright ? 'upright-' : '') +
-              (model.coast !== undefined ? 'coast' + model.coast : model.close ? 'follow' : 'wide'),
+            model.lunar
+              ? 'tide' + model.lunar
+              : (model.ringed ? 'ringed-' : '') +
+                (model.upright ? 'upright-' : '') +
+                (model.coast !== undefined ? 'coast' + model.coast : model.close ? 'follow' : 'wide'),
             model.fraction,
           ]
         : ['voyager', model.auto ? 'auto' : model.view, model.elapsed];
@@ -72,13 +74,15 @@ export function restoreStudy(model: Study, query: string) {
     )
       return false;
   } else if (model instanceof Seasons) {
+    const tide =
+      body === 'earth' && /^tide(?:[5-9]\d|1[0-4]\d|150)$/.test(view) ? Number(view.slice(4)) : undefined;
     const ringed = body === 'earth' && view.startsWith('ringed-');
     const pose = ringed ? view.slice(7) : view;
     const mode = pose.replace(/^upright-/, '');
     const site = ringed ? latitudes.find((n) => mode === 'coast' + n) : undefined;
     if (
       !valid(worlds, body) ||
-      (site === undefined && !valid(framing, pose)) ||
+      (!tide && site === undefined && !valid(framing, pose)) ||
       time > 1 ||
       zoom < 0.55 ||
       zoom > 2.1
@@ -89,6 +93,7 @@ export function restoreStudy(model: Study, query: string) {
     model.ringed = ringed;
     model.upright = pose.startsWith('upright-');
     if (site !== undefined) model.stand(site);
+    if (tide) model.moveMoon(tide);
   } else {
     if (body !== 'voyager' || !valid(views, view) || time > duration || zoom < 0.6 || zoom > 2.4)
       return false;

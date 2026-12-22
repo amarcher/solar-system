@@ -424,13 +424,28 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.SEASONS) {
+  if (process.env.SEASONS || process.env.LUNAR_TIDE) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
     await p.waitForFunction(()=>window.session);
     const say=async message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
     const wait=async text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
     try{
+      if(process.env.LUNAR_TIDE){
+        await say('Move the Moon closer to Earth');
+        await wait('192,200 km · 8×');
+        await say('Move it farther away');
+        await wait('576,600 km · 0.296×');
+        await say('Restore the Moon');
+        await wait('384,400 km · 1×');
+        await say('Go back');
+        await wait('[Planetary seasons]');
+        await say('Show me lunar tides');
+        await wait('[Earth and Moon tides]');
+        assert.deepEqual(errors,[]);
+        console.log('Lunar tide guide passed');
+        await browser.close();process.exit(0);
+      }
       await say('Show me a year on Uranus');
       await wait('[Planetary seasons]');
       await say('Northern summer');

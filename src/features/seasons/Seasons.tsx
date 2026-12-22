@@ -22,6 +22,7 @@ import { ringFrame } from '../../data/ringBands';
 import { RealisticStarField } from '../../components/scene/RealisticStarField';
 import { MilkyWay } from '../../components/scene/CelestialLayers';
 import { RingHorizon } from './RingHorizon';
+import { lunarGradient } from './lunarTide';
 import { Seasons } from './model';
 
 const up = new Vector3(0, 1, 0);
@@ -260,6 +261,151 @@ function Target({ index, press, radius }: { index: number; press?: Props['press'
     </mesh>
   );
 }
+const meanGap = 1.24;
+function LunarTide({ model, press }: Props) {
+  const earth = usePlanetTexture('earth');
+  const moon = usePlanetTexture('moon');
+  const clouds = useTexturePath('/textures/2k/earth_clouds.jpg');
+  const lights = useTexturePath(earthNightMap.variants[0].path);
+  const pose = useRef<Group>(null);
+  const satellite = useRef<Group>(null);
+  const tide = useRef<Mesh>(null);
+  const globe = useRef<ShaderMaterial>(null);
+  const radius = 0.358;
+  const layout = useRef<Group>(null);
+  const guide = useRef<Group>(null);
+  const shown = useRef(model.lunar!);
+  const maps = useMemo(() => {
+    const uniforms = (map: typeof earth, home: boolean) => ({
+      globe: { value: map },
+      mapped: { value: !!map },
+      earth: { value: home },
+      weather: { value: home && !!clouds },
+      clouds: { value: home ? clouds : null },
+      city: { value: home && !!lights },
+      lights: { value: home ? lights : null },
+      ringed: { value: false },
+      iceGiant: { value: false },
+      bands: { value: null },
+      innerR: { value: 0 },
+      outerR: { value: 0 },
+      spin: { value: 0 },
+      tint: { value: new Color(home ? '#72cef9' : '#bab7ad') },
+      sunDir: { value: new Vector3(-0.72, 0.45, 0.53).normalize() },
+    });
+    return [uniforms(earth, true), uniforms(moon, false)];
+  }, [earth, moon, clouds, lights]);
+  useFrame(({ gl, size }, dt) => {
+    if (!model.lunar || !pose.current || !satellite.current || !tide.current || !globe.current) return;
+    model.advance(dt);
+    shown.current =
+      model.reduced || model.draggingMoon ? model.lunar : MathUtils.damp(shown.current, model.lunar, 12, dt);
+    const strength = lunarGradient(shown.current);
+    // Bodies are enlarged relative to their separation. The long axis of
+    // the overlay grows linearly with the gradient. Earth stays spherical.
+    tide.current.scale.set(1.006 + 0.043 * strength, 1.006, 1.006);
+    satellite.current.position.x = (meanGap * shown.current) / 100;
+    if (guide.current) {
+      guide.current.position.x = radius * tide.current.scale.x;
+      guide.current.scale.x = meanGap * 1.5 - guide.current.position.x;
+    }
+    globe.current.uniforms.spin.value = -0.44 - model.fraction * 2;
+    pose.current.rotation.set(model.pitch, model.target, 0);
+    const aspect = size.width / size.height;
+    const vertical = !gl.xr.isPresenting && aspect < 0.82;
+    if (layout.current) layout.current.rotation.z = vertical ? Math.PI / 2 : 0;
+    const fit = vertical ? Math.min(2.25, 0.78 / aspect) : Math.max(1, aspect * 0.76);
+    pose.current.scale.setScalar(
+      gl.xr.isPresenting ? Math.min(1.4, model.zoom) : Math.min(2.15, fit) * model.zoom,
+    );
+  });
+  return (
+    <group ref={pose} name="Lunar tide">
+      <group ref={layout}>
+        <group position-x={-0.52}>
+          <group scale={radius}>
+            <Target index={8} radius={1} press={press} />
+            <mesh name="Tide Earth">
+              <sphereGeometry args={[1, 128, 80]} />
+              <shaderMaterial
+                ref={globe}
+                key={[earth?.uuid, clouds?.uuid, lights?.uuid].join('/')}
+                uniforms={maps[0]}
+                vertexShader={bodyVertex}
+                fragmentShader={surface}
+              />
+            </mesh>
+            <mesh name="Lunar tidal envelope" ref={tide}>
+              <sphereGeometry args={[1, 128, 80]} />
+              <shaderMaterial
+                transparent
+                depthWrite={false}
+                blending={AdditiveBlending}
+                vertexShader={`varying float rim;
+                void main(){
+                  vec4 eye=modelViewMatrix*vec4(position,1.);
+                  rim=1.-max(0.,dot(normalize(normalMatrix*normal),normalize(-eye.xyz)));
+                  gl_Position=projectionMatrix*eye;
+                }`}
+                fragmentShader={`varying float rim;
+                void main(){
+                  gl_FragColor=vec4(mix(vec3(.01,.24,.65),vec3(.31,.95,1.),pow(rim,4.)),.78*rim*rim);
+                  #include <colorspace_fragment>
+                }`}
+              />
+            </mesh>
+          </group>
+          <group ref={guide}>
+            <Line
+              points={[
+                [0, 0, 0],
+                [1, 0, 0],
+              ]}
+              dashed
+              dashSize={0.015}
+              gapSize={0.015}
+              color="#ffdd99"
+              transparent
+              opacity={0.52}
+              lineWidth={1.2}
+            />
+          </group>
+          {[0.5, 1, 1.5].map((d, i) => (
+            <group key={d} position-x={meanGap * d}>
+              <Target index={9 + i} radius={0.078} press={press} />
+              <mesh>
+                <sphereGeometry args={[0.011, 16, 12]} />
+                <meshBasicMaterial color="#ffe2a1" toneMapped={false} />
+              </mesh>
+              <mesh>
+                <ringGeometry args={[0.024, 0.027, 40]} />
+                <meshBasicMaterial
+                  color="#ffda91"
+                  toneMapped={false}
+                  transparent
+                  opacity={0.8}
+                  side={DoubleSide}
+                />
+              </mesh>
+            </group>
+          ))}
+          <group ref={satellite} name="Tide Moon">
+            <Target index={7} radius={0.134} press={press} />
+            <mesh>
+              <sphereGeometry args={[radius * 0.273, 96, 64]} />
+              <shaderMaterial
+                key={moon?.uuid}
+                uniforms={maps[1]}
+                vertexShader={bodyVertex}
+                fragmentShader={surface}
+              />
+            </mesh>
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}
 function Year({ model, press }: Props) {
   const data = model.data!;
   const sunMap = usePlanetTexture('sun', { maxWidth: 1024 });
@@ -355,6 +501,7 @@ export function SeasonModel({ model, press, room = false }: Props & { room?: boo
   useEffect(() => {
     if (!model.data) void model.start();
   }, [model]);
+  if (model.data && model.lunar) return <LunarTide model={model} press={press} />;
   if (model.data && model.coast !== undefined) return <RingHorizon model={model} xr={!!press} room={room} />;
   return model.data ? <Year model={model} press={press} /> : null;
 }
@@ -377,11 +524,22 @@ export function SeasonLayer({ model }: { model: Seasons }) {
   const camera = useMemo(() => new PerspectiveCamera(35, 1, 0.05, 2000), []);
   useEffect(() => {
     const ray = new Raycaster();
+    const lunarPoint = (x: number, y: number) => {
+      const parent = scene.getObjectByName('Tide Moon')?.parent;
+      if (!parent) return;
+      ray.setFromCamera(new Vector2(x, y), camera);
+      const start = parent.localToWorld(new Vector3());
+      const end = parent.localToWorld(new Vector3(meanGap, 0, 0));
+      if (Math.abs(ray.ray.direction.dot(end.clone().sub(start).normalize())) > 0.98) return;
+      const point = new Vector3();
+      ray.ray.distanceSqToSegment(start, end.clone().lerp(start, -1), undefined, point);
+      return (100 * point.distanceTo(start)) / end.distanceTo(start);
+    };
     return model.bindPicker((x, y) => {
       ray.setFromCamera(new Vector2(x, y), camera);
       const hits = ray.intersectObjects(scene.children, true);
       return hits.find((h) => h.object.userData.season !== undefined)?.object.userData.season;
-    });
+    }, lunarPoint);
   }, [camera, model, scene]);
   useFrame(({ gl, size }) => {
     if (model.coast !== undefined) {
