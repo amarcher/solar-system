@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Share a tide observation
+
+[Stand on Europa at the near diamond](https://spaceexplorer.tech/planets/jupiter/moons/europa?localTide=1&scene=orbit&phases=1zuhn8uys4cvx3viw85vxngq8jr0p4is26gseqox70apnrxj8fjhegsyfa9u8u9j54zg28ub8f1g81l4kodwb41482hag3nhddxwx&viewpoint=1%2C0%2C0.15548%2C1%2C0%2C1%2C-0.571574%2C-0.009907%2C-0.416297%2C0.707037%2C0.00578%2C0.00068%2C0). Tap the other diamond to compare the direction of Jupiter’s pull. The sky starts paused so a class can begin at the same instant. Resume to watch the other moons move.
+
+On Europa, Io, Ganymede and Callisto, copying or saving a surface view now includes the local tide diagram when it’s open. Hide it first for a clean view. A room link marks the site on the globe. Visiting the pin restores the diagram in space. Only the simulated site and sky travel with the link.
+
+Run `LOCAL_TIDE=1 BASE_URL=http://localhost:4331 node scripts/check-shared-sky.mjs` for copies, journal and playback. Set `LOCAL_TIDE=1 XR_MOON_LINK=europa XR_LESSON=vr` with `node scripts/check-headset.mjs http://localhost:4331` for the simulated headset return, or use `XR_LESSON=ar XR_HANDOFF=1` with the same moon and tide flags to revisit the pin. On-device readability still needs a headset check.
+
 ### Find the sideways tide on a moon of Jupiter
 
 On [Europa](https://spaceexplorer.tech/?scene=europa), Io, Ganymede or Callisto ask “Where does the tide pull sideways?” for an explanation in place. Say “Take me where the tide pulls sideways” to visit the near diamond, or add “on the far side”. The local tide diagram opens on request. Tap the upper arc or point with the headset controller. On screen, drag along it to preview a mint arrow while the white dot stays at your site. Release to visit. Say “Back to my spot” to return.

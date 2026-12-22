@@ -70,6 +70,7 @@ import { RingIce } from '../features/rings/RingIce';
 import { traceLabel, traceRequest, showPan } from '../features/rings/pan';
 import { enterEdge, flyThroughRings, RingVisit } from '../features/rings/edge';
 import { useSiteJournal, type Site } from './siteJournal';
+import type { MoonDisplay } from '../features/pilot/viewpoint';
 import { moonPose, moonReturn, type moonView } from './moonView';
 import { MoonShadow, moonShadowRequest, shadowLabel, restoreLabel, shadowHint, stagedHint } from '../features/pilot/moonShadow';
 import { SkyFrame } from '../features/pilot/skyFrame';
@@ -862,7 +863,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // A visit belongs to the session it began in; starting or ending a session returns to the room.
   const [visit, setVisit] = useState<{ id: string; session: typeof session } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
-  type Lunar = {lift?:ReturnType<typeof moonLift>; liftHeld?:boolean; meanSky?:boolean;session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
+  type Lunar = {lift?:ReturnType<typeof moonLift>; liftHeld?:boolean; display?:MoonDisplay;session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
   type RingRoom = {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}};
   type Preview = Placement & { guided?: RouteId } & (
     {world:'kraken';site:Landing;window:ShoreWindow} |
@@ -1028,7 +1029,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   if(entry && !entering)setEntry(undefined);
   const aperture = portal?.world==='kraken' ? undefined : portal ?? (entering?entry.pose:undefined);
   const watchingEuropa = portal?.world==='europa';
-  const jupiterDisk = useJupiterDisk(!portal && !visiting?.eclipse ? visiting?.anchor.id : undefined, visiting?.meanSky ?? (!!moonLink?.meanSky && visiting?.anchor.id===moonLink.id));
+  const jupiterDisk = useJupiterDisk(!portal && !visiting?.eclipse ? visiting?.anchor.id : undefined, visiting?.display);
   const plumePaths=usePlumePaths(moon?.anchor.id==='io',()=>{if(visiting?.moving)steerMoon(false)});
   const lightning=useLightning(clouds?.world === 'jupiter',reducedMotion);
   const windSound = useCloudSound(clouds?.world, stella === 'on' || stella === 'connecting', !!clouds?.paused);
@@ -1040,7 +1041,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const nextField=tidalView ? nextSource(focusId,tideSource) : undefined;
   const overviewGravity = rhythm && focusId === 'jupiter' && !active && !lineup && !visiting && !surface;
   const aimPin = useRef<MoonSpot | null>(null);
-  const [pin,setPin] = useState<{session:typeof session;spot:MoonSpot;shared?:SharedSky;pose?:ReturnType<typeof moonPose>}>();
+  const [pin,setPin] = useState<{session:typeof session;spot:MoonSpot;shared?:SharedSky;pose?:ReturnType<typeof moonPose> & MoonDisplay}>();
   const pickMoon = virtual && !active && !surface && !visiting && !rhythm && focusId && galilean(focusId) ? focusId : undefined;
   // Keep selection on the stretched globe available for Juno data.
   // A saved surface pose is independent of that exaggerated mesh.
@@ -1061,10 +1062,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const source = returnSite ?? (linkedPin?.pose ? { id: linkedPin.pose.id, cruise: linkedPin.pose.site } : undefined);
     if (!source) return;
     return () => {
-      const route = moonReturn(location.origin, source.id, source.cruise, returnFrame, jupiterDisk?.natural ?? moonLink?.meanSky);
+      const route = moonReturn(location.origin, source.id, source.cruise, returnFrame, jupiterDisk?.display ?? linkedPin?.pose);
       onRoute(route && { href: route.href, label: 'Continue on ' + skyNames[route.moon] });
     };
-  }, [returnFrame, returnSite, linkedPin, moonLink, onRoute, portal, jupiterDisk]);
+  }, [returnFrame, returnSite, linkedPin, onRoute, portal, jupiterDisk]);
   const shadowVisit = returnFrame instanceof MoonShadow && returnFrame.site === returnSite?.id ? returnFrame : undefined;
   function showMoonShadow(action: 'stage' | 'restore') {
     if (!visiting || !returnFrame || !returnSite || !jupiterDisk || lift) return;
@@ -1679,7 +1680,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const linked = linkedPin && linkedPin.spot === markedSpot && linkedPin.pose?.id === id ? linkedPin.pose : undefined;
     setLunar({
       session, anchor:linked ? linked.enter(trackedHead(),heading()) : moonSite(id,trackedHead(),heading(),launchSpot ?? markedSpot), moving:false,
-      shared: linked ? linkedPin?.shared : undefined,
+      display: linked, shared: linked ? linkedPin?.shared : undefined,
       ioOrigin: id === 'io' ? ioSelection : undefined,
     });
     return true;
@@ -1851,7 +1852,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   function pinFlight() {
     if (!visiting?.shared || lift || rhythm || portal) return false;
-    const pose = moonPose(visiting.anchor.id, visiting.anchor.cruise);
+    const pose = { ...moonPose(visiting.anchor.id, visiting.anchor.cruise), ...jupiterDisk?.display };
     const spot = { id: pose.id, normal: pose.normal };
     aimPin.current = spot;
     setPin({ session, spot, pose, shared: visiting.shared });
@@ -1956,7 +1957,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         flight.elapsed = FLIGHT_SECONDS;
         const frame = moonLink.frame();
         if (virtual) {
-          setLunar({ session, anchor: moonLink.enter(head, direction), moving: false,
+          setLunar({ session, anchor: moonLink.enter(head, direction), moving: false, display: moonLink,
             shared: { frame, paused: reducedMotion || moonLink.paused } });
         } else {
           const spot = { id: moonLink.id, normal: moonLink.normal };
@@ -3513,7 +3514,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const canJournal = !!session && !active && !departure && !browsing && !sizePair && !ascent &&
     !journey.active && !pass && !rhythm && !visiting?.eclipse && !eclipse && (!spaceOn || virtual);
   const bookmark = surface ? () => titanReturn(location.origin, surface.anchor, surface.clock.value, byVehicle, component, raining)?.href
-    : returnSite && returnFrame ? () => moonReturn(location.origin,returnSite.id,returnSite.cruise,returnFrame,jupiterDisk?.natural)?.href
+    : returnSite && returnFrame ? () => moonReturn(location.origin,returnSite.id,returnSite.cruise,returnFrame,jupiterDisk?.display)?.href
     : undefined;
   function restoreSite(site:Site){
     if(!session || !canJournal || !flightRef.current.placed)return false;
@@ -3535,7 +3536,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const head=trackedHead(), facing=heading();
     if(site.moon){
       const moon=site.moon;
-      setLunar({session,anchor:moon.enter(head,facing),moving:false,meanSky:!!moon.meanSky,
+      setLunar({session,anchor:moon.enter(head,facing),moving:false,display:moon,
         shared:{frame:moon.frame(),paused:true}});
     }else{
       const visit=linkedLanding(site.titan,head,facing);

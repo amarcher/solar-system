@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { galilean, type Companion } from '../features/pilot/galileanSky';
 import { launch, type Cruise } from '../features/pilot/flight';
 import { toBody } from '../features/pilot/relief';
-import { readView, viewLink } from '../features/pilot/viewpoint';
+import { readView, viewLink, type MoonDisplay } from '../features/pilot/viewpoint';
 import { SkyFrame } from '../features/pilot/skyFrame';
 import { flyoverWorld, isFlyover } from '../features/pilot/expedition';
 import { moonLaunch } from '../features/pilot/moonLaunch';
@@ -37,6 +37,7 @@ export function moonView(link: string) {
     ...moonPose(id, view.aim.cruise ?? launch(id), view.aim.yaw),
     paused: view.paused,
     meanSky: view.meanSky,
+    localTide: view.localTide,
     frame: () => new SkyFrame(view.phases),
   };
 }
@@ -63,10 +64,10 @@ export function moonPose(id: Companion, cruise: Cruise, yaw = 0) {
 
 // Return just the simulated flight frame. The physical tracking origin,
 // headset attitude, room offsets and controller poses never enter the URL.
-export function moonReturn(origin: string, id: Companion, cruise: Cruise, skyFrame: SkyFrame, meanSky = false) {
+export function moonReturn(origin: string, id: Companion, cruise: Cruise, skyFrame: SkyFrame, display?: MoonDisplay) {
   const link = viewLink(origin, { planet: 'jupiter', moon: id, level: 'surface' }, {
     aim: { cruise, yaw: 0, pitch: 0, zoom: 1, manual: true },
-    skyFrame, meanSky, paused: true,
+    skyFrame, meanSky: display?.meanSky, localTide: display?.localTide, paused: true,
   });
   if (link && readView('orbit', new URL(link).search, id)) return { href: link, moon: id };
 }

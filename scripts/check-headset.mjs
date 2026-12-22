@@ -7653,8 +7653,13 @@ try {
   const flightLink = process.env.XR_FLIGHT_LINK;
   const moonLink = flightLink?.split('-')[0] ?? process.env.XR_MOON_LINK;
   const titanLink = process.env.XR_TITAN;
+  const linkedTide = !!(moonLink && !flightLink && process.env.LOCAL_TIDE);
+  const moonPath = '/planets/jupiter/moons/'+moonLink+'?scene=orbit&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1'
+    + (linkedTide ? '&localTide=1' : '');
   let savedContact;
-  if (flightLink) {
+  if (process.env.XR_HANDOFF && moonLink && !flightLink) {
+    await page.goto('/ar?launch=app&link=' + encodeURIComponent(moonPath));
+  } else if (flightLink) {
     const query = '?scene=' + encodeURIComponent(flightLink);
     await page.goto(process.env.XR_HANDOFF ? '/ar?launch=app&link=' + encodeURIComponent('/' + query) : '/ar' + query);
   } else if (process.env.XR_LESSON) {
@@ -7689,7 +7694,8 @@ try {
       await page.keyboard.press('m');
       await page.getByRole('button',{name:'More',exact:true}).click();
     } else if (moonLink) {
-      await page.goto('/planets/jupiter/moons/'+moonLink+'?scene=orbit&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1',{waitUntil:'networkidle'});
+      await page.goto(moonPath,{waitUntil:'networkidle'});
+      if (linkedTide) await page.locator('.local-tide').waitFor();
       await page.waitForTimeout(950);
       if (!await page.getByRole('button',{name:'More',exact:true}).isVisible()) await page.keyboard.press('m');
       await page.getByRole('button',{name:'More',exact:true}).click();
@@ -7775,6 +7781,12 @@ try {
         const facing=local.clone().normalize().dot(globe.worldToLocal(midpoint).normalize());
         return {normal:local.normalize().toArray(),facing,controls:Object.keys(panels())};
       },[moonLink,immersive]);
+      const checkTide = async surface => {
+        if (linkedTide && surface)
+          await page.waitForFunction(()=>scene.getObjectByName('Local tide')?.material.map.version>1);
+        else assert.ok(await page.evaluate(()=>!scene.getObjectByName('Local tide')));
+      };
+      await checkTide(vr);
       const restored = await readSite();
       console.log(mode,moonLink,restored);
       const expected = !flightLink ? [-.168,.224,-.96] : moonLink === 'io' ? [-.194662,.364677,.910559] : [-.6,.8,0];
@@ -7796,6 +7808,7 @@ try {
         await click('Visit marked site');
         await page.waitForFunction(name=>!!scene.getObjectByName(name) && panels().Resume,'surface-tiles-'+moonLink);
         await page.waitForTimeout(950);
+        await checkTide(true);
         await shot('immersive-linked-'+moonLink);
         assert.ok(errorAtStart(await readSite(true))<.0001);
         await click('Start flying');
@@ -7808,6 +7821,7 @@ try {
         await click('Back to my room');
         await page.waitForFunction(name=>!scene.getObjectByName(name) && scene.getObjectByName('Moon site marker'),'surface-tiles-'+moonLink);
         await page.waitForTimeout(900);
+        await checkTide(false);
         const pin = await readSite();
         assert.ok(pin.facing>.99);
         assert.ok(Math.hypot(...pin.normal.map((v,i)=>v-flown.normal[i]))<.0001);
@@ -7816,6 +7830,7 @@ try {
         await click('Visit marked site');
         await page.waitForFunction(name=>!!scene.getObjectByName(name) && panels().Resume,'surface-tiles-'+moonLink);
         await page.waitForTimeout(800);
+        await checkTide(true);
         const again = await readSite(true);
         assert.ok(Math.hypot(...again.normal.map((v,i)=>v-flown.normal[i]))<.0001);
         console.log('Room return and second hover', pin.normal, again.normal);
@@ -7844,9 +7859,10 @@ try {
       const link = new URL(await resume.getAttribute('href'));
       assert.equal(link.pathname,'/planets/jupiter/moons/'+moonLink);
       assert.ok(link.searchParams.has('phases'));
-      assert.deepEqual([...link.searchParams.keys()].sort(), ['phases','scene','viewpoint']);
+      assert.deepEqual([...link.searchParams.keys()].sort(), [...(linkedTide ? ['localTide'] : []),'phases','scene','viewpoint']);
       await resume.click();
       await page.waitForFunction(()=>window.webMoon);
+      if (linkedTide) await page.locator('.local-tide').waitFor();
       await page.waitForTimeout(1800);
       const error = await page.evaluate(([id, normal])=>{
         const {scene,camera} = webMoon;

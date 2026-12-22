@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { journalRequest, journalSite } from './siteJournal';
 import { galileans } from '../features/pilot/galileanSky';
-import { moonReturn } from './moonView';
+import { destination } from '../features/journal/entries';
+import { moonReturn, moonView } from './moonView';
 import { titanReturn } from './titanView';
 import { titanAnchor } from './titanSite';
 import { launch } from '../features/pilot/flight';
@@ -42,10 +43,22 @@ it('keeps the simulated Titan path independent of physical position, height and 
 });
 
 it.each(galileans)('restores a stationary %s site with the original apparent size setting', (moon) => {
-  const route = moonReturn(origin, moon, launch(moon), new SkyFrame(), true)!;
+  const route = moonReturn(origin, moon, launch(moon), new SkyFrame(), { meanSky: true })!;
   const saved = journalSite({ path: route.href.slice(origin.length), saved: 1 });
   expect(saved?.moon).toMatchObject({ id: moon, meanSky: true, paused: true });
   expect(saved?.moon?.site.moving).toBe(false);
+});
+
+it.each(galileans)('keeps the %s tide diagram in surface snapshots and room pins', (moon) => {
+  const route = moonReturn(origin, moon, launch(moon), new SkyFrame(), { meanSky: true, localTide: true })!;
+  const path = route.href.slice(origin.length);
+  const entry = destination(path)!;
+  expect(entry.title).toContain('Local tide');
+  expect(moonView(entry.room!)).toMatchObject({ id: moon, localTide: true, meanSky: true });
+  expect(journalSite({ path, saved: 1 })?.moon?.localTide).toBe(true);
+  expect(destination(path + '&localTide=1')).toBeUndefined();
+  expect(destination(path.replace('localTide=1', 'localTide=0'))).toBeUndefined();
+  expect(moonView(path + '&localTide=1')?.localTide).toBeUndefined();
 });
 
 it('keeps story and unsupported scene entries out of surface navigation', () => {
