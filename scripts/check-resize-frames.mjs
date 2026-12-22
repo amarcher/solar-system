@@ -41,6 +41,10 @@ try {
     }
     frames.push(image.toString('base64'));
   }
+  // An arrival backdrop alone could hide a discarded buffer.
+  const buffer = () => canvas.evaluate((c) => [c.width, c.height]);
+  const startingSize = await buffer();
+  const heldSizes = [];
   await sample('before');
   await page.evaluate(() => {
     window.holdFrame = true;
@@ -52,6 +56,7 @@ try {
       width,
       { polling: 50, timeout: 3000 },
     );
+    heldSizes.push(await buffer());
     await sample('held-' + width);
   }
   await page.evaluate(() => {
@@ -80,6 +85,7 @@ try {
   }, frames);
   console.log('Kraken Mare mean RGB before, during three resizes and after', means);
   assert.deepEqual(errors, []);
+  for (const size of heldSizes) assert.deepEqual(size, startingSize);
   assert.ok(
     means.every((value) => value > 30),
     'Lost the bright landscape during resize',
