@@ -197,6 +197,9 @@ export async function checkTitanVisibility(page, site) {
   // Both fields remain inside the eye cone looking down. A regression
   // to submitting the submerged stones costs over 61k triangles here.
   if (site === 'turn down -1.52') assert.ok(result.submitted < 52000, 'Cull off-band shore stones');
+  // At this pitch the old horizontal footprint included the entire shore.
+  if (site === 'turn down -0.82' || site === 'turn up 0.82')
+    assert.ok(result.grids.find((g) => g.size === 192).submitted < 40000, 'Reject offscreen bank tiles');
   const up = site.startsWith('turn up');
   if (up && site.endsWith('1.53')) {
     assert.equal(result.grids.find((g) => g.size === 144).submitted, 0);

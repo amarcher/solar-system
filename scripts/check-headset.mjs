@@ -9772,9 +9772,10 @@ try {
         await checkTitanVisibility(page,'shore');
         // Cross a pole, then turn through the seam. Both eyes must also
         // match the uncropped dome when the sky fills the entire frame.
-        for (const pitch of [1.53, .82, -1.52]) {
+        for (const pitch of [1.53, .82, .46, -.46, -.82, -1.52]) {
           await page.evaluate(pitch=>device.quaternion.set(Math.sin(pitch/2),0,0,Math.cos(pitch/2)),pitch);
           await page.waitForTimeout(350);
+          await shot('kraken-pitch-'+pitch);
           await checkTitanVisibility(page,(pitch>0?'turn up ':'turn down ')+pitch);
         }
         for (const yaw of [1.3, -2.5, Math.PI, 0]) {

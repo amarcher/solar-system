@@ -38,10 +38,12 @@ it('bounds the spline at the map seams, after wrapping, and across cache collisi
   ceiling.use(coastline());
   for (const x of [511.8, -512.2, 33.9, -26, 0, 122.6]) {
     for (const z of [-2048.2, 2047.7, 240.84, 368.9, 246, 1271.23, 246]) {
-      const peak = ceiling.maximum(x, z, 2);
+      const range = { bottom: Infinity };
+      const peak = ceiling.maximum(x, z, 2, range);
       for (let i = 0; i < 24; i++) {
         const angle = (i * Math.PI) / 12;
-        if (shore(x + 2 * Math.cos(angle), z + 2 * Math.sin(angle)) > peak)
+        const height = shore(x + 2 * Math.cos(angle), z + 2 * Math.sin(angle));
+        if (height > peak || height < range.bottom)
           throw Error('Unsafe coast bound');
       }
     }
@@ -64,7 +66,7 @@ it('retains visible nearby bank knots through snaps, roll, steep view changes an
     const y = shore(x, z) + 0.7;
     const origin = new Matrix4().makeRotationY(step * 0.3).setPosition(x, y, z);
     const eyes = [-1, 1].map((side) => {
-      const eye = look(0.8 + 0.76 * Math.sin(step * 0.34), 0);
+      const eye = look(1.55 * Math.sin(step * 0.34), 0);
       eye.setViewOffset(1160, 1000, side < 0 ? 0 : 160, 0, 1000, 1000);
       eye.rotation.z = Math.sin(step) * 0.5;
       eye.position.x = side * 0.035;
@@ -146,4 +148,67 @@ it('only skips cells rejected by the shader across sampled jitter positions', ()
     }
     expect(skipped).toBeGreaterThan(100);
   }
+});
+
+it('retains wave crests and troughs for either eye through canted turns and tracking loss', () => {
+  const mask = new TitanVisibility();
+  const select = mask.grid();
+  const grid = new PlaneGeometry(1, 1, 144, 144);
+  const index = grid.index!;
+  const drawn = new Uint8Array(145 ** 2);
+  const point = new Vector3();
+  const axis = (i: number) => {
+    const q = i / 72;
+    return q * (10 + 790 * q * q);
+  };
+  const map = coastline();
+  let visible = 0;
+  for (let frame = 0; frame < 48; frame++) {
+    const x = -26 + frame * 0.24, z = 246 - frame * 0.38;
+    const origin = new Matrix4().makeRotationY(frame * 0.51).setPosition(x, 3, z);
+    const eyes = [-1, 1].map(side => {
+      const eye = look(1.5 * Math.sin(frame * 0.31), 0);
+      eye.rotation.y = side * 0.13;
+      eye.rotation.z = Math.sin(frame) * 0.58;
+      eye.position.x = side * 0.032;
+      eye.setViewOffset(1200, 1000, side < 0 ? 0 : 200, 0, 1000, 1000);
+      eye.updateMatrix();
+      eye.matrixWorldInverse.multiplyMatrices(origin, eye.matrix).invert();
+      return eye;
+    });
+    mask.update(eyes, origin, map);
+    select(grid, x, z);
+    drawn.fill(0);
+    for (let i = 0; i < Math.min(index.count, grid.drawRange.count); i++) drawn[index.array[i]] = 1;
+    for (let j = -72; j <= 72; j += 3) for (let i = -72; i <= 72; i += 3)
+      for (const eye of eyes) for (const h of [-waveLimit, waveLimit]) {
+        point.set(x + axis(i), h, z + axis(j)).project(eye);
+        if (Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <= 1) {
+          visible++;
+          if (!drawn[(72 - j) * 145 + i + 72]) throw Error('Visible wave knot culled');
+        }
+      }
+  }
+  expect(visible).toBeGreaterThan(1000);
+  mask.update([]);
+  select(grid, 0, 0);
+  expect(grid.drawRange.count).toBe(index.count);
+});
+
+it('refreshes snapped bank bounds when a new coast arrives without a pose change', () => {
+  const mask = new TitanVisibility();
+  const select = mask.grid();
+  const grid = new PlaneGeometry(1, 1, 192, 192);
+  const eyes = [look(-Math.PI / 2, 3), look(-Math.PI / 2, 3)];
+  const below = new Uint8Array(width * length * 4);
+  const above = new Uint8Array(below.length).fill(255);
+  const center = 96 * 193 + 96;
+  const drawn = (map: Uint8Array) => {
+    mask.update(eyes, undefined, map);
+    select(grid, -1e-9, 0.999999999);
+    return grid.index!.array.subarray(0, grid.drawRange.count).includes(center);
+  };
+  expect(drawn(above)).toBe(false);
+  expect(drawn(below)).toBe(true);
+  expect(drawn(above)).toBe(false);
 });

@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Keep the shore in view through a head turn
+
+At Kraken Mare, slowly look from the water to the sky, down at the shore, and back during flight. The stereo renderer now tests each bank and water tile against both eye views. It keeps the full wave envelope, the snapped shoreline and a margin for head movement. The regular browser camera is unchanged.
+
+Run `STONE_VISIBILITY=1 TITAN_FRAMES=1 TITAN_TURNS=1 TITAN_ONLY=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4392` on a built preview. In simulated VR all 11 shore poses matched the full meshes in both eyes. The 360-frame turn averaged 48,377 triangles per eye, down from 64,436. Check sustained pacing and casting with a wearer. Geometry counts alone cannot establish frame rate.
+
 ### Ask Stella for a shot over Europa
 
 On the web, ask “Create a 30-second video rising from Europa” from home or the ice. Try “Make it vertical with music” or [open the draft](https://spaceexplorer.tech/?scene=resonance&compose=rise-vertical-30-music). The opening frame holds over the ice. Change the ratio, duration or speaker, then press play to render locally. Use the info panel for the current draft link. Back closes the setup. Music needs AAC encoding. This is a single illustrated flight preset. Stella cannot publish or start recording, and headset capture remains separate.
