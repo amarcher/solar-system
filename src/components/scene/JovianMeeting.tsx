@@ -1,5 +1,7 @@
-import { useContext, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useContext, useRef, useLayoutEffect } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { PerspectiveCamera } from 'three';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { Group, Mesh } from 'three';
 import { pairs, thirdMoon, type Pair } from '../../astronomy/jovianMeetings';
 import { getMoonPosition, getPlanetPosition } from '../../utils/planetPositions';
@@ -34,7 +36,13 @@ function Spoke({ id, color, third = false }: { id: string; color: string; third?
     <group ref={group} name={(third ? 'third-' : 'alignment-') + id}>
       <mesh ref={ray} raycast={() => {}}>
         <boxGeometry />
-        <meshBasicMaterial color={color} transparent opacity={third ? 0.53 : 0.72} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={third ? 0.53 : 0.72}
+          depthWrite={false}
+          toneMapped={false}
+        />
       </mesh>
       <mesh ref={ring} raycast={() => {}} renderOrder={11}>
         <ringGeometry args={[0.88, 1, 80]} />
@@ -43,7 +51,64 @@ function Spoke({ id, color, third = false }: { id: string; color: string; third?
     </group>
   );
 }
-export function JovianMeeting({ pair }: { pair: Pair }) {
+// Reserve the clock's actual footprint without changing the orbit controls,
+// moon coordinates or zoom. Restore the full projection on exit.
+function usePlotSpace(plot?: HTMLDivElement | null) {
+  const camera = useThree((state) => state.camera);
+  const { width, height } = useThree((state) => state.size);
+  const reduced = useReducedMotion();
+  const applied = useRef(false);
+  const goal = useRef({ x: 0, y: 0, scale: 1 });
+  const current = useRef({ x: 0, y: 0, scale: 1 });
+  useLayoutEffect(() => {
+    if (!plot) {
+      goal.current = { x: 0, y: 0, scale: 1 };
+      return;
+    }
+    const measure = () => {
+      const box = plot.getBoundingClientRect();
+      const side = box.left < 32 && box.right < width * 0.65;
+      // The standard pole-on shot fits Ganymede to the shorter axis.
+      const diameter = Math.min(width * 0.96, height * 0.85);
+      const left = side ? box.right + 18 : 0;
+      const top = side ? 12 : 52;
+      const bottom = side ? height - 86 : box.top - 24;
+      const scale = Math.max(1, diameter / Math.max(1, Math.min(width - left, bottom - top)));
+      const radius = diameter / (2 * scale);
+      const x = Math.max(width / 2, left + radius);
+      const y = Math.min(height / 2, bottom - radius);
+      goal.current = { x: width / 2 - x * scale, y: height / 2 - y * scale, scale };
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(plot);
+    return () => observer.disconnect();
+  }, [plot, width, height]);
+  useLayoutEffect(
+    () => () => {
+      if (camera instanceof PerspectiveCamera && applied.current) camera.clearViewOffset();
+      applied.current = false;
+      current.current = { x: 0, y: 0, scale: 1 };
+    },
+    [camera, width, height],
+  );
+  useFrame((_, dt) => {
+    if (!(camera instanceof PerspectiveCamera)) return;
+    const a = current.current,
+      b = goal.current;
+    if (a.x === b.x && a.y === b.y && a.scale === b.scale) return;
+    const blend = reduced ? 1 : 1 - Math.exp(-16 * dt);
+    for (const key of ['x', 'y', 'scale'] as const) {
+      a[key] += (b[key] - a[key]) * blend;
+      if (Math.abs(a[key] - b[key]) < 0.0001) a[key] = b[key];
+    }
+    applied.current = a.scale !== 1 || a.x !== 0 || a.y !== 0;
+    if (!applied.current) camera.clearViewOffset();
+    else camera.setViewOffset(width, height, a.x, a.y, width * a.scale, height * a.scale);
+  }, -1);
+}
+export function JovianMeeting({ pair, plot }: { pair: Pair; plot?: HTMLDivElement | null }) {
+  usePlotSpace(plot);
   const [a, b] = pairs[pair];
   return (
     <>

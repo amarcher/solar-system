@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState, useRef } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import {
+  approachTime,
+  relativePull,
   comparePull,
   meetingRequest,
   meetingDistance,
@@ -27,12 +29,13 @@ type Event = {
   revision: number;
   restore: () => void;
   comparison: ReturnType<typeof comparePull>;
+  playback?: number;
 };
 
 function pullReading(event: Event, time: number) {
   if (!event.comparison) return;
   const { far, ratio, opposition } = event.comparison;
-  const now = (far / meetingDistance(event.pair, time)) ** 2;
+  const now = relativePull(far,meetingDistance(event.pair, time)).ratio;
   const offer = time === opposition ? 'go back to that alignment' : 'show them on opposite sides';
   return pairNames[event.pair] + ' pull on each other ' +
     (time === opposition ? 'at the comparison baseline on opposite sides.' :
@@ -40,38 +43,57 @@ function pullReading(event: Event, time: number) {
     (time === event.time ? '' : ' At the selected alignment the factor is ' + ratio.toFixed(1) + '.') +
     ' Halving the distance quadruples the mutual force. Repeated tugs keep the orbits slightly oval. ' +
     'That lets Jupiter flex the moons as their distances change, generating heat inside. ' +
-    'The factor measures force only. Do not use it as a heating or stretching ratio. Offer “' + offer + '”.';
+    'The factor measures force only. Do not use it as a heating or stretching ratio. Offer “compare their pull and tides” or “' + offer + '”.';
+}
+
+function tideReading(event: Event, time: number) {
+  if (!event.comparison) return;
+  const {ratio,gradient} = relativePull(event.comparison.far, meetingDistance(event.pair,time));
+  return pairNames[event.pair]+' at the current Orrery time, compared with their preceding opposition. '+
+    'Mutual force '+ratio.toFixed(1)+' times. Direct tidal gradient from one moon across the other '+gradient.toFixed(1)+' times. '+
+    'Halve the separation and gravity gets four times stronger, but the difference in gravity across a moon grows eightfold. '+
+    'Each factor uses its own baseline. Jupiter’s tide is separate. Neither number predicts bulge height or heat. Offer “play the full approach”.';
 }
 
 export function useJovianMeeting(enabled: boolean) {
   const { engineReady, timeRef, displayTime, rate, dateRevision, setRate, setDate, saveClock } = useAstronomy();
   const reduced = useReducedMotion();
+  const [plot, setPlot] = useState<HTMLDivElement | null>(null);
+  const chart = useRef<((show: boolean) => void) | null>(null);
   const [event, setEvent] = useState<Event>();
   const [notice, setNotice] = useState('');
-  useEffect(() => {
+  // The shared clock changes synchronously, before React commits a new
+  // event. Retire the old stop first so a pending frame cannot rewind a
+  // newly selected encounter to the previous alignment.
+  const frame = useRef(0);
+  function cancelStop() {
+    cancelAnimationFrame(frame.current);
+  }
+  useLayoutEffect(() => {
     if (!event) return;
-    let frame: number;
     function step(current: Event) {
-      if (!enabled || dateRevision !== current.revision || (rate !== speed && rate !== 0)) {
-        if (!enabled && rate === speed && current.revision === dateRevision) setRate(0);
+      const playing = rate === speed || rate === current.playback;
+      if (!enabled || dateRevision !== current.revision || (!playing && rate !== 0)) {
+        if ((!enabled && playing && current.revision === dateRevision) || rate === current.playback) setRate(0);
         setEvent(undefined);
         return;
       }
       if (rate === 0) return;
       if (timeRef.current < current.time) {
-        frame = requestAnimationFrame(() => step(current));
+        frame.current = requestAnimationFrame(() => step(current));
         return;
       }
       setDate(new Date(current.time));
       setRate(0);
       setEvent({ ...current, revision: current.revision + 1 });
     }
-    frame = requestAnimationFrame(() => step(event));
-    return () => cancelAnimationFrame(frame);
+    frame.current = requestAnimationFrame(() => step(event));
+    return cancelStop;
   }, [enabled, event, dateRevision, rate, setDate, setRate, timeRef]);
 
   function restore() {
     if (!event) return;
+    cancelStop();
     event.restore();
     setEvent(undefined);
     setNotice('');
@@ -99,6 +121,7 @@ export function useJovianMeeting(enabled: boolean) {
         answer + ' Keep the clock unchanged. Offer “show me the next ' + pairNames[pair] + ' alignment”.'
       );
     setNotice('');
+    cancelStop();
     onPlay?.();
     setEvent({ time, pair, comparison: comparePull(pair, time), revision: dateRevision + 1, restore: event?.restore ?? saveClock() });
     setDate(new Date(reduced ? time : Math.max(timeRef.current, time - 8 * 3600000)));
@@ -112,16 +135,37 @@ export function useJovianMeeting(enabled: boolean) {
       (pair === 'inner'
         ? 'Offer “show me the next one” to see Ganymede switch sides. '
         : 'Point out Io across Jupiter. ') +
-      'Io makes four circuits while Europa makes two and Ganymede makes one. Repeated tugs help keep the orbits slightly oval. Jupiter’s changing pull flexes Io and heats its interior. Offer “restore my time”.'
+      'Io makes four circuits while Europa makes two and Ganymede makes one. Repeated tugs help keep the orbits slightly oval. Jupiter’s changing pull flexes Io and heats its interior. Offer “show the tide graph”, “play the full approach”, “compare their pull and tides” or “restore my time”.'
     );
+  }
+  function seek(fraction: number) {
+    if (!event?.comparison) return;
+    cancelStop();
+    setDate(new Date(approachTime(event.comparison, fraction)));
+    setRate(0);
+    setEvent({ ...event, revision: dateRevision + 1 });
+  }
+  function play(restart = false) {
+    if (!event?.comparison) return;
+    const {opposition, alignment}=event.comparison;
+    const fromStart = restart || timeRef.current >= alignment || timeRef.current < opposition;
+    const playback = (alignment-opposition)/16000;
+    cancelStop();
+    if (fromStart) setDate(new Date(opposition));
+    setEvent({...event, playback, revision:dateRevision + Number(fromStart)});
+    setRate(playback);
+    return 'Playing '+pairNames[event.pair]+(fromStart?' from opposition':' from here')+' to the selected alignment. The full approach takes 16 seconds. Offer “pause the approach” or “compare their pull and tides”.';
+  }
+  function pause() {
+    cancelStop();
+    setRate(0);
+    return 'Approach paused. Offer “resume the approach”.';
   }
   function jump(stop: Stop) {
     if (!event?.comparison) return;
     const aligned = stop === 'alignment';
     const time = aligned ? event.time : event.comparison.opposition;
-    setDate(new Date(time));
-    setRate(0);
-    setEvent({ ...event, revision: dateRevision + 1 });
+    seek(aligned ? 1 : 0);
     return 'Paused with ' + pairNames[event.pair] +
       (aligned ? ' back at the same alignment. ' : ' on opposite sides of Jupiter. ') +
       pullReading(event, time);
@@ -145,13 +189,22 @@ export function useJovianMeeting(enabled: boolean) {
     const cue = meetingRequest(message, event?.pair);
     if (!enabled || !cue) return;
     if (cue.action === 'alignment' || cue.action === 'opposition') return jump(cue.action);
+    if (cue.action === 'replay' || cue.action === 'resume') return play(cue.action === 'replay');
+    if (cue.action === 'pause') return pause();
+    if (cue.action === 'graph' || cue.action === 'hide') {
+      if(!event?.comparison || !chart.current) return;
+      chart.current(cue.action==='graph');
+      return cue.action==='hide' ? 'Graph closed. Time is unchanged.' :
+        'Showing the approach. Dashed gold shows mutual pull, solid blue shows the direct tidal gradient. Both start at one on opposite sides of Jupiter. '+tideReading(event,timeRef.current);
+    }
+    if (cue.action === 'tide') return event && tideReading(event,timeRef.current);
     if (cue.action === 'pull') return event && pullReading(event, timeRef.current);
     if (cue.action === 'locate')
       return 'At the current Orrery time, ' + describeThird(cue.pair, timeRef.current) + ' Follow the violet spoke.';
     return cue.action === 'restore' ? restore() : request(cue.pair, cue.action === 'watch');
   }
   return {
-    jump,
+    jump, seek, play, pause, chart, plot, setPlot,
     comparison: enabled ? event?.comparison : undefined,
     stop: rate !== 0 ? undefined : displayTime.getTime() === event?.time ? 'alignment' :
       displayTime.getTime() === event?.comparison?.opposition ? 'opposition' : undefined,

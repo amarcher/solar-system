@@ -64,7 +64,20 @@ export function comparePull(pair: Pair, alignment: number) {
   // at the two longitude crossings, which need not be distance extrema.
   const far = meetingDistance(pair, opposition);
   const near = meetingDistance(pair, alignment);
-  return { opposition, far, near, ratio: (far / near) ** 2 };
+  return { opposition, alignment, far, near, ...relativePull(far, near) };
+}
+
+// Point-mass force and leading radial tidal gradient, each relative to
+// the same pair at opposition. The source mass cancels independently in
+// each ratio. https://oceanservice.noaa.gov/education/tutorial_tides/tides02_cause.html
+export function relativePull(far: number, distance: number) {
+  const scale = far / distance;
+  return { ratio: scale ** 2, gradient: scale ** 3 };
+}
+
+export type Comparison = NonNullable<ReturnType<typeof comparePull>>;
+export function approachTime({ opposition, alignment }: Comparison, fraction: number) {
+  return Math.round(opposition + Math.max(0, Math.min(1, fraction)) * (alignment - opposition));
 }
 
 export function meetingRequest(message: string, active?: Pair) {
@@ -78,6 +91,16 @@ export function meetingRequest(message: string, active?: Pair) {
     .replace(/^please /, '');
   if (/^restore (?:my|the previous) (?:orrery )?time$/.test(text)) return { action: 'restore' } as const;
   if (active) {
+    if (/^(?:show(?: me| us)?|open) (?:the )?(?:tidal |tide |pull |approach )?(?:graph|chart)$/.test(text))
+      return { action: 'graph' } as const;
+    if (/^(?:hide|close) (?:the )?(?:tidal |tide |pull |approach )?(?:graph|chart)$/.test(text))
+      return { action: 'hide' } as const;
+    if (/^(?:play|replay|watch|show(?: me| us)?) (?:the |that |this )?(?:whole |full )?approach(?: from opposition)?$/.test(text))
+      return { action: 'replay' } as const;
+    if (/^(?:pause|stop|resume) (?:the |that |this )?approach$/.test(text))
+      return text.startsWith('resume') ? { action: 'resume' } as const : { action: 'pause' } as const;
+    if (/^(?:compare (?:their |the )?(?:pull and tides|tides and pull)|how (?:strong (?:is|are) (?:their |the )?(?:direct )?(?:tide|tides|tidal gradient)|much (?:does|did) (?:their |the )?(?:direct )?(?:tide|tidal pull|tidal gradient) change)|what about (?:their |the )?tides)(?: right now)?$/.test(text))
+      return { action: 'tide' } as const;
     if (/^(?:show(?: me| us)?|put) (?:them|the moons|the pair) on opposite sides(?: of jupiter)?$/.test(text))
       return { action: 'opposition' } as const;
     if (/^(?:return to|go back to|show(?: me| us)?) (?:that|the|this|the same) alignment$/.test(text))

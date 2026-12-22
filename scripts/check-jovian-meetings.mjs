@@ -6,10 +6,14 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 });
 try {
-  for (const phone of [false, true]) {
+  const layouts=process.env.LAYOUT
+    ? [[375,667],[844,390],[768,1024],[430,932]]
+    : [[1120,720],[390,844]];
+  for (const [width,height] of layouts) {
+    const phone=width!==1120;
     const page = await browser.newPage({
       baseURL,
-      viewport: phone ? { width: 390, height: 844 } : { width: 1120, height: 720 },
+      viewport: {width,height},
       reducedMotion: phone ? 'reduce' : 'no-preference',
       isMobile: phone,
       hasTouch: phone,
@@ -49,6 +53,11 @@ try {
               error: Math.max(first.distanceTo(bodies[a.name]), second.distanceTo(bodies[b.name]),
                 third.distanceTo(bodies[c.name.replace('third-', 'alignment-')])),
               thirdAngle: third.clone().sub(j).angleTo(v) * 180 / Math.PI,
+              offset: !!camera.view?.enabled,
+              pixels: [first,second,third].map(p=>{
+                const v=p.clone().project(camera);
+                return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2];
+              }),
               extent: Math.max(...[first, second, third].flatMap(p => {
                 const { x, y } = p.clone().project(camera);
                 return [Math.abs(x), Math.abs(y)];
@@ -84,13 +93,53 @@ try {
     await clock();
     const time = await page.locator('.time-controls__display').innerText();
     assert.match(time, phone ? /Dec 20, 2026\s+18:53 UTC/ : /Dec 19, 2026\s+00:34 UTC/);
-    assert.equal(await page.getByRole('radio', { name: 'Paused' }).getAttribute('aria-checked'), 'true');
+    assert.ok(await button('Replay full approach').isVisible());
     assert.ok(samples.every((s) => s.error < 0.00001));
     const opposite = button('Show on opposite sides of Jupiter');
     const aligned = button('Return to this alignment');
     assert.equal(await aligned.getAttribute('aria-pressed'), 'true');
-    assert.equal((await aligned.innerText()).trim(), phone ? '18.0×' : '17.8×');
+    const values = page.locator('.meeting-panel__values b');
+    const [force,tide] = await values.allTextContents();
+    console.log({force,tide});
+    assert.equal(force, phone ? '18.0×' : '17.8×');
+    assert.equal(tide, phone?'76.5×':'75.0×');
+    const panel=await page.locator('.meeting-panel').boundingBox();
+    const clear=({pixels})=>pixels.every(([x,y])=>x<panel.x-7||x>panel.x+panel.width+7||y<panel.y-7||y>panel.y+panel.height+7);
+    await page.waitForTimeout(phone ? 150 : 620);
+    assert.ok(clear(await page.evaluate(()=>trace.at(-1))), 'Clock covers a selected moon');
+    if(process.env.LAYOUT){
+      const view=await page.evaluate(()=>trace.at(-1));
+      assert.ok(view.extent<.98);
+      await page.screenshot({path:'/tmp/jplot'+width+'.png'});
+      await press(button('Time controls'));
+      await page.waitForFunction(()=>!trace.at(-1).offset);
+      const restored=await page.evaluate(()=>trace.at(-1).pixels);
+      for(const [i,[x,y]] of restored.entries()){
+        const [px,py]=samples.at(-1).pixels[i];
+        assert.ok(Math.hypot(x-px,y-py)<1,'Projection was not restored');
+      }
+      console.log(width,height,'visible and restored');
+      await page.close();
+      continue;
+    }
     await page.screenshot({path:'/tmp/jpull' + phone + '.png'});
+    const plot=page.getByRole('slider',{name:/Approach of/});
+    const box=await plot.boundingBox();
+    const seekHalf=()=>phone?page.touchscreen.tap(box.x+box.width/2,box.y+22):page.mouse.click(box.x+box.width/2,box.y+22);
+    await seekHalf();
+    await page.waitForFunction(()=>Math.abs(trace.at(-1).angle-90)<6);
+    await page.waitForTimeout(300);
+    console.log('half',await values.allTextContents());
+    await page.screenshot({path:'/tmp/jhalf'+phone+'.png'});
+    await press(button('Play approach'));
+    await page.waitForFunction(()=>trace.at(-1).angle<72);
+    await press(button('Pause approach'));
+    const held=await plot.inputValue();
+    await page.waitForTimeout(320);
+    assert.equal(await plot.inputValue(),held);
+    await press(button('Play approach'));
+    await button('Replay full approach').waitFor();
+    assert.deepEqual(await values.allTextContents(),[force,tide]);
     await press(opposite);
     await page.waitForFunction(() => trace.at(-1).angle > 179);
     const far = await page.evaluate(() => trace.at(-1));
@@ -99,6 +148,7 @@ try {
     await page.waitForTimeout(400);
     await page.screenshot({path:'/tmp/jopposite' + phone + '.png'});
     await clock();
+    assert.deepEqual(await values.allTextContents(),['1.0×','1.0×']);
     assert.equal(await opposite.getAttribute('aria-pressed'), 'true');
     assert.match(await page.locator('.time-controls__display').innerText(),
       phone ? /Dec 17, 2026\s+06:14 UTC/ : /Dec 17, 2026\s+06:16 UTC/);
@@ -109,6 +159,8 @@ try {
     assert.equal(returned.thirdAngle, samples.at(-1).thirdAngle);
     await clock();
     assert.equal(await page.locator('.time-controls__display').innerText(), time);
+    await press(button('Edit date or choose another pair'));
+    assert.equal(await page.getByRole('radio', { name: 'Paused' }).getAttribute('aria-checked'), 'true');
     await press(button('Restore time'));
     await clock();
     assert.match(await page.locator('.time-controls__display').innerText(), /Dec 17, 2026\s+05:30 UTC/);

@@ -1,3 +1,4 @@
+import { formatDate, formatTime } from './clockFormat';
 import { riseRate } from '../../astronomy/skyRise';
 import { useCallback } from 'react';
 import { useAstronomy } from '../../astronomy/useAstronomy';
@@ -21,24 +22,6 @@ const SPEED_OPTIONS = [
   { label: '1 day/s', rate: 86400 },
   { label: '1 mo/s', rate: 86400 * 30 },
 ];
-
-function formatDate(d: Date): string {
-  return d.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-}
-
-function formatTime(d: Date): string {
-  return d.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone: 'UTC',
-  });
-}
 
 export function TimeControls({ onReplayMission, missionActive, precise, skySpeed, children }: TimeControlsProps = {}) {
   const { displayTime, rate, setDate, setRate } = useAstronomy();
