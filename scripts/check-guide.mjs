@@ -512,10 +512,17 @@ try {
       await wait('Near Earth pressure paused');
       await say('Show the instruments');
       await p.getByText(/1.01 bar/).waitFor();
+      await say('Show me the pressure balloon');
+      await wait('100% of initial volume');
       await say('Go to 10 kilometers');
       await wait('47.4 bar');
       await say('Show me the surface');
       await wait('On the surface paused');
+      await wait('1.09% of initial volume');
+      await say('Match air temperature');
+      await wait('2.32% of initial volume');
+      await say('Hide balloon');
+      await p.waitForURL(u=>!u.searchParams.has('balloon'));
       await say('Go back');
       await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
       assert.equal(new URL(p.url()).pathname,'/planets/venus');

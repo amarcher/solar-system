@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Take a pressure balloon down through Venus’s clouds
+
+Open the [pressure experiment](https://spaceexplorer.tech/planets/venus?descent=1&balloon=1) or open the gauge during the descent and select the balloon. From above the reference layer this pauses at 50.4 km. Press play, scrub or land. The dotted outline marks the original volume. The thermometer changes the blue constant-temperature gas to coral gas at the local air temperature. [Open the temperature comparison](https://spaceexplorer.tech/planets/venus?descent=1&balloon=thermal). The links start at the reference altitude. In the descent, ask Stella to “show me the pressure balloon”, “match air temperature” or “hold gas temperature constant”.
+
+This compares two [ideal gas](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/equation-of-state-ideal-gas-2/) limits using the existing simplified atmospheric profile. Each radius scales as the cube root of relative volume. Above the reference level both shapes scale together to fit. It assumes a fixed amount of gas, matching inside and outside pressures, no skin tension and no material failure. The demonstration does not model a real balloon surviving Venus.
+
+Run the Venus checks below for rendered volume, mode switching, Stella, simulated room and VR. Test visibility and reach on physical Quest separately.
+
 ### Follow the Sun over Mars
 
 [Fly through Melas Chasma](https://spaceexplorer.tech/planets/mars?scene=orbit&terrain=1) or [cross Olympus Mons](https://spaceexplorer.tech/planets/mars?scene=orbit&terrain=1&olympus=34904-30768). Ask Stella to “look at the Sun” or select the sunburst under More. This turns your gaze once while the selected route continues. On the summit route the default lens widens to Natural. Drag to take over. In VR, look around freely at either site.

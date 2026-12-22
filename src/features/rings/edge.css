@@ -160,6 +160,20 @@
   font-variant-numeric:tabular-nums;
   pointer-events:none;
 }
+.venus-reading output small {
+  display: block;
+  text-align: center;
+  color: #ffce7e;
+}
+.venus-reading output { margin-right: 5px; }
+.ice-view .venus-reading button[aria-pressed="true"] {
+  border-radius: 50%;
+  background: #ffce7e;
+  color: #281606;
+}
+@media (max-width: 360px) {
+  .venus-reading { padding-left: 8px; font-size:12px; white-space: normal; }
+}
 .venus-reading button {
   width:44px;
   height:44px;

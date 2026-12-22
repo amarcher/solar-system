@@ -1,3 +1,4 @@
+import { Balloon } from './Balloon';
 import { Heat } from './Heat';
 import { createPortal, useFrame } from '@react-three/fiber';
 import { BufferGeometry, Float32BufferAttribute, BackSide, PerspectiveCamera, Scene, type Mesh } from 'three';
@@ -96,6 +97,7 @@ function Flight({ model, xr }: { model: Descent; xr: boolean }) {
         />
       </mesh>
       <Droplets model={model} />
+      {model.balloon && <Balloon model={model} xr={xr} />}
       {model.heat && <Heat model={model} />}
       <mesh geometry={terrain} ref={land} name="Venera landscape">
         <shaderMaterial

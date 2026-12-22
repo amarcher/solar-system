@@ -4,7 +4,7 @@ import { terrainSource } from '../pilot/rockyWorld';
 export const title = 'Descent to Venus';
 export const route = '/planets/venus';
 export const hint =
-  'Offer “Take me down through the clouds of Venus”, then “stop at Earth pressure” and “show me the surface”.';
+  'Offer “Take me down through the clouds of Venus”, then “show the pressure balloon”, “resume” and “match air temperature”.';
 export const facts = 'https://science.nasa.gov/venus/venus-facts/';
 export const reference = 'https://ntrs.nasa.gov/citations/20150006858';
 export const venera = 'https://ntrs.nasa.gov/citations/19840015391';
@@ -14,6 +14,11 @@ export const greenhouse =
   'Sunlight warms the ground. The ground gives off infrared light. Thick carbon dioxide absorbs and re-emits much of it, slowing the escape of heat. The surface gets hot enough to melt lead.';
 export const credit =
   'Artist’s descent near the Venera 13 region. Local rocks, enlarged droplets, clouds, visibility and flight timing are illustrated. Readings follow a simplified atmosphere, independent of the Orrery date.';
+export const gasSource =
+  'https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/equation-of-state-ideal-gas-2/';
+export const balloonNote =
+  'Dashes mark the volume at 50.4 km. Above that, both shapes scale to fit. Blue gas stays at 73 °C. Coral matches the air. This ideal gas model assumes no leaks, skin tension or material failure.';
+export const referenceHeight = 50.4;
 export const lengthSeconds = 48;
 // Rounded reference profile, altitude (km), temperature (°C), pressure (bar).
 // Lodders & Fegley, The Planetary Scientist’s Companion, table 5.3.
@@ -36,17 +41,30 @@ const profile = [
   [70, -43, 0.0369],
   [80, -76, 0.00476],
 ];
-export function air(km: number) {
+function conditions(km: number) {
   const height = MathUtils.clamp(km, 0, 80);
   const next = profile.findIndex(([alt]) => alt >= height);
   const [b, tb, pb] = profile[next];
   const [a, ta, pa] = profile[Math.max(0, next - 1)];
   const t = next ? (height - a) / (b - a) : 0;
   return {
-    celsius: Math.round(MathUtils.lerp(ta, tb, t)),
+    celsius: MathUtils.lerp(ta, tb, t),
     bar: Math.exp(MathUtils.lerp(Math.log(pa), Math.log(pb), t)),
   };
 }
+export function air(km: number) {
+  const state = conditions(km);
+  return { ...state, celsius: Math.round(state.celsius) };
+}
+
+const initial = conditions(referenceHeight);
+// Equal external and internal pressure. From PV=nRT, compare absolute
+// temperatures before rounding the displayed reading.
+export function gasVolume(km: number, thermal: boolean) {
+  const local = conditions(km);
+  return (initial.bar / local.bar) * (thermal ? (local.celsius + 273.15) / (initial.celsius + 273.15) : 1);
+}
+
 // Constant log-height speed on final approach, eased at both ends.
 // Height is measured above the landing site. The eye stays 1.7 m above it.
 const keys = [
@@ -132,6 +150,43 @@ export class Descent {
   notes = false;
   instruments = false;
   room = false;
+  balloon = false;
+  thermal = false;
+  get gasReading() {
+    const percent = gasVolume(this.height, this.thermal) * 100;
+    if (Math.abs(percent - 100) < 0.05) return '100%';
+    return percent.toFixed(percent < 10 ? 2 : percent < 100 ? 1 : 0) + '%';
+  }
+  get balloonLabel() {
+    return this.balloon ? 'Hide pressure balloon' : 'Show pressure balloon';
+  }
+  get thermalLabel() {
+    return this.thermal ? 'Hold gas temperature constant' : 'Match air temperature';
+  }
+  restoreBalloon(query: string) {
+    const mode = new URLSearchParams(query).get('balloon');
+    if (mode === '1' || mode === 'thermal') {
+      this.instruments = true;
+      this.setBalloon(true, mode === 'thermal');
+    }
+  }
+  setBalloon(on: boolean, thermal = false) {
+    if (on && !this.balloon) {
+      if (this.heat) this.paused = true;
+      this.heat = false;
+      this.instruments = true;
+      this.target = 0;
+      this.pitch = -0.24;
+      this.zoom = 1;
+      if (this.height > referenceHeight) {
+        this.seconds = timeAt(referenceHeight);
+        this.paused = true;
+      }
+    }
+    this.balloon = on;
+    this.thermal = on && thermal;
+    this.changed();
+  }
   heat = false;
   heatTime = 0;
   readonly reduced: boolean;
@@ -173,6 +228,8 @@ export class Descent {
   snapshot = () =>
     [
       this.heat,
+      this.balloon,
+      this.thermal,
       this.loaded,
       this.stage,
       this.notes,
@@ -207,6 +264,7 @@ export class Descent {
   }
   setHeat(visible: boolean) {
     if (visible) {
+      this.balloon = this.thermal = false;
       this.seconds = lengthSeconds;
       this.heatTime = 0;
     }
@@ -232,7 +290,7 @@ export class Descent {
   }
   replay() {
     this.heat = false;
-    this.seconds = 0;
+    this.seconds = this.balloon ? timeAt(referenceHeight) : 0;
     this.paused = false;
     this.target = 0;
     this.pitch = -0.24;
@@ -256,6 +314,14 @@ export class Descent {
       ' ' +
       credit +
       ' ' +
+      (this.balloon
+        ? ' Pressure balloon. ' +
+          this.gasReading +
+          ' of initial volume. ' +
+          (this.thermal ? 'Gas matches ambient temperature. ' : 'Gas temperature held constant. ') +
+          balloonNote +
+          ' Offer “match air temperature”, “hold gas temperature constant” or “hide balloon”. '
+        : ' Offer “show pressure balloon” for a gas compression experiment. ') +
       greenhouse +
       (this.heat
         ? ' Symbolic paths visible. Red pulses leave the ground, amber pulses show energy re-emitted in different directions. Distances and timing are illustrative.'
@@ -270,7 +336,19 @@ export class Descent {
       back();
       return 'Returning to Venus.';
     }
-    if (/^(?:replay|restart|start over)(?: the descent)?$/.test(q)) this.replay();
+    if (/^(?:show(?: me)?|hide|remove|add) (?:the |a )?(?:pressure )?balloon$/.test(q)) {
+      const show = !/^(hide|remove)/.test(q);
+      if (show) this.instruments = true;
+      this.setBalloon(show, this.thermal);
+    } else if (
+      this.balloon &&
+      /^(?:match (?:the )?(?:air|ambient) temperature|warm (?:the )?gas|let (?:it|the gas) heat up)$/.test(q)
+    )
+      this.thermal = true;
+    else if (this.balloon && /^(?:hold|keep) (?:the )?(?:gas )?temperature constant$/.test(q))
+      this.thermal = false;
+    else if (this.balloon && /^(?:what|why|how).*?(?:balloon|gas|volume|shrink)/.test(q)) return this.brief();
+    else if (/^(?:replay|restart|start over)(?: the descent)?$/.test(q)) this.replay();
     else if (/^(?:play|resume|descend|continue|keep going)(?: the descent| motion)?$/.test(q)) {
       if (!this.heat && this.seconds === lengthSeconds) this.replay();
       else this.paused = false;

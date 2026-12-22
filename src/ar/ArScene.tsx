@@ -27,7 +27,7 @@ import {SeasonModel} from '../features/seasons/Seasons';
 import {EarthSiteContext} from '../components/scene/earthSiteContext';
 import {Observatory,siteFromNormal,ceilingRequest,nightRequest,fromSky,skyReturn,title as skyTitle} from './observatory';
 import {EarthSky} from './EarthSky';
-import {Descent,title as venusTitle,requestDescent,greenhouse,readout} from '../features/venus/descent';
+import {Descent,title as venusTitle,requestDescent,greenhouse,readout,balloonNote} from '../features/venus/descent';
 import {Venus} from '../features/venus/Venus';
 import {isShadowStop,type ShadowStop} from '../journey/shadow';
 import {LunarShadow,lunarRequest} from './lunarShadow';
@@ -1479,12 +1479,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(model.lunar)return 'Opening lunar tides. '+model.reading;
     return 'Opening a year on '+model.name+'. Wait for the model.';
   };
-  const openDescent=()=>{
+  const openDescent=(query='')=>{
     if(!session||!flyTo(BODY_BY_ID.get('venus')!,true))return;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const model=new Descent(reducedMotion);
+    model.restoreBalloon(query);
     // Enter a stationary lookout in VR. An explicit play action can start the descent.
     if(virtual)model.paused=true;
     model.room=!virtual;
@@ -3586,7 +3587,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const yearNote=year&&(year.failed?year.reading:year.notes?year.lunar?year.reading+' · Illustrated lunar stretch. Distance compressed. Local ocean levels vary.':year.coast!==undefined?year.reading+' Imaginary rings and coast at sunset.':year.ringed?year.ringNote:year.upright?year.name+' · '+year.comparison:(year.paused?year.reading:year.name+' · Northern '+year.season)+'. Amber marks north. Four dots mark equinoxes and solstices. Sizes and spin rates are illustrative.':undefined);
   const skyNote=lookout&&(lookout.failed?'Sky data unavailable. Return to Earth and try again.':lookout.pairNotice??(lookout.notes?lookout.reading+'. Simulated compass, enlarged lights and illustrative landscape.':undefined));
   const strip=!!descent?.instruments && !descent.notes;
-  const venusNotes=descent?.notes?greenhouse+' Illustrated descent, rocks and clouds. Magellan relief when available.':descent?.instruments?readout(descent.height):undefined;
+  const venusNotes=descent?.notes?descent.balloon?balloonNote:greenhouse+' Illustrated descent, rocks and clouds. Magellan relief when available.':descent?.instruments?readout(descent.height)+(descent.balloon?' · '+descent.gasReading+' volume':''):undefined;
   const dawnNotes=dawn?.notes?dawn.polar?dawn.polar.failed?'Terrain unavailable. Showing the preview.':dawn.lunar?shackletonStory+' '+shackletonCredit:polarStory+' '+polarCredit:sunriseExplanation+' MESSENGER regional relief when available. Artist’s foreground. 20 days in 32 seconds.':undefined;
   const oceanSound = useOceanSound(virtual ? dive : undefined, stella==='on'||stella==='connecting'||!!narration?.enabled);
   const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
@@ -3831,6 +3832,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('pressure',descent.instruments?'Hide instruments':'Show instruments',()=>descent.command(descent.instruments?'Hide instruments':'Show instruments',back));
     if(descent.height===0)add('infrared',descent.heat?'Hide infrared paths':'Show the greenhouse effect',()=>descent.setHeat(!descent.heat));
     else add('land','Land on Venus',()=>descent.stop(0));
+    if(descent.instruments){
+      add('balloon',descent.balloonLabel,()=>descent.setBalloon(!descent.balloon),descent.balloon);
+      if(descent.balloon)add('gasTemp',descent.thermalLabel,()=>descent.setBalloon(true,!descent.thermal),descent.thermal);
+    }
     if(descent.instruments)add('atmosphere','Stop at Earth pressure',()=>descent.stop(50.4));
     add('info',descent.notes?'Hide Venus notes':'About Venus descent',()=>{descent.notes=!descent.notes;descent.changed()});
   } else if(shadowReplay){
@@ -4447,7 +4452,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(id==='neptune')return !!openEncounter(query);
         if(id==='uranus')return !!openYear(query);
         if(id==='earth-year'||id==='saturn-year')return !!openYear(query,id==='earth-year'?'earth':'saturn');
-        if(id==='venus')return !!openDescent();
+        if(id==='venus')return !!openDescent(query);
         if(id==='lunar')return !!openLunar(query);
         if(id==='approach')return !!openApproach('inner',query);
         if(id==='shackleton')return !!openDawn('shackleton');
