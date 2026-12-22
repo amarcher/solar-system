@@ -1,3 +1,5 @@
+@import './arrival-previews.css';
+
 /* Global styles */
 
 *,
@@ -23,26 +25,28 @@ body {
 
 /* The empty root hands the same backdrop to the canvas on first mount. */
 /* Match the starting cameras. Reduced motion starts on the ground. */
-[data-titan-entry="kraken"] { --arrival-image: url('/scenes/arrival/coast.webp'); }
-[data-titan-entry="titan"] { --arrival-image: url('/scenes/arrival/dunes.webp'); }
+[data-titan-entry="kraken"] { --arrival-image: var(--opening-coast); }
+[data-titan-entry="titan"] { --arrival-image: var(--opening-dunes); }
 
 @media (orientation: portrait) {
-  [data-titan-entry="kraken"] { --arrival-image: url('/scenes/arrival/coast-portrait.webp'); }
-  [data-titan-entry="titan"] { --arrival-image: url('/scenes/arrival/dunes-portrait.webp'); }
+  [data-titan-entry="kraken"] { --arrival-image: var(--opening-coast-portrait); }
+  [data-titan-entry="titan"] { --arrival-image: var(--opening-dunes-portrait); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-titan-entry="titan"] { --arrival-image: url('/scenes/arrival/reduced-dunes.webp'); }
+  [data-titan-entry="titan"] { --arrival-image: var(--opening-reduced-dunes); }
 }
 
 @media (prefers-reduced-motion: reduce) and (orientation: portrait) {
-  [data-titan-entry="titan"] { --arrival-image: url('/scenes/arrival/reduced-dunes-portrait.webp'); }
+  [data-titan-entry="titan"] { --arrival-image: var(--opening-reduced-dunes-portrait); }
 }
 
 /* Warm the same responsive image behind the thumbnail only when a
    gallery opens. The cover can then paint in the selection frame. */
 dialog[open] img:is([data-titan-entry], [data-flight-entry]) {
-  background: center / cover var(--arrival-image);
+  background-image: var(--arrival-image);
+  background-position: center;
+  background-size: cover;
 }
 
 /* Drei unmounts the old orbit labels after the DOM overlay commits. */
@@ -50,42 +54,42 @@ dialog[open] img:is([data-titan-entry], [data-flight-entry]) {
   visibility: hidden;
 }
 
-#root[data-titan-entry]:empty,
-[data-solar-canvas] > [data-titan-entry] {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: center / cover var(--arrival-image), linear-gradient(#805438, #ce9964 45%, #68442c);
-}
-
 /* The first camera frames are different compositions on tall screens. */
+/* A previous deep link can leave the lineup crop on the parent root. */
+[data-titan-entry], [data-flight-entry] { --flight-size: cover; }
 /* Match tideLayout's spacing cap of .86 / .312 on very wide screens. */
 [data-flight-entry="tide-lineup"] {
-  --arrival-image: url('/scenes/arrival/tide-lineup.webp');
+  --arrival-image: var(--opening-tide-lineup);
   --flight-size: min(100%, 275dvh) auto;
 }
-[data-flight-entry="europa"] { --arrival-image: url('/scenes/arrival/europa.webp'); }
-[data-flight-entry="io-plains"] { --arrival-image: url('/scenes/arrival/io-plains.webp'); }
-[data-flight-entry="ganymede-grooves"] { --arrival-image: url('/scenes/arrival/ganymede-grooves.webp'); }
-[data-flight-entry="callisto-basin"] { --arrival-image: url('/scenes/arrival/callisto-basin.webp'); }
-[data-flight-entry="eclipse"] { --arrival-image: url('/scenes/arrival/eclipse.webp'); }
+[data-flight-entry="europa"] { --arrival-image: var(--opening-europa); }
+[data-flight-entry="io-plains"] { --arrival-image: var(--opening-io-plains); }
+[data-flight-entry="ganymede-grooves"] { --arrival-image: var(--opening-ganymede-grooves); }
+[data-flight-entry="callisto-basin"] { --arrival-image: var(--opening-callisto-basin); }
+[data-flight-entry="eclipse"] { --arrival-image: var(--opening-eclipse); }
 @media (aspect-ratio < 1) {
   [data-flight-entry="tide-lineup"] {
-    --arrival-image: url('/scenes/arrival/tide-lineup-portrait.webp');
+    --arrival-image: var(--opening-tide-lineup-portrait);
     --flight-size: auto min(100%, 275vw);
   }
-  [data-flight-entry="europa"] { --arrival-image: url('/scenes/arrival/europa-portrait.webp'); }
-  [data-flight-entry="io-plains"] { --arrival-image: url('/scenes/arrival/io-plains-portrait.webp'); }
-  [data-flight-entry="ganymede-grooves"] { --arrival-image: url('/scenes/arrival/ganymede-grooves-portrait.webp'); }
-  [data-flight-entry="callisto-basin"] { --arrival-image: url('/scenes/arrival/callisto-basin-portrait.webp'); }
-  [data-flight-entry="eclipse"] { --arrival-image: url('/scenes/arrival/eclipse-portrait.webp'); }
+  [data-flight-entry="europa"] { --arrival-image: var(--opening-europa-portrait); }
+  [data-flight-entry="io-plains"] { --arrival-image: var(--opening-io-plains-portrait); }
+  [data-flight-entry="ganymede-grooves"] { --arrival-image: var(--opening-ganymede-grooves-portrait); }
+  [data-flight-entry="callisto-basin"] { --arrival-image: var(--opening-callisto-basin-portrait); }
+  [data-flight-entry="eclipse"] { --arrival-image: var(--opening-eclipse-portrait); }
 }
-#root[data-flight-entry]:empty,
-[data-solar-canvas] > [data-flight-entry] {
+
+/* The full frame and its embedded preview share one crop. */
+#root:is([data-titan-entry], [data-flight-entry]):empty,
+[data-solar-canvas] > :is([data-titan-entry], [data-flight-entry]) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: center / var(--flight-size, cover) no-repeat var(--arrival-image), radial-gradient(ellipse at center, #233144, #070707 65%);
+  background-color: #070707;
+  background-image: var(--arrival-image);
+  background-position: center;
+  background-size: var(--flight-size, cover);
+  background-repeat: no-repeat;
 }
 
 /* Keep Gale's ridge registered with the first Mastcam frame. Only the
