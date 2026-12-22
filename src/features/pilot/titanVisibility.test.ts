@@ -296,3 +296,29 @@ it.each([128, 144, 192])('streams complete %i grid prefixes through turns and sk
   expect(partial).toBeGreaterThan(10);
   expect(uploaded).toBeLessThan(full * .8);
 });
+
+it('refreshes stereo stone bands at a grid snap or coast change and restores missing views', () => {
+  const mask = new TitanVisibility();
+  const eye = new PerspectiveCamera(90, 1, 0.01, 100);
+  const geometry = new InstancedBufferGeometry();
+  const cell = new InstancedBufferAttribute(new Float32Array([0, -2]), 2);
+  geometry.setAttribute('cell', cell);
+  const select = mask.field(geometry, 'bank');
+  const deep = new Uint8Array(1024 * 4096 * 4);
+  const shoal = deep.slice();
+  shoal[4 * ((2048 - 2) * 1024 + 512 + 2)] = 80;
+  const count = (x: number, data?: Uint8Array, stereo = true) => {
+    mask.update(stereo ? [eye, eye] : [], undefined, data);
+    select(x, 0);
+    return geometry.instanceCount;
+  };
+  expect(count(0, shoal)).toBe(0);
+  expect(count(0.99, shoal)).toBe(0);
+  expect(count(1, shoal)).toBe(1);
+  expect(count(1, deep)).toBe(0);
+  expect(count(1)).toBe(1);
+  expect(count(1, deep)).toBe(0);
+  expect(count(1, deep, false)).toBe(1);
+  expect(count(1, deep)).toBe(0);
+  expect(count(1, shoal)).toBe(1);
+});
