@@ -3292,6 +3292,28 @@ try {
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/after-fresh-'+room+'.png'});
       assert.deepEqual(guideErrors, []);
       console.log(room ? 'Room' : 'VR', 'Skipped the visited Io flexing view, confirmed Juno');
+      for (const [request, name] of [
+        ['Show me Europa’s tides', 'Europa'],
+        ['Show me another scene', 'Ganymede'],
+      ]) {
+        await say(request);
+        await p.waitForFunction(name => !!scene.getObjectByName(name+' equal-volume reference'),name);
+        await context('The dashed outline');
+        await p.waitForTimeout(3700);
+        assert.ok(await p.evaluate(name => xr.isPresenting && eye.cameras.length === 2 &&
+          !!scene.getObjectByName(name+' equal-volume reference') && !scene.getObjectByName('JIRAM 4.8 μm'),name));
+        if (process.env.SHOTS) await p.screenshot({path:'/tmp/discover-'+name+'-'+room+'.png'});
+      }
+      await say('Any suggestions?');
+      await context('compare all three moons');
+      assert.ok(await p.evaluate(()=>!!scene.getObjectByName('Ganymede equal-volume reference')));
+      await say('Yes');
+      await context('[Tidal comparison]');
+      await p.waitForFunction(()=>['io','europa','ganymede'].every(id=>scene.getObjectByName('Tide portrait '+id)?.material.map));
+      await p.waitForTimeout(3500);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/discover-lineup-'+room+'.png'});
+      assert.deepEqual(guideErrors, []);
+      console.log(room ? 'Room' : 'VR', 'Followed Europa’s tides to Ganymede and accepted the comparison');
       await browser.close();
       process.exit(0);
     }

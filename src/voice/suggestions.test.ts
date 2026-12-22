@@ -41,6 +41,16 @@ it('chooses reachable subjects by world and device', () => {
   });
 });
 
+it.each(['screen', 'vr', 'ar'] as const)('offers a tidal comparison and waits for assent in %s', platform => {
+  const s = sceneSuggestions();
+  const europa = { platform, current: 'europa-flex' } as const;
+  const ganymede = { platform, current: 'ganymede-flex' } as const;
+  expect(s.reply('Any suggestions?', europa)).toMatchObject({ preview: 'ganymede-flex' });
+  expect(s.reply('Yes', europa)).toEqual({ open: 'ganymede-flex' });
+  expect(s.reply('Any suggestions?', ganymede)).toMatchObject({ preview: 'tide-lineup' });
+  expect(s.reply('Yes', ganymede)).toEqual({ open: 'tide-lineup' });
+});
+
 it('offers reachable pictures and waits for a request before showing anything', () => {
   const s = sceneSuggestions();
   const actions: string[] = [];

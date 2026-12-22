@@ -290,6 +290,14 @@ Open Earth’s Local sky. Choose the pink and blue arcs in Find in sky or ask St
 
 Run `BASE_URL=http://localhost:4331 node scripts/check-twilight.mjs` and `scripts/check-sky-coast.mjs` on a production preview. The first checks the colors above, inside and below the arch, then watches the shadow climb with mouse and touch. Use TWILIGHT=1 with check-guide.mjs and with OBSERVATORY=1 XR_JOURNEY=1 XR_GUIDE=http://localhost:4324 in check-headset.mjs on the scripted guide server. Add ROOM_GUIDE=1 for mixed reality. Both headset checks use simulated tracking and guide transport.
 
+### Follow the tides from Europa to Ganymede
+
+[Start on Europa’s tide model](https://spaceexplorer.tech/?scene=europa-flex) or ask Stella “Show me Europa’s tides” in VR or room mode. Ask “What should I see next?” and say “Yes” for Ganymede. Repeat for the three moons together. Watch the outlines and count the moving dots. The model exaggerates the changing shape so you can see the rhythm.
+
+“Show me another scene” moves straight from Europa’s tide model to Ganymede’s in all three modes. Both models count as discoveries when asking for somewhere new. The regular route and suggestions are separate. A suggestion waits for your answer.
+
+Run `TIDAL_SUGGEST=1 node scripts/check-guide.mjs http://localhost:4393` against the scripted Stella server. For stereo, run `UNSEEN=1 XR_GUIDE=http://localhost:4393 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`.
+
 ### Show me something I haven’t seen before
 
 [Start at the dunes](https://spaceexplorer.tech/?scene=titan), ask Stella “Show me Kraken Mare”, then “Take me somewhere new”. The next stop is Europa because you already saw the dunes. You can also press V and type each request. “Surprise me” and “Show me another scene” still follow the regular route.

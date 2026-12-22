@@ -49,10 +49,25 @@ it('visits every supported stop once before repeating, respecting headset capabi
       platform === 'screen'
         ? expeditions
         : platform === 'vr'
-          ? ['kraken', 'titan', 'europa', 'io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'io-heat', 'io-plains', 'ganymede-grooves', 'callisto-basin']
-          : ['io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'io-heat'];
+          ? ['kraken', 'titan', 'europa', 'io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'io-heat', 'io-plains', 'europa-flex', 'ganymede-flex', 'ganymede-grooves', 'callisto-basin']
+          : ['io-transit', 'europa-eclipse', 'resonance', 'tide-lineup', 'io-flex', 'io-heat', 'europa-flex', 'ganymede-flex'];
     expect(new Set(route)).toEqual(new Set(expected));
   }
+});
+
+it.each(['ar', 'vr'] as const)('compares the two icy moons without revisiting either in %s', platform => {
+  const history = discoveryHistory();
+  const next = nextDiscovery(platform, 'europa-flex', 'europa');
+  expect(next).toBe('ganymede-flex');
+  expect(history.fresh(platform, next, 'europa-flex')).toBe(next);
+  history.visit(next);
+  expect(history.fresh(platform, next, 'europa-flex')).toBe(platform === 'vr' ? 'ganymede-grooves' : 'io-transit');
+  expect(nextDiscovery(platform, 'ganymede-flex', 'ganymede')).toBe(platform === 'vr' ? 'ganymede-grooves' : 'io-transit');
+});
+
+it('starts with the selected icy moon in the room', () => {
+  expect(nextDiscovery('ar', undefined, 'europa')).toBe('europa-flex');
+  expect(nextDiscovery('ar', undefined, 'ganymede')).toBe('ganymede-flex');
 });
 
 it.each(['ar', 'vr'] as const)('connects tidal flexing to Juno measurements in %s', platform => {

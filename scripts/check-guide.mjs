@@ -2441,11 +2441,34 @@ try {
     await browser.close();
     process.exit(0);
   }
-  await p.goto(process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
+  await p.goto(process.env.TIDAL_SUGGEST ? '/?scene=europa-flex' : process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
   await p.locator('.pilot').waitFor({ state: 'attached' });
   await p.keyboard.press('v');
   await p.getByRole('button', { name: 'Talk to Stella' }).click();
   const tool = (name, args) => p.evaluate(([n, a]) => window.session.clientTools[n](a), [name, args]);
+  if (process.env.TIDAL_SUGGEST) {
+    await wait('equal-volume sphere for Europa');
+    for (const [cue, scene, arrival] of [
+      ['Ganymede flex once', 'ganymede-flex', 'equal-volume sphere for Ganymede'],
+      ['compare all three moons', 'tide-lineup', '[Tidal comparison]'],
+    ]) {
+      const here = p.url();
+      await say('What should I see next?');
+      await wait(cue);
+      assert.equal(p.url(), here);
+      await say('Yes');
+      await wait(arrival);
+      await p.waitForURL(url=>url.searchParams.get('scene')===scene);
+      if(process.env.SHOTS){
+        await p.waitForTimeout(2400);
+        await p.screenshot({path:'/tmp/suggestion-'+scene+'.png'});
+      }
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Stella offered Ganymede and the comparison, waiting for yes each time');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.SUGGEST) {
     await wait('Kraken Mare, Titan');
     const initial=p.url();
