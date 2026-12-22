@@ -1,4 +1,5 @@
 import { apollo, apolloBrief, apolloCommand } from '../features/pilot/apollo';
+import { earthset, earthsetBrief, earthsetCommand, earthsetSpots } from '../data/earthset';
 import { haumea, haumeaCommand, haumeaBrief, layers } from '../data/haumea';
 import { odyssey, odysseyBrief, odysseyBridge, odysseyCommand, odysseySpots } from '../features/curiosity/odyssey';
 import { spiral, spiralBrief, spiralRequest, spiralSpots } from '../features/atlas/spiral';
@@ -109,7 +110,7 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const goldSplit = id === 'escapade-ir' ? 1 : id === 'escapade-visible' ? 0 : id === 'escapade' ? .5 : undefined;
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = descentPhoto(id) ?? (id === apollo.code ? apollo : id === 'haumea' ? haumea : id === 'odyssey' ? odyssey : isSelk(id) ? selkRadar : id === auroraPhoto.code ? auroraPhoto : id === 'gale-sunset' ? gale : id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'olympus' ? olympusPlate : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id)));
+  const image = descentPhoto(id) ?? (id === apollo.code ? apollo : id === 'earthset' ? earthset : id === 'haumea' ? haumea : id === 'odyssey' ? odyssey : isSelk(id) ? selkRadar : id === auroraPhoto.code ? auroraPhoto : id === 'gale-sunset' ? gale : id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'olympus' ? olympusPlate : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id)));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
@@ -125,6 +126,7 @@ export type PhotoView = NonNullable<ReturnType<typeof photoView>>;
 export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   const {image} = view;
   if (image === apollo) return apollo.code;
+  if (image === earthset) return 'earthset';
   if (image === haumea) return 'haumea';
   if (image === odyssey) return 'odyssey';
   if (image === selkRadar) return 'selk';
@@ -147,6 +149,7 @@ export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
 
 export function archiveRequest(message:string, current?:PhotoView) {
   if (apolloCommand(message, false)) return apollo.code;
+  if (earthsetCommand(message, false)) return 'earthset';
   if (haumeaCommand(message, false)) return 'haumea';
   if (odysseyCommand(message, false)) return 'odyssey';
   if (showGale(message)) return 'gale-sunset';
@@ -172,7 +175,7 @@ export function archiveRequest(message:string, current?:PhotoView) {
   const image = current?.image;
   if (image === opal || image === earthStorm || image === coronagraph || image === gale || image === hexagon) return telescopeRequest(message);
   if (image && 'instrument' in image) {
-    if (image === apollo || image === selkRadar || image === haumea || image === odyssey) return;
+    if (image === apollo || image === selkRadar || image === earthset || image === haumea || image === odyssey) return;
     if (image.instrument === 'mastcam' || image.instrument === 'stis' || image.instrument === 'io' || current?.divider) return;
     if (/^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return image.instrument === 'radar' ? 'vims' : 'polar';
     return telescopeRequest(message);
@@ -185,6 +188,11 @@ export function photoBrief(view: PhotoView, immersive=false) {
   const {image} = view;
   if (view.flyby) return view.flyby.brief(false);
   if ('instrument' in image) {
+    if (image === earthset) {
+      if (view.status !== 'ready') return view.status === 'failed' ? 'Earthset photograph unavailable. Offer Back.' : 'Loading Earthset photograph.';
+      const spot = Object.values(earthsetSpots).find(p=>view.detail?.x===p.x && view.detail.y===1-p.y);
+      return earthsetBrief + (spot ? ' Enlarged ' + spot.name + '.' : view.detail ? ' Free crop.' : ' Full Earthset photograph.');
+    }
     if (image.instrument === 'cutaway') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Haumea artwork unavailable. Offer Back.' : 'Loading Haumea artwork.';
       const spot = Object.values(layers).find(p=>view.detail?.x===p.x && view.detail.y===1-p.y);
@@ -321,6 +329,12 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
       ...view, credits:false, detail: action === 'spot' ? new Vector2(apollo.focus.x, 1-apollo.focus.y) : undefined,
     };
     return;
+  }
+  if (view.image === earthset) {
+    const action = earthsetCommand(message,true);
+    if (!action) return;
+    const spot = action === 'full' ? undefined : earthsetSpots[action];
+    return {...view, credits:false, detail:spot && new Vector2(spot.x, 1-spot.y)};
   }
   if (view.image === haumea) {
     const action = haumeaCommand(message,true);
@@ -473,7 +487,7 @@ export function nextHaumeaLayer(view: PhotoView) {
 
 export function landmark(view: PhotoView) {
   if (view.status !== 'ready') return;
-  if (view.image === haumea) return;
+  if (view.image === earthset || view.image === haumea) return;
   if (view.image === odyssey) return view.detail ? undefined : 'Mount Sharp';
   if (view.earth || view.relief || view.rover || view.player || view.coast || view.divider) return;
   if ('instrument' in view.image) {
@@ -523,7 +537,7 @@ export function landmarkOffset(uv: number, span: number) {
 // never supplies a landing coordinate, even when the image is enlarged.
 export function titanPhotoSite(view: PhotoView) {
   if (!('instrument' in view.image) || view.status !== 'ready') return;
-  if (view.image === apollo || view.image === haumea || view.image === odyssey || view.relief || view.rover || view.divider || view.player || view.image.instrument === 'stis' || view.image.instrument === 'io' || view.image.instrument === 'opal' || view.image.instrument === 'disr' || view.image.instrument === 'disr-descent' || view.image.instrument === 'channels') return;
+  if (view.image === apollo || view.image === earthset || view.image === haumea || view.image === odyssey || view.relief || view.rover || view.divider || view.player || view.image.instrument === 'stis' || view.image.instrument === 'io' || view.image.instrument === 'opal' || view.image.instrument === 'disr' || view.image.instrument === 'disr-descent' || view.image.instrument === 'channels') return;
   return view.image.instrument === 'landing' || view.image.instrument === 'selk-radar' ? 'titan' : 'kraken';
 }
 

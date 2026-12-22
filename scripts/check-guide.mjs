@@ -157,8 +157,8 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.ODYSSEY || process.env.HAUMEA) {
-    const checkPlate = process.env.HAUMEA ? (await import('./check-haumea.mjs')).checkHaumea : (await import('./check-odyssey.mjs')).checkOdyssey;
+  if (process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA) {
+    const checkPlate = process.env.EARTHSET ? (await import('./check-earthset.mjs')).checkEarthset : process.env.HAUMEA ? (await import('./check-haumea.mjs')).checkHaumea : (await import('./check-odyssey.mjs')).checkOdyssey;
     await p.goto('/',{waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
     await p.waitForFunction(()=>window.session);

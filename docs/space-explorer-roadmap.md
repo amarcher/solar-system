@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Look back from Orion
+
+Open [Earthset](https://spaceexplorer.tech/?observation=earthset), [the story](https://spaceexplorer.tech/?story=earthset) or [the headset view](https://spaceexplorer.tech/ar?observation=earthset). Ask Stella “Show me Earthset”, then “Zoom in on Earth”, “Find the horizon”, “Show the craters”, “Full photo” or “Back to the story”. Select a point or pinch to explore the photograph. The headset pinpoint action cycles through all three details.
+
+The [NASA photograph](https://www.nasa.gov/image-article/earthset/) is the full frame from the Artemis II crew on April 6, 2026, resized for display. Orion’s motion carried Earth behind the Moon. The [December 21 Moon Joy release](https://www.nasa.gov/news-release/nasa-moon-joy-exhibit-shares-artemis-ii-with-orlando-travelers/) describes the crew’s selections for Orlando. The photograph is related mission material. Its inclusion in the exhibit is unconfirmed.
+
+Run `node scripts/check-earthset-view.mjs http://localhost:4385` against a production preview. Use EARTHSET=1 with check-guide and XR_GUIDE check-headset for scripted Stella, or XR_BOOT check-headset for simulated installed controller entry.
+
 ### Take a pressure balloon down through Venus’s clouds
 
 Open the [pressure experiment](https://spaceexplorer.tech/planets/venus?descent=1&balloon=1) or open the gauge during the descent and select the balloon. From above the reference layer this pauses at 50.4 km. Press play, scrub or land. The dotted outline marks the original volume. The thermometer changes the blue constant-temperature gas to coral gas at the local air temperature. [Open the temperature comparison](https://spaceexplorer.tech/planets/venus?descent=1&balloon=thermal). The links start at the reference altitude. In the descent, ask Stella to “show me the pressure balloon”, “match air temperature” or “hold gas temperature constant”.

@@ -10,7 +10,7 @@ import { ScenePreview } from '../features/pilot/ScenePreview';
 import { useScenePreview } from '../features/pilot/useScenePreview';
 import { useStorySwipe } from './useStorySwipe';
 import { Terra } from './TerraComparison';
-import { marsPlate, haumeaPlate } from './imagePlates';
+import { marsPlate, earthsetPlate, haumeaPlate } from './imagePlates';
 import { ImagePlate } from '../features/curiosity/OdysseyPlate';
 import { odyssey } from '../features/curiosity/odyssey';
 import { Curiosity } from '../features/curiosity/Curiosity';
@@ -74,7 +74,7 @@ export function NewsReader({
       className={
         reader.terra
           ? 'news-reader news-reader--terra'
-          : reader.panorama || reader.odyssey || reader.haumea
+          : reader.panorama || reader.odyssey || reader.earthset || reader.haumea
             ? 'news-reader news-reader--mars'
             : comparing
               ? 'news-reader news-reader--clipper'
@@ -90,7 +90,7 @@ export function NewsReader({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (reader.clip || comparing || reader.terra || reader.panorama || reader.odyssey || reader.haumea) return;
+        if (reader.clip || comparing || reader.terra || reader.panorama || reader.odyssey || reader.earthset || reader.haumea) return;
         if (e.key === 'ArrowRight') step(1);
         if (e.key === 'ArrowLeft') step(-1);
       }}
@@ -109,6 +109,9 @@ export function NewsReader({
         />
       ) : reader.panorama ? (
         <Curiosity jezero={news.jezero} backLabel={reader.odyssey ? 'Back to Odyssey' : undefined} key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
+      ) : reader.earthset ? (
+        <ImagePlate key="earthset" image={earthsetPlate} focus={reader.earthset.focus} change={news.openEarthset}
+          report={news.earthsetLoaded} failed={reader.earthset.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
       ) : reader.haumea ? (
         <ImagePlate key="haumea" image={haumeaPlate} focus={reader.haumea.focus} change={news.openHaumea}
           report={news.haumeaLoaded} failed={reader.haumea.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
@@ -245,6 +248,12 @@ export function NewsReader({
                   >
                     <img src="/scenes/terra/preview.jpg" alt="Gulf Coast seen by Terra" />
                     <span>2000 ↔ 2026 · NASA Earth Observatory / Lauren Dauphin</span>
+                  </button>
+                )}
+                {news.isEarthset && (
+                  <button type="button" className="news-reader__photo" aria-label="Explore Earthset" onClick={()=>news.openEarthset()}>
+                    <img src="/scenes/earthset-preview.jpg" alt={earthsetPlate.alt} />
+                    <span>Earthset · Artemis II ↗</span>
                   </button>
                 )}
                 {news.isHaumea && (
