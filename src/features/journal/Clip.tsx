@@ -43,6 +43,8 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
   const [seconds, duration] = useState(6);
   const [ascent, rise] = useState(false);
   const [flight, fly] = useState(false);
+  const [audioAvailable, allowAudio] = useState(false);
+  const [music, setMusic] = useState(false);
   const [progress, update] = useState<number>();
   const [failed, fail] = useState(false);
   const [url, setUrl] = useState('');
@@ -53,6 +55,23 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
   }, [visit]);
   const { timeRef } = useAstronomy();
   const pilot = visit?.pilot;
+  const hasScore = !!pilot?.alignmentClock || ascent;
+  const scored = hasScore && music && audioAvailable;
+  useEffect(() => {
+    if (!hasScore) return;
+    let active = true;
+    import('./encode')
+      .then(({ canScore }) => canScore())
+      .then((ok) => {
+        if (active) allowAudio(ok);
+      })
+      .catch(() => {
+        /* Keep video-only export available. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [hasScore]);
   const [start] = useState(() => timeRef.current);
   // Fit the remaining eclipse in the take rather than holding its last frame.
   const rate = pilot?.aim.eclipse
@@ -95,7 +114,7 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
             : rate !== undefined
               ? 'Eclipse · ' + Number(rate.toFixed(2)) + '×'
               : 'Hold position',
-        async (time) => {
+        async (time, cue) => {
           if (time === 0) {
             setManual(true);
             const deadline = performance.now() + 8000;
@@ -137,9 +156,15 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
           // Copy before yielding since the GL drawing buffer is transient.
           root.advance(epoch + time, false);
           ctx.drawImage(root.gl.domElement, 0, 0);
+          if (cue) {
+            const clock = current.current.pilot.alignmentClock;
+            if (!clock) throw new Error('Missing tidal scene');
+            cue(time, clock, root.camera, root.size.width, current.current.pilot.rise?.ink ?? 1);
+          }
           update(Math.floor((100 * time) / seconds));
         },
         signal,
+        scored,
       );
       if (signal.aborted) return;
       const href = URL.createObjectURL(file);
@@ -226,6 +251,16 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
           }}
         >
           {mark(icons.up)}
+        </button>
+      )}
+      {hasScore && audioAvailable && (
+        <button
+          aria-label="Include tidal music"
+          title="Include tidal music"
+          aria-pressed={scored}
+          onClick={() => setMusic(!music)}
+        >
+          {mark(scored ? icons.soundHigh : icons.soundOff)}
         </button>
       )}
       {canFly && (

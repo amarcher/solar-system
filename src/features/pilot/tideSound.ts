@@ -13,7 +13,7 @@ export function tideLevel(id: ResonantMoon, stretch: number) {
   return 0.012 + 0.18 * Math.min(1, Math.max(0, amount)) ** 2;
 }
 
-function score(ctx: AudioContext, bus: GainNode) {
+export function tideScore(ctx: BaseAudioContext, bus: GainNode) {
   function voice(id: ResonantMoon, hz: number) {
     const gain = ctx.createGain();
     gain.gain.value = 0;
@@ -31,21 +31,32 @@ function score(ctx: AudioContext, bus: GainNode) {
       wave.connect(partial).connect(gain);
       wave.start();
     }
-    return (clock: ResonanceClock, camera: Camera, width: number, eyes?: readonly Camera[]) => {
-      const now = ctx.currentTime;
+    return (
+      clock: ResonanceClock,
+      camera: Camera,
+      width: number,
+      eyes: readonly Camera[] | undefined,
+      now: number,
+    ) => {
       gain.gain.setTargetAtTime(tideLevel(id, clock.figures[id].stretch), now, 0.05);
       pan.pan.setTargetAtTime(clock.stereo.pan(id, camera, width, eyes), now, 0.035);
     };
   }
   // A fixed G major chord. Only the rendered deformation drives dynamics.
   const voices = [voice('io', 490), voice('europa', 294), voice('ganymede', 196)];
-  return (clock: ResonanceClock, camera: Camera, width: number, eyes?: readonly Camera[]) => {
-    for (const play of voices) play(clock, camera, width, eyes);
+  return (
+    clock: ResonanceClock,
+    camera: Camera,
+    width: number,
+    eyes?: readonly Camera[],
+    now = ctx.currentTime,
+  ) => {
+    for (const play of voices) play(clock, camera, width, eyes, now);
   };
 }
 
 export function useTideSound(active: boolean, talking: boolean, paused: boolean) {
-  const sound = useEnvironmentSound(active ? 'tide' : undefined, talking, paused, score, tideMusic);
+  const sound = useEnvironmentSound(active ? 'tide' : undefined, talking, paused, tideScore, tideMusic);
   return {
     ...sound,
     answer(question: string) {

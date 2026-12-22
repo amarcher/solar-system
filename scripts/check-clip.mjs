@@ -8,18 +8,23 @@ const browser = await chromium.launch({
 });
 const seconds = Number(process.env.CLIP_SECONDS || 6);
 const frames = seconds * 30;
+const music = process.env.TIDE_MUSIC === '1';
 const rise = process.env.RISE === '1';
 const scenes = {
   eclipse: '/?scene=eclipse&viewpoint=1,0,0,0.125,' + Date.parse('2025-03-14T04:55:00Z') + ',2,0',
   kraken: '/?scene=kraken&coast=2&viewpoint=1,0,-0.115,1,0,-52.385834,3.799999,3.8,3.9782,1,0',
   europa:
     '/planets/jupiter/moons/europa?scene=orbit&phases=12qy5ox3dtvxns6kxkwsjo6ud5ri3vlse0npezeaq0idfiyp0mxeo1twdx8u6tl76fz5mpx1itnn7xepfo9pvz101ncabx8c8m9ht&viewpoint=1,0,0,1,0,1',
+  ...(process.env.SCENE === 'lineup'
+    ? { lineup: '/?scene=tide-lineup&viewpoint=1,0,0,1,1,2.4231,0,1,0' }
+    : {}),
   resonance: '/?scene=resonance&viewpoint=1,0,0,1,1,2.4231,1,1,0',
 };
 try {
   for (const [scene, path] of Object.entries(scenes)) {
     if (rise && !['resonance', 'europa'].includes(scene)) continue;
     if (process.env.SCENE && scene !== process.env.SCENE) continue;
+    if (music && scene !== 'resonance' && scene !== 'lineup' && !rise) continue;
     const touch = scene === 'europa';
     const p = await browser.newPage({
       baseURL,
@@ -53,6 +58,10 @@ try {
           };
       });
     });
+    if (process.env.NO_AAC)
+      await p.addInitScript(() => {
+        delete window.AudioEncoder;
+      });
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
 
@@ -65,6 +74,13 @@ try {
       if (touch) await press('9:16');
       await press('Compose video');
       if (rise) await press('Rise from Europa');
+      if (music) {
+        const toggle = p.getByRole('button', { name: 'Include tidal music' });
+        await toggle.waitFor();
+        assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+        await press('Include tidal music');
+        assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+      }
       await press(seconds + 's');
       if (scene === 'kraken') await press('Forward flight');
       await p.waitForTimeout(750);
@@ -77,6 +93,9 @@ try {
           (_, i) => 0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2],
         );
       });
+      if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + scene + '.png' });
+      if (process.env.NO_AAC)
+        assert.equal(await p.getByRole('button', { name: 'Include tidal music' }).count(), 0);
       await p.evaluate(() => (window.traces = []));
       await press('Render MP4');
       const link = p.getByRole('link', { name: 'Download MP4' });
@@ -94,14 +113,57 @@ try {
           '-show_streams',
           '-show_format',
           '-show_entries',
-          'frame=best_effort_timestamp_time',
+          'frame=media_type,best_effort_timestamp_time',
           '-of',
           'json',
           file,
         ]),
       );
       const [track] = probe.streams;
-      assert.equal(probe.streams.length, 1);
+      assert.equal(probe.streams.length, music ? 2 : 1);
+      if (music) {
+        const audio = probe.streams.find((s) => s.codec_type === 'audio');
+        console.log('Soundtrack', audio?.codec_name, audio?.channels, audio?.duration, audio?.start_time);
+        assert.equal(audio?.codec_name, 'aac');
+        assert.equal(audio.channels, 2);
+        assert.ok(Math.abs(+audio.duration - seconds) < 0.08);
+        assert.ok(Math.abs(+probe.format.duration - seconds) < 0.002);
+        assert.match(probe.format.tags.comment, /synthesized tones/);
+        const pcm = execFileSync(
+          'ffmpeg',
+          ['-v', 'error', '-i', file, '-map', '0:a', '-ar', '48000', '-f', 'f32le', '-'],
+          { maxBuffer: (seconds + 1) * 48000 * 8 },
+        );
+        const frames = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4);
+        // Compare the three fundamentals in the decoded file, independent of render speed.
+        const tones = (at) =>
+          [490, 294, 196].map((hz) =>
+            [0, 1].map((channel) => {
+              let x = 0,
+                y = 0;
+              for (let i = 0; i < 4800; i++) {
+                const v = frames[2 * (Math.round(at * 48000) + i) + channel];
+                const angle = (2 * Math.PI * i * hz) / 48000;
+                x += v * Math.cos(angle);
+                y += v * Math.sin(angle);
+              }
+              return Math.hypot(x, y) / 2400;
+            }),
+          );
+        const start = tones(0.5),
+          end = tones(seconds - 0.6);
+        assert.ok(end.flat().every((v) => v > 0.0001));
+        if (rise) assert.ok(start.flat().every((v) => v < 0.00001));
+        else if (scene === 'lineup') {
+          assert.ok(start[0][0] > start[0][1] && start[2][0] < start[2][1]);
+          assert.ok(Math.abs(start[1][0] - start[1][1]) < 0.001);
+        } else {
+          const later = tones(3.5);
+          assert.ok(start[0][0] > start[0][1] && later[0][0] < later[0][1]);
+        }
+        assert.equal(await p.locator('.scene-photo video').evaluate((v) => v.muted), false);
+      }
+      probe.frames = probe.frames.filter((frame) => frame.media_type === 'video');
       assert.equal(track.codec_name, 'h264');
       assert.equal(track.width, touch ? 1080 : 1920);
       assert.equal(track.height, touch ? 1920 : 1080);

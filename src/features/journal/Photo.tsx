@@ -166,7 +166,7 @@ function Composer({ path, resize, close, title, ...scene }: Props & { title: str
           aria-label={title}
           style={{ visibility: visible ? 'visible' : 'hidden', display: clip ? 'none' : undefined }}
         />
-        {clip && <video aria-label="Clip preview" src={clip} controls playsInline muted />}
+        {clip && <video aria-label="Clip preview" src={clip} controls playsInline />}
         {(!visible || error) && (
           <span role="status">
             {error ? 'Image unavailable. Try another format or return to flight.' : 'Rendering…'}
