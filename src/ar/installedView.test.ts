@@ -29,6 +29,17 @@ it('opens named scenes at rest without inventing a partial pose', () => {
   })) expect(jupiterLesson(installedView('/?scene=' + scene)!)).toMatchObject({ target, phase: 0 });
 });
 
+it('opens only a named Io transit, never a partial pose or a different lesson', () => {
+  for (const path of ['/', '/ar', '/ar/']) {
+    const link = path + '?scene=io-transit';
+    expect(installedView(link + '&utm_source=instagram')).toBe('?scene=io-transit');
+    expect(jupiterLesson(installedView(link)!)).toBeUndefined();
+    for (const extra of ['&scene=kraken', '&viewpoint=1,0', '&phases=bad', '&part=rotors'])
+      expect(installedView(link + extra)).toBeUndefined();
+  }
+  expect(installedView('/view/io-transit/1,0,0,1/')).toBeUndefined();
+});
+
 it('opens the same Io cutaway from an unposed browser link and a shell link', () => {
   const direct = jupiterLesson(installedView('/ar?scene=io-flex&section=io')!);
   expect(direct).toMatchObject({ target: 'io', phase: 0, insideIo: true });

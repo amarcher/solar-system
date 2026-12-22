@@ -1796,6 +1796,28 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.IO_CONTACT) {
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    try {
+      await say('Show me Io crossing Jupiter from Europa');
+      await wait('Staged Io transit');
+      await say('Pause at full transit');
+      await wait('Replaying from the start');
+      await p.waitForFunction(()=>updates.some(m=>m.includes('Paused.')&&m.includes('Io is fully projected')));
+      await say('Show me this from orbit');
+      await wait('The gold cone spans');
+      await say('Back to the ice');
+      await p.waitForFunction(()=>updates.at(-1).includes('Staged Io transit')&&updates.at(-1).includes('Paused.'));
+      assert.deepEqual(errors,[]);
+      console.log('Stella paused at full transit and retained the alignment through orbit and back.');
+    } catch(error) {
+      console.log(await p.evaluate(()=>updates.slice(-3).map(m=>m.slice(-540))));
+      throw error;
+    }
+    await browser.close();process.exit(0);
+  }
   if (process.env.GAIA) {
     await p.goto('/');
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

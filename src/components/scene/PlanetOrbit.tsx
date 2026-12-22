@@ -192,6 +192,9 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
   const ice = useMemo(() => roomSite === 'europa' ? iceVolume() : undefined, [roomSite]);
   useEffect(() => () => ice?.dispose(), [ice]);
   const lighting = useMemo(() => illuminated ? localLight(planet, ice) : undefined, [illuminated, planet, ice]);
+  // The scripted crossing uses only the four sky-guide moons. Random
+  // phases of enlarged minor moons could put a second disk in front of Io.
+  const transitCast = visit?.pilot?.place.feature === 'io-transit' && planet.id === 'jupiter' ? major : moons;
   const casters = useMemo(() => resonance ? major.filter(m => resonant(m.id)) : major, [major, resonance]);
   const pass = planet.id === 'jupiter' ? roomPass?.id ?? visit?.pilot?.place.ioPass : undefined;
   useFrame(({camera})=>lighting?.update(casters, planet.id==='earth'?camera.userData.tychoDawn:undefined, !!pass, roomPass?.sunlight ?? roomSun, disk?.radius === undefined ? room?.radiusBoost : disk.radius - planet.visualRadius, disk),-.5);
@@ -216,7 +219,7 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
         {guides && clock && !roomSite && !countFocus && !visit?.pilot?.cinema &&
           <CallistoArc clock={clock} tilt={planet.axialTilt} spacing={spacing} />}
         {guides && attraction && !visit?.pilot?.cinema && <PullGuide acceleration={acceleration ?? visit?.pilot?.acceleration} pair={attraction} guides={guides} />}
-        {showMoons && moons.filter(m=>!resonance || resonant(m.id)).map((moon) => (
+        {showMoons && transitCast.filter(m=>!resonance || resonant(m.id)).map((moon) => (
           <MoonOrbit
             key={moon.id}
             moon={moon}

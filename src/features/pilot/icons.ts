@@ -72,6 +72,7 @@ export const icons = {
   nextStop: 'M4 12h16m-7-7 7 7-7 7',
   climb: 'M4 16l8-7 8 7M4 10l8-7 8 7M4 21h16',
   up: 'M5 11l7-7 7 7M12 4v13M4 21h16',
+  transitStop: 'M12 2a10 10 0 1 0 .01 0M5 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M14 9v6M17 9v6',
   pause: 'M8 5v14M16 5v14',
   play: 'M6 4l13 8-13 8Z',
   stella: 'M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z',

@@ -67,7 +67,14 @@ export function linkedViewSearch(link: string | null) {
   if (index < 0 || !['/', '/ar', '/ar/'].includes(path)) return;
   const query = new URLSearchParams(address.slice(index + 1));
   const scene = query.get('scene');
-  if (!scene || !scenes.has(scene) || query.getAll('scene').length !== 1) return;
+  if (!scene || query.getAll('scene').length !== 1) return;
+  // The headset restages the alignment around the visitor's heading.
+  // A named replay is valid here, but there is no portable camera snapshot.
+  if (scene === 'io-transit') {
+    if (query.has('viewpoint') || [...options].some(key => query.has(key))) return;
+    return '?scene=io-transit';
+  }
+  if (!scenes.has(scene)) return;
   const params = new URLSearchParams({ scene });
   for (const [key, value] of query) {
     if (key !== 'viewpoint' && !options.has(key)) continue;

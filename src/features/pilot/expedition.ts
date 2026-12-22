@@ -163,6 +163,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       ' — ' +
       (aim.cruise?.moving ? 'flying over' : aim.cruise ? 'hovering above' : 'standing on') +
       ' Europa’s ice. Offer “rise from Europa” for a staged ascent to the three resonant moons. The reddish fractures and ridges are an artist’s impression. Motion is accelerated. Ask “Which moons are above the horizon?” or “Where is Io?” for a live reading. “Look at Io”, “look at Ganymede” and “look at Callisto” turn once from here without landing or locking on. Offer “start flying”, “hover” or “show me Jupiter’s tides”.';
+  if (place.feature === 'io-transit') scene += ' Offer “pause at full transit” to replay until Io is entirely in front of Jupiter as seen from Europa. ';
   if (place.ioPass && place.level === 'orbit')
     scene +=
       ' Same staged Io passage with compressed distances. Io travels on the inner orbit. ' +

@@ -9,7 +9,7 @@ import {
   shadowCenter,
   shadowReport,
   type ShadowMesh,
-  diskContact,
+  diskContact, fullTransit,
   transitRadius,
   placeSightline,
   type SightlineMesh,
@@ -31,7 +31,7 @@ export function TransitGuide({
 }: {
   sunlight: Vector3;
   room: { radiusBoost: number };
-  report: (state: string) => void;
+  report: (state: string, full: boolean) => void;
 }) {
   const shadow = useRef<ShadowMesh>(null);
   const sightline = useRef<SightlineMesh>(null);
@@ -64,7 +64,7 @@ export function TransitGuide({
     const state = contact + ' ' + ioShadow + companion;
     if (last.current !== state) {
       last.current = state;
-      report(state);
+      report(state, contact === fullTransit);
     }
   }, -0.75);
   return <EuropaSightline sightline={sightline} shadow={shadow} />;

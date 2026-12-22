@@ -11,7 +11,7 @@ export function installedView(link: string | null) {
   if (!search) return;
   const params = new URLSearchParams(search);
   const scene = params.get('scene');
-  if (params.has('viewpoint') || scene === 'europa-eclipse') return search;
+  if (params.has('viewpoint') || scene === 'europa-eclipse' || scene === 'io-transit') return search;
 
   const aim = neutral();
   const origin = 'https://spaceexplorer.tech';
