@@ -103,3 +103,17 @@ it('does not turn an ambiguous link or a bad snapshot into a new landing', () =>
     '/other?scene=callisto-basin', '/?scene=orbit&moon=io&viewpoint=1,0,0,1,1,1',
   ]) expect(moonView(address)).toBeUndefined();
 });
+
+it('starts the Europa ascent at the ice in both headset entry paths', () => {
+  for (const path of ['/', '/ar', '/ar/']) {
+    const link = path + '?scene=resonance&rise=europa';
+    const site = moonView(link + '&utm_source=guide')!;
+    expect(site.rise).toBe(true);
+    expect(site.id).toBe('europa');
+    expect(site.normal.distanceTo(new Vector3(-.6, .8, 0))).toBeLessThan(.00001);
+    expect(site.paused).toBe(false);
+    for (const extra of ['rise=europa', 'scene=orbit', 'follow=io', 'pull=tides', 'viewpoint=1', 'journey=x'])
+      expect(moonView(link + '&' + extra)).toBeUndefined();
+  }
+  expect(moonView('/?scene=resonance')).toBeUndefined();
+});

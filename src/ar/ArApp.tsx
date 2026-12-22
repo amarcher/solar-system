@@ -175,7 +175,7 @@ export default function ArApp() {
   const eclipseLink = new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined;
   const titan = useMemo(() => titanView(sceneSearch), [sceneSearch]);
   const [lesson] = useState(() => {
-    if (coastLink) return;
+    if (coastLink || moonLink) return;
     // A plain /ar scene link has no shell to supply its initial moon phase.
     if (!linkedPath && !new URLSearchParams(sceneSearch).has('viewpoint')) {
       return jupiterLesson(installedView('/ar' + sceneSearch) ?? '');
@@ -358,7 +358,7 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='apollo11' ? 'Tranquility Base' : observationLink==='haumea' ? 'Inside Haumea' : observationLink==='odyssey' ? 'Mars Odyssey' : observationLink==='gale-sunset' ? 'Sunset on Mars' : observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='solargraph' ? 'Sunsets at 60° N' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='apollo11' ? 'Tranquility Base' : observationLink==='haumea' ? 'Inside Haumea' : observationLink==='odyssey' ? 'Mars Odyssey' : observationLink==='gale-sunset' ? 'Sunset on Mars' : observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='solargraph' ? 'Sunsets at 60° N' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink?.rise ? 'Rise from Europa' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route.href}>
             {route.label}
           </a>}
@@ -369,7 +369,9 @@ export default function ArApp() {
             </p>
           ) : (
             <>
-              <p className="ar-page__text">{coastLink&&!prepared?'Preparing the shore…':lunarLink?'Select the Moon to see the eclipse from Earth. In VR, choose Tycho and look up.':observationLink==='apollo11' ? 'Find the photographer in Buzz Aldrin’s visor.' : observationLink==='haumea' ? 'Explore an artist’s view of a world with two moons.' : observationLink==='odyssey' ? 'Explore Gale Crater from orbit and with Curiosity.' : observationLink==='gale-sunset' ? 'Watch the Sun set from Curiosity’s camera in Gale Crater.' : observationLink==='hexagon' ? 'Watch ten hours of polar weather through Cassini’s cameras.' : observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='solargraph' ? 'Face west near Saint Petersburg. Select a sunset or compare June and December.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink
+              <p className="ar-page__text">{coastLink&&!prepared?'Preparing the shore…':lunarLink?'Select the Moon to see the eclipse from Earth. In VR, choose Tycho and look up.':observationLink==='apollo11' ? 'Find the photographer in Buzz Aldrin’s visor.' : observationLink==='haumea' ? 'Explore an artist’s view of a world with two moons.' : observationLink==='odyssey' ? 'Explore Gale Crater from orbit and with Curiosity.' : observationLink==='gale-sunset' ? 'Watch the Sun set from Curiosity’s camera in Gale Crater.' : observationLink==='hexagon' ? 'Watch ten hours of polar weather through Cassini’s cameras.' : observationLink==='huygens' ? 'Compare life-size models with the photograph from Titan’s surface.' : observationLink==='solargraph' ? 'Face west near Saint Petersburg. Select a sunset or compare June and December.' : observationLink==='sunsets' ? 'Face west in Santa Monica. Select a light on the horizon to revisit that sunset.' : moonLink?.rise
+                ? 'Start on the ice in VR or choose Enter Europa in your room. Select the orbit icon or say “Rise from Europa” to lift off.'
+                : moonLink
                 ? 'Hover above the site in VR or find the gold marker on the moon in your room.'
                 : eclipseLink
                 ? 'In VR, press play to watch Io eclipse the Sun over Europa’s ice. In your room, follow Io’s shadow to the gold dot on Europa. Sizes and distances are illustrated.'

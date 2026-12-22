@@ -6,6 +6,10 @@
 
 [Start on the ice](https://spaceexplorer.tech/?scene=resonance&rise=europa) and watch the camera rise into the [4:2:1 demonstration](https://spaceexplorer.tech/planets/jupiter?scene=resonance&journey=outer-worlds). Opening the demonstration directly reveals the live orbit tracks over a rendered Jupiter. No moon positions are prepainted on the globe. The ascent uses a separate view of the ice for each orientation.
 
+Open More and select the headset icon to start at the same site in VR. In room mode, the gold pin marks the launch site. Select Enter Europa to step onto the ice. The headset waits for the visitor to choose the orbit icon or ask Stella to “Rise from Europa”. Pause holds the climb while moving moons keep their time. The return action restores the launch site. Head tracking controls the view throughout.
+
+Run `XR_EUROPA_RISE=1 XR_LESSON=vr node scripts/check-headset.mjs http://localhost:4331` for browser transfer and `XR_EUROPA_RISE=1 XR_LESSON=ar XR_HANDOFF=1 node scripts/check-headset.mjs http://localhost:4331` for the installed link. These use emulated tracking and controllers. Check physical comfort, passthrough and casting separately on Quest.
+
 Run `BASE_URL=http://localhost:4331 node scripts/check-titan-first-frame.mjs` for delayed textures and gallery entry, and `node scripts/check-cold-arrivals.mjs` for 28 cold-start cases. Use `node scripts/check-resonance.mjs http://localhost:4331` to compare Io’s motion with circular and eccentric orbits. Measure the globe under the orbital plane, since its plume shares the same picking ID. Recapture with `node scripts/capture-jupiter-arrivals.mjs` followed by `node scripts/arrival-previews.mjs`.
 
 An extended Chrome check of the Orrery and Kraken Mare found no blank central frames during automatic resolution reduction or viewport resizing. A black flash during sustained headset use remains unverified.

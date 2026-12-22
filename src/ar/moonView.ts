@@ -19,10 +19,13 @@ export function moonView(link: string) {
   if (!match && !browser && path !== '/') return;
   const search = address.slice(path.length);
   const params = new URLSearchParams(search);
-  for (const key of ['moon', 'viewpoint', 'scene', 'phases'])
+  for (const key of ['moon', 'viewpoint', 'scene', 'phases', 'rise'])
     if (params.getAll(key).length > 1) return;
   const scene = params.get('scene') ?? '';
-  const named = scene === 'europa' ? scene : isFlyover(scene) ? flyoverWorld[scene] : undefined;
+  // Start at the film's launch site. Only the viewer initiates motion in XR.
+  const rise = scene === 'resonance' && params.get('rise') === 'europa';
+  if (rise && ['journey', 'follow', 'pull', 'alignment', 'compare', 'section'].some(key => params.has(key))) return;
+  const named = rise ? 'europa' : scene === 'europa' ? scene : isFlyover(scene) ? flyoverWorld[scene] : undefined;
   if (named) {
     if (match || params.has('moon') || params.has('viewpoint') || params.has('phases')) return;
   } else if (path === '/' || scene !== 'orbit' || !params.has('viewpoint')) return;
@@ -35,6 +38,7 @@ export function moonView(link: string) {
 
   return {
     ...moonPose(id, view.aim.cruise ?? launch(id), view.aim.yaw),
+    rise,
     paused: view.paused,
     meanSky: view.meanSky,
     localTide: view.localTide,

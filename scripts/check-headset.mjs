@@ -56,6 +56,13 @@ function install(vrOnly) {
           window.marsView=[360+Math.atan2(-point.z,point.x)*180/Math.PI,-Math.asin(point.y)*180/Math.PI];
         }
       }
+      if (window.entrySky && gl.xr.isPresenting && cam.isArrayCamera && window.entrySky.length < 10) {
+        let stars = false;
+        s.traverseVisible(o => {
+          if (o.isPoints && o.material.isPointsMaterial && o.material.opacity > 0) stars = true;
+        });
+        window.entrySky.push(stars);
+      }
       window.eye = cam;
       window.xr = gl.xr;
       window.jupiterClouds = () => {
@@ -7651,10 +7658,12 @@ try {
     process.exit(0);
   }
   const flightLink = process.env.XR_FLIGHT_LINK;
-  const moonLink = flightLink?.split('-')[0] ?? process.env.XR_MOON_LINK;
+  const ascentLink = !!process.env.XR_EUROPA_RISE;
+  if (ascentLink) await page.addInitScript(()=>{ window.entrySky = []; });
+  const moonLink = ascentLink ? 'europa' : flightLink?.split('-')[0] ?? process.env.XR_MOON_LINK;
   const titanLink = process.env.XR_TITAN;
   const linkedTide = !!(moonLink && !flightLink && process.env.LOCAL_TIDE);
-  const moonPath = '/planets/jupiter/moons/'+moonLink+'?scene=orbit&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1'
+  const moonPath = ascentLink ? '/?scene=resonance&rise=europa' : '/planets/jupiter/moons/'+moonLink+'?scene=orbit&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1'
     + (linkedTide ? '&localTide=1' : '');
   let savedContact;
   if (process.env.XR_HANDOFF && moonLink && !flightLink) {
@@ -7699,6 +7708,7 @@ try {
       await page.waitForTimeout(950);
       if (!await page.getByRole('button',{name:'More',exact:true}).isVisible()) await page.keyboard.press('m');
       await page.getByRole('button',{name:'More',exact:true}).click();
+      if (ascentLink && process.env.SHOTS) await page.screenshot({path:'/tmp/headset-rise-web.png'});
     } else if (titanLink) {
       await page.goto(titanLink === 'craft'
         ? '/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
@@ -7789,11 +7799,51 @@ try {
       await checkTide(vr);
       const restored = await readSite();
       console.log(mode,moonLink,restored);
-      const expected = !flightLink ? [-.168,.224,-.96] : moonLink === 'io' ? [-.194662,.364677,.910559] : [-.6,.8,0];
+      const expected = !flightLink && !ascentLink ? [-.168,.224,-.96] : moonLink === 'io' ? [-.194662,.364677,.910559] : [-.6,.8,0];
       const errorAtStart = site => Math.hypot(...site.normal.map((v,i)=>v-expected[i]));
       assert.ok(errorAtStart(restored)<.0001);
-      if(!vr) assert.ok(restored.facing>.99);
+      // The ascent link starts a moving sky. The marker rotates with Europa.
+      if(!vr) assert.ok(restored.facing > (ascentLink ? .9 : .99));
       await glance();
+      if (ascentLink) {
+        const entry = await page.evaluate(()=>window.entrySky);
+        console.log('Visible star points during placement', entry);
+        assert.deepEqual(entry, Array(10).fill(vr));
+        const checkIce = async () => {
+          await page.waitForFunction(()=>!!scene.getObjectByName('surface-tiles-europa'));
+          await page.waitForTimeout(700);
+          const site = await readSite(true);
+          console.log('On ice',site);
+          assert.ok(errorAtStart(site)<.0001);
+        };
+        if (!vr) await click('Enter Europa');
+        await checkIce();
+        await shot(mode+'-rise-site');
+        await glance();
+        await page.waitForFunction(()=>!!panels()['Rise from Europa']);
+        await click('Rise from Europa');
+        await page.waitForFunction(()=>eye.parent.scale.x>.1);
+        await click('Pause');
+        await page.waitForFunction(()=>!!panels().Resume);
+        const scale=await page.evaluate(()=>eye.parent.scale.x);
+        await page.waitForTimeout(500);
+        assert.equal(await page.evaluate(()=>eye.parent.scale.x),scale);
+        await shot(mode+'-rise-mid');
+        await click('Resume');
+        await page.waitForFunction(()=>scene.getObjectByName('resonance-plane-io') &&
+          !scene.getObjectByName('surface-tiles-europa') && Math.abs(eye.parent.scale.x-.9/.35)<.001, undefined, {timeout:30000});
+        await shot(mode+'-rise-orbit');
+        await click('Return to Europa launch site');
+        await checkIce();
+        if (!vr) {
+          await click('Back to my room');
+          await page.waitForFunction(()=>!scene.getObjectByName('surface-tiles-europa'));
+        }
+        assert.deepEqual(errors,[]);
+        console.log('Europa ascent and return passed', mode);
+        await browser.close();
+        process.exit(0);
+      }
       if (flightLink && vr) {
         await click('Pause');
         await page.waitForFunction(()=>panels().Resume);
