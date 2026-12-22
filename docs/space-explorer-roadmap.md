@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Hear the shoreline around you
+
+[Listen from the bank of Kraken Mare](https://spaceexplorer.tech/?scene=kraken&coast=2&viewpoint=1,0,-0.14,1,-26,246,3.4,3,0,0,0). With headphones on, open More, enable the speaker and turn away from the sea. The nearest breaker and up to two flanking patches follow the rendered bank. Their timing follows the three long illustrated swells. Head or camera orientation changes their binaural positions. Ripples directly below fade over dry ground. These sounds are an artistic interpretation.
+
+Run `SHORE=1 node scripts/check-titan-sound.mjs http://localhost:4331` and repeat with `TOUCH=1`. The headset sound check below measures left and right audio from the closest patch while turning, looking back and looking down. Add `XR_RAIN=1` to exercise the rain mix. Check perceived direction, comfort and audio cost on a worn Quest separately.
+
 ### Keep the first view visible on a cold connection
 
 Shared Titan, Jovian moon, tidal lineup and lunar eclipse links start with a small copy of their opening frame embedded in the initial stylesheet. The full cover sharpens the same composition while WebGL loads. After recapturing any images under `public/scenes/arrival`, run `node scripts/arrival-previews.mjs` to refresh the embedded copies.

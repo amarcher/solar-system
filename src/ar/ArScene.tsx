@@ -1032,7 +1032,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const plumePaths=usePlumePaths(moon?.anchor.id==='io',()=>{if(visiting?.moving)steerMoon(false)});
   const lightning=useLightning(clouds?.world === 'jupiter',reducedMotion);
   const windSound = useCloudSound(clouds?.world, stella === 'on' || stella === 'connecting', !!clouds?.paused);
-  const [soundRight] = useState(() => new Vector3());
+  const [soundOrientation] = useState(() => new Quaternion());
   const [soundEye] = useState(() => new Vector3());
   const tidalView = rhythm && !!focusId && resonant(focusId) && !active && !lineup && !visiting && !surface;
   const tideSource=tidalView && tides && field?.target===focusId ? field : undefined;
@@ -2133,8 +2133,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       origin.current.quaternion.copy(surface.anchor.turn);
       if (titanSound.enabled) {
         trackedHead(soundEye).applyQuaternion(a.turn).add(a.position);
-        soundRight.set(1,0,0).applyQuaternion(camera.quaternion).applyQuaternion(a.turn);
-        titanSound.update(soundEye.x, soundEye.y, soundEye.z, soundRight.x, soundRight.z,
+        soundOrientation.multiplyQuaternions(a.turn, camera.quaternion);
+        titanSound.update(soundEye.x, soundEye.y, soundEye.z, soundOrientation,
           a.mare, surface.clock.value, session?.visibilityState !== 'visible',rainfall(surface.shower,surface.clock.value),byVehicle?drive.motion:undefined);
       }
     }
