@@ -43,7 +43,7 @@ import { vertex, beams, glow } from '../../components/scene/SolarLight';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { Planet } from '../../types/celestialBody';
 import { getMoonById } from '../../data/moons';
-import { placeShadow, shadowCenter, shadowReport, type ShadowMesh, diskContact, transitRadius, placeSightline, type SightlineMesh } from '../pilot/ioTransit';
+import { fullTransit, placeShadow, shadowCenter, shadowReport, type ShadowMesh, diskContact, transitRadius, placeSightline, type SightlineMesh } from '../pilot/ioTransit';
 import { galilean } from '../pilot/galileanSky';
 import { horizonBand } from '../pilot/expedition';
 import { europaObserver } from '../pilot/flight';
@@ -935,7 +935,7 @@ export function VisitRig({
         if (pilot.reportCrossing) {
           const contact = diskContact(right.subVectors(io, observer), up.subVectors(center, observer), radius, r);
           const status = contact + ' ' + shadowReport(hit, center, observer);
-          if (pilot.ioCrossing !== status) pilot.reportCrossing(status);
+          if (pilot.ioCrossing !== status) pilot.reportCrossing(status, contact === fullTransit);
         }
       }
     }

@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
+const origin = new URL(process.env.BASE_URL ?? 'http://localhost:4318').origin;
 const browser = await chromium.launch({
   channel: 'chrome',
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
@@ -19,7 +20,7 @@ try {
   });
   p.on('pageerror', (e) => errors.push(e.message));
   await p.route('**/*', (r) =>
-    new URL(r.request().url()).origin === 'http://localhost:4318' ? r.continue() : r.abort(),
+    new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
   );
   await p.addInitScript(() => {
     window.ms = 0;
@@ -83,7 +84,7 @@ try {
       };
     });
   });
-  await p.goto('http://localhost:4318/?scene=io-transit');
+  await p.goto(origin + '/?scene=io-transit');
   await p.waitForLoadState('networkidle');
   await p.waitForFunction(() => window.gap);
   await p.mouse.move(5, 5);
@@ -228,6 +229,27 @@ try {
     await field.waitFor({ state: 'hidden' });
     if (reduced) await p.keyboard.press('Space');
     checkPass(await run(300));
+    if (portrait) {
+      await p.touchscreen.tap(35,155);
+      await p.getByRole('button',{name:'More',exact:true}).tap();
+      await p.getByRole('button',{name:'Replay and pause at full transit'}).tap();
+    } else {
+      await p.keyboard.press('v');
+      await field.fill('Pause at full transit');
+      await field.press('Enter');
+      await field.waitFor({ state:'hidden' });
+    }
+    const held = await run(228);
+    const first = held.findIndex(row => row.near && row.gap < -2 * row.r);
+    assert.ok(first > 0 && first < held.length - 24);
+    const final = held.at(-1);
+    assert.ok(final.near && final.gap < -2 * final.r);
+    assert.ok(Math.abs(held[first+5].gap - final.gap) < 1e-7, 'stop overshot full contact');
+    assert.ok(held.slice(-24).every(row => Math.abs(row.gap - final.gap) < 1e-7));
+    console.log('Full disk from Europa, first contact and stop', first, final.gap, final.r);
+    if(process.env.SHOTS) await p.screenshot({path:'/tmp/io-held-'+(portrait?'phone':'desktop')+'.png'});
+    await p.keyboard.press('Space');
+    assert.ok(Math.abs((await run(20)).at(-1).gap - final.gap) > .001);
     if (folder)
       await Promise.all(
         rows.map((v, i) => writeFile(folder + '/' + i + '.jpg', Buffer.from(v.image, 'base64'))),

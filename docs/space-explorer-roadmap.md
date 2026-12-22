@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Stop Io just inside Jupiter’s limb
+
+[Watch from Europa](https://spaceexplorer.tech/?scene=io-transit) and ask Stella “Pause at full transit” or open More and select the disk with pause bars. This replays from the beginning, then holds when Io is nearer and its whole disk fits inside Jupiter’s as seen from the ice. The web replay shows the four Galilean moons. Pull back with ↑ and return with ↓. Space resumes. The [headset model](https://spaceexplorer.tech/ar?scene=io-transit) stages Io and Europa relative to the visitor’s heading. It opens a fresh replay. A gold cone shows Jupiter’s apparent disk from Europa and blue follows Io’s shadow. Both scenes use compressed distances and exaggerated disks.
+
+Use `BASE_URL=http://localhost:4331 node scripts/check-io-pass.mjs` with and without REDUCED=1. SHADOW=1 isolates the change in Jupiter’s lighting. IO_CONTACT=1 with the guide and headset scripts checks voice, the shell link and the room control. Both simulated XR modes measured Io’s whole disk inside Jupiter’s from the cone tip. A worn-device check remains open.
+
 ### See why the stars loop
 
 [Gaia star dance](https://spaceexplorer.tech/?observation=gaia) opens from the [NASA report](https://spaceexplorer.tech/?story=gaia), Stella or [XR](https://spaceexplorer.tech/ar?observation=gaia). Tap to isolate a nearby star. Drag through time or ask for parallax alone, then proper motion alone. See [field selection and scale](assets/gaia.md). Run `node scripts/check-gaia.mjs` against a production build to measure the highlighted star’s position over a year. Use GAIA=live with the guide and headset checks for the round trip.

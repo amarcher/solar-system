@@ -83,6 +83,7 @@ import { shoreline, coastContext } from './coastalGuide';
 import { guideRequest, namedFlight, nearbyRequest } from '../../voice/guideRequests';
 import { oneLapRequest, isNamedStop, openingStop, stopScene, isIoExtreme, ResonanceClock, type AlignmentRequest } from './alignment';
 import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { transitCue, transitStopRequest } from './ioTransit';
 import { commandShortcut, runFlightAction } from './flightAction';
 import { flexScenes, flexTarget, flyoverWorld, isFlyover, type Flyover, isExpedition, orbitAt, type Expedition, type Host, type FlightSettings } from './expedition';
 import { LensPicker } from './LensPicker';
@@ -483,6 +484,7 @@ function Flight({ host, saved }: FlightProps) {
   const [journey,setJourney] = useState(()=>launchRise ? new EuropaRise() : undefined);
   const [scenePaused, setPaused] = useState(saved?.paused ??
     (host.start === 'europa-eclipse' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+  const [stopPass, setStopPass] = useState<number>();
   const [playedPass, setPlayedPass] = useState<number>();
   const holdPass = place.ioPass !== undefined && playedPass !== place.ioPass && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [clock] = useState(() => {
@@ -1273,6 +1275,7 @@ function Flight({ host, saved }: FlightProps) {
         setPanel('info');
         break;
       case 'pause':
+        setStopPass(undefined);
         if (dated) setRate(0);
         else setPaused(true);
         break;
@@ -1708,7 +1711,15 @@ function Flight({ host, saved }: FlightProps) {
     setJourney(new EuropaRise(seconds));
     setPanel(null);
   }
+  function replayToContact() {
+    explore('io-transit');
+    setStopPass(sequence.current);
+    setPlayedPass(sequence.current);
+    return transitCue;
+  }
+
   function sceneReading(question: string) {
+    if ((pass || abovePass) && transitStopRequest(question)) return replayToContact();
     const light=aurora.answer(question);
     if(light)return light;
     if(!shared && !photo && !chart && !eclipse && auroraRequest(question,false)==='open'){
@@ -1905,6 +1916,7 @@ function Flight({ host, saved }: FlightProps) {
     return 'Opening the illustrated flight at ' + planet + '. Wait for the new viewpoint before describing motion.';
   }
   function command(text: string) {
+    if ((pass || abovePass) && transitStopRequest(text)) return void replayToContact();
     const planet = namedFlight(text);
     if (planet && !dated && !shared) {
       startPlanetFlight(planet);
@@ -2500,7 +2512,13 @@ function Flight({ host, saved }: FlightProps) {
     instant: instant || eclipse,
     transit,
     ioCrossing: (pass || abovePass) && crossing?.place === place ? crossing.status : undefined,
-    reportCrossing: (pass || abovePass) && host.talking ? (status: string) => setCrossing({ place, status }) : undefined,
+    reportCrossing: (pass || abovePass) && (host.talking || stopPass === place.ioPass) ? (status: string, full: boolean) => {
+      setCrossing({ place, status });
+      if (full && stopPass !== undefined && stopPass === place.ioPass) {
+        setStopPass(undefined);
+        setPaused(true);
+      }
+    } : undefined,
     iceShot: iceShot || host.start === 'europa',
     ringPlane,
     resonance,
@@ -2809,6 +2827,8 @@ function Flight({ host, saved }: FlightProps) {
                     close();
                     setEntry({ ...entry, aim: tychoArrival() });
                   })}
+                {(pass || abovePass) && button('transitStop', 'Replay and pause at full transit', replayToContact, stopPass === place.ioPass)}
+                {(pass || abovePass) && headset && button('headset', 'Open transit model in headset', () => location.assign('/ar?scene=io-transit'))}
                 {canRise && button('up', riseLabel, () => startRise())}
                 {world === 'europa' && place.level === 'surface' && !related.includes('io-transit') &&
                   button(pass ? 'replay' : 'alignment', pass ? 'Replay Io transit' : 'Watch Io cross Jupiter',

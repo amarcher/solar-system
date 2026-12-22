@@ -172,6 +172,8 @@ export default function ArApp() {
   const sceneSearch = useMemo(() => chapter || !prepared ? '' :
     installedView(linkedPath ?? (coastLink ? '/ar' + location.search : null)) ?? location.search,
     [chapter, coastLink, prepared]);
+  const transitLink = !chapter && !moonLink && !coastLink &&
+    linkedViewSearch(linkedPath ?? '/ar' + location.search) === '?scene=io-transit';
   const eclipseLink = new URLSearchParams(sceneSearch).get('scene')==='europa-eclipse' ? sceneSearch : undefined;
   const titan = useMemo(() => titanView(sceneSearch), [sceneSearch]);
   const [lesson] = useState(() => {
@@ -289,13 +291,13 @@ export default function ArApp() {
     if (values[0]==='apollo11' || values[0]==='haumea' || values[0]==='odyssey' || values[0]==='gale-sunset' || values[0]==='gaia' || values[0]==='solargraph' || values[0]==='sunsets' || values[0]==='huygens' || values[0]==='hexagon') return values[0];
   });
   const lunarLink=linkedStudy(linkedPath ?? '/ar'+location.search)==='lunar';
-  const linked = useRef(lunarLink?'lunar':observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath)));
+  const linked = useRef(transitLink ? 'io-transit' : lunarLink?'lunar':observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath)));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
       if (!linked.current || !controls.current) return;
       const study=lunarLink?'lunar':observationLink==='gaia'?'gaia':observationLink==='solargraph'?'solargraph':observationLink==='sunsets'?'sunsets':linkedStudy(linkedPath);
-      const opened = sizes ? controls.current.showDiameters?.(sizes)
+      const opened = transitLink ? controls.current.openPass() : sizes ? controls.current.showDiameters?.(sizes)
         : chapter ? controls.current.openChapter?.(chapter)
         : observationLink==='apollo11' || observationLink==='haumea' || observationLink==='odyssey' || observationLink==='gale-sunset' || observationLink==='huygens' || observationLink==='hexagon' ? controls.current.showPhoto(observationLink)
         : study ? controls.current.openStudy(study,linkedPath?.split('?')[1] ?? location.search)
@@ -306,7 +308,7 @@ export default function ArApp() {
       clearInterval(timer);
     }, 250);
     return () => clearInterval(timer);
-  }, [active, chapter, sizes, observationLink, lunarLink]);
+  }, [active, chapter, sizes, observationLink, lunarLink, transitLink]);
 
   // Leaving the room is leaving the app: in the headset the page behind the session is never shown,
   // so staying on it would strand the viewer in an empty room with nothing to press.
@@ -358,7 +360,7 @@ export default function ArApp() {
 
       {!active && (
         <main className="ar-page__panel">
-          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='apollo11' ? 'Tranquility Base' : observationLink==='haumea' ? 'Inside Haumea' : observationLink==='odyssey' ? 'Mars Odyssey' : observationLink==='gale-sunset' ? 'Sunset on Mars' : observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='gaia' ? 'Gaia star dance' : observationLink==='solargraph' ? 'Sunsets at 60° N' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink?.rise ? 'Rise from Europa' : moonLink ? skyNames[moonLink.id] : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
+          <h1 className="ar-page__title">{chapter?.id==='standing-in-shadow'?'Standing in the Shadow':coastLink?'Kraken Mare':lunarLink?'Lunar eclipse':observationLink==='apollo11' ? 'Tranquility Base' : observationLink==='haumea' ? 'Inside Haumea' : observationLink==='odyssey' ? 'Mars Odyssey' : observationLink==='gale-sunset' ? 'Sunset on Mars' : observationLink==='hexagon' ? 'Saturn’s hexagon' : observationLink==='huygens' ? 'Huygens on Titan' : observationLink==='gaia' ? 'Gaia star dance' : observationLink==='solargraph' ? 'Sunsets at 60° N' : observationLink==='sunsets' ? 'A year of sunsets' : moonLink?.rise ? 'Rise from Europa' : moonLink ? skyNames[moonLink.id] : transitLink ? 'Io crosses Jupiter' : eclipseLink ? 'Eclipse on Europa' : titan?.inspection ? 'Dragonfly' : titan ? (titan.site === 'kraken' ? 'Kraken Mare' : 'Titan dunes') : lesson ? 'Jupiter’s moons' : 'Space Explorer'}</h1>
           {route && <a className="ar-page__enter ar-page__route" href={route.href}>
             {route.label}
           </a>}
@@ -373,6 +375,8 @@ export default function ArApp() {
                 ? 'Start on the ice in VR or choose Enter Europa in your room. Select the orbit icon or say “Rise from Europa” to lift off.'
                 : moonLink
                 ? 'Hover above the site in VR or find the gold marker on the moon in your room.'
+                : transitLink
+                ? 'Watch the replay on the floating model. Gold shows the view from Europa. Blue traces Io’s shadow.'
                 : eclipseLink
                 ? 'In VR, press play to watch Io eclipse the Sun over Europa’s ice. In your room, follow Io’s shadow to the gold dot on Europa. Sizes and distances are illustrated.'
                 : titan?.inspection

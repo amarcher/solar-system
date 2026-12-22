@@ -141,6 +141,7 @@ import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
 import { transitRadius } from '../features/pilot/ioTransit';
 import {sweepPicker} from '../features/pilot/sweepPick';
+import { transitCue, transitStopRequest } from '../features/pilot/ioTransit';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
 import { forcingLabel, forcingBrief, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
 import {flexRequest,holdFlex} from '../features/pilot/flexMap';
@@ -1176,7 +1177,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const [table,setTable]=useState<{session:typeof session; frame:ReturnType<typeof eclipseVisit>['frame']; offset:Vector3; paused:boolean}>();
   const eclipse = session && !virtual && table?.session===session && focusId==='europa' && !rhythm ? table : undefined;
   const passCounter = useRef(0);
-  const [passState,setPass] = useState<{id:number; bearing:Vector3; sunlight:Vector3; paused:boolean; status:string}>();
+  const [passState,setPass] = useState<{id:number; bearing:Vector3; sunlight:Vector3; paused:boolean; stopAtFull:boolean; status:string}>();
   const pass = focusId === 'jupiter' && !rhythm ? passState : undefined;
   const transit = pass ? (pass.paused ? 'Paused. ' : 'Playing. ') + pass.status : '';
   const [clock]=useState(()=>new ResonanceClock());
@@ -1814,17 +1815,18 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show(3);
     return true;
   };
-  const openPass = () => {
+  const stagePass = (stopAtFull: boolean) => {
     setExhibit(undefined);
     setLanding(undefined);setLunar(undefined);
     if (focusId !== 'jupiter' && !flyTo(BODY_BY_ID.get('jupiter')!)) return false;
     const flight = flightRef.current;
     const right = flight.barRight.clone().applyQuaternion(flight.now.turn.clone().invert());
     setOrbits('all');
-    setPass({id:++passCounter.current,...transitFrame(right),paused:reducedMotion,status:'Preparing the alignment.'});
+    setPass({id:++passCounter.current,...transitFrame(right),stopAtFull,paused:!stopAtFull && reducedMotion,status:'Preparing the alignment.'});
     return true;
   };
-  const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused});
+  const openPass = () => stagePass(false);
+  const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused,stopAtFull:false});
 
   function cloudCommand(action: CloudAction) {
     if (!session || !virtual) {
@@ -4108,6 +4110,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (pass) {
       add('back', 'All moons', () => setPass(undefined));
       add('replay', 'Replay', openPass);
+      add('transitStop', 'Replay and pause at full transit', () => stagePass(true), pass.stopAtFull);
       motion(pass.paused, () => setPassPaused(!pass.paused));
     } else if (focusId === 'jupiter') {
       if (lineup) {
@@ -4533,6 +4536,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       },
       sceneReading: question => {
         if(lift)return;
+        if (pass && transitStopRequest(question) && stagePass(true)) return transitCue;
         if (!active && !browsing && !surface && !visiting) {
           const light=aurora.answer(question);
           if(light)return light;
@@ -5139,7 +5143,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             tap targets below and so in front of them. Here the tap targets alone take input. */}
         <group pointerEvents="none">
         {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight}
-          report={status=>setPass(prev=>prev?.id===pass.id?{...prev,status}:prev)} />}
+          report={(status, full) => setPass(prev => {
+            if (prev?.id !== pass.id) return prev;
+            if (full && prev.stopAtFull) return {...prev, status, paused:true, stopAtFull:false};
+            return {...prev, status};
+          })} />}
         <group visible={!pass && !eclipse && !visiting && (!ascent || focusId==='sun')}><SunMesh room={live.background} showLabel={false} paused={reducedMotion} /></group>
         <EntryIce.Provider value={entryIce}>
         <RingPointer.Provider value={ringPointer}>

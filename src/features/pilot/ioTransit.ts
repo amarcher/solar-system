@@ -6,6 +6,12 @@ import { moonVisualRadius } from '../../utils/moonFraming';
 // as Jupiter. Keep it readable while exposing the bands behind it.
 export const transitRadius = (diameter: number) => moonVisualRadius(diameter) * 0.38;
 
+export const fullTransit = 'Io is fully projected against Jupiter.';
+export const transitCue = 'Replaying from the start. Wait for confirmation that the entire disk of Io is in front of Jupiter as seen from Europa.';
+export function transitStopRequest(message: string) {
+  return /^(?:(?:hey )?stella,? )?(?:(?:can|could|would) (?:we|you) |please )?(?:(?:stop|pause|freeze|hold) (?:at (?:the )?full (?:io )?transit|when io (?:is|gets) (?:fully|completely|entirely) (?:in front of|inside|on) jupiter)|replay (?:the )?(?:io )?transit (?:until|to) full contact)[.!?]?$/i.test(message.trim());
+}
+
 // The two sight lines must be eye-relative, including the observer's height.
 // A far-side alignment is an occultation, not a foreground transit.
 export function diskContact(io: Vector3, jupiter: Vector3, ioRadius: number, planetRadius: number) {
@@ -16,7 +22,7 @@ export function diskContact(io: Vector3, jupiter: Vector3, ioRadius: number, pla
   const gap = io.angleTo(jupiter);
   if (gap > halfWidth + limb) return 'The disks are separate.';
   if (near > far) return 'Io is behind Jupiter.';
-  if (gap + halfWidth < limb) return 'Io is fully projected against Jupiter.';
+  if (gap + halfWidth < limb) return fullTransit;
   return 'Io overlaps the limb of Jupiter.';
 }
 

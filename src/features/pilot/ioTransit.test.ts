@@ -1,7 +1,7 @@
 import { pullBack, travel, type Place } from './model';
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { diskContact, shadowCenter, shadowReport } from './ioTransit';
+import { transitStopRequest, diskContact, shadowCenter, shadowReport } from './ioTransit';
 import { guideRequest } from '../../voice/guideRequests';
 
 it('distinguishes a transit from a far-side occultation at the same bearing', () => {
@@ -20,6 +20,14 @@ it('only stages an illustrative transit on explicit request', () => {
   expect(guideRequest('When is the next Io transit?', true)).toBeUndefined();
   expect(guideRequest('Show me the Io transit tonight', true)).toBeUndefined();
   expect(guideRequest('Do not replay the Io transit', true)).toBeUndefined();
+});
+
+it('only replays to full contact for deliberate transit requests', () => {
+  expect(transitStopRequest('Stella, pause at full transit.')).toBe(true);
+  expect(transitStopRequest('Can we stop when Io is fully in front of Jupiter?')).toBe(true);
+  expect(transitStopRequest("Don't pause at full transit")).toBe(false);
+  expect(transitStopRequest('When is Io fully in front of Jupiter?')).toBe(false);
+  expect(transitStopRequest('Pause')).toBe(false);
 });
 
 it('keeps a single passage across the pullback and local changes of focus', () => {

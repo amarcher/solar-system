@@ -203,6 +203,7 @@ try {
     }
     const lesson = process.env.XR_LESSON;
     await p.goto(process.env.OUTER_LINK ? '/ar?launch=app&link='+encodeURIComponent(process.env.OUTER_LINK)
+      : process.env.IO_CONTACT ? (room ? '/ar?scene=io-transit' : '/ar?launch=app&link='+encodeURIComponent('/?scene=io-transit'))
       : process.env.IO_SECTION ? '/ar?launch=app&link='+encodeURIComponent('/?scene=io-flex&section=io')
       : process.env.RAIN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/?scene=kraken&rain=1&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0')
       : process.env.RINGS_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn?rings=1')
@@ -261,7 +262,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.IO_CONTACT || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3643,6 +3644,51 @@ try {
       assert.deepEqual(guideErrors,[]);
       console.log(room?'AR':'VR','Cassini archive → infrared → glint → story passed');
       await browser.close(); process.exit(0);
+    }
+    if (process.env.IO_CONTACT) {
+      try {
+        await context('[Io transit]');
+        if (room) {
+          await say('Show controls');
+          const label = 'Replay and pause at full transit';
+          await p.waitForFunction(() => panels()['More controls'] || panels()['Replay and pause at full transit']);
+          if (await p.evaluate(name => !panels()[name], label)) await select('More controls');
+          await select(label);
+        } else {
+          await say('Pause at full transit');
+          await context('Replaying from the start');
+        }
+        await p.waitForFunction(()=>messages.some(m=>m.includes('Paused. Io is fully projected')));
+        const at = () => p.evaluate(()=>scene.getObjectByName('target-io').getWorldPosition(scene.position.clone()).toArray());
+        const alignment = await p.evaluate(() => {
+          const cone = scene.getObjectByName('Europa sightline');
+          const tip = cone.localToWorld(scene.position.clone().set(0,.5,0));
+          const disks = {};
+          scene.traverseVisible(m => {
+            const id=m.userData.destination?.id;
+            if (m.geometry?.type !== 'SphereGeometry' || !['io','jupiter'].includes(id)) return;
+            const ray=m.getWorldPosition(tip.clone()).sub(tip);
+            disks[id]={ray, radius:Math.asin(m.geometry.parameters.radius * m.getWorldScale(tip.clone()).x / ray.length())};
+          });
+          const {io,jupiter}=disks;
+          return {gap:io.ray.angleTo(jupiter.ray)+io.radius-jupiter.radius, near:io.ray.length()<jupiter.ray.length()};
+        });
+        console.log('Io limb from the Europa marker',alignment);
+        assert.ok(alignment.near && alignment.gap<0);
+        const stopped = await at();
+        await p.waitForTimeout(800);
+        assert.deepEqual(await at(),stopped);
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/io-held-'+(room?'room':'vr')+'.png'});
+        await say('Resume');
+        await p.waitForTimeout(700);
+        assert.notDeepEqual(await at(),stopped);
+        assert.deepEqual(guideErrors,[]);
+        console.log(room?'Room':'VR','Io link, full transit and resume passed');
+      } catch(error) {
+        console.log(await p.evaluate(()=>[Object.keys(panels()),messages.slice(-4).map(m=>m.slice(0,320))]),guideErrors);
+        throw error;
+      }
+      await browser.close();process.exit(0);
     }
     if (process.env.GAIA) {
       await p.waitForFunction(()=>window.guide);
