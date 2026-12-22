@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Listen through Perseverance’s microphone
+
+Open `/?observation=perseverance`, or ask Stella to show Singing Canyon. The speaker starts NASA’s filtered audio. Select the wind or speaker in the waveform to compare filtered and original sound at the same instant. Drag across the waveform to repeat a gust. In Quest, look down for the speaker, then use the adjacent button to compare. Try “hear the wind on Mars”, “play the original”, “filter out the rover”, “play the gust” and “stop the recording”. The first gust starts around six seconds. Audio ends on its own or when leaving the panorama.
+
+[The two NASA/JPL-Caltech recordings](https://science.nasa.gov/resource/nasas-perseverance-rover-microphone-captures-sounds-from-mars/) come from the side microphone at Jezero on February 20, 2021. [The enhanced-color panorama](https://www.jpl.nasa.gov/images/pia26835-nasas-perseverance-views-layered-slopes-of-singing-canyon/) is from December 2025 outside the crater. Keep playback mono and at normal speed. The original and filtered WAV downloads (45705 and 45704) each contain 864,864 frames at 48 kHz with identical left and right channels. Both were encoded to 128 kbps mono MP3 without normalization for this educational comparison. The web loads them on demand. Installed Quest saves both for offline use, about 565 KiB together.
+
+Run `node scripts/check-mars-audio.mjs` against a production preview on 4331 to measure the browser mix, retry a failed request, seek, switch tracks and check cleanup. Use `SINGING=1` with the scripted guide and `ROVER=1 SINGING=1` with the headset guide in both room and immersive modes. The offline robot check also plays both files. Confirm headset listening levels, speech overlap and real controller interactions on hardware.
+
 ### Two plume heights on Io
 
 Open `/?scene=io-plains` and choose **More → Compare plume heights**, or ask Stella to compare the two plumes. On the web or in full VR, “Show me the plume on Io” during **A lake of lava** in The Dance of the Moons leaves Loki for an imagined vent on the plains. “Show me this step” compares the paths. Next continues to Europa. Ask for Galileo’s photo to inspect the two observations separately.

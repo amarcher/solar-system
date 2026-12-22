@@ -14,6 +14,7 @@ import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, te
 import { haumeaCommand, haumeaOffer, haumeaReport, haumeaBrief, layers } from '../data/haumea';
 import type { ImageView, OdysseyView } from '../features/curiosity/odysseyFrame';
 import { odysseyBrief, odysseyBridge, odysseyCommand, odysseyOffer, odysseyReport, odysseySpots } from '../features/curiosity/odyssey';
+import { useJezero } from '../features/curiosity/jezero';
 import { marsCommand, marsReport, Panorama } from '../features/curiosity/mars';
 import { voyagerReport } from '../data/voyager';
 import { Signal, voyagerRequest } from '../features/voyager/model';
@@ -475,6 +476,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       : { items: [useGold ? goldReport : clipperReport], index: 0, split });
   }
   useSyncExternalStore(reader?.sunsets?.subscribe ?? noopSubscribe, reader?.sunsets?.snapshot ?? idle);
+  const jezero = useJezero(!atlas && reader?.panorama?.singing ? reader.panorama : undefined);
   const framing = useSyncExternalStore(
     reader?.panorama?.subscribe ?? noopSubscribe,
     reader?.panorama?.snapshot ?? idle,
@@ -489,7 +491,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         ? 'Terra images failed to load. Offer the NASA source or back to the story. ' + terraReport.link
         : terraBrief(reader.terra)
       : !atlas && reader?.panorama
-        ? reader.panorama.brief + ' ' + framing + (isOdyssey ? ' ' + odysseyBridge : '')
+        ? reader.panorama.brief + ' ' + framing + (reader.panorama.singing ? ' ' + jezero.brief : '') + (isOdyssey ? ' ' + odysseyBridge : '')
         : !atlas && reader?.haumea
           ? reader.haumea.status === 'loading' ? 'Loading Haumea artwork. Wait for confirmation.'
             : reader.haumea.status === 'failed' ? 'Haumea artwork unavailable. Offer Back.'
@@ -708,6 +710,8 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       );
       if (terra && reader?.terraFailed) return brief;
       if (terra) return compareTerra(terra);
+      const listening = jezero.answer(message);
+      if (listening) return listening;
       if (asksPerseverance(message)) return openPerseverance();
       if (reader?.panorama?.singing && marsCommand(message,false,false)) return openCuriosity();
       const rover = marsCommand(message, isCuriosity, !!reader?.panorama, reader?.panorama?.singing);
@@ -904,6 +908,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   const respond = useCallback((message: string) => latest.current(message), []);
   return {
     reader,
+    jezero,
     allStories,
     showHeadlines, chooseHeadline,
     browseStories, isDetector, openDetector, isAurora, openAurora, isDragonfly, isCassini, openTitanImage, isJuno, openIo,

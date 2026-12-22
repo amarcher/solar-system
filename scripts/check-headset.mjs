@@ -3388,6 +3388,15 @@ try {
       if(singing){
         await context('the crest above Singing Canyon');
         const first=await snap('singing');
+        await say('Can I hear the wind on Mars?');
+        await context('Playing filtered wind.');
+        await say('Play the original');
+        await context('Playing original audio with rover noise.');
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/rover-'+mode+'-listening.png'});
+        await say('Filter out the rover');
+        await context('Playing filtered wind.');
+        await say('Stop the recording');
+        await context('Audio off. Offer');
         await say('Find the wheel tracks');
         await context('curving wheel tracks. Zoomed in.');
         const tracks=await snap('tracks');
@@ -7062,6 +7071,7 @@ try {
           '/data/PIA23645.jpg','/data/earth-water-v1.bin','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
           '/terrain/mercury.bin','/terrain/prokofiev.bin','/scenes/prokofiev.jpg','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
+          '/audio/jezero/filtered.mp3','/audio/jezero/original.mp3',
           '/models/voyager.glb','/scenes/bennu-preview.bin','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));
         const workers=['entryIce','ocean'].every(name=>paths.some(u=>u.pathname.startsWith('/assets/'+name+'.worker-')));
         const fullTiles=paths.some(u=>/^\/scenes\/(perseverance|curiosity)\/\d+-/.test(u.pathname));
@@ -7225,6 +7235,13 @@ try {
             scene.getObjectByName(name) && panels()['Journey notes'],name);
           await look(.28);
           assert.ok(!await page.evaluate(()=>panels()['Talk to Stella']));
+          if (index===0) {
+            await hit('Hear Martian wind');
+            await hit('Play original audio');
+            await hit('Filter rover noise');
+            await hit('Stop Mars audio');
+            await page.waitForFunction(()=>panels()['Hear Martian wind']);
+          }
           await hit('Journey notes');
           await hit(['Find the wheel tracks','Explore the layers','Compare their sizes','Locate Nightingale','Send a simulated signal'][index]);
           await look(0);
