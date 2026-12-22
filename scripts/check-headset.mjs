@@ -2049,9 +2049,11 @@ try {
       if(process.env.JOVIAN_DATE){
         p.setDefaultTimeout(9000);
         const point=()=>p.evaluate(()=>scene.getObjectByName('Dated position io').position.toArray());
-        const shot=async label=>{if(process.env.SHOTS)await p.screenshot({path:'/tmp/p370/'+label+(room?'-room':'-vr')+'.png'})};
+        const shot=async label=>{if(process.env.SHOTS)await p.screenshot({path:(process.env.JOVIAN_SHOTS||'/tmp/')+label+(room?'-room':'-vr')+'.png'})};
         try{
           await p.evaluate(()=>window.keepHeadsetScene=true);
+          // Anchor this run to an approach that includes a full Io eclipse.
+          await p.clock.setFixedTime(new Date('2026-12-17T05:30:00Z'));
           await say('Show me the next Io and Europa alignment');
           await p.waitForFunction(()=>!!scene.getObjectByName('Moon approach graph'));
           await p.waitForTimeout(1000);
@@ -2075,6 +2077,9 @@ try {
           assert.notDeepEqual(await point(),end);
           assert.ok(Math.abs(await angle()-90)<6);
           await shot('half');
+          await say('Show me Io in Jupiter’s shadow');
+          await p.waitForFunction(()=>scene.getObjectByName('Dated io').material.uniforms.offset.value < -1);
+          await shot('eclipse');
           await say('Show them on opposite sides');
           await context('mutual pull is 1.0 times');
           await p.waitForFunction(()=>scene.getObjectByName('Dated position io').position.angleTo(scene.getObjectByName('Dated position europa').position)>3.12);
@@ -7411,6 +7416,12 @@ try {
       await pressController('Resume');
       await page.waitForTimeout(600);
       assert.ok((await sample()).angle<midpoint.angle);
+      if(!await page.evaluate(()=>!!panels()['Next eclipse in this approach']))await pressController('More controls');
+      await pressController('Next eclipse in this approach');
+      await page.waitForFunction(()=>scene.getObjectByName('Dated io').material.uniforms.offset.value < -1 && !!panels()['Resume']);
+      const shadow=await sample();
+      await page.waitForTimeout(300);
+      assert.deepEqual(await sample(),shadow);
       await pressController('Back to Jupiter');
       await page.waitForFunction(()=>!scene.getObjectByName('Jovian encounter'));
       assert.equal(await page.evaluate(()=>starts.length),1);

@@ -125,11 +125,23 @@ try {
       continue;
     }
     await page.screenshot({path:'/tmp/jpull' + phone + '.png'});
+    const eclipse=button('Next eclipse in this approach');
+    await press(eclipse);
+    await button('Play approach').waitFor();
+    assert.match(await page.locator('.time-controls__display').innerText(),/02:31 UTC/);
+    assert.match(await eclipse.getAttribute('title'),/Io in Jupiter’s shadow/);
+    if(phone){
+      await press(eclipse);
+      await press(eclipse);
+      await press(eclipse);
+      assert.match(await eclipse.getAttribute('title'),/Ganymede and Europa in Jupiter’s shadow/);
+    }
     const plot=page.getByRole('slider',{name:/Approach of/});
     const box=await plot.boundingBox();
     const seekHalf=()=>phone?page.touchscreen.tap(box.x+box.width/2,box.y+22):page.mouse.click(box.x+box.width/2,box.y+22);
     await seekHalf();
     await page.waitForFunction(()=>Math.abs(trace.at(-1).angle-90)<6);
+    assert.ok(Math.abs(Number(await plot.inputValue())-500)<=4);
     await page.waitForTimeout(300);
     console.log('half',await values.allTextContents());
     await page.screenshot({path:'/tmp/jhalf'+phone+'.png'});
