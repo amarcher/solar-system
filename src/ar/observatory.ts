@@ -1,3 +1,4 @@
+import { nextPair, noPair, pairAnswer, pairRequest, pairLabel, type MoonPair } from '../astronomy/moonPair';
 import { meteorRequest, meteorNight, meteorBrief, noMeteors, meteorNote, type MeteorNight } from '../astronomy/meteors';
 import { beltBearing, beltRequest, beltStory, nextBelt, noBelt } from '../astronomy/twilight';
 import { Vector3 } from 'three';
@@ -41,7 +42,9 @@ export const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 export class Observatory {
   time = 0;
   meteor?: MeteorNight;
-  private beforeMeteor?: {
+  pair?: MoonPair;
+  pairNotice?: string;
+  private beforeObservation?: {
     time: number;
     running: boolean;
     selected: string;
@@ -55,29 +58,38 @@ export class Observatory {
   get canReplay() {
     return !!this.suggestedNight;
   }
-  private clearMeteors() {
+  private clearObservation() {
     this.meteor = undefined;
-    this.beforeMeteor = undefined;
+    this.pair = undefined;
+    this.pairNotice = undefined;
+    this.beforeObservation = undefined;
   }
-  playMeteors(request: 'Perseids' | 'Geminids' | 'either' | 'stop') {
-    if (request === 'stop') {
-      if (!this.beforeMeteor) return;
-      const original = this.beforeMeteor;
-      this.clearMeteors();
-      Object.assign(this, original);
-      this.anchor = Date.now();
-      this.refresh();
-      return 'Returned to the original sky and clock.';
-    }
-    const night = request === 'either' ? this.suggestedNight : meteorNight(request, this.site);
-    if (!night) return noMeteors;
-    this.beforeMeteor ??= {
+  private rememberSky() {
+    this.beforeObservation ??= {
       time: this.preciseTime(),
       running: this.running,
       selected: this.selected,
       ceiling: this.ceiling,
       twilight: this.twilight,
     };
+  }
+  restoreSky() {
+    if (!this.beforeObservation) return;
+    const original = this.beforeObservation;
+    this.clearObservation();
+    Object.assign(this, original);
+    this.anchor = Date.now();
+    this.refresh();
+    return 'Returned to the original sky and clock.';
+  }
+  playMeteors(request: 'Perseids' | 'Geminids' | 'either' | 'stop') {
+    if (request === 'stop') return this.meteor ? this.restoreSky() : undefined;
+    if (this.pair) return 'Say “restore my sky” before starting a meteor replay.';
+    const night = request === 'either' ? this.suggestedNight : meteorNight(request, this.site);
+    if (!night) return noMeteors;
+    this.rememberSky();
+    this.pair = undefined;
+    this.pairNotice = undefined;
     this.meteor = night;
     this.selected = '';
     this.ceiling = false;
@@ -137,6 +149,8 @@ export class Observatory {
       this.selected,
       this.twilight,
       this.meteor?.name,
+      this.pair?.id,
+      this.pairNotice,
     ].join('/');
   changed() {
     this.listeners.forEach((f) => f());
@@ -167,9 +181,34 @@ export class Observatory {
   get target() {
     return this.up.find((b) => b.id === this.selected);
   }
+  showPair() {
+    if (this.meteor) return 'Stop the meteor shower first to restore your sky.';
+    const pair = this.pair ?? nextPair(new Date(this.time),this.site);
+    if (!pair) {
+      this.pairNotice = noPair;
+      this.changed();
+      return noPair;
+    }
+    this.pairNotice = undefined;
+    this.rememberSky();
+    this.meteor = undefined;
+    this.twilight = undefined;
+    this.pair = pair;
+    this.selected = pair.id;
+    this.ceiling = false;
+    this.time = +pair.center;
+    this.running = false;
+    this.refresh();
+    const turn = ((pair.mid.azimuth - this.bearing + 540) % 360) - 180;
+    return pair.description + (this.window ? ' Centered in the sky window.' :
+      ' From the original forward direction, look ' + Math.round(Math.abs(turn)) +
+      ' degrees ' + (turn<0?'left':'right') + ' and ' + Math.round(pair.mid.altitude) +
+      ' degrees up.') + ' Offer “restore my sky”.';
+  }
   refresh() {
+    if (this.pair && Math.abs(this.time - +this.pair.center) > this.pair.half) this.clearObservation();
     if (this.meteor && (this.time < +this.meteor.date || this.time >= +this.meteor.date + 3600000)) {
-      this.clearMeteors();
+      this.clearObservation();
     }
     this.sky = positions(this.site, new Date(this.time));
     const sun = this.sky.find((b) => b.id === 'sun')!;
@@ -196,13 +235,14 @@ export class Observatory {
     this.changed();
   }
   now() {
-    this.clearMeteors();
+    this.clearObservation();
     this.twilight = undefined;
     this.time = Date.now();
     this.setRunning(true);
     this.refresh();
   }
   step(hours: number) {
+    this.pairNotice = undefined;
     if (this.ready) {
       this.twilight = undefined;
       this.time += hours * 3600000;
@@ -210,7 +250,7 @@ export class Observatory {
     }
   }
   next() {
-    this.clearMeteors();
+    this.clearObservation();
     this.twilight = undefined;
     const list = this.up;
     if (list.length) this.selected = list[(list.findIndex((b) => b.id === this.selected) + 1) % list.length].id;
@@ -226,6 +266,7 @@ export class Observatory {
       ' · ' +
       new Date(this.time).toISOString().slice(0, 16).replace('T', ' ') +
       ' UTC' +
+      (this.pair ? ' · Moon and '+this.pair.name : '') +
       (this.meteor ? ' · ' + this.meteor.name + ' · ' + meteorNote : '') +
       (b ? ' · ' + title(b.id) + ' ' + compassPoint(b.azimuth) + ' ' + Math.round(b.altitude) + '°' : '')
     );
@@ -236,6 +277,7 @@ export class Observatory {
       '[Earth observatory] ' +
       this.reading +
       (this.running ? '. Clock moving at real-time speed. ' : '. Paused. ') +
+      (this.pair ? this.pair.description + ' Offer “restore my sky”. ' : 'Offer “' + pairLabel + '”. ') +
       (this.room && this.ceiling
         ? 'Ceiling sky above passthrough. '
         : this.room
@@ -263,6 +305,10 @@ export class Observatory {
       return 'Returning to the Earth globe.';
     }
     if (!this.ready) return;
+    if (this.pair && skyReturn(message)) return this.restoreSky();
+    if (pairRequest(message)) return this.showPair();
+    const measure=pairAnswer(q,this.pair,new Date(this.time),this.site);
+    if (measure) return measure;
     const shower = meteorRequest(message);
     if (shower === 'explain' && this.meteor) return meteorBrief(this.meteor);
     if (shower && shower !== 'explain') return this.playMeteors(shower);
@@ -271,7 +317,7 @@ export class Observatory {
     if (belt) {
       const at = nextBelt(new Date(this.time), this.site, belt);
       if (!at) return noBelt;
-      this.clearMeteors();
+      this.clearObservation();
       this.time = +at;
       this.running = false;
       this.ceiling = false;
@@ -294,7 +340,7 @@ export class Observatory {
       const b = this.up.find((body) => body.id === locate);
       if (!b) return title(locate) + ' is below the horizon here. Stay in the sky.';
       this.twilight = undefined;
-      this.clearMeteors();
+      this.clearObservation();
       this.selected = locate;
       this.changed();
       const offset = ((b.azimuth - this.bearing + 540) % 360) - 180;

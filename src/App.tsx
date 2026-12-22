@@ -70,6 +70,7 @@ import { planetVisit, readVisit, writeVisit, type Visit } from './features/visit
 import { lazy, Suspense, useEffectEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import { pairAnswer, pairLook, pairRequest } from './astronomy/moonPair';
 import { useSkyShadow } from './hooks/useSkyShadow';
 import { useSkyIdle } from './hooks/useSkyIdle';
 import { meteorBrief, meteorNight, meteorRequest, noMeteors, type MeteorNight } from './astronomy/meteors';
@@ -407,22 +408,31 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSkyLook((previous) => ({ id: body.id, azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
   }, [deviceOrientation]);
 
-  const shadow = useSkyShadow((date,target,rise) => {
+  const shadow = useSkyShadow((date,target,rise,pair) => {
     if (deviceOrientation.active) deviceOrientation.stop();
     setMoonJump(null);
     setSkyTarget(date ? target : null);
-    const position = getHorizontalPosition(target,date ?? new Date(timeRef.current),observer);
+    const position = pair && date ? pairLook(pair.id,date,observer) : getHorizontalPosition(target,date ?? new Date(timeRef.current),observer);
     setSkyLook(previous => ({
       ...position,
       altitude:rise ? 3 : Math.max(0,position.altitude),
       id:date?target:undefined,
-      shadow:!!date && !rise,
+      shadow:!!date && !rise && !pair,
+      pair,
       rise,
       horizon:!date || rise,
       immediate:true,
       key:(previous?.key ?? 0)+1,
     }));
-  }, !!returnToObserver);
+  }, !!returnToObserver, () => {
+    const frame = moments.camera.current.frame;
+    if (!frame) return;
+    const pose = { ...frame, selected: skyTarget };
+    return () => {
+      setSkyTarget(pose.selected);
+      setSkyLook(previous => ({ pose, key: (previous?.key ?? 0) + 1 }));
+    };
+  });
   const offset = replay ? +displayTime - +replay.night.date : 0;
   if (
     replay &&
@@ -1618,7 +1628,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
             shadow.visitTycho();
             return 'Opening the same eclipse on the crater floor at Tycho. Wait for the surface view. The clock is shared.';
           }
-          return guideSky(message, new Date(timeRef.current), observer, skyTarget, {
+          if (replay && pairRequest(message)) return 'Stop the meteor shower first to restore your sky.';
+          return pairAnswer(message,shadow.pair,new Date(timeRef.current),observer) ??
+            guideSky(message, new Date(timeRef.current), observer, skyTarget, {
             lens: lens => {
               if (deviceOrientation.active) deviceOrientation.stop();
               setSkyLook(previous => ({ lens, key: (previous?.key ?? 0) + 1 }));

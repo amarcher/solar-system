@@ -1,3 +1,4 @@
+import { pairLabel } from '../../astronomy/moonPair';
 import { nextBelt } from '../../astronomy/twilight';
 import type { SkyLift, LiftAction } from '../../sceneLayout/skyLift';
 import { icons } from '../../features/pilot/icons';
@@ -123,6 +124,11 @@ export function SkyFinder({
   if (!open)
     return (
       <>
+        {shadow.pair && (
+          <span role="status" className="sky-finder__replay">
+            Moon · {shadow.pair.name}
+          </span>
+        )}
         {meteor && !target && (
           <span key={meteor} role="status" className="sky-finder__replay">
             {meteor} · 2026 replay · Simulated streaks
@@ -301,6 +307,18 @@ export function SkyFinder({
             <path d={meteor?icons.replay:icons.meteor}/>
           </svg>
         </button>}
+        {!shadow.active && !meteor && (
+          <button className="sky-finder__chip" type="button" title={pairLabel} aria-label={pairLabel}
+            onClick={() => {
+              const result = shadow.command('pair');
+              setNotice(result.ok ? '' : result.message);
+              if (result.ok) close();
+            }}>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+              <path d={icons.moonPair}/>
+            </svg>
+          </button>
+        )}
         {belt && (
           <button className="sky-finder__chip" type="button" title="Belt of Venus opposite sunset" aria-label="Show the Belt of Venus"
             onClick={() => { close(); onDusk(belt, true); }}>

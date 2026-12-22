@@ -1,3 +1,4 @@
+import { nextPair, noPair, type MoonPair } from '../astronomy/moonPair';
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import type { RiseBody } from '../astronomy/AstronomyService';
@@ -9,7 +10,9 @@ import { useReducedMotion } from './useReducedMotion';
 type Pass = {
   center: Date;
   half: number;
-  kind: 'shadow' | 'lunar' | 'rise';
+  kind: 'shadow' | 'lunar' | 'rise' | 'pair';
+  pair?: MoonPair;
+  returnView?: () => void;
   description?: string;
   riseBody?: RiseBody;
   site: ObserverLocation;
@@ -21,8 +24,9 @@ export type ShadowCommand = Pass['kind'] | 'restore';
 export type ShadowResult = { ok: boolean; message: string };
 
 export function useSkyShadow(
-  aim: (date: Date | null, target: RiseBody, rise?: boolean) => void,
+  aim: (date: Date | null, target: RiseBody, rise?: boolean, pair?: MoonPair) => void,
   away: boolean,
+  rememberView: () => (() => void) | undefined,
 ) {
   const { mode, timeRef, observer, rate, dateRevision, engineReady, saveClock, setDate, setRate } =
     useAstronomy();
@@ -103,12 +107,33 @@ export function useSkyShadow(
       if (!pass) return { ok: false, message: 'No Sky replay to leave.' };
       pass.restore();
       setPass(null);
-      aim(null, pass.riseBody ?? (pass.kind === 'shadow' ? 'jupiter' : 'moon'));
+      if (pass.returnView) pass.returnView();
+      else aim(null, pass.riseBody ?? (pass.kind === 'shadow' ? 'jupiter' : 'moon'));
       return { ok: true, message: 'Restored the previous Sky time and speed.' };
     }
     if (!engineReady) return { ok: false, message: 'Sky positions are loading.' };
     const now = new Date(timeRef.current);
     const replay = action === pass?.kind ? pass : null;
+    if (action === 'pair') {
+      const pair = replay?.pair ?? nextPair(now, observer);
+      if (!pair) return { ok: false, message: noPair };
+      const { center, half } = pair;
+      const start = reduced ? center : new Date(+center - half);
+      setPass({
+        center, half, pair, kind: action, site: observer,
+        restore: pass?.restore ?? saveClock(),
+        returnView: pass ? pass.returnView : rememberView(),
+        revision: dateRevision + 1, playing: !reduced,
+      });
+      setDate(start);
+      setRate(reduced ? 0 : shadowRate);
+      aim(start, pair.id, false, pair);
+      return {
+        ok: true,
+        message: (reduced ? 'Paused at the midpoint. ' : 'Playing one hour at 600×. ') +
+          pair.description + ' Offer “restore my sky”.',
+      };
+    }
     if (action === 'rise') {
       const event = replay?.riseBody === target ? replay : riseWindow(now, observer, target);
       const label = target === 'moon' ? 'moonrise' : target[0].toUpperCase() + target.slice(1) + ' rising';
@@ -177,6 +202,7 @@ export function useSkyShadow(
     };
   }
   return {
+    pair: pass?.pair,
     riseBody: pass?.riseBody,
     riseCenter:
       pass?.kind === 'rise' && pass.site === observer && pass.revision === dateRevision

@@ -2,6 +2,16 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### The Moon beside a planet
+
+In [Earth’s sky](https://spaceexplorer.tech/planets/earth?sky=tonight), open Find in sky and select the crescent with a star. Or ask Stella “Show the Moon near a planet” and “How far apart are they?” Restore time in the finder or say “Restore my sky” to recover the previous view.
+
+The browser follows the midpoint for an hour at 600×. A drag releases tracking. Reduced motion and the headset open paused at the middle of the hour. In Quest use More controls. The room window magnifies the field, while the full sky keeps the original compass. Enhanced planet markers and the headset’s enlarged Moon are visual guides. The angular measurement uses the actual modeled directions and apparent lunar diameter.
+
+From the simulated clock the search samples up to 40 days at the selected site. It considers Venus, Jupiter, Saturn and Mars. The first suitable hour has the Moon at least 5% lit at midpoint, separation 2.5–5° then, both bodies at least 12° high and the Sun at least 8° down at the start, middle and end. These are framing choices. The result is a suggested viewing window, with no promise of exact conjunction or clear skies.
+
+A [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) reference case in `moonPair.test.ts` checks apparent directions, angular separation and distance ratio from Greenwich. Run the Sky trip, guide and XR observatory scripts with `MOON_PAIR=1` for playback, return and voice checks.
+
 ### Follow two grains past Pan
 
 [Ride alongside Pan](https://spaceexplorer.tech/planets/saturn?pan=1&icePaths=1) or ask Stella “Trace ice near Pan” at Saturn. In Pan’s wakes, choose the path icon. Pause and select Pan to compare both paths at the same instant with just Saturn’s gravity. Select Pan again to restore its pull. Back returns from a Cassini image to the paths, then to the wakes. The same experiment works on the tabletop and in space.

@@ -1,4 +1,5 @@
 export const icons = {
+  moonPair: 'M13 3a9 9 0 1 0 7 13A9 9 0 0 1 13 3ZM19 3v6m-3-3h6',
   meteor: 'M3 16L17 2M8 17L20 5M10 21l11-11M3 20a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   previousPhoto: 'M15 5l-7 7 7 7',
   nextPhoto: 'M9 5l7 7-7 7',
