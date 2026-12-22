@@ -9,6 +9,7 @@ import {Seasons,seasonEntry,seasonLaunch} from './features/seasons/model';
 import {moonRoute} from './features/mercury/polar';
 import {Dawn,requestShackleton,route as mercuryRoute,requestIce,requestDawn} from './features/mercury/dawn';
 import {Dive,diveRequest,europaRoute,type Sea} from './features/ocean/dive';
+import {linkedExposure, type Exposure} from './features/plumes/photos';
 import {Plumes,plumeRequest,route as plumeRoute} from './features/plumes/model';
 import {linkedTrace} from './features/interior/footprint';
 import {JupiterSection,namedSection,enterSection} from './features/interior/jupiter';
@@ -1150,7 +1151,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const sea=diveRequest(message,expedition??world?.id);
     if(sea&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dive && interior.body===sea))return openOcean(sea);
   };
-  const openPlumes=(message='')=>{
+  const openPlumes=(message='',exposure?: Exposure)=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
     setFlight(null);setExpedition(null);closeIce();
@@ -1159,6 +1160,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       goToMoon('saturn','enceladus');
     }
     const view=new Plumes(reducedMotion);
+    if(exposure)view.photograph(exposure);
     if(message)view.command(message,closeInterior);
     setSection(view);
     return 'Opening the south polar plumes of Enceladus.';
@@ -1182,7 +1184,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if((atEuropa||atEnceladus)&&linkedDive.current){
       linkedDive.current=false;linkedPlumes.current=false;openOcean(atEuropa?'europa':'enceladus');
     }
-    if(atEnceladus&&linkedPlumes.current){linkedPlumes.current=false;openPlumes()}
+    if(atEnceladus&&linkedPlumes.current){linkedPlumes.current=false;openPlumes("",linkedExposure(location.search))}
     if (atMoon && linkedApollo.current) {
       linkedApollo.current = false;
       opal.show('full', apollo);
@@ -1197,6 +1199,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if(trace)model.traceMoon(trace);
     }
   });
+  const cassiniId=interior instanceof Plumes ? interior.photo?.source.id : undefined;
   const prokofiev=interior instanceof Dawn && !!interior.polar;
   const footprint=interior instanceof JupiterSection?interior.trace:undefined;
   useEffect(()=>{
@@ -1211,6 +1214,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(url.pathname===europaRoute||url.pathname===plumeRoute){
       url.searchParams.delete('ocean');
       url.searchParams.delete('plumes');
+      if (cassiniId && !url.searchParams.has('journey')) url.searchParams.set('cassini',cassiniId);
+      else url.searchParams.delete('cassini');
     }
     const yearPage=yearOrigin && url.pathname==='/planets/'+yearOrigin;
     if(yearPage && interior instanceof BlueDot)url.searchParams.delete('seasons');
@@ -1235,7 +1240,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if(key==='pale'||key==='encounter'||key==='seasons')url.searchParams.delete('moment');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[interior,yearOrigin,footprint,prokofiev]);
+  },[interior,yearOrigin,footprint,prokofiev,cassiniId]);
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
@@ -1794,7 +1799,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     onGoBack: () => {
       if (sequence.visible) return sequence.close();
       if (ringVisit) { if(ringVisit.plate)ringVisit.leavePlate();else if(ringVisit.tracing)ringVisit.trace(false);else if(ringVisit.diagram)ringVisit.setPan(false);else closeIce(); return; }
-      if(interior){if(interior instanceof Seasons && interior.leaveExperiment())return;closeInterior();return;}
+      if(interior){if(interior instanceof Plumes && interior.leavePhoto())return;if(interior instanceof Seasons && interior.leaveExperiment())return;closeInterior();return;}
       if (opal.dialog) {opal.close();return;}
       if(flight?.pilot.closeChoices){flight.pilot.closeChoices();return;}
       if(flight){flight.pilot.send('back');return;}

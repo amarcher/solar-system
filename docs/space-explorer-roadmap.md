@@ -2,6 +2,17 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Compare the plume flight with Cassini
+
+[Open the crescent](https://spaceexplorer.tech/planets/saturn/moons/enceladus?plumes=1&cassini=PIA14599) or [inspect the jets](https://spaceexplorer.tech/planets/saturn/moons/enceladus?plumes=1&cassini=PIA11688). During the Enceladus plume visit, choose the camera or ask Stella “Show me what Cassini saw”. Tap for detail, switch observations with the camera and use Back to resume the same model. On the web, the link button shares the complete observation. In XR the picture stays in front of the model at a fixed distance.
+
+These are separate NASA observations. The model illustrates the physics and makes the ice visible. The photographs retain their published pixels, including the faint plume under the crescent. Open Info for credits.
+
+- [PIA14599](https://science.nasa.gov/photojournal/dark-moon-dramatic-plume/) · NASA/JPL-Caltech/Space Science Institute · SHA-256 `01b3f8bd39c993aa19c7f6e9482b4ae6a283e7cc4ea763153864f56efb240e6a`
+- [PIA11688](https://science.nasa.gov/resource/bursting-at-the-seams-the-geyser-basin-of-enceladus/) · NASA/JPL/Space Science Institute · SHA-256 `38fdd8c470304c1d3871f478b408e11eec88c323345e6341eb4c667a7a236bd3`
+
+Run the Enceladus checks below, adding `PLUME_PHOTO=1 PLUME_LINK=1 ROOM_GUIDE=1 XR_SPACE=1` for the simulated installed link. Desktop and touch checks compare the paused scene before and after, reopen the shared mosaic and block the crescent request to exercise recovery. Live microphone and worn headset checks remain open.
+
 ### Climb the Olympus Mons summit rim
 
 [Fly from the caldera floor](https://spaceexplorer.tech/planets/mars?scene=orbit&terrain=1&olympus=34904-30768), choose Olympus Mons in Mars scenes or ask Stella “Fly over Olympus Mons”. The route gains 2.60 km between two MOLA samples. In More, open the map to choose two new points, switch to Melas Chasma or copy a flight link. Browser flight follows the globe. Steering releases the route. Reduced motion starts in a hover.
