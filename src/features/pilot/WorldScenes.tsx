@@ -27,7 +27,7 @@ export function WorldScenes({
   terra,
   curiosity, perseverance,
   dragonfly,
-  ringVisit,breakup,hexagon,galeSunset,odyssey,apollo,
+  ringVisit,breakup,hexagon,galeSunset,odyssey,apollo,shackleton,
   survey,
   pale, encounter, seasons, descent, dawn, polar, dive, plumes, footprint, interior, jupiterMap, rise,
   compare,
@@ -61,6 +61,7 @@ export function WorldScenes({
   breakup:()=>void;
   hexagon:()=>void;
   galeSunset:()=>void;
+  shackleton?:()=>void;
   apollo?:()=>void;
   odyssey:()=>void;
   survey: () => void;
@@ -111,7 +112,7 @@ export function WorldScenes({
     'mercury-dawn':dawn, prokofiev:polar, 'venus-descent':descent,
     'earth-year':seasons, 'saturn-year':seasons, 'uranus-year':seasons,
     'neptune-pass':encounter, 'io-footprint':footprint, 'europa-rise':rise, pale,
-    apollo11:apollo, ocean:dive, plumes, odyssey, 'gale-sunset':galeSunset,
+    apollo11:apollo, shackleton, ocean:dive, plumes, odyssey, 'gale-sunset':galeSunset,
   };
   const isStudy = (id: Shortcut): id is keyof typeof studies => Object.hasOwn(studies,id);
   const choices = (nearby[world.id] ?? []).filter(id=>!isStudy(id)||studies[id]);

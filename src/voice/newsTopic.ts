@@ -218,7 +218,7 @@ export function reportSubjects(text: string) {
     .replace(/’/g, "'")
     .replace(/\bthe moon\s+(\w+)/gi, (phrase, next: string) =>
       satelliteNames.has(next.toLowerCase()) || next.toLowerCase() === 'of' ? next : phrase)
-    .replace(/\b(?:the moon|earth's moon|lunar)\b/gi, 'the Moon')
+    .replace(/\b(?:the moon|earth's moon|lunar|Moon(?= Base))\b/gi, 'the Moon')
     .replace(/\bthe Red Planet\b/g, 'Mars')
     .replace(/\bmartian\b/gi, 'Mars')
     .replace(/\bEarth Observatory\b/gi, '')

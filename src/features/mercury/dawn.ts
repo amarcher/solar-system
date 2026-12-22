@@ -1,4 +1,4 @@
-import { PolarDay, polarStory, polarCredit, polarTitle } from './polar';
+import { shackletonStory, shackletonCredit, PolarDay, polarStory, polarCredit, polarTitle } from './polar';
 import { MathUtils } from 'three';
 import { terrainSource } from '../pilot/rockyWorld';
 
@@ -39,6 +39,18 @@ function clean(m: string) {
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:(?:can|could|would) (?:you|we) )?(?:please )?/, '');
 }
+export function requestShackleton(message: string, atMoon = false) {
+  const target = clean(message).match(
+    /^(?:show(?: me| us)?|watch|see|visit|explore|take (?:me|us) to|open|go to|find) (?:the )?(.+)$/,
+  )?.[1];
+  return (
+    !!target &&
+    (/^(?:shackleton(?: crater)?(?: on the moon)?|(?:lunar|moon['’]s) south pole|south pole of the moon)$/.test(
+      target,
+    ) ||
+      (atMoon && target === 'south pole'))
+  );
+}
 export function requestIce(m: string, atMercury = false) {
   const q = clean(m);
   const match = q.match(
@@ -68,9 +80,12 @@ export class Dawn {
   target = 0;
   pitch = -0.022;
   zoom = 1;
-  constructor(reduced: boolean) {
+  readonly lunar: boolean;
+  constructor(reduced: boolean, lunar = false) {
+    this.lunar = lunar;
     this.reduced = reduced;
     this.paused = reduced;
+    if (lunar) this.changeSite(true);
   }
   private listeners = new Set<() => void>();
   subscribe = (cb: () => void) => {
@@ -80,11 +95,11 @@ export class Dawn {
     };
   };
   changeSite(ice: boolean) {
-    if (ice === !!this.polar) return;
+    if ((!ice && this.lunar) || ice === !!this.polar) return;
     if (ice) {
       const { pitch, target, zoom, paused, scope } = this;
       this.saved = { pitch, target, zoom, paused, scope };
-      this.polar = new PolarDay();
+      this.polar = new PolarDay(this.lunar);
       this.scope = false;
       this.paused = this.reduced;
       this.center();
@@ -143,7 +158,7 @@ export class Dawn {
   }
   seek(day: number) {
     this.paused = true;
-    if (this.polar) this.polar.angle = MathUtils.clamp(day, -90, 90);
+    if (this.polar) this.polar.angle = MathUtils.clamp(day, -this.polar.limit, this.polar.limit);
     else this.day = MathUtils.clamp(day, start, end);
     this.changed();
   }
@@ -157,7 +172,9 @@ export class Dawn {
     this.pitch = MathUtils.clamp(this.pitch + ((pitch - this.pitch) * 0.18) / this.zoom, -1.56, 1.56);
   }
   magnify(z: number) {
-    this.zoom = this.polar ? MathUtils.clamp(z, 0.65, this.headset ? 1.22 : 3) : MathUtils.clamp(z, 0.16, 3.5);
+    this.zoom = this.polar
+      ? MathUtils.clamp(z, 0.65, this.headset ? 1.22 : 3)
+      : MathUtils.clamp(z, 0.16, 3.5);
   }
   center() {
     if (this.polar) {
@@ -171,7 +188,7 @@ export class Dawn {
     this.zoom = 1;
   }
   replay() {
-    if (this.polar) this.polar.angle = -90;
+    if (this.polar) this.polar.angle = -this.polar.limit;
     else this.day = start;
     this.paused = false;
     this.center();
@@ -182,6 +199,23 @@ export class Dawn {
     this.changed();
   }
   brief() {
+    if (this.lunar && this.polar) {
+      const status = this.polar.failed
+        ? 'Terrain unavailable. Preview only.'
+        : !this.loaded
+          ? 'Loading terrain.'
+          : (this.paused ? 'Paused. ' : 'Playing. ') +
+            (this.polar.cold ? 'Shadow overlay on.' : 'Overlay off.');
+      return (
+        '[Shackleton crater] ' +
+        status +
+        ' ' +
+        shackletonStory +
+        ' ' +
+        shackletonCredit +
+        ' Offer “show persistent shadows”, “pause”, “replay” or “go back”.'
+      );
+    }
     if (this.polar)
       return (
         '[' +
@@ -224,16 +258,19 @@ export class Dawn {
   }
   command(message: string, back: () => void) {
     const q = clean(message);
-    if (/^(?:back|go back|back to mercury|return to orbit)$/.test(q)) {
+    if (
+      /^(?:back|go back|return to orbit)$/.test(q) ||
+      q === (this.lunar ? 'back to the moon' : 'back to mercury')
+    ) {
       back();
-      return 'Returning to Mercury.';
+      return this.lunar ? 'Returning to the Moon.' : 'Returning to Mercury.';
     }
     if (requestIce(message, true) && !this.polar) {
       this.changeSite(true);
       return this.brief();
     }
     if (this.polar) {
-      if (requestDawn(message, true)) {
+      if (!this.lunar && requestDawn(message, true)) {
         this.changeSite(false);
         return this.brief();
       }
@@ -241,13 +278,14 @@ export class Dawn {
       if (/^(?:replay|restart)(?: the day)?$/.test(q)) this.replay();
       else if (/^(?:pause|stop)(?: motion)?$/.test(q)) this.paused = true;
       else if (/^(?:resume|play)(?: motion)?$/.test(q)) {
-        if (this.polar.angle === 90) this.replay();
+        if (this.polar.angle === this.polar.limit) this.replay();
         this.paused = false;
       } else if (
-        /^(show(?: me)?|hide|highlight|clear) (?:the )?(?:ice|cold traps?|shadow|permanent shadow)$/.test(q)
+        /^(show(?: me)?|hide|highlight|clear) (?:the )?(?:(?:persistent |permanent )?shadows?)$/.test(q) ||
+        (!this.lunar && /^(show(?: me)?|hide|highlight|clear) (?:the )?(?:ice|cold traps?)$/.test(q))
       )
         this.polar.cold = !/^(hide|clear)/.test(q);
-      else if (/^(?:show(?: me)?|go to) (?:local )?(noon|midday|sunset|morning)$/.test(q))
+      else if (!this.lunar && /^(?:show(?: me)?|go to) (?:local )?(noon|midday|sunset|morning)$/.test(q))
         this.seek(q.endsWith('morning') ? -60 : q.endsWith('sunset') ? 90 : 0);
       else if (/^(?:why|how|where|what|is |tell me)/.test(q)) return this.brief();
       else return;
@@ -261,8 +299,11 @@ export class Dawn {
       this.paused = false;
     } else if (/^(?:make (?:the|its) orbit circular|(?:try|show|use) (?:a |the )?circular orbit)$/.test(q))
       this.circular = true;
-    else if (/^(?:restore|show|use) (?:the )?(?:real|elliptical|original) orbit$/.test(q)) this.circular = false;
-    else if (/^(?:show(?: me)?|go to) (?:the )?(?:first sunrise|second sunrise|reversal|perihelion)$/.test(q)) {
+    else if (/^(?:restore|show|use) (?:the )?(?:real|elliptical|original) orbit$/.test(q))
+      this.circular = false;
+    else if (
+      /^(?:show(?: me)?|go to) (?:the )?(?:first sunrise|second sunrise|reversal|perihelion)$/.test(q)
+    ) {
       this.circular = false;
       this.center();
       this.seek(q.includes('first') ? -4.5 : q.includes('second') ? 9 : q.includes('reversal') ? 4 : 0);

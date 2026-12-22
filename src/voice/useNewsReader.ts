@@ -44,6 +44,7 @@ import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOpening, ca
 import { headlineBrief, headlinePage, headlineTurn, refineHeadlines } from './headlines';
 import { recentNews, newsBrief, type NewsItem } from './news';
 import { publicationAnswer, newsWorlds, newsFollowUp, returnToReport } from './newsWorlds';
+import { requestShackleton } from '../features/mercury/dawn';
 import type { Destination } from '../features/visit/picking';
 const noDetail = () => '';
 const idle = () => 'map' as const;
@@ -125,7 +126,7 @@ function atlasFromUrl() {
   return view;
 }
 
-export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showTitanImage?: (view: 'titan' | 'vims') => void, showIo?: () => void, showAurora?: () => void, showDetector?: () => void) {
+export function useNewsReader(visit?: (target: Destination, restore: () => void) => string | undefined, showTitanImage?: (view: 'titan' | 'vims') => void, showIo?: () => void, showAurora?: () => void, showDetector?: () => void, showPole?: () => string) {
   const openJournal = useJournal();
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
@@ -309,6 +310,15 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     close();
     showIo();
     return junoOpening;
+  }
+  const isPole = !!showPole && !!visible && /\b(?:lunar south pole|moon['’]s south pole|south pole of the moon|shackleton crater)\b/i.test(visible.title+' '+visible.excerpt);
+  function openPole() {
+    if (!isPole || !reader || !showPole) return;
+    const origin = location.href;
+    bookmark.current = reader;
+    close();
+    detail.current = { origin, destination: showPole() };
+    return 'Opening a related lunar lighting simulation at Shackleton. Do not present this as a chosen landing site.';
   }
   const isDetector = visible?.link === detectorReport.link && !!showDetector;
   function openDetector() {
@@ -532,6 +542,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                     : publicationBrief(reader.period) + newsBrief(visible ? [visible] : []) +
                       (visible ? '' : archiveHint(reader.topic)) +
                       (worlds.length ? ' Related models available on request: ' + worlds.map(w=>w.name).join(', ') + '. Wait for a choice.' : '') +
+                      (isPole ? ' Offer “Show me Shackleton crater” as a related model of polar sunlight. No landing site is implied.' : '') +
                       (isDetector ? ' ' + detectorOffer : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
                       (isCassini ? ' ' + cassiniOffer : '') +
@@ -688,6 +699,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       if (junoCutaway(message)) return openIo() ?? 'The cutaway is unavailable in this view. Stay with the story.';
     }
     if (wantsStoryArchive(message)) return browseStories();
+    if (!atlas && isPole && requestShackleton(message)) return openPole();
     if (!atlas && isDetector && detectorRequest(message)) return openDetector();
     if (!atlas && isCassini) {
       const evidence = glintAnswer(message);
@@ -934,7 +946,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     jezero,
     allStories,
     showHeadlines, chooseHeadline,
-    browseStories, isDetector, openDetector, isAurora, openAurora, isDragonfly, isCassini, openTitanImage, isJuno, openIo,
+    browseStories, isPole, openPole, isDetector, openDetector, isAurora, openAurora, isDragonfly, isCassini, openTitanImage, isJuno, openIo,
     debut, selectRoman, beta, openClip, clipControl, clipStatus,
     terraUnavailable,
     comparisonUnavailable,

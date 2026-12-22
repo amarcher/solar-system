@@ -1,4 +1,4 @@
-import { Prokofiev } from './Prokofiev';
+import { PolarRelief } from './PolarRelief';
 import { useSyncExternalStore } from 'react';
 import { Scope } from '../interior/Scope';
 import { createPortal, useFrame } from '@react-three/fiber';
@@ -155,7 +155,7 @@ function Landscape({ model, xr }: { model: Dawn; xr: boolean }) {
 }
 export function Sunrise({ model, xr = false }: { model: Dawn; xr?: boolean }) {
   const polar = useSyncExternalStore(model.subscribe, () => !!model.polar);
-  if (polar) return <Prokofiev model={model} xr={xr} />;
+  if (polar) return <PolarRelief model={model} xr={xr} />;
   return <Equator model={model} xr={xr} />;
 }
 function Equator({ model, xr }: { model: Dawn; xr: boolean }) {

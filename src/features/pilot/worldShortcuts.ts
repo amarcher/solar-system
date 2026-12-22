@@ -23,6 +23,7 @@ const studyTitles = {
   pale: 'A Pale Blue Dot',
   odyssey: 'Gale Crater from orbit',
   'gale-sunset': 'Sunset on Mars',
+  shackleton: 'Shackleton crater',
   apollo11: 'Apollo 11',
   ocean: 'Under the ice',
   plumes: 'Enceladus plumes',
@@ -52,7 +53,7 @@ export const nearby: Record<string, Shortcut[]> = {
   ganymede: ['ganymede-grooves', 'ganymede-flex', 'resonance'],
   callisto: ['callisto-basin', 'resonance'],
   enceladus: ['plumes', 'ocean'],
-  moon: ['phases', 'eclipse', 'apollo11'],
+  moon: ['phases', 'eclipse', 'apollo11', 'shackleton'],
   earth: ['earth-night', 'earth-day', 'phases', 'eclipse', 'terra', 'pale', 'earth-year'],
 };
 

@@ -2046,6 +2046,23 @@ try {
         }catch(e){console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
         await browser.close();process.exit(0);
       }
+      if(process.env.SHACKLETON){
+        try{
+          await p.evaluate(()=>window.keepHeadsetScene=true);
+          await say('Show me the lunar south pole');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Lunar polar shadows'),undefined,{timeout:12000});
+          await press('Show persistent shadows');
+          await p.waitForFunction(()=>scene.getObjectByName('Lunar polar shadows').material.uniforms.mark.value===1);
+          await say('Pause');
+          await context('Paused. Shadow overlay on');
+          await press('Back to the Moon');
+          await p.waitForFunction(()=>!scene.getObjectByName('Shackleton lookout'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Shackleton',room);
+        }catch(e){console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.MERCURY_DAWN){
         try{
           await p.evaluate(()=>window.keepHeadsetScene=true);
@@ -7388,7 +7405,7 @@ try {
         const exhibits=['/models/ice-moon.bin','/textures/cassini/enceladus-south.jpg', '/textures/cassini/PIA07528.jpg',
         '/textures/cassini/PIA21056.jpg', '/textures/cassini/PIA11654.jpg','/data/blue-dot.json',
           '/data/PIA23645.jpg','/data/earth-water-v1.bin','/terrain/tycho.bin','/textures/nasa/BlackMarble_2016_01deg_gray.jpg',
-          '/terrain/mercury.bin','/terrain/prokofiev.bin','/scenes/prokofiev.jpg','/terrain/venus.bin','/data/neptune-1989.bin',
+          '/terrain/mercury.bin','/terrain/shackleton.bin','/scenes/shackleton.webp','/terrain/prokofiev.bin','/scenes/prokofiev.jpg','/terrain/venus.bin','/data/neptune-1989.bin',
           '/scenes/perseverance/preview.webp','/scenes/curiosity/preview.webp',
           '/audio/jezero/filtered.mp3','/audio/jezero/original.mp3',
           '/models/voyager.glb','/scenes/bennu-preview.bin','/scenes/bennu-ola.bin'].every(path=>paths.some(u=>u.pathname===path));

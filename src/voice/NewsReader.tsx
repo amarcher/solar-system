@@ -220,6 +220,12 @@ export function NewsReader({
                     <span>Landing map ↗<small>NASA / Jason Barnes</small></span>
                   </button>
                 )}
+                {news.isPole && (
+                  <button type="button" className="news-reader__model" onClick={news.openPole} aria-label="Explore Shackleton crater">
+                    <img src="/scenes/shackleton.webp" alt="" />
+                    <span>Shackleton crater ↗<small>Simulated sunlight · LRO terrain</small></span>
+                  </button>
+                )}
                 {news.isAurora && (
                   <button type="button" className="news-reader__model" onClick={news.openAurora} aria-label="Open Ganymede’s aurora model">
                     <img src={auroraPhoto.src} alt={auroraPhoto.description} />

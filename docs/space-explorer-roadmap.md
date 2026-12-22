@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Follow sunlight around Shackleton
+
+[Open Shackleton crater](https://spaceexplorer.tech/planets/earth/moons/moon?site=shackleton) from the Moon’s scene picker or ask Stella “Show me the lunar south pole.” Rotate the relief, scrub the Sun direction, or say “Show persistent shadows.” Back returns to the Moon. On the web, NASA reports that explicitly mention the lunar south pole can also open this related model. Go back again to return to the report.
+
+The [terrain notes](../public/terrain/README.md) explain the 96 simulated directions, resolution and limits of the shadow overlay. Keep these simulations separate from a mission site selection, a map of ice or the dated Tycho sky.
+
+Run `node scripts/check-study-handoff.mjs` against the preview, then use `SHACKLETON=1` with the scripted web guide and the XR journey guide in both modes. The headset test checks the terrain, overlay, pause, return and session continuity. Worn Quest verification remains open.
+
 ### Move the Moon closer to Earth
 
 [Open the mean distance](https://spaceexplorer.tech/planets/earth?seasons=1&moment=1,earth,tide100,0,0,0,1) or [try half](https://spaceexplorer.tech/planets/earth?seasons=1&moment=1,earth,tide50,0,0,0,1). Select the Moon icon in Earth's year or ask Stella “Move the Moon closer to Earth.” Drag the Moon, select a gold stop, or tap Earth to reset. In a headset select the Moon to cycle, or move the grip sideways. Ask “Why two bulges?” or “Restore the Moon.” Back returns to the year. The link captures a paused comparison.

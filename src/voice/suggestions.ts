@@ -28,6 +28,7 @@ type Stop = keyof typeof invitations;
 // The order here is editorial, independent of each device's gallery layout.
 const highlights = {
   'mercury-dawn': 'Want to watch the Sun rise twice over the same ridge on Mercury?',
+  shackleton:'Want to see where sunlight can’t reach inside Shackleton crater?',
   prokofiev: 'Want to look inside a crater on Mercury where ice can hide from the Sun?',
   'venus-descent': 'Want to descend through the clouds of Venus in a simulated probe?',
   'uranus-year': 'Want to watch a whole year on Uranus and see how its poles take turns facing the Sun?',

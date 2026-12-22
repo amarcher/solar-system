@@ -32,6 +32,7 @@ export function linkedStudy(path: string | null) {
   if (year === 'saturn') return 'saturn-year';
   if (year === 'uranus') return 'uranus';
   if (route === '/planets/venus' && params.get('descent') === '1') return 'venus';
+  if (route === '/planets/earth/moons/moon' && params.get('site') === 'shackleton') return 'shackleton';
   if (route === '/planets/mercury' && params.get('dawn') === '1') return 'mercury';
   if (route === '/planets/jupiter' && params.get('inside') === '1') return 'jupiter';
   if (route === '/planets/saturn/moons/enceladus' && params.get('plumes') === '1')

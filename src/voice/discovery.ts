@@ -76,6 +76,7 @@ const galleryCues: Record<string, string> = {
   plumes:'See Cassini’s south polar map, compare two ice grains or fly through the illustrated jets on Enceladus.',
   ...cues,
   'mercury-dawn':'Watch the Sun rise, slip back below the ridge and rise again in this reconstruction.',
+  shackleton:'Sweep sunlight around the Moon’s south pole on LRO terrain. Blue shows persistent shadow in the simulation.',
   prokofiev:'Trace the shifting shadows on MESSENGER terrain. Blue marks persistent modeled shadow, not measured ice.',
   'venus-descent':'Follow the illustrated probe descent through the clouds to a volcanic plain.',
   'earth-year':'Watch how the tilted axis changes the length of daylight through a year on Earth.',
