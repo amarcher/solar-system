@@ -2091,6 +2091,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         entryScene={expedition === 'kraken' || expedition === 'titan' ? expedition :
           expedition === 'link' ? pilotBackdrop : flightEntry(expedition, journeyParams.get('rise'))}
         meeting={meetings.pair}
+        meetingPlot={meetings.plot}
         stormGuide={storm}
         interior={holdingOcean ? departingOcean : interior}
         enteringRings={nearSaturn && (linkedRings.current || linkedPan.current)}

@@ -8,7 +8,7 @@ Open [Jupiter in the Orrery](https://spaceexplorer.tech/planets/jupiter), open t
 
 Both curves use the same linear scale. Each starts at 1× for the selected pair at opposition. [Mutual pull follows inverse square distance and the leading tidal gradient follows inverse cube distance](https://oceanservice.noaa.gov/education/tutorial_tides/tides02_cause.html). At the December 19, 2026 00:34 UTC Io–Europa alignment, the calculated ratios round to 17.8× and 75.0×. These compare two instants using uncompressed geometric positions. They exclude Jupiter’s own tide and any material response or heating. The XR resonance model keeps its staged clock.
 
-Run `BASE_URL=http://localhost:4331 node scripts/check-jovian-meetings.mjs` and `JUPITER_MEET=1 node scripts/check-guide.mjs http://localhost:4393` with a scripted guide server. Check both endpoint readings, phone visibility, scrub, pause, resume and clock restoration.
+Run `BASE_URL=http://localhost:4331 node scripts/check-jovian-meetings.mjs` and `JUPITER_MEET=1 node scripts/check-guide.mjs http://localhost:4393` with a scripted guide server. Check both endpoint readings, phone visibility, scrub, pause, resume and clock restoration. Repeat the browser check with `LAYOUT=1` to check short portrait, landscape, tablet and tall portrait framing and restoration.
 
 ### Follow sunlight around Shackleton
 

@@ -58,6 +58,7 @@ function Approach({
   close: () => void;
   expand: () => void;
 }) {
+  const { setPlot } = model;
   const { timeRef, displayTime, rate } = useAstronomy();
   const [sample, setSample] = useState(displayTime.getTime());
   useEffect(() => {
@@ -89,7 +90,12 @@ function Approach({
       : 'Play approach';
   const pairLabel = pairNames[pair];
   return (
-    <div className="time-controls meeting-panel" role="group" aria-label={'Mutual pull of ' + pairLabel}>
+    <div
+      ref={setPlot}
+      className="time-controls meeting-panel"
+      role="group"
+      aria-label={'Mutual pull of ' + pairLabel}
+    >
       <header>
         <button
           type="button"

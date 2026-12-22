@@ -6,10 +6,14 @@ const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 });
 try {
-  for (const phone of [false, true]) {
+  const layouts=process.env.LAYOUT
+    ? [[375,667],[844,390],[768,1024],[430,932]]
+    : [[1120,720],[390,844]];
+  for (const [width,height] of layouts) {
+    const phone=width!==1120;
     const page = await browser.newPage({
       baseURL,
-      viewport: phone ? { width: 390, height: 844 } : { width: 1120, height: 720 },
+      viewport: {width,height},
       reducedMotion: phone ? 'reduce' : 'no-preference',
       isMobile: phone,
       hasTouch: phone,
@@ -49,6 +53,7 @@ try {
               error: Math.max(first.distanceTo(bodies[a.name]), second.distanceTo(bodies[b.name]),
                 third.distanceTo(bodies[c.name.replace('third-', 'alignment-')])),
               thirdAngle: third.clone().sub(j).angleTo(v) * 180 / Math.PI,
+              offset: !!camera.view?.enabled,
               pixels: [first,second,third].map(p=>{
                 const v=p.clone().project(camera);
                 return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2];
@@ -100,7 +105,23 @@ try {
     assert.equal(tide, phone?'76.5×':'75.0×');
     const panel=await page.locator('.meeting-panel').boundingBox();
     const clear=({pixels})=>pixels.every(([x,y])=>x<panel.x-7||x>panel.x+panel.width+7||y<panel.y-7||y>panel.y+panel.height+7);
-    assert.ok(clear(samples.at(-1)), 'Clock covers a selected moon');
+    await page.waitForTimeout(phone ? 150 : 620);
+    assert.ok(clear(await page.evaluate(()=>trace.at(-1))), 'Clock covers a selected moon');
+    if(process.env.LAYOUT){
+      const view=await page.evaluate(()=>trace.at(-1));
+      assert.ok(view.extent<.98);
+      await page.screenshot({path:'/tmp/jplot'+width+'.png'});
+      await press(button('Time controls'));
+      await page.waitForFunction(()=>!trace.at(-1).offset);
+      const restored=await page.evaluate(()=>trace.at(-1).pixels);
+      for(const [i,[x,y]] of restored.entries()){
+        const [px,py]=samples.at(-1).pixels[i];
+        assert.ok(Math.hypot(x-px,y-py)<1,'Projection was not restored');
+      }
+      console.log(width,height,'visible and restored');
+      await page.close();
+      continue;
+    }
     await page.screenshot({path:'/tmp/jpull' + phone + '.png'});
     const plot=page.getByRole('slider',{name:/Approach of/});
     const box=await plot.boundingBox();

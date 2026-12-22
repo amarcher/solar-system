@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useLayoutEffect, useState, useRef } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import {
   approachTime,
@@ -58,12 +58,19 @@ function tideReading(event: Event, time: number) {
 export function useJovianMeeting(enabled: boolean) {
   const { engineReady, timeRef, displayTime, rate, dateRevision, setRate, setDate, saveClock } = useAstronomy();
   const reduced = useReducedMotion();
+  const [plot, setPlot] = useState<HTMLDivElement | null>(null);
   const chart = useRef<((show: boolean) => void) | null>(null);
   const [event, setEvent] = useState<Event>();
   const [notice, setNotice] = useState('');
-  useEffect(() => {
+  // The shared clock changes synchronously, before React commits a new
+  // event. Retire the old stop first so a pending frame cannot rewind a
+  // newly selected encounter to the previous alignment.
+  const frame = useRef(0);
+  function cancelStop() {
+    cancelAnimationFrame(frame.current);
+  }
+  useLayoutEffect(() => {
     if (!event) return;
-    let frame: number;
     function step(current: Event) {
       const playing = rate === speed || rate === current.playback;
       if (!enabled || dateRevision !== current.revision || (!playing && rate !== 0)) {
@@ -73,19 +80,20 @@ export function useJovianMeeting(enabled: boolean) {
       }
       if (rate === 0) return;
       if (timeRef.current < current.time) {
-        frame = requestAnimationFrame(() => step(current));
+        frame.current = requestAnimationFrame(() => step(current));
         return;
       }
       setDate(new Date(current.time));
       setRate(0);
       setEvent({ ...current, revision: current.revision + 1 });
     }
-    frame = requestAnimationFrame(() => step(event));
-    return () => cancelAnimationFrame(frame);
+    frame.current = requestAnimationFrame(() => step(event));
+    return cancelStop;
   }, [enabled, event, dateRevision, rate, setDate, setRate, timeRef]);
 
   function restore() {
     if (!event) return;
+    cancelStop();
     event.restore();
     setEvent(undefined);
     setNotice('');
@@ -113,6 +121,7 @@ export function useJovianMeeting(enabled: boolean) {
         answer + ' Keep the clock unchanged. Offer “show me the next ' + pairNames[pair] + ' alignment”.'
       );
     setNotice('');
+    cancelStop();
     onPlay?.();
     setEvent({ time, pair, comparison: comparePull(pair, time), revision: dateRevision + 1, restore: event?.restore ?? saveClock() });
     setDate(new Date(reduced ? time : Math.max(timeRef.current, time - 8 * 3600000)));
@@ -131,6 +140,7 @@ export function useJovianMeeting(enabled: boolean) {
   }
   function seek(fraction: number) {
     if (!event?.comparison) return;
+    cancelStop();
     setDate(new Date(approachTime(event.comparison, fraction)));
     setRate(0);
     setEvent({ ...event, revision: dateRevision + 1 });
@@ -140,12 +150,14 @@ export function useJovianMeeting(enabled: boolean) {
     const {opposition, alignment}=event.comparison;
     const fromStart = restart || timeRef.current >= alignment || timeRef.current < opposition;
     const playback = (alignment-opposition)/16000;
+    cancelStop();
     if (fromStart) setDate(new Date(opposition));
     setEvent({...event, playback, revision:dateRevision + Number(fromStart)});
     setRate(playback);
     return 'Playing '+pairNames[event.pair]+(fromStart?' from opposition':' from here')+' to the selected alignment. The full approach takes 16 seconds. Offer “pause the approach” or “compare their pull and tides”.';
   }
   function pause() {
+    cancelStop();
     setRate(0);
     return 'Approach paused. Offer “resume the approach”.';
   }
@@ -192,7 +204,7 @@ export function useJovianMeeting(enabled: boolean) {
     return cue.action === 'restore' ? restore() : request(cue.pair, cue.action === 'watch');
   }
   return {
-    jump, seek, play, pause, chart,
+    jump, seek, play, pause, chart, plot, setPlot,
     comparison: enabled ? event?.comparison : undefined,
     stop: rate !== 0 ? undefined : displayTime.getTime() === event?.time ? 'alignment' :
       displayTime.getTime() === event?.comparison?.opposition ? 'opposition' : undefined,

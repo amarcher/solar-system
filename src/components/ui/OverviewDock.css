@@ -277,7 +277,7 @@
   overflow-y: auto;
 }
 /* Leave the central orbits unobscured when the clock fits beside them. */
-@media (min-width: 960px) {
+@media (min-aspect-ratio: 6/5) and (min-width: 630px) {
   .overview .time-controls.meeting-panel {
     left: max(18px, env(safe-area-inset-left));
     transform: none;

@@ -114,6 +114,7 @@ interface SolarSystemSceneProps {
   enteringEuropa?: boolean;
   prepareJupiter?: boolean;
   entryScene?: 'kraken' | 'titan' | FlightEntry;
+  meetingPlot?: HTMLDivElement | null;
   meeting?: import('../../astronomy/jovianMeetings').Pair;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   orbitGuide?: React.RefObject<import('../../voice/orbitGuide').PointOrbit | null>;
@@ -229,7 +230,7 @@ function MapOpening({ loaded, ready }: { loaded: boolean; ready: () => void }) {
   return expired || loaded ? <AfterFirstFrame ready={ready} /> : null;
 }
 
-function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, enteringRings, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, stormGuide, orbitGuide, dance, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, meteorNight, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, enteringRings, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, meetingPlot, stormGuide, orbitGuide, dance, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, meteorNight, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -491,7 +492,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
 
         </group>
         </DeferTextures.Provider>
-        {meeting && <JovianMeeting pair={meeting} />}
+        {meeting && <JovianMeeting pair={meeting} plot={meetingPlot} />}
         </SystemLabels>
         </MeetingPair.Provider>
         </EarthSiteContext.Provider>
