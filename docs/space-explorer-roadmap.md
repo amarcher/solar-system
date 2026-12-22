@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Keep the first view visible on a cold connection
+
+Shared Titan, Jovian moon, tidal lineup and lunar eclipse links start with a small copy of their opening frame embedded in the initial stylesheet. The full cover sharpens the same composition while WebGL loads. After recapturing any images under `public/scenes/arrival`, run `node scripts/arrival-previews.mjs` to refresh the embedded copies.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-cold-arrivals.mjs` on a production build to hold the main script, full image and pilot scene separately, then compare all 18 compositions across the handoffs. Use `check-titan-first-frame.mjs` for the transition to live rendering. This addresses the empty gradient before the first cover loads. Intermittent black frames during ongoing playback still need a reproduction.
+
 ### Fly a measured route through Melas Chasma
 
 In full WebXR VR, ask Stella to “fly through Valles Marineris”. Choose Enter canyon for a suggested crossing or mark two points on the relief and choose Fly this route. Begin at rest facing the second pin. Start flying, hover, look around or ask “how high are we?” and return with Back to the map. Room AR retains the stationary relief and browser handoff.
