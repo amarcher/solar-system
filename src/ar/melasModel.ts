@@ -86,11 +86,11 @@ export function reliefCaption(view: Relief) {
   if (!b) return (a.elevation / 1000).toFixed(2) + ' km · ' + scale;
   return 'Δ ' + (Math.abs(a.elevation - b.elevation) / 1000).toFixed(2) + ' km · ' + scale;
 }
-export function reliefBrief(view: Relief, platform: 'xr' | 'browser' = 'xr') {
+export function reliefBrief(view: Relief, platform: 'xr' | 'vr' | 'browser' = 'xr') {
   const [a, b] = readings(view);
   return (
     'Melas Chasma in Valles Marineris on Mars. ' +
-    (platform === 'xr' ? 'A stationary 3D relief map in front of you. ' : 'A shaded elevation map. ') +
+    (platform !== 'browser' ? 'A stationary 3D relief map in front of you. ' : 'A shaded elevation map. ') +
     melasPlate.credit +
     ' ' +
     (platform === 'browser'
@@ -107,9 +107,11 @@ export function reliefBrief(view: Relief, platform: 'xr' | 'browser' = 'xr') {
           (a.elevation / 1000).toFixed(2) +
           ' km relative to the Martian reference level. Select a second point.'
         : 'Select the rim and floor to compare their elevations. Measurements use unexaggerated data.') +
+    (platform==='vr' && !a ? ' Offer “enter the canyon” for a stationary hover on a suggested route up the scarp.' : '') +
     (melasPair(view)
       ? platform === 'browser'
         ? ' Say “fly this route” to follow the selected path.'
+        : platform === 'vr' ? ' Offer “fly this route” for a stationary hover at the first pin, facing the second. Wait for consent.'
         : ' After leaving XR, choose Fly this route to travel from the first point to the second in the browser.'
       : '') +
     ' Say “back” to return.'

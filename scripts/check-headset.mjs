@@ -3112,6 +3112,17 @@ try {
       const shot = async tag => p.screenshot({path:'/tmp/melas-'+(room?'ar':'vr')+'-'+tag+'.jpg',quality:94});
       await p.waitForFunction(()=>scene.getObjectByName('Melas Chasma')?.parent.scale.z>4.99);
       await shot('model');
+      if(!room){
+        await say('Show controls');
+        await select('Enter canyon');
+        await p.waitForFunction(()=>scene.getObjectByName('Melas flight'));
+        await p.waitForTimeout(600);
+        await shot('scarp');
+        await say('Back to the map');
+        await p.waitForFunction(()=>scene.getObjectByName('Elevation comparison'));
+        await say('Clear points');
+        await p.waitForFunction(()=>!scene.getObjectByName('Elevation comparison') && scene.getObjectByName('Melas Chasma')?.parent.scale.z>4.999);
+      }
       for(const index of [56,120]){
         const point=await p.evaluate(index=>{
           const mesh=scene.getObjectByName('Melas Chasma');
@@ -3135,6 +3146,64 @@ try {
       await context('5.63 km');
       assert.ok(Math.abs(await comparison()-5630)<.01);
       await shot('scale');
+      if(!room){
+        await say('Fly this route');
+        await p.waitForFunction(()=>scene.getObjectByName('Melas flight'));
+        await context('Hovering on the selected route.');
+        await p.waitForTimeout(1000);
+        await shot('start');
+        // Read the four source samples beneath each rendered position independently.
+        await p.evaluate(()=>{
+          const mesh=scene.getObjectByName('Melas flight');
+          const f=mesh.userData.flight;
+          window.crossing={frames:0,last:-1,min:Infinity};
+          mesh.onAfterRender=()=>{
+            if(crossing.last===f.distance)return;
+            const row=463.0576672;
+            const x=Math.floor(f.eye.x/(row*Math.cos(10.75*Math.PI/180)));
+            const z=Math.floor(f.eye.z/row);
+            const at=(128+z)*768+128+x;
+            for(const offset of [0,1,768,769])
+              crossing.min=Math.min(crossing.min,f.eye.y-f.grid.getInt16(2*(at+offset)));
+            crossing.frames++;
+            crossing.last=f.distance;
+          };
+        });
+        await say('Start flying');
+        await context('Flying toward the second pin.');
+        await p.waitForTimeout(3500);
+        await say('Hover');
+        await p.waitForTimeout(500);
+        await shot('hold');
+        const distance=()=>p.evaluate(()=>scene.getObjectByName('Melas flight').userData.flight.distance);
+        const held=await distance();
+        assert.ok(held>0);
+        await p.evaluate(()=>device.quaternion.set(-Math.sin(.18),0,0,Math.cos(.18)));
+        await p.waitForTimeout(500);
+        assert.equal(await distance(),held);
+        await say('Start flying');
+        for(const km of [8,12,16,22]){
+          await p.waitForFunction(d=>scene.getObjectByName('Melas flight').userData.flight.distance>=d,km*1000);
+          await shot('km'+km);
+        }
+        await p.waitForFunction(()=>scene.getObjectByName('Melas flight').userData.flight.arrived);
+        await context('Hovering over the second pin.');
+        await shot('end');
+        const samples=await p.evaluate(()=>window.crossing);
+        console.log('Rendered crossing',samples);
+        assert.ok(samples.frames>100 && samples.min>450 && Math.abs(samples.last-29120)<10);
+        await p.evaluate(()=>device.quaternion.set(0,1,0,0));
+        await p.waitForTimeout(500);
+        await shot('lookback');
+        await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+        await say('Back to the map');
+        await p.waitForFunction(()=>scene.getObjectByName('Elevation comparison'));
+      }
+      if(room){
+        await say('Fly this route');
+        await context('The map stays in the room');
+        assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Melas flight')),false);
+      }
       if(!process.env.MELAS_TRIP){
         await say('Clear points');
         await p.waitForFunction(()=>!scene.getObjectByName('Elevation comparison'));

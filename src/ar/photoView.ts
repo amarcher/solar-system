@@ -114,7 +114,7 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = id === 'crater' || id === 'dunes' ? radarDetail(id) : landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph || image === gale || image === hexagon ? new ObservationSequence(image) : undefined,
+  return { canyon:undefined as import('./melasFlight').MelasFlight | undefined, winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph || image === gale || image === hexagon ? new ObservationSequence(image) : undefined,
     odysseyOrigin: undefined as { detail?: Vector2 } | undefined,
     pebbles:false, playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
 }
@@ -175,7 +175,8 @@ export function archiveRequest(message:string, current?:PhotoView) {
   return telescopeRequest(message,image ? {image} : undefined);
 }
 
-export function photoBrief(view: PhotoView) {
+export function photoBrief(view: PhotoView, immersive=false) {
+  if(view.canyon && immersive)return view.canyon.brief();
   const {image} = view;
   if (view.flyby) return view.flyby.brief(false);
   if ('instrument' in image) {
@@ -190,7 +191,7 @@ export function photoBrief(view: PhotoView) {
     }
     if (image.instrument === 'mola') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Melas elevation data unavailable. Offer Back.' : 'Loading the Mars elevation model.';
-      return reliefBrief(view.relief!);
+      return reliefBrief(view.relief!,immersive?'vr':'xr');
     }
     if (image.instrument === 'mastcam') {
       if(view.rover?.singing && view.status!=='ready') return view.status==='failed' ? 'Perseverance panorama unavailable.' : 'Loading Perseverance’s panorama.';

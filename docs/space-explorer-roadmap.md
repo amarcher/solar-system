@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Fly a measured route through Melas Chasma
+
+In full WebXR VR, ask Stella to “fly through Valles Marineris”. Choose Enter canyon for a suggested crossing or mark two points on the relief and choose Fly this route. Begin at rest facing the second pin. Start flying, hover, look around or ask “how high are we?” and return with Back to the map. Room AR retains the stationary relief and browser handoff.
+
+The flight uses the map’s [Mars Global Surveyor MOLA grid](https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/meg128/megt00n270hb.xml) with interpolated elevations, roughly 463 m per row and longitude spacing at the central latitude. All axes use 1:200 in flight, even if the map has 5× relief. Travel time is compressed. Curvature is approximate and the sky, lighting, rock and dust detail are illustrative. The clearance reading refers to the route centre above the local mesh.
+
+Run `scripts/check-headset.mjs` with `MELAS=1` and the local scripted XR guide. Add `MELAS_TRIP=1` for the browser transfer or `ROOM_GUIDE=1` for AR. Verify comfort, sustained frame pacing and live speech on Quest separately.
+
 ### Listen through Perseverance’s microphone
 
 Open `/?observation=perseverance`, or ask Stella to show Singing Canyon. The speaker starts NASA’s filtered audio. Select the wind or speaker in the waveform to compare filtered and original sound at the same instant. Drag across the waveform to repeat a gust. In Quest, look down for the speaker, then use the adjacent button to compare. Try “hear the wind on Mars”, “play the original”, “filter out the rover”, “play the gust” and “stop the recording”. The first gust starts around six seconds. Audio ends on its own or when leaving the panorama.

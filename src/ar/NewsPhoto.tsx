@@ -103,10 +103,12 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
   const credit = useMemo(() => createLabelTexture(text, { wide: true }), [text]);
   useEffect(() => () => credit.dispose(), [credit]);
   const player=view.player;
+  const loadedGrid=view.relief?.grid;
   useEffect(() => {
     if(player) return player.attach(setMap, playback=>report(image,playback==='failed'?'failed':'ready',playback));
     let live = true;
     if (image === melasPlate) {
+      if (loadedGrid) return;
       loadMelas().then(grid=>{ if(live) report(image,'ready',undefined,grid); },
         ()=>{ if(live) report(image,'failed'); });
       return ()=>{live=false;};
@@ -139,7 +141,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
       report(image, 'ready');
     }, undefined, () => { if (live) report(image, 'failed'); });
     return () => { live = false; texture.dispose(); };
-  }, [image, player, report, comparison]);
+  }, [image, player, report, comparison, loadedGrid]);
 
   const height = image === abell ? 1.16 : frame || polar || image === gale ? 1.30 : 1.51;
   const creditHeight = 1.28 * attribution.image.height / attribution.image.width;
