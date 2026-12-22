@@ -26,6 +26,7 @@ import {useJourneyNarration} from './journey/useJourneyNarration';
 import {JourneyBar} from './journey/JourneyBar';
 import {useJourney} from './journey/useJourney';
 import { siteSunsetRequest } from './features/sunsets/model';
+import { GaiaDialog } from './features/gaia/GaiaDialog';
 import { SunsetDialog } from './features/sunsets/SunsetDialog';
 import {FlybyDialog} from './features/clipper/FlybyDialog';
 import { useJovianMeeting } from './hooks/useJovianMeeting';
@@ -2017,6 +2018,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
         notice={voice.micError?'Stella could not connect.':undefined}/>}
       {news.atlas ? <AtlasDialog atlas={news.atlas} browse={news.browsePhoto} back={news.back} hangUp={voice.status==='off'?undefined:voice.toggle} /> :
+        news.reader?.dance ? <GaiaDialog view={news.reader.dance} back={news.back}
+          talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.sunsets ? <SunsetDialog view={news.reader.sunsets} back={news.back}
           talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.flyby ? <FlybyDialog view={news.reader.flyby} back={news.back}
@@ -2074,6 +2077,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         ringVisit={ringVisit}
         orbitGuide={orbitGuide}
         key="universe"
+        dance={news.reader?.dance}
         sunsets={news.reader?.sunsets}
         flyby={news.reader?.flyby}
         voyager={news.reader?.voyager}

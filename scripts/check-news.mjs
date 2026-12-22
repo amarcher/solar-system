@@ -100,6 +100,15 @@ try {
       assert.equal(await anchor.getAttribute('href'), item.link);
       assert.equal(await reader.locator('time').getAttribute('datetime'), item.published);
       if (item.excerpt) assert.equal(await reader.locator('p').innerText(), item.excerpt);
+      if (item.link.endsWith('stars-dance-and-sing-with-gaia/')) {
+        await press('Explore Gaia star motion');
+        await p.getByRole('slider',{name:'Months since 2014'}).fill('24');
+        await press('Parallax only');
+        await press('Follow one star');
+        await press('Back to the story');
+        assert.equal(await anchor.getAttribute('href'),item.link);
+        assert.equal(requests,1);
+      }
       if (item.link.endsWith('solstice-a-year-of-california-sunsets/')) {
         await press('A year of sunsets');
         const month=p.getByRole('slider',{name:'Month'});
@@ -125,8 +134,8 @@ try {
         await press('Back to story');
         assert.equal(await anchor.getAttribute('href'),item.link);
       }
-      // The sunset simulator shares the card styling, but has no hover video.
-      const model = reader.locator('.news-reader__model:not([aria-label="A year of sunsets"])');
+      // Only these two models have both a hover movie and a Back to report action.
+      const model = reader.getByRole('button', {name: /^(Explore Bennu in 3D|Send a signal to Voyager)$/});
       if (await model.count()) {
         await model.locator('img').evaluate((img) => img.decode());
         if (!touch) {
@@ -176,7 +185,15 @@ try {
           assert.equal(await anchor.getAttribute('href'), item.link);
         }
       }
-      const photo = reader.locator('.news-reader__photo:not(.news-reader__rovers *)');
+      for (const name of ['Explore Haumea’s interior', 'Open Odyssey images']) {
+        if (await reader.getByRole('button', { name }).count()) {
+          await press(name);
+          await reader.locator('.odyssey__plate img').first().evaluate(img => img.decode());
+          await press('Back to story');
+          assert.equal(await anchor.getAttribute('href'), item.link);
+        }
+      }
+      const photo = reader.locator('.news-reader__photo:not(.news-reader__rovers *, [aria-label="Explore Haumea’s interior"], [aria-label="Open Odyssey images"])');
       if (await photo.count()) {
         await photo.locator('img').evaluate((img) => img.decode());
         if (process.env.SHOTS)

@@ -1,3 +1,5 @@
+import { gaiaReport } from '../data/gaia';
+import { gaiaOffer, gaiaRequest } from '../features/gaia/model';
 import { haumeaCommand, haumeaOffer, haumeaReport } from '../data/haumea';
 import { odysseyCommand, odysseyOffer, odysseyReport } from '../features/curiosity/odyssey';
 import { spiralOffer } from '../features/atlas/spiral';
@@ -52,6 +54,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items.length +
         '. The model has not moved. No news panel or telescope photo is visible.',
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
+      story.link === gaiaReport.link ? gaiaOffer : '',
       story.link === solargraphReport.link ? solargraphOffer : story.link === sunsetReport.link ? sunsetOffer : '',
       story.archived === 'ganymede-aurora' ? auroraOffer : '',
       story.link === detectorReport.link ? detectorOffer : '',
@@ -122,6 +125,12 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
   function begin(message: string, requested: boolean, keep = false, focusId?: string | null) {
     generation++;
     answer = undefined;
+    if (gaiaRequest(message)) {
+      if (!visit('gaia')) return answer=Promise.resolve('The Gaia model is unavailable here.');
+      saved=items.length ? items : saved;
+      items=[];
+      return answer=Promise.resolve('Opening the Gaia star dance. Wait for the model.'+(saved?' Offer “back to the story”.':''));
+    }
     if (northernRequest(message) || sunsetRequest(message)) {
       const north=northernRequest(message) || (items[index]?.link===solargraphReport.link && !/california|santa monica/i.test(message));
       if (!visit(north?'solargraph':'sunsets')) return answer=Promise.resolve('The sunset model is unavailable here.');

@@ -261,7 +261,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3643,6 +3643,35 @@ try {
       assert.deepEqual(guideErrors,[]);
       console.log(room?'AR':'VR','Cassini archive → infrared → glint → story passed');
       await browser.close(); process.exit(0);
+    }
+    if (process.env.GAIA) {
+      await p.waitForFunction(()=>window.guide);
+      try {
+        if(process.env.GAIA==='live'){
+          await say('Any news about Gaia?');
+          await p.waitForFunction(()=>messages.some(m=>m.includes('show me the star dance')));
+        }
+        await say('Show me the star dance');
+        await p.waitForFunction(()=>scene.getObjectByName('Gaia stars')?.material.uniforms.year.value>.25);
+        await say('Go to 2016');
+        await p.waitForFunction(()=>scene.getObjectByName('Gaia trails')?.material.uniforms.year.value===2);
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/gaia-'+(room?'room':'vr')+'.jpg',quality:97});
+        await select('Follow one star');
+        await p.waitForFunction(()=>scene.getObjectByName('Gaia stars').material.uniforms.zoom.value>.95);
+        if (await p.evaluate(()=>!panels()['Parallax only'])) await select('More controls');
+        await select('Parallax only');
+        await p.waitForFunction(()=>scene.getObjectByName('Gaia stars').material.uniforms.motion.value.x<.01);
+        await say('Show proper motion');
+        await p.waitForFunction(()=>scene.getObjectByName('Gaia stars').material.uniforms.motion.value.y<.01);
+        await say(process.env.GAIA==='live'?'Back to the story':'Go back');
+        await p.waitForFunction(()=>!scene.getObjectByName('Gaia stars'));
+        assert.deepEqual(guideErrors,[]);
+        console.log(room?'Room':'VR','Gaia, focus, parallax, drift and return passed');
+      } catch(error) {
+        console.log(await p.evaluate(()=>[Object.keys(panels()),messages.slice(-3).map(m=>m.slice(0,200))]),guideErrors);
+        throw error;
+      }
+      await browser.close();process.exit(0);
     }
     if (process.env.SUNSETS) {
       await p.waitForFunction(()=>window.guide);

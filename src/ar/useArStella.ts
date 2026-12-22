@@ -22,6 +22,7 @@ import { selkAnswer } from '../features/dragonfly/selk';
 import { backToTitanMap, glintAnswer } from '../features/dragonfly/mission';
 import { partBrief, type CraftPart } from '../features/dragonfly/parts';
 import { isPassage, type Passage } from '../features/pilot/flightControls';
+import { StarDance } from '../features/gaia/model';
 import { Sunsets } from '../features/sunsets/model';
 import { flybyRequest } from '../features/clipper/model';
 import { goldCommand, goldDates } from '../voice/escapade';
@@ -79,7 +80,7 @@ export interface ArControls {
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
   showPhoto: (id: string, fromReport?: boolean) => boolean;
-  section?:import('./lunarShadow').LunarShadow|Sunsets|import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
+  section?:import('./lunarShadow').LunarShadow|StarDance|Sunsets|import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
   rock?:Bennu;
   openBennu:(site?:boolean)=>boolean;
   signal?:Signal;
@@ -169,7 +170,7 @@ export interface ArControls {
   align:(request:AlignmentRequest|'pause'|'play')=>string;
   compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
-  openStudy: (body:'earth-year'|'saturn-year'|'lunar'|'solargraph'|'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
+  openStudy: (body:'earth-year'|'saturn-year'|'lunar'|'solargraph'|'gaia'|'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
   back: (toReport?:boolean) => boolean;
@@ -341,7 +342,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       if (activeCall.current !== token) return;
       const turn = createTurnGuard();
       const suggestions = sceneSuggestions();
-      const news = headsetNews(id => id === 'sunsets' || id === 'solargraph'
+      const news = headsetNews(id => id === 'gaia' || id === 'sunsets' || id === 'solargraph'
         ? controls.current?.openStudy(id) ?? false
         : id === 'close-dragns'
         ? !!controls.current?.craftStatus && controls.current.back(true)
@@ -356,7 +357,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         : controls.current?.flyTo(id) ?? false, undefined, id => {
           const view = controls.current;
           if (!view) return false;
-          return id ? view.showPhoto(id, true) : !!(view.photo || view.rock || view.section instanceof Sunsets) && view.back(true);
+          return id ? view.showPhoto(id, true) : !!(view.photo || view.rock || view.section instanceof StarDance || view.section instanceof Sunsets) && view.back(true);
         });
       let sequence = 0;
       const stay = 'Keep the current view. Answer in place. No movement requested.';
