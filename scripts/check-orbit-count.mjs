@@ -55,6 +55,7 @@ try {
                 const gl = renderer.getContext(),
                   program = gl.getParameter(gl.CURRENT_PROGRAM);
                 window.seen[id] = gl.getUniform(program, gl.getUniformLocation(program, 'completed'));
+                window.seen['arc-'+id] = gl.getUniform(program, gl.getUniformLocation(program, 'progress'));
               };
           }
           if (s.getObjectByName('Tide clock io')) window.portraits = s;
@@ -92,6 +93,44 @@ try {
       else await p.mouse.click(viewport.width - 30, viewport.height - 44);
       await tap('More');
     };
+    async function checkMarks() {
+      // Read the composited frame. A WebGL back buffer may already have
+      // been discarded by the time a separate animation callback runs.
+      const image = await p.screenshot({scale: 'css'});
+      const gold = await p.evaluate(async data => {
+        const canvas = document.createElement('canvas');
+        canvas.width = innerWidth;
+        canvas.height = innerHeight;
+        const ctx = canvas.getContext('2d');
+        const snapshot = new Image();
+        snapshot.src = 'data:image/png;base64,' + data;
+        await snapshot.decode();
+        ctx.drawImage(snapshot, 0, 0);
+        return ['io','europa'].map(id=>{
+          const line = system.getObjectByName('Conjunction count ' + id);
+          const center = line.getWorldPosition(line.position.clone()).project(countEye);
+          const pixels = ctx.getImageData((1+center.x)*innerWidth/2-12, (1-center.y)*innerHeight/2-12,24,24).data;
+          let bright=0;
+          for(let i=0;i<pixels.length;i+=4)
+            if(pixels[i]>195 && pixels[i+1]>145 && pixels[i]-pixels[i+2]>90) bright++;
+          return bright;
+        });
+      }, image.toString('base64'));
+      console.log('Projected gold pixels', gold);
+      assert.ok(gold.every(n=>n>5));
+    }
+    if (process.argv.includes('--smoke')) {
+      await p.goto('/?scene=resonance&lap=20&viewpoint=1,0,0,1,1,22.8,0,1,0');
+      await p.waitForFunction(() => window.system, null, { timeout: 30000 });
+      await p.waitForLoadState('networkidle');
+      assert.deepEqual(await frames(12), [2,1,0]);
+      assert.deepEqual(await p.evaluate(() => ['io','europa','ganymede'].map(id=>seen['arc-'+id])), [.5,.25,.625]);
+      assert.deepEqual(await marks(), [1,1]);
+      await checkMarks();
+      assert.deepEqual(errors, []);
+      await p.close();
+      continue;
+    }
     if (process.env.GUIDED_COUNT) {
       await p.addInitScript(journeyVoice,'local');
       const route=touch?'dance-of-moons':'outer-worlds';
@@ -211,6 +250,8 @@ try {
         );
       await frames(20);
       assert.deepEqual(await totals(), [2, 1, 0]);
+      assert.deepEqual(await p.evaluate(() => ['io','europa','ganymede'].map(id =>
+        portraits.getObjectByName('Tide clock ' + id).material.uniforms.progress.value)), [0,0,.5]);
       await tap('Follow Europa');
       const guide = p.locator('[data-follow="europa"]');
       await guide.waitFor();
@@ -298,7 +339,11 @@ try {
       break;
     }
     for (let i = 1; i <= 4; i++) {
-      const tally = await frames(80);
+      await frames(40);
+      const turns = await p.evaluate(() => ['io','europa','ganymede'].map(id=>seen[id]+seen['arc-'+id]));
+      assert.ok(Math.abs(turns[0]-turns[1]*2)<1e-5 && Math.abs(turns[0]-turns[2]*4)<1e-5);
+      assert.ok(Math.abs(turns[0]-(i-.5))<.1);
+      const tally = await frames(40);
       const alignments = await marks();
       console.log({ touch, i, tally, alignments });
       assert.deepEqual(alignments, [[1,0],[1,1],[2,1],[2,1]][i-1]);
@@ -306,25 +351,7 @@ try {
       if (process.env.SHOTS) await p.screenshot({ path: '/tmp/count-' + touch + i + '.jpg', quality: 97 });
     }
     assert.deepEqual(await frames(14), [4, 2, 1]);
-    const gold = await p.evaluate(async () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = innerWidth;
-      canvas.height = innerHeight;
-      const ctx = canvas.getContext('2d');
-      await new Promise(requestAnimationFrame);
-      ctx.drawImage(document.querySelector('[data-solar-canvas] canvas'), 0, 0, innerWidth, innerHeight);
-      return ['io','europa'].map(id=>{
-        const line = system.getObjectByName('Conjunction count ' + id);
-        const center = line.getWorldPosition(line.position.clone()).project(countEye);
-        const pixels = ctx.getImageData((1+center.x)*innerWidth/2-12, (1-center.y)*innerHeight/2-12,24,24).data;
-        let bright=0;
-        for(let i=0;i<pixels.length;i+=4)
-          if(pixels[i]>195 && pixels[i+1]>145 && pixels[i]-pixels[i+2]>90) bright++;
-        return bright;
-      });
-    });
-    console.log('Projected gold pixels', gold);
-    assert.ok(gold.every(n=>n>5));
+    await checkMarks();
     await more();
     await tap('Copy view link');
     const link = await p.evaluate(() => window.copied);

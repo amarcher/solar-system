@@ -79,6 +79,7 @@ function RecordLine({ inner, clock, guides }: { inner: 'io' | 'europa'; clock: R
   const ink = useRef<ShaderMaterial>(null);
   // Keep the original uniform objects when the camera finishes its flight.
   const uniforms = useMemo(() => ({
+    reveal: guides.reveal,
     viewport: { value: new Vector2() },
     stereo: { value: false },
     tint: { value: new Color('#ffcc7a') },
@@ -93,9 +94,15 @@ function RecordLine({ inner, clock, guides }: { inner: 'io' | 'europa'; clock: R
     const count = clock.conjunctions(inner);
     const [a, b] = guides.encounters[inner];
     line.current.visible = count > 0 && a.distanceToSquared(b) > 0;
-    if (!line.current.visible) return;
-    axis.subVectors(b, a);
+    const record = guides.records[inner === 'io' ? 0 : 1];
+    if (!line.current.visible) {
+      record.set(0, 0, 0, 0);
+      return;
+    }
     line.current.position.lerpVectors(a, b, .5);
+    line.current.getWorldPosition(axis);
+    record.set(axis.x, axis.y, axis.z, count);
+    axis.subVectors(b, a);
     line.current.scale.y = axis.length();
     line.current.quaternion.setFromUnitVectors(north, axis.normalize());
     const u = ink.current.uniforms;

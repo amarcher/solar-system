@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Read the moons’ orbital clocks
+
+[Freeze a count above Jupiter](https://spaceexplorer.tech/?scene=resonance&lap=20&viewpoint=1,0,0,1,1,22.8,0,1,0) or [compare the tidal portraits](https://spaceexplorer.tech/?scene=tide-lineup&viewpoint=1,0,0,1,1,12,0,1,0,12). A solid dot counts one completed orbit. The bright part of a hollow rim measures the fraction of the next orbital period that has elapsed. On an oval orbit that fraction can differ from the fraction of the path traveled. Ask Stella “How far has Europa gone?” or “How many laps so far?” Tap a gold diamond to revisit a neighboring conjunction.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-orbit-count.mjs` for desktop and touch playback, GPU progress, rendered marks, sharing and revisits. The `--smoke` option checks the paused example in CI. Use `HANDOFF=1` for the transfer between portraits and orbits.
+
 ### From Europa’s ice to Jupiter’s rhythm
 
 Open the scene gallery at Jupiter or Europa and choose **Rise from Europa**. Stella can preview the flight in either gallery or launch it on request from the overview or either world. The six-second preview compresses a flight captured in the app. In XR, selecting the scene prepares the launch site and leaves the climb to the visitor.

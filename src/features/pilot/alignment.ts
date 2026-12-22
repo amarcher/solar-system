@@ -206,6 +206,12 @@ export class ResonanceClock {
     if (!this.lap) return -1;
     return Math.floor((this.lap.elapsed + 1e-8) * beats[id].turns / cycleSeconds);
   }
+  // Elapsed mean orbital period, independent of how fast an eccentric
+  // orbit sweeps out the current angle. Use the same wrap tolerance as the tally.
+  orbitProgress(id: ResonantMoon) {
+    if (!this.lap) return 0;
+    return Math.max(0, this.lap.elapsed * beats[id].turns / cycleSeconds - this.completedOrbits(id));
+  }
   // Count events in (start, start + elapsed], including a return to
   // an exact starting conjunction only at the end of the cycle.
   private meetingTime(phase: number) {
@@ -245,6 +251,19 @@ export class ResonanceClock {
     const text = question.toLowerCase().replace(/[.!?,]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey )?stella /, '');
     if (/^(?:what about callisto|(?:is|why isn['’]t) callisto (?:also )?(?:in|part of) (?:this |the )?(?:resonance|rhythm|pattern)|how (?:far|much of (?:an? )?(?:lap|orbit)) (?:has |did )?callisto (?:go|gone|travel|traveled|move|moved|complete|completed)(?: so far)?)$/.test(text))
       return callistoReading(this.lapElapsed);
+    if (/^what (?:do|are) (?:those|the|these) (?:little |small )?(?:dots|circles) (?:under|below|beneath) (?:the |each )?moons?(?: for| mean| show)?$/.test(text) && this.lap)
+      return 'Each solid dot counts one complete orbit since we started counting. The bright rim shows how much of the next orbital period has passed. Compare gold Io with blue Europa and violet Ganymede.';
+    const progress = /^how (?:far (?:(?:along|around) (?:has|is)|has) (io|europa|ganymede)(?: gone| traveled| moved)?|much of (?:an? |this |the )?(?:orbit|lap) has (io|europa|ganymede) (?:completed|finished))(?: so far)?$/.exec(text);
+    if (progress) {
+      if (!this.lap) return 'No orbit count is running. Offer “play one lap” to start counting from here.';
+      const id = (progress[1] ?? progress[2]) as ResonantMoon;
+      const name = { io: 'Io', europa: 'Europa', ganymede: 'Ganymede' }[id];
+      const whole = this.completedOrbits(id);
+      const part = this.orbitProgress(id);
+      const amount = part < .005 ? 'less than 1%' : part > .995 ? 'over 99%' : 'about ' + Math.min(99, Math.round(part * 100)) + '%';
+      return name + ' has completed ' + whole + (whole === 1 ? ' orbit' : ' orbits') + ' since the count began.' +
+        (part > 1e-8 ? ' The bright rim shows ' + amount + ' of the next orbital period has elapsed. This fraction measures elapsed time. Speed can vary along the orbit.' : '');
+    }
     const questionText = text.replace(/’/g, "'");
     if (
       /^what (?:is|does) (?:that|the) dashed line(?: mean| show)?$/.test(text) ||

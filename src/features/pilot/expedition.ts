@@ -99,7 +99,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       (pilot.alignmentClock.counting
         ? ' ' + (paused && !pilot.alignmentClock.held ? 'Count paused. ' : pilot.alignmentClock.snapshot()) + ' Offer “how many laps so far?” or “replay this lap”. Drag within the counted lap to rewind. '
         : ' Offer “play one lap” to stop after one Ganymede orbit. ') +
-      (pilot.cinema ? '' : 'Small dots below each moon fill once per completed orbit. ') +
+      (pilot.cinema ? '' : 'Below each moon, bright rims track time through an orbit. Solid dots count whole orbits. ') +
       ' Offer “Which moons are stretching right now?” Drag sideways through time, tap a moon to follow it, or say “show me orbital resonance”. ' +
       (paused ? 'Paused. ' : 'Playing. ') + pilot.alignmentClock.paceBrief() + ' ' + pullBrief;
   if (pilot.shadowView) return '[Lunar eclipse] ' + (pilot.shadowView.perspective==='earth'
@@ -271,7 +271,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       (!pilot.cinema && !place.moon && pilot.alignmentClock?.comparingCallisto() ? callistoBrief : '') +
       (paused && pilot.alignmentClock && !pilot.alignmentClock.scrubbing
         ? ' ' + pausedGeometry(pilot.alignmentClock.current, !!pilot.circular, pilot.alignmentClock.ioForcing?.fraction) : '') +
-      (place.moon ? ' The camera follows the moon around Jupiter. Offer “play one lap” to count. During a count dots above this moon fill once per orbit. Ask “how many laps so far?”' : ' Drag a moon along its orbit to move all three through time. Tap Io for a close-up. Offer “compare the moons’ tides” for simultaneous portraits, “show me Europa’s tides” or “show me Ganymede flex”.');
+      (place.moon ? ' The camera follows the moon around Jupiter. Offer “play one lap” to count. Above this moon a bright rim tracks time through an orbit. Solid dots count whole orbits. Ask “how many laps so far?”' : ' Drag a moon along its orbit to move all three through time. Tap Io for a close-up. Offer “compare the moons’ tides” for simultaneous portraits, “show me Europa’s tides” or “show me Ganymede flex”.');
   if (pilot.alignmentClock && resonant(name) && !pilot.cinema && !pilot.hotSpot)
     scene += ' In the inset, tap a moon to follow it, tap Jupiter to pull back, or drag along a ring to scrub all three. Gold is Io, blue is Europa and violet is Ganymede. The spoke identifies the followed moon.';
   if (pilot.tideReference && !pilot.cinema && (name === 'europa' || name === 'ganymede'))

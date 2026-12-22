@@ -417,7 +417,7 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
       )}
       <group ref={groupRef}>
         {participant && countClock && guides && !hidePath &&
-          <OrbitCount focused={!showSweep} radius={visualRadius} clock={countClock} id={participant} />}
+          <OrbitCount guides={guides} focused={!showSweep} radius={visualRadius} clock={countClock} id={participant} />}
         {chart && <MoonMarker id={moon.id} radius={visualRadius} />}
         {participant && tideSource?.source===participant && <TideSourceRing radius={visualRadius}/>}
         {participant && tideReference && <TideReference name={moon.name} radius={visualRadius} />}
