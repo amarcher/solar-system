@@ -1,6 +1,7 @@
 import { spiralReport } from '../data/ngc1365';
 export { glintAnswer } from '../features/dragonfly/mission';
 import { source as landingSource, mapCommand, vimsSource } from '../features/dragonfly/mission';
+import { gaiaReport } from '../data/gaia';
 import { solargraphReport, sunsetReport } from '../data/sunsets';
 import { auroraReport } from '../data/ganymedeAurora';
 import { junoReport } from './junoStory';
@@ -55,6 +56,7 @@ const stories: Record<string, NewsItem> = {
   },
   sunsets: sunsetReport,
   solargraph: solargraphReport,
+  gaia: gaiaReport,
   'juno-io': junoReport,
   'ganymede-aurora': auroraReport,
   haumea: haumeaReport,

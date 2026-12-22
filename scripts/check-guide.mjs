@@ -1796,6 +1796,35 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.GAIA) {
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    try {
+      if (process.env.GAIA==='live') {
+        await say('Any news about Gaia?');
+        await wait('show me the star dance');
+      }
+      await say('Show me the star dance');
+      await wait('[Gaia star dance]');
+      await say('Go to 2016');
+      await wait('Paused at model year 2016');
+      await say('Follow one star');
+      await wait('4758877919212831104');
+      await say('Show just parallax');
+      await wait('Parallax only');
+      await say('Why the loops?');
+      await wait('our viewpoint changes');
+      await say('Show proper motion');
+      await wait('Proper motion only');
+      await say('Back to the story');
+      await p.locator('.news-reader h2 a[href*="stars-dance-and-sing"]').waitFor();
+      assert.deepEqual(errors,[]);
+      console.log('Gaia, epoch, parallax, drift and return passed');
+    } catch(e) {console.log(await p.evaluate(()=>updates.slice(-3).map(s=>s.slice(0,260))),errors);throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.SUNSETS) {
     await p.goto('/');
     await p.getByRole('button', {name:'Talk to Stella', exact:true}).first().click();

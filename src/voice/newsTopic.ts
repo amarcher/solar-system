@@ -25,6 +25,7 @@ const subjects = [
   'Curiosity',
   'Perseverance',
   'Europa Clipper',
+  'Gaia',
   'Hubble',
   'Webb',
   'Roman',

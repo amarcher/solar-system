@@ -278,6 +278,11 @@ export function NewsReader({
                     <span>VISIONS · ESCAPADE</span>
                   </button>
                 )}
+                {news.isGaia && <button type="button" className="news-reader__model" onClick={news.openDance}
+                  aria-label="Explore Gaia star motion">
+                  <img style={{objectFit:'cover'}} src="/scenes/gaia.webp" alt="" draggable={false}/>
+                  <span>▶ Star dance<small>Gaia DR3 · Motion magnified</small></span>
+                </button>}
                 {news.isSunset && <button type="button" className="news-reader__model" onClick={news.openSunsets}
                   aria-label="A year of sunsets">
                   <img style={{ objectFit: "cover" }} src="/scenes/sunsets.jpg" alt="" draggable={false} />

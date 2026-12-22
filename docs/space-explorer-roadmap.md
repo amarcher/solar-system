@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### See why the stars loop
+
+[Gaia star dance](https://spaceexplorer.tech/?observation=gaia) opens from the [NASA report](https://spaceexplorer.tech/?story=gaia), Stella or [XR](https://spaceexplorer.tech/ar?observation=gaia). Tap to isolate a nearby star. Drag through time or ask for parallax alone, then proper motion alone. See [field selection and scale](assets/gaia.md). Run `node scripts/check-gaia.mjs` against a production build to measure the highlighted star’s position over a year. Use GAIA=live with the guide and headset checks for the round trip.
+
+The December 22 Chrome preview retest found no fully black frames among 9,480 compositor samples across home, Saturn, Titan, Kraken Mare and Gaia, or 2,681 samples of Titan transitions. The occasional flash remains unconfirmed. Identify the exact preview, scene and action before changing renderer behavior. Physical headset and cast output remain unverified.
+
 ### Read the moons’ orbital clocks
 
 [Freeze a count above Jupiter](https://spaceexplorer.tech/?scene=resonance&lap=20&viewpoint=1,0,0,1,1,22.8,0,1,0) or [compare the tidal portraits](https://spaceexplorer.tech/?scene=tide-lineup&viewpoint=1,0,0,1,1,12,0,1,0,12). A solid dot counts one completed orbit. The bright part of a hollow rim measures the fraction of the next orbital period that has elapsed. On an oval orbit that fraction can differ from the fraction of the path traveled. Ask Stella “How far has Europa gone?” or “How many laps so far?” Tap a gold diamond to revisit a neighboring conjunction.

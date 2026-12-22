@@ -1,5 +1,7 @@
 import { spiralOffer, spiralRequest, spiralSpots } from '../features/atlas/spiral';
 import { useJournal } from '../features/journal/useJournal';
+import { gaiaReport } from '../data/gaia';
+import { gaiaOffer, gaiaRequest, StarDance } from '../features/gaia/model';
 import { solargraphReport, sunsetReport } from '../data/sunsets';
 import {Sunsets,northernRequest,solargraphOffer,sunsetRequest,sunsetOffer} from '../features/sunsets/model';
 import {Flyby,flybyRequest} from '../features/clipper/model';
@@ -67,6 +69,7 @@ type Reader = {
   haumea?: { focus: ImageView<keyof typeof layers>; status: 'loading' | 'ready' | 'failed' };
   odyssey?: { focus: OdysseyView; fromMars?: boolean; status: 'loading' | 'ready' | 'failed' };
   flyby?: Flyby;
+  dance?: StarDance;
   sunsets?: Sunsets;
   voyager?: Signal;
   bennu?: Bennu;
@@ -75,6 +78,8 @@ const singingReport = { ...marsReport, title:'Perseverance looks toward Singing 
 function reportFromUrl(): Reader | null {
   const query = new URLSearchParams(location.search);
   const story = query.get('story');
+  if(query.get('observation')==='gaia' && !query.has('atlas'))
+    return {items:[{...gaiaReport,archived:'gaia'}],index:0,dance:new StarDance(matchMedia('(prefers-reduced-motion: reduce)').matches)};
   if(query.get('observation')==='solargraph' && !query.has('atlas'))
     return {items:[{...solargraphReport,archived:'solargraph'}],index:0,sunsets:Sunsets.northernSky(matchMedia('(prefers-reduced-motion: reduce)').matches)};
   if(query.get('observation')==='sunsets' && !query.has('atlas'))
@@ -124,18 +129,18 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   const openJournal = useJournal();
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
-    if (reader?.haumea || reader?.odyssey || reader?.sunsets || reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
+    if (reader?.dance || reader?.haumea || reader?.odyssey || reader?.sunsets || reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
       return;
     const url = new URL(location.href);
     if (
-      ['haumea','odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+      ['gaia','haumea','odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
       url.searchParams.delete('observation');
       history.replaceState(history.state, '', url);
     }
-  }, [reader?.sunsets,reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama, reader?.haumea, reader?.odyssey]);
+  }, [reader?.dance,reader?.sunsets,reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama, reader?.haumea, reader?.odyssey]);
   // A detour keeps one verified feed in memory, never in the URL or storage.
   const detail = useRef<{ origin: string; destination: string } | null>(null);
   // Only the immediate destination should redirect the detail close button.
@@ -441,6 +446,14 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   }
   const gold = visible?.link === goldReport.link;
   const clipper = visible?.link === clipperReport.link;
+  const isGaia = visible?.link === gaiaReport.link;
+  function openDance() {
+    pending.current=null;
+    const dance=new StarDance(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    setAtlas(null);
+    setReader(isGaia && reader ? {...reader,dance} : {items:[{...gaiaReport,archived:'gaia'}],index:0,dance});
+    return dance.brief();
+  }
   const northern = visible?.link === solargraphReport.link;
   const isSunset = northern || visible?.link === sunsetReport.link;
   function openSiteSunsets(site:import('../astronomy/types').ObserverLocation,year:number) {
@@ -475,6 +488,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       ? { ...reader, flyby: undefined, split }
       : { items: [useGold ? goldReport : clipperReport], index: 0, split });
   }
+  useSyncExternalStore(reader?.dance?.subscribe ?? noopSubscribe, reader?.dance?.snapshot ?? idle);
   useSyncExternalStore(reader?.sunsets?.subscribe ?? noopSubscribe, reader?.sunsets?.snapshot ?? idle);
   const jezero = useJezero(!atlas && reader?.panorama?.singing ? reader.panorama : undefined);
   const framing = useSyncExternalStore(
@@ -484,6 +498,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   const worlds = visible && visit ? newsWorlds(isTerra ? 'Earth' : visible.title, visible.excerpt) : [];
   const brief = !atlas && reader?.headlines && reader.items
     ? publicationBrief(reader.period) + headlineBrief(reader.items, reader.index)
+    : !atlas && reader?.dance ? reader.dance.brief()
     : !atlas && reader?.sunsets ? reader.sunsets.brief()
     : !atlas && reader?.flyby ? reader.flyby.brief(false) : !atlas && reader?.clip ? clipBrief(reader.clip) :
     !atlas && reader?.terra
@@ -520,6 +535,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (isDetector ? ' ' + detectorOffer : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
                       (isCassini ? ' ' + cassiniOffer : '') +
+                      (isGaia ? ' '+gaiaOffer : '') +
                       (northern ? ' '+solargraphOffer : isSunset ? ' '+sunsetOffer : '') +
                       (isAurora ? ' ' + auroraOffer : '') +
                       (isJuno ? ' ' + junoOffer : '') +
@@ -540,7 +556,8 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                         : '') +
                       (field ? ' A sky map is available for ' + field.name + '. Offer “show me that”.' : '');
   function back() {
-    if (!atlas && reader?.sunsets?.site) close();
+    if (!atlas && reader?.dance) setReader({...reader,dance:undefined});
+    else if (!atlas && reader?.sunsets?.site) close();
     else if (!atlas && reader?.sunsets) setReader({...reader,sunsets:undefined});
     else if (!atlas && reader?.flyby) setReader({...reader,flyby:undefined});
     else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
@@ -571,6 +588,12 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     detail.current = destination && destination !== path ? { origin, destination } : null;
   }
   function follow(message: string) {
+    if (!atlas && reader?.dance) {
+      if (visible && returnToReport(message)) { back(); return newsBrief([visible])+' '+gaiaOffer; }
+      const reply=reader.dance.command(message,back);
+      if(reply)return reply;
+    }
+    if (!atlas && gaiaRequest(message)) return openDance();
     if (!atlas) {
       if (isHaumea && visible && reader?.haumea && (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim()))) {
         back();
@@ -683,7 +706,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       return 'Requested ' + clip + ' for Beta Carinae. Wait for the updated playback state.';
     }
     if (!atlas && reader?.feed && !reader.haumea && !reader.odyssey && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
-        !reader.sunsets && reader.split === undefined && !voyager && !bennu) {
+        !reader.dance && !reader.sunsets && reader.split === undefined && !voyager && !bennu) {
       const next = refineHeadlines(message, reader.feed, reader.items?.[reader.index], !!reader.headlines, reader.topic, reader.period);
       if (next) {
         const { topic, period, items, headlines, index } = next;
@@ -919,7 +942,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     compareTerra,
     isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
     openCuriosity, openPerseverance,
-    isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
+    isGaia, openDance, isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
     openVoyager,
     isVoyager,
     isBennu,
