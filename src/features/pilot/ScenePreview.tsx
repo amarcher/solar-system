@@ -1,3 +1,4 @@
+import {coverPath} from './sceneClips';
 import { flightEntry } from './flightEntry';
 import './ScenePreview.css';
 
@@ -5,7 +6,7 @@ export function ScenePreview({ id, playing }: { id: string; playing?: string }) 
   return (
     <>
       <img
-        src={'/scenes/' + id + '.webp'}
+        src={'/scenes/' + coverPath(id)}
         alt=""
         width="720"
         height="450"

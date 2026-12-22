@@ -103,7 +103,7 @@ function offlineRoom(): Plugin {
         'textures/cassini/PIA21056.jpg', 'textures/cassini/PIA11654.jpg',
         'textures/nasa/BlackMarble_2016_01deg_gray.jpg', 'data/earth-water-v1.bin', 'terrain/tycho.bin',
         'scenes/ocean-worlds.jpg', 'scenes/ring-rain.jpg',
-        'scenes/io-flex.webp','scenes/copper-moon.webp','scenes/mercury-dawn.jpg',
+        'scenes/io-flex.webp','scenes/copper-moon.webp','scenes/mercury-dawn.jpg','scenes/io-footprint.webp','scenes/venus-descent.jpg','scenes/uranus-year.jpg',
         'scenes/perseverance.webp','scenes/neptune-pass.jpg','scenes/pale.jpg',
         'data/PIA23645.jpg','data/blue-dot.json',
         'terrain/mercury.bin', 'terrain/prokofiev.bin', 'scenes/prokofiev.jpg', 'terrain/venus.bin', 'data/neptune-1989.bin',

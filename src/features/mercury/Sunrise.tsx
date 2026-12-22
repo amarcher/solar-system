@@ -168,7 +168,13 @@ function Equator({ model, xr }: { model: Dawn; xr: boolean }) {
 export function SunriseLayer({ model }: { model: Dawn }) {
   const scene = useMemo(() => new Scene(), []);
   const camera = useMemo(() => new PerspectiveCamera(11, 1, 0.00015, 220), []);
-  useFrame(({ gl, size }) => {
+  useFrame(({ gl, size, scene: orbit, camera: orbitCamera }) => {
+    // This pass owns the canvas even before the terrain commits.
+    if (!model.loaded && !model.polar?.failed) {
+      gl.setRenderTarget(null);
+      gl.render(orbit, orbitCamera);
+      return;
+    }
     const aspect = size.width / size.height;
     Object.assign(camera, {
       aspect,

@@ -98,6 +98,12 @@ export function galleryRequest(message: string, count: number, focused = -1, ids
       : /^(?:earth at night|city lights)$/.test(name) ? 'earth-night'
       : /^(?:io's )?volcanic plains$/.test(name) ? 'io-plains'
       : /^(?:io's )?(?:volcanoes|hot spots)$/.test(name) ? 'io-heat'
+      : /^(?:mercury's )?double sunrise(?: on mercury)?$/.test(name) ? 'mercury-dawn'
+      : /^(?:prokofiev(?: crater)?|ice on mercury|mercury's (?:polar )?ice)$/.test(name) ? 'prokofiev'
+      : /^(?:descent to venus|venus descent)$/.test(name) ? 'venus-descent'
+      : /^(?:a )?year on (earth|uranus|saturn)$/.test(name) ? name.split(' ').at(-1)+'-year'
+      : /^voyager (?:2|two) at neptune$/.test(name) ? 'neptune-pass'
+      : /^(?:io's )?(?:auroral )?footprint$/.test(name) ? 'io-footprint'
       : name==='dragonfly' ? 'titan' : undefined;
     const index=id ? ids.indexOf(id) : -1;
     if (index>=0 && index<count) return {index,preview:named[1]==='preview'};

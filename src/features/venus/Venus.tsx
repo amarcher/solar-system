@@ -126,7 +126,13 @@ export function Venus({ model, xr = false }: { model: Descent; xr?: boolean }) {
 export function VenusLayer({ model }: { model: Descent }) {
   const scene = useMemo(() => new Scene(), []);
   const camera = useMemo(() => new PerspectiveCamera(65, 1, 0.00005, 300), []);
-  useFrame(({ gl, size }) => {
+  useFrame(({ gl, size, scene: orbit, camera: orbitCamera }) => {
+    // This pass owns the canvas even before the terrain commits.
+    if (!model.loaded) {
+      gl.setRenderTarget(null);
+      gl.render(orbit, orbitCamera);
+      return;
+    }
     Object.assign(camera, { aspect: size.width / size.height, zoom: model.zoom });
     camera.rotation.set(model.pitch, model.target, 0, 'YXZ');
     camera.updateProjectionMatrix();
