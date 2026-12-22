@@ -1,3 +1,4 @@
+import { pairRequest } from '../astronomy/moonPair';
 import { beltRequest, beltStory, nextBelt, noBelt } from '../astronomy/twilight';
 import {
   getHorizontalPosition,
@@ -103,6 +104,7 @@ export function guideSky(
     actions.dusk(at, true);
     return 'Looking opposite the Sun at ' + belt + ', paused. ' + beltStory;
   }
+  if (pairRequest(message)) return actions.shadow('pair').message;
   const reading = lightReading(message, now, observer, selected);
   if (reading) return reading;
   const request = skyRequest(message);

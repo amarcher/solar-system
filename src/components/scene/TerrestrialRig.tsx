@@ -4,6 +4,7 @@ import { addAfterEffect, useFrame, useThree } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
 
 import type { LensRequest } from '../../features/pilot/optics';
+import { pairLook, type MoonPair } from '../../astronomy/moonPair';
 import { isDiscPlanet, planetDisc, discRadius, isSatellite, skyDirection } from '../../astronomy/telescope';
 import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
@@ -26,6 +27,7 @@ export type SkyLookRequest =
       id?: string;
       shadow?: boolean;
       rise?: boolean;
+      pair?: MoonPair;
       horizon?: boolean;
       immediate?: boolean;
       key: number;
@@ -73,7 +75,7 @@ export function TerrestrialRig({
   // Once the user has steered (drag or finder), the opening view stops re-aiming.
   const steered = useRef(false);
   const opened = useRef(false);
-  const aim = useRef<(SkyLook & { id?: string }) | null>(null);
+  const aim = useRef<(SkyLook & { id?: string; pair?: MoonPair }) | null>(null);
   const lastZoom = useRef(1);
   const canvas = useThree((s) => s.gl.domElement);
   const fixed = useRef<number | null>(null);
@@ -217,6 +219,11 @@ export function TerrestrialRig({
             : skyLenses[look.lens];
       // Fit a whole disc in the shorter viewport dimension. Manual zoom
       // can still fill the view with craters beyond this preset.
+      if (aim.current?.pair && (look.lens==='closer'||look.lens==='telescope')) {
+        const id=aim.current.pair.id;
+        aim.current={id,...skyDirection(id,new Date(timeRef.current),observer)};
+        turnTo(aim.current,false);
+      }
       const target = aim.current?.id;
       const camera = controlsRef.current?.camera;
       if (
@@ -243,7 +250,11 @@ export function TerrestrialRig({
       );
     }
     const controls = controlsRef.current;
-    if (look.rise && controls && 'fov' in controls.camera) {
+    if (look.pair && controls && 'fov' in controls.camera) {
+      const camera = controls.camera;
+      const halfField = (look.pair.span * .76 + .35) * Math.PI / 180;
+      controls.zoomTo(Math.max(1, Math.min(1,camera.aspect) * Math.tan(camera.fov * Math.PI / 360) / Math.tan(halfField)), false);
+    } else if (look.rise && controls && 'fov' in controls.camera) {
       const camera = controls.camera;
       const tangent = Math.tan((camera.fov * Math.PI) / 360);
       controls.zoomTo(Math.max(1, Math.min(4, tangent / 0.14, (camera.aspect * tangent) / 0.125)), false);
@@ -266,7 +277,7 @@ export function TerrestrialRig({
       }
     } else if (look.horizon) controls?.zoomTo(1, !look.immediate && !reducedMotion);
     else if (lastZoom.current > 144) controls?.zoomTo(96, !reducedMotion);
-    turnTo(look.horizon || lastZoom.current > 1 ? look : lookAtBody(look), !look.immediate && !reducedMotion);
+    turnTo(look.pair || look.horizon || lastZoom.current > 1 ? look : lookAtBody(look), !look.immediate && !reducedMotion);
     // A request is identified by its key; the angles ride along with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [look?.key]);
@@ -304,12 +315,18 @@ export function TerrestrialRig({
   useFrame(() => {
     const controls = controlsRef.current;
     const target = aim.current;
-    if (lift || !controls || !target?.id || !engineReady || deviceOrientation || controls.camera.zoom < 10) return;
+    if (lift || !controls || !target?.id || !engineReady || deviceOrientation || (!target.pair && controls.camera.zoom < 10)) return;
     if (fixed.current !== null) {
       if (Math.trunc(timeRef.current) === fixed.current) return;
       fixed.current = null;
     }
     if (isSatellite(target.id) && controls.camera.zoom >= 60) satelliteZoom.current = controls.camera.zoom;
+    if (target.pair) {
+      const {center,half,id} = target.pair;
+      if (Math.abs(timeRef.current - +center) > half + 1000) aim.current = null;
+      else turnTo(pairLook(id,new Date(timeRef.current),observer), false);
+      return;
+    }
     const direction = skyDirection(target.id, new Date(timeRef.current), observer);
     if (direction.altitude <= 0) {
       aim.current = null;
@@ -336,7 +353,7 @@ export function TerrestrialRig({
         zoom,
         azimuth: controls.azimuthAngle,
         polar: controls.polarAngle,
-        tracking: aim.current?.id,
+        tracking: aim.current?.pair ? undefined : aim.current?.id,
         labels: !!labels,
         constellations: !!constellations,
       };
@@ -346,7 +363,7 @@ export function TerrestrialRig({
       // A wide view keeps the horizon. As it narrows, ease toward the
       // selected direction so low planets don't slide out of the lens.
       const target = aim.current;
-      if (target) {
+      if (target && !target.pair) {
         const wide = lookAtBody(target);
         const altitude = target.altitude + (wide.altitude - target.altitude) / (zoom * zoom);
         turnTo({ azimuth: target.azimuth, altitude }, false);

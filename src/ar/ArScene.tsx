@@ -38,6 +38,7 @@ import {Plumes,plumeRequest,title as plumeTitle} from '../features/plumes/model'
 import {nameOf,story,linkedTrace,type Satellite} from '../features/interior/footprint';
 import {namedSection,enterSection,JupiterSection,insideTitle,illustrated,sections,names,type Layer} from '../features/interior/jupiter';
 import {JupiterModel} from '../features/interior/JupiterModel';
+import { pairLabel as moonPairLabel } from '../astronomy/moonPair';
 import {waveLabel,waveReturn,panPhotoLabel,panReturn,ringPhotos,daphnisRequest,plateReading} from '../features/rings/pan';
 import {isRingStop,ringScene,visitRing,ringDemo,type RingStop} from '../journey/rings';
 import {showRain} from '../features/rings/rain';
@@ -3457,7 +3458,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const dotListen=useDotNarration(portrait,stella==='on'||stella==='connecting',session);
   const passNote=encounter&&(encounter.failed?encounter.reading:encounter.notes?'25 Aug 1989 · '+encounter.reading+'. JPL Horizons reconstruction. Moons enlarged on path. Adaptive lens, illustrative colors. Gray marks gaps in Voyager imagery.':undefined);
   const yearNote=year&&(year.failed?year.reading:year.notes?year.coast!==undefined?year.reading+' Imaginary rings and coast at sunset.':year.ringed?year.ringNote:year.upright?year.name+' · '+year.comparison:(year.paused?year.reading:year.name+' · Northern '+year.season)+'. Amber marks north. Four dots mark equinoxes and solstices. Sizes and spin rates are illustrative.':undefined);
-  const skyNote=lookout&&(lookout.failed?'Sky data unavailable. Return to Earth and try again.':lookout.notes?lookout.reading+'. Simulated compass, enlarged lights and illustrative landscape.':undefined);
+  const skyNote=lookout&&(lookout.failed?'Sky data unavailable. Return to Earth and try again.':lookout.pairNotice??(lookout.notes?lookout.reading+'. Simulated compass, enlarged lights and illustrative landscape.':undefined));
   const strip=!!descent?.instruments && !descent.notes;
   const venusNotes=descent?.notes?greenhouse+' Illustrated descent, rocks and clouds. Magellan relief when available.':descent?.instruments?readout(descent.height):undefined;
   const dawnNotes=dawn?.notes?dawn.polar?dawn.polar.failed?'Terrain unavailable. Showing the preview.':polarStory+' '+polarCredit:sunriseExplanation+' MESSENGER regional relief when available. Artist’s foreground. 20 days in 32 seconds.':undefined;
@@ -3643,7 +3644,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if(!virtual)add('window',lookout.ceiling?'Sky window':'Sky on my ceiling',()=>{lookout.ceiling=!lookout.ceiling;lookout.changed()});
       motion(!lookout.running,()=>lookout.setRunning(!lookout.running));
       add('replay','Sky now',()=>lookout.now());
-      if(lookout.canReplay)add('meteor',lookout.meteor?'Stop meteors and restore sky':'Replay 2026 meteor shower',
+      if(!lookout.meteor)add('moonPair',lookout.pair?'Restore my sky':moonPairLabel,
+        ()=>lookout.pair?lookout.restoreSky():lookout.showPair(),!!lookout.pair);
+      if(lookout.canReplay && !lookout.pair)add('meteor',lookout.meteor?'Stop meteors and restore sky':'Replay 2026 meteor shower',
         ()=>lookout.playMeteors(lookout.meteor?'stop':'either'),!!lookout.meteor);
       add('previousPhoto','One hour earlier',()=>lookout.step(-1));
       add('nextPhoto','One hour later',()=>lookout.step(1));
@@ -3651,7 +3654,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if(virtual && !reducedMotion && lookout.target)add('climb','Rise above Earth',()=>launchSky(lookout.selected,true));
       if(lookout.target)add('fly','Fly to '+skyTitle(lookout.selected),()=>launchSky(lookout.selected));
       add('starFigure',lookout.lines?'Hide constellations':'Show constellations',()=>{lookout.lines=!lookout.lines;lookout.changed()},lookout.lines);
-      add('info',lookout.notes?'Hide sky notes':'About this sky',()=>{lookout.notes=!lookout.notes;lookout.changed()});
+      add('info',lookout.notes || lookout.pairNotice?'Hide sky notes':'About this sky',()=>{
+        lookout.notes=lookout.pairNotice?false:!lookout.notes;
+        lookout.pairNotice=undefined;
+        lookout.changed();
+      });
     }
   } else if(descent){
     add('back','Back to Venus',back);

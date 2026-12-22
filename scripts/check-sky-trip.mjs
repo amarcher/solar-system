@@ -54,6 +54,10 @@ try {
             if (shower && window.outgoingMoon) {
               window.outgoingMoon.push(scene.getObjectByName('Sky Moon').userData.altitude);
             }
+            if(window.pairName && !globe){
+              const point=name=>scene.getObjectByName('Sky '+name).position.clone().project(camera).toArray().slice(0,2);
+              window.pairs.push({moon:point('Moon'),planet:point(window.pairName)});
+            }
             window.earthView={angles:camera.quaternion.toArray(),zoom:camera.zoom,
               meteor:shower?.seconds.value, radiant:shower?.origin.value.clone().multiplyScalar(130).project(camera).toArray(),
               height:u?.progress.value, radius:u?.radius.value, marker:u?.marker.value,
@@ -142,6 +146,35 @@ try {
         } else await page.mouse.wheel(0, -120);
         await page.waitForFunction(() => earthView.zoom > 1.05);
       };
+      if (process.env.MOON_PAIR) {
+        const original=await page.evaluate(()=>earthView);
+        await press(finderButton);
+        await shot('pairMenu');
+        await press(button('Show the Moon near a planet'));
+        await page.waitForFunction(()=>earthView.zoom>2);
+        const planet=(await page.locator('.sky-finder__replay').textContent()).split('·')[1].trim();
+        await page.evaluate(name=>{window.pairName=name;window.pairs=[]},planet);
+        await page.waitForTimeout(1100);
+        await shot('pair');
+        await page.waitForTimeout(touch ? 600 : 5400);
+        const frames=await page.evaluate(()=>{window.pairName=null;return window.pairs});
+        const first=frames[0],last=frames.at(-1);
+        console.log({touch,planet,count:frames.length,first,last});
+        assert.ok(frames.length>8);
+        assert.ok(frames.every(({moon,planet})=>[...moon,...planet].every(v=>Math.abs(v)<.88)));
+        const motion=Math.hypot(first.moon[0]-last.moon[0],first.moon[1]-last.moon[1]);
+        assert.ok(touch ? motion<.001 : motion>.01);
+        if(!touch)await page.mouse.move(147,195);
+        await press(finderButton);
+        await press(button('Restore time'));
+        await launch.waitFor();
+        await page.waitForTimeout(500);
+        const restored=await page.evaluate(()=>earthView);
+        assert.ok(Math.abs(restored.zoom-original.zoom)<.01);
+        assert.ok(Math.abs(restored.angles.reduce((n,a,i)=>n+a*original.angles[i],0))>.9999);
+        assert.deepEqual(errors,[]);
+        continue;
+      }
       if (process.env.METEORS) {
         await page.mouse.move(250, 305);
         await zoomIn(await page.context().newCDPSession(page));

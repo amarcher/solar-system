@@ -1661,6 +1661,26 @@ try {
           };
           await say('Show me tonight’s sky');
           await context('[Earth observatory]');
+          if(process.env.MOON_PAIR){
+            await say('Show the Moon near a planet');
+            await context('apart at the midpoint');
+            if(!room)await p.evaluate(()=>{
+              const moon=scene.getObjectByName('Observer moon');
+              const v=moon.position.clone().normalize().applyQuaternion(moon.parent.quaternion);
+              device.quaternion.set(...moon.quaternion.clone().setFromUnitVectors(v.clone().set(0,0,-1),v).toArray());
+            });
+            await shot('moonPair');
+            await say('Restore my sky');
+            await context('2026-12-17 01:30 UTC');
+            await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+            await press('More controls');
+            await press('Show the Moon near a planet');
+            await context('apart at the midpoint');
+            await press('Restore my sky');
+            await context('2026-12-17 01:30 UTC');
+            assert.deepEqual(guideErrors,[]);
+            await browser.close();process.exit(0);
+          }
           if(process.env.METEORS){
             await say('Show me the Geminids');
             await context('Geminids replay');

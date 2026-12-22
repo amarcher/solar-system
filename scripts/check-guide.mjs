@@ -1198,7 +1198,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  if (process.env.METEORS || process.env.TWILIGHT || process.env.SKY_LIFT || process.env.SKY_MOMENTS || process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
+  if (process.env.MOON_PAIR || process.env.METEORS || process.env.TWILIGHT || process.env.SKY_LIFT || process.env.SKY_MOMENTS || process.env.SKY_RISE || process.env.SKY_PLANETS || process.env.SKY_ECLIPSE || process.env.SKY_LUNA || process.env.SKY_FIND || process.env.SKY_MOONS || process.env.SKY_SHADOW) {
     await p.clock.setFixedTime(new Date(process.env.SKY_PLANETS ? '2025-03-05T18:00:00Z' : process.env.SKY_LUNA ? '2026-01-01T21:00:00Z' : process.env.SKY_MOONS ? '2020-12-21T17:20:00Z' : '2026-12-17T13:00:00Z'));
     await p.goto('/planets/earth');
     const button = name => p.getByRole('button', {name, exact:true});
@@ -1218,6 +1218,14 @@ try {
       console.log(message, answer?.slice(0,260));
       assert.match(answer,expected);
     };
+    if (process.env.MOON_PAIR) {
+      await check('Show the Moon near a planet',/Moon and .* apart at the midpoint/);
+      await check('How far apart are they?',/Moon widths.*times as far/);
+      await check('Restore my sky',/Restored the previous Sky time/);
+      assert.deepEqual(errors,[]);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.METEORS) {
       await check('Show me the Perseids', /Perseids replay/);
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Meteor shower')?.material.uniforms.seconds.value>.25));
