@@ -273,6 +273,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   const lineup = site?.feature === 'tide-lineup' ? pilot?.alignmentClock : undefined;
   const lunarLighting = pilot?.aim.sunrise || pilot?.aim.dated;
   const onTitan = site?.level === 'surface' && site.moon === 'titan';
+  const titanBackdrop = onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined;
   const orbitEffects = useRef<import('postprocessing').EffectComposer>(null);
   const drawOrbit = !interior && !ringVisit && !pilot?.shadowView;
   const titanPass = onTitan && visit?.planet.id === 'saturn' && drawOrbit;
@@ -347,7 +348,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
   }, [missions]);
 
   return (
-    <div data-solar-canvas style={{ position: 'fixed', inset: 0, zIndex: 0, ...output }}
+    <div data-solar-canvas data-titan-backdrop={titanBackdrop} style={{ position: 'fixed', inset: 0, zIndex: 0, ...output }}
       onPointerDownCapture={e => {
         if (!(e.target instanceof HTMLCanvasElement)) return;
         press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: !e.isPrimary };
@@ -546,7 +547,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         </FocusedSpaceProvider>
         </EntryIce.Provider>
       </Canvas>
-      {graphics !== 'ready' && <RecoveryCover titan={onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined} />}
+      {graphics !== 'ready' && <RecoveryCover titan={titanBackdrop} />}
       {graphics === 'ready' && firstLight && <div key="first-light" ref={openingCover} aria-hidden="true" data-first-light />}
       {graphics === 'ready' && ringOpening && <div aria-hidden="true" data-flight-entry={ringOpening} />}
       {graphics === 'ready' && opening && <div key={opening} ref={openingCover} aria-hidden="true" data-flight-entry={opening} />}

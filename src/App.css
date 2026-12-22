@@ -43,20 +43,30 @@ body {
 
 /* The empty root hands the same backdrop to the canvas on first mount. */
 /* Match the starting cameras. Reduced motion starts on the ground. */
-[data-titan-entry="kraken"] { --arrival-image: var(--opening-coast); }
-[data-titan-entry="titan"] { --arrival-image: var(--opening-dunes); }
+:is([data-titan-entry="kraken"], [data-titan-backdrop="kraken"]) { --arrival-image: var(--opening-coast); }
+:is([data-titan-entry="titan"], [data-titan-backdrop="titan"]) { --arrival-image: var(--opening-dunes); }
 
 @media (orientation: portrait) {
-  [data-titan-entry="kraken"] { --arrival-image: var(--opening-coast-portrait); }
-  [data-titan-entry="titan"] { --arrival-image: var(--opening-dunes-portrait); }
+  :is([data-titan-entry="kraken"], [data-titan-backdrop="kraken"]) { --arrival-image: var(--opening-coast-portrait); }
+  :is([data-titan-entry="titan"], [data-titan-backdrop="titan"]) { --arrival-image: var(--opening-dunes-portrait); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-titan-entry="titan"] { --arrival-image: var(--opening-reduced-dunes); }
+  :is([data-titan-entry="titan"], [data-titan-backdrop="titan"]) { --arrival-image: var(--opening-reduced-dunes); }
 }
 
 @media (prefers-reduced-motion: reduce) and (orientation: portrait) {
-  [data-titan-entry="titan"] { --arrival-image: var(--opening-reduced-dunes-portrait); }
+  :is([data-titan-entry="titan"], [data-titan-backdrop="titan"]) { --arrival-image: var(--opening-reduced-dunes-portrait); }
+}
+
+/* Chrome can drop the canvas layer before dispatching webglcontextlost.
+   Reuse the arrival image behind the opaque renderer while on Titan. */
+[data-solar-canvas][data-titan-backdrop] {
+  background-color: #957054;
+  background-image: var(--arrival-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 /* Warm the same responsive image behind the thumbnail only when a
