@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Compare Jupiter’s auroral footprints
+
+Open [the polar view](https://spaceexplorer.tech/planets/jupiter?inside=1&footprint=all) or ask Stella to “compare all three footprints”. Select a moon to isolate its magnetic connection. Select it again to compare all three. Drag to turn Jupiter and zoom to inspect the luminous curtains. Pause holds the moons and the light still while you change views.
+
+The [Hubble ultraviolet observation](https://science.nasa.gov/photojournal/pj-satellite-footprints-seen-in-jupiter-aurora/) distinguishes Io, Europa and Ganymede’s spots from the main oval. The tilted dipole is an illustration with compressed distances, enlarged moons and exaggerated light. The opening longitudes are chosen for clarity. This scene does not predict a particular night’s aurora.
+
+Run `node scripts/check-inside-jupiter.mjs http://localhost:4331` for the desktop and touch checks. The INTERIOR checks in check-guide and check-headset exercise Stella and simulated XR.
+
 ### From a NASA archive story to Enceladus
 
 [Open the archived report](https://spaceexplorer.tech/?story=cassini-plumes) or say “Open the Enceladus story”. Choose Cassini for the photograph or Ice jets for the 3D illustration. Ask Stella “When was this taken?” or “Where was the Sun?” from the story or crescent. Try “Show me the photo”, “Next photo”, “Back to the model”, “Compare the grains” and “Back to the story”. In XR the report is spoken. The room keeps the tabletop model and VR adds the flyover.

@@ -1,10 +1,12 @@
 import { Footprint } from './FootprintModel';
-import { spin } from './footprint';
+import { Aurora } from './Aurora';
+import { spin, satellites, colors, type Satellite } from './footprint';
 import { Dipole } from './Dipole';
 import { flattening } from './field';
 import { useMemo, useRef, useEffect, useSyncExternalStore } from 'react';
 import { createPortal, useFrame, type ThreeEvent } from '@react-three/fiber';
 import {
+  Color,
   Scene,
   PerspectiveCamera,
   Vector2,
@@ -84,7 +86,9 @@ varying vec3 p;
 varying vec2 mapUV;
 uniform sampler2D clouds;
 uniform bool polarFill;
-uniform vec3 north,south;
+uniform vec3 north[3],south[3],tint[3];
+uniform vec3 magnetic;
+uniform int count;
 uniform float trace;
 uniform bool ready;
 uniform float seconds;
@@ -105,13 +109,20 @@ void main(){
   }
   col*=.045+lit*1.12;
   if(trace>0.){
-    vec3 spot=n.y>0.?north:south;
+    float polar=abs(dot(normalize(n*vec3(1.,${flattening},1.)),magnetic));
+    float oval=length(cross(normalize(n*vec3(1.,${flattening},1.)),magnetic));
+    col*=1.-.52*smoothstep(.74,.99,polar)*trace;
+    col+=vec3(.008,.08,.18)*exp(-32.*abs(oval-.18))*trace;
+    for(int i=0;i<3;i++){
+    if(i>=count)break;
+    vec3 spot=n.y>0.?north[i]:south[i];
     vec3 delta=n-spot;
     float r=dot(delta,delta);
     float trail=dot(delta,normalize(cross(spot,vec3(0.,1.,0.))));
     float width=length(vec2(delta.y*2.,dot(delta,spot)*3.));
     float tail=exp(-36.*width-9.*abs(trail))*smoothstep(-.02,.04,trail);
-    col+=trace*(vec3(.08,.62,1.)*(exp(-300.*r)+tail)+vec3(.38,.12,1.)*exp(-60.*r)+vec3(.72,1.,1.)*exp(-2600.*r));
+    col+=trace*(tint[i]*(exp(-520.*r)+tail*.9+.42*exp(-94.*r))+vec3(.72,1.,1.)*exp(-2600.*r));
+    }
   }
   gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
@@ -150,8 +161,15 @@ const surface = 'Jupiter cloud shell';
 function sectionAt(object: import('three').Object3D, point: import('three').Vector3) {
   return object.name === surface ? 'skin' : region(object.worldToLocal(point.clone()).length());
 }
-export function JupiterModel({ model, press }: { model: JupiterSection; press?: (hit: Layer | 'skin') => void }) {
-  const trace = useSyncExternalStore(model.subscribe, () => model.trace);
+export function JupiterModel({
+  model,
+  press,
+}: {
+  model: JupiterSection;
+  press?: (hit: Layer | 'skin' | Satellite) => void;
+}) {
+  const trace = useSyncExternalStore(model.subscribe, () => model.footprint);
+  const shown = useMemo(() => (trace === 'all' ? satellites : trace ? [trace] : []), [trace]);
   const group = useRef<Group>(null),
     skin = useRef<Mesh<SphereGeometry>>(null);
   const previous = useRef(-1);
@@ -165,8 +183,11 @@ export function JupiterModel({ model, press }: { model: JupiterSection; press?: 
   const shell = useMemo(
     () => ({
       trace: { value: 0 },
-      north: { value: new Vector3() },
-      south: { value: new Vector3() },
+      count: { value: 0 },
+      magnetic: { value: new Vector3() },
+      tint: { value: satellites.map(() => new Color()) },
+      north: { value: satellites.map(() => new Vector3()) },
+      south: { value: satellites.map(() => new Vector3()) },
       polarFill: { value: false },
       clouds: { value: null },
       ready: { value: false },
@@ -187,7 +208,9 @@ export function JupiterModel({ model, press }: { model: JupiterSection; press?: 
     model.advance(dt);
     const frame = group.current!,
       a = model.opening * 0.821;
-    frame.rotation.set(model.pitch, model.trace ? model.target * 1.8 : 0, -0.135, 'ZXY');
+    frame.rotation.set(model.elevation, model.rotation, -0.135, 'ZXY');
+    const size = press && model.trace ? Math.min(1.22, model.zoom) * (1 - 0.21 * model.polar) : 1;
+    frame.scale.set(size, size * flattening, size);
     if (a !== previous.current) {
       const left = middle - a,
         right = middle + a;
@@ -205,9 +228,16 @@ export function JupiterModel({ model, press }: { model: JupiterSection; press?: 
     bands.ready.value = !!map;
     bands.seconds.value = model.seconds;
     bands.trace.value = model.path ? 1 - model.opening : 0;
-    if (model.path) {
-      bands.north.value.copy(model.path.north);
-      bands.south.value.copy(model.path.south);
+    if (model.path && model.paths) {
+      bands.magnetic.value.copy(model.path.axis);
+      bands.count.value = shown.length;
+      for (let i = 0; i < shown.length; i++) {
+        const id = shown[i],
+          path = model.paths[id];
+        bands.north.value[i].copy(path.north);
+        bands.south.value[i].copy(path.south);
+        bands.tint.value[i].setHex(colors[id]);
+      }
       bands.seconds.value = model.started + ((model.seconds - model.started) * spin) / (0.002 * 2 * Math.PI);
     }
     for (let i = 1; i <= 2; i++) {
@@ -225,11 +255,24 @@ export function JupiterModel({ model, press }: { model: JupiterSection; press?: 
       {faces.map((uniforms, i) => (
         <mesh key={i} name={'Jupiter section ' + i} onPointerDown={hit}>
           <circleGeometry args={[1, height, -Math.PI / 2, Math.PI]} />
-          <shaderMaterial side={DoubleSide} uniforms={uniforms} vertexShader={vertex} fragmentShader={slice} />
+          <shaderMaterial
+            side={DoubleSide}
+            uniforms={uniforms}
+            vertexShader={vertex}
+            fragmentShader={slice}
+          />
         </mesh>
       ))}
       <Dipole model={model} />
-      {trace && <Footprint key={trace} model={model} id={trace} />}
+      {trace && (
+        <>
+          <Aurora model={model} hemisphere={1} />
+          <Aurora model={model} hemisphere={-1} />
+        </>
+      )}
+      {shown.map((id) => (
+        <Footprint key={id} model={model} id={id} press={press} />
+      ))}
     </group>
   );
 }
@@ -240,6 +283,7 @@ function frameCamera(camera: PerspectiveCamera, aspect: number, model: JupiterSe
   camera.zoom = (Math.min(1, camera.aspect) * model.zoom) / (1 + (aspect < 1.4 ? 0.76 : 0.34) * model.field);
   // Leave room for Ganymede at the near-side tangent on narrow screens.
   if (model.trace) camera.zoom = Math.min(camera.zoom, aspect * 0.48 * model.zoom);
+  camera.zoom += (Math.min(1, aspect) * 0.485 * model.zoom - camera.zoom) * model.polar;
   camera.updateProjectionMatrix();
 }
 export function JupiterLayer({ model }: { model: JupiterSection }) {
@@ -251,8 +295,14 @@ export function JupiterLayer({ model }: { model: JupiterSection }) {
       const globe = scene.getObjectByName('Jupiter cutaway');
       if (!globe) return;
       ray.setFromCamera(new Vector2(x, y), camera);
-      const hit = ray.intersectObjects(globe.children, false).find((i) => i.object.visible);
-      if (hit) return sectionAt(hit.object, hit.point);
+      const targets = globe.children.filter((o) => o.visible && o instanceof Mesh);
+      if (model.trace)
+        for (const id of satellites) {
+          const moon = globe.getObjectByName(id);
+          if (moon) targets.push(moon);
+        }
+      const hit = ray.intersectObjects(targets, false)[0];
+      if (hit) return satellites.find((id) => id === hit.object.name) ?? sectionAt(hit.object, hit.point);
     });
   }, [scene, camera, model]);
   useFrame(({ gl, size }) => {

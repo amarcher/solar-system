@@ -59,7 +59,7 @@ import { photoAction, plates, returnAction } from '../plumes/photos';
 import { Plumes, limits, title, route as plumeRoute } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
 import {moonRoute,shackletonTitle,shackletonStory,shackletonCredit,polarTitle, polarSource, altimeterSource, polarStory, polarCredit} from '../mercury/polar';
-import { nameOf, story, footprintSource } from './footprint';
+import { nameOf, story, footprintSource, auroraNote, compareLabel } from './footprint';
 import { fieldSource, fieldNote } from './field';
 import { useEffect, useRef, useState } from 'react';
 import { getBodyTextureAsset, jupiterCloudMap } from '../../data/textureManifest';
@@ -638,9 +638,10 @@ export function StudyDialog({
           ) : (
             <>
               {model.trace ? <>
+                {model.comparing ? <><strong>Jupiter’s auroral footprints</strong><p>{auroraNote}</p></> : <>
                 <strong>{nameOf(model.trace)} · Auroral footprint</strong>
                 <p>{story(model.trace)}</p>
-                <a href={getBodyTextureAsset(model.trace)?.provenance.sourceUrl} target="_blank" rel="noreferrer">{nameOf(model.trace)} · Surface map ↗</a>
+                <a href={getBodyTextureAsset(model.trace)?.provenance.sourceUrl} target="_blank" rel="noreferrer">{nameOf(model.trace)} · Surface map ↗</a></>}
                 <a href={footprintSource} target="_blank" rel="noreferrer">NASA · Hubble ultraviolet image ↗</a>
               </> : <>
               <strong>{layer ? names[layer] : insideTitle}</strong>
@@ -796,8 +797,11 @@ export function StudyDialog({
           ) : (
             <>
               {model.trace ? <>
+                {button('lineup',model.comparing ? 'Trace '+nameOf(model.trace)+' alone' : compareLabel,()=>model.traceMoon(model.comparing?model.trace!:'all'))}
+                {!model.comparing && <>
                 {button('previousPhoto','Trace '+nameOf(model.neighbor(-1)),()=>model.traceMoon(model.neighbor(-1)))}
                 {button('nextPhoto','Trace '+nameOf(model.neighbor(1)),()=>model.traceMoon(model.neighbor(1)))}
+                </>}
                 {button('dipole','Show magnetic field',()=>model.show('metal'))}
               </> : <>
               {layer==='metal' && button('footprint','Trace Io’s footprint',()=>model.traceMoon('io'))}

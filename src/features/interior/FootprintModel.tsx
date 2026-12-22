@@ -1,9 +1,9 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, DoubleSide, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { AdditiveBlending, Color, DoubleSide, Mesh, ShaderMaterial, Vector3 } from 'three';
 import { usePlanetTexture } from '../../utils/textures';
 import { flattening } from './field';
-import type { Satellite } from './footprint';
+import { colors, type Satellite } from './footprint';
 import type { JupiterSection } from './jupiter';
 
 // A camera-facing strip per hemisphere. Expand after transforming to
@@ -27,14 +27,15 @@ void main(){
 }`;
 const fragment = `
 uniform float seconds;
+uniform vec3 tint;
 varying vec2 along;
 void main(){
  float d=along.y*along.y;
  float pulse=fract(seconds*.74-along.x*2.);
  float hot=exp(-9.*pulse)*smoothstep(0.,.04,pulse);
  float halo=exp(-4.*d);
- vec3 col=vec3(.03,.42,.94)*halo*.24+vec3(.24,.65,.97)*exp(-75.*d);
- col+=vec3(.52,.98,1.)*hot*halo*2.;
+ vec3 col=tint*(halo*.22+exp(-75.*d));
+ col+=mix(tint,vec3(1.),.36)*hot*halo*2.;
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
@@ -58,7 +59,15 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
-export function Footprint({ model, id }: { model: JupiterSection; id: Satellite }) {
+export function Footprint({
+  model,
+  id,
+  press,
+}: {
+  model: JupiterSection;
+  id: Satellite;
+  press?: (id: Satellite) => void;
+}) {
   const texture = usePlanetTexture(id);
   const globe = useRef<Mesh>(null);
   const top = useRef<ShaderMaterial>(null),
@@ -66,6 +75,7 @@ export function Footprint({ model, id }: { model: JupiterSection; id: Satellite 
   const paths = useMemo(
     () =>
       [1, -1].map((hemisphere) => ({
+        tint: { value: new Color(colors[id]) },
         hemisphere: { value: hemisphere },
         axis: { value: new Vector3() },
         radial: { value: new Vector3() },
@@ -73,11 +83,11 @@ export function Footprint({ model, id }: { model: JupiterSection; id: Satellite 
         shell: { value: 6 },
         seconds: { value: 0 },
       })),
-    [],
+    [id],
   );
   const moon = useMemo(() => ({ surface: { value: null }, ready: { value: false } }), []);
   useFrame(() => {
-    const path = model.path;
+    const path = model.paths?.[id];
     if (!path) return;
     globe.current!.position.copy(path.moon);
     const material = globe.current!.material as ShaderMaterial;
@@ -94,7 +104,14 @@ export function Footprint({ model, id }: { model: JupiterSection; id: Satellite 
   });
   return (
     <group scale-y={1 / flattening} name="Auroral footprints">
-      <mesh ref={globe} name={id}>
+      <mesh
+        ref={globe}
+        name={id}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          press?.(id);
+        }}
+      >
         <sphereGeometry args={[0.105, 48, 32]} />
         <shaderMaterial uniforms={moon} vertexShader={rock} fragmentShader={shade} />
       </mesh>
