@@ -107,6 +107,22 @@
 .ice-study {
   align-items:center;
 }
+.lunar-tide-reading {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+  color: #ffe2a1;
+  text-shadow: 0 1px 5px #000;
+}
+.lunar-tide-reading b {color: #94edff;}
 .ice-study input {
   width:clamp(68px,calc(100vw - 248px),340px);
   height:44px;

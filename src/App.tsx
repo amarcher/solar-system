@@ -1052,7 +1052,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSection(model);
     return 'Opening Voyager 2 at Neptune. Wait for the planet to appear.';
   };
-  const openSeasons=(query?:string, origin: Seasons['origin']='uranus', upright=false, ringed=false, coast=false)=>{
+  const openSeasons=(query?:string, origin: Seasons['origin']='uranus', upright=false, ringed=false, coast=false,lunar?:number)=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
     setFlight(null);setExpedition(null);closeIce();
@@ -1062,8 +1062,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }
     const model=new Seasons(reducedMotion,origin,upright,ringed);
     if(coast)model.stand();
+    if(lunar)model.moveMoon(lunar);
     if(query)restoreStudy(model,query);
     setSection(model);
+    if(model.lunar)return 'Opening lunar tides. '+model.reading;
     return 'Opening a year on '+model.name+'. Wait for the planet to appear.';
   };
   const openDescent=()=>{
@@ -1126,7 +1128,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof BlueDot)&&dotRequest(message))return openBlueDot();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Passage)&&passageRequest(message,atNeptune))return openEncounter();
     const year=seasonEntry(message,atUranus);
-    if(year&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Seasons))return openSeasons(undefined,year.world,year.upright,year.ringed,year.coast);
+    if(year&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Seasons))return openSeasons(undefined,year.world,year.upright,year.ringed,year.coast,year.lunar);
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Descent)&&requestDescent(message,atVenus))return openDescent();
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dawn)&&requestIce(message,world?.id==='mercury'))return openDawn(true);
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dawn)&&requestDawn(message,world?.id==='mercury'))return openDawn();
@@ -1756,7 +1758,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     onGoBack: () => {
       if (sequence.visible) return sequence.close();
       if (ringVisit) { if(ringVisit.plate)ringVisit.leavePlate();else if(ringVisit.tracing)ringVisit.trace(false);else if(ringVisit.diagram)ringVisit.setPan(false);else closeIce(); return; }
-      if(interior){if(interior instanceof Seasons && interior.leaveCoast())return;closeInterior();return;}
+      if(interior){if(interior instanceof Seasons && interior.leaveExperiment())return;closeInterior();return;}
       if (opal.dialog) {opal.close();return;}
       if(flight?.pilot.closeChoices){flight.pilot.closeChoices();return;}
       if(flight){flight.pilot.send('back');return;}

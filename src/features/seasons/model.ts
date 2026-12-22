@@ -1,3 +1,4 @@
+import { lunarBrief, lunarRequest, tideReading } from './lunarTide';
 import { coastReading, coastRequest, latitudes, type Latitude } from './ringCoast';
 import { earthRingCommand, ringedEarthRequest, ringCredit, shadowReading } from './earthRings';
 import { MathUtils } from 'three';
@@ -46,6 +47,8 @@ function namedExperiment(q: string) {
 
 export function seasonEntry(message: string, local = false) {
   const q = clean(message);
+  const lunar = lunarRequest(q);
+  if (lunar) return { world: 'earth' as const, upright: false, lunar };
   if (coastRequest(q)) return { world: 'earth' as const, upright: false, ringed: true, coast: true };
   if (ringedEarthRequest(q)) return { world: 'earth' as const, upright: false, ringed: true };
   const experiment = namedExperiment(q.replace(/^show(?: me| us)? /, ''));
@@ -74,6 +77,33 @@ export class Seasons {
   upright = false;
   ringed = false;
   coast?: Latitude;
+  lunar?: number;
+  draggingMoon = false;
+  lunarPoint?: (x: number, y: number) => number | undefined;
+  private beforeTides?: { target: number; pitch: number; zoom: number; fraction: number; paused: boolean };
+  moveMoon(percent = 100) {
+    if (this.world !== 'earth' || !Number.isFinite(percent)) return;
+    if (!this.lunar) {
+      this.leaveCoast();
+      const { target, pitch, zoom, fraction, paused } = this;
+      this.beforeTides = { target, pitch, zoom, fraction, paused };
+      this.target = this.pitch = this.fraction = 0;
+      this.zoom = 1;
+    }
+    const next = MathUtils.clamp(Math.round(percent), 50, 150);
+    if (next === this.lunar) return;
+    this.lunar = next;
+    this.changed();
+  }
+  leaveExperiment() {
+    if (!this.lunar) return this.leaveCoast();
+    this.draggingMoon = false;
+    this.lunar = undefined;
+    Object.assign(this, this.beforeTides);
+    this.beforeTides = undefined;
+    this.changed();
+    return true;
+  }
   private orbitalView?: { target: number; pitch: number; zoom: number };
   stand(latitude: Latitude = 30) {
     if (this.world !== 'earth' || !this.ringed) return;
@@ -141,13 +171,21 @@ export class Seasons {
   fraction = 0;
   readonly reduced: boolean;
   pick?: (x: number, y: number) => number | undefined;
-  bindPicker(pick: NonNullable<Seasons['pick']>) {
+  bindPicker(pick: NonNullable<Seasons['pick']>, lunarPoint?: Seasons['lunarPoint']) {
+    this.lunarPoint = lunarPoint;
     this.pick = pick;
     return () => {
       this.pick = undefined;
+      this.lunarPoint = undefined;
     };
   }
   select(index: number) {
+    if (this.lunar) {
+      if (index === 7) this.moveMoon(this.lunar === 100 ? 50 : this.lunar < 100 ? 150 : 100);
+      if (index === 8) this.moveMoon();
+      if (index >= 9 && index <= 11) this.moveMoon(50 * (index - 8));
+      return;
+    }
     if (index === 6) this.setUpright(!this.upright);
     else if (index === 4) this.toggle();
     else if (index === 5) {
@@ -194,6 +232,7 @@ export class Seasons {
       this.upright,
       this.ringed,
       this.coast,
+      this.lunar,
       this.paused,
       this.close,
       this.paused ? this.fraction : this.quarter,
@@ -231,6 +270,7 @@ export class Seasons {
   }
   get reading() {
     if (!this.data) return this.failed ? 'Orbit data unavailable' : 'Loading orbit';
+    if (this.lunar) return tideReading(this.lunar);
     if (this.coast !== undefined) return coastReading(this.coast);
     const at = this.frame;
     const date = new Date(at.time).toISOString().slice(0, 10);
@@ -248,7 +288,7 @@ export class Seasons {
   }
   compare(world: SeasonalWorld) {
     if (!this.data || world === this.world) return;
-    this.leaveCoast();
+    this.leaveExperiment();
     this.upright = false;
     this.ringed = false;
     this.install(world);
@@ -302,6 +342,7 @@ export class Seasons {
   }
   brief(live = false) {
     if (!this.data) return this.reading;
+    if (this.lunar) return lunarBrief(this.lunar) + (this.paused ? ' Paused.' : ' Spinning.');
     if (this.coast !== undefined)
       return (
         '[Ringed Earth sunset] ' +
@@ -319,7 +360,7 @@ export class Seasons {
         this.ringNote +
         ' Earth has no real rings. Offer “stand beneath the rings”, “where is the ring shadow?” or “remove the rings”.'
       : this.world === 'earth'
-        ? ' Offer “give Earth rings” for an imaginary comparison.'
+        ? ' Offer “explore lunar tides” or “give Earth rings” for an imaginary comparison.'
         : '';
     if (this.upright) {
       return (
@@ -358,6 +399,37 @@ export class Seasons {
   }
   command(message: string, back: () => unknown) {
     const q = clean(message).replace(/^(?:show(?: me| us)?|go to|jump to|stop at) (?:the )?/, '');
+    const distance = lunarRequest(clean(message), !!this.lunar);
+    if (distance && this.data) {
+      this.compare('earth');
+      this.moveMoon(distance);
+      return this.brief();
+    }
+    if (this.lunar) {
+      if (/^(?:(?:go )?back(?: to (?:orbit|earth|seasons))?|return to orbit|whole orbit)$/.test(q)) {
+        this.leaveExperiment();
+        return this.brief();
+      } else if (/^(?:pause|stop|freeze)$/.test(q)) this.paused = true;
+      else if (/^(?:play|resume|continue)$/.test(q)) this.paused = false;
+      else if (
+        /^(?:what am i seeing|how (?:much stronger|strong (?:is the tide|are the tides)|far (?:away )?is the moon)|why (?:two bulges|both sides))$/.test(
+          q,
+        )
+      )
+        return this.brief();
+      else if (
+        earthRingCommand(clean(message)) ||
+        coastRequest(clean(message)) ||
+        namedExperiment(q) ||
+        /^compare (earth|saturn|uranus)$/.test(q)
+      )
+        this.leaveExperiment();
+      else return;
+      if (this.lunar) {
+        this.changed();
+        return this.brief();
+      }
+    }
     if (this.coast !== undefined) {
       if (
         /^(?:(?:go )?back(?: to (?:orbit|the globe))?|return to orbit|whole orbit|pull back|zoom out)$/.test(

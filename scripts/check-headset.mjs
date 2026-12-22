@@ -263,7 +263,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.DISR || process.env.IO_CONTACT || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -1184,7 +1184,7 @@ try {
       await browser.close();
       process.exit(0);
     }
-    if (process.env.XR_JOURNEY) {
+    if (process.env.XR_JOURNEY || process.env.LUNAR_TIDE) {
       await p.waitForFunction(()=>!!window.guide);
       await p.evaluate(()=>{window.initial=xr.getSession();window.call=guide;});
       const press = async label => {
@@ -1609,6 +1609,35 @@ try {
           assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
           assert.deepEqual(guideErrors,[]);
           console.log('Voyager 2 passed',room);
+        }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
+        await browser.close();process.exit(0);
+      }
+      if(process.env.LUNAR_TIDE){
+        try{
+          await say('Show me lunar tides');
+          await context('[Earth and Moon tides]');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Tide Moon'));
+          const distance=async (x)=>p.waitForFunction(x=>Math.abs(scene.getObjectByName('Tide Moon').position.x-x)<.002,x);
+          await distance(1.24);
+          await p.evaluate(()=>aimAt('Season target 7'));
+          for(const value of [1,0]){
+            await p.waitForTimeout(300);
+            await p.evaluate(v=>trigger(v),value);
+          }
+          await distance(.62);
+          await context('192,200 km · 8×');
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/p365/'+(room?'room':'vr')+'.png'});
+          await press('Move the Moon farther away');
+          await distance(1.86);
+          await say('Restore the Moon');
+          await distance(1.24);
+          await press('Back to seasons');
+          await context('[Planetary seasons]');
+          await press('Explore lunar tides');
+          await distance(1.24);
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Lunar tide passed',room);
         }catch(e){console.log(guideErrors,await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
         await browser.close();process.exit(0);
       }
@@ -7284,6 +7313,20 @@ try {
       console.log('Haumea app link, core, ice and return passed');
       await browser.close();
       process.exit(0);
+    }
+    if (process.env.LUNAR_TIDE) {
+      const snapshot = '/planets/earth?seasons=1&moment=1,earth,tide77,0.25,0,0,1';
+      await page.goto('/ar?launch=app&link=' + encodeURIComponent(snapshot));
+      await page.waitForFunction(() => window.xr?.isPresenting && !!scene.getObjectByName('Tide Moon'));
+      const distance = () => page.evaluate(() => scene.getObjectByName('Tide Moon').position.x);
+      assert.ok(Math.abs(await distance() - 1.24*.77) < .002);
+      await pressController('Restore mean distance');
+      await page.waitForFunction(() => Math.abs(scene.getObjectByName('Tide Moon').position.x - 1.24) < .002);
+      await pressController('Back to seasons');
+      await page.waitForFunction(() => !!scene.getObjectByName('Seasonal planet'));
+      assert.equal(await page.evaluate(() => starts.length),1);
+      console.log('Installed link to lunar tides and controller return passed');
+      await browser.close();process.exit(0);
     }
     if (process.env.ODYSSEY) {
       await page.goto('/ar?launch=app&link=' + encodeURIComponent('/?observation=odyssey'));

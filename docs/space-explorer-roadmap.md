@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Move the Moon closer to Earth
+
+[Open the mean distance](https://spaceexplorer.tech/planets/earth?seasons=1&moment=1,earth,tide100,0,0,0,1) or [try half](https://spaceexplorer.tech/planets/earth?seasons=1&moment=1,earth,tide50,0,0,0,1). Select the Moon icon in Earth's year or ask Stella “Move the Moon closer to Earth.” Drag the Moon, select a gold stop, or tap Earth to reset. In a headset select the Moon to cycle, or move the grip sideways. Ask “Why two bulges?” or “Restore the Moon.” Back returns to the year. The link captures a paused comparison.
+
+[NASA's average center distance](https://science.nasa.gov/moon/by-the-numbers/) is 384,400 km. The [tidal gradient](https://oceanservice.noaa.gov/education/tutorial_tides/tides02_cause.html) scales as the inverse cube. Half the distance gives eight times the gradient. The long axis of the cyan shell shows that relative change with exaggerated relief. The Moon-facing frame compresses distance and animates spin for illustration. Local sea levels, the Sun and long-term orbital dynamics are outside this comparison. The dated Orrery is untouched.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-lunar-tides.mjs` and `XR_BOOT=1 LUNAR_TIDE=1 node scripts/check-headset.mjs http://localhost:4331` against a build. Use `LUNAR_TIDE=1` with check-guide and check-headset on the scripted guide server. Add `ROOM_GUIDE=1` for room mode. Check grip travel and comfort with a wearer.
+
 ### Follow Huygens down to Titan
 
 Open [the descent](https://spaceexplorer.tech/?observation=huygens-descent) or [the XR board](https://spaceexplorer.tech/ar?observation=huygens-descent), or ask Stella “Show me the Huygens descent.” Select the circle on the upper mosaic, then the X to see the ground photo and compare pebble sizes. Back retraces the observations. The up arrow on the web ground photo opens the descent.

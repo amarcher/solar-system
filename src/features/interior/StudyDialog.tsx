@@ -1,3 +1,4 @@
+import { meanDistanceKm, lunarGradient, tideCredit, tideLabel, tideLesson } from '../seasons/lunarTide';
 import {coastCredit} from '../seasons/ringCoast';
 import { ringSource } from '../seasons/earthRings';
 import { JournalButton } from '../journal/access';
@@ -154,6 +155,7 @@ export function StudyDialog({
   };
   const fingers = useRef(new Map<number, { x: number; y: number }>()).current;
   const drag = useRef({ x: 0, y: 0, moved: false });
+  const moonOffset = useRef(0);
   const distance = () => {
     const [a, b] = fingers.values();
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
@@ -211,7 +213,12 @@ export function StudyDialog({
   const listen = useDotNarration(portrait, talking);
   const flight = model instanceof Passage ? model : undefined;
   const year = model instanceof Seasons ? model : undefined;
-  const returnFromView=()=>{if(!year?.leaveCoast())back();};
+  const returnFromView=()=>{if(!year?.leaveExperiment())back();};
+  const dismiss = () => {
+    if (cinema) setCinema(false);
+    else if (notes) read(false);
+    else returnFromView();
+  };
   const descent = model instanceof Descent ? model : undefined;
   const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
@@ -239,7 +246,7 @@ export function StudyDialog({
           : flight
             ? passTitle
             : year
-              ? 'A year on ' + year.name
+              ? year.lunar ? 'Lunar tides' : 'A year on ' + year.name
               : descent
                 ? venusTitle
                 : dawn
@@ -253,12 +260,17 @@ export function StudyDialog({
       tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault();
-        if (cinema) setCinema(false);
-        else if (notes) read(false);
-        else returnFromView();
+        dismiss();
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        // Repeated native dialog cancels can become non-cancelable. Step
+        // through notes and nested views before the browser closes the dialog.
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (!e.repeat) dismiss();
+          return;
+        }
         if (e.target instanceof HTMLInputElement && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
         if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) {
           if (!e.repeat) {
@@ -282,6 +294,12 @@ export function StudyDialog({
           if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { x: e.clientX, y: e.clientY, moved: fingers.size > 0 };
+          if (year?.lunar) {
+            const x = 2*e.clientX/innerWidth-1, y = 1-2*e.clientY/innerHeight;
+            const hit = year.lunarPoint?.(x,y);
+            year.draggingMoon = !fingers.size && year.pick?.(x,y)===7 && hit!==undefined;
+            moonOffset.current = year.lunar - (hit ?? 0);
+          }
           fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }}
         onPointerMove={(e) => {
@@ -292,7 +310,10 @@ export function StudyDialog({
           drag.current.moved = true;
           const span = distance();
           const size = Math.min(innerWidth, innerHeight);
-          if (fingers.size === 1)
+          if (year?.draggingMoon) {
+            const hit = year.lunarPoint?.(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight);
+            if (hit!==undefined) year.moveMoon(hit+moonOffset.current);
+          } else if (fingers.size === 1)
             model.drag(
               model.target + (1.85 * (e.clientX - p.x)) / size,
               model.pitch + (2.3 * (e.clientY - p.y)) / size,
@@ -302,6 +323,7 @@ export function StudyDialog({
           if (span) model.magnify((model.zoom * distance()) / span);
         }}
         onPointerUp={(e) => {
+          if (year) year.draggingMoon = false;
           if (!fingers.delete(e.pointerId)) return;
           if (drag.current.moved) {
             model.changed();
@@ -341,6 +363,7 @@ export function StudyDialog({
           else if (cinema) setCinema(false);
         }}
         onLostPointerCapture={(e) => {
+          if (year) year.draggingMoon = false;
           if (fingers.delete(e.pointerId)) model.changed();
         }}
       />
@@ -353,7 +376,7 @@ export function StudyDialog({
               : flight
                 ? 'Back to Neptune'
                 : year
-                  ? year.coast!==undefined?'Back to orbit':'Back to ' + year.originName
+                  ? year.lunar?'Back to seasons':year.coast!==undefined?'Back to orbit':'Back to ' + year.originName
                   : descent
                     ? 'Back to Venus'
                     : dawn
@@ -365,8 +388,9 @@ export function StudyDialog({
                           : 'Back to Jupiter',
             returnFromView,
           )}
-          {year?.ringed && year.coast===undefined && button('land','Stand beneath the rings',()=>year.stand())}
-          {year?.world==='earth' && year.data && button('earthRings',year.ringLabel,()=>year.setRings(!year.ringed))}
+          {year?.world==='earth' && year.data && !year.lunar && year.coast===undefined && button('moonPair',tideLabel,()=>year.moveMoon())}
+          {year?.ringed && !year.lunar && year.coast===undefined && button('land','Stand beneath the rings',()=>year.stand())}
+          {year?.world==='earth' && year.data && !year.lunar && button('earthRings',year.ringLabel,()=>year.setRings(!year.ringed))}
           {dawn?.polar && <CopyView link={()=>new URL('/planets/mercury?dawn=1&site=prokofiev',location.origin).href}/>}
           {dawn?.polar?.failed && <span role="alert">Terrain unavailable · Preview</span>}
           {(model instanceof BlueDot || model instanceof Passage || model instanceof Seasons) &&
@@ -385,7 +409,7 @@ export function StudyDialog({
               : flight
                 ? 'About Voyager 2'
                 : year
-                  ? 'About planetary seasons'
+                  ? year.lunar?'About lunar tides':'About planetary seasons'
                   : descent
                     ? 'About Venus descent'
                     : dawn
@@ -457,20 +481,28 @@ export function StudyDialog({
           ) : model instanceof Seasons ? (
             <>
               <StudyReading model={model} />
+              {model.lunar ? <>
+                <p>Drag the Moon along the gold line. Tap it to compare distances or tap Earth to reset.</p>
+                <p>{tideLesson}</p>
+                <p>{tideCredit}</p>
+                <a href="https://oceanservice.noaa.gov/education/tutorial_tides/tides02_cause.html" target="_blank" rel="noreferrer">NOAA · Tidal forces ↗</a>
+                <a href="https://science.nasa.gov/moon/by-the-numbers/" target="_blank" rel="noreferrer">NASA · Mean distance ↗</a>
+                <a href="https://science.nasa.gov/svs/cgi-moon-kit/" target="_blank" rel="noreferrer">Moon · NASA SVS / LRO ↗</a>
+              </> : <>
               {model.coast!==undefined && <p>{coastCredit}</p>}
               {model.ringed && model.coast===undefined && <p>{model.ringNote} <a href={ringSource} target="_blank" rel="noreferrer">NASA · Saturn ↗</a></p>}
-              <p>{model.upright ? model.comparison : seasonCredit}</p>
+              <p>{model.upright ? model.comparison : seasonCredit}</p></>}
               {model.world === 'earth' && <p>{earthNightMap.coverage} Illustrated cloud cover from{' '}
                 <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a>{' '}
                 (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>).
               </p>}
-              <p>
+              {!model.lunar && <><p>
                 Natural spin tilt {model.data?.orbit.tilt.toFixed(1)}° · The four points mark the equinoxes and
                 solstices.
               </p>
               <a href={seasonsSource} target="_blank" rel="noreferrer">
                 NASA · Seasons ↗
-              </a>
+              </a></>}
             </>
           ) : model instanceof Descent ? (
             <>
@@ -651,7 +683,17 @@ export function StudyDialog({
               )}
             </>
           ) : model instanceof Seasons ? (
-            <>
+            model.lunar ? <>
+              <span className="lunar-tide-reading" aria-hidden="true">
+                {(meanDistanceKm / 100 * model.lunar).toLocaleString('en-US')} km
+                <b>{Number(lunarGradient(model.lunar).toPrecision(3))}× tidal pull</b>
+              </span>
+              {button('back','Move the Moon closer',()=>model.moveMoon(50))}
+              <input type="range" aria-label="Moon distance in percent of average" min={50} max={150}
+                value={model.lunar} aria-valuetext={model.reading} onChange={e=>model.moveMoon(e.currentTarget.valueAsNumber)} />
+              {button('nextStop','Move the Moon farther away',()=>model.moveMoon(150))}
+              {button('replay','Restore mean distance',()=>model.moveMoon())}
+            </> : <>
               {button('light', model.upright ? 'Next reference date' : 'Next season', () => model.step(1))}
               <StudyClock model={model} />
               {model.coast!==undefined ? <>
