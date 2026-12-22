@@ -219,7 +219,7 @@ try {
         await p.waitForFunction((label) => panels()[label]?.visible, label);
         await p.evaluate((label) => aimAt(label), label);
       }
-      if (audio || process.env.XR_CLOUD || process.env.XR_SPACE || process.env.XR_RING_ICE || process.env.XR_JOURNEY) {
+      if (!local && (audio || process.env.XR_CLOUD || process.env.XR_SPACE || process.env.XR_RING_ICE || process.env.XR_JOURNEY)) {
         // The dock can still be following the head after the glance.
         // Track the icon until the renderer shows its hover enlargement.
         await p.waitForFunction(name => {
@@ -2434,8 +2434,24 @@ try {
             return terrain.worldToLocal(eye.parent.localToWorld(head)).toArray();
           });
           const original = await position();
-          await say('Show me the local tide');
+          const checkSite = async expected=>{
+            await p.waitForTimeout(750);
+            const point=await position();
+            const cosine=-point[0]/Math.hypot(...point);
+            console.log('Tide arc',expected,cosine);
+            assert.ok(Math.abs(cosine-expected)<.015);
+            await say('Back to my spot');
+            await p.waitForTimeout(800);
+            assert.ok((await position()).every((v,i)=>Math.abs(v-original[i])<.00001));
+          };
+          const beforeTide=await p.evaluate(()=>messages.length);
+          await say('Take me where the tide pulls sideways on the far side');
           await p.waitForFunction(()=>scene.getObjectByName('Local tide')?.material.map.version>1);
+          // Opening the diagram also sends a scene update after the arrival.
+          await p.waitForFunction(n=>messages.slice(n).some(m=>m.includes('At the far diamond.')),beforeTide);
+          await checkSite(-1/Math.sqrt(3));
+          await select('Local tide',[(216+127/Math.sqrt(3)-256)*.45/512,127*Math.sqrt(2/3)*.45/512,0]);
+          await checkSite(1/Math.sqrt(3));
           await say('Take me to the far side');
           await context('On the far side. Jupiter is beneath us');
           await p.waitForTimeout(700);

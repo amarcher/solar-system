@@ -11,8 +11,8 @@ export function localTide(cosine: number) {
 }
 
 export const tideKey =
-  'In this cross-section Jupiter is on the right. The white dot tracks your site on the upper half as you fly. Choose a blue circle or say “take me to the near side”, “visit the far side” or “go to the dividing line”. Say “back to my spot” to return. Arrows show how Jupiter pulls compared with the moon’s center. Lengths are relative within each moon. The diagram shows tidal acceleration. Ground motion depends on the material below.';
-export const tideHint = 'Offer “show the local tide” for a live cross-section at your feet.';
+  'In this cross-section Jupiter is on the right. The white dot tracks your site on the upper half as you fly. Tap the upper arc to choose a site. The two diamonds mark where the tide acts sideways. Try “take me where the tide pulls sideways”. Choose a blue circle or say “take me to the near side”, “visit the far side” or “go to the dividing line”. Say “back to my spot” to return. Arrows show how Jupiter pulls compared with the moon’s center. Lengths are relative within each moon. The diagram shows tidal acceleration. Ground motion depends on the material below.';
+export const tideHint = 'Offer “show the local tide” for a live cross-section at your feet or “take me where the tide pulls sideways” to visit a zero vertical tide site.';
 
 export function tideReading(name: string, cosine?: number) {
   if (cosine === undefined) return 'Wait for the surface to appear.';
@@ -35,11 +35,13 @@ export function tideReading(name: string, cosine?: number) {
         percent +
         '% of the maximum outward tide on this moon at this distance.';
   const why =
-    radial < 0
-      ? 'Jupiter’s gravity draws material toward the line connecting the two worlds.'
-      : x > 0
-        ? 'Jupiter pulls more strongly here than at the center.'
-        : 'Jupiter pulls the center more strongly than this far side. Both still fall toward Jupiter.';
+    Math.abs(radial) < 0.02
+      ? 'The outward stretch and inward squeeze nearly cancel along the local vertical.'
+      : radial < 0
+        ? 'Jupiter’s gravity draws material toward the line connecting the two worlds.'
+        : x > 0
+          ? 'Jupiter pulls more strongly here than at the center.'
+          : 'Jupiter pulls the center more strongly than this far side. Both still fall toward Jupiter.';
   return (
     'On ' +
     name +

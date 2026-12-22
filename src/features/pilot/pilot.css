@@ -681,6 +681,7 @@
 .tycho-eclipse .tycho-optics .pilot-lenses button { min-width: 0; padding: 0; }
 
 .local-tide {
+  touch-action: none;
   position: fixed;
   z-index: 99;
   top: max(14px, env(safe-area-inset-top));
@@ -710,7 +711,7 @@
 .local-tide .local-tide__site {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: max(32%, 44px);
+  width: max(14%, 24px);
   aspect-ratio: 1;
 }
 .local-tide__site:is(:hover, :focus-visible) {

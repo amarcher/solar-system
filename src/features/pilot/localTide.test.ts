@@ -52,8 +52,41 @@ it('resolves the same sites by voice and headset ray without moving on questions
     expect(tideSiteAt(site.x / 512, 1 - site.y / 512)).toBe(site);
     expect(tideNormal(site).length()).toBe(1);
   }
-  expect(tideSiteAt(.5, .5)).toBeUndefined();
+  expect(tideSiteAt(0.5, 0.5)).toBeUndefined();
   expect(tideSiteRequest('Don’t take me to the far side')).toBeUndefined();
   expect(tideSiteRequest('What is on the near side?')).toBeUndefined();
   expect(tideSiteRequest('Visit the far side of the Moon')).toBeUndefined();
+});
+
+it('marks both zero radial crossings while the tangential tide remains nonzero', () => {
+  for (const side of ['near', 'far']) {
+    const site = tideSiteRequest('Can you take me where the tide pulls sideways on the ' + side + ' side?')!;
+    const t = localTide(site.cosine);
+    expect(site.id).toBe(side + '-crossing');
+    expect(t.radial).toBeCloseTo(0, 12);
+    expect(Math.hypot(t.dx, t.dy)).toBeCloseTo(Math.SQRT1_2, 12);
+    expect(localTide(site.cosine - 0.01).radial * localTide(site.cosine + 0.01).radial).toBeLessThan(0);
+  }
+  expect(tideSiteRequest('Why does the tide pull sideways?')).toBeUndefined();
+  expect(tideSiteRequest('Do not take me where the tide pulls sideways')).toBeUndefined();
+});
+
+it('projects a drag onto the upper arc and ignores the lower reference field', () => {
+  for (const radius of [95, 127, 208]) {
+    const x = 0.34,
+      y = Math.sqrt(1 - x * x);
+    const site = tideSiteAt((216 + x * radius) / 512, (256 + y * radius) / 512, true)!;
+    expect(site.id).toBe('arc');
+    expect(tideNormal(site).x).toBeCloseTo(-x, 10);
+    expect(tideNormal(site).length()).toBeCloseTo(1);
+  }
+  expect(tideSiteAt(216 / 512, 129 / 512)).toBeUndefined();
+});
+
+it('answers in place and reserves generic destinations for an open map', () => {
+  const disk = new JupiterDisk('europa');
+  expect(disk.command('Where does the tide pull sideways?')).toContain('55 degrees');
+  expect(disk.tideVisible).toBe(false);
+  expect(tideSiteRequest('Take me to the far side',false)).toBeUndefined();
+  expect(tideSiteRequest('Take me where the tide pulls sideways',false)?.id).toBe('near-crossing');
 });
