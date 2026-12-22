@@ -19,13 +19,15 @@ try {
     'ring-approach',
     'ring-ice',
     'pan-wakes',
+    'resonance',
+    'europa-rise',
   ]) {
     for (const portrait of [false, true]) {
       const ring = scene.startsWith('ring-') || scene === 'pan-wakes';
       const reduced = scene === 'reduced-dunes' || scene === 'ring-ice';
-      const id = reduced ? 'titan' : scene;
+      const id = scene === 'europa-rise' ? 'resonance&rise=europa' : reduced ? 'titan' : scene;
       const image = scene === 'kraken' ? 'coast' : scene === 'titan' ? 'dunes' : scene;
-      const frame = '/scenes/arrival/' + image + (portrait ? '-portrait' : '') + '.webp';
+      const frame = '/scenes/arrival/' + image + (portrait && scene !== 'resonance' ? '-portrait' : '') + '.webp';
       const page = await browser.newPage({
         baseURL,
         serviceWorkers: 'block',

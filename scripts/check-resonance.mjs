@@ -33,7 +33,9 @@ try {
         s.onBeforeRender = (gl, scene, eye) => {
           if (!eye.isPerspectiveCamera) return;
           scene.traverseVisible((o) => {
-            if (o.userData.destination?.id === 'io' && o.isMesh) {
+            // Io's plume shares its parent's destination ID. Only
+            // the globe under Io's orbital plane carries the tidal scale.
+            if (o.userData.destination?.id === 'io' && o.isMesh && o.parent.parent?.name === 'resonance-plane-io') {
               const center = o.getWorldPosition(o.position.clone()).project(eye);
               const planet = o.parent.parent.getWorldPosition(o.position.clone()).project(eye);
               window.reading = {

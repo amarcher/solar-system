@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### From Europa’s ice to Jupiter’s rhythm
+
+[Start on the ice](https://spaceexplorer.tech/?scene=resonance&rise=europa) and watch the camera rise into the [4:2:1 demonstration](https://spaceexplorer.tech/planets/jupiter?scene=resonance&journey=outer-worlds). Opening the demonstration directly reveals the live orbit tracks over a rendered Jupiter. No moon positions are prepainted on the globe. The ascent uses a separate view of the ice for each orientation.
+
+Run `BASE_URL=http://localhost:4331 node scripts/check-titan-first-frame.mjs` for delayed textures and gallery entry, and `node scripts/check-cold-arrivals.mjs` for 28 cold-start cases. Use `node scripts/check-resonance.mjs http://localhost:4331` to compare Io’s motion with circular and eccentric orbits. Measure the globe under the orbital plane, since its plume shares the same picking ID. Recapture with `node scripts/capture-jupiter-arrivals.mjs` followed by `node scripts/arrival-previews.mjs`.
+
+An extended Chrome check of the Orrery and Kraken Mare found no blank central frames during automatic resolution reduction or viewport resizing. A black flash during sustained headset use remains unverified.
+
 ### First light in the Orrery
 
 The [home page](https://spaceexplorer.tech/) starts with the Sun captured from the Orrery before any date-dependent geometry is available. The same crop carries through React startup and fades into the live render after its first draw. Reduced motion skips the fade. The astronomy loading status remains accessible and appears below the Sun on slow connections. Launch links to other scenes keep their own openings.

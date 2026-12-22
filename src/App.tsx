@@ -2060,7 +2060,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         enteringEuropa={expedition === 'europa'}
         prepareJupiter={prepareJupiter || !!holdingOcean}
         entryScene={expedition === 'kraken' || expedition === 'titan' ? expedition :
-          expedition === 'link' ? pilotBackdrop : flightEntry(expedition)}
+          expedition === 'link' ? pilotBackdrop : flightEntry(expedition, journeyParams.get('rise'))}
         meeting={meetings.pair}
         stormGuide={storm}
         interior={holdingOcean ? departingOcean : interior}

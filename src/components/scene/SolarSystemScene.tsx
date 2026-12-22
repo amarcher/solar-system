@@ -196,18 +196,25 @@ const sceneEvents: typeof events = (store) => {
 
 // Subscribe to the same cached maps as the three portraits during
 // entry only. If a texture fails, release to the interactive color fallback.
-function LineupOpening({ ready }: { ready: () => void }) {
-  const io = usePlanetTexture('io');
-  const europa = usePlanetTexture('europa');
-  const ganymede = usePlanetTexture('ganymede');
-  return <MapOpening loaded={!!(io && europa && ganymede)} ready={ready} />;
+function LineupOpening({ ready, planetReady = true, maxWidth }: {
+  ready: () => void;
+  planetReady?: boolean;
+  maxWidth?: number;
+}) {
+  // MoonOrbit honors the graphics tier. The separate portrait lineup
+  // always uses the default maps, even in smoother motion mode.
+  const io = usePlanetTexture('io', { maxWidth });
+  const europa = usePlanetTexture('europa', { maxWidth });
+  const ganymede = usePlanetTexture('ganymede', { maxWidth });
+  return <MapOpening loaded={!!(planetReady && io && europa && ganymede)} ready={ready} />;
 }
 
-function MoonOpening({ ready }: { ready: () => void }) {
+function MoonOpening({ ready, resonance }: { ready: () => void; resonance?: boolean }) {
   // Wait for the same diffuse map as PlanetMesh. Its optional Hubble
   // overlay can continue to refine the bands on slow connections.
   const { settings } = useGraphicsQuality();
   const jupiter = usePlanetTexture('jupiter', { maxWidth: settings.bodyWidth });
+  if (resonance) return <LineupOpening ready={ready} planetReady={!!jupiter} maxWidth={settings.bodyWidth} />;
   return <MapOpening loaded={!!jupiter} ready={ready} />;
 }
 
@@ -373,7 +380,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
           ? <LineupOpening ready={revealFlight} />
           : opening === 'eclipse' || opening === 'tide-lineup'
             ? <AfterFirstFrame ready={revealFlight} />
-            : <MoonOpening ready={revealFlight} />)}
+            : <MoonOpening ready={revealFlight} resonance={opening === 'resonance'} />)}
         <EntryIce.Provider value={entryIce}>
         <FocusedSpaceProvider special={!!visit || !!moonFrame} nav={nav} planets={planets} moonsByPlanet={moonsByPlanet} missionActive={!!orreryMission || nav.level === 'mission'}>
         {/* Keep the same pixel grid throughout a shot. A mid-replay DPR
