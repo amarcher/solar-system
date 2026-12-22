@@ -24,12 +24,18 @@ it('keeps named study previews scoped to the open world', () => {
     'uranus-year',
     'neptune-pass',
     'io-footprint',
+    'europa-rise',
   ] as const) {
     const command = 'Preview ' + titles[id];
     expect(sceneIdForPoster(coverPath(id))).toBe(id);
     expect(existsSync('public/scenes/' + id + '.mp4')).toBe(true);
     for (const choices of Object.values(nearby)) {
       const index = choices.indexOf(id);
+      if (id === 'europa-rise') {
+        expect(galleryRequest('Rise from Europa', choices.length, -1, choices)).toEqual(
+          index < 0 ? undefined : { index, preview: false },
+        );
+      }
       expect(galleryRequest(command, choices.length, -1, choices)).toEqual(
         index < 0 ? undefined : { index, preview: true },
       );

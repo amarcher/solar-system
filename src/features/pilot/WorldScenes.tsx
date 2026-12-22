@@ -29,7 +29,7 @@ export function WorldScenes({
   dragonfly,
   ringVisit,breakup,hexagon,galeSunset,odyssey,apollo,
   survey,
-  pale, encounter, seasons, descent, dawn, polar, dive, plumes, footprint, interior, jupiterMap,
+  pale, encounter, seasons, descent, dawn, polar, dive, plumes, footprint, interior, jupiterMap, rise,
   compare,
   companion,
 }: {
@@ -74,6 +74,7 @@ export function WorldScenes({
   plumes?:()=>void;
   footprint?: () => void;
   interior?: () => void;
+  rise?: () => void;
   jupiterMap?: () => void;
   compare?: () => void;
   companion?: () => void;
@@ -109,7 +110,7 @@ export function WorldScenes({
   const studies = {
     'mercury-dawn':dawn, prokofiev:polar, 'venus-descent':descent,
     'earth-year':seasons, 'saturn-year':seasons, 'uranus-year':seasons,
-    'neptune-pass':encounter, 'io-footprint':footprint, pale,
+    'neptune-pass':encounter, 'io-footprint':footprint, 'europa-rise':rise, pale,
     apollo11:apollo, ocean:dive, plumes, odyssey, 'gale-sunset':galeSunset,
   };
   const isStudy = (id: Shortcut): id is keyof typeof studies => Object.hasOwn(studies,id);

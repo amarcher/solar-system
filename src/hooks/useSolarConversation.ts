@@ -11,6 +11,7 @@ import { ioReadingAnswer } from '../features/pilot/ioHeat';
 import { newsQuery, newsTopic } from '../voice/newsTopic';
 import { subscribeSpectrum, titanViewBrief } from '../utils/titanSpectrum';
 import {namedFlight,terrainRequest,cloudRequest,nearbyRequest,earthRequest,titanRequest,keepView,guideRequest,guideBrief,createTurnGuard} from '../voice/guideRequests';
+import { riseRequest } from '../features/pilot/flightEntry';
 import { asksAboutLunarPhases } from '../voice/lunarQuestion';
 import type { MoonFrame } from '../features/moonLab/scene';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -741,6 +742,13 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
             if (preview) {
               turn.begin('nearby');
               convRef.current?.sendContextualUpdate(preview);
+              return;
+            }
+            if (state.startEuropaRise && m.message && riseRequest(m.message) && !document.querySelector('dialog[open]') &&
+              (state.nav.level !== 'system' || atOverview(state))) {
+              turn.begin('stay');
+              state.startEuropaRise();
+              convRef.current?.sendContextualUpdate('Opening Rise from Europa. Wait for the scene before describing motion. Offer pause or resume.');
               return;
             }
             const cue = m.message && state.pointOrbit?.(m.message, turn);
