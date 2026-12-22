@@ -463,6 +463,12 @@ Grab anywhere on a track to turn time. A tap on the track seeks the nearest avai
 
 Run `BASE_URL=http://localhost:4331 node scripts/check-tide-dials.mjs` on a production build. For simulated stereo, use `LINEUP=1 TIDE_DIAL=1 XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with the scripted guide server. Add ROOM_GUIDE=1 DIAL_HAND=1 for a room pinch.
 
+### Follow Io, Europa and Ganymede in stereo
+
+[Open orbital resonance](https://spaceexplorer.tech/?scene=resonance). Choose the speaker under More or ask Stella “Let me hear the moons”. Follow Io’s high tone across Jupiter, then listen for the slower motion of Europa and Ganymede. In Compare tides the notes move to the portraits. On a narrow screen the stacked portraits are centered. In a headset, turn your head or walk around the model. Stereo follows the direction of each moon relative to your ears. The illustration uses no distance attenuation, vertical localization or front/back cues. The volume swells encode each moon’s exaggerated flex. Space itself is silent.
+
+Run `BASE_URL=http://localhost:4389 node scripts/check-tide-stereo.mjs` against a production preview. Set SHOTS to an existing directory for a stereo movie and projected centers with left and right spectra. The check samples 32.5 seconds of playback, excluding centers within 13% of the half-width from the middle to allow for audio smoothing. The headset sound check below measures Europa’s 294 Hz tone in both channels through simulated turns of ±0.6 radians and a return to center.
+
 ### Hear the rhythm of Jupiter’s moons
 
 In [Compare tides](https://spaceexplorer.tech/?scene=tide-lineup), open More and select the speaker for soft, louder or off. Close the controls and watch one Ganymede lap. Listen for four swells in the high note (Io), two in the middle (Europa) and one in the low note (Ganymede). Choose circular orbits to hear a steady chord while the dots keep moving. These are composed tones. Each follows its own exaggerated stretch scale, so compare timing only. Ask Stella “What do the notes mean?” or “Stop the music.”

@@ -5617,6 +5617,15 @@ try {
             if(dest===this.context.destination){
               window.ear=this.context.createAnalyser();
               connect.call(this,ear);
+              const split=this.context.createChannelSplitter(2);
+              connect.call(this,split);
+              window.tideEars=[0,1].map(channel=>{
+                const analyser=this.context.createAnalyser();
+                analyser.fftSize=4096;
+                analyser.smoothingTimeConstant=0;
+                split.connect(analyser,channel);
+                return analyser;
+              });
             }
             return connect.call(this,dest,...rest);
           };
@@ -5639,6 +5648,19 @@ try {
         });
         console.log(mode,'tide peak',peak);
         assert(peak>.0001);
+        // The center portrait should cross the ears as the listener turns.
+        for(const yaw of [.6,-.6,0]){
+          await p.evaluate(a=>device.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2)),yaw);
+          await p.waitForTimeout(450);
+          const [left,right]=await p.evaluate(()=>tideEars.map(ear=>{
+            const spectrum=new Float32Array(ear.frequencyBinCount);
+            ear.getFloatFrequencyData(spectrum);
+            return spectrum[Math.round(294*ear.fftSize/ear.context.sampleRate)];
+          }));
+          console.log(mode,'Europa stereo',yaw,left,right);
+          if(yaw)assert((right-left)*Math.sign(yaw)>3);
+          else assert(Math.abs(right-left)<1);
+        }
         await say('Stop the music');
         await context('tide sounds off');
         await p.waitForFunction(()=>ear.context.state==='closed');
@@ -5738,6 +5760,7 @@ try {
       await context('Eccentric orbits.');
       await say('Resume');
       await p.waitForTimeout(800);
+      await p.waitForFunction(()=>!!scene.getObjectByName('resonance-plane-io'));
       await p.evaluate(() => {
         window.ioMotion = [];
         const record = () => {
