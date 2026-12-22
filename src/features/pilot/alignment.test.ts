@@ -273,6 +273,29 @@ it('returns from a detour at the original speed and point in an alignment approa
   expect(clock.current).toBe(expected);
 });
 
+it('keeps partial periods distinct from completed laps through pause, rewind and replay', () => {
+  const clock = new ResonanceClock();
+  const fractions = () => (['io','europa','ganymede'] as const).map(id => clock.orbitProgress(id));
+  expect(fractions()).toEqual([0,0,0]);
+  expect(clock.lapReading('How far is Europa?')).toBeUndefined();
+  expect(clock.lapReading('How far has Io gone?')).toContain('No orbit count');
+  clock.restoreLap(7, 12);
+  clock.advance(.1);
+  expect(fractions()).toEqual([.5,.75,.375]);
+  expect(clock.lapReading('Stella, how far has Io gone?')).toContain('1 orbit since');
+  expect(clock.lapReading('How much of an orbit has Europa completed?')).toContain('about 75%');
+  expect(clock.lapReading('What do the dots below the moons mean?')).toContain('solid dot');
+  clock.scrubPortrait(8 - 1e-10);
+  expect(clock.orbitProgress('io')).toBe(0);
+  clock.scrubPortrait(7.999);
+  expect(clock.lapReading('How far along is Io?')).toContain('over 99%');
+  clock.scrubPortrait(32);
+  expect(fractions()).toEqual([0,0,0]);
+  expect(clock.lapReading('How far has Ganymede gone?')).toMatch(/1 orbit since the count began\.$/);
+  clock.playLap('replay');
+  expect(fractions()).toEqual([0,0,0]);
+});
+
 it('counts full orbits from any phase, including across pauses, pace changes and detours', () => {
   const clock = new ResonanceClock();
   const counts = () => (['io','europa','ganymede'] as const).map(id=>clock.completedOrbits(id));

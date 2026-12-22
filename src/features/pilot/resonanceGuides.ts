@@ -23,6 +23,7 @@ export function resonanceGuides() {
       io: [new Vector3(), new Vector3()],
       europa: [new Vector3(), new Vector3()],
     },
+    records: [new Vector4(0,0,0,0), new Vector4(0,0,0,0)],
     disks,
     preview: { value: -1 },
     jupiter,

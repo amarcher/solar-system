@@ -2356,6 +2356,8 @@ try {
       await browser.close();
       process.exit(0);
     }
+    await say('How far has Ganymede gone?');
+    await wait('about 50% of the next orbital period');
     await say('How many laps so far?');
     await wait('Io 2, Europa 1, Ganymede 0.');
     await say('How many alignments so far?');

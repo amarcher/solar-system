@@ -2922,7 +2922,7 @@ function Flight({ host, saved }: FlightProps) {
                   <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL · Distances ↗</a>
                 </small>}
                 {lineup && portraitHeat && <small className="pilot-note"><IoHeatCredit /></small>}
-                {lineup && <small className="pilot-note">Io, Europa and Ganymede normally appear at equal size. Ask “show me their real sizes” for a ten-second comparison using <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">JPL mean radii</a>. Each dot tracks one orbit. Play one lap to fill a dot for each completed orbit. Drag sideways to rewind or advance. Shared links hold the count. The dashed circles show spheres of equal volume. Stretch is magnified separately for each moon. Lighting is illustrative.</small>}
+                {lineup && <small className="pilot-note">Io, Europa and Ganymede normally appear at equal size. Ask “show me their real sizes” for a ten-second comparison using <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">JPL mean radii</a>. During a count, the bright rim tracks time through one orbit. Solid dots count completed orbits. Drag sideways to rewind or advance. Shared links hold the count. The dashed circles show spheres of equal volume. Stretch is magnified separately for each moon. Lighting is illustrative.</small>}
                 {!lineup && resonance && place.planet === 'jupiter' && place.level === 'orbit' && (
                   <small className="pilot-note">
                     {!place.moon && 'Drag Io, Europa or Ganymede to change the time. Their bright trails span equal time. '}

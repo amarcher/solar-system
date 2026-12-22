@@ -1,3 +1,4 @@
+import { lapDial } from './lapDial';
 import { dialRadius, dialWidth, placeDial, portraitDial, type PortraitDial } from './portraitDial';
 import { IoHeat } from './IoHotSpots';
 import { createPortal, useFrame } from '@react-three/fiber';
@@ -44,6 +45,7 @@ uniform float angle, sweep, picked;
 uniform float completed;
 uniform float highlight;
 uniform float turns;
+${lapDial}
 uniform vec3 tint;
 uniform float pixel;
 void main(){
@@ -70,7 +72,7 @@ void main(){
      float r=length(disk-center);
      float aa=min(.024,pixel);
      float bead=1.-smoothstep(.052-aa,.052+aa,r);
-     if(k>=completed)bead*=.55*smoothstep(.023-aa,.023+aa,r);
+     bead*=lapInk((disk-center)/.052,aa/.052,k);
      opacity=max(opacity,bead);
    }
  }
@@ -117,7 +119,7 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
   const map = usePlanetTexture(id);
   const patch = useMemo(() => (id === 'ganymede' ? ganymedeBalance() : undefined), [id]);
   const uniforms = useMemo(
-    () => ({ sweep: {value:0}, picked: {value:0}, highlight: {value:0}, completed: {value:-1}, turns: {value:beats[id].turns}, angle: { value: 0 }, pixel: { value: 1 }, tint: { value: new Color(beats[id].color) } }),
+    () => ({ sweep: {value:0}, picked: {value:0}, highlight: {value:0}, completed: {value:-1}, progress: {value:0}, turns: {value:beats[id].turns}, angle: { value: 0 }, pixel: { value: 1 }, tint: { value: new Color(beats[id].color) } }),
     [id],
   );
   useFrame(({ size, camera }) => {
@@ -140,6 +142,7 @@ export function Portrait({ id, clock, cinema, heat, grab }: {
       ink.current.uniforms.sweep.value = clock.turning ? clock.mapSweep(id) : 0;
       ink.current.uniforms.highlight.value = clock.portraits.strength(id, reduced, clock.stretchLight(id) * .76);
       ink.current.uniforms.completed.value = clock.completedOrbits(id);
+      ink.current.uniforms.progress.value = clock.orbitProgress(id);
       ink.current.uniforms.angle.value = angle;
       ink.current.uniforms.pixel.value = (grab ? .014 : 1 / radius) / factor;
     }
