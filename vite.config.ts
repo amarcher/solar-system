@@ -165,7 +165,19 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), arPage(), xrProfiles(), offlineRoom(), newsApi(), ...(mode === 'headset' ? [basicSsl()] : [])],
   // The early XR launcher loads ArApp dynamically. Keep the main entry's
   // root mount and analytics out of the resulting shared dependencies.
-  build: { rollupOptions: { preserveEntrySignatures: 'strict', input: { main: 'index.html', ar: 'ar.html' } } },
+  build: {
+    rollupOptions: {
+      preserveEntrySignatures: 'strict',
+      input: { main: 'index.html', ar: 'ar.html' },
+      // Rotate every bundle URL once. Browsers and downstream caches can
+      // still hold immutable 404s for the old eight-character names.
+      output: {
+        entryFileNames: 'assets/[name]-[hash:12].js',
+        chunkFileNames: 'assets/[name]-[hash:12].js',
+        assetFileNames: 'assets/[name]-[hash:12][extname]',
+      },
+    },
+  },
   define: {
     __BUILD_SHA__: JSON.stringify(resolveBuildSha()),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
