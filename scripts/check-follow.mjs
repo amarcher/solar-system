@@ -35,7 +35,15 @@ try {
           const center = scene.getObjectByName('planet-axis-jupiter');
           if (!center) return;
           const origin = center.getWorldPosition(eye.position.clone());
+          // Project centers through the actual camera. Ignore the inset map
+          // and exclude objects behind the eye, even if their x/y look valid.
+          const edge = (p) => {
+            const { x, y, z } = p.clone().project(eye);
+            return z < -1 || z > 1 ? 100 : Math.max(Math.abs(x), Math.abs(y));
+          };
           const row = {
+            nearest: edge(origin),
+            fov: eye.fov,
             rotation: eye.quaternion.toArray(),
             range: eye.position.distanceTo(origin),
             focus: document.querySelector('.io-orbit-guide')?.dataset.follow,
@@ -44,6 +52,7 @@ try {
             const body = scene.getObjectByName('resonance-plane-' + id)?.children.find((m) => m.isGroup);
             if (!body) return;
             const point = body.getWorldPosition(origin.clone());
+            row.nearest = Math.min(row.nearest, edge(point));
             row[id] = {
               angle: Math.atan2(-body.position.z, body.position.x),
               offset: point.project(eye).setZ(0).length(),
@@ -92,11 +101,17 @@ try {
       }
       return out;
     };
+    const framing = (rows) => {
+      const worst = Math.max(...rows.map((row) => row.nearest));
+      console.log(touch ? 'portrait' : 'wide', 'furthest from center', worst.toFixed(3));
+      assert.ok(worst <= 1, 'lost all four body centers during transfer');
+    };
     const first = await open(new URL('/?scene=io-flex&viewpoint=1,0,0,1,1,0,0,0,0', base).href);
     await page.keyboard.press('[');
     for (const id of ['europa', 'ganymede', 'io']) {
       await tap(id);
       const flight = await record(58);
+      framing(flight);
       const last = flight.at(-1);
       const clearance = Math.min(...flight.map((f) => f.range));
       console.log({ touch, id, clearance, focus: last.focus, offset: last[id].offset });
@@ -109,7 +124,7 @@ try {
       await button('Copy view link');
       const url = await page.evaluate(() => window.copied);
       console.log(url);
-      assert.equal(new URL(url).searchParams.get('pace'), '0.5');
+      assert.match(new URL(url).pathname, /\/pace\/0\.5\//);
       const restored = await open(url);
       assert.equal(restored.focus, id);
       assert.ok(restored[id].offset < 0.01 && restored.io.angle === first.io.angle);
@@ -132,6 +147,7 @@ try {
     for (const id of ['europa', 'ganymede', 'io', 'ganymede', 'europa', 'io']) {
       await tap(id);
       const path = await frames(52);
+      framing(path);
       const angles = path
         .slice(1)
         .map(
@@ -155,6 +171,16 @@ try {
       assert.ok(path.every((f) => f.range > 0.9));
       assert.ok(path.at(-1)[id].offset < 0.01);
     }
+    // Redirect before arrival. Each flight must open from the current
+    // lens rather than adding magnification to the previous excursion.
+    for (const id of ['europa', 'ganymede', 'io', 'europa']) {
+      await tap(id);
+      const interrupted = await frames(14);
+      assert.ok(interrupted.every((f) => f.fov <= 96.01 && f.range > 0.9));
+    }
+    const landed = (await frames(55)).at(-1);
+    assert.ok(landed.europa.offset < 0.01);
+    assert.ok(landed.fov < 60, 'lens stayed wide after redirection');
     await tap('jupiter');
     await frames(36);
     await page.locator('.io-orbit-guide').waitFor({ state: 'detached' });

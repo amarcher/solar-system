@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Follow a moon across Jupiter’s system
+
+[Open Europa’s tides](https://spaceexplorer.tech/?scene=europa-flex) and select another moon on the small orbit map. The camera lifts toward a view of Jupiter and the orbital paths, then follows the moving destination. Choose a different moon during the flight to redirect it. Pausing the moons leaves the camera free. Reduced motion goes straight to the new viewpoint. The shared browser camera handles mouse and touch. Headset tracking stays independent.
+
+Run `node scripts/check-follow.mjs http://localhost:4331` against a production preview for paused and double-speed crossings, returning to a shared view, and changing destinations before arrival. The test projects the four centers through the browser camera and ignores the inset map. It checks framing, movement and clearance from Jupiter. A projected center by itself does not prove visibility through an occultation.
+
 ### Investigate an intermittent black frame
 
 With the local preview running, use `BASE_URL='http://localhost:4331/?scene=kraken' node scripts/watch-preview.mjs`. Navigate normally in the new Chrome window. Press F8 just after a flash, even if it has already disappeared. A sudden drop from a lit center to almost black also triggers a trace. Close the preview window to finish.

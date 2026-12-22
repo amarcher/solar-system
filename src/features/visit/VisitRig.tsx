@@ -126,7 +126,7 @@ export function VisitRig({
     fov: number;
     elapsed: number;
     source?: string;
-    lastTurn?: Quaternion;
+    crossing?: { lastTurn: Quaternion; departureFocus: Vector3 };
   }>(null);
   const reduceMotion = useReducedMotion();
   // A saved shot opens at its endpoint, even on the first exported frame.
@@ -417,7 +417,12 @@ export function VisitRig({
         direct && !reduced
           ? {
               source: sourceId,
-              lastTurn: betweenMoons ? camera.quaternion.clone() : undefined,
+              crossing: betweenMoons ? {
+                lastTurn: camera.quaternion.clone(),
+                // Reconstruct the current sightline, even on a mid-flight retarget.
+                departureFocus: new Vector3(0, 0, -tracking.current.distance)
+                  .applyQuaternion(camera.quaternion).add(camera.position).sub(center),
+              } : undefined,
               offset: camera.position.clone().sub(anchor || center),
               orientation: camera.quaternion.clone(),
               fov: intendedFov.current,
@@ -562,7 +567,7 @@ export function VisitRig({
         track.fromNormal.copy(track.lastNormal);
         track.fromDistance = track.distance || radius;
         track.fromRatio = track.ratio;
-        track.elapsed = switchingPlanet || transfer.current?.lastTurn ? 1 : 0;
+        track.elapsed = switchingPlanet || transfer.current?.crossing ? 1 : 0;
       }
       track.elapsed += dt;
       const blend = reduced ? 1 : MathUtils.smootherstep(track.elapsed, 0, 0.72);
@@ -851,14 +856,16 @@ export function VisitRig({
       const departure = leg.source && getMoonPosition(leg.source);
       eye.copy(departure || center).add(leg.offset);
       // Rise above the orbital plane to clear intervening bodies.
-      const lift = leg.lastTurn
+      const mid = 4 * u * (1 - u);
+      const lift = leg.crossing
         ? Math.min(3.4 * r, eye.distanceTo(camera.position) * 0.85)
         : Math.min(1.5 * r, eye.distanceTo(camera.position) * 0.48);
-      camera.position.lerp(eye, 1 - u).addScaledVector(north, 4 * u * (1 - u) * lift);
+      camera.position.lerp(eye, 1 - u).addScaledVector(north, mid * lift);
       right.subVectors(camera.position, center);
       if (right.length() < 1.03 * r) camera.position.copy(center).add(right.setLength(1.03 * r));
       let turning = false;
-      if (leg.lastTurn) {
+      if (leg.crossing) {
+        const { departureFocus, lastTurn } = leg.crossing;
         // Keep a continuous horizon over the pole. Looking straight at
         // Jupiter with a fixed up axis can flip the camera at zenith.
         // Interpolate the remaining turn from the last frame. Choosing
@@ -868,22 +875,34 @@ export function VisitRig({
         leg.orientation.slerp(camera.quaternion, step);
         camera.quaternion.copy(leg.orientation);
         gaze.set(0, 0, 1).applyQuaternion(camera.quaternion);
-        rotation.setFromUnitVectors(gaze, right.normalize());
-        // Release the overhead aim earlier when chasing a moving target.
-        const weight = 4 * u * (1 - u) * (visit.paused ? 1 : 1 - MathUtils.smoothstep(u, .5, .9));
-        camera.quaternion.premultiply(local.identity().slerp(rotation, weight));
+        // Follow a point in Jupiter's frame. Ease the aim from the first
+        // moon to Jupiter at the top of the arc, then out to the moving
+        // destination. Blending rotations alone can aim into empty space.
+        eye.lerpVectors(departureFocus, tracking.current.offset, u).multiplyScalar(1 - mid);
+        rotation.setFromUnitVectors(gaze, right.sub(eye).normalize());
+        camera.quaternion.premultiply(rotation);
         // At double speed Io can sweep around the limb while we turn.
         // Limit angular speed and follow through until aligned on arrival.
         const limit = MathUtils.degToRad(270) * dt;
-        turning = leg.lastTurn.angleTo(camera.quaternion) > limit;
-        leg.lastTurn.rotateTowards(camera.quaternion, limit);
-        camera.quaternion.copy(leg.lastTurn);
+        turning = lastTurn.angleTo(camera.quaternion) > limit;
+        lastTurn.rotateTowards(camera.quaternion, limit);
+        camera.quaternion.copy(lastTurn);
       } else {
         rotation.setFromRotationMatrix(basis.lookAt(camera.position, focus, north));
         rotation.slerp(camera.quaternion, MathUtils.smoothstep(u, 0.42, 1));
         camera.quaternion.copy(leg.orientation).slerp(rotation, MathUtils.smoothstep(u, 0, 0.4));
       }
       camera.fov = mix(leg.fov, camera.fov, u);
+      if (leg.crossing) {
+        // Make room for both limbs on the way over. A fixed upper target
+        // avoids accumulating extra zoom on repeated taps during a turn.
+        const portrait = 1 - MathUtils.smoothstep(wide, .45, 1);
+        const overviewFov = mix(72, 96, portrait);
+        // In portrait the horizontal field is narrowest. Open it sooner,
+        // before the departing moon reaches the edge of the screen.
+        const widen = mix(mid, 1 - (1 - mid) ** 4, portrait);
+        camera.fov = mix(camera.fov, Math.max(camera.fov, overviewFov), widen);
+      }
       camera.near = 0.00004;
       if (u === 1 && !turning) transfer.current = null;
     } else transfer.current = null;
