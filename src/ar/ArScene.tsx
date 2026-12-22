@@ -1,4 +1,5 @@
 import { angleHint, orbitAngleRequest, frameOrbits } from './resonanceAngle';
+import { earthset, earthsetSpots } from '../data/earthset';
 import { haumea, layers } from '../data/haumea';
 import { odyssey, odysseyCommand } from '../features/curiosity/odyssey';
 import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from '../features/pilot/tideSites';
@@ -3962,6 +3963,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (virtual && (!relief.marks.length || melasPair(relief)))
           add('fly',relief.marks.length?'Fly this route':relief.region==='olympus'?'Enter caldera':'Enter canyon',()=>flyCanyon('enter'));
         if (relief.marks.length) add('replay','Clear points',()=>changePhoto({...photo,relief:{...relief,marks:[]}}));
+      }
+    } else if (photo.image === earthset) {
+      if (photo.status === 'ready') {
+        const spots = Object.values(earthsetSpots);
+        const current = spots.findIndex(p=>photo.detail?.x===p.x && photo.detail.y===1-p.y);
+        const next = spots[(current+1)%spots.length];
+        add('pinpoint',next.name,()=>changePhoto({...photo,credits:false,detail:new Vector2(next.x,1-next.y)}));
       }
     } else if (photo.image === haumea) {
       if (photo.status === 'ready') {

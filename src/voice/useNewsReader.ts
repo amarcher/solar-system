@@ -16,6 +16,7 @@ import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './co
 import type { ClipControl } from './ObservationClip';
 import { abellRequest, abellSpots } from '../features/atlas/abell';
 import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, terraReport, terraHome, type TerraPose } from './terra';
+import { earthsetCommand, earthsetOffer, earthsetReport, earthsetBrief, earthsetSpots } from '../data/earthset';
 import { haumeaCommand, haumeaOffer, haumeaReport, haumeaBrief, layers } from '../data/haumea';
 import type { ImageView, OdysseyView } from '../features/curiosity/odysseyFrame';
 import { odysseyBrief, odysseyBridge, odysseyCommand, odysseyOffer, odysseyReport, odysseySpots } from '../features/curiosity/odyssey';
@@ -70,6 +71,7 @@ type Reader = {
   terra?: TerraPose;
   terraFailed?: boolean;
   panorama?: Panorama;
+  earthset?: { focus: ImageView<keyof typeof earthsetSpots>; status: 'loading' | 'ready' | 'failed' };
   haumea?: { focus: ImageView<keyof typeof layers>; status: 'loading' | 'ready' | 'failed' };
   odyssey?: { focus: OdysseyView; fromMars?: boolean; status: 'loading' | 'ready' | 'failed' };
   flyby?: Flyby;
@@ -94,6 +96,8 @@ function reportFromUrl(): Reader | null {
     const index = items.findIndex(item => item.archived === story);
     if (index >= 0) return { items, index };
   }
+  if (query.get('observation') === 'earthset' && !query.has('atlas'))
+    return { items: [earthsetReport], index: 0, earthset: {focus:'full',status:'loading'} };
   if (query.get('observation') === 'haumea' && !query.has('atlas'))
     return { items: [haumeaReport], index: 0, haumea: {focus:'full',status:'loading'} };
   if (query.get('observation') === 'odyssey' && !query.has('atlas'))
@@ -134,18 +138,18 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   const openJournal = useJournal();
   const [reader, setReader] = useState<Reader | null>(reportFromUrl);
   useEffect(() => {
-    if (reader?.dance || reader?.haumea || reader?.odyssey || reader?.sunsets || reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
+    if (reader?.dance || reader?.earthset || reader?.haumea || reader?.odyssey || reader?.sunsets || reader?.flyby || reader?.terra || reader?.split !== undefined || reader?.bennu || reader?.voyager || reader?.panorama)
       return;
     const url = new URL(location.href);
     if (
-      ['gaia','haumea','odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+      ['gaia','earthset','haumea','odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
       url.searchParams.delete('observation');
       history.replaceState(history.state, '', url);
     }
-  }, [reader?.dance,reader?.sunsets,reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama, reader?.haumea, reader?.odyssey]);
+  }, [reader?.dance,reader?.sunsets,reader?.flyby,reader?.terra, reader?.split, reader?.bennu, reader?.voyager, reader?.panorama, reader?.earthset, reader?.haumea, reader?.odyssey]);
   // A detour keeps one verified feed in memory, never in the URL or storage.
   const detail = useRef<{ origin: string; destination: string } | null>(null);
   // Only the immediate destination should redirect the detail close button.
@@ -393,6 +397,19 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     setReader(isTerra && reader ? { ...reader, terra } : { items: [terraReport], index: 0, terra });
     return terraBrief(terra);
   }
+  const isEarthset = visible?.link === earthsetReport.link;
+  function openEarthset(focus: ImageView<keyof typeof earthsetSpots> = 'full') {
+    pending.current = null;
+    setAtlas(null);
+    const source = isEarthset && reader ? reader : { items:[earthsetReport], index:0 };
+    const status = isEarthset && reader?.earthset ? reader.earthset.status : 'loading';
+    setReader({ ...source, earthset:{focus,status} });
+    return status === 'loading' ? 'Loading Earthset photograph. Wait for confirmation.'
+      : status === 'failed' ? 'Earthset photograph unavailable.' : earthsetBrief;
+  }
+  function earthsetLoaded(failed: boolean) {
+    setReader(r => r?.earthset ? {...r,earthset:{...r.earthset,status:failed?'failed':'ready'}} : r);
+  }
   const isHaumea = visible?.link === haumeaReport.link;
   function openHaumea(focus: ImageView<keyof typeof layers> = 'full') {
     pending.current = null;
@@ -532,6 +549,10 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         : terraBrief(reader.terra)
       : !atlas && reader?.panorama
         ? reader.panorama.brief + ' ' + framing + (reader.panorama.singing ? ' ' + jezero.brief : '') + (isOdyssey ? ' ' + odysseyBridge : '')
+        : !atlas && reader?.earthset
+          ? reader.earthset.status === 'loading' ? 'Loading Earthset photograph. Wait for confirmation.'
+            : reader.earthset.status === 'failed' ? 'Earthset photograph unavailable. Offer Back.'
+            : earthsetBrief + (typeof reader.earthset.focus === 'object' ? ' Free crop.' : reader.earthset.focus === 'full' ? ' Full Earthset photograph.' : ' Enlarged ' + earthsetSpots[reader.earthset.focus].name + '.')
         : !atlas && reader?.haumea
           ? reader.haumea.status === 'loading' ? 'Loading Haumea artwork. Wait for confirmation.'
             : reader.haumea.status === 'failed' ? 'Haumea artwork unavailable. Offer Back.'
@@ -569,6 +590,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (debut ? ' '+romanChoices : '') +
                       (beta ? ' Offer “play the video” for the Roman coronagraph demonstration. ' + betaReport.excerpt : '') +
                       (isTerra ? ' ' + terraDates + ' Offer “compare the images” to explore the Gulf Coast with Terra.' : '') +
+                      (isEarthset ? ' ' + earthsetOffer : '') +
                       (isHaumea ? ' ' + haumeaOffer : '') +
                       (isOdyssey ? ' ' + odysseyOffer : '') +
                       (isCuriosity
@@ -592,6 +614,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
     else if (!atlas && reader?.terra) setReader({ ...reader, terra: undefined, terraFailed: undefined });
     else if (!atlas && reader?.panorama) setReader({ ...reader, panorama: undefined });
+    else if (!atlas && reader?.earthset) setReader({...reader,earthset:undefined});
     else if (!atlas && reader?.haumea) setReader({...reader,haumea:undefined});
     else if (!atlas && reader?.odyssey?.fromMars) close();
     else if (!atlas && reader?.odyssey) setReader({...reader,odyssey:undefined});
@@ -642,6 +665,13 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     }
     if (!atlas && gaiaRequest(message)) return openDance();
     if (!atlas) {
+      if (isEarthset && visible && reader?.earthset && (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim()))) {
+        back();
+        return newsBrief([visible]) + ' ' + earthsetOffer;
+      }
+      const earthsetFocus = earthsetCommand(message,!!reader?.earthset);
+      if (earthsetFocus) return openEarthset(earthsetFocus);
+      if (isEarthset && !reader?.earthset && releasePhotoRequest(message)) return openEarthset();
       if (isHaumea && visible && reader?.haumea && (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim()))) {
         back();
         return newsBrief([visible]) + ' ' + haumeaOffer;
@@ -753,7 +783,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       clipControl.current?.run(clip==='open'?'replay':clip);
       return 'Requested ' + clip + ' for Beta Carinae. Wait for the updated playback state.';
     }
-    if (!atlas && reader?.feed && !reader.haumea && !reader.odyssey && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
+    if (!atlas && reader?.feed && !reader.earthset && !reader.haumea && !reader.odyssey && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
         !reader.dance && !reader.sunsets && reader.split === undefined && !voyager && !bennu) {
       const next = refineHeadlines(message, reader.feed, reader.items?.[reader.index], !!reader.headlines, reader.topic, reader.period);
       if (next) {
@@ -988,7 +1018,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     comparisonUnavailable,
     isTerra,
     compareTerra,
-    isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
+    isEarthset, openEarthset, earthsetLoaded, isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
     openCuriosity, openPerseverance,
     isPlumeStory, openPlumeStudy, isGaia, openDance, isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
     openVoyager,

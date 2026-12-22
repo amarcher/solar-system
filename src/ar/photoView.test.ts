@@ -438,3 +438,16 @@ it('opens Haumea as artwork and confines layer commands to the cutaway', () => {
   expect(photoBrief(view)).toContain('unavailable');
   expect(pointOut(view,'Find the core')).toBeUndefined();
 });
+
+it('uses the same lunar horizon in stereo and returns to the full Earthset image', () => {
+  expect(archiveRequest('Show me Earthset')).toBe('earthset');
+  const view = ready('earthset');
+  expect(photoBrief(view)).toContain('6 April 2026');
+  const horizon = pointOut(view,'Find the lunar horizon')!;
+  expect(horizon.detail?.toArray()).toEqual([.627,1-.63]);
+  expect(photoBrief(horizon)).toContain('Lunar horizon');
+  expect(pointOut(horizon,'Full photo')?.detail).toBeUndefined();
+  view.status = 'failed';
+  expect(photoBrief(view)).toContain('unavailable');
+  expect(pointOut(view,'Show the craters')).toBeUndefined();
+});

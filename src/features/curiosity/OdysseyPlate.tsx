@@ -16,7 +16,7 @@ export function ImagePlate<K extends string>({
   hangUp,
 }: {
   image: { src: string; title: string; alt: string; label: string; source: string; credit: string; notes: string;
-    aspect: number; subjectWidth?: number; spots: Record<K, { x: number; y: number; name: string }> };
+    aspect: number; photograph?: boolean; subjectWidth?: number; spots: Record<K, { x: number; y: number; name: string }> };
   focus: ImageView<K>;
   fromMars?: boolean;
   change: (focus: ImageView<K>) => void;
@@ -211,7 +211,7 @@ export function ImagePlate<K extends string>({
         {hangUp
           ? button('close', 'End conversation', hangUp)
           : talk && button('voice', 'Talk to Stella', talk)}
-        {button('info', rover ? 'Photo credits' : 'Artwork credits', () => setNotes(!notes))}
+        {button('info', rover || image.photograph ? 'Photo credits' : 'Artwork credits', () => setNotes(!notes))}
       </div>
       {(notes || failed) && (
         <aside>

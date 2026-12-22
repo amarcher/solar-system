@@ -15,6 +15,7 @@ import { bennuReport } from '../data/bennu';
 import { northernRelease, northernSummary } from '../data/northernCoalsack';
 import { supernovaRelease, supernovaSummary } from '../data/supernova';
 import { voyagerReport } from '../data/voyager';
+import { earthsetReport } from '../data/earthset';
 import { haumeaReport } from '../data/haumea';
 import { odysseyReport } from '../features/curiosity/odyssey';
 import { marsReport } from '../features/curiosity/mars';
@@ -60,6 +61,7 @@ const stories: Record<string, NewsItem> = {
   gaia: gaiaReport,
   'juno-io': junoReport,
   'ganymede-aurora': auroraReport,
+  earthset: earthsetReport,
   haumea: haumeaReport,
   odyssey: odysseyReport,
   'cassini-glint': {

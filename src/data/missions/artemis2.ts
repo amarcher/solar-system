@@ -170,7 +170,8 @@ export const artemis2: Mission = {
   summary:
     "NASA's first crewed mission to the Moon since 1972 — a 10-day flyby that loops around the far side of the Moon and brings four astronauts safely home.",
   funFacts: [
-    'Artemis II will travel farther from Earth than any humans have ever gone — about 10,000 km past the far side of the Moon.',
+    // https://www.nasa.gov/image-article/earthset/
+    'On April 6, 2026, the crew photographed a crescent Earth slipping behind the Moon. Ask Stella to show you Earthset.',
     'The four-person crew includes the first woman and first person of color to journey beyond low Earth orbit.',
     'The mission uses a "free-return" trajectory: if anything goes wrong, the Moon\'s gravity slingshots Orion back home automatically.',
   ],

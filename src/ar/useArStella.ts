@@ -854,7 +854,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return;
           }
           const image = archiveRequest(message, controls.current?.photo);
-          if (image && !(image === 'haumea' && news.viewingHaumea()) && !(image === 'odyssey' && news.viewingOdyssey()) && !(image === 'vims' && news.viewingCassini()) && !(image === 'landingMap' && news.viewingDragonfly()) && controls.current?.showPhoto(image)) {
+          if (image && !(image === 'earthset' && news.viewingEarthset()) && !(image === 'haumea' && news.viewingHaumea()) && !(image === 'odyssey' && news.viewingOdyssey()) && !(image === 'vims' && news.viewingCassini()) && !(image === 'landingMap' && news.viewingDragonfly()) && controls.current?.showPhoto(image)) {
             turn.begin('atlas');
             return;
           }
