@@ -19,6 +19,15 @@ try {
   // Vite preview does not apply the host's response headers. Exercise
   // the deployed room policy throughout the ordinary headset suite.
   const { headers } = JSON.parse(await readFile('vercel.json', 'utf8'));
+  // The host applies path headers even when a requested chunk is missing.
+  // A cached 404 can strand both entry points after a rolling deployment.
+  for (const rule of headers) {
+    if (!new RegExp('^' + rule.source + '$').test('/assets/missing.js')) continue;
+    for (const {key, value} of rule.headers) {
+      if (key.toLowerCase() === 'cache-control')
+        assert.doesNotMatch(value, /immutable|(?:s-)?max-age\s*=\s*[1-9]/i, 'missing bundles must revalidate');
+    }
+  }
   const room = headers.find(rule => rule.source.startsWith('/ar('));
   const roomPath = new RegExp('^' + room.source + '$');
   server = await preview({
