@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 const baseURL = process.env.BASE_URL || 'http://localhost:4318';
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: process.platform === 'darwin' ? ['--use-angle=metal'] : [],
+  args: process.env.SOFTWARE_RENDERING
+    ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : process.platform === 'darwin' ? ['--use-angle=metal'] : [],
 });
 try {
   for (const touch of [false, true]) {
@@ -17,7 +19,7 @@ try {
       hasTouch: touch,
       reducedMotion: touch ? 'reduce' : 'no-preference',
     });
-    p.setDefaultTimeout(7000);
+    p.setDefaultTimeout(process.env.SOFTWARE_RENDERING ? 30000 : 7000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => {
@@ -34,10 +36,12 @@ try {
       });
       window.ms = 0;
       performance.now = () => window.ms;
+      // Other Three scenes may mount between readings. Only the sampled
+      // frame owns these values, never the last scene to initialize.
+      window.seen = {};
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
         if (!s.isScene) return;
-        window.seen = {};
         s.onBeforeRender = (renderer, scene, eye) => {
           // Check the actual shader input after drawing, including React
           // re-renders that may leave the GPU bound to an old table.
@@ -74,6 +78,7 @@ try {
           window.ms += 100;
           await new Promise(requestAnimationFrame);
         }
+        window.inspectCount = false;
         return ['io', 'europa', 'ganymede'].map((id) => {
           const row = system.getObjectByName('Orbit count ' + id);
           return row?.visible ? window.seen[id] : -1;
