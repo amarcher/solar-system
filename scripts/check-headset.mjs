@@ -3358,70 +3358,73 @@ try {
       process.exit(0);
     }
     if(process.env.MELAS) {
+      const summit=!!process.env.OLYMPUS;
+      const name=summit?'Olympus Mons':'Melas Chasma';
+      const flight=summit?'Olympus flight':'Melas flight';
       await p.waitForFunction(()=>window.guide);
       if (room) {
         await say('Go to Mars');
         await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Mars'}));
         await p.waitForTimeout(1500);
         await select('Nearby scenes');
-        await select('Valles Marineris');
-      } else await say('Fly through Valles Marineris');
+        await select(summit?name:'Valles Marineris');
+      } else await say(summit?'Show me Olympus Mons':'Fly through Valles Marineris');
       await p.waitForTimeout(1400);
       console.log(await p.evaluate(()=>[messages.at(-1)?.slice(0,480),Object.keys(panels())]));
-      await context('Melas Chasma in Valles Marineris');
-      const name='Melas Chasma';
-      const shot = async tag => p.screenshot({path:'/tmp/melas-'+(room?'ar':'vr')+'-'+tag+'.jpg',quality:94});
-      await p.waitForFunction(()=>scene.getObjectByName('Melas Chasma')?.parent.scale.z>4.99);
+      await context(summit?'Olympus Mons summit calderas':'Melas Chasma in Valles Marineris');
+      await p.evaluate(({name,flight})=>{window.mapName=name;window.marsFlight=flight},{name,flight});
+      const shot = async tag => p.screenshot({path:(summit?'/tmp/olympus-':'/tmp/melas-')+(room?'ar':'vr')+'-'+tag+'.jpg',quality:94});
+      await p.waitForFunction(()=>scene.getObjectByName(mapName)?.parent.scale.z>4.99);
       await shot('model');
       if(!room){
         await say('Show controls');
-        await select('Enter canyon');
-        await p.waitForFunction(()=>scene.getObjectByName('Melas flight'));
+        await select(summit?'Enter caldera':'Enter canyon');
+        await p.waitForFunction(()=>scene.getObjectByName(marsFlight));
         await p.waitForTimeout(600);
         await shot('scarp');
         await say('Back to the map');
         await p.waitForFunction(()=>scene.getObjectByName('Elevation comparison'));
         await say('Clear points');
-        await p.waitForFunction(()=>!scene.getObjectByName('Elevation comparison') && scene.getObjectByName('Melas Chasma')?.parent.scale.z>4.999);
+        await p.waitForFunction(()=>!scene.getObjectByName('Elevation comparison') && scene.getObjectByName(mapName)?.parent.scale.z>4.999);
       }
-      for(const index of [56,120]){
+      for(const index of summit?[48,144]:[56,120]){
         const point=await p.evaluate(index=>{
-          const mesh=scene.getObjectByName('Melas Chasma');
-          return mesh.position.clone().fromBufferAttribute(mesh.geometry.attributes.position,104*256+index).toArray();
+          const mesh=scene.getObjectByName(mapName);
+          return mesh.position.clone().fromBufferAttribute(mesh.geometry.attributes.position,(mapName==='Olympus Mons'?96:104)*256+index).toArray();
         },index);
         await select(name,point);
         await p.waitForTimeout(420);
         console.log(await p.evaluate(()=>[messages.at(-1)?.slice(0,460),Object.keys(panels())]));
       }
-      await context('selected points differ by about 5.63 km');
+      await context(summit?'selected points differ by about 2.46 km':'selected points differ by about 5.63 km');
       const comparison = () => p.evaluate(()=>{
         const bar = scene.getObjectByName('Elevation comparison');
         const points = bar.geometry.attributes.position;
         return (points.getZ(2)-points.getZ(3)) * 463.0576672 / .006;
       });
-      assert.ok(Math.abs(await comparison()-5630)<.01);
+      assert.ok(Math.abs(await comparison()-(summit?2460:5630))<.01);
       await shot('raised');
       if(room) { await say('Show controls'); await p.waitForTimeout(500); await select('True scale'); } else await say('True scale');
-      await p.waitForFunction(()=>scene.getObjectByName('Melas Chasma')?.parent.scale.z<1.01);
+      await p.waitForFunction(()=>scene.getObjectByName(mapName)?.parent.scale.z<1.01);
       await context('Height at map scale');
-      await context('5.63 km');
-      assert.ok(Math.abs(await comparison()-5630)<.01);
+      await context(summit?'2.46 km':'5.63 km');
+      assert.ok(Math.abs(await comparison()-(summit?2460:5630))<.01);
       await shot('scale');
       if(!room){
         await say('Fly this route');
-        await p.waitForFunction(()=>scene.getObjectByName('Melas flight'));
+        await p.waitForFunction(()=>scene.getObjectByName(marsFlight));
         await context('Hovering on the selected route.');
         await p.waitForTimeout(1000);
         await shot('start');
         // Read the four source samples beneath each rendered position independently.
         await p.evaluate(()=>{
-          const mesh=scene.getObjectByName('Melas flight');
+          const mesh=scene.getObjectByName(marsFlight);
           const f=mesh.userData.flight;
           window.crossing={frames:0,last:-1,min:Infinity};
           mesh.onAfterRender=()=>{
             if(crossing.last===f.distance)return;
             const row=463.0576672;
-            const x=Math.floor(f.eye.x/(row*Math.cos(10.75*Math.PI/180)));
+            const x=Math.floor(f.eye.x/(row*Math.cos((mapName==='Olympus Mons'?18.375:10.75)*Math.PI/180)));
             const z=Math.floor(f.eye.z/row);
             const at=(128+z)*768+128+x;
             for(const offset of [0,1,768,769])
@@ -3436,7 +3439,7 @@ try {
         await say('Hover');
         await p.waitForTimeout(500);
         await shot('hold');
-        const distance=()=>p.evaluate(()=>scene.getObjectByName('Melas flight').userData.flight.distance);
+        const distance=()=>p.evaluate(()=>scene.getObjectByName(marsFlight).userData.flight.distance);
         const held=await distance();
         assert.ok(held>0);
         await p.evaluate(()=>device.quaternion.set(-Math.sin(.18),0,0,Math.cos(.18)));
@@ -3444,15 +3447,15 @@ try {
         assert.equal(await distance(),held);
         await say('Start flying');
         for(const km of [8,12,16,22]){
-          await p.waitForFunction(d=>scene.getObjectByName('Melas flight').userData.flight.distance>=d,km*1000);
+          await p.waitForFunction(d=>scene.getObjectByName(marsFlight).userData.flight.distance>=d,km*1000);
           await shot('km'+km);
         }
-        await p.waitForFunction(()=>scene.getObjectByName('Melas flight').userData.flight.arrived);
+        await p.waitForFunction(()=>scene.getObjectByName(marsFlight).userData.flight.arrived,undefined,{timeout:45000});
         await context('Hovering over the second pin.');
         await shot('end');
         const samples=await p.evaluate(()=>window.crossing);
         console.log('Rendered crossing',samples);
-        assert.ok(samples.frames>100 && samples.min>450 && Math.abs(samples.last-29120)<10);
+        assert.ok(samples.frames>100 && samples.min>450 && Math.abs(samples.last-(summit?42190:29120))<10);
         await p.evaluate(()=>device.quaternion.set(0,1,0,0));
         await p.waitForTimeout(500);
         await shot('lookback');
@@ -3463,7 +3466,7 @@ try {
       if(room){
         await say('Fly this route');
         await context('The map stays in the room');
-        assert.equal(await p.evaluate(()=>!!scene.getObjectByName('Melas flight')),false);
+        assert.equal(await p.evaluate(()=>!!scene.getObjectByName(marsFlight)),false);
       }
       if(!process.env.MELAS_TRIP){
         await say('Clear points');
@@ -3472,30 +3475,31 @@ try {
       await say('Show credits');
       await p.waitForFunction(()=>scene.getObjectByName('Photo attribution')?.visible);
       await say('Back');
-      await p.waitForFunction(()=>!scene.getObjectByName('Melas Chasma'));
+      await p.waitForFunction(()=>!scene.getObjectByName(mapName));
       assert.deepEqual(guideErrors,[]);
       await p.evaluate(()=>xr.getSession().end());
       await p.getByRole('heading',{name:'Space Explorer'}).waitFor();
       const link=p.getByRole('link',{name:'Fly this route · Mars'});
       if (process.env.MELAS_TRIP) {
-        assert.equal(await link.getAttribute('href'),'/planets/mars?scene=orbit&terrain=1&melas=26680-26744');
+        assert.equal(await link.getAttribute('href'),summit?'/planets/mars?scene=orbit&terrain=1&olympus=24624-24720':'/planets/mars?scene=orbit&terrain=1&melas=26680-26744');
         await link.click();
         await p.waitForURL('**/planets/mars?*');
         await p.waitForFunction(()=>window.marsView);
         const read=()=>p.evaluate(()=>window.marsView);
         await p.waitForTimeout(600);
         const first=await read();
-        await p.waitForTimeout(6500);
+        const target=summit?[225.75+144.5/128,-19.125+96.5/128]:[284+120.5/128,10+104.5/128];
+        await p.waitForFunction(t=>marsView.every((v,i)=>Math.abs(v-t[i])<.00001),target,{timeout:45000});
         const end=await read();
-        console.log('Melas browser route',first,end);
-        await p.screenshot({path:'/tmp/melas-landing.jpg',quality:92});
-        assert.ok(first[0]<284.85 && first[0]>284.43);
-        assert.ok(Math.abs(end[0]-(284+120.5/128))<.00001 && Math.abs(end[1]-(10+104.5/128))<.00001);
+        console.log(name,'browser route',first,end);
+        await p.screenshot({path:summit?'/tmp/olympus-landing.jpg':'/tmp/melas-landing.jpg',quality:92});
+        assert.ok(summit ? first[0]>=225.75+48.5/128 && first[0]<target[0] : first[0]<284.85 && first[0]>284.43);
+        assert.ok(end.every((v,i)=>Math.abs(v-target[i])<.00001));
         await p.waitForTimeout(350);
         assert.ok(Math.abs((await read())[0]-end[0])<.00001);
       } else assert.equal(await link.count(),0);
       assert.deepEqual(guideErrors,[]);
-      console.log('Melas relief passed',room?'AR':'VR');
+      console.log(name,'relief passed',room?'AR':'VR');
       await browser.close();
       process.exit(0);
     }

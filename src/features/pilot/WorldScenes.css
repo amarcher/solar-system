@@ -330,3 +330,17 @@
 }
 .world-scenes__located .world-scenes__sky { flex: 1; }
 .world-scenes__locate:focus { outline: 2px solid #ffda8a; }
+
+/* Give the two Mars flights their own row on compact screens. */
+@media (max-width: 570px), (max-height: 540px) {
+  .world-scenes header:has(.world-scenes__sky + .world-scenes__sky) {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .world-scenes header:has(.world-scenes__sky + .world-scenes__sky) .world-scenes__sky {
+    order: 1;
+    flex: 1 0 48%;
+    padding: 0;
+    background: #ffffff0b;
+  }
+}

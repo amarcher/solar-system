@@ -74,8 +74,10 @@ export function skyRequest(message: string) {
 
 // Names are required for a jump between worlds. Unqualified commands
 // like “fly through the clouds” still belong to the focused world.
-export function namedFlight(message: string): FlightPlanet | undefined {
+export function namedFlight(message: string): FlightPlanet | 'olympus' | undefined {
   const command = globeCommand(message);
+  if (/^(?:fly|take|bring) (?:(?:me|us) )?(?:through|into|over|to) olympus mons(?: on mars)?$/.test(command))
+    return 'olympus';
   if (/^(?:fly|take|bring) (?:(?:me|us) )?(?:through|into|over|to) (?:valles marineris|melas chasma)(?: on mars)?$/.test(command))
     return 'mars';
   const ground = /^(?:fly|take|bring) (?:(?:me|us) )?over (?:the (?:terrain|surface) of )?(mercury|venus|mars)(?:'s (?:terrain|surface))?$/.exec(command);

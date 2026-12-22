@@ -11,6 +11,7 @@ export type Place = {
   moon?: string;
   site?: number[];
   melas?: boolean;
+  olympus?: boolean;
   mappedRoute?: boolean;
   // Body-fixed radial at the moment the viewer left a planet.
   departure?: number[];
@@ -103,7 +104,7 @@ export type Pilot = {
   seaClock?: { value: number };
   canReturnToSite?: boolean;
   planetFootprint?: number[];
-  startPlanetFlight?: (world: import('./rockyWorld').FlightPlanet) => string;
+  startPlanetFlight?: (world: import('./rockyWorld').FlightPlanet | 'olympus') => string;
   siteView?: (action: 'orbit' | 'return-site') => string;
   landingPreview?: number[];
   markHorizon?: () => string;

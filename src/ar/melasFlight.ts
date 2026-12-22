@@ -1,17 +1,18 @@
 import { Vector2, Vector3 } from 'three';
-import { readings, type Relief } from './melasModel';
+import { parallel } from '../features/pilot/melas';
+import { readings, summitMarks, type Relief } from './melasModel';
 
 // Same north-first grid and standard parallel as the tabletop. Local axes
 // are east, up, south, in metres. The miniature uses one scale on all axes.
 export const row = 463.0576672;
-export const col = row * Math.cos((10.75 * Math.PI) / 180);
+export const col = row * parallel();
 export const metresPerUnit = 200;
 export function altitude(grid: DataView, x: number, z: number) {
   return grid.getInt16(2 * ((128 + z) * 768 + 128 + x));
 }
 
 // Interpolate on the same triangle diagonal as the ground mesh.
-export function floorAt(grid: DataView, x: number, z: number) {
+export function floorAt(grid: DataView, x: number, z: number, col = row * parallel()) {
   const u = x / col,
     v = z / row,
     i = Math.floor(u),
@@ -26,12 +27,17 @@ export function floorAt(grid: DataView, x: number, z: number) {
     ? h00 + (h10 - h00) * a + (h01 - h00) * b
     : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
 }
-function site(index: number) {
+function site(index: number, col: number) {
   return new Vector3((index % 256) * col, 0, Math.floor(index / 256) * row);
 }
 // A first view from the low side of the escarpment. Visitors can replace
 // the pair on the map, even after returning from this suggested flight.
 export function suggestedCrossing(view: Relief): Relief {
+  if (view.region === 'olympus')
+    return {
+      ...view,
+      marks: summitMarks(),
+    };
   return {
     ...view,
     marks: [
@@ -48,7 +54,7 @@ export function canyonRequest(text: string, inside: boolean): CanyonAction | und
     .replace(/[.!?]+$/, '')
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:(?:can|could|would) (?:we|you|i) )?(?:please )?/, '');
-  if (!inside && /^(?:enter|visit|fly through) (?:the )?canyon$/.test(q)) return 'enter';
+  if (!inside && /^(?:enter|visit|fly through) (?:the )?(?:canyon|caldera)$/.test(q)) return 'enter';
   if (/^(?:fly|follow|start|take) (?:this|that|the|my|our) (?:route|path|flight)$/.test(q))
     return inside ? 'go' : 'enter';
   if (!inside) return;
@@ -56,11 +62,17 @@ export function canyonRequest(text: string, inside: boolean): CanyonAction | und
   if (/^(?:pause|hover|hold|stop|stop flying|hold position)$/.test(q)) return 'hold';
   if (/^(?:restart|start over|back to the start|replay|fly again)$/.test(q)) return 'restart';
   if (/^(?:go )?back(?: to (?:the )?(?:map|model|relief))?$/.test(q)) return 'back';
-  if (/^(?:how (?:high|far) (?:are we|am i)|where are we|is (?:this|the terrain) real|how much farther)$/.test(q))
+  if (
+    /^(?:how (?:high|far) (?:are we|am i)|where are we|is (?:this|the terrain) real|how much farther)$/.test(
+      q,
+    )
+  )
     return 'read';
 }
 
 export class MelasFlight {
+  readonly col: number;
+  readonly olympus: boolean;
   readonly eye = new Vector3();
   readonly anchor: Vector3;
   readonly start: Vector3;
@@ -77,8 +89,10 @@ export class MelasFlight {
     const [a, b] = readings(view);
     if (!view.grid || !a || !b || a.index === b.index) throw Error('Select two different sites');
     this.grid = view.grid;
-    this.start = site(a.index);
-    this.end = site(b.index);
+    this.olympus = view.region === 'olympus';
+    const col = (this.col = row * parallel(view.region));
+    this.start = site(a.index, col);
+    this.end = site(b.index, col);
     this.length = this.start.distanceTo(this.end);
     this.yaw =
       Math.atan2(-forward.x, -forward.z) + Math.atan2(this.end.x - this.start.x, this.start.z - this.end.z);
@@ -142,9 +156,9 @@ export class MelasFlight {
     return true;
   }
   brief() {
-    const clearance = this.eye.y - floorAt(this.grid, this.eye.x, this.eye.z);
+    const clearance = this.eye.y - floorAt(this.grid, this.eye.x, this.eye.z, this.col);
     return (
-      'Melas Chasma on Mars. ' +
+      (this.olympus ? 'Olympus Mons summit on Mars. ' : 'Melas Chasma on Mars. ') +
       (this.arrived
         ? 'Hovering over the second pin.'
         : this.moving

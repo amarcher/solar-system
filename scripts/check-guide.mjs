@@ -1082,6 +1082,7 @@ try {
       return layer?.visible && (layer.children.length || layer.material?.uniforms?.opacity?.value > .9);
     }), name);
     for (const [origin, ask, id, mode] of [
+      ['/planets/mars', 'Fly over Olympus Mons', 'mars', 'terrain'],
       ['/', 'Fly through Valles Marineris', 'mars', 'terrain'],
       ['/planets/venus', 'Please take me through Neptune’s clouds', 'neptune', 'clouds'],
     ]) {
@@ -1104,7 +1105,8 @@ try {
       const duplicate = await p.evaluate(()=>session.clientTools.navigate_to_planet({name:'Mars'}));
       assert.match(duplicate,/already handled/);
       await p.waitForURL(url=>url.pathname==='/planets/'+id && url.searchParams.get(mode)==='1');
-      await wait(id==='mars'?'Melas Chasma':'Flying in an illustrated atmosphere');
+      if (ask.includes('Olympus')) assert.equal(new URL(p.url()).searchParams.get('olympus'),'34904-30768');
+      await wait(ask.includes('Olympus')?'Olympus Mons':id==='mars'?'Melas Chasma':'Flying in an illustrated atmosphere');
       await visible((id==='mars'?'surface-tiles-':'weather-')+id);
       await p.waitForTimeout(1500);
       assert.equal(await p.evaluate(()=>history.length), depth+1);

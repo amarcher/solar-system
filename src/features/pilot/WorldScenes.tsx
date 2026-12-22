@@ -21,6 +21,7 @@ export function WorldScenes({
   observer, locate, site, tap, clearSite, localSky, tonight, sunsets,
   restoreLaunch,returnToObserver,
   terrain,
+  olympus,
   clouds,
   earthView,
   phases,
@@ -50,6 +51,7 @@ export function WorldScenes({
   restoreLaunch?:()=>void;
   returnToObserver?: () => void;
   terrain: () => void;
+  olympus: () => void;
   clouds: () => void;
   earthView: (side: 'day' | 'night') => void;
   phases: () => void;
@@ -251,6 +253,16 @@ export function WorldScenes({
                   <path d="M2 19 9 5l4 8 3-5 6 11zM6 11l3 2 3-2"/>
                 </svg>
                 {world.id === 'mars' ? 'Valles Marineris' : 'Terrain'}
+              </button>
+            )}
+            {world.id === 'mars' && (
+              <button type="button" className="world-scenes__sky" onClick={() => choose(olympus)}
+                aria-label="Fly over Olympus Mons on Mars">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <ellipse cx="12" cy="7" rx="5" ry="2"/>
+                  <path d="M7 7Q6 14 1 17Q12 21 23 17Q18 14 17 7"/>
+                </svg>
+                Olympus Mons
               </button>
             )}
             {!flightInGallery && cloudWorld(world.id) && (

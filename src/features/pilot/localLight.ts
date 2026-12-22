@@ -168,7 +168,7 @@ export function localLight(planet: Planet, ice?: import('three').Data3DTexture) 
       shader.fragmentShader =
         receiver + declarations +
         (lunar ? dawnShader : '') +
-        (field ? iceSampler : layer === 'terrain' ? surfaceNoise : '') +
+        (field ? iceSampler : layer === 'terrain' ? (planet.id === 'mars' ? marsNoise : surfaceNoise) : '') +
         shader.fragmentShader.replace(
           '#include <lights_fragment_end>',
           `
@@ -299,6 +299,27 @@ const grain = `
 
 // Body-fixed value noise keeps the surface continuous at skimming distance.
 // Interpolate the four corners of each z slice in parallel.
+// On the summit the legacy cell strides repeat along (1,-2,1).
+// Mix the three lattice coordinates independently to avoid diagonal rows
+// of identical dust patches. All octaves stay attached to the planet.
+const marsNoise = `
+ vec4 marsCorners(uvec3 p) {
+   uvec4 x=(p.x+uvec4(0,1,0,1))*0x8da6b343u;
+   uvec4 y=(p.y+uvec4(0,0,1,1))*0xd8163841u;
+   uvec4 v=x^y^(p.z*0xcb1ab31fu);
+   v=(v^(v>>16u))*0x7feb352du;
+   v=(v^(v>>15u))*0x846ca68bu;
+   return vec4(v^(v>>16u))*(1./4294967296.);
+ }
+ float crystals(vec3 p) {
+   uvec3 cell=uvec3(ivec3(floor(p)));
+   vec3 f=fract(p);
+   f=f*f*(3.-2.*f);
+   vec4 corners=mix(marsCorners(cell),marsCorners(cell+uvec3(0,0,1)),f.z);
+   vec2 rows=mix(corners.xz,corners.yw,f.x);
+   return mix(rows.x,rows.y,f.y)-.5;
+ }
+`;
 const surfaceNoise = `
  vec4 frostHash(vec4 v) {
    v=fract(v*.1031);

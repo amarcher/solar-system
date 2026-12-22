@@ -29,7 +29,7 @@ export interface SceneVoiceState {
   eclipseBrief?: string;
   flightWorld?: string;
   startEuropaRise?: () => void;
-  startPlanetFlight?: (world: import('../features/pilot/rockyWorld').FlightPlanet) => string;
+  startPlanetFlight?: (world: import('../features/pilot/rockyWorld').FlightPlanet | 'olympus') => string;
   localGallery?: () => import('./suggestions').LocalGallery | undefined;
   choosePreview?: (message: string) => string | undefined;
   pointOrbit?: PointOrbit;
@@ -206,7 +206,7 @@ export function buildSceneContext(state: SceneVoiceState): string {
   if (state.quasiMoon) return `[CURRENT SCENE FEATURES] Kamoʻoalewa is highlighted in the ordinary Orrery alongside the Sun and all the planets, with a gold solar orbit and an enlarged marker. All bodies share a dated replay that starts 8 Nov 2026 and keeps moving forward until paused. The asteroid uses saved daily JPL states through 8 Nov 2027, then a continuous two-body orbit approximation; the planets use the Orrery ephemeris. Distances are compressed and body sizes exaggerated. ${state.nav.level === 'system' ? `Camera: ${state.quasiMoon === 'earth' ? 'following the companion, still in the solar system' : 'whole solar system'}. The compact replay card has Solar system, Follow companion, pause, date picker and close controls.` : 'The visitor is exploring another body with the normal navigation. The companion remains in the scene; return to the solar-system overview to see its replay card.'} There is no isolated Earth-centered rotating-frame diagram. It is a solar-orbiting asteroid, not an Earth-captured moon or a visible second Moon. Mean diameter estimated at 18 ± 2 metres; discovered 27 Apr 2016. The replay drives the shared date; voice set_time/set_time_speed do not control it. show_earth_companion can open or reframe the illustration, but pause and date remain manual controls. Canonical link: /companions/kamo-oalewa. Normal planet navigation remains available.`;
   const lines = ['[CURRENT SCENE FEATURES]', `View: ${state.mode === 'artistic' ? 'Explore' : state.mode === 'orrery' ? 'Orrery' : 'Sky'}. Display preference: ${state.quality}.`];
   if (state.startEuropaRise) lines.push('Offer “Rise from Europa” for an illustrated flight from the ice to Jupiter’s 4:2:1 resonance. Wait for a request.');
-  if (state.startPlanetFlight) lines.push('On a direct visitor request the app can fly over Mercury, Venus or Mars, or through the clouds of Jupiter, Saturn, Uranus or Neptune. Offer “Fly through Valles Marineris” or “Fly through Neptune’s clouds”. Wait for the flight context. These are illustrated views.');
+  if (state.startPlanetFlight) lines.push('On a direct visitor request the app can fly over Mercury, Venus or Mars, or through the clouds of Jupiter, Saturn, Uranus or Neptune. Offer “Fly over Olympus Mons”, “Fly through Valles Marineris” or “Fly through Neptune’s clouds”. Wait for the flight context. These are illustrated views.');
   if (state.pointOrbit) lines.push(orbitHint);
   if (state.nav.level==='planet' && state.nav.planetId==='mars') lines.push(sunsetHint);
   if (state.pointOrbit && state.nav.level==='planet' && state.nav.planetId==='saturn') lines.push(edgeHint,hexagonHint);
@@ -222,7 +222,7 @@ export function buildSceneContext(state: SceneVoiceState): string {
     lines.push('Tap a spot on Earth to mark it, then say “show me the sky from there” or choose Sky here. Local sky uses the chosen observer and simulation clock. Tonight picks a highlight for the real date at the pin or chosen site. Greenwich is the default.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && rockyWorld(state.nav.planetId))
     lines.push(state.nav.planetId === 'mars'
-      ? 'Offer “fly through Valles Marineris” for a southward flight along the wall of Melas Chasma. Wait for an explicit request.'
+      ? 'Offer “fly through Valles Marineris” for a southward flight along the wall of Melas Chasma or “fly over Olympus Mons” to climb the summit rim. Wait for an explicit request.'
       : 'Offer “fly over the terrain” for an illustrated flight. Wait for an explicit request.');
   if (state.canExplore && !state.expedition && state.nav.level==='planet' && cloudWorld(state.nav.planetId))
     lines.push('Offer “fly through the clouds” for a close atmospheric flight. It is an artist’s impression. Wait for an explicit request.');

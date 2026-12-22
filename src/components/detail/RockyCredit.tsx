@@ -7,11 +7,14 @@ export function RockyCredit({ id }: { id: RockyWorld }) {
     <>
       {id === 'mars' && (
         <>
-          The Mars terrain flight starts at{' '}
+          The Mars maps show{' '}
           <a href={melasSource} target="_blank" rel="noreferrer">
             Melas Chasma
           </a>{' '}
-          in Valles Marineris. Morning light and spin are staged.{' '}
+          in Valles Marineris and the{' '}
+          <a href="https://science.nasa.gov/photojournal/olympus-mons-summit/" target="_blank" rel="noreferrer">
+            Olympus Mons summit
+          </a>. Morning light and spin are staged.{' '}
         </>
       )}
       {terrainSource(id)} The {detail}, colors and sky are an artist’s impression.{' '}

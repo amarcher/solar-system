@@ -412,7 +412,7 @@ export default function ArApp() {
           )}
           <details className="ar-page__guide">
             <summary>Gestures &amp; scale</summary>
-            <p>On Mars, open Valles Marineris. Select two points to compare elevation. Leave XR with both points marked to fly from the first to the second in your browser.</p>
+            <p>On Mars, open Olympus Mons or Valles Marineris. Select two points to compare elevation. Leave XR with both points marked to fly from the first to the second in your browser.</p>
             <p>Choose the camera in the overview for telescope photos. Select a detail to magnify it, drag to explore and select again to zoom out. The crosshair points out landmarks.</p>
             <p>Look down or select empty space to bring back the controls. Point at an icon for its name. With Stella, say “show controls” or “hide controls”.</p>
             <p>Hold and move with one hand. Use two to resize or turn. Point at a world to see its name.</p>

@@ -1,18 +1,20 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Vector2 } from 'three';
 import { melasLink, readings, samplePoint, type Relief } from '../../ar/melasModel';
+import { marsRegions, parallel, type MarsRegion } from './melas';
 import { CopyView } from './CopyView';
 import { icons } from './icons';
 import './MelasMap.css';
 
 // North up. Use the headset's exact sample centres and a northwest light.
-function shade(canvas: HTMLCanvasElement, grid: DataView) {
+function shade(canvas: HTMLCanvasElement, grid: DataView, region: MarsRegion = 'melas') {
   const ctx = canvas.getContext('2d')!;
   const image = ctx.createImageData(256, 192);
-  const at = (x: number, y: number) => samplePoint(x / 255, 1 - y / 191, grid).elevation;
+  const dxMetres = 926.1153344 * parallel(region);
+  const at = (x: number, y: number) => samplePoint(x / 255, 1 - y / 191, grid, region).relief;
   for (let y = 0; y < 192; y++)
     for (let x = 0; x < 256; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) / 910;
+      const dx = (at(x + 1, y) - at(x - 1, y)) / dxMetres;
       const dy = (at(x, y + 1) - at(x, y - 1)) / 926;
       const light = Math.max(0, (0.54 + 1.7 * dx + 1.3 * dy) / Math.hypot(1, 2 * dx, 2 * dy));
       const tint = Math.min(1, Math.max(0, (at(x, y) + 2700) / 7000));
@@ -28,10 +30,12 @@ function shade(canvas: HTMLCanvasElement, grid: DataView) {
 export function MelasMap({
   view,
   mark,
+  switchRegion,
   close,
   fly,
 }: {
   view: Relief;
+  switchRegion: (region: MarsRegion) => void;
   mark: (v: Vector2) => void;
   close: () => void;
   fly: () => void;
@@ -45,27 +49,37 @@ export function MelasMap({
     return () => modal.close();
   }, []);
   useLayoutEffect(() => {
-    if (view.grid) shade(canvas.current!, view.grid);
-  }, [view.grid]);
+    if (view.grid) shade(canvas.current!, view.grid, view.region);
+  }, [view.grid, view.region]);
   const [a, b] = readings(view);
   const link = melasLink(view);
   return (
     <dialog
       ref={dialog}
       className="melas-map"
-      aria-label="Melas Chasma route"
+      aria-label={marsRegions[view.region ?? 'melas'].label + ' route'}
       onCancel={close}
       onKeyDown={(e) => e.stopPropagation()}
     >
       <header>
-        <strong>Melas Chasma</strong>
+        <select
+          aria-label="Mars region"
+          value={view.region ?? 'melas'}
+          onChange={(e) => {
+            setCursor(undefined);
+            switchRegion(e.target.value as MarsRegion);
+          }}
+        >
+          <option value="melas">Melas Chasma</option>
+          <option value="olympus">Olympus Mons</option>
+        </select>
         <button aria-label="Close map" onClick={close}>
           <svg viewBox="0 0 24 24">
             <path d={icons.close} />
           </svg>
         </button>
       </header>
-      <div className="melas-map__plate">
+      <div className="melas-map__plate" style={{ aspectRatio: String((256 * parallel(view.region)) / 192) }}>
         <canvas
           width={256}
           height={192}
