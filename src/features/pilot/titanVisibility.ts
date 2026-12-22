@@ -1,4 +1,4 @@
-import { BankCeiling, waveLimit } from './krakenBounds';
+import { BankCeiling, outsideStoneBand, waveLimit } from './krakenBounds';
 import { skySelection } from './titanSkyVisibility';
 import {
   DynamicDrawUsage,
@@ -213,10 +213,12 @@ export class TitanVisibility {
   private right = new Footprint();
   private stereo = false;
   private coast?: BankCeiling;
+  private heights?: Uint8Array;
   private vertical = false;
   private overhead?: BankCeiling;
 
   update(eyes: readonly PerspectiveCamera[], origin?: Matrix4, coast?: Uint8Array) {
+    this.heights = coast;
     this.vertical = false;
     this.overhead = undefined;
     this.stereo = eyes.length === 2;
@@ -291,6 +293,11 @@ export class TitanVisibility {
     const original = cells.slice();
     if (attribute instanceof InstancedBufferAttribute) attribute.setUsage(DynamicDrawUsage);
 
+    // Only snapping to a new cell changes the samples under a stone.
+    // Cache by the original instance index, independent of eye or draw order.
+    const band = marine ? new Int8Array(original.length / 2) : undefined;
+    let previous: Uint8Array | undefined, lastX = 0, lastZ = 0;
+
     // Keep the original order and world keys. Both eyes share this prefix.
     // No new buffers, geometry rebuilds or uploads for an unchanged list.
     return (x: number, z: number) => {
@@ -298,6 +305,13 @@ export class TitanVisibility {
       const cz = Math.floor(Math.fround(Math.fround(z) * density));
       // TALUS fades out beyond .53 m from the wash. Bank slabs can sit
       // higher, so bound their anchors using the actual coast samples.
+      const heights = this.heights;
+      if (band && (heights !== previous || lastX !== cx || lastZ !== cz)) {
+        band.fill(0);
+        previous = heights;
+        lastX = cx;
+        lastZ = cz;
+      }
       const bottom = marine && this.vertical ? -21 - extent : -Infinity;
       let n = 0,
         dirty = false;
@@ -317,6 +331,11 @@ export class TitanVisibility {
             !this.right.includes(px, pz, radius, top, bottom)
           )
             continue;
+          if (band && heights) {
+            const slot = i / 2;
+            if (!band[slot]) band[slot] = outsideStoneBand(heights, cx + a, cz + b, kind === 'talus') ? -1 : 1;
+            if (band[slot] < 0) continue;
+          }
         }
         if (cells[n] !== a || cells[n + 1] !== b) {
           cells[n] = a;

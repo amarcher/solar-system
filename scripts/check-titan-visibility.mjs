@@ -194,6 +194,9 @@ export async function checkTitanVisibility(page, site) {
     const sky = result.grids.find((g) => g.size === 'sky');
     assert.ok(sky.submitted < sky.full * 0.6);
   }
+  // Both fields remain inside the eye cone looking down. A regression
+  // to submitting the submerged stones costs over 61k triangles here.
+  if (site === 'turn down -1.52') assert.ok(result.submitted < 52000, 'Cull off-band shore stones');
   const up = site.startsWith('turn up');
   if (up && site.endsWith('1.53')) {
     assert.equal(result.grids.find((g) => g.size === 144).submitted, 0);
@@ -325,17 +328,18 @@ export async function checkKrakenTurn(page) {
             }
             return sum / (9 * w);
           });
-          let triangles = 0;
+          let triangles = 0, stones = 0;
           ground.traverseVisible((m) => {
             if (!m.isMesh || m.name === 'Methane shower') return;
             const g = m.geometry;
+            if (g.attributes.cell) stones += g.instanceCount * g.index.count / 3;
             triangles +=
               (Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position.count) *
                 (g.instanceCount ?? 1)) /
               3;
           });
           const count = (g) => Math.min(g.drawRange.count, g.index.count) / 3;
-          samples.push({ light, triangles, sky: count(sky), water: count(water), bytes, calls });
+          samples.push({ light, triangles, stones, sky: count(sky), water: count(water), bytes, calls });
           bytes = calls = 0;
           const angle = (Math.PI * 2 * samples.length) / 360,
             pitch = 1.56 * Math.sin(2 * angle);
@@ -363,6 +367,7 @@ export async function checkKrakenTurn(page) {
     travel,
     minimum,
     hidden,
+    meanStones: samples.reduce((sum, s) => sum + s.stones, 0) / samples.length,
     meanTriangles: samples.reduce((sum, s) => sum + s.triangles, 0) / samples.length,
   });
   // This scripted turn changes both grids. Catch a missing probe, a

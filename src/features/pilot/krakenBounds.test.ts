@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Matrix4, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three';
 import { width, length, shore, coastline } from './kraken';
-import { BankCeiling, waveLimit } from './krakenBounds';
+import { BankCeiling, outsideStoneBand, waveLimit } from './krakenBounds';
 import { TitanVisibility } from './titanVisibility';
 
 function look(pitch: number, y: number) {
@@ -94,4 +94,56 @@ it('retains visible nearby bank knots through snaps, roll, steep view changes an
   }
   expect(rejected).toBeGreaterThan(1000);
   expect(visible).toBeGreaterThan(100);
+});
+
+it('keeps mixed, marginal and wrapped shore cells for the GPU', () => {
+  const map = new Uint8Array(width * length * 4);
+  const set = (x: number, z: number, r: number) => {
+    map[4 * (x + width / 2 + width * (z + length / 2))] = r;
+  };
+  expect(outsideStoneBand(map, 511, 2047, false)).toBe(true);
+  set(-512, -2048, 69);
+  expect(outsideStoneBand(map, 511, 2047, false)).toBe(false);
+  // The talus cell at -3 spans [-1.2,-0.8]. All nine sample
+  // positions can matter, including the positive corner at (0,0).
+  expect(outsideStoneBand(map, -3, -3, true)).toBe(true);
+  set(0, 0, 75);
+  expect(outsideStoneBand(map, -3, -3, true)).toBe(false);
+  set(0, 0, 200);
+  expect(outsideStoneBand(map, -3, -3, true)).toBe(false);
+  for (let j = -2; j <= 0; j++) for (let i = -2; i <= 0; i++) set(i, j, 85);
+  expect(outsideStoneBand(map, -3, -3, true)).toBe(true);
+  set(-2, -2, 84);
+  expect(outsideStoneBand(map, -3, -3, true)).toBe(false);
+});
+
+it('only skips cells rejected by the shader across sampled jitter positions', () => {
+  const map = coastline();
+  const sample = (x: number, z: number) => {
+    const i = Math.floor(x),
+      j = Math.floor(z);
+    let h = 0;
+    for (let a = i; a <= i + 1; a++)
+      for (let b = j; b <= j + 1; b++) {
+        const k = 4 * (((a + width / 2) & (width - 1)) + width * ((b + length / 2) & (length - 1)));
+        h += (1 - Math.abs(x - a)) * (1 - Math.abs(z - b)) * (256 * map[k] + map[k + 1]);
+      }
+    return h / 1024 - 20;
+  };
+  for (const talus of [false, true]) {
+    let skipped = 0;
+    const density = talus ? 2.5 : 1;
+    for (let k = 0; k < 10000; k++) {
+      const i = ((k * 37) % 3201) - 1600,
+        j = ((k * 137) % 11001) - 5500;
+      if (!outsideStoneBand(map, i, j, talus)) continue;
+      skipped++;
+      for (const u of [0, 0.13, 0.57, 1])
+        for (const v of [0, 0.41, 0.95, 1]) {
+          const h = sample((i + u) / density, (j + v) / density);
+          if (talus ? Math.abs(h) <= 0.94 : h >= -2.5) throw Error('Culled a potential shore stone');
+        }
+    }
+    expect(skipped).toBeGreaterThan(100);
+  }
 });

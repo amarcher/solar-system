@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Reduce stereo work along Kraken Mare
+
+The XR shoreline checks the full range of elevations beneath each possible stone position before drawing either eye. Cells entirely outside the shader’s height band can skip both draws. The local cache lasts until the cell grid moves or the coast map changes. Eyes, poses, shore textures, wave motion and visible stone detail stay unchanged.
+
+Run `STONE_VISIBILITY=1 TITAN_FRAMES=1 TITAN_TURNS=1 TITAN_ONLY=1 SHOTS=1 node scripts/check-headset.mjs http://localhost:4331` against a production build. Across a 360-frame simulated flight and turn, the mean submitted triangles per eye fell from 82,541 to 64,433. Stone triangles fell from 30,703 to 12,594. The eight shore poses matched the uncropped geometry in both eyes. Pixel readbacks affect timing. Measure sustained frame pacing separately on a worn Quest with and without casting.
+
 ### Compare the plume flight with Cassini
 
 [Open the crescent](https://spaceexplorer.tech/planets/saturn/moons/enceladus?plumes=1&cassini=PIA14599) or [inspect the jets](https://spaceexplorer.tech/planets/saturn/moons/enceladus?plumes=1&cassini=PIA11688). During the Enceladus plume visit, choose the camera or ask Stella “Show me what Cassini saw”. Tap for detail, switch observations with the camera and use Back to resume the same model. On the web, the link button shares the complete observation. In XR the picture stays in front of the model at a fixed distance.

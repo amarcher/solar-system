@@ -51,3 +51,29 @@ export class BankCeiling {
     return high;
   }
 }
+
+// Before submitting a stereo stone, bound the first shore(p) test in
+// TitanLandscape's XR_SEA shader over the *whole* jitter cell. Level-zero
+// bilinear filtering cannot leave the range of its supporting texels.
+// A red byte r bounds the RG height by [r/4 - 20, (r+1)/4 - 20] metres.
+// Leave at least 25 cm for texture interpolation and coordinate rounding.
+export function outsideStoneBand(data: Uint8Array, x: number, z: number, talus: boolean) {
+  // Bank cells span one metre. Talus cells span 2/5 m and can straddle
+  // a texel boundary. Include both endpoints, even across the map seam.
+  const left = talus ? Math.floor((2 * x) / 5) : x;
+  const right = talus ? Math.ceil((2 * x + 2) / 5) : x + 1;
+  const start = talus ? Math.floor((2 * z) / 5) : z;
+  const end = talus ? Math.ceil((2 * z + 2) / 5) : z + 1;
+  let low = 255,
+    high = 0;
+  for (let j = start; j <= end; j++) {
+    const row = ((j + length / 2) & (length - 1)) * width;
+    for (let i = left; i <= right; i++) {
+      const r = data[4 * (row + ((i + width / 2) & (width - 1)))];
+      low = Math.min(low, r);
+      high = Math.max(high, r);
+    }
+  }
+  // Bank rejects below -2.5 m. Talus rejects outside ±0.94 m.
+  return talus ? high < 75 || low >= 85 : high < 69;
+}
