@@ -34,7 +34,7 @@ void main(){
       if(records[i].w<.5)continue;
       vec4 mark=projectionMatrix*viewMatrix*vec4(records[i].xyz,1.);
       if(mark.w<=0.)continue;
-      vec2 gap=(clip.xy/clip.w-mark.xy/mark.w)/unit;
+      vec2 gap=(mark.xy/mark.w-clip.xy/clip.w)/unit;
       float span=5.5*(turns-1.)+6.*records[i].w;
       float overlap=1.-smoothstep(span,span+12.,abs(gap.x));
       // A row already above the mark should never slide down across it.
