@@ -699,6 +699,8 @@ try {
         await wait('Metallic hydrogen highlighted');
         await say('Show me Io’s footprint');
         await wait('Io auroral footprint');
+        await say('Compare all three footprints');
+        await wait('Three auroral footprints');
         await say('Next moon');
         await wait('Europa auroral footprint');
         await say('Show the magnetic field');

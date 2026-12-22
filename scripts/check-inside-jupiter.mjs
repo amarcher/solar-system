@@ -119,6 +119,32 @@ try {
         assert.ok(edge<.99,id+' clipped at '+edge);
         assert.ok(await p.evaluate(()=>!find('Jupiter section 0').visible && !find('Illustrative magnetic field').visible));
       }
+      await press('Compare all three footprints');
+      await p.waitForURL(u=>u.searchParams.get('footprint')==='all');
+      await p.waitForFunction(()=>['io','europa','ganymede'].every(id=>
+        find('Jupiter cutaway')?.getObjectByName(id)?.material.uniforms.ready.value
+      ) && find('Jupiter cloud shell').material.uniforms.count.value===3);
+      await p.waitForTimeout(1750);
+      await press('Pause motion');
+      await shot('all');
+      const still=await pixels();
+      await p.waitForTimeout(350);
+      assert.ok(still.equals(await pixels()),'Comparison moved while paused');
+      const centers=await p.evaluate(()=>new Promise(resolve=>{
+        const skin=find('Jupiter cloud shell');
+        skin.onAfterRender=(_gl,_scene,camera)=>{
+          skin.onAfterRender=()=>{};
+          resolve(['io','europa','ganymede'].map(id=>{
+            const moon=find('Jupiter cutaway').getObjectByName(id);
+            const {x,y}=moon.getWorldPosition(moon.position.clone()).project(camera);
+            return {x,y};
+          }));
+        };
+      }));
+      for(const {x,y} of centers) assert.ok(Math.max(Math.abs(x),Math.abs(y))<.98,JSON.stringify(centers));
+      await at((1+centers[2].x)*width/2,(1-centers[2].y)*height/2);
+      await p.waitForURL(u=>u.searchParams.get('footprint')==='ganymede');
+      await press('Resume motion');
       await press('About the cutaway');
       assert.match(await p.locator('dialog[open] aside').innerText(),/Ganymede.*[\s\S]+ultraviolet/);
       await press('About the cutaway');

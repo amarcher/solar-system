@@ -1201,7 +1201,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   });
   const cassiniId=interior instanceof Plumes ? interior.photo?.source.id : undefined;
   const prokofiev=interior instanceof Dawn && !!interior.polar;
-  const footprint=interior instanceof JupiterSection?interior.trace:undefined;
+  const footprint=interior instanceof JupiterSection?interior.footprint:undefined;
   useEffect(()=>{
     const url=new URL(location.href);
     if(linkedPole.current||linkedDot.current||linkedEncounter.current||linkedYear.current||linkedDescent.current||linkedDawn.current||linkedInterior.current||linkedPlumes.current||linkedDive.current)return;

@@ -1,4 +1,13 @@
-import { FluxPath, satellites, nameOf, story, type Satellite } from './footprint';
+import {
+  FluxPath,
+  satellites,
+  nameOf,
+  story,
+  trio,
+  auroraNote,
+  type Trace,
+  type Satellite,
+} from './footprint';
 import { fieldNote } from './field';
 export const insideSource = 'https://science.nasa.gov/jupiter/jupiter-facts/';
 export const insideTitle = 'Inside Jupiter';
@@ -18,7 +27,7 @@ export const names: Record<Layer, string> = {
 export const illustrated =
   'Artist’s cutaway. Colors, motion and depths are illustrative. The yellow glow marks the mixing region. Jupiter has no burning center.';
 export const insideHint =
-  'At Jupiter, offer “Show me inside Jupiter” to open a cutaway, then “show me the fuzzy core” or “show the magnetic field”. Offer “trace Io’s footprint” for the link to Jupiter’s aurora.';
+  'At Jupiter, offer “Show me inside Jupiter” to open a cutaway, then “show me the fuzzy core” or “show the magnetic field”. Offer “trace Io’s footprint” for the link to Jupiter’s aurora or “compare all three footprints” for a polar view.';
 function clean(message: string) {
   return message
     .toLowerCase()
@@ -44,7 +53,13 @@ export function requestedLayer(q: string): Layer | undefined {
       ? 'metal'
       : 'clouds';
 }
-export function traceRequest(q: string): Satellite | undefined {
+export function traceRequest(q: string): Trace | undefined {
+  if (
+    /^(?:compare|show(?: me| us)?|see|trace) (?:all )?(?:the )?(?:(?:three |moon |auroral? )footprints(?: on jupiter)?|(?:jupiter['’]s |jovian )(?:auroras?|(?:three |auroral? )?footprints))$/.test(
+      clean(q),
+    )
+  )
+    return 'all';
   const m = clean(q).match(
     /^(?:trace|show(?: me| us)?|see|follow|find|highlight) (?:the )?(?:(io|europa|ganymede|jupiter)['’]s )?(?:auroral? )?footprints?(?: on jupiter)?$/,
   );
@@ -69,27 +84,52 @@ export class JupiterSection {
     };
   };
   snapshot = () =>
-    [this.trace ?? '', this.layer ?? '', Math.round(this.target * 100), this.paused, this.map, this.notes].join(
-      '/',
-    );
+    [
+      this.comparing,
+      this.trace ?? '',
+      this.layer ?? '',
+      Math.round(this.target * 100),
+      this.paused,
+      this.map,
+      this.notes,
+    ].join('/');
   changed = () => this.listeners.forEach((fn) => fn());
   layer?: Layer;
   trace?: Satellite;
   path?: FluxPath;
+  paths?: ReturnType<typeof trio>;
+  comparing = false;
+  polar = 0;
+  get footprint() {
+    return this.comparing ? 'all' : this.trace;
+  }
+  private facing = 0;
   private previousZoom = 1;
   started = 0;
   neighbor(step: number) {
-    return satellites[(satellites.indexOf(this.trace ?? 'io') + step + satellites.length) % satellites.length];
+    return satellites[
+      (satellites.indexOf(this.trace ?? 'io') + step + satellites.length) % satellites.length
+    ];
   }
-  traceMoon(id: Satellite) {
-    if (!this.trace) this.previousZoom = this.zoom;
+  traceMoon(id: Trace) {
+    if (!this.trace) {
+      this.previousZoom = this.zoom;
+      this.started = this.seconds;
+      this.zoom = 1;
+      this.target = this.facing = 0;
+      this.pitch = 0.28;
+    }
     this.layer = 'metal';
-    this.trace = id;
-    this.path = new FluxPath(id);
-    this.started = this.seconds;
-    this.target = 0;
-    this.pitch = 0.28;
-    this.zoom = 1;
+    this.comparing = id === 'all';
+    this.trace = id === 'all' ? (this.trace ?? 'io') : id;
+    this.paths ??= trio(this.trace);
+    this.path = this.paths[this.trace];
+    if (!this.comparing) {
+      this.path.update(this.seconds - this.started);
+      const yaw = Math.atan2(this.path.moon.z, this.path.moon.x) - 0.48;
+      this.target = (yaw + 2 * Math.PI * Math.round((this.facing - yaw) / (2 * Math.PI))) / 1.8;
+    }
+    this.advance(0);
     if (this.reduced) this.opening = 0;
     this.changed();
   }
@@ -101,7 +141,7 @@ export class JupiterSection {
   field = 0;
   seconds = 0;
   paused = false;
-  pick?: (u: number, v: number) => Layer | 'skin' | undefined;
+  pick?: (u: number, v: number) => Layer | 'skin' | Satellite | undefined;
   reportMap(map: string) {
     this.map = map;
     this.changed();
@@ -124,15 +164,32 @@ export class JupiterSection {
     if (!this.paused) this.seconds += step;
     const sign = this.layer === 'metal' ? 1 : -1;
     this.field = clamp(this.field + sign * (this.reduced ? 1 : step * 1.48));
-    this.path?.update(this.seconds - this.started);
+    const amount = this.reduced ? 1 : 1 - Math.exp(-step * 5);
+    this.polar += (Number(this.comparing) - this.polar) * amount;
+    if (Math.abs(this.polar - Number(this.comparing)) < 0.001) this.polar = Number(this.comparing);
+    if (this.trace) {
+      const goal = this.target * 1.8;
+      this.facing += (goal - this.facing) * amount;
+      if (Math.abs(goal - this.facing) < 0.0001) this.facing = goal;
+    }
+    if (this.paths && this.comparing)
+      for (const id of satellites) this.paths[id].update(this.seconds - this.started);
+    else this.path?.update(this.seconds - this.started);
     const opening = this.trace ? 0 : this.target;
     this.opening += (opening - this.opening) * (this.reduced ? 1 : 1 - Math.exp(-step * 6));
     if (Math.abs(this.opening - opening) < 0.003) this.opening = opening;
   }
+  get rotation() {
+    return this.trace ? this.facing : 0;
+  }
+  get elevation() {
+    return clamp(this.pitch + this.polar * 0.94, -1.56, 1.56);
+  }
   drag(amount: number, pitch = this.pitch) {
     if (this.trace) {
       this.target = amount;
-      this.pitch = clamp(pitch, -1.5, 1.5);
+      this.facing = amount * 1.8;
+      this.pitch = clamp(pitch, -1.56 - this.polar * 0.94, 1.56 - this.polar * 0.94);
       return;
     }
     this.opening = this.target = clamp(amount);
@@ -144,6 +201,9 @@ export class JupiterSection {
   }
   show(layer?: Layer, open = true) {
     if (this.trace) this.zoom = this.previousZoom;
+    this.comparing = false;
+    this.paths = undefined;
+    this.polar = 0;
     this.trace = undefined;
     this.path = undefined;
     this.layer = open ? layer : undefined;
@@ -152,12 +212,21 @@ export class JupiterSection {
     if (this.reduced) this.opening = this.target;
     this.changed();
   }
-  tap(what: Layer | 'skin') {
+  tap(what: Layer | 'skin' | Satellite) {
+    if (what === 'io' || what === 'europa' || what === 'ganymede')
+      return this.traceMoon(this.comparing ? what : 'all');
     if (this.trace) return this.show('metal');
     if (what === 'skin') this.show(undefined, this.target < 0.2);
     else this.show(what === this.layer ? undefined : what);
   }
   brief() {
+    if (this.comparing)
+      return (
+        '[Inside Jupiter] Three auroral footprints. ' +
+        auroraNote +
+        (this.paused ? ' Motion paused.' : ' Motion on.') +
+        ' Select a moon or say “trace Europa’s footprint” to isolate one connection. Drag to turn. The main oval is separate from the moon spots.'
+      );
     if (this.trace)
       return (
         '[Inside Jupiter] ' +
@@ -166,7 +235,7 @@ export class JupiterSection {
         story(this.trace) +
         ' This magnetic connection is distinct from tidal heating inside Io. ' +
         (this.paused ? 'Motion paused. ' : 'Motion on. ') +
-        'Drag to turn. Offer “trace Europa’s footprint”, “next moon”, “show the magnetic field” or “back to Jupiter”.'
+        'Drag to turn. Offer “compare all three footprints”, “trace Europa’s footprint”, “next moon”, “show the magnetic field” or “back to Jupiter”.'
       );
     return (
       '[Inside Jupiter] ' +
@@ -189,14 +258,29 @@ export class JupiterSection {
     const q = clean(message),
       layer = requestedLayer(q);
     const trace = traceRequest(q);
-    if (trace) this.traceMoon(trace);
+    if (
+      trace ||
+      (this.trace &&
+        /^(?:show|compare|trace)(?: me)? (?:all three|all (?:the )?footprints|all three footprints|the three footprints)(?: together)?$/.test(
+          q,
+        ))
+    )
+      this.traceMoon(trace ?? 'all');
+    else if (this.comparing && /^(?:go )?back$/.test(q)) this.traceMoon(this.trace!);
     else if (this.trace && /^(next|previous) (moon|footprint)$/.test(q))
       this.traceMoon(this.neighbor(q.startsWith('next') ? 1 : -1));
-    else if (this.trace && /^(?:go )?back(?: to the (?:magnetic field|cutaway))?$/.test(q)) this.show('metal');
-    else if (layer || insideRequest(q) || /^(?:open|reopen|split) (?:it|the (?:cutaway|planet)|jupiter)$/.test(q))
+    else if (this.trace && /^(?:go )?back(?: to the (?:magnetic field|cutaway))?$/.test(q))
+      this.show('metal');
+    else if (
+      layer ||
+      insideRequest(q) ||
+      /^(?:open|reopen|split) (?:it|the (?:cutaway|planet)|jupiter)$/.test(q)
+    )
       this.show(layer);
-    else if (/^(?:hide|clear|turn off) (?:the )?(?:highlight|magnetic field|field lines)$/.test(q)) this.show();
-    else if (/^(?:close|fold|shut) (?:it|the (?:cutaway|planet)|jupiter)$/.test(q)) this.show(undefined, false);
+    else if (/^(?:hide|clear|turn off) (?:the )?(?:highlight|magnetic field|field lines)$/.test(q))
+      this.show();
+    else if (/^(?:close|fold|shut) (?:it|the (?:cutaway|planet)|jupiter)$/.test(q))
+      this.show(undefined, false);
     else if (/^(?:go )?back(?: to (?:jupiter|orbit|the model))?$|^(?:leave|exit) (?:the )?cutaway$/.test(q)) {
       back();
       return 'Leaving the Jupiter cutaway.';

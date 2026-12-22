@@ -2367,6 +2367,11 @@ try {
           await p.waitForFunction(()=>scene.getObjectByName('Auroral footprints')?.getObjectByName('io')?.material.uniforms.ready.value);
           await p.waitForTimeout(1300);
           if(process.env.SHOTS)await p.screenshot({path:'/tmp/footprint-'+room+'.png'});
+          await press('Compare all three footprints');
+          await context('Three auroral footprints');
+          await p.waitForFunction(()=>['io','europa','ganymede'].every(id=>scene.getObjectByName('Jupiter cutaway')?.getObjectByName(id)?.material.uniforms.ready.value));
+          await p.waitForTimeout(1450);
+          if(process.env.SHOTS)await p.screenshot({path:'/tmp/footprints-'+room+'.png'});
           await say('Trace Europa’s footprint');
           await context('Europa auroral footprint');
           await press('Trace Ganymede');
