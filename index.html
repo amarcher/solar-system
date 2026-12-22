@@ -115,6 +115,9 @@
     <script>
       // Start the same backdrop before React and WebGL have loaded.
       const entryQuery = new URLSearchParams(location.search);
+      if (location.pathname === '/' && !location.search && !location.hash) {
+        document.getElementById('root').dataset.firstLight = '';
+      }
       if (entryQuery.get('observation') === 'gale-sunset' && !entryQuery.has('atlas')) {
         document.getElementById('root').dataset.galeEntry = '';
       }

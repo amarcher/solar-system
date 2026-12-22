@@ -2,11 +2,17 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### First light in the Orrery
+
+The [home page](https://spaceexplorer.tech/) starts with the Sun captured from the Orrery before any date-dependent geometry is available. The same crop carries through React startup and fades into the live render after its first draw. Reduced motion skips the fade. The astronomy loading status remains accessible and appears below the Sun on slow connections. Launch links to other scenes keep their own openings.
+
+Run `node scripts/check-first-light.mjs` against a production preview on port 4331. It holds the app and astronomy module separately, checks the center of the actual browser output through both transfers, and tests the slow status in reduced motion. Regenerate the embedded crop with `node scripts/capture-first-light.mjs` after changing the Sun or overview camera.
+
 ### Saturn openings
 
 [Approach the rings](https://spaceexplorer.tech/planets/saturn?rings=1) or [open Pan’s wakes](https://spaceexplorer.tech/planets/saturn?pan=1). Cold links now start with a reduced copy of the first WebGL composition, sharpen as the image arrives, then yield to the ring pass once it draws. Reduced motion opens beside the ice. In-app arrivals from Titan keep the moving crossing.
 
-Reloading these two stops in Outer Worlds produced two empty scene frames per reload on desktop and phone in Chrome. The repeat capture showed none at either reload. The home page still briefly showed its background before first draw. Intermittent blanks during sustained playback remain unconfirmed.
+Reloading these two stops in Outer Worlds produced two empty scene frames per reload on desktop and phone in Chrome. The repeat capture showed none at either reload. Intermittent blanks during sustained playback remain unconfirmed.
 
 Run `node scripts/check-journey.mjs http://localhost:4331` to check the compositor during both reloads and `node scripts/check-cold-arrivals.mjs` for 24 first-paint compositions. Regenerate Saturn frames with `BASE_URL=http://localhost:4331 FLIGHT_ENTRY=rings node scripts/capture-titan-arrivals.mjs` and `node scripts/arrival-previews.mjs`.
 

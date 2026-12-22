@@ -2033,10 +2033,10 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         </header>
       )}
 
-      {/* Orrery/Sky positions come from the lazy-loaded astronomy engine —
-          without this the first paint is a black void with no explanation. */}
+      {/* Announce the ephemeris wait even when the opening Sun is visible. */}
       {!quasiOpen && !openingMoon && mode !== 'artistic' && !engineReady && (
-        <div className="app__scene-loading" role="status">
+        <div className="app__scene-loading" role="status"
+          data-home={mode === 'orrery' && nav.level === 'system' ? '' : undefined}>
           <span className="app__scene-loading-spinner" aria-hidden="true" />
           Calculating planet positions…
         </div>
