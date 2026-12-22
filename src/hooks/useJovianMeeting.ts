@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useRef } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import {
-  approachTime,
+  approachTime, approachSeconds, readMeeting, resolveMeeting,
   relativePull,
   comparePull,
   meetingRequest,
@@ -91,6 +91,26 @@ export function useJovianMeeting(enabled: boolean) {
     return cancelStop;
   }, [enabled, event, dateRevision, rate, setDate, setRate, timeRef]);
 
+  const [incoming] = useState(() => location.pathname==='/planets/jupiter' ? readMeeting(location.search) : undefined);
+  const opened = useRef(false);
+  useLayoutEffect(()=>{
+    if(!incoming || opened.current || !enabled || !engineReady) return;
+    const id = requestAnimationFrame(()=>{
+      if(!chart.current) return;
+      opened.current=true;
+      const comparison=resolveMeeting(incoming);
+      if(!comparison) return;
+      const url=new URL(location.href);
+      for(const key of ['meeting','alignment','instant']) url.searchParams.delete(key);
+      history.replaceState(history.state,'',url);
+      setEvent({time:incoming.alignment,pair:incoming.pair,comparison,revision:dateRevision+1,restore:saveClock()});
+      setDate(new Date(incoming.instant));
+      setRate(0);
+      chart.current(true);
+    });
+    return ()=>cancelAnimationFrame(id);
+  },[incoming,enabled,engineReady,dateRevision,saveClock,setDate,setRate]);
+
   function restore() {
     if (!event) return;
     cancelStop();
@@ -149,7 +169,7 @@ export function useJovianMeeting(enabled: boolean) {
     if (!event?.comparison) return;
     const {opposition, alignment}=event.comparison;
     const fromStart = restart || timeRef.current >= alignment || timeRef.current < opposition;
-    const playback = (alignment-opposition)/16000;
+    const playback = (alignment-opposition)/(1000*approachSeconds);
     cancelStop();
     if (fromStart) setDate(new Date(opposition));
     setEvent({...event, playback, revision:dateRevision + Number(fromStart)});

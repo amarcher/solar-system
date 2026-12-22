@@ -2046,6 +2046,62 @@ try {
         }catch(e){console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)]));throw e}
         await browser.close();process.exit(0);
       }
+      if(process.env.JOVIAN_DATE){
+        p.setDefaultTimeout(9000);
+        const point=()=>p.evaluate(()=>scene.getObjectByName('Dated position io').position.toArray());
+        const shot=async label=>{if(process.env.SHOTS)await p.screenshot({path:'/tmp/p370/'+label+(room?'-room':'-vr')+'.png'})};
+        try{
+          await p.evaluate(()=>window.keepHeadsetScene=true);
+          await say('Show me the next Io and Europa alignment');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Moon approach graph'));
+          await p.waitForTimeout(1000);
+          await shot('start');
+          const angle=()=>p.evaluate(()=>{
+            const v=id=>scene.getObjectByName('Dated position '+id).position.clone().setY(0);
+            return v('io').angleTo(v('europa'))*180/Math.PI;
+          });
+          const initialPoint=await point();
+          await p.waitForTimeout(500);
+          assert.notDeepEqual(await point(),initialPoint);
+          await press('Show selected alignment');
+          await context('Io and Europa paused');
+          const end=await point();
+          await p.waitForTimeout(550);
+          assert.deepEqual(await point(),end);
+          assert.ok(await angle()<.01);
+          await shot('aligned');
+          await select('Moon approach graph',[0,0,0]);
+          await p.waitForTimeout(500);
+          assert.notDeepEqual(await point(),end);
+          assert.ok(Math.abs(await angle()-90)<6);
+          await shot('half');
+          await say('Show them on opposite sides');
+          await context('mutual pull is 1.0 times');
+          await p.waitForFunction(()=>scene.getObjectByName('Dated position io').position.angleTo(scene.getObjectByName('Dated position europa').position)>3.12);
+          assert.ok(await angle()>179.99);
+          await say('Go back to that alignment');
+          await p.waitForTimeout(350);
+          assert.deepEqual(await point(),end);
+          await press('Europa and Ganymede');
+          await p.waitForTimeout(550);
+          await press('Show selected alignment');
+          await context('Europa and Ganymede paused');
+          await shot('outer');
+          await press('Hide tide graph');
+          await p.waitForFunction(()=>!scene.getObjectByName('Moon approach graph'));
+          await say('Show the tide graph');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Moon approach graph'));
+          await press('Back to Jupiter');
+          await p.waitForFunction(()=>!scene.getObjectByName('Jovian encounter'));
+          await press('Jupiter’s moon approaches');
+          await press('4 : 2 : 1 resonance');
+          await p.waitForFunction(()=>!scene.getObjectByName('Jovian encounter'));
+          assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+          assert.deepEqual(guideErrors,[]);
+          console.log('Dated moon approaches',room);
+        }catch(e){await shot('error');console.log(await p.evaluate(()=>[Object.keys(panels()),messages.slice(-3).map(m=>m.slice(0,340))]),guideErrors);throw e}
+        await browser.close();process.exit(0);
+      }
       if(process.env.SHACKLETON){
         try{
           await p.evaluate(()=>window.keepHeadsetScene=true);
@@ -7330,6 +7386,36 @@ try {
       console.log('Haumea app link, core, ice and return passed');
       await browser.close();
       process.exit(0);
+    }
+    if (process.env.JOVIAN_DATE) {
+      // Copied from the desktop Orrery at the midpoint of the Dec 19 alignment.
+      const snapshot='/planets/jupiter?meeting=inner&alignment=1797640490965&instant=1797564336006';
+      await page.goto('/ar?launch=app&link='+encodeURIComponent(snapshot));
+      await page.waitForFunction(()=>window.xr?.isPresenting && !!scene.getObjectByName('Moon approach graph') && !!panels()['Resume']);
+      const sample=()=>page.evaluate(()=>{
+        const objects=['io','europa','ganymede'].map(id=>scene.getObjectByName('Dated position '+id));
+        const positions=objects.map(o=>o.position.toArray());
+        const visible=eye.cameras.map(cam=>objects.every(o=>
+          o.getWorldPosition(o.position.clone()).project(cam).toArray().every(n=>Math.abs(n)<1)));
+        return {positions,visible,angle:objects[0].position.angleTo(objects[1].position)*180/Math.PI};
+      });
+      await page.waitForTimeout(700);
+      const midpoint=await sample();
+      console.log(midpoint);
+      assert.deepEqual(midpoint.visible,[true,true]);
+      assert.ok(Math.abs(midpoint.angle-91.045808)<.00001);
+      // Fixed link above. Distinguish this instant from a different orbit with the same angular gap.
+      assert.ok(Math.abs(midpoint.positions[2][0]-.98277113249)<1e-8);
+      await page.waitForTimeout(500);
+      assert.deepEqual(await sample(),midpoint);
+      await pressController('Resume');
+      await page.waitForTimeout(600);
+      assert.ok((await sample()).angle<midpoint.angle);
+      await pressController('Back to Jupiter');
+      await page.waitForFunction(()=>!scene.getObjectByName('Jovian encounter'));
+      assert.equal(await page.evaluate(()=>starts.length),1);
+      console.log('Installed link to dated Jupiter approach passed');
+      await browser.close();process.exit(0);
     }
     if (process.env.LUNAR_TIDE) {
       const snapshot = '/planets/earth?seasons=1&moment=1,earth,tide77,0.25,0,0,1';

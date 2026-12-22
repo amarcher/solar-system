@@ -138,3 +138,39 @@ export function meetingDistance(pair: Pair, time: number) {
   const [a, b] = pairs[pair].map((id) => states[id]);
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * A.KM_PER_AU;
 }
+
+// A shared encounter carries the selected crossing as well as the cursor.
+// The same instant could otherwise be interpreted as a different *next* event.
+export type MeetingLink = { pair: Pair; alignment: number; instant: number };
+export function meetingLink(pair: Pair, comparison: Comparison, instant: number) {
+  const params = new URLSearchParams({
+    meeting: pair,
+    alignment: String(comparison.alignment),
+    instant: String(Math.max(comparison.opposition, Math.min(comparison.alignment, Math.round(instant)))),
+  });
+  return '/planets/jupiter?' + params;
+}
+export function readMeeting(search: string): MeetingLink | undefined {
+  const params = new URLSearchParams(search);
+  const pair = params.get('meeting');
+  if (pair !== 'inner' && pair !== 'outer') return;
+  if (['meeting', 'alignment', 'instant'].some(key => params.getAll(key).length !== 1)) return;
+  const times = [params.get('alignment')!,params.get('instant')!];
+  if (!times.every(t => /^-?\d{1,15}$/.test(t))) return;
+  const [alignment,instant] = times.map(Number);
+  if (instant > alignment || alignment - instant > 5 * 86400000) return;
+  return { pair, alignment, instant };
+}
+export function resolveMeeting({pair,alignment,instant}: MeetingLink) {
+  // Recompute from geometric states. Never treat an arbitrary timestamp
+  // in a URL as a conjunction or extrapolate outside the encounter.
+  if (nextMeeting(pair,alignment-60000)!==alignment) return;
+  const comparison=comparePull(pair,alignment);
+  if (comparison && instant>=comparison.opposition && instant<=alignment) return comparison;
+}
+
+export const approachSeconds = 16;
+export function approachSamples(pair:Pair, comparison:Comparison) {
+  return Array.from({length:101},(_,i)=>
+    relativePull(comparison.far,meetingDistance(pair,approachTime(comparison,i/100))));
+}

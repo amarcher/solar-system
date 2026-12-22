@@ -290,13 +290,14 @@ export default function ArApp() {
     if (!['/', '/ar', '/ar/'].includes(path) || values.length!==1) return;
     if (values[0]==='apollo11' || values[0]==='haumea' || values[0]==='odyssey' || values[0]==='gale-sunset' || values[0]==='gaia' || values[0]==='solargraph' || values[0]==='sunsets' || values[0]==='huygens-descent' || values[0]==='huygens' || values[0]==='hexagon') return values[0];
   });
+  const approachLink=linkedStudy(linkedPath ?? '/ar'+location.search)==='approach';
   const lunarLink=linkedStudy(linkedPath ?? '/ar'+location.search)==='lunar';
-  const linked = useRef(transitLink ? 'io-transit' : lunarLink?'lunar':observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath)));
+  const linked = useRef(transitLink ? 'io-transit' : lunarLink?'lunar':approachLink?'jupiter':observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath)));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
       if (!linked.current || !controls.current) return;
-      const study=lunarLink?'lunar':observationLink==='gaia'?'gaia':observationLink==='solargraph'?'solargraph':observationLink==='sunsets'?'sunsets':linkedStudy(linkedPath);
+      const study=approachLink?'approach':lunarLink?'lunar':observationLink==='gaia'?'gaia':observationLink==='solargraph'?'solargraph':observationLink==='sunsets'?'sunsets':linkedStudy(linkedPath);
       const opened = transitLink ? controls.current.openPass() : sizes ? controls.current.showDiameters?.(sizes)
         : chapter ? controls.current.openChapter?.(chapter)
         : observationLink==='apollo11' || observationLink==='haumea' || observationLink==='odyssey' || observationLink==='gale-sunset' || observationLink==='huygens-descent' || observationLink==='huygens' || observationLink==='hexagon' ? controls.current.showPhoto(observationLink)
@@ -308,7 +309,7 @@ export default function ArApp() {
       clearInterval(timer);
     }, 250);
     return () => clearInterval(timer);
-  }, [active, chapter, sizes, observationLink, lunarLink, transitLink]);
+  }, [active, chapter, sizes, observationLink, lunarLink, approachLink, transitLink]);
 
   // Leaving the room is leaving the app: in the headset the page behind the session is never shown,
   // so staying on it would strand the viewer in an empty room with nothing to press.

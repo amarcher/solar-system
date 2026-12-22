@@ -11,13 +11,14 @@ try {
     : [[1120,720],[390,844]];
   for (const [width,height] of layouts) {
     const phone=width!==1120;
-    const page = await browser.newPage({
+    const options = {
       baseURL,
       viewport: {width,height},
       reducedMotion: phone ? 'reduce' : 'no-preference',
       isMobile: phone,
       hasTouch: phone,
-    });
+    };
+    const page = await browser.newPage(options);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.setDefaultTimeout(8000);
@@ -25,6 +26,7 @@ try {
       new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort(),
     );
     await page.addInitScript(() => {
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async url=>{window.copied=url}}});
       window.trace = [];
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
@@ -131,6 +133,18 @@ try {
     await page.waitForTimeout(300);
     console.log('half',await values.allTextContents());
     await page.screenshot({path:'/tmp/jhalf'+phone+'.png'});
+    await press(button('Copy moon approach'));
+    const url=new URL(await page.evaluate(()=>window.copied));
+    console.log('Shared',url.pathname+url.search);
+    assert.equal(url.searchParams.get('meeting'),phone?'outer':'inner');
+    const reopened=await browser.newPage(options);
+    await reopened.route('**/*',r=>new URL(r.request().url()).origin===baseURL?r.continue():r.abort());
+    await reopened.goto(url.href);
+    await reopened.getByRole('button',{name:'Play approach'}).waitFor({timeout:12000});
+    const cursor=reopened.getByRole('slider',{name:/Approach of/});
+    assert.equal(await cursor.inputValue(),await plot.inputValue());
+    assert.equal(await cursor.getAttribute('aria-valuetext'),await plot.getAttribute('aria-valuetext'));
+    await reopened.close();
     await press(button('Play approach'));
     await page.waitForFunction(()=>trace.at(-1).angle<72);
     await press(button('Pause approach'));
