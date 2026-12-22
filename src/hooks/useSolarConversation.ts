@@ -11,6 +11,7 @@ import { ioReadingAnswer } from '../features/pilot/ioHeat';
 import { newsQuery, newsTopic } from '../voice/newsTopic';
 import { subscribeSpectrum, titanViewBrief } from '../utils/titanSpectrum';
 import {namedFlight,terrainRequest,cloudRequest,nearbyRequest,earthRequest,titanRequest,keepView,guideRequest,guideBrief,createTurnGuard} from '../voice/guideRequests';
+import { draftRequest, draftBrief } from '../features/journal/riseDraft';
 import { riseRequest } from '../features/pilot/flightEntry';
 import { asksAboutLunarPhases } from '../voice/lunarQuestion';
 import type { MoonFrame } from '../features/moonLab/scene';
@@ -320,6 +321,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
       return '[Moon phases] ' + view + '. ' + phase + ' ' + clock + ' The flight shows Earth, sunlight across the Moon’s orbit, then the same Moon from Earth. Distances are compressed. Explain what the viewer sees. They can select the marker to descend or Watch moonrise to run the next local rise. The clock changes site, date and speed. Only go_back is available.';
     }
     const journey=sceneRef.current.journey?.brief ?? '';
+    if(sceneRef.current.draft)return draftBrief(sceneRef.current.draft);
     if(sceneRef.current.atlas)return sceneRef.current.atlas+' '+journey;
     if(sceneRef.current.eclipseBrief)return sceneRef.current.eclipseBrief;
     if(sceneRef.current.expedition)return sceneRef.current.expedition+' '+journey;
@@ -597,6 +599,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
         connectionType: 'websocket',
         clientTools: Object.fromEntries(Object.entries(buildClientTools()).map(([name, tool]) => [
           name, (params: Record<string, unknown>) => {
+            if(sceneRef.current.draft)return 'Camera open. Keep the shot in place. Only the visitor can start rendering.';
             if(name==='get_astronomy_news' && currentNews)return currentNews;
             if(turn.holding() && turn.duplicate(name))return 'No change made. Answer the question in place or acknowledge the visitor’s request to stay here. '+sceneContext();
             if(turn.duplicate(name))return 'The app already handled this scene request. Keep the current view. '+sceneContext();
@@ -653,6 +656,26 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
             session.userTurns++;
             const state=sceneRef.current;
             currentNews=undefined;
+            const draft = draftRequest(m.message ?? '', state.draft);
+            const camera = document.querySelector<HTMLDialogElement>('dialog.scene-photo[open]');
+            if (state.draft || (draft && !document.querySelector('dialog[open]'))) {
+              turn.begin('stay');
+              suggestions.clear();
+              const busy = camera?.querySelector('progress, video, [role=alert]');
+              let answer: string;
+              if (busy) answer = 'The video settings are locked. Use the camera controls to review, cancel or reset.';
+              else if (state.draft && camera && /^(?:go back|back|close (?:the )?camera|cancel(?: (?:the )?draft)?)[.!?]?$/i.test(m.message?.trim() ?? '')) {
+                camera.close();
+                answer = 'Closing the camera without rendering.';
+              } else if (typeof draft === 'string') answer = draft;
+              else if (!state.composeRise || !('VideoEncoder' in window)) answer = 'Video composition is unavailable here. No changes made.';
+              else if (draft) {
+                state.composeRise(draft);
+                answer = draftBrief(draft);
+              } else answer = draftBrief(state.draft!);
+              convRef.current?.sendContextualUpdate(answer);
+              return;
+            }
             const opening=greet(m.message ?? '', atOverview(state)?'screen':undefined);
             if(opening && opening.kind!=='window'){
               turn.begin('discover');

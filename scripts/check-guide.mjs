@@ -910,6 +910,38 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.DRAFT) {
+    for (const path of ['/', '/?scene=europa']) {
+      await p.goto(path,{waitUntil:'networkidle'});
+      if(path!=='/') {
+        await p.keyboard.press('m');
+        await p.getByRole('button',{name:'More',exact:true}).click();
+      }
+      const button = name=>p.getByRole('button',{name,exact:true}).first();
+      await button('Talk to Stella').click();
+      await p.waitForFunction(()=>window.session);
+      const say = message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+      await say('Create a 30-second journey from Europa’s surface to a view of Jupiter’s three resonant moons. Keep Jupiter in frame as we rise.');
+      const ready = p.locator('button[aria-label="Render MP4"]:enabled');
+      await ready.waitFor();
+      assert.equal(await button('30s').getAttribute('aria-pressed'),'true');
+      await say('Make it vertical with music');
+      await p.locator('button[aria-label="Include tidal music"][aria-pressed=true]').waitFor();
+      await ready.waitFor();
+      assert.equal(await button('Change framing').textContent(),'9:16');
+      await say('Make it 15 seconds without music');
+      await p.locator('button[aria-label="Include tidal music"][aria-pressed=false]').waitFor();
+      assert.equal(await button('15s').getAttribute('aria-pressed'),'true');
+      await button('Change framing').click();
+      await ready.waitFor();
+      assert.equal(await button('Change framing').textContent(),'16:9');
+      await say('Back');
+      await p.locator('dialog.scene-photo').waitFor({state:'detached'});
+      assert.deepEqual(errors,[]);
+      console.log('Draft, revisions and close without render',path);
+    }
+    await browser.close();process.exit(0);
+  }
   if (process.env.EUROPA_RISE) {
     await p.goto('/?scene=europa',{waitUntil:'networkidle'});
     await p.keyboard.press('m');

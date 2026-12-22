@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Ask Stella for a shot over Europa
+
+On the web, ask “Create a 30-second video rising from Europa” from home or the ice. Try “Make it vertical with music” or [open the draft](https://spaceexplorer.tech/?scene=resonance&compose=rise-vertical-30-music). The opening frame holds over the ice. Change the ratio, duration or speaker, then press play to render locally. Use the info panel for the current draft link. Back closes the setup. Music needs AAC encoding. This is a single illustrated flight preset. Stella cannot publish or start recording, and headset capture remains separate.
+
+Check with `DRAFT=1 node scripts/check-guide.mjs http://localhost:4393` on a scripted Stella dev server. On a built preview run `BASE_URL=http://localhost:4391 DRAFT=1 SCENE=resonance TIDE_MUSIC=1 CLIP_SECONDS=30 node scripts/check-clip.mjs`. Use `SCENE=europa` for vertical touch and replace `TIDE_MUSIC=1` with `NO_AAC=1` to exercise the silent fallback.
+
 ### Find Earthset at the Moon
 
 Open [the Moon](https://spaceexplorer.tech/planets/earth/moons/moon), open its scenes and choose Earthset. Hover for a silent preview or ask Stella “Preview Earthset” and “Open Earthset” with the gallery open. In AR and VR, focus on the Moon and open Nearby scenes. The three pictures lead to Apollo 11, Shackleton and Earthset. The flight is simulated. Back reveals the crew’s photograph, then returns to the lunar model. “Back to the Moon” skips the photograph. [Share the replay with that return path](https://spaceexplorer.tech/planets/earth/moons/moon?observation=orion-flyby). The original news link still returns to the story.

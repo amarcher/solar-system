@@ -6,7 +6,9 @@ import { riseLabel, riseLink } from '../pilot/europaRise';
 import { icons } from '../pilot/icons';
 import { eclipseRate, eclipseEnd } from '../pilot/eclipse';
 
+import { draftLink, formats, type DraftControls } from './riseDraft';
 export type Scene = {
+  draft?: DraftControls;
   visit?: Visit;
   renderer: RefObject<RootState['get'] | null>;
   manual: boolean;
@@ -14,6 +16,7 @@ export type Scene = {
 };
 
 type Props = Scene & {
+  prepared: boolean;
   canvas: RefObject<HTMLCanvasElement | null>;
   path: string;
   title: string;
@@ -39,12 +42,26 @@ function mark(d: string) {
   );
 }
 
-export function Clip({ visit, renderer, manual, setManual, canvas, path, title, back, review }: Props) {
-  const [seconds, duration] = useState(6);
-  const [ascent, rise] = useState(false);
+export function Clip({
+  draft,
+  prepared,
+  visit,
+  renderer,
+  manual,
+  setManual,
+  canvas,
+  path,
+  title,
+  back,
+  review,
+}: Props) {
+  const [chosen, duration] = useState(6);
+  const seconds = draft?.value.seconds ?? chosen;
+  const [ascent, rise] = useState(!!draft);
   const [flight, fly] = useState(false);
-  const [audioAvailable, allowAudio] = useState(false);
-  const [music, setMusic] = useState(false);
+  const [audioAvailable, allowAudio] = useState<boolean>();
+  const [include, setMusic] = useState(false);
+  const music = draft?.value.music ?? include;
   const [progress, update] = useState<number>();
   const [failed, fail] = useState(false);
   const [url, setUrl] = useState('');
@@ -56,7 +73,7 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
   const { timeRef } = useAstronomy();
   const pilot = visit?.pilot;
   const hasScore = !!pilot?.alignmentClock || ascent;
-  const scored = hasScore && music && audioAvailable;
+  const scored = hasScore && music && !!audioAvailable;
   useEffect(() => {
     if (!hasScore) return;
     let active = true;
@@ -66,7 +83,7 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
         if (active) allowAudio(ok);
       })
       .catch(() => {
-        /* Keep video-only export available. */
+        if (active) allowAudio(false);
       });
     return () => {
       active = false;
@@ -89,7 +106,7 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
   function reset() {
     controller.current?.abort();
     // Reconstruct every moving body, observer and clock from the original snapshot.
-    location.replace(path + '&compose=photo');
+    location.replace(draft ? draftLink(draft.value) : path + '&compose=photo');
   }
   async function render() {
     const preview = canvas.current;
@@ -179,6 +196,8 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
       {mark(icons.replay)}
     </button>
   );
+  if (draft && !('VideoEncoder' in window))
+    return <small role="alert">MP4 export unavailable in this browser.</small>;
   if (failed)
     return (
       <>
@@ -231,15 +250,33 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
               : 'Hold position'}{' '}
         · MP4 · 30 fps
       </small>
-      <button title="Still camera" aria-label="Still camera" onClick={back}>
-        {mark(icons.photo)}
-      </button>
+      {draft ? (
+        <button
+          aria-label="Change framing"
+          onClick={() =>
+            draft.change({
+              ...draft.value,
+              format: formats[(formats.indexOf(draft.value.format) + 1) % formats.length],
+            })
+          }
+        >
+          {draft.value.format.label}
+        </button>
+      ) : (
+        <button title="Still camera" aria-label="Still camera" onClick={back}>
+          {mark(icons.photo)}
+        </button>
+      )}
       {[6, 15, 30].map((n) => (
-        <button key={n} aria-pressed={n === seconds} onClick={() => duration(n)}>
+        <button
+          key={n}
+          aria-pressed={n === seconds}
+          onClick={() => (draft ? draft.change({ ...draft.value, seconds: n }) : duration(n))}
+        >
           {n}s
         </button>
       ))}
-      {pilot?.startRise && (
+      {!draft && pilot?.startRise && (
         <button
           aria-label={riseLabel}
           title={riseLabel}
@@ -253,17 +290,20 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
           {mark(icons.up)}
         </button>
       )}
+      {draft && music && audioAvailable === false && (
+        <button onClick={() => draft.change({ ...draft.value, music: false })}>Continue without music</button>
+      )}
       {hasScore && audioAvailable && (
         <button
           aria-label="Include tidal music"
           title="Include tidal music"
           aria-pressed={scored}
-          onClick={() => setMusic(!music)}
+          onClick={() => (draft ? draft.change({ ...draft.value, music: !music }) : setMusic(!music))}
         >
           {mark(scored ? icons.soundHigh : icons.soundOff)}
         </button>
       )}
-      {canFly && (
+      {!draft && canFly && (
         <button
           aria-label="Forward flight"
           title="Forward flight"
@@ -279,7 +319,7 @@ export function Clip({ visit, renderer, manual, setManual, canvas, path, title, 
       <button
         aria-label="Render MP4"
         title="Render MP4"
-        disabled={rate !== undefined && rate <= 0}
+        disabled={!prepared || !!(draft && music && !audioAvailable) || (rate !== undefined && rate <= 0)}
         onClick={render}
       >
         {mark(icons.play)}
