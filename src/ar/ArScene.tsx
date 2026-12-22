@@ -79,7 +79,9 @@ import { eclipsePoint } from '../features/pilot/europaEclipse';
 import { europaObserver } from '../features/pilot/flight';
 import { eclipseVisit } from './eclipseVisit';
 import { SurfaceSun } from './EuropaEclipse';
-import { melasLink } from './melasModel';
+import { MelasFlightView } from './MelasFlightView';
+import { MelasFlight, suggestedCrossing, canyonRequest, type CanyonAction } from './melasFlight';
+import { melasLink, melasPair } from './melasModel';
 import { useJezero } from '../features/curiosity/jezero';
 import { marsCommand } from '../features/curiosity/mars';
 import { RoomFlyby } from '../features/clipper/FlybyLayer';
@@ -885,6 +887,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const clouds = virtual && active && 'clouds' in active ? active.clouds : undefined;
   const display = active && 'photo' in active ? active : undefined;
   const photo = display?.photo;
+  const canyon = virtual ? photo?.canyon : undefined;
+  useEffect(()=>{
+    if(!virtual && display?.photo.canyon)setExhibit({...display,photo:{...display.photo,canyon:undefined}});
+  },[virtual,display]);
   const jezero = useJezero(photo?.rover?.singing && photo.status==='ready' ? photo.rover : undefined,session);
   const windGrid = useWindGrid(!!photo?.earth && photo.winds !== 'off');
   useEffect(() => {
@@ -2252,7 +2258,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const skyOpacity = (globe || rock || showingCraft || eclipse) && !virtual ? immersion : flight.darkness + (1 - flight.darkness) * immersion;
     sky.opacity.value = ice?.ice.tabletop && !virtual ? 0 : skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
-    if (skyGroup.current) skyGroup.current.visible = year?.coast===undefined && !sunsets && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
+    if (skyGroup.current) skyGroup.current.visible = !canyon && year?.coast===undefined && !sunsets && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
@@ -2304,6 +2310,24 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setGravity(undefined);
     controls.show();
   };
+  function flyCanyon(action:CanyonAction){
+    if(!photo?.relief)return;
+    if(!photo.relief.grid)return 'Wait for the Mars relief to load.';
+    const relief=photo.relief.marks.length ? photo.relief : suggestedCrossing(photo.relief);
+    if(!melasPair(relief))return 'Select a different second point on the Melas relief first.';
+    if(!virtual)return 'The map stays in the room. Enter full VR and select the route there, or use Fly this route after leaving XR.';
+    if(action==='enter'){
+      const flight=new MelasFlight(relief,trackedHead(),heading());
+      changePhoto({...photo,relief,canyon:flight,credits:false});
+      controls.show(6);
+      return flight.brief();
+    }
+    if(!canyon)return;
+    if(action==='back'){back();return 'Returned to the Melas relief with both pins.'}
+    canyon.command(action);
+    if(action!=='read')changePhoto({...photo});
+    return canyon.brief();
+  }
   const back = (toReport = false) => {
     if (waiting) { setExhibit(waiting.previous); controls.show(); return true; }
     if(book.visible){book.close();return true;}
@@ -2325,6 +2349,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (photo?.odysseyOrigin && !toReport) return showPhoto('odyssey', photo.fromReport);
     if(photo?.pebbles && !toReport){
       changePhoto({...photo,pebbles:false});
+      controls.show();
+      return true;
+    }
+    if(canyon && photo && !toReport){
+      changePhoto({...photo,canyon:undefined});
       controls.show();
       return true;
     }
@@ -2464,7 +2493,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if(area)section.tap(area);
       return;
     }
-    if (ice?.ice.diagram) return;
+    if (ice?.ice.diagram || canyon) return;
     if (photo?.flyby) {
       if (id==='flyby') controlFlyby(seconds);
       return;
@@ -2827,6 +2856,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const terrainTap = useRef<(event: XRInputSourceEvent) => boolean>(() => false);
   const holdTravel = useCallback(() => {
     setExhibit(prev => {
+      if(prev && 'photo' in prev && prev.photo.canyon?.moving){
+        prev.photo.canyon.command('hold');
+        return {...prev,photo:{...prev.photo}};
+      }
       if (!prev || !('clouds' in prev)) return prev;
       prev.clouds.command('hover',forward);
       return {...prev};
@@ -3739,6 +3772,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('light','Change the light',()=>rock.command('change the light'));
       motion(rock.paused,()=>rock.command(rock.paused?'resume':'pause'));
     }
+  } else if(canyon){
+    add('back','Back to Melas map',()=>back());
+    add(canyon.moving?'hover':canyon.arrived?'replay':'fly',canyon.moving?'Hover':canyon.arrived?'Fly again':'Start flying',()=>flyCanyon(canyon.moving?'hold':'go'));
+    if(!canyon.moving&&canyon.distance>0&&!canyon.arrived)add('replay','Back to first pin',()=>flyCanyon('restart'));
   } else if (photo?.flyby) {
     add('back', 'Back to infrared', () => back());
     add('pinpoint','Closest approach',()=>controlFlyby(closest));
@@ -3779,6 +3816,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       const relief = photo.relief;
       if (photo.status === 'ready') {
         add('room', relief.raised ? 'True scale' : 'Raise terrain', ()=>changePhoto({...photo,relief:{...relief,raised:!relief.raised}}));
+        if (virtual && (!relief.marks.length || melasPair(relief)))
+          add('fly',relief.marks.length?'Fly this route':'Enter canyon',()=>flyCanyon('enter'));
         if (relief.marks.length) add('replay','Clear points',()=>changePhoto({...photo,relief:{...relief,marks:[]}}));
       }
     } else if (photo.image === haumea) {
@@ -4270,6 +4309,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       gravity: aurora.compare ? goldGuide + ' Offer “hide the gold trace” to return.' : tidalView ? (canMap ? hideTideMap ? 'Orbit map hidden. Offer “show the orbit map”. ' : mapHint : '') + 'Hold a trigger or pinch on a neighboring resonant moon or Jupiter for half a second to toggle its tide. Drag sideways after the hold to scrub time. ' + (tideSource ? 'Briefly select the source moon to swap roles. ' : '') + (tides ? tideGuide(tideSource) : 'Offer “show tidal arrows” to see Jupiter’s differential pull.') : overviewGravity ? (gravity ? pullExplanation(gravity, acceleration) + ' ' : '') + angleHint : undefined,
       section:globe?.section,rock,openBennu,openDetector,signal:signal?.model,openSignal,
       photo,
+      canyonCommand:photo?.relief ? message=>{
+        const action=canyonRequest(message,!!canyon);
+        if(action)return flyCanyon(action);
+      }:undefined,
       jezero:photo?.rover?.singing ? jezero : undefined,
       reducedWinds: reducedMotion,
       windGrid,
@@ -4745,7 +4788,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -4797,7 +4840,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {photo?.flyby && <group position={photo.anchor} rotation-y={photo.yaw}>
           <RoomFlyby view={photo.flyby} press={seconds=>holdTap({id:'flyby',seconds})} ended={()=>changePhoto({...photo})}/>
         </group>}
-        {photo && !photo.flyby && <NewsPhoto windGrid={windGrid} key={photo.earth ? 'earth-storm' : photo.image === orionPair ? 'orion-pair' : photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
+        {canyon && photo && <MelasFlightView flight={canyon} arrived={()=>{changePhoto({...photo});controls.show()}}/>}
+        {photo && !canyon && !photo.flyby && <NewsPhoto windGrid={windGrid} key={photo.earth ? 'earth-storm' : photo.image === orionPair ? 'orion-pair' : photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}
           select={detail => {
             photo.rover?.press(detail);
             pan.current = photo.earth ? { start: detail, center: detail.clone().set(photo.earth.value, 0) } : photo.detail && { start: detail, center: photo.detail.clone().clampScalar(detailSpan(photo)/2,1-detailSpan(photo)/2) };
