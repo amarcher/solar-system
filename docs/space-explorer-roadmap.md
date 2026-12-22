@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Follow two grains past Pan
+
+[Ride alongside Pan](https://spaceexplorer.tech/planets/saturn?pan=1&icePaths=1) or ask Stella “Trace ice near Pan” at Saturn. In Pan’s wakes, choose the path icon. Pause and select Pan to compare both paths at the same instant with just Saturn’s gravity. Select Pan again to restore its pull. Back returns from a Cassini image to the paths, then to the wakes. The same experiment works on the tabletop and in space.
+
+The blue grain turns back relative to Pan while the gold one passes closer and swings toward the inner edge. Both still orbit Saturn in the same direction. These are two illustrative, collisionless Hill integrations with the gap already open. Time is accelerated and the glowing grains enlarged. The comparison switches between two solutions from identical starting conditions. It does not predict a particular observed ringlet or simulate the opening of the gap. See [Cassini’s view](https://science.nasa.gov/resource/revealing-pans-influence/) and [Hedman et al. on the Encke Gap](https://arxiv.org/abs/1211.4762).
+
 ### Choosing a destination by conversation
 
 Focus [Mercury](https://spaceexplorer.tech/planets/mercury) and ask Stella “What’s interesting here?” Try “Preview it”, “Something else”, “Preview it”, then “Yes”. The first offer is a double sunrise. The second is the ice study at Prokofiev. An offer leaves the view alone. Asking for a preview focuses a picture in the existing gallery. Accepting it uses the same action as selecting that picture. After a preview, moving to another picture or closing the gallery invalidates the old “yes”.

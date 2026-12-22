@@ -1,9 +1,62 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ringDemo, wakeCue } from '../../journey/rings';
 import { RingVisit } from './edge';
-import { duration, halfGap, showPan, steps, streamline } from './pan';
+import { duration, encounters, encounterSteps, halfGap, showPan, steps, streamline } from './pan';
 
 describe('Pan and the Encke wakes', () => {
+  it('resolves a horseshoe turn and a close scatter outside Pan at the displayed timestep', () => {
+    for (const { name, offset } of encounters) {
+      const path = streamline(offset, true, encounterSteps);
+      const refined = streamline(offset, true, encounterSteps * 2);
+      const free = streamline(offset, false, encounterSteps);
+      let error = 0;
+      let closest = Infinity;
+      let inner = false;
+      for (let i = 18 * encounterSteps / duration; i <= 32 * encounterSteps / duration; i++) {
+        const { x, z } = path[i];
+        error = Math.max(error, Math.hypot(x - refined[2*i].x, z - refined[2*i].z));
+        closest = Math.min(closest, Math.hypot(x,z));
+        if (x > 0 && z < -halfGap) inner = true;
+      }
+      expect(error).toBeLessThan(0.005);
+      const after = 29 * encounterSteps / duration;
+      expect(free[after]).toMatchObject({z: offset, u: -1.5*offset});
+      expect(free[after].x).toBeGreaterThan(0);
+      if (name === 'Horseshoe') {
+        expect(closest).toBeGreaterThan(70);
+        expect(path[after].u).toBeLessThan(0);
+        expect(path[after].z).toBeGreaterThan(0);
+        expect(path[after].x).toBeLessThan(0);
+      } else {
+        expect(closest).toBeGreaterThan(26);
+        expect(closest).toBeLessThan(33);
+        expect(inner).toBe(true);
+      }
+    }
+  });
+
+  it('holds a reduced-motion encounter through a comparison and photo, then replays on request', () => {
+    const view = new RingVisit(true);
+    const say = (q: string) => view.command(q, vi.fn());
+    expect(say('Follow two grains past Pan')).toContain('horseshoe turn');
+    expect(view.paused).toBe(true);
+    const start = view.traceStart;
+    say('Turn off Pan’s gravity');
+    view.advance(.05, true);
+    expect(view.strength).toBe(0);
+    say('Show me Cassini’s photograph of Pan');
+    expect(view.plate).toBeDefined();
+    say('Back');
+    expect(view.traceStart).toBe(start);
+    say('Replay the ice paths');
+    expect(view.traceStart).toBe(view.panTime);
+    expect(view.paused).toBe(false);
+    say('Back to the wakes');
+    expect(view.tracing).toBe(false);
+    expect(view.pan).toBe(true);
+    expect(view.gravity).toBe(false);
+  });
+
   it('changes illumination without resetting the camera, photo crop or Pan experiment', () => {
     const view = new RingVisit(false);
     const say = (q: string) => view.command(q, vi.fn());

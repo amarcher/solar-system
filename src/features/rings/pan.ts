@@ -23,11 +23,11 @@ function plus(p: State, k: State, t: number) {
 
 // Integrate once in the steady flow. Opposite lanes are related by
 // central inversion. No collisions, self gravity or gap formation.
-export function streamline(offset: number, gravity = true) {
-  const dt = duration / steps;
+export function streamline(offset: number, gravity = true, count = steps) {
+  const dt = duration / count;
   let p = { x: 0.75 * offset * duration, z: offset, u: -1.5 * offset, v: 0 };
   const path = [p];
-  for (let i = 0; i < steps; i++) {
+  for (let i = 0; i < count; i++) {
     const a = slope(p, gravity);
     const b = slope(plus(p, a, dt / 2), gravity);
     const c = slope(plus(p, b, dt / 2), gravity);
@@ -37,6 +37,19 @@ export function streamline(offset: number, gravity = true) {
   }
   return path;
 }
+
+// Same Hill frame as the edge streamlines. Closer passes need a shorter timestep.
+// These are two illustrative incoming orbits, not tracks inferred from Cassini.
+export const encounters = [
+  { name: 'Horseshoe', offset: -22, color: '#67dcff' },
+  { name: 'Scattering', offset: -45.5, color: '#ffad50' },
+] as const;
+export const encounterSteps = 4800;
+export const encounterTime = (seconds: number) => (seconds * .84) % 12 - 5;
+export const traceLabel = 'Trace ice near Pan';
+export const traceSource = 'https://arxiv.org/abs/1211.4762';
+export const traceBrief = 'Ride with Pan. Both grains begin on Saturn’s side of the moon’s orbit. With Pan’s pull, blue makes a horseshoe turn and falls behind. It still goes around Saturn in the same direction. Gold passes closer to Pan and swings back toward the inner ring. Turn off Pan’s gravity to see both pass straight by. Saturn’s gravity stays on. These are two simulated encounters in an existing gap. The glowing grains and paths are enlarged. Time is accelerated. No collisions, dust forces or interactions between grains.';
+export const traceRequest = (message:string) => /^(?:stella,? )?(?:please )?(?:(?:can|could) (?:we|you) )?(?:trace|track|follow|show(?: me| us)?|watch) (?:the |an? |two )?(?:ring )?(?:ice(?: grains?| particles?| paths?)?|grains?|particles?) (?:near|by|around|past) pan[.!?]*$/i.test(message.trim());
 
 export const panBrief =
   'You’re moving with Pan in Saturn’s Encke Gap. The amber inner ice overtakes Pan. Pan overtakes the blue outer ice. With Pan’s gravity on, each pass nudges the ice. Ripples appear ahead of Pan on the inner edge and behind it on the outer edge. Both views start with the gap open and Saturn’s gravity on. This illustration enlarges Pan and the ripples, compresses the length of the rings and speeds up time. Ice particles pass freely through one another.';

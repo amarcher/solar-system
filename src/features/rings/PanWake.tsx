@@ -10,7 +10,8 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import { streamline, halfGap, steps, duration } from './pan';
+import { PanPath } from './PanPaths';
+import { encounters, streamline, halfGap, steps, duration } from './pan';
 import type { RingVisit } from './edge';
 
 // Render thin stream tubes in Pan's frame. Both sides share one integration.
@@ -43,57 +44,74 @@ function makeBelt() {
 
 const beltVertex = `
 attribute vec3 track;
-uniform float pull;
+uniform float pull, tracing;
 varying vec3 lane;varying float radial;
 void main(){
   vec3 p=position;
   p.z=-track.x+pull*(position.z+track.x)*19./(1.+.18*max(track.y,0.));
   p.x=mix(track.z,position.x,pull);
+  if(tracing>.5){
+    p.z=mix(-track.x,position.z,pull);
+    p.x*=6.;
+  }
   radial=-p.z;
-  lane=vec3(track.xy,p.x);
+  lane=vec3(track.xy,p.x/(1.+5.*tracing));
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`;
 
 const beltFragment = `
-uniform float elapsed, side;
+uniform float elapsed, side, tracing;
 varying vec3 lane;varying float radial;
 uniform sampler2D grain;
 float rough(vec2 p){return texture2D(grain,p/512.).r;}
 void main(){
   float d=max(0.,lane.x-161.);
   float time=lane.y-elapsed*.84;
-  vec3 hue=side>0.?vec3(1.,.42,.078):vec3(.075,.51,1.);
-  float drift=rough(vec2(.72*time,d*.2));
-  vec2 cell=vec2(time*15.,d*.42);
-  float fleck=rough(cell+drift*2.5);
-  float dust=rough(cell*2.79);
   float line=rough(vec2(.15*time,d*.56));
   float bands=.28+.4*line+.3*rough(vec2(.07*time,d*.063));
-  vec3 tint=mix(vec3(.62,.54,.445),vec3(.16,.19,.24),smoothstep(0.,350.,d));
-  vec3 ice=tint*bands*(.1+.85*fleck*fleck+.96*dust*dust);
   float glow=exp(-d*.025);
   float density=abs(dFdx(lane.x)*dFdy(lane.z)-dFdy(lane.x)*dFdx(lane.z));
   float area=abs(dFdx(radial)*dFdy(lane.z)-dFdy(radial)*dFdx(lane.z));
   float compression=clamp(density/max(area,1e-6),.55,2.2);
-  ice*=compression;
-  ice+=hue*(.23*glow+.97*exp(-d*.42))*(.45+fleck);
-  // Bright grains leave short tapered tails along each streamline.
-  float tracer=exp(-.36*abs(d-10.))+.43*exp(-.28*abs(d-72.));
-  float tip=fract(-time*.27+step(42.,d)*.5+.02)-.02;
-  float pulse=exp(-max(0.,tip)*13.)*smoothstep(-.02,0.,tip);
-  // Tag matching groups of grains on the same integrated edge lane.
-  // Their heads travel at exactly the texture drift rate. The opposite
-  // belt is rotated by pi, so the two tags meet abreast of Pan.
-  float along=mod(time+3.4+6.,12.)-6.;
-  vec2 delta=vec2(42.75*along,d-10.);
-  float core=length(delta);
-  float aa=clamp(fwidth(core),.6,3.);
-  float tag=1.-smoothstep(7.-aa,7.+aa,core);
-  float tail=exp(-abs(delta.y)*.16+min(delta.x,0.)*.016)*(1.-smoothstep(0.,9.,delta.x));
-  ice+=hue*tracer*(.38+2.*pulse);
-  ice*=1.-.82*exp(-abs(core-11.)*.25);
-  ice+=hue*(tail*5.+1.8*exp(-core*.065))+vec3(6.)*tag;
-  ice+=hue*glow*pow(fleck,6.)*1.45;
+  vec3 ice;
+  if(tracing>.5){
+    // Uncompressed lanes need finer ice texture. Move individual clusters
+    // with the local flow and filter subpixel grains before they shimmer.
+    vec2 flecks=vec2(time*85.,d*.34);
+    float gravel=rough(flecks);
+    float glint=rough(flecks*2.1);
+    float lit=.18+.9*gravel*gravel+1.3*glint*glint;
+    vec3 rock=mix(vec3(.69,.57,.45),vec3(.4,.49,.62),smoothstep(0.,180.,d));
+    ice=rock*lit*(.17+.5*bands)*compression;
+    ice+=rock*(.08*glow+.45*exp(-d*.28))*lit;
+  }else{
+    vec3 hue=side>0.?vec3(1.,.42,.078):vec3(.075,.51,1.);
+    float drift=rough(vec2(.72*time,d*.2));
+    vec2 cell=vec2(time*15.,d*.42);
+    float fleck=rough(cell+drift*2.5);
+    float dust=rough(cell*2.79);
+    vec3 tint=mix(vec3(.62,.54,.445),vec3(.16,.19,.24),smoothstep(0.,350.,d));
+    ice=tint*bands*(.1+.85*fleck*fleck+.96*dust*dust);
+    ice*=compression;
+    ice+=hue*(.23*glow+.97*exp(-d*.42))*(.45+fleck);
+    // Bright grains leave short tapered tails along each streamline.
+    float tracer=exp(-.36*abs(d-10.))+.43*exp(-.28*abs(d-72.));
+    float tip=fract(-time*.27+step(42.,d)*.5+.02)-.02;
+    float pulse=exp(-max(0.,tip)*13.)*smoothstep(-.02,0.,tip);
+    // Tag matching groups of grains on the same integrated edge lane.
+    // Their heads travel at exactly the texture drift rate. The opposite
+    // belt is rotated by pi, so the two tags meet abreast of Pan.
+    float along=mod(time+3.4+6.,12.)-6.;
+    vec2 delta=vec2(42.75*along,d-10.);
+    float core=length(delta);
+    float aa=clamp(fwidth(core),.6,3.);
+    float tag=1.-smoothstep(7.-aa,7.+aa,core);
+    float tail=exp(-abs(delta.y)*.16+min(delta.x,0.)*.016)*(1.-smoothstep(0.,9.,delta.x));
+    ice+=hue*tracer*(.38+2.*pulse);
+    ice*=1.-.82*exp(-abs(core-11.)*.25);
+    ice+=hue*(tail*5.+1.8*exp(-core*.065))+vec3(6.)*tag;
+    ice+=hue*glow*pow(fleck,6.)*1.45;
+  }
   float fade=(1.-smoothstep(710.,954.,abs(lane.z)))*(1.-smoothstep(195.,680.,d));
   gl_FragColor=vec4(ice,fade);
   #include <tonemapping_fragment>
@@ -161,13 +179,21 @@ export function PanWake({ view, tap }: { view: RingVisit; tap?: () => void }) {
   );
   const table = useRef<Group>(null);
   const focus = useRef<ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ elapsed: { value: 0 }, pull: { value: 1 }, focus: { value: 0 } }), []);
-  useFrame(() => {
+  const uniforms = useMemo(() => ({ elapsed: { value: 0 }, tracing: { value: 0 }, pull: { value: 1 }, focus: { value: 0 } }), []);
+  useFrame(({size,gl}) => {
     const group = table.current;
     if (!group) return;
-    group.rotation.set(view.tilt, view.yaw, 0, 'XYZ');
+    const aspect=size.width/size.height;
+    const scale=view.tabletop ? .00113 : .0021;
+    const narrow=!gl.xr.isPresenting && aspect<.9;
+    const enlarge=view.tabletop ? 2.6 : gl.xr.isPresenting ? 2.8 : narrow ? Math.min(2.8,aspect*5.6) : Math.min(2.8,2.65*aspect);
+    group.scale.setScalar(scale * (view.tracing ? enlarge : 1));
+    const portrait=view.tracing && narrow && !view.tabletop;
+    group.rotation.set(view.tilt, view.yaw, portrait ? -1.08 : 0, 'ZXY');
     for (const child of group.children) {
       const mat = (child as import('three').Mesh<BufferGeometry, ShaderMaterial>).material;
+      if (!mat) continue;
+      mat.uniforms.tracing.value = Number(view.tracing);
       mat.uniforms.pull.value = view.strength;
       mat.uniforms.elapsed.value = view.panTime;
     }
@@ -199,10 +225,11 @@ export function PanWake({ view, tap }: { view: RingVisit; tap?: () => void }) {
           />
         </mesh>
       ))}
+      {view.tracing && encounters.map(pass=><PanPath view={view} pass={pass} key={pass.name}/>)}
       <mesh
         name="Pan"
         geometry={moon}
-        scale={55}
+        scale={view.tracing ? 12 : 55}
         onPointerMove={() => {
           if (focus.current) focus.current.uniforms.focus.value = 1;
         }}

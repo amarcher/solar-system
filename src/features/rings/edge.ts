@@ -2,7 +2,7 @@ import { compareBrief, compareTime, contactBrief, contactSeconds, contactSource 
 import { RingSun, shadowCredit } from './ringSun';
 import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
-import { panBrief, showPan, daphnisRequest, photos, ringPhotos, type RingPhoto, plateReading, plateRequest, type WaveView, type PanPlate } from './pan';
+import { traceRequest, traceBrief, panBrief, showPan, daphnisRequest, photos, ringPhotos, type RingPhoto, plateReading, plateRequest, type WaveView, type PanPlate } from './pan';
 import { advanceOpening, smoothOpening } from '../pilot/aperture';
 import { ringFrames, saturnBands } from '../../data/ringBands';
 
@@ -16,7 +16,7 @@ export const shear = -1.5 * angularSpeed;
 export const edgeBrief =
   'At the inner edge of the Encke Gap, 133,423 km from Saturn’s center, facing inward at entry. The gap is about 322 km across. Pan helps keep it open. Each piece of ice orbits separately. This is an artistic reconstruction with a compressed horizon and 20× orbital drift. Descend to the ring plane to watch two pieces rebound. The approach compresses time and distance, blending the ring bands into an illustrative local ice field. ' + contactBrief;
 export const edgeHint =
-  'At Saturn, offer “show me the ring ice” to see the Encke Gap up close or “show me Pan” to compare ring wakes. ' +
+  'At Saturn, offer “trace ice near Pan” for a horseshoe turn, “show me the ring ice” to see the Encke Gap up close or “show me Pan” to compare ring wakes. ' +
   'Try “show me Daphnis’s waves in 3D” to change the Sun angle at the Keeler Gap. ' + breakupHint;
 export const flyThroughRings = (message: string) =>
   /^(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you) )?(?:fly|take|go) (?:me )?(?:into|through) saturn['’]s rings[.!?]?$/i.test(
@@ -130,6 +130,15 @@ export class RingVisit {
   gravity = true;
   strength = 1;
   panTime = 0;
+  traceStart?: number;
+  get tracing() {
+    return this.pan && this.traceStart !== undefined;
+  }
+  trace(enable = true) {
+    if (enable && (!this.pan || this.plate)) this.setPan(true);
+    this.traceStart = enable ? this.panTime - (this.paused ? 9 : 0) : undefined;
+    this.change?.();
+  }
   tilt = 0.75;
   yaw = -0.12;
   zoom = 1;
@@ -139,6 +148,7 @@ export class RingVisit {
     this.approach = 1;
     this.study = undefined;
     this.plate=undefined;
+    this.traceStart = undefined;
     this.pan = open;
     this.change?.();
   }
@@ -217,11 +227,11 @@ export class RingVisit {
     }
     if (this.pan)
       return (
-        panBrief +
+        (this.tracing ? traceBrief + ' Offer “replay the ice paths” or “back to the wakes”.' : panBrief + ' Offer “trace ice near Pan”.') +
         (this.gravity ? ' Pan’s gravity on.' : ' Pan’s gravity off. The dim moon marks its position.') +
         (this.paused ? ' Ice paused.' : ' Ice moving.') +
         ' The luminous grains are motion guides. Select Pan to switch its gravity off or on. Offer “show me Cassini’s photograph of Pan”. Offer “turn off Pan’s gravity”, “turn it back on”, “pause” or “resume”.' +
-        (this.tabletop
+        (this.tracing ? ' Back returns to Pan’s wakes.' : this.tabletop
           ? ' This is a tabletop model. Back returns to Saturn.'
           : ' Back returns to the ring ice.')
       );
@@ -299,6 +309,10 @@ export class RingVisit {
       .trim()
       .replace(/[.!?]+$/, '')
       .replace(/^(?:stella,? |please )/, '');
+    if (traceRequest(q)) {
+      this.trace();
+      return this.brief();
+    }
     const photo = daphnisRequest(q) ?? (this.pan && plateRequest(q) ? 'pan' : undefined);
     if (photo === 'waves') {
       this.exploreWaves();
@@ -387,6 +401,18 @@ export class RingVisit {
         return 'Returning to Saturn.';
       }
       return this.study.command(q);
+    }
+    if (this.tracing) {
+      if (/^(?:replay|restart)(?: (?:the )?(?:ice )?(?:paths|encounter))?$/.test(q)) {
+        this.paused = false;
+        this.trace();
+        return this.brief();
+      }
+      if (/^(?:(?:go )?back(?: to (?:the |pan['’]s )?wakes)?|hide (?:the )?(?:ice )?paths)$/.test(q)) {
+        this.trace(false);
+        return this.brief();
+      }
+      if (/^(?:why|what|how|which|where)\b.*\b(?:blue|gold|grains?|horseshoe|pan|paths?)\b/.test(q)) return this.brief();
     }
     if (showPan(q)) {
       this.setPan(true);

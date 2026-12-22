@@ -4,7 +4,7 @@ import { orbitComparison, breakupBrief, breakupLabel, minutes, type Breakup } fr
 import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
-import { waveLabel, waveReturn, panSource, panBrief, ringPhotos, panPhotoLabel, panReturn, plateReading } from './pan';
+import { traceLabel, traceBrief, traceSource, waveLabel, waveReturn, panSource, panBrief, ringPhotos, panPhotoLabel, panReturn, plateReading } from './pan';
 import { compareBrief, contactSource } from './contact';
 import { edgeBrief, type RingVisit } from './edge';
 import './edge.css';
@@ -49,7 +49,7 @@ export function EdgeDialog({
 }) {
   const { study, diagram } = view;
   const approaching = view.approach < 1;
-  const leave = () => study?.paired ? study.showBoth(false) : (view.plate ? view.leavePlate() : view.diagram ? view.setPan(false) : back());
+  const leave = () => study?.paired ? study.showBoth(false) : (view.plate ? view.leavePlate() : view.tracing ? view.trace(false) : view.diagram ? view.setPan(false) : back());
   const dialog = useRef<HTMLDialogElement>(null);
   const swipe = useRef(false);
   const photo = view.plate && ringPhotos[view.plate.photo];
@@ -235,7 +235,7 @@ export function EdgeDialog({
       />
       {view.opening === 1 && guide}
       <header>
-        {button('back', study?.paired ? study.pairLabel : view.waves ? waveReturn : view.plate ? panReturn : diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
+        {button('back', study?.paired ? study.pairLabel : view.waves ? waveReturn : view.plate && view.tracing ? 'Back to ice paths' : view.plate || view.tracing ? panReturn : diagram ? 'Back to ring ice' : 'Back to Saturn', leave)}
         {!view.waves && view.plate?.status === 'ready' && <span className="ice-view__caption" aria-live="polite">{photo?.title}</span>}
         {!approaching && !diagram && view.opening===1 &&
           button(view.sun.shadow?'light':'occultation',view.sun.label,()=>view.selectShadow())}
@@ -275,7 +275,7 @@ export function EdgeDialog({
             </>
           ) : view.pan ? (
             <>
-              {view.plate ? <>{plateReading(view.plate)} {!view.waves && photo?.credit}</> : <>{panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
+              {view.plate ? <>{plateReading(view.plate)} {!view.waves && photo?.credit}</> : view.tracing ? <>{traceBrief} <a href={traceSource} target="_blank" rel="noreferrer">Hedman et al. · Encke Gap dynamics ↗</a></> : <>{panBrief} Tap Pan to switch its pull off or on. Drag to tilt and rotate. Radial excursions are
               enlarged up to 19× and along-orbit distances divided by six. One second represents about 1.85
               hours. The bright grains trace the ice flow.</>}
               <a
@@ -345,6 +345,7 @@ export function EdgeDialog({
         view.opening === 1 && (
           <footer>
             {view.pan && button('photo',panPhotoLabel,()=>view.photograph())}
+            {view.pan && button('flightPath', view.tracing ? 'Hide ice paths' : traceLabel,()=>view.trace(!view.tracing),view.tracing)}
             {view.pan
               ? button('gravity', view.gravity ? 'Turn off Pan’s gravity' : 'Restore Pan’s gravity', () =>
                   view.togglePull(),
@@ -356,7 +357,8 @@ export function EdgeDialog({
               view.command(view.paused ? 'play' : 'pause', back);
             })}
             {view.pan
-              ? button('replay', 'Reset view of Pan', () => {
+              ? button('replay', view.tracing ? 'Replay ice paths' : 'Reset view of Pan', () => {
+                  if(view.tracing)view.command('replay the ice paths',back);
                   view.zoom = 1;
                   view.yaw = -0.12;
                   view.tilt = 0.75;
