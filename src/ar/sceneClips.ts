@@ -33,8 +33,8 @@ export function useHeadsetPreview(
     };
   }, [session]);
 
-  function start(item: Choice, voice = true) {
-    if (!scope || session?.visibilityState !== 'visible') return false;
+  function start(item: Choice, voice = true, targetScope = scope) {
+    if (!targetScope || session?.visibilityState !== 'visible') return false;
     const id = clipId(item);
     const play = !!id && navigator.onLine !== false && canPreviewScene(id);
     // Even when motion is disabled, “open that one” should refer to
@@ -43,7 +43,7 @@ export function useHeadsetPreview(
     // A spoken choice wins over a ray already resting on another picture.
     hover.current.requested = true;
     keepVisible();
-    setActive({ scope, label: item.label, id: play ? id : '', voice });
+    setActive({ scope:targetScope, label: item.label, id: play ? id : '', voice });
     return play;
   }
   useFrame(() => {

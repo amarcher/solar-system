@@ -1652,6 +1652,19 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         !dragonfly.brief && (nav.level === 'planet' || (nav.level === 'system' && !(mode === 'orrery' && showRubin)))
         ? (message, session) => sceneChoices.current?.open || gallery.current?.open ? undefined : orbitGuide.current?.(message, session, inquireWorld) : undefined,
       ioReading: flight?.pilot.lastSpot,
+      localGallery: worldDock && nav.level === 'planet' && !interior && !ringVisit && !wideOrbit && !cinemaMode && !journey.active ? () => {
+        const dialog = sceneChoices.current;
+        if (!dialog || (!dialog.open && document.querySelector('dialog[open]'))) return;
+        const ids = Array.from(dialog.querySelectorAll<HTMLElement>('[data-scene-id]'), tile => tile.dataset.sceneId!);
+        return {
+          ids,
+          focused: localChoice.current?.({ focused: true }),
+          select: (id, preview) => {
+            if (!ids.includes(id) || !showWorldScenes()) return;
+            return localChoice.current?.({ id, preview });
+          },
+        };
+      } : undefined,
       choosePreview: !news.reader && !news.atlas && !dragonfly.brief ? flight?.pilot.choosePreview ??
         (message => galleryChoice.current?.(message) ?? localChoice.current?.(message)) : undefined,
       sceneReading: interior ? message=>tryLandscape(message)??interior.command(message,closeInterior) : ringVisit ? message => ringVisit.command(message,closeIce)
