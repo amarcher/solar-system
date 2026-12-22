@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Saturn openings
+
+[Approach the rings](https://spaceexplorer.tech/planets/saturn?rings=1) or [open Pan’s wakes](https://spaceexplorer.tech/planets/saturn?pan=1). Cold links now start with a reduced copy of the first WebGL composition, sharpen as the image arrives, then yield to the ring pass once it draws. Reduced motion opens beside the ice. In-app arrivals from Titan keep the moving crossing.
+
+Reloading these two stops in Outer Worlds produced two empty scene frames per reload on desktop and phone in Chrome. The repeat capture showed none at either reload. The home page still briefly showed its background before first draw. Intermittent blanks during sustained playback remain unconfirmed.
+
+Run `node scripts/check-journey.mjs http://localhost:4331` to check the compositor during both reloads and `node scripts/check-cold-arrivals.mjs` for 24 first-paint compositions. Regenerate Saturn frames with `BASE_URL=http://localhost:4331 FLIGHT_ENTRY=rings node scripts/capture-titan-arrivals.mjs` and `node scripts/arrival-previews.mjs`.
+
 ### Share a tide observation
 
 [Stand on Europa at the near diamond](https://spaceexplorer.tech/planets/jupiter/moons/europa?localTide=1&scene=orbit&phases=1zuhn8uys4cvx3viw85vxngq8jr0p4is26gseqox70apnrxj8fjhegsyfa9u8u9j54zg28ub8f1g81l4kodwb41482hag3nhddxwx&viewpoint=1%2C0%2C0.15548%2C1%2C0%2C1%2C-0.571574%2C-0.009907%2C-0.416297%2C0.707037%2C0.00578%2C0.00068%2C0). Tap the other diamond to compare the direction of Jupiter’s pull. The sky starts paused so a class can begin at the same instant. Resume to watch the other moons move.

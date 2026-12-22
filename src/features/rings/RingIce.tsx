@@ -506,7 +506,7 @@ function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
   camera.updateProjectionMatrix();
 }
 
-export function EdgeLayer({ view }: { view: RingVisit }) {
+export function EdgeLayer({ view, onDrawn }: { view: RingVisit; onDrawn?: () => void }) {
   const scene = useMemo(() => new Scene(), []);
   const camera = useMemo(() => new PerspectiveCamera(65, 1, 0.03, 500), []);
   const study = view.study;
@@ -538,6 +538,9 @@ export function EdgeLayer({ view }: { view: RingVisit }) {
     gl.setRenderTarget(null);
     gl.clear();
     gl.render(scene, camera);
+    // Release the launch frame after the local pass, never the orbit pass.
+    // The flight itself takes several seconds and should remain visible.
+    if (onDrawn && view.hasSurface) onDrawn();
   }, 10);
   return createPortal(
     <>

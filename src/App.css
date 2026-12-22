@@ -79,6 +79,19 @@ dialog[open] img:is([data-titan-entry], [data-flight-entry]) {
   [data-flight-entry="eclipse"] { --arrival-image: var(--opening-eclipse-portrait); }
 }
 
+[data-flight-entry="pan-wakes"] { --arrival-image: var(--opening-pan-wakes); }
+[data-flight-entry="ring-approach"] { --arrival-image: var(--opening-ring-approach); }
+@media (orientation: portrait) {
+  [data-flight-entry="pan-wakes"] { --arrival-image: var(--opening-pan-wakes-portrait); }
+  [data-flight-entry="ring-approach"] { --arrival-image: var(--opening-ring-approach-portrait); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flight-entry="ring-approach"] { --arrival-image: var(--opening-ring-ice); }
+}
+@media (prefers-reduced-motion: reduce) and (orientation: portrait) {
+  [data-flight-entry="ring-approach"] { --arrival-image: var(--opening-ring-ice-portrait); }
+}
+
 /* The full frame and its embedded preview share one crop. */
 #root:is([data-titan-entry], [data-flight-entry]):empty,
 [data-solar-canvas] > :is([data-titan-entry], [data-flight-entry]) {

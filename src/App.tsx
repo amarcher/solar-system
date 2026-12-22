@@ -2064,6 +2064,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         meeting={meetings.pair}
         stormGuide={storm}
         interior={holdingOcean ? departingOcean : interior}
+        enteringRings={nearSaturn && (linkedRings.current || linkedPan.current)}
         ringVisit={ringVisit}
         orbitGuide={orbitGuide}
         key="universe"

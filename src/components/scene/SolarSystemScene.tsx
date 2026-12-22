@@ -107,6 +107,7 @@ function FillLight({ active, moonId, planetId }: { active: boolean; moonId?: str
 
 interface SolarSystemSceneProps {
   interior?: import('../../features/interior/jupiter').JupiterSection|Plumes|Dive|Dawn|Descent|Seasons|Passage|BlueDot;
+  enteringRings?: boolean;
   ringVisit?: import('../../features/rings/edge').RingVisit;
   mapOpen?: boolean;
   enteringEuropa?: boolean;
@@ -219,13 +220,20 @@ function MapOpening({ loaded, ready }: { loaded: boolean; ready: () => void }) {
   return expired || loaded ? <AfterFirstFrame ready={ready} /> : null;
 }
 
-function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, meteorNight, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
+function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit, enteringRings, prepareJupiter, enteringEuropa, mapOpen, entryScene, meeting, stormGuide, orbitGuide, sunsets,flyby,voyager,bennu, atlas, onWide, visit, moonFrame, planets, moonsByPlanet, missions = [], nav, onPlanetClick, onMoonClick, onSunClick, showLabels: requestedLabels = true, showBelts = false, showConstellations = false, deviceOrientation, deviceHeadingRef, devicePitchRef, earthPicker, skyTrip, skyLift, meteorNight, skyTarget, skyLook = null, orreryMission, rubin = null, tides = null, cinematicShot = null, quasiMoon = null }: SolarSystemSceneProps) {
   // A drag that loops back to its origin still generates a browser click.
   // Track the whole gesture before R3F dispatches that click to a globe.
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   // Keep the simulation mounted behind direct links. Only defer maps on
   // first entry, so a return from orbit never discards already visible maps.
   const [initialEntry, setInitialEntry] = useState(!!entryScene);
+  // Only a document launch needs a static Saturn frame. In-app arrivals
+  // keep their live approach, including the crossing from Kraken Mare.
+  const [ringOpening, setRingOpening] = useState(() => {
+    const id = document.getElementById('root')?.dataset.flightEntry;
+    return id === 'pan-wakes' || id === 'ring-approach' ? id : undefined;
+  });
+  if (ringOpening && !enteringRings && !ringVisit) setRingOpening(undefined);
   // A gallery launch clears the visit while the new pilot loads. Keep
   // the same first frame as a direct link until its replacement draws.
   const flight = flightEntry(entryScene);
@@ -515,12 +523,13 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {framedPlanet && nav.level === 'planet' && !visit && !moonFrame && !covered && mode !== 'sky' &&
           <PrepareArrival key={nav.planetId} planet={nav.planetId} moons={moonsByPlanet[nav.planetId] ?? []} />}
         {prepareJupiter && <PrepareJupiter background={dive === 'europa' ? planets : undefined}/>}
-        {ringVisit && <EdgeLayer view={ringVisit}/>}
+        {ringVisit && <EdgeLayer view={ringVisit} onDrawn={ringOpening ? () => setRingOpening(undefined) : undefined} />}
         {atlas && <AtlasLayer atlas={atlas}/>}
         </FocusedSpaceProvider>
         </EntryIce.Provider>
       </Canvas>
       {graphics !== 'ready' && <RecoveryCover titan={onTitan ? pilot?.aim.mare ? 'kraken' : 'titan' : undefined} />}
+      {graphics === 'ready' && ringOpening && <div aria-hidden="true" data-flight-entry={ringOpening} />}
       {graphics === 'ready' && opening && <div key={opening} ref={openingCover} aria-hidden="true" data-flight-entry={opening} />}
       {graphics === 'ready' && poster && <div key={poster} ref={landscapeCover} aria-hidden="true" data-titan-entry={poster} />}
       {photoPath && <Suspense fallback={null}>

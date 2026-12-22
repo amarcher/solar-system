@@ -25,7 +25,9 @@ it('waits for the maps, supports a voice hold, skips and hands control to the lo
   view.flyIn();
   view.advance(0.05, false);
   expect(view.approach).toBe(0);
+  expect(view.hasSurface).toBe(false);
   view.rendered();
+  expect(view.hasSurface).toBe(true);
   expect(view.ready).toBe(false);
   view.advance(0.05, false);
   expect(ask('pause')).toMatch(/Approach paused/);
