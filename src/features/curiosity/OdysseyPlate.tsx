@@ -11,6 +11,7 @@ export function ImagePlate<K extends string>({
   report,
   failed,
   rover,
+  replay,
   back,
   talk,
   hangUp,
@@ -22,6 +23,7 @@ export function ImagePlate<K extends string>({
   change: (focus: ImageView<K>) => void;
   report: (failed: boolean) => void;
   failed?: boolean;
+  replay?: () => void;
   rover?: () => void;
   back: () => void;
   talk?: () => void;
@@ -223,6 +225,7 @@ export function ImagePlate<K extends string>({
       )}
       <div className="odyssey__dock">
         {enlarged && button('previousPhoto', 'Previous detail', () => step(-1))}
+        {replay && button('play','Replay Earthset',replay)}
         {rover && <button
           type="button"
           className="odyssey__rover"

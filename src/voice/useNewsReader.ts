@@ -7,6 +7,7 @@ import { gaiaReport } from '../data/gaia';
 import { gaiaOffer, gaiaRequest, StarDance } from '../features/gaia/model';
 import { solargraphReport, sunsetReport } from '../data/sunsets';
 import {Sunsets,northernRequest,solargraphOffer,sunsetRequest,sunsetOffer} from '../features/sunsets/model';
+import {OrionFlyby, orionRequest, orionOffer} from '../features/clipper/orion';
 import {Flyby,flybyRequest} from '../features/clipper/model';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanView } from './romanViews';
@@ -96,6 +97,8 @@ function reportFromUrl(): Reader | null {
     const index = items.findIndex(item => item.archived === story);
     if (index >= 0) return { items, index };
   }
+  if (query.get('observation') === 'orion-flyby' && !query.has('atlas'))
+    return {items:[earthsetReport],index:0,earthset:{focus:'full',status:'loading'},flyby:new OrionFlyby(matchMedia('(prefers-reduced-motion: reduce)').matches)};
   if (query.get('observation') === 'earthset' && !query.has('atlas'))
     return { items: [earthsetReport], index: 0, earthset: {focus:'full',status:'loading'} };
   if (query.get('observation') === 'haumea' && !query.has('atlas'))
@@ -142,7 +145,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       return;
     const url = new URL(location.href);
     if (
-      ['gaia','earthset','haumea','odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
+      ['gaia','orion-flyby','earthset','haumea','odyssey','solargraph','sunsets','escapade','clipper-flyby','terra', 'clipper-earth', 'bennu', 'voyager', 'curiosity', 'perseverance'].includes(
         url.searchParams.get('observation') ?? '',
       )
     ) {
@@ -398,6 +401,14 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     return terraBrief(terra);
   }
   const isEarthset = visible?.link === earthsetReport.link;
+  function openOrion() {
+    pending.current = null;
+    setAtlas(null);
+    const flyby = new OrionFlyby(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const source = isEarthset && reader ? reader : {items:[earthsetReport],index:0};
+    setReader({...source, flyby, earthset:source.earthset ?? {focus:'full',status:'loading'}});
+    return flyby.brief();
+  }
   function openEarthset(focus: ImageView<keyof typeof earthsetSpots> = 'full') {
     pending.current = null;
     setAtlas(null);
@@ -552,7 +563,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         : !atlas && reader?.earthset
           ? reader.earthset.status === 'loading' ? 'Loading Earthset photograph. Wait for confirmation.'
             : reader.earthset.status === 'failed' ? 'Earthset photograph unavailable. Offer Back.'
-            : earthsetBrief + (typeof reader.earthset.focus === 'object' ? ' Free crop.' : reader.earthset.focus === 'full' ? ' Full Earthset photograph.' : ' Enlarged ' + earthsetSpots[reader.earthset.focus].name + '.')
+            : earthsetBrief + ' ' + orionOffer + (typeof reader.earthset.focus === 'object' ? ' Free crop.' : reader.earthset.focus === 'full' ? ' Full Earthset photograph.' : ' Enlarged ' + earthsetSpots[reader.earthset.focus].name + '.')
         : !atlas && reader?.haumea
           ? reader.haumea.status === 'loading' ? 'Loading Haumea artwork. Wait for confirmation.'
             : reader.haumea.status === 'failed' ? 'Haumea artwork unavailable. Offer Back.'
@@ -665,6 +676,18 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     }
     if (!atlas && gaiaRequest(message)) return openDance();
     if (!atlas) {
+      if (reader?.flyby instanceof OrionFlyby) {
+        if (returnToReport(message) && visible) {
+          setReader({...reader,flyby:undefined,earthset:undefined});
+          return newsBrief([visible]);
+        }
+        if (/^(?:go )?back(?: to (?:the )?(?:photo|image))?[.!?]?$/i.test(message.trim())) {
+          back();
+          return 'Returning to the NASA photograph.';
+        }
+        return reader.flyby.command(message);
+      }
+      if (orionRequest(message,!!reader?.earthset)) return openOrion();
       if (isEarthset && visible && reader?.earthset && (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim()))) {
         back();
         return newsBrief([visible]) + ' ' + earthsetOffer;
@@ -1018,7 +1041,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     comparisonUnavailable,
     isTerra,
     compareTerra,
-    isEarthset, openEarthset, earthsetLoaded, isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
+    isEarthset, openOrion, openEarthset, earthsetLoaded, isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
     openCuriosity, openPerseverance,
     isPlumeStory, openPlumeStudy, isGaia, openDance, isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
     openVoyager,

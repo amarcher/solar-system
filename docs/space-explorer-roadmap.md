@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Watch Earth set and rise from Orion
+
+[Start the tracking view](https://spaceexplorer.tech/?observation=orion-flyby), [open a stationary headset window](https://spaceexplorer.tech/ar?observation=orion-flyby), or press play on the Earthset photograph. Ask Stella “Replay Earthset”, “Show Earthrise”, “Pause”, “Where is Earth?” or “Back to the photo”. The down and up arrows pause near the two crossings. The web slider covers 22:30 UTC on April 6 through midnight. Playback slows at the lunar horizon.
+
+Rebuild with `node scripts/orion-trajectory.mjs`. One-minute [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) ICRF geometric vectors for Artemis II (−1024), the Sun and Earth relative to the Moon are interpolated using position and velocity. The simulation uses spherical bodies, approximate orientation, enhanced [NASA lunar slopes](https://science.nasa.gov/svs/cgi-moon-kit/), fixed clouds and a tracking lens. It omits light travel time and terrain at the limb. Neither the camera nor the shortcuts reproduce exact shutter times. Compare [NASA’s Earthset and Earthrise photographs](https://www.nasa.gov/news-release/nasas-artemis-ii-crew-beams-official-moon-flyby-photos-to-earth/).
+
+Run `node scripts/check-orion-flyby.mjs http://localhost:4386` against a production preview. Set SHOTS to a directory for a complete playback recording and stills. Use the Earthset checks below to exercise voice and controller handoffs.
+
 ### Look back from Orion
 
 Open [Earthset](https://spaceexplorer.tech/?observation=earthset), [the story](https://spaceexplorer.tech/?story=earthset) or [the headset view](https://spaceexplorer.tech/ar?observation=earthset). Ask Stella “Show me Earthset”, then “Zoom in on Earth”, “Find the horizon”, “Show the craters”, “Full photo” or “Back to the story”. Select a point or pinch to explore the photograph. The headset pinpoint action cycles through all three details.
