@@ -274,8 +274,14 @@ export function EncounterLayer({ model }: { model: Passage }) {
       return view;
     });
   }, [model, camera, scene]);
-  useFrame(({ gl }) => {
+  // Wait for the React commit that includes the encounter meshes.
+  const ready = useSyncExternalStore(model.subscribe, () => !!model.data);
+  useFrame(({ gl, scene: orbit, camera: orbitCamera }) => {
     gl.setRenderTarget(null);
+    if (!ready) {
+      gl.render(orbit, orbitCamera);
+      return;
+    }
     gl.clear();
     gl.render(scene, camera);
   }, 10);

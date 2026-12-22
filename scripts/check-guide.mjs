@@ -1813,6 +1813,38 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.STUDY_PEEK) {
+    for (const [planet,title,param] of [
+      ['Mercury','Ice on Mercury','site=prokofiev'],
+      ['Venus','Descent to Venus','descent=1'],
+      ['Uranus','A year on Uranus','seasons=1'],
+      ['Neptune','Voyager 2 at Neptune','encounter=1'],
+      ['Jupiter','Io’s auroral footprint','footprint=io'],
+    ]) {
+      await p.goto('/');
+      await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+      await p.waitForFunction(()=>window.session);
+      await say('Which one is '+planet+'?');
+      await wait('Tracing its orbit in gold');
+      await say('What can I see there?');
+      await wait(title);
+      await say('Show me the scenes there');
+      const dialog=p.getByRole('dialog',{name:planet+' scenes'});
+      await dialog.waitFor();
+      const labels=await dialog.locator('[data-scene-title]').evaluateAll(ns=>ns.map(n=>n.dataset.sceneTitle));
+      console.log(planet,labels);
+      await wait(labels.join(', '));
+      await say('Preview '+title);
+      await dialog.locator('video[data-ready]').waitFor();
+      await say('What is that one?');
+      await wait('is '+title);
+      await say('Open that one');
+      await p.waitForURL(url=>url.search.includes(param));
+    }
+    assert.deepEqual(errors,[]);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.WORLD_PEEK) {
     await p.goto('/');
     await p.getByRole('button', {name:'Talk to Stella', exact:true}).first().click();
@@ -1826,6 +1858,9 @@ try {
     await say('Show me the scenes there');
     const dialog=p.getByRole('dialog',{name:'Saturn scenes'});
     await dialog.waitFor();
+    const labels=await dialog.locator('[data-scene-title]').evaluateAll(ns=>ns.map(n=>n.dataset.sceneTitle));
+    assert.equal(labels[1],'Titan’s dunes');
+    await wait(labels.join(', '));
     await say('Open the second one');
     await p.waitForURL(url=>url.searchParams.get('scene')==='titan');
     await p.locator('.pilot').waitFor({state:'attached'});

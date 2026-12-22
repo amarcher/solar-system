@@ -4270,12 +4270,38 @@ try {
         const path = new URL(r.url()).pathname;
         if (path.endsWith('.mp4')) movies.add(path);
       });
+      if (process.env.STUDY_PEEK) {
+        await say('Which one is Mercury?');
+        await context('Tracing its orbit in gold');
+        await say('What can I see there?');
+        await context('Double sunrise, Ice on Mercury');
+        await say('Show me the scenes there');
+        await p.waitForFunction(()=>panels()['Ice on Mercury']?.material.map.image.width===240);
+        assert.equal(movies.size,0);
+        await p.evaluate(()=>{
+          const map=panels()['Ice on Mercury'].material.map;
+          window.uploads=0;
+          map.onUpdate=()=>uploads++;
+        });
+        await say('Preview ice on Mercury');
+        await context('Requested a silent preview');
+        await p.waitForFunction(()=>uploads>=5);
+        assert.deepEqual([...movies],['/scenes/prokofiev.mp4']);
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/mercury-scenes-'+room+'.png'});
+        await say('What is that one?');
+        await context('Blue marks persistent modeled shadow');
+        await say('Open that one');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Mercury polar shadows'));
+        console.log('Mercury scene preview and selection passed',room);
+        await browser.close();
+        process.exit(0);
+      }
       const titan = process.env.WORLD_PEEK==='saturn';
       const planet = titan ? 'Saturn' : 'Jupiter';
       const labels = titan
         ? room ? ['Cassini radar','Dragonfly landing map','Huygens surface photo']
           : ['Land beside Dragonfly','Kraken Mare','Cassini radar','Dragonfly landing map']
-        : ['Compare tides','Watch Io cross Jupiter','Eclipse on Europa','Orbital resonance'];
+        : ['Compare tides','Watch Io cross Jupiter','Eclipse on Europa','Orbital resonance','Io’s auroral footprint'];
       await say('Which one is '+planet+'?');
       await context('Tracing its orbit in gold');
       await say('What can I see there?');
@@ -4347,7 +4373,7 @@ try {
           await context('Use the still picture');
           assert.equal(movies.size,2);
           await say('What is that one?');
-          await context('Choice 4 is '+labels[3]);
+          await context('Choice '+labels.length+' is '+labels.at(-1));
           await p.emulateMedia({reducedMotion:'no-preference'});
           await p.evaluate(()=>Object.defineProperty(navigator,'connection',{value:{saveData:true},configurable:true}));
           await say('Preview the first one');

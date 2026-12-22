@@ -8,7 +8,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const base = process.env.BASE_URL || 'http://localhost:4318';
+const studies = {
+  'mercury-dawn': '/planets/mercury?dawn=1',
+  prokofiev: '/planets/mercury?dawn=1&site=prokofiev',
+  'venus-descent': '/planets/venus?descent=1',
+  'uranus-year': '/planets/uranus?seasons=1',
+  'neptune-pass': '/planets/neptune?encounter=1',
+  'io-footprint': '/planets/jupiter?inside=1&footprint=io',
+};
 const starts = {
+  'mercury-dawn': 1,
+  prokofiev: 3,
+  'venus-descent': 40,
+  'uranus-year': 1,
+  'neptune-pass': 11,
+  'io-footprint': 1,
   'earth-night': 6,
   'earth-day': 6,
   'io-plains': 4.35,
@@ -63,7 +77,10 @@ try {
         window.ms = 0;
         performance.now = () => window.ms;
       });
-      if (scene === 'survey' || scene.startsWith('earth-')) {
+      if (Object.hasOwn(studies,scene)) {
+        await page.goto(base + studies[scene]);
+        await page.locator('dialog.ice-view[open]').waitFor();
+      } else if (scene === 'survey' || scene.startsWith('earth-')) {
         // The aerial renderer uses the animation timestamp directly.
         await page.addInitScript(() => {
           const next = requestAnimationFrame.bind(window);
@@ -173,6 +190,11 @@ try {
         '+faststart',
         join(output, scene + '.mp4'),
       );
+      // Keep the hand-framed posters already used by the journey gallery.
+      if (Object.hasOwn(studies,scene) && scene !== 'io-footprint') {
+        console.log(scene, 'captured');
+        continue;
+      }
       execFileSync('cwebp', [
         '-quiet',
         '-q',

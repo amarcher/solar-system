@@ -7,26 +7,56 @@ export const flightTitles = {
   'neptune-flight': 'Fly through Neptune’s clouds',
 };
 
-export type Shortcut = keyof typeof flightTitles | 'earth-night' | 'earth-day' | Expedition | 'survey' | 'phases' | 'curiosity' | 'perseverance' | 'terra';
+// Gallery order also drives long-press previews and Stella’s numbered replies.
+// Keep every image choice here, including studies outside the flight canvas.
+const studyTitles = {
+  'mercury-dawn': 'Double sunrise',
+  prokofiev: 'Ice on Mercury',
+  'venus-descent': 'Descent to Venus',
+  'earth-year': 'A year on Earth',
+  'saturn-year': 'A year on Saturn',
+  'uranus-year': 'A year on Uranus',
+  'neptune-pass': 'Voyager 2 at Neptune',
+  'io-footprint': 'Io’s auroral footprint',
+  pale: 'A Pale Blue Dot',
+  odyssey: 'Gale Crater from orbit',
+  'gale-sunset': 'Sunset on Mars',
+  apollo11: 'Apollo 11',
+  ocean: 'Under the ice',
+  plumes: 'Enceladus plumes',
+};
+export type Shortcut =
+  | keyof typeof studyTitles
+  | keyof typeof flightTitles
+  | 'earth-night'
+  | 'earth-day'
+  | Expedition
+  | 'survey'
+  | 'phases'
+  | 'curiosity'
+  | 'perseverance'
+  | 'terra';
 export const nearby: Record<string, Shortcut[]> = {
-  mercury: ['mercury-flight'],
-  venus: ['venus-flight'],
-  uranus: ['uranus-flight'],
-  neptune: ['neptune-flight'],
-  mars: ['curiosity','perseverance'],
+  mercury: ['mercury-flight', 'mercury-dawn', 'prokofiev'],
+  venus: ['venus-flight', 'venus-descent'],
+  uranus: ['uranus-flight', 'uranus-year'],
+  neptune: ['neptune-flight', 'neptune-pass'],
+  mars: ['curiosity', 'perseverance', 'odyssey', 'gale-sunset'],
   titan: ['kraken', 'titan', 'survey'],
-  saturn: ['kraken', 'titan', 'survey'],
-  jupiter: ['resonance', 'tide-lineup', 'io-flex', 'europa'],
-  europa: ['europa', 'europa-flex', 'io-transit', 'europa-eclipse', 'resonance'],
+  saturn: ['kraken', 'titan', 'survey', 'saturn-year', 'plumes'],
+  jupiter: ['resonance', 'tide-lineup', 'io-flex', 'europa', 'io-footprint'],
+  europa: ['europa', 'europa-flex', 'io-transit', 'europa-eclipse', 'resonance', 'ocean'],
   io: ['io-plains', 'io-heat', 'io-flex', 'resonance', 'io-transit'],
   ganymede: ['ganymede-grooves', 'ganymede-flex', 'resonance'],
   callisto: ['callisto-basin', 'resonance'],
-  moon: ['phases', 'eclipse'],
-  earth: ['earth-night', 'earth-day', 'phases', 'eclipse', 'terra'],
+  enceladus: ['plumes', 'ocean'],
+  moon: ['phases', 'eclipse', 'apollo11'],
+  earth: ['earth-night', 'earth-day', 'phases', 'eclipse', 'terra', 'pale', 'earth-year'],
 };
 
 export const titles: Record<Shortcut, string> = {
   ...flightTitles,
+  ...studyTitles,
   'earth-night': 'Night',
   'earth-day': 'Day',
   'io-plains': 'Volcanic plains',

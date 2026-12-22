@@ -193,12 +193,12 @@
   }
 }
 
-/* Io has five choices. Give the surface view the full first row on phones. */
+/* Five pictures fill two rows on wide screens. */
 .world-scenes__gallery:has(:nth-child(5)) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.world-scenes__gallery:has(:nth-child(5)) .world-scenes__shot:first-child {
+.world-scenes__gallery:has(:nth-child(5):last-child) .world-scenes__shot:first-child {
   grid-column: span 2;
 }
 .world-scenes__gallery:has(:nth-child(5)) img {
@@ -208,19 +208,26 @@
   .world-scenes__gallery:has(:nth-child(5)) {
     grid-template-columns: repeat(2,minmax(0, 1fr));
   }
+  /* Keep the first pair together for horizontal touch previews. */
+  .world-scenes__gallery:has([data-scene-id="io-footprint"]:last-child) .world-scenes__shot:first-child {
+    grid-column: auto;
+  }
+  .world-scenes__gallery .world-scenes__shot[data-scene-id="io-footprint"]:last-child {
+    grid-column: span 2;
+  }
   .world-scenes__gallery:has(:nth-child(5)) img {
     height: clamp(52px, calc((100dvh - 204px) / 3), 104px);
   }
 }
 
-/* Fit two rows of three on Earth, including the Voyager photograph. */
+/* Balance Earth’s final row when the seasonal view is available. */
 .world-scenes__gallery:has([data-scene-id="earth-night"]) {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .world-scenes__gallery:has([data-scene-id="earth-night"]) .world-scenes__shot {
   grid-column: span 2;
 }
-.world-scenes__gallery:has([data-scene-id="earth-night"]):not(:has([data-scene-id="pale"])) .world-scenes__shot:nth-child(-n+2) {
+.world-scenes__gallery:has([data-scene-id="earth-night"]):has(:nth-child(7)) .world-scenes__shot:nth-child(n+4) {
   grid-column: span 3;
 }
 
@@ -270,10 +277,10 @@
   .world-scenes header .world-scenes__sky { padding: 0 2px; }
 }
 @media (max-height: 540px) and (min-width: 600px) {
-  .world-scenes:has([data-scene-id="descent"]),
-  .world-scenes:has([data-scene-id="dawn"]),
-  .world-scenes:has([data-scene-id="encounter"]),
-  .world-scenes:has([data-scene-id="seasons"]),
+  .world-scenes:has([data-scene-id="venus-descent"]),
+  .world-scenes:has([data-scene-id="mercury-dawn"]),
+  .world-scenes:has([data-scene-id="neptune-pass"]),
+  .world-scenes:has([data-scene-id$="-year"]),
   .world-scenes:has(.world-scenes__shot:only-child),
   .world-scenes:has(.world-scenes__sky) {
     max-width: clamp(318px, 36vw, 360px);

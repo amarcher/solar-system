@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { WorldHold } from './worldHold';
+import {coverPath} from './sceneClips';
 import { nearby } from './worldShortcuts';
 
 type Peek = { x: number; y: number; id: string };
@@ -89,7 +90,7 @@ export function WorldPeek({
           }}
         >
           {nearby[peek.id].slice(0, 3).map((id) => (
-            <img key={id} src={'/scenes/' + id + '.webp'} alt="" />
+            <img key={id} src={'/scenes/' + coverPath(id)} alt="" />
           ))}
         </div>
       )}

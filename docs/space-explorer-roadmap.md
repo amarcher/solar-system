@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Browsing a world with Stella
+
+Ask “Which one is Saturn?”, “What can I see there?”, “Show me the scenes there”, then “Open the second one”. On the web the same ordered list drives the answer and the pictures. In the headset Stella describes the choices available in the current mode. Try “Preview ice on Mercury” in Mercury’s gallery, then “What is that one?” and “Open that one”. Six new silent clips play on deliberate request, with still images for reduced motion or data saving.
+
+The web renderer keeps drawing the orbit until the Mercury and Venus landscapes or Neptune encounter can draw. Run `node scripts/check-study-handoff.mjs http://localhost:4331` to delay their data and sample the center of the browser window without the controls. Run `STUDY_PEEK=1 node scripts/check-guide.mjs http://localhost:4393` against the scripted Stella server. For simulated stereo add `WORLD_PEEK=1 XR_GUIDE=http://localhost:4393` and use `scripts/check-headset.mjs`, optionally with `ROOM_GUIDE=1`. Physical Quest casting and sustained playback remain separate checks.
+
 ### Ice on Mercury
 
 [Explore Prokofiev](https://spaceexplorer.tech/planets/mercury?dawn=1&site=prokofiev) from the Mercury gallery or ask Stella “Show me ice on Mercury”. From the double sunrise, the snowflake brings up a tabletop relief. Drag to turn it and pinch or scroll to zoom. Drag the slider to local noon and toggle the blue layer. In the room and in VR, try “show me noon”, “hide the cold traps” and “replay”. The sunrise button restores your equatorial view.

@@ -176,6 +176,8 @@ import type { OrbitMode } from './arVoice';
 import { coastReady, photographic } from '../features/pilot/kraken';
 import {tidePair,seekTide,reciprocalTide,tideStopRequest,tideRange,sourceRequest,nextSource,sourceLabel,fieldBrief,tideGuide,type TideSource} from '../features/pilot/tideSource';
 import { accelerationAnswer, accelerationRequest, nextPullPair, pairLabel, followsPull, tidalRequest, pullExplanation, pullComparison, pullRequest, type PullPair } from '../features/pilot/pullGuide';
+import { coverPath, sceneIdForPoster } from '../features/pilot/sceneClips';
+import { titles, type Shortcut } from '../features/pilot/worldShortcuts';
 import { animatePoster, useHeadsetPreview } from './sceneClips';
 import { galleryCue } from '../voice/discovery';
 import { nearbyTitles, galleryRequest } from '../features/pilot/nearby';
@@ -3142,6 +3144,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   function choicesFor(target: string | null) {
     const choices: (BarAction & { path?: string; cue?: string })[] = [];
     if (!session || active || visiting || pass || eclipse || byVehicle) return choices;
+    const study = (id:Shortcut,icon:BarAction['icon'],press:BarAction['press']) =>
+      choices.push({path:coverPath(id), label:titles[id], icon, cue:galleryCue(id), press});
     if (!target && !surface && !saved && !ascent && (virtual || canPreview)) {
       // In passthrough a selection opens a window or tabletop exhibit.
       // Entering full immersion is always a separate visitor action.
@@ -3196,6 +3200,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         choices.push({icon:infrared?'light':'lens', label:infrared?'Visible haze':'Cassini infrared', cue:'Switch how the globe of Titan is shown without landing.', press:()=>spectrum(!infrared)});
         if (!virtual || saved) choices.push({path:'titan.webp',icon:'rotor',label:'Inspect Dragonfly', cue:'Inspect a scale model of the rotorcraft.', press:showCraft});
       }
+    } else if (!surface && target === 'mercury') {
+      study('mercury-dawn','sunrise',()=>openDawn());
+      study('prokofiev','iceCrystal',()=>openDawn(true));
+    } else if (!surface && target === 'venus') {
+      study('venus-descent','land',()=>openDescent());
+    } else if (!surface && (target === 'uranus' || target === 'neptune')) {
+      if (virtual) study(target==='uranus'?'uranus-flight':'neptune-flight','wind',()=>cloudCommand(target));
+      if (target==='uranus') study('uranus-year','light',()=>openYear());
+      else study('neptune-pass','fly',()=>openEncounter());
     } else if (!surface && target === 'mars') {
       choices.push({icon:'room',label:'Valles Marineris',cue:'Compare elevations in a 3D map of Melas Chasma.',press:()=>showPhoto('melas')});
       choices.push({path:'odyssey.jpg',icon:'orbit',label:'Gale Crater from orbit',cue:'Find Mount Sharp in Mars Odyssey’s final images, then visit Curiosity.',press:()=>showPhoto('odyssey')});
@@ -3228,6 +3241,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         choices.push({path:'europa-eclipse.webp',icon:'transit',label:nearbyTitles['europa-eclipse'],press:()=>openEclipse()});
       if (lineup || !rhythm || target !== 'jupiter')
         choices.push({path:'resonance.webp',icon:'resonance',label:nearbyTitles.resonance,press:()=>resonance()});
+      if (!rhythm && !lineup && target==='jupiter') study('io-footprint','footprint',()=>openSection('','io'));
     }
     return choices;
   }
@@ -3277,7 +3291,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const items = choicesFor(id);
     const next = pickerScope(id, items);
     if (!next) return 'No scene previews for ' + body.name + ' in this headset view. Stay here.';
-    const label = id === 'saturn' ? 'Titan, a moon of Saturn' : body.name;
+    const label = id === 'saturn' ? 'Saturn and Titan' : body.name;
     const list = items.map(item => item.label).join(', ');
     if (!open) return 'Available at ' + label + ': ' + list +
       '. Stay here. Offer “show me the scenes there”. Wait for a choice.';
@@ -4288,14 +4302,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           choose(item);
           return 'Requested '+item.label+'. Wait for confirmation.';
         }
-        const request = galleryRequest(message, choices.length, focus, choices.map(c=>c.path?.replace(/\.webp$/, '')));
+        const request = galleryRequest(message, choices.length, focus, choices.map(c=>sceneIdForPoster(c.path)));
         if (!request) return;
         const item = choices[request.index];
         if (request.describe || request.preview) {
           controls.show(10);
           if (request.preview && clips.start(item))
             return 'Requested a silent preview of ' + item.label + '. Stay here. Wait for a selection.';
-          const cue = item.cue ?? galleryCue(item.path?.replace(/\.webp$/, '') ?? '');
+          const cue = item.cue ?? galleryCue(sceneIdForPoster(item.path));
           return 'Answer in place. Choice ' + (request.index + 1) + ' is ' + item.label +
             '. ' + cue + (request.preview ? ' Use the still picture.' : '') + ' Wait for an explicit selection.';
         }

@@ -1,7 +1,7 @@
 import type { CanvasTexture } from 'three';
 import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { canPreviewScene } from '../features/pilot/sceneClips';
+import { canPreviewScene, sceneIdForPoster } from '../features/pilot/sceneClips';
 import { paintPoster } from './controlIcon';
 
 type Choice = { path?: string; label: string; icon: string };
@@ -9,7 +9,7 @@ type Choice = { path?: string; label: string; icon: string };
 // A rotorcraft model borrows the dunes thumbnail. Never preview a landing
 // when the action actually opens that tabletop model.
 function clipId(item: Choice) {
-  return item.icon !== 'journey' && item.icon !== 'rotor' && item.path?.endsWith('.webp') ? item.path.slice(0, -5) : '';
+  return item.icon !== 'journey' && item.icon !== 'rotor' && item.path ? sceneIdForPoster(item.path) : '';
 }
 
 export function useHeadsetPreview(

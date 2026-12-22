@@ -29,7 +29,7 @@ export function WorldScenes({
   dragonfly,
   ringVisit,breakup,hexagon,galeSunset,odyssey,apollo,
   survey,
-  pale, encounter, seasons, descent, dawn, polar, dive, plumes, interior, jupiterMap,
+  pale, encounter, seasons, descent, dawn, polar, dive, plumes, footprint, interior, jupiterMap,
   compare,
   companion,
 }: {
@@ -72,6 +72,7 @@ export function WorldScenes({
   polar?:()=>void;
   dive?:()=>void;
   plumes?:()=>void;
+  footprint?: () => void;
   interior?: () => void;
   jupiterMap?: () => void;
   compare?: () => void;
@@ -105,14 +106,26 @@ export function WorldScenes({
     }, failed, {timeout: 10000, maximumAge: 60000});
   }
   const preview = useScenePreview(dialog, choice);
-  const choices = nearby[world.id] ?? [];
+  const studies = {
+    'mercury-dawn':dawn, prokofiev:polar, 'venus-descent':descent,
+    'earth-year':seasons, 'saturn-year':seasons, 'uranus-year':seasons,
+    'neptune-pass':encounter, 'io-footprint':footprint, pale,
+    apollo11:apollo, ocean:dive, plumes, odyssey, 'gale-sunset':galeSunset,
+  };
+  const isStudy = (id: Shortcut): id is keyof typeof studies => Object.hasOwn(studies,id);
+  const choices = (nearby[world.id] ?? []).filter(id=>!isStudy(id)||studies[id]);
   const flightInGallery = choices.some(id => id in flightTitles);
-  const hasChoices = !!apollo || !!pale || !!encounter || !!seasons || !!descent || !!dawn || !!dive || !!plumes || choices.length > 0 || !!compare || !!returnToObserver;
+  const hasChoices = choices.length > 0 || !!compare || !!returnToObserver;
   function choose(action: () => void) {
     dialog.current?.close();
     action();
   }
   function launch(id: Shortcut) {
+    if(isStudy(id)){
+      const action=studies[id];
+      if(action)choose(action);
+      return;
+    }
     switch (id) {
       case 'mercury-flight':
       case 'venus-flight': return choose(terrain);
@@ -282,63 +295,19 @@ export function WorldScenes({
             )}
             {closeButton}
           </header>
-          {(apollo || choices.length>0 || pale || encounter || seasons || descent || dawn || dive || plumes) && (
+          {choices.length>0 && (
             <div className="world-scenes__gallery">
-              {apollo && <button type="button" className="world-scenes__shot" data-scene-id="apollo11" data-scene-title="Apollo 11" onClick={()=>choose(apollo)}>
-                <img src="/scenes/apollo11-preview.webp" alt="" loading="lazy"/>
-                <span>Apollo 11</span>
-              </button>}
-              {world.id==='mars' && <button type="button" className="world-scenes__shot" data-scene-id="odyssey" data-scene-title="Gale Crater from orbit" onClick={()=>choose(odyssey)}>
-                <img src="/scenes/odyssey.jpg" alt="" loading="lazy"/>
-                <span>Gale Crater from orbit</span>
-              </button>}
-              {world.id==='mars' && <button type="button" className="world-scenes__shot" data-scene-id="gale-sunset" data-scene-title="Sunset on Mars" onClick={()=>choose(galeSunset)}>
-                <img src="/scenes/gale-sunset.jpg" alt=""/>
-                <span>Sunset on Mars</span>
-              </button>}
-              {pale && <button type="button" className="world-scenes__shot" data-scene-id="pale" data-scene-title="A Pale Blue Dot" onClick={()=>choose(pale)}>
-                <img src="/scenes/pale.jpg" alt=""/>
-                <span>A Pale Blue Dot</span>
-              </button>}
-              {encounter && <button type="button" className="world-scenes__shot" data-scene-id="encounter" data-scene-title="Voyager 2 at Neptune" onClick={()=>choose(encounter)}>
-                <img src="/scenes/neptune-pass.jpg" alt=""/>
-                <span>Voyager 2 at Neptune</span>
-              </button>}
-              {seasons && <button type="button" className="world-scenes__shot" data-scene-id="seasons" data-scene-title={"A year on "+world.name} onClick={()=>choose(seasons)}>
-                <img src={world.id==='earth'?'/scenes/apollo17-earth.jpg':world.id==='saturn'?'/scenes/ring-rain.jpg':'/scenes/uranus-year.jpg'} alt=""/>
-                <span>A year on {world.name}</span>
-              </button>}
-              {descent && <button type="button" className="world-scenes__shot" data-scene-id="descent" data-scene-title="Descent to Venus" onClick={()=>choose(descent)}>
-                <img src="/scenes/venus-descent.jpg" alt=""/>
-                <span>Descent to Venus</span>
-              </button>}
-              {dawn && <button type="button" className="world-scenes__shot" data-scene-id="dawn" data-scene-title="Double sunrise" onClick={()=>choose(dawn)}>
-                <img src="/scenes/mercury-dawn.jpg" alt=""/>
-                <span>Double sunrise</span>
-              </button>}
-              {polar && <button type="button" className="world-scenes__shot" data-scene-id="prokofiev" data-scene-title="Ice on Mercury" onClick={()=>choose(polar)}>
-                <img src="/scenes/prokofiev.jpg" alt=""/>
-                <span>Ice on Mercury</span>
-              </button>}
-              {dive && <button type="button" className="world-scenes__shot" data-scene-id="ocean" data-scene-title="Under the ice" onClick={()=>choose(dive)}>
-                <img src="/scenes/ocean-worlds.jpg" alt=""/>
-                <span>Under the ice</span>
-              </button>}
-              {plumes && <button type="button" className="world-scenes__shot" data-scene-id="plumes" data-scene-title="Enceladus plumes" onClick={()=>choose(plumes)}>
-                <img src="/scenes/enceladus.jpg" alt=""/>
-                <span>Enceladus plumes</span>
-              </button>}
               {choices.map((id) => (
                 <button
                   type="button"
                   key={id}
                   data-scene-title={titles[id]}
                   data-scene-id={id}
-                  {...(id === 'curiosity' || id === 'perseverance' || id === 'terra' ? {} : preview.events(id))}
+                  {...preview.events(id)}
                   className="world-scenes__shot"
                   onClick={() => launch(id)}
                 >
-                  {id==='terra'?<img src="/scenes/terra/preview.jpg" alt=""/>:<ScenePreview id={id} playing={preview.playing} />}
+                  <ScenePreview id={id} playing={preview.playing} />
                   <span>{titles[id]}</span>
                 </button>
               ))}
