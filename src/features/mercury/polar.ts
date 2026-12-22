@@ -1,4 +1,10 @@
 import { MathUtils } from 'three';
+export const moonRoute = '/planets/earth/moons/moon';
+export const shackletonTitle = 'Shackleton crater';
+export const shackletonStory =
+  'At the lunar south pole the Sun skims the horizon. Follow the light around Shackleton’s rim. Which parts of the floor never see it?';
+export const shackletonCredit =
+  'LRO laser terrain at 200 m spacing, true proportions. Simulated sunlight at 1.5° elevation. Blue marks shadow in all 96 samples. Surface detail, fill light, Sun size and speed are illustrative. The model cannot locate ice or predict a landing site.';
 export const polarTitle = 'Ice on Mercury';
 export const polarSource = 'https://science.nasa.gov/photojournal/in-prokofievs-shadow/';
 export const altimeterSource =
@@ -11,16 +17,25 @@ export const size = 321,
   frames = 96,
   samples = size * size;
 export function readPolar(buffer: ArrayBuffer) {
-  if (buffer.byteLength !== samples * (3 + frames)) throw Error('Incomplete Mercury relief');
+  if (buffer.byteLength !== samples * (3 + frames)) throw Error('Incomplete polar relief');
   return {
     height: new Int16Array(buffer, 0, samples),
     cold: new Uint8Array(buffer, 2 * samples, samples),
     light: new Uint8Array(buffer, 3 * samples),
   };
 }
-export function polarSun(angle: number) {
+export function polarSun(angle: number, lunar = false) {
   const t = (angle * Math.PI) / 180,
     lat = (85.77 * Math.PI) / 180;
+  if (lunar) {
+    const elevation = Math.PI / 120;
+    return {
+      east: Math.sin(t) * Math.cos(elevation),
+      up: Math.sin(elevation),
+      south: -Math.cos(t) * Math.cos(elevation),
+      frame: (frames * (1 + angle / 360)) % frames,
+    };
+  }
   return {
     east: -Math.sin(t),
     up: Math.cos(t) * Math.cos(lat),
@@ -30,13 +45,23 @@ export function polarSun(angle: number) {
 }
 export class PolarDay {
   angle = -55;
-  cold = true;
+  cold: boolean;
+  readonly limit: number;
+  constructor(lunar = false) {
+    this.limit = lunar ? 180 : 90;
+    if (lunar) this.angle = -180;
+    this.cold = !lunar;
+  }
+  get toggleLabel() {
+    return (this.cold ? 'Hide ' : 'Show ') + (this.limit === 180 ? 'persistent shadows' : 'cold traps');
+  }
   failed = false;
   tick(dt: number) {
-    this.angle = MathUtils.clamp(this.angle + Math.min(dt, 0.1) * 6, -90, 90);
-    return this.angle === 90;
+    this.angle = MathUtils.clamp(this.angle + (Math.min(dt, 0.1) * this.limit) / 15, -this.limit, this.limit);
+    return this.angle === this.limit;
   }
   get phase() {
+    if (this.limit === 180) return this.angle === 180 ? 'Sweep complete' : 'Polar sunlight';
     return this.angle === 0
       ? 'Local noon'
       : this.angle === 90

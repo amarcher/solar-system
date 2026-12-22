@@ -525,6 +525,39 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if(process.env.SHACKLETON){
+    await p.clock.setFixedTime(new Date('2026-12-22T12:00Z'));
+    await p.route('**/api/astronomy-news',r=>r.fulfill({json:[{
+      title:'NASA Awards Contracts to Expand Moon Base Development',published:'2026-12-21',
+      link:'https://www.nasa.gov/news-release/nasa-awards-contracts-to-expand-moon-base-development/',
+      excerpt:'Voyager Technologies will deliver a payload to the lunar South Pole region.',
+    }]}));
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text,{timeout:10000});
+    try{
+      await say('Any news about the Moon?');
+      const model=p.getByRole('button',{name:'Explore Shackleton crater'});
+      await model.waitFor({timeout:8000});
+      await say('Show me Shackleton crater');
+      await wait('Playing. Overlay off');
+      await say('Show persistent shadows');
+      await wait('Shadow overlay on');
+      await say('Pause');
+      await wait('Paused. Shadow overlay on');
+      await say('Go back');
+      await p.waitForURL(url=>url.pathname.endsWith('/moons/moon')&&!url.searchParams.has('site'));
+      await p.getByRole('button',{name:'Go back',exact:true}).first().click();
+      await model.waitFor({timeout:8000});
+      await model.click();
+      await wait('Playing. Overlay off');
+      assert.deepEqual(errors,[]);
+      console.log('Lunar report, Shackleton, shadows, Moon and report return');
+    }catch(e){console.log(p.url(),await p.evaluate(()=>updates.slice(-3).map(x=>x.slice(0,210))));throw e}
+    await browser.close();process.exit(0);
+  }
   if (process.env.MERCURY_DAWN) {
     await p.goto('/', {waitUntil:'networkidle'});
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

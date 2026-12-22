@@ -57,7 +57,7 @@ import { oceanQuestion } from '../../journey/europaOcean';
 import { Dive, sources, credit } from '../ocean/dive';
 import { Plumes, limits, title } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
-import {polarTitle, polarSource, altimeterSource, polarStory, polarCredit} from '../mercury/polar';
+import {moonRoute,shackletonTitle,shackletonStory,shackletonCredit,polarTitle, polarSource, altimeterSource, polarStory, polarCredit} from '../mercury/polar';
 import { nameOf, story, footprintSource } from './footprint';
 import { fieldSource, fieldNote } from './field';
 import { useEffect, useRef, useState } from 'react';
@@ -95,7 +95,7 @@ function StudyClock({ model }: { model: Dawn | Descent | Seasons | Passage | Blu
         : model instanceof Seasons
           ? ([0, 1, 'Fraction of the orbit'] as const)
           : model instanceof Dawn
-            ? model.polar?([-90,90,'Sun hour angle in degrees'] as const):([start, end, 'Earth days from perihelion'] as const)
+            ? model.lunar?([-180,180,'Sun direction in degrees'] as const):model.polar?([-90,90,'Sun hour angle in degrees'] as const):([start, end, 'Earth days from perihelion'] as const)
             : ([0, lengthSeconds, 'Descent time in seconds'] as const);
   useEffect(() => {
     let id = 0;
@@ -250,7 +250,7 @@ export function StudyDialog({
               : descent
                 ? venusTitle
                 : dawn
-                  ? dawn.polar?polarTitle:sunrise
+                  ? dawn.lunar?shackletonTitle:dawn.polar?polarTitle:sunrise
                   : sea
                     ? sea.title
                     : plume
@@ -380,7 +380,7 @@ export function StudyDialog({
                   : descent
                     ? 'Back to Venus'
                     : dawn
-                      ? 'Back to Mercury'
+                      ? dawn.lunar?'Back to the Moon':'Back to Mercury'
                       : sea
                         ? 'Back to ' + sea.name
                         : plume
@@ -391,7 +391,7 @@ export function StudyDialog({
           {year?.world==='earth' && year.data && !year.lunar && year.coast===undefined && button('moonPair',tideLabel,()=>year.moveMoon())}
           {year?.ringed && !year.lunar && year.coast===undefined && button('land','Stand beneath the rings',()=>year.stand())}
           {year?.world==='earth' && year.data && !year.lunar && button('earthRings',year.ringLabel,()=>year.setRings(!year.ringed))}
-          {dawn?.polar && <CopyView link={()=>new URL('/planets/mercury?dawn=1&site=prokofiev',location.origin).href}/>}
+          {dawn?.polar && <CopyView link={()=>new URL(dawn.lunar?moonRoute+'?site=shackleton':'/planets/mercury?dawn=1&site=prokofiev',location.origin).href}/>}
           {dawn?.polar?.failed && <span role="alert">Terrain unavailable · Preview</span>}
           {(model instanceof BlueDot || model instanceof Passage || model instanceof Seasons) &&
             model.data && <CopyView link={() => studyLink(model, location.origin)} />}
@@ -413,7 +413,7 @@ export function StudyDialog({
                   : descent
                     ? 'About Venus descent'
                     : dawn
-                      ? dawn.polar?'About Prokofiev':'About the double sunrise'
+                      ? dawn.lunar?'About Shackleton':dawn.polar?'About Prokofiev':'About the double sunrise'
                       : sea
                         ? 'About the ocean'
                         : plume
@@ -540,6 +540,14 @@ export function StudyDialog({
               <p>
                 Approximate profile from Lodders &amp; Fegley, The Planetary Scientist’s Companion, table 5.3.
               </p>
+            </>
+          ) : model instanceof Dawn && model.lunar ? (
+            <>
+              <strong>Shackleton · Moon</strong>
+              <p>{shackletonStory}</p>
+              <p>{shackletonCredit}</p>
+              <a href="https://science.nasa.gov/svs/visualizing-shackleton-crater/" target="_blank" rel="noreferrer">NASA · Shackleton ↗</a>
+              <a href="https://imbrium.mit.edu/DATA/LOLA_GDR/POLAR/IMG/LDEM_85S_40M.LBL" target="_blank" rel="noreferrer">LOLA · Lunar terrain ↗</a>
             </>
           ) : model instanceof Dawn && model.polar ? (
             <>
@@ -723,8 +731,8 @@ export function StudyDialog({
               {model.polar?<>
                 {button('replay','Replay polar day',()=>model.replay())}
                 <StudyClock model={model}/>
-                {button('iceCrystal',model.polar.cold?'Hide cold traps':'Show cold traps',()=>model.command(model.polar?.cold?'hide cold traps':'show cold traps',back))}
-                {button('sunrise',sunrise,()=>model.changeSite(false))}
+                {button(model.lunar?'moonShadow':'iceCrystal',model.polar.toggleLabel,()=>model.command(model.polar!.toggleLabel,back))}
+                {!model.lunar&&button('sunrise',sunrise,()=>model.changeSite(false))}
               </>:<>
               {button('iceCrystal',polarTitle,()=>model.changeSite(true))}
               {button('replay', 'Replay sunrise', () => model.replay())}

@@ -19,18 +19,21 @@ import type { Dawn } from './dawn';
 import { frames, polarSun, readPolar, size } from './polar';
 
 type Relief = ReturnType<typeof readPolar>;
-let cache: Relief | undefined;
-async function load() {
-  const res = await fetch('/terrain/prokofiev.bin');
+const cache = new Map<boolean, Relief>();
+async function load(lunar: boolean) {
+  const res = await fetch(lunar ? '/terrain/shackleton.bin' : '/terrain/prokofiev.bin');
   if (!res.ok || !res.body) throw Error('Missing polar terrain');
   const raw = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  return (cache = readPolar(raw));
+  const terrain = readPolar(raw);
+  cache.set(lunar, terrain);
+  return terrain;
 }
-function createMap(data: Relief) {
+function createMap(data: Relief, lunar: boolean) {
   const relief = new PlaneGeometry(2, 2, size - 1, size - 1);
   relief.rotateX(-Math.PI / 2);
   const xyz = relief.attributes.position;
-  for (let i = 0; i < xyz.count; i++) xyz.setY(i, (4 * (data.height[i] + 4200)) / 80000);
+  for (let i = 0; i < xyz.count; i++)
+    xyz.setY(i, lunar ? data.height[i] / 32000 : (4 * (data.height[i] + 4200)) / 80000);
   relief.computeVertexNormals();
   relief.setAttribute('cold', new Uint8BufferAttribute(data.cold, 1, true));
   const light = new DataArrayTexture(data.light, size, size, frames);
@@ -51,7 +54,7 @@ void main(){
 }`;
 const surface = `
 uniform highp sampler2DArray atlas;
-uniform float frame,mark;
+uniform float frame,mark,scaleSlope;
 uniform vec3 sun;
 varying vec3 p,slope;
 varying float trapped;
@@ -72,7 +75,7 @@ void main(){
  float a=floor(frame);
  float visible=mix(texture(atlas,vec3(uv,a)).r,texture(atlas,vec3(uv,mod(a+1.,96.))).r,fract(frame));
  vec3 normal=normalize(slope);
- vec3 physical=normalize(normal*vec3(.25,1.,.25));
+ vec3 physical=normalize(normal*vec3(scaleSlope,1.,scaleSlope));
  float sunlit=visible*sqrt(max(dot(physical,sun),0.)*4.);
  float fill=.5+.5*dot(normal,normalize(vec3(-.55,.32,.8)));
  float textureValue=.62+.23*noise(p.xz*36.)+.23*noise(p.xz*149.)+.19*noise(p.xz*420.);
@@ -94,10 +97,16 @@ void main(){
  #include <colorspace_fragment>
 }`;
 function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }) {
-  const { relief, light } = useMemo(() => createMap(data), [data]);
+  const { relief, light } = useMemo(() => createMap(data, model.lunar), [data, model.lunar]);
   const uniforms = useMemo(
-    () => ({ atlas: { value: light }, frame: { value: 0 }, mark: { value: 0 }, sun: { value: new Vector3() } }),
-    [light],
+    () => ({
+      scaleSlope: { value: model.lunar ? 1 : 0.25 },
+      atlas: { value: light },
+      frame: { value: 0 },
+      mark: { value: 0 },
+      sun: { value: new Vector3() },
+    }),
+    [light, model.lunar],
   );
   const map = useRef<Group>(null),
     disc = useRef<Mesh>(null),
@@ -113,7 +122,7 @@ function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }
     const site = model.polar;
     if (!site) return;
     model.tick(dt);
-    const { east, up, south, frame } = polarSun(site.angle);
+    const { east, up, south, frame } = polarSun(site.angle, model.lunar);
     const u = shader.current!.uniforms;
     u.frame.value = frame;
     u.mark.value = site.cold ? 1 : 0;
@@ -123,8 +132,12 @@ function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }
     disc.current!.position.set(east, up, south).multiplyScalar(1.105);
   });
   return (
-    <group ref={map} position={xr ? [0, -0.08, -1.35] : [0, 0, 0]} name="Prokofiev relief">
-      <mesh geometry={relief} name="Mercury polar shadows">
+    <group
+      ref={map}
+      position={xr ? [0, -0.08, -1.35] : [0, 0, 0]}
+      name={model.lunar ? 'Shackleton relief' : 'Prokofiev relief'}
+    >
+      <mesh geometry={relief} name={model.lunar ? 'Lunar polar shadows' : 'Mercury polar shadows'}>
         <shaderMaterial
           ref={shader}
           vertexShader={vertex}
@@ -133,7 +146,10 @@ function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }
           side={DoubleSide}
         />
       </mesh>
-      <mesh rotation-x={Math.PI / 2 - (4.23 * Math.PI) / 180}>
+      <mesh
+        position-y={model.lunar ? 1.105 * Math.sin(Math.PI / 120) : 0}
+        rotation-x={Math.PI / 2 - (model.lunar ? 0 : 4.23 * Math.PI) / 180}
+      >
         <ringGeometry args={[1.103, 1.106, 256]} />
         <meshBasicMaterial color="#efc584" transparent opacity={0.37} side={DoubleSide} depthWrite={false} />
       </mesh>
@@ -157,12 +173,15 @@ function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }
     </group>
   );
 }
-export function Prokofiev({ model, xr }: { model: Dawn; xr: boolean }) {
-  const [data, setData] = useState(cache);
+export function PolarRelief({ model, xr }: { model: Dawn; xr: boolean }) {
+  return <PolarMap key={String(model.lunar)} model={model} xr={xr} />;
+}
+function PolarMap({ model, xr }: { model: Dawn; xr: boolean }) {
+  const [data, setData] = useState(() => cache.get(model.lunar));
   useEffect(() => {
     let alive = true;
     if (!data)
-      void load()
+      void load(model.lunar)
         .then((v) => {
           if (alive) setData(v);
         })
@@ -186,14 +205,18 @@ export function Prokofiev({ model, xr }: { model: Dawn; xr: boolean }) {
           <RealisticStarField sizeScale={0.88} />
         </>
       )}
-      {data ? <Terrain model={model} data={data} xr={xr} /> : <Preview xr={xr} />}
+      {data ? <Terrain model={model} data={data} xr={xr} /> : <Preview lunar={model.lunar} xr={xr} />}
     </>
   );
 }
-function Preview({ xr }: { xr: boolean }) {
-  const map = useTexturePath('/scenes/prokofiev.jpg');
+function Preview({ xr, lunar }: { xr: boolean; lunar: boolean }) {
+  const map = useTexturePath(lunar ? '/scenes/shackleton.webp' : '/scenes/prokofiev.jpg');
   return map ? (
-    <mesh position-z={xr ? -1.35 : 0} scale={xr ? 0.51 : 1} name="Prokofiev preview">
+    <mesh
+      position-z={xr ? -1.35 : 0}
+      scale={xr ? 0.51 : 1}
+      name={lunar ? 'Shackleton preview' : 'Prokofiev preview'}
+    >
       <planeGeometry args={[2.8, 2.1]} />
       <meshBasicMaterial map={map} toneMapped={false} />
     </mesh>

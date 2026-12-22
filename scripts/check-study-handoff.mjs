@@ -11,6 +11,7 @@ const browser = await chromium.launch({
 const gaps = [];
 try {
   for (const [planet, title, file] of [
+    ['The Moon', 'Shackleton crater', 'shackleton.bin'],
     ['Venus', 'Descent to Venus', 'venus.bin'],
     ['Mercury', 'Double sunrise', 'mercury.bin'],
     ['Mercury', 'Ice on Mercury', 'prokofiev.bin'],
@@ -27,7 +28,7 @@ try {
       }
       await r.continue();
     });
-    await p.goto('/planets/' + planet.toLowerCase());
+    await p.goto(planet === 'The Moon' ? '/planets/earth/moons/moon' : '/planets/' + planet.toLowerCase());
     await p.getByRole('button', { name: 'Explore scenes at ' + planet, exact: true }).click();
     await p.waitForTimeout(1400);
     const cdp = await p.context().newCDPSession(p);

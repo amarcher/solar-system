@@ -106,7 +106,7 @@ function offlineRoom(): Plugin {
         'scenes/io-flex.webp','scenes/copper-moon.webp','scenes/mercury-dawn.jpg','scenes/io-footprint.webp','scenes/venus-descent.jpg','scenes/uranus-year.jpg',
         'scenes/perseverance.webp','scenes/neptune-pass.jpg','scenes/pale.jpg',
         'data/PIA23645.jpg','data/blue-dot.json',
-        'terrain/mercury.bin', 'terrain/prokofiev.bin', 'scenes/prokofiev.jpg', 'terrain/venus.bin', 'data/neptune-1989.bin',
+        'terrain/mercury.bin', 'terrain/shackleton.bin', 'scenes/shackleton.webp', 'terrain/prokofiev.bin', 'scenes/prokofiev.jpg', 'terrain/venus.bin', 'data/neptune-1989.bin',
         'data/lola-slopes-v1.bin', 'data/bright_stars.json', 'textures/skybox/galaxy_milky_way_4k.jpg',
         'textures/skybox/galaxy_milky_way_2k.jpg', 'scenes/kraken-rock.webp',
         // Keep the full panorama tile sets on demand. The curved displays
