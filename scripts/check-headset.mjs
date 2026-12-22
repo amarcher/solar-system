@@ -9542,7 +9542,7 @@ try {
           c.position.set(c === left ? -0.2 : 0.2, 1.4, -0.2);
           c.quaternion.set(0, 0, 0, 1);
         }
-        return eye.parent.position.x;
+        return { position: eye.parent.position.toArray(), turn: eye.parent.quaternion.toArray() };
       });
       await page.waitForTimeout(120);
       await page.evaluate(() => trigger(1));
@@ -9550,7 +9550,10 @@ try {
       await page.evaluate(() => (device.controllers.right.position.x += 0.05));
       await panel('Put it back');
       await page.evaluate(() => (device.controllers.right.position.x += 0.1));
-      await page.waitForFunction((start) => Math.abs(eye.parent.position.x - start) > 2, start);
+      await page.waitForFunction(position => {
+        const current = eye.parent.position;
+        return current.distanceTo(current.clone().fromArray(position)) > 2;
+      }, start.position);
       await page.evaluate(() => device.controllers.left.updateButtonValue('trigger', 1));
       await page.waitForTimeout(140);
       await page.evaluate(() => {
@@ -9558,11 +9561,16 @@ try {
         device.controllers.right.position.x += 0.12;
         device.controllers.right.position.y += 0.18;
       });
-      await page.waitForFunction(() => eye.parent.scale.x < 35 && Math.abs(eye.parent.quaternion.z) > 0.05);
-      console.log(
-        'Spread and turn',
-        await page.evaluate(() => [eye.parent.scale.x, eye.parent.quaternion.z]),
-      );
+      // Home faces Saturn, so its yaw changes the individual quaternion
+      // components. Measure the inverse origin motion in the initial frame.
+      const gesture = await page.waitForFunction(turn => {
+        const { quaternion, scale } = eye.parent;
+        const delta = quaternion.clone().fromArray(turn).invert().multiply(quaternion);
+        const roll = -2 * Math.atan2(delta.z, delta.w);
+        const expected = Math.atan2(.18, .55 + .24);
+        if (scale.x < 35 && Math.abs(roll - expected) < .02) return { scale: scale.x, roll };
+      }, start.turn);
+      console.log('Spread and turn', await gesture.jsonValue());
       await page.evaluate(() => {
         trigger(0);
         device.controllers.left.updateButtonValue('trigger', 0);
@@ -9571,10 +9579,13 @@ try {
       await click('Put it back');
       await page.waitForFunction(() => Math.abs(eye.parent.scale.x - 40) < 0.001 && !panels()['Put it back']);
     }
-    // Orbits keep moving between sessions. Move the controller sideways
-    // if a foreground planet intercepts the ray, and confirm the hover.
-    for (const x of [.22, -.22, .45, -.45]) {
-      const before = await page.evaluate(x => { aimAt('jupiter', 0, false, x); return draws; }, x);
+    // Home faces Saturn. Approach from above the orbital plane as well
+    // as from the sides when inner planets intercept the controller ray.
+    for (const [x, y] of [[.22, 1.65], [-.22, 1.65], [.22, 1.35], [-.22, 1.35], [.45, 1.1], [-.45, 1.1]]) {
+      const before = await page.evaluate(([x, y]) => {
+        aimAt('jupiter', 0, false, x, [0, 0, 0, y]);
+        return draws;
+      }, [x, y]);
       await page.waitForFunction(n => draws >= n + 4, before);
       const labels = await page.evaluate(() => Object.keys(panels()));
       if (labels.includes('Jupiter')) break;
@@ -10038,7 +10049,15 @@ try {
     };
     await page.evaluate('window.readTransit='+readTransit.toString());
     await page.waitForFunction(()=>window.readTransit()?.gap>0);
-    await page.waitForFunction(()=>{const d=window.readTransit();return d?.near && d.gap<-.085 && d.shadow},{},{timeout:24000});
+    // Pause at the actual closest approach. The angular clearance depends
+    // on the initial heading and the inclined orbits of both moons.
+    await page.waitForFunction(()=>{
+      const d=window.readTransit();
+      if (!d?.near || d.gap >= 0) { window.lastGap = 0; return false; }
+      const receding = d.gap > window.lastGap;
+      window.lastGap = d.gap;
+      return receding && d.shadow?.facing.every(c=>c>0);
+    }, undefined, {timeout:24000});
     await click('Pause');
     await panel('Resume');
     const sample=await page.evaluate(()=>window.readTransit());
@@ -10096,6 +10115,14 @@ try {
       await click('Talk to Stella');
       await page.waitForFunction(() => !!window.finishMic);
     }
+    // Let the home row settle after the flight before pressing its exit.
+    await glance();
+    await page.waitForFunction(() => {
+      if (!panels().Leave) return false;
+      aimAt('Leave');
+      return scene.getObjectsByProperty('name', 'Control hint')
+        .some(m => m.visible && m.material.map.image._label === 'Leave');
+    });
     await click('Leave');
     await entry.waitFor();
     if (mode === 'VR' && mic) {
