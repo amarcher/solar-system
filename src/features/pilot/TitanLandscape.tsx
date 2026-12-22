@@ -1816,6 +1816,7 @@ export function TitanLandscape({
   const inspection = useMemo(() => new InspectionCamera(), []);
   const follow=useRef<number | null>(null);
   const surveyBlend=useRef(0);
+  const preparedSites = useMemo(() => new WeakSet<Group>(), []);
   useEffect(() => {
     const state = view.current;
     const ray = new Raycaster();
@@ -1869,9 +1870,6 @@ export function TitanLandscape({
     const cloudBase = 0.22;
     const belowClouds = amount >= cloudBase;
     uniforms.alpha.value = MathUtils.smoothstep(amount, 0, cloudBase);
-    if (resources.bed.current) resources.bed.current.visible = belowClouds;
-    if (resources.dry.current) resources.dry.current.visible = belowClouds && !mare;
-    if (resources.wet.current) resources.wet.current.visible = belowClouds && mare;
     const x = cruise?.east ?? 0,
       z = cruise?.south ?? 0;
     updateSite(uniforms, x, z, mare, view.current.paused ? 0 : dt, clock, view.current.inspection?.part,shower,false,drive?.before);
@@ -1953,6 +1951,21 @@ export function TitanLandscape({
       const w=gl.domElement.width*.5,h=gl.domElement.height*.5;
       uniforms.aperture.value.set(w,h,Math.hypot(w,h)*crossing.opening-3*(1-crossing.opening),4);
     }else uniforms.aperture.value.setW(-1);
+    // Submit the site's programs together before the first draw requests
+    // uniforms. During descent this gives the terrain the whole haze pass
+    // to link. Direct arrivals still benefit from batching the requests.
+    const site = mare ? resources.wet.current : resources.dry.current;
+    if (site && !preparedSites.has(site)) {
+      if (resources.dome.current) gl.compile(resources.dome.current, eye, local);
+      if (resources.bed.current) gl.compile(resources.bed.current, eye, local);
+      for (const child of site.children) {
+        if (child.visible) gl.compile(child, eye, local);
+      }
+      preparedSites.add(site);
+    }
+    if (resources.bed.current) resources.bed.current.visible = belowClouds;
+    if (resources.dry.current) resources.dry.current.visible = belowClouds && !mare;
+    if (resources.wet.current) resources.wet.current.visible = belowClouds && mare;
     const auto = gl.autoClear;
     try {
       gl.autoClear = false;
