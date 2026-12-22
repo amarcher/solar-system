@@ -116,6 +116,12 @@ try {
   ]) {
     const sender = await open(new URL('/?scene=' + scene, base).href, id);
     await sender.waitForTimeout(1400);
+    if (process.env.LOCAL_TIDE) {
+      await dock(sender, 'More');
+      await sender.getByRole('button', { name: 'Show the local tide' }).click();
+      await sender.getByRole('button', { name: 'Visit the near diamond' }).click();
+      await sender.waitForTimeout(1500);
+    }
     await dock(sender, 'More');
     await sender.getByRole('button', { name: 'Copy view link' }).click();
     const { link, frame, photo } = await sender.evaluate(() => window.shared);
@@ -125,6 +131,8 @@ try {
     await sender.close();
     const recipient = await open(link, id, id === 'ganymede');
     if (process.env.CYCLE) assert.ok(await recipient.evaluate(() => window.trio));
+    assert.equal(new URL(link).searchParams.get('localTide'), process.env.LOCAL_TIDE ? '1' : null);
+    if (process.env.LOCAL_TIDE) await recipient.locator('.local-tide').waitFor();
     const restored = await recipient.evaluate(() => window.sample);
     const error = compare(frame, restored);
     const result = await recipient.evaluate(async (before) => {
@@ -185,6 +193,13 @@ try {
     const movement = compare(frozen, resumed);
     assert.ok(movement.spin > 1 && Math.max(movement.angles.io, movement.angles.europa) > 1);
     assert.ok(movement.site < 0.000005, 'resume started flight');
+    if (process.env.LOCAL_TIDE) {
+      await recipient.locator('.local-tide__hide').press('Enter');
+      await recipient.locator('.local-tide').waitFor({ state: 'detached' });
+      await dock(recipient, 'More');
+      await recipient.getByRole('button', { name: 'Copy view link' }).click();
+      assert.ok(!new URL(await recipient.evaluate(() => window.shared.link)).searchParams.has('localTide'));
+    }
     if (process.env.CYCLE) {
       await recipient.keyboard.press('Space');
       await recipient.keyboard.press(']');
@@ -198,6 +213,20 @@ try {
       await recipient.getByRole('button', {name:'Copy view link'}).click();
       assert.equal(new URL(await recipient.evaluate(() => window.shared.link)).pathname.split('/')[2],
         id === 'io' ? 'io-heat' : 'resonance');
+    }
+    if (process.env.LOCAL_TIDE && id === 'europa') {
+      await recipient.goto(link);
+      await recipient.locator('.local-tide').waitFor();
+      await dock(recipient, 'More');
+      await recipient.getByRole('button', { name: 'Save view to journal' }).click();
+      await recipient.getByRole('button', { name: 'Save on this device' }).click();
+      const card = recipient.locator('dialog.logbook[open] article').first();
+      assert.match(await card.innerText(), /local tide/i);
+      const href = await card.locator('a').first().getAttribute('href');
+      assert.equal(new URL(href, base).searchParams.get('localTide'), '1');
+      await card.locator('a').first().click();
+      await recipient.locator('dialog.logbook[open]').waitFor({ state: 'detached' });
+      await recipient.locator('.local-tide').waitFor();
     }
     await recipient.close();
     assert.deepEqual(errors, []);

@@ -474,7 +474,7 @@ function Flight({ host, saved }: FlightProps) {
   const abovePass = place.feature === 'io-transit' && place.level === 'orbit';
   const [crossing, setCrossing] = useState<{ place: Place; status: string }>();
   const europaPass = place.feature === 'europa-eclipse';
-  const jupiterDisk = useJupiterDisk(watchSky && !pass && !europaPass ? galileanSky?.site : undefined, !!saved?.meanSky && world===orbitAt(location.pathname)?.moon);
+  const jupiterDisk = useJupiterDisk(watchSky && !pass && !europaPass ? galileanSky?.site : undefined, world===orbitAt(location.pathname)?.moon ? saved : undefined);
   const shareMoon = galileanSky && place.level === 'surface' && !place.ioPass;
   const mutual = europaPass && place.level === 'surface';
   const sharedEclipse = mutual && host.start === 'europa-eclipse' && !!saved?.phases && !entry.step;
@@ -2280,7 +2280,7 @@ function Flight({ host, saved }: FlightProps) {
   function snapshotLink(hold = false) {
     if(rise)return hold ? undefined : location.origin+riseLink;
     return viewLink(location.origin, place, {
-      aim: entry.aim, paused:hold || paused, eclipseTime: eclipse ? timeRef.current : undefined, skyFrame, meanSky:jupiterDisk?.natural, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
+      aim: entry.aim, paused:hold || paused, eclipseTime: eclipse ? timeRef.current : undefined, skyFrame, meanSky:jupiterDisk?.natural, localTide:!cinema && jupiterDisk?.tideVisible, site: readingSite, seaTime: seaClock.value, rain:shower.enabled, phase: inCycle ? clock.current : undefined, pace,
       circular, heat, insideIo, ioForcing: clock.ioForcing, portraitHeat, reference, light, acceleration, pullPair, fromPair: gravity, tidalArrows, tideSource, lapElapsed: clock.lapElapsed, callisto,
     });
   }

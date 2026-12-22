@@ -1,3 +1,4 @@
+import type { MoonDisplay } from './viewpoint';
 import { localTideRequest, tideHint, tideKey, tideReading } from './localTide';
 import { useMemo, useReducer } from 'react';
 import { Vector3, type Vector4 } from 'three';
@@ -36,6 +37,9 @@ export class JupiterDisk {
     this.light.sun = sun;
   }
   tideVisible = false;
+  get display(): MoonDisplay {
+    return { meanSky: this.natural, localTide: this.tideVisible };
+  }
   get tideLabel() {
     return this.tideVisible ? 'Hide the local tide' : 'Show the local tide';
   }
@@ -197,7 +201,14 @@ export class JupiterDisk {
   }
 }
 
-export function useJupiterDisk(site?: Companion, natural = false) {
+export function useJupiterDisk(site?: Companion, initial?: MoonDisplay) {
   const [, refresh] = useReducer(n=>n+1,0);
-  return useMemo(()=>site ? new JupiterDisk(site, refresh, natural) : undefined,[site,natural]);
+  // Initialize once per incoming snapshot. Later toggles belong to the
+  // visitor, including when they move between points on the same moon.
+  return useMemo(() => {
+    if (!site) return;
+    const disk = new JupiterDisk(site, refresh, initial?.meanSky);
+    disk.tideVisible = !!initial?.localTide;
+    return disk;
+  }, [site, initial]);
 }

@@ -67,15 +67,16 @@ export function destination(path: string): Destination | undefined {
   const scene = params.get('scene');
   if (!scene || !params.has('viewpoint') || new Set(params.keys()).size !== params.size) return;
   if (moon || scene === 'eclipse') {
-    const allowed = moon ? ['scene', 'viewpoint', 'phases', 'skySize'] : ['scene', 'viewpoint'];
+    const allowed = moon ? ['scene', 'viewpoint', 'phases', 'skySize', 'localTide'] : ['scene', 'viewpoint'];
     if ([...params.keys()].some((k) => !allowed.includes(k))) return;
     if (params.has('phases') && !readPhases(params.get('phases'))) return;
     if (params.has('skySize') && params.get('skySize') !== 'mean') return;
+    if (params.has('localTide') && params.get('localTide') !== '1') return;
     if (moon && scene === 'orbit' && readView('orbit', search, moon)) {
       params.set('moon', moon);
       const poster = sitePosters[moon as keyof typeof sitePosters];
       return {
-        title: moon[0].toUpperCase() + moon.slice(1),
+        title: moon[0].toUpperCase() + moon.slice(1) + (params.has('localTide') ? ' · Local tide' : ''),
         room: '/ar?' + params,
         cover: '/scenes/' + poster + '.webp',
       };

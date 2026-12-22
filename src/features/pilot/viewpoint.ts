@@ -18,7 +18,10 @@ import { inletCoordinate, photographic } from './kraken';
 // Stable IDs independent of the order of buttons in the lens picker.
 const eclipseLenses = ['wide', 'natural', 'telephoto', 'telescope'] as const;
 
-type View = {
+// Only explicit aids in a Galilean surface snapshot travel with the camera.
+export type MoonDisplay = { meanSky?: boolean; localTide?: boolean };
+
+type View = MoonDisplay & {
   ioForcing?: import('./ioForcing').IoForcing;
   tideSource?: import('./tideSource').TideSource;
   tidalArrows?: boolean;
@@ -27,7 +30,6 @@ type View = {
   fromPair?: PullPair;
   phases?: ReadonlyMap<string, number>;
   skyFrame?: SkyFrame;
-  meanSky?: boolean;
   site?: import('./ioHeat').IoSite;
   eclipseTime?: number;
   aim: Aim;
@@ -70,6 +72,7 @@ export function viewLink(origin: string, place: Place, view: View) {
     if (!eclipse) {
       url.pathname = '/planets/jupiter/moons/' + place.moon;
       if (view.meanSky) url.searchParams.set('skySize','mean');
+      if (view.localTide) url.searchParams.set('localTide','1');
     }
     url.searchParams.set('scene', eclipse ? 'europa-eclipse' : 'orbit');
     const cruise = aim.cruise;
@@ -192,6 +195,8 @@ export function readView(start: Host['start'], search: string, moon?: string): V
     const phases = readPhases(params.get('phases'));
     const surface: View = { aim, paused: !!phases || !!paused, phases };
     if (params.get('skySize')==='mean' && params.getAll('skySize').length===1) surface.meanSky = true;
+    if (params.get('scene') === 'orbit' && params.getAll('localTide').length === 1 && params.get('localTide') === '1')
+      surface.localTide = true;
     // Optional resonance suffix follows either a stationary or a flying site.
     if (rest.length === 5 || rest.length === 12) {
       const [phase, circular, speed] = rest.splice(-3);
