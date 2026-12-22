@@ -34,6 +34,7 @@ import './SceneLabels.css';
 
 interface PlanetMeshProps {
   melas?: boolean;
+  olympus?: boolean;
   stormGuide?: import('../../features/pilot/stormGuide').StormGuide;
   skyFrame?: import('../../features/pilot/skyFrame').SkyFrame;
   lightning?: import('../../features/pilot/lightning').JovianLightning;
@@ -60,8 +61,8 @@ interface PlanetMeshProps {
 
 const TWO_PI = Math.PI * 2;
 
-export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, melas, stormGuide, skyFrame, lighting, rotationRef, background, teachingPhases, planet, onClick, showLabel = true, showMoons = false, paused = false, timeScale = 1, useRealRotation = false, timeRef }: PlanetMeshProps) {
-  const morningSet = useRef(false);
+export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, olympus, melas, stormGuide, skyFrame, lighting, rotationRef, background, teachingPhases, planet, onClick, showLabel = true, showMoons = false, paused = false, timeScale = 1, useRealRotation = false, timeRef }: PlanetMeshProps) {
+  const morningSet = useRef<boolean | undefined>(undefined);
   const hitRadius = Math.max(planet.visualRadius * 3, 1);
   const sizing = useContext(GlobeSizing);
   const mark = useRef<Mesh>(null);
@@ -206,13 +207,13 @@ export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, melas
       closeEarth.align(meshRef.current.rotation.y, cloudRef.current.rotation.y);
   });
   useFrame(() => {
-    if (!melas) morningSet.current = false;
-    if (melas && !morningSet.current && !useRealRotation && axisRef.current && meshRef.current) {
+    if (!melas) morningSet.current = undefined;
+    if (melas && morningSet.current !== !!olympus && !useRealRotation && axisRef.current && meshRef.current) {
       const sun = getPlanetPosition('sun');
       if (sun) {
         const local = axisRef.current.worldToLocal(new Vector3().copy(sun));
-        meshRef.current.rotation.y = melasSpin(local.x, local.z);
-        morningSet.current = true;
+        meshRef.current.rotation.y = melasSpin(local.x, local.z, olympus);
+        morningSet.current = !!olympus;
       }
     }
     if (skyFrame && meshRef.current)

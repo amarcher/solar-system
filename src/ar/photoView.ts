@@ -6,7 +6,7 @@ import { isSelk, selkRadar, selkDetails, selkBrief } from '../features/dragonfly
 import { windRequest, type Winds } from '../features/pilot/jovianWind';
 import { goldBrief, goldCommand, goldCredit, goldInfrared, goldReport, goldVisible } from '../voice/escapade';
 import type { Flyby } from '../features/clipper/model';
-import { melasPlate, reliefBrief, reliefView } from './melasModel';
+import { melasPlate, olympusPlate, reliefBrief, reliefView } from './melasModel';
 import { RoverView, roverImage, singingImage } from './roverView';
 import { clipperBrief, clipperCommand, clipperImage, clipperReport } from '../voice/clipper';
 import { terraCommand, terraCredit, terraDates, terraHome, terraReport } from '../voice/terra';
@@ -109,13 +109,13 @@ export function photoView(id: string, head: Vector3, heading: Vector3, fromRepor
   const goldSplit = id === 'escapade-ir' ? 1 : id === 'escapade-visible' ? 0 : id === 'escapade' ? .5 : undefined;
   const landing = id === 'landingMap' || id === 'selk' || id === 'region';
   const coast = id === 'coast' || id === 'survey' || id === 'aerial' ? coastView(id) : undefined;
-  const image = descentPhoto(id) ?? (id === apollo.code ? apollo : id === 'haumea' ? haumea : id === 'odyssey' ? odyssey : isSelk(id) ? selkRadar : id === auroraPhoto.code ? auroraPhoto : id === 'gale-sunset' ? gale : id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id)));
+  const image = descentPhoto(id) ?? (id === apollo.code ? apollo : id === 'haumea' ? haumea : id === 'odyssey' ? odyssey : isSelk(id) ? selkRadar : id === auroraPhoto.code ? auroraPhoto : id === 'gale-sunset' ? gale : id === 'hexagon' ? hexagon : id === 'earth-storm' || id === 'earth-over' || id === 'storm-winds' ? earthStorm : id === 'olympus' ? olympusPlate : id === 'melas' ? melasPlate : id === 'perseverance' ? singingImage : id === 'curiosity' ? roverImage : id === 'clipper-earth' ? clipperPair : goldSplit !== undefined ? goldPair : id === 'terra' ? terraPair : ioPhoto(id) ?? (id === 'canyons' ? canyons : id === 'huygens' ? huygens : coast ? cassini.coast : id === 'beta-carinae' ? coronagraph : id === 'opal' || id === 'red-spot' ? opal : landing ? landingMap : id === 'polar' || id === 'kraken' ? cassini.polar : id === 'vims' ? cassini.vims : mosaicFor(id)));
   if (!image) return;
   const { anchor, yaw } = placePhoto(head, heading);
   const storm = id === 'red-spot' ? spotCrop() : undefined;
   const target = id === 'kraken' ? pinpoint(true,'zoom in') : undefined;
   const site = id === 'crater' || id === 'dunes' ? radarDetail(id) : landing && id !== 'landingMap' ? landingFeature(id === 'selk') : undefined;
-  return { canyon:undefined as import('./melasFlight').MelasFlight | undefined, winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph || image === gale || image === hexagon ? new ObservationSequence(image) : undefined,
+  return { canyon:undefined as import('./melasFlight').MelasFlight | undefined, winds: (id === 'storm-winds' ? 'flow' : 'off') as Winds, earth: image === earthStorm ? { direct: false, value: id === 'earth-over' ? 0 : 1 } : undefined, flyby: undefined as Flyby | undefined, relief: image === olympusPlate ? reliefView('olympus') : image === melasPlate ? reliefView() : undefined, rover: image === singingImage ? new RoverView('perseverance') : image === roverImage ? new RoverView() : undefined, divider: image === orionPair || image === goldPair || image === terraPair || image === clipperPair ? {value: goldSplit ?? .5} : undefined, coast, player:image === coronagraph || image === gale || image === hexagon ? new ObservationSequence(image) : undefined,
     descentOrigin: undefined as import('../features/dragonfly/descent').DescentId | undefined,
     odysseyOrigin: undefined as { detail?: Vector2 } | undefined,
     pebbles:false, playback:'loading' as ClipStatus, galaxy: undefined as number | undefined, image, anchor, yaw, fromReport, credits: false, feature: site?.feature ?? target?.feature, marker: storm?.marker ?? site?.marker ?? target?.marker, status: 'loading' as 'loading' | 'ready' | 'failed', detail: storm?.detail ?? site?.detail ?? target?.detail };
@@ -133,6 +133,7 @@ export function adjacentPhoto(view: PhotoView, step: 1 | -1) {
   if (image === hexagon) return 'hexagon';
   if (image === coronagraph) return 'beta-carinae';
   if (image === opal || image === earthStorm) return 'opal';
+  if (image === olympusPlate) return 'olympus';
   if (image === melasPlate) return 'melas';
   if (image === singingImage) return 'perseverance';
   if (image === roverImage) return 'curiosity';
@@ -150,7 +151,7 @@ export function archiveRequest(message:string, current?:PhotoView) {
   if (odysseyCommand(message, false)) return 'odyssey';
   if (showGale(message)) return 'gale-sunset';
   if (showHexagon(message)) return 'hexagon';
-  if (/^(?:hey )?(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you|i) )?(?:show|see|explore|open|fly|take|bring) (?:(?:me|us) )?(?:(?:to|through|over|into) )?(?:the )?(?:valles marineris|melas chasma)(?: on mars)?[.!?]?$/i.test(message.trim())) return 'melas';
+  if (/^(?:hey )?(?:stella,? )?(?:please )?(?:(?:can|could|would) (?:we|you|i) )?(?:show|see|explore|open|fly|take|bring) (?:(?:me|us) )?(?:(?:to|through|over|into) )?(?:the )?(?:valles marineris|melas chasma|olympus mons)(?: on mars)?[.!?]?$/i.test(message.trim())) return /olympus/i.test(message) ? 'olympus' : 'melas';
   if (current?.relief && /^(?:next|previous) (?:photo|image|picture)[.!?]?$/i.test(message.trim())) return;
   if (current?.image === selkRadar) {
     const local = mapCommand(message, 'selkRadar');
@@ -194,7 +195,7 @@ export function photoBrief(view: PhotoView, immersive=false) {
       return odysseyBrief + (view.detail ? ' Enlarged detail.' : ' Full triptych.');
     }
     if (image.instrument === 'mola') {
-      if (view.status !== 'ready') return view.status === 'failed' ? 'Melas elevation data unavailable. Offer Back.' : 'Loading the Mars elevation model.';
+      if (view.status !== 'ready') return view.status === 'failed' ? 'Mars elevation data unavailable. Offer Back.' : 'Loading the Mars elevation model.';
       return reliefBrief(view.relief!,immersive?'vr':'xr');
     }
     if (image.instrument === 'mastcam') {

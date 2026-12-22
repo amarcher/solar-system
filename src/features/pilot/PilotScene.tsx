@@ -19,8 +19,8 @@ import { lunarArt } from './lunarGuide';
 import { TychoCredit } from './TychoCredit';
 import { sizeRequest, stretchLapRequest } from './portraitGuide';
 import { MelasMap } from './MelasMap';
-import { melasPair, reliefBrief, type Relief } from '../../ar/melasModel';
-import { melasSite, melasRoute } from './melas';
+import { melasPair, summitMarks, reliefBrief, type Relief } from '../../ar/melasModel';
+import { melasSite, melasRoute, summitPair, type MarsRegion } from './melas';
 import { cloudWorld } from './cloudWorld';
 import { RockyCredit } from '../../components/detail/RockyCredit';
 import { planetFlight, rockyWorld, melasGrid, loadTerrain, type FlightPlanet } from './rockyWorld';
@@ -155,9 +155,9 @@ type MapOrigin = { view: MapView; paused: boolean; seconds: number };
 function planetArrival(planet: FlightPlanet, reduced: boolean, route?: ReturnType<typeof melasRoute>): { place: Place; aim: Aim } {
   const place: Place = { planet, level: 'sky' };
   if (planet === 'mars') {
-    const cruise = { ...launch(planet), height: .0005, clearance: .0005, moving: !reduced, tilt: 1 };
+    const cruise = { ...launch(planet), throttle: route?.region === 'olympus' ? .4 : 1, height: .0005, clearance: .0005, moving: !reduced, tilt: 1 };
     return {
-      place: { ...place, melas: true, mappedRoute: !!route, site: route?.site ?? melasSite() },
+      place: { ...place, melas: true, olympus: route?.region === 'olympus', mappedRoute: !!route, site: route?.site ?? melasSite() },
       aim: { ...neutral(), cruise, yaw: route?.yaw ?? -1.73, pitch: route ? -.09 : .045, zoom: .6,
         melasLeg: route && {remaining:route.remaining, yaw:route.yaw} },
     };
@@ -362,7 +362,9 @@ function Flight({ host, saved }: FlightProps) {
       case 'orbit': {
         const orbit = orbitAt(location.pathname)!;
         if (!orbit.moon && planetFlight(orbit.planet) && new URLSearchParams(location.search).get(rockyWorld(orbit.planet) ? 'terrain' : 'clouds') === '1') {
-          return { step: 0, ...planetArrival(orbit.planet, reduced, melasRoute(new URLSearchParams(location.search).get('melas'))) };
+          const query = new URLSearchParams(location.search);
+          const route = melasRoute(query.get('olympus'), 'olympus') ?? melasRoute(query.get('melas'));
+          return { step: 0, ...planetArrival(orbit.planet, reduced, route) };
         }
         return {step:0, place: saved ? {...orbit,level:'surface'} : orbit,aim:saved?.aim ?? neutral()};
       }
@@ -782,21 +784,22 @@ function Flight({ host, saved }: FlightProps) {
       ...view,yaw:flight.bearing-Math.PI,elevation:fixed?.09:.34,zoom:fixed?1.18:1,framing:true,
     }}});
   });
-  function openMelas() {
-    if (chart) return;
+  function openMelas(region: MarsRegion = place.olympus ? 'olympus' : 'melas') {
+    if (chart?.region === region) return;
     close();
     const token = ++flightRequest.current;
     void loadTerrain('mars').then(()=>{
       if (token !== flightRequest.current) return;
-      const grid=melasGrid();
-      if (!grid) { setTerrainStatus('Canyon map unavailable'); return; }
-      setChart({grid,raised:false,marks:[]});
+      const grid=melasGrid(region);
+      if (!grid) { setChart(undefined); setTerrainStatus('Elevation map unavailable'); return; }
+      const marks = region === 'olympus' ? summitMarks() : [];
+      setChart({region,grid,raised:false,marks});
     });
   }
   function flyMap() {
     const pair = chart && melasPair(chart);
     if (!pair) return;
-    const route = melasRoute(pair);
+    const route = melasRoute(pair, chart?.region);
     if (!route) return;
     setChart(undefined);
     const start=planetArrival('mars',reducedMotion,route);
@@ -1206,7 +1209,7 @@ function Flight({ host, saved }: FlightProps) {
           const next = pullBack(place);
           if (planetFootprint?.length === 3) {
             next.departure = [...planetFootprint];
-            if (place.melas) next.melas = true;
+            if (place.melas) { next.melas = true; next.olympus = place.olympus; }
           }
           if (pass || mutual) next.observerOffset = europaObserver(entry.aim.cruise);
           move(next, undefined, !dated && !entry.aim.sunrise);
@@ -1784,9 +1787,14 @@ function Flight({ host, saved }: FlightProps) {
       const answer = lightning.answer(question) ?? (titan?titanSound:windSound).answer(question);
       if (answer) return answer;
     }
+    if (world==='mars' && !shared && !dated && /^(?:show|open|visit|take|fly)(?: me| us)? (?:to |over )?(?:the )?(?:olympus mons|summit)(?: map)?[.!]?$/i.test(question.trim())) {
+      openMelas('olympus');
+      return 'Opening the Olympus Mons summit map. Offer “fly this route” to cross the western rim.';
+    }
     if (world==='mars' && /^(?:show|open)(?: me)? (?:the )?(?:canyon|melas|route|elevation) map[.!]?$/i.test(question.trim())){
-      openMelas();
-      return 'Opening the Melas Chasma elevation map. Select two points.';
+      const summit = (chart ? chart.region === 'olympus' : place.olympus) && !/canyon|melas/i.test(question);
+      openMelas(summit ? 'olympus' : 'melas');
+      return summit ? 'Opening the Olympus Mons elevation map.' : 'Opening the Melas Chasma elevation map. Select two points.';
     }
     if(chart && /^(?:fly (?:this|the) route|fly there)[.!]?$/i.test(question.trim())){
       if(!melasPair(chart)) return 'Pick a start and destination first.';
@@ -1908,7 +1916,13 @@ function Flight({ host, saved }: FlightProps) {
       return titanMeter.answer(question, !!entry.aim.mare);
     }
   }
-  function startPlanetFlight(planet: FlightPlanet) {
+  function startPlanetFlight(planet: FlightPlanet | 'olympus') {
+    if (planet === 'olympus') {
+      const start = planetArrival('mars', reducedMotion, melasRoute(summitPair, 'olympus'));
+      move(start.place, start.aim);
+      close();
+      return 'Opening the Olympus Mons caldera flight on Mars. Wait for the new viewpoint.';
+    }
     if (place.level === 'sky' && place.planet === planet) {
       if (!entry.aim.cruise?.moving) {
         send('fly');
@@ -2543,7 +2557,7 @@ function Flight({ host, saved }: FlightProps) {
   };
   return (
     <div className="pilot" data-cinema={cinema} data-tycho={place.feature === 'tycho'}>
-      {chart && <MelasMap view={chart} close={()=>setChart(undefined)} fly={flyMap}
+      {chart && <MelasMap view={chart} switchRegion={openMelas} close={()=>setChart(undefined)} fly={flyMap}
         mark={v=>setChart({...chart, marks:chart.marks.length===1 ? [...chart.marks,v] : [v]})}/>}
       {photo && <JupiterPhoto {...photo} voice={host.stella} talking={host.talking} />}
       <Publish
@@ -2745,7 +2759,7 @@ function Flight({ host, saved }: FlightProps) {
                     () => showMoonShadow(shadowVisit ? 'restore' : 'stage', true))}
                 {jupiterDisk && button('tidal',jupiterDisk.tideLabel,()=>{jupiterDisk.toggleTide();close();},jupiterDisk.tideVisible)}
                 {jupiterDisk && button('angular',diskLabel,()=>{jupiterDisk.toggle(); close();},jupiterDisk.natural)}
-                {world==='mars' && button('radar','Melas Chasma route map',openMelas)}
+                {world==='mars' && button('radar',place.olympus?'Olympus Mons route map':'Melas Chasma route map',()=>openMelas())}
                 {overDunes &&
                   modelReady &&
                   !entry.aim.dragonfly &&

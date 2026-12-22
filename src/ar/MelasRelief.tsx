@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MathUtils, BufferGeometry, Vector3, type Group, type Vector2 } from 'three';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { canyonGeometry, sectionGeometry, width, height, metre, readings, type Relief } from './melasModel';
+import { canyonGeometry, sectionGeometry, regionWidth, height, metre, readings, type Relief } from './melasModel';
 
 // Both eyes see one mesh. Scaling the local vertical also transforms the
 // slope normals, without touching the headset pose or projection.
@@ -13,18 +13,18 @@ export function MelasRelief({
   view: Relief & { grid: DataView };
   press: (point: Vector2) => void;
 }) {
-  const geometry = useMemo(() => canyonGeometry(view.grid), [view.grid]);
+  const geometry = useMemo(() => canyonGeometry(view.grid, view.region), [view.grid, view.region]);
   const sides = useMemo(() => sectionGeometry(geometry), [geometry]);
   const measure = useMemo(() => {
     const pair = readings(view).sort((a, b) => b.elevation - a.elevation);
     if (pair.length !== 2) return;
     const [high, low] = pair;
-    const z = high.elevation * metre;
+    const z = high.relief * metre;
     return new BufferGeometry().setFromPoints([
       new Vector3(high.x, high.y, z),
       new Vector3(low.x, low.y, z),
       new Vector3(low.x, low.y, z),
-      new Vector3(low.x, low.y, low.elevation * metre),
+      new Vector3(low.x, low.y, low.relief * metre),
     ]);
   }, [view]);
   useEffect(
@@ -65,7 +65,7 @@ export function MelasRelief({
           />
         </mesh>
         <mesh position-z={-0.048} raycast={() => {}}>
-          <planeGeometry args={[width, height]} />
+          <planeGeometry args={[regionWidth(view.region), height]} />
           <meshBasicMaterial color="#301b1a" side={DoubleSide} toneMapped={false} />
         </mesh>
         {measure && (
@@ -74,7 +74,7 @@ export function MelasRelief({
           </lineSegments>
         )}
         <mesh
-          name="Melas Chasma"
+          name={view.region === 'olympus' ? 'Olympus Mons' : 'Melas Chasma'}
           geometry={geometry}
           onPointerDown={(e) => {
             e.stopPropagation();
@@ -106,8 +106,8 @@ export function MelasRelief({
             }`}
           />
         </mesh>
-        {readings(view).map(({ x, y, elevation }, i) => (
-          <mesh key={i} name={'Melas marker ' + i} position={[x, y, elevation * metre]} raycast={() => {}}>
+        {readings(view).map(({ x, y, relief }, i) => (
+          <mesh key={i} name={'Melas marker ' + i} position={[x, y, relief * metre]} raycast={() => {}}>
             <cylinderGeometry args={[0.009, 0.009, 0.018, 16]} />
             <meshBasicMaterial color={i ? '#ffc661' : '#c6f6ff'} toneMapped={false} />
           </mesh>

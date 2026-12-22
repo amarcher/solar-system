@@ -57,8 +57,12 @@ const patterns = {
     pigment*=mix(vec3(1.),vec3(.68,.60,.54),cliff)*(1.+.57*ledges*beds);
     float sand=(1.-cliff)*(.14+.58*smoothstep(-.36,.21,fold+.2*chips));
     vec3 wind=vec3(8.7,6.7,2.9);
-    float phase=dot(p,wind)+10.*fold+3.5*crystals(p*.88)+.29*chips;
+    float phase=dot(p,wind)+14.*fold+6.*crystals(p*1.34)+1.7*chips;
     float dune=sin(phase+.62*sin(phase));
+    // Dust and talus at tens of metres, fading before they alias.
+    float resolved=1.-smoothstep(.003,.014,footprint);
+    float fleck=crystals(p*24.)+.46*crystals(p*57.);
+    pigment*=1.+resolved*(.34*fleck+.19*crystals(p*13.+fold));
     slope=wind*sand*.018*cos(phase+.62*sin(phase))*(1.+.62*cos(phase));
     pigment*=mix(vec3(.60,.50,.46),vec3(1.24,1.35,1.36),sand)*(.93+.33*sand*dune+.29*chips);
   `,

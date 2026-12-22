@@ -1,6 +1,6 @@
 import { WindTrails } from './WindTrails';
 import { MelasRelief } from './MelasRelief';
-import { melasPlate, reliefCaption } from './melasModel';
+import { melasPlate, olympusPlate, reliefCaption } from './melasModel';
 import { loadMelas } from '../features/pilot/melas';
 import { RoverArc } from './RoverArc';
 import { fornax, fornaxSpan } from '../features/atlas/fornax';
@@ -108,9 +108,9 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
   useEffect(() => {
     if(player) return player.attach(setMap, playback=>report(image,playback==='failed'?'failed':'ready',playback));
     let live = true;
-    if (image === melasPlate) {
+    if (image === melasPlate || image === olympusPlate) {
       if (loadedGrid) return;
-      loadMelas().then(grid=>{ if(live) report(image,'ready',undefined,grid); },
+      loadMelas(image === olympusPlate ? 'olympus' : 'melas').then(grid=>{ if(live) report(image,'ready',undefined,grid); },
         ()=>{ if(live) report(image,'failed'); });
       return ()=>{live=false;};
     }

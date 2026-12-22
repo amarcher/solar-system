@@ -174,3 +174,17 @@ The outer third of a degree blends into the global grid before takeoff.
 A failed local download retains the global grid. The scene starts near
 10.61° S, 284.98° E and faces south along the wall of Melas Chasma.
 The sky, spin rate, fine rock layers and sand are illustrated.
+
+### Olympus Mons
+
+Run `python3 scripts/build-olympus.py` to reproduce `olympus.bin` from
+[MGS MOLA MEGDR MEGT44N180HB](https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/meg128/megt44n180hb.xml).
+The 768 × 512 crop spans 224.75–230.75° E and 16.125–20.125° N.
+It preserves signed big-endian metres and interpolated bins. The route
+map uses 256 × 192 sample centres starting 128 cells from the top left.
+The standard parallel for the local model is 18.375° N. Subtracting
+19,000 m centres the tabletop mesh without changing the elevation readings.
+The globe resamples the grid on its streaming mesh. The map fades into
+the global terrain over the outer third of a degree. Fine textures, sky,
+illumination and flight speed are artistic. [NASA’s summit imagery](https://science.nasa.gov/photojournal/olympus-mons-summit/)
+provides context for the location.

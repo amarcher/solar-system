@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Climb the Olympus Mons summit rim
+
+[Fly from the caldera floor](https://spaceexplorer.tech/planets/mars?scene=orbit&terrain=1&olympus=34904-30768), choose Olympus Mons in Mars scenes or ask Stella “Fly over Olympus Mons”. The route gains 2.60 km between two MOLA samples. In More, open the map to choose two new points, switch to Melas Chasma or copy a flight link. Browser flight follows the globe. Steering releases the route. Reduced motion starts in a hover.
+
+In the headset ask “Show me Olympus Mons”. Choose true scale or raised relief, select two pins, or in VR choose Enter caldera to hover on the suggested route. Say “start flying”, “hover”, or “back to the map”. The local flight uses a 1:200 model. AR stays at the table and offers the marked route in the browser after leaving XR. The MOLA data includes interpolation. Sky, surface detail and lighting are illustrative. See [terrain sources](../public/terrain/README.md#olympus-mons).
+
+Run `OLYMPUS=1 node scripts/check-melas-map.mjs http://localhost:4331` for desktop and touch. With the scripted guide server, use `NAMED_FLIGHT=1 node scripts/check-guide.mjs http://localhost:4393` and `XR_GUIDE=http://localhost:4393 MELAS=1 OLYMPUS=1 node scripts/check-headset.mjs http://localhost:4331`. Add `ROOM_GUIDE=1 MELAS_TRIP=1` for AR and web handoff. Omit OLYMPUS for Melas. Physical headset comfort and live microphone verification remain open.
+
 ### Follow a moon across Jupiter’s system
 
 [Open Europa’s tides](https://spaceexplorer.tech/?scene=europa-flex) and select another moon on the small orbit map. The camera lifts toward a view of Jupiter and the orbital paths, then follows the moving destination. Choose a different moon during the flight to redirect it. Pausing the moons leaves the camera free. Reduced motion goes straight to the new viewpoint. The shared browser camera handles mouse and touch. Headset tracking stays independent.

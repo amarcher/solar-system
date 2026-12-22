@@ -1,4 +1,4 @@
-import { loadMelas, melasMeters } from './melas';
+import { loadMelas, melasMeters, type MarsRegion } from './melas';
 import { cloudWorld, type CloudWorld } from './cloudWorld';
 export const rocks = {
   mercury: {
@@ -37,18 +37,22 @@ export type FlightPlanet = RockyWorld | CloudWorld;
 export function planetFlight(id: string): id is FlightPlanet {
   return rockyWorld(id) || cloudWorld(id);
 }
+let olympus: DataView | undefined;
 let melas: DataView | undefined;
 const maps = new Map<RockyWorld, Uint8Array | null>();
 const pending = new Map<RockyWorld, Promise<void>>();
-export function melasGrid() {
-  return melas;
+export function melasGrid(region: MarsRegion = 'melas') {
+  return region === 'olympus' ? olympus : melas;
 }
 export function terrainMapped(id: RockyWorld) {
   return !!maps.get(id);
 }
 export function terrainSource(id: RockyWorld) {
   const grid = maps.get(id);
-  if (id === 'mars' && grid && melas) return 'MOLA regional elevations include the 128-sample-per-degree Melas Chasma grid.';
+  if (id === 'mars' && grid && (melas || olympus)) {
+    const regions = [melas && 'Melas Chasma', olympus && 'Olympus Mons'].filter(Boolean);
+    return 'MOLA elevations include 128 samples per degree at ' + regions.join(' and ') + '.';
+  }
   if (grid === null) return 'The regional map was unavailable. All terrain is simulated.';
   return grid
     ? 'Regional elevations use ' + rocks[id].source + '.'
@@ -69,7 +73,12 @@ export function loadTerrain(id: RockyWorld) {
             await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
           );
           if (grid.length !== 2880 * 1440) throw Error('Unexpected terrain dimensions');
-          if (id === 'mars') melas = await loadMelas().catch(() => undefined);
+          if (id === 'mars') {
+            [melas, olympus] = await Promise.all([
+              loadMelas().catch(() => undefined),
+              loadMelas('olympus').catch(() => undefined),
+            ]);
+          }
           maps.set(id, grid);
         } catch {
           // Pin the fallback for this session. Never replace the ground mid-flight.
@@ -97,7 +106,8 @@ export function terrainMeters(id: RockyWorld, longitude: number, latitude: numbe
   // Converge to one height at each pole.
   const polar = Math.abs(v - y) * 2;
   const coarse = rocks[id].base + rocks[id].step * (h + (grid[i] - h) * polar);
-  return id === 'mars' && melas && grid === maps.get(id)
-    ? melasMeters(melas, longitude > Math.PI ? longitude - 2*Math.PI : longitude, latitude, coarse)
-    : coarse;
+  if (id !== 'mars' || grid !== maps.get(id)) return coarse;
+  const region = latitude > 0 ? 'olympus' : 'melas';
+  const crop = melasGrid(region);
+  return crop ? melasMeters(crop, longitude > Math.PI ? longitude - 2*Math.PI : longitude, latitude, coarse, region) : coarse;
 }

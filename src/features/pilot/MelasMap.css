@@ -21,7 +21,17 @@
   gap: 6px;
   padding: 8px 10px 8px 18px;
 }
-.melas-map strong,
+.melas-map select {
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  color-scheme: dark;
+  background: #0c1421;
+  border: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.melas-map select,
 .melas-map output {
   margin-right: auto;
 }
@@ -58,6 +68,7 @@
 }
 .melas-map canvas {
   width: 100%;
+  height: 100%;
   display: block;
   touch-action: manipulation;
   cursor: crosshair;

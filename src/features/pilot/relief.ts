@@ -227,7 +227,7 @@ function sample(p: Vector3, id: TerrainId, color: Color) {
     }
     const bluff = smooth(plain + .18*(bed-.5), .46, .64);
     color.setRGB(.34,.112,.049).multiplyScalar(.63 + .55*dust + .36*bed - .48*bluff);
-    return floor + (1-melasWeight(lon,lat))*(.00082*bluff + grain*.72);
+    return floor + (1-melasWeight(lon,lat,lat > 0 ? 'olympus' : 'melas'))*(.00082*bluff + grain*.72);
   }
   if (id !== 'moon' && id !== 'europa') return jovianGround(p, id, color);
   const europa = id === 'europa';
@@ -445,11 +445,13 @@ export function buildTile(tile: Tile, radius: number, id: TerrainId, coarse?: Bu
     const seed = 1 + key * rockCount + r;
     direction(face, u + rand(seed * 71), v + rand(seed * 73), dir);
     sample(dir, id, color);
-    const size =
+    toBody(dir, normal);
+    const mapped = id === 'mars' ? melasWeight(Math.atan2(-normal.z, normal.x),
+      Math.asin(normal.y), normal.y > 0 ? 'olympus' : 'melas') : 0;
+    const size = (1 - mapped) *
       (id === 'moon' && elevation(toBody(dir, body)) ? 0 : 1) *
       (0.00009 + 0.00038 * rand(seed * 97) ** 5) *
       (id === 'europa' ? 0.55 : 1);
-    toBody(dir, normal);
     base.copy(normal).multiplyScalar(1 + groundHeight(dir, id) - size * 0.23);
     color.multiplyScalar(0.39 + 0.41 * rand(seed * 43));
     const angle = rand(seed) * 6.28;

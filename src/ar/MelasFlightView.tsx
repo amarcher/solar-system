@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BackSide, BufferGeometry, Float32BufferAttribute, type Group } from 'three';
-import { altitude, col, row, metresPerUnit, type MelasFlight } from './melasFlight';
+import { altitude, row, metresPerUnit, type MelasFlight } from './melasFlight';
 
 // Preserve every measured cell across the selectable region. A coarser
 // skirt extends into the surrounding MOLA crop beyond the dust horizon.
@@ -13,7 +13,7 @@ function axis(count: number) {
   }
   return result;
 }
-function flightMesh(grid: DataView) {
+function flightMesh(grid: DataView, col: number) {
   const x = axis(256),
     z = axis(192),
     n = x.length;
@@ -116,7 +116,7 @@ void main(){
 
 export function MelasFlightView({ flight, arrived }: { flight: MelasFlight; arrived: () => void }) {
   const terrain = useRef<Group>(null);
-  const mesh = useMemo(() => flightMesh(flight.grid), [flight.grid]);
+  const mesh = useMemo(() => flightMesh(flight.grid, flight.col), [flight.grid, flight.col]);
   const uniforms = useMemo(() => ({ eye: { value: flight.eye } }), [flight]);
   useEffect(() => () => mesh.dispose(), [mesh]);
   useFrame((_, dt) => {
@@ -136,7 +136,7 @@ export function MelasFlightView({ flight, arrived }: { flight: MelasFlight; arri
         />
       </mesh>
       <group ref={terrain} scale={1 / metresPerUnit}>
-        <mesh name="Melas flight" geometry={mesh} userData={{ flight }} raycast={() => {}} frustumCulled={false}>
+        <mesh name={flight.olympus ? 'Olympus flight' : 'Melas flight'} geometry={mesh} userData={{ flight }} raycast={() => {}} frustumCulled={false}>
           <shaderMaterial vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms} toneMapped={false} />
         </mesh>
       </group>
