@@ -263,7 +263,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3901,6 +3901,30 @@ try {
         console.log(await p.evaluate(()=>[Object.keys(panels()),messages.slice(-4).map(m=>m.slice(0,320))]),guideErrors);
         throw error;
       }
+      await browser.close();process.exit(0);
+    }
+    if (process.env.PLUME_STORY) {
+      await p.waitForFunction(()=>window.guide);
+      const heard = text=>p.waitForFunction(text=>messages.some(m=>m.includes(text)),text);
+      try {
+        await say('Open the Enceladus story');
+        await heard('Cassini catches a plume');
+        await say('When was this taken?');
+        await heard('NASA released it on March');
+        await say('Show me the photo');
+        await heard('Cassini PIA14599');
+        await say('Next photo');
+        await heard('Cassini PIA11688');
+        await say('Back to the model');
+        await heard('Across the limb.');
+        await say('Compare the grains');
+        await p.waitForFunction(()=>!!scene.getObjectByName('145 m/s ice grain'));
+        await say('Back to the story');
+        await p.waitForFunction(()=>!scene.getObjectByName('Enceladus exhibit'));
+        await p.waitForFunction(()=>messages.at(-1)?.includes('Cassini catches a plume') || messages.filter(m=>m.includes('Cassini catches a plume')).length>=2);
+        assert.deepEqual(guideErrors,[]);
+        console.log(room?'Room':'VR','Enceladus story, observations, grains and return passed');
+      } catch(e) { console.log(await p.evaluate(()=>[Object.keys(panels()),messages.slice(-5).map(m=>m.slice(0,300))]),guideErrors);throw e; }
       await browser.close();process.exit(0);
     }
     if (process.env.GAIA) {

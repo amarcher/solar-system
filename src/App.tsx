@@ -2061,6 +2061,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}
         notice={voice.micError?'Stella could not connect.':undefined}/>}
       {news.atlas ? <AtlasDialog atlas={news.atlas} browse={news.browsePhoto} back={news.back} hangUp={voice.status==='off'?undefined:voice.toggle} /> :
+        news.reader?.plumes ? <StudyDialog model={news.reader.plumes} back={news.back} fromStory
+          talking={voice.status!=='off'} voice={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.dance ? <GaiaDialog view={news.reader.dance} back={news.back}
           talking={voice.status!=='off'} stella={voice.agentId && (voice.status!=='off'||stella.available) ? voice.toggle : undefined}/> :
         news.reader?.sunsets ? <SunsetDialog view={news.reader.sunsets} back={news.back}
@@ -2116,7 +2118,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
         meeting={meetings.pair}
         meetingPlot={meetings.plot}
         stormGuide={storm}
-        interior={holdingOcean ? departingOcean : interior}
+        interior={news.reader?.plumes ?? (holdingOcean ? departingOcean : interior)}
         enteringRings={nearSaturn && (linkedRings.current || linkedPan.current)}
         ringVisit={ringVisit}
         orbitGuide={orbitGuide}

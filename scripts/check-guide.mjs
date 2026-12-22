@@ -1941,6 +1941,36 @@ try {
     }
     await browser.close();process.exit(0);
   }
+  if (process.env.PLUME_STORY) {
+    await p.route('**/api/astronomy-news', r=>r.fulfill({status:503,json:[]}));
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    try {
+      await say('Any news about Enceladus?');
+      await wait('open the Enceladus story');
+      await p.getByText('NASA archive · Cassini (2012)',{exact:false}).waitFor();
+      await say('Open the Enceladus story');
+      const story = p.locator('.news-reader h2 a[href*="dark-moon-dramatic-plume"]');
+      await story.waitFor();
+      await say('When was this taken?');
+      await wait('NASA released it on March 12, 2012');
+      await say('Show me the photo');
+      await wait('Cassini PIA14599');
+      await say('Next photo');
+      await wait('Cassini PIA11688');
+      await say('Back to the model');
+      await wait('Across the limb.');
+      await say('Compare the grains');
+      await wait('145 m/s');
+      await say('Back to the story');
+      await story.waitFor();
+      assert.deepEqual(errors,[]);
+      console.log('Cassini plume story, observations, comparison and return passed');
+    } catch(e) {console.log(await p.evaluate(()=>updates.slice(-4).map(s=>s.slice(0,290))),errors);throw e}
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.GAIA) {
     await p.goto('/');
     await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();

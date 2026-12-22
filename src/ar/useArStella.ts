@@ -2,7 +2,8 @@ import { flightCue } from '../features/dragonfly/scoutGuide';
 import { distanceReading, moonRuler, ringReading } from '../voice/diameterPair';
 import {hint as descentHint} from '../features/venus/descent';
 import {hint as dawnHint} from '../features/mercury/dawn';
-import {hint as plumeHint} from '../features/plumes/model';
+import { plates as plumePhotos } from '../features/plumes/photos';
+import { Plumes, hint as plumeHint } from '../features/plumes/model';
 import { plumeGuide } from '../features/pilot/ioEruption';
 import { rainBrief } from '../features/pilot/titanRain';
 import { cloudAction, type CloudFlight, type CloudAction } from './cloudFlight';
@@ -80,7 +81,7 @@ export interface ArControls {
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
   showPhoto: (id: string, fromReport?: boolean) => boolean;
-  section?:import('./jovianApproach').JovianApproach|import('./lunarShadow').LunarShadow|StarDance|Sunsets|import('../features/interior/jupiter').JupiterSection|import('../features/plumes/model').Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
+  section?:import('./jovianApproach').JovianApproach|import('./lunarShadow').LunarShadow|StarDance|Sunsets|import('../features/interior/jupiter').JupiterSection|Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
   rock?:Bennu;
   openBennu:(site?:boolean)=>boolean;
   signal?:Signal;
@@ -342,7 +343,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
       if (activeCall.current !== token) return;
       const turn = createTurnGuard();
       const suggestions = sceneSuggestions();
-      const news = headsetNews(id => id === 'gaia' || id === 'sunsets' || id === 'solargraph'
+      const news = headsetNews(id => id === 'close-plumes'
+        ? controls.current?.section instanceof Plumes && controls.current.back(true)
+        : id === 'plumes-limb' || id === 'plumes-jets' || id === 'plumes-model'
+        ? controls.current?.openStudy('enceladus', id === 'plumes-model' ? undefined :
+          'plumes=1&cassini=' + plumePhotos[id === 'plumes-jets' ? 'jets' : 'limb'].id) ?? false
+        : id === 'gaia' || id === 'sunsets' || id === 'solargraph'
         ? controls.current?.openStudy(id) ?? false
         : id === 'close-dragns'
         ? !!controls.current?.craftStatus && controls.current.back(true)

@@ -350,3 +350,16 @@
   width: 50%;
   object-position: 32% 40%;
 }
+
+.news-reader__plumes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.news-reader__plumes .news-reader__model:first-child img {
+  height: calc(100% - 42px);
+  margin-bottom: 42px;
+}
+.news-reader__plumes .news-reader__model:last-child img {
+  object-fit: cover;
+}

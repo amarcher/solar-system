@@ -1,3 +1,4 @@
+import { plumeStoryRequest, plumeStoryView, plumeEvidence, plumeOffer } from '../voice/enceladusStory';
 import { gaiaReport } from '../data/gaia';
 import { gaiaOffer, gaiaRequest } from '../features/gaia/model';
 import { haumeaCommand, haumeaOffer, haumeaReport } from '../data/haumea';
@@ -54,6 +55,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items.length +
         '. The model has not moved. No news panel or telescope photo is visible.',
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
+      story.archived === 'cassini-plumes' ? plumeOffer : '',
       story.link === gaiaReport.link ? gaiaOffer : '',
       story.link === solargraphReport.link ? solargraphOffer : story.link === sunsetReport.link ? sunsetOffer : '',
       story.archived === 'ganymede-aurora' ? auroraOffer : '',
@@ -147,6 +149,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       answer = Promise.resolve(describe());
       return answer;
     }
+    const plumes = plumeStoryRequest(message);
     const aurora = auroraStoryRequest(message);
     const juno = junoStoryRequest(message);
     const cassini = cassiniStoryRequest(message);
@@ -161,7 +164,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         return answer;
       }
     }
-    if (headlines && items.length && !aurora && !juno && !cassini && !dragonflyStoryRequest(message)) {
+    if (headlines && items.length && !plumes && !aurora && !juno && !cassini && !dragonflyStoryRequest(message)) {
       const action = headlineTurn(message,index,items);
       if (action) {
         if (action.page !== undefined) index = action.page;
@@ -176,14 +179,15 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       else if (!newsTopic(message, focusId) && !wantsStoryArchive(message)) return;
     }
     headlines = false;
-    if (aurora || juno || cassini || wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
+    if (plumes || aurora || juno || cassini || wantsStoryArchive(message) || dragonflyStoryRequest(message)) {
       photo?.();
       snapshot = undefined;
       period = undefined;
       saved = undefined;
       offered = undefined;
       index = 0;
-      items = storyArchive(aurora ? 'Ganymede' : cassini ? 'Cassini' : juno ? 'Juno' : dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      items = storyArchive(plumes ? 'Enceladus' : aurora ? 'Ganymede' : cassini ? 'Cassini' : juno ? 'Juno' : dragonflyStoryRequest(message) ? 'Dragonfly' : archiveTopic);
+      if (plumes && items[0]?.archived !== 'cassini-plumes') items = [];
       if (aurora && items[0]?.archived !== 'ganymede-aurora') items = [];
       if (cassini && items[0]?.archived !== 'cassini-glint') items = [];
       if (juno && items[0]?.archived !== 'juno-io') items = [];
@@ -192,7 +196,8 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       return answer;
     }
     if (saved && returnToReport(message)) {
-      if (saved[index]?.link === detectorReport.link) visit('close-dragns');
+      if (saved[index]?.archived === 'cassini-plumes') visit('close-plumes');
+      else if (saved[index]?.link === detectorReport.link) visit('close-dragns');
       else photo?.();
       items = saved;
       saved = undefined;
@@ -216,6 +221,18 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       }
       if (!keep && !saved) snapshot = undefined;
       return;
+    }
+    if (story.archived === 'cassini-plumes') {
+      const evidence = plumeEvidence(message);
+      if (evidence) return answer = Promise.resolve(evidence);
+      const selected = plumeStoryView(message);
+      if (selected) {
+        if (!visit('plumes-' + selected)) return answer = Promise.resolve('The plume exhibit is unavailable. Stay with the story.');
+        saved = items;
+        items = [];
+        return answer = Promise.resolve('Opening the ' + (selected === 'model' ? 'illustrated plume model.' : 'Cassini observation.') +
+          ' Wait for confirmation. Offer “back to the story”.');
+      }
     }
     if (story.archived === 'ganymede-aurora' && auroraModelRequest(message)) {
       if (!visit('ganymede')) return answer = Promise.resolve('The aurora model is unavailable. Stay with the story.');

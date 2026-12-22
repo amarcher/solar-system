@@ -1,5 +1,8 @@
 import { spiralOffer, spiralRequest, spiralSpots } from '../features/atlas/spiral';
 import { useJournal } from '../features/journal/useJournal';
+import { plumeStoryRequest, plumeStoryView, plumeEvidence, plumeOffer } from './enceladusStory';
+import { Plumes } from '../features/plumes/model';
+import type { Exposure } from '../features/plumes/photos';
 import { gaiaReport } from '../data/gaia';
 import { gaiaOffer, gaiaRequest, StarDance } from '../features/gaia/model';
 import { solargraphReport, sunsetReport } from '../data/sunsets';
@@ -71,6 +74,7 @@ type Reader = {
   odyssey?: { focus: OdysseyView; fromMars?: boolean; status: 'loading' | 'ready' | 'failed' };
   flyby?: Flyby;
   dance?: StarDance;
+  plumes?: Plumes;
   sunsets?: Sunsets;
   voyager?: Signal;
   bennu?: Bennu;
@@ -237,8 +241,9 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     pending.current = request;
     return request;
   }, []);
-  function browseStories(request?: 'Dragonfly' | 'Juno' | 'Cassini' | 'Ganymede') {
+  function browseStories(request?: 'Enceladus' | 'Dragonfly' | 'Juno' | 'Cassini' | 'Ganymede') {
     const items = storyArchive(request ?? reader?.topic);
+    if (request === 'Enceladus' && items[0]?.archived !== 'cassini-plumes') return 'No archived Enceladus story available for this date.';
     if (request === 'Ganymede' && items[0]?.archived !== 'ganymede-aurora') return 'No archived Ganymede story available for this date.';
     if (request === 'Cassini' && items[0]?.archived !== 'cassini-glint') return 'No archived Cassini story available for this date.';
     if (request === 'Juno' && items[0]?.archived !== 'juno-io') return 'No archived Juno report available for this date.';
@@ -456,6 +461,14 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   }
   const gold = visible?.link === goldReport.link;
   const clipper = visible?.link === clipperReport.link;
+  const isPlumeStory = story === 'cassini-plumes';
+  function openPlumeStudy(view: Exposure | 'model' = 'limb') {
+    if (!reader || !isPlumeStory) return;
+    const plumes = new Plumes(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (view !== 'model') plumes.photograph(view);
+    setReader({ ...reader, plumes });
+    return plumes.brief();
+  }
   const isGaia = visible?.link === gaiaReport.link;
   function openDance() {
     pending.current=null;
@@ -498,6 +511,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       ? { ...reader, flyby: undefined, split }
       : { items: [useGold ? goldReport : clipperReport], index: 0, split });
   }
+  useSyncExternalStore(reader?.plumes?.subscribe ?? noopSubscribe, reader?.plumes?.snapshot ?? idle);
   useSyncExternalStore(reader?.dance?.subscribe ?? noopSubscribe, reader?.dance?.snapshot ?? idle);
   useSyncExternalStore(reader?.sunsets?.subscribe ?? noopSubscribe, reader?.sunsets?.snapshot ?? idle);
   const jezero = useJezero(!atlas && reader?.panorama?.singing ? reader.panorama : undefined);
@@ -508,6 +522,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   const worlds = visible && visit ? newsWorlds(isTerra ? 'Earth' : visible.title, visible.excerpt) : [];
   const brief = !atlas && reader?.headlines && reader.items
     ? publicationBrief(reader.period) + headlineBrief(reader.items, reader.index)
+    : !atlas && reader?.plumes ? reader.plumes.brief() + ' Offer “back to the story” for the archived report.'
     : !atlas && reader?.dance ? reader.dance.brief()
     : !atlas && reader?.sunsets ? reader.sunsets.brief()
     : !atlas && reader?.flyby ? reader.flyby.brief(false) : !atlas && reader?.clip ? clipBrief(reader.clip) :
@@ -545,6 +560,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (isPole ? ' Offer “Show me Shackleton crater” as a related model of polar sunlight. No landing site is implied.' : '') +
                       (isDetector ? ' ' + detectorOffer : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
+                      (isPlumeStory ? ' ' + plumeOffer : '') +
                       (isCassini ? ' ' + cassiniOffer : '') +
                       (isGaia ? ' '+gaiaOffer : '') +
                       (northern ? ' '+solargraphOffer : isSunset ? ' '+sunsetOffer : '') +
@@ -567,7 +583,9 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                         : '') +
                       (field ? ' A sky map is available for ' + field.name + '. Offer “show me that”.' : '');
   function back() {
-    if (!atlas && reader?.dance) setReader({...reader,dance:undefined});
+    if (!atlas && reader?.plumes) {
+      if (!reader.plumes.leavePhoto()) setReader({ ...reader, plumes: undefined });
+    } else if (!atlas && reader?.dance) setReader({...reader,dance:undefined});
     else if (!atlas && reader?.sunsets?.site) close();
     else if (!atlas && reader?.sunsets) setReader({...reader,sunsets:undefined});
     else if (!atlas && reader?.flyby) setReader({...reader,flyby:undefined});
@@ -599,6 +617,24 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     detail.current = destination && destination !== path ? { origin, destination } : null;
   }
   function follow(message: string) {
+    if (!atlas && isPlumeStory && reader && visible) {
+      if (reader.plumes && returnToReport(message)) {
+        setReader({ ...reader, plumes: undefined });
+        return newsBrief([visible]) + ' ' + plumeOffer;
+      }
+      if (!reader.plumes) {
+        const evidence = plumeEvidence(message);
+        if (evidence) return evidence;
+      }
+      if (reader.plumes) {
+        const reply = reader.plumes.command(message, back);
+        if (reply) return reply;
+      } else {
+        const view = plumeStoryView(message);
+        if (view) return openPlumeStudy(view);
+      }
+    }
+    if (!atlas && plumeStoryRequest(message)) return browseStories('Enceladus');
     if (!atlas && reader?.dance) {
       if (visible && returnToReport(message)) { back(); return newsBrief([visible])+' '+gaiaOffer; }
       const reply=reader.dance.command(message,back);
@@ -954,7 +990,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     compareTerra,
     isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
     openCuriosity, openPerseverance,
-    isGaia, openDance, isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
+    isPlumeStory, openPlumeStudy, isGaia, openDance, isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
     openVoyager,
     isVoyager,
     isBennu,

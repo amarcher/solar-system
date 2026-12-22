@@ -143,6 +143,23 @@ try {
       await press('Cassini’s photographs of Enceladus');
       await p.getByRole('alert').filter({ hasText: 'Photo unavailable' }).waitFor();
       assert.ok(await p.evaluate(() => find('Enceladus plume system').visible));
+      await p.unroute('**/PIA14599.jpg');
+      await p.goto('/?story=cassini-plumes');
+      const report = p.locator('.news-reader h2 a[href*="dark-moon-dramatic-plume"]');
+      await report.waitFor();
+      await press('Open Cassini’s photograph of Enceladus');
+      await p.getByText('Cassini · PIA14599', { exact: true }).waitFor();
+      await press('Back to the plume model');
+      await p.waitForFunction(() => find('Enceladus plume system')?.visible);
+      await press('Back to the story');
+      await report.waitFor();
+      await press('Explore the plume model');
+      await p.waitForFunction(() => find('Enceladus plume system')?.visible);
+      await press('Compare ice grains');
+      await p.waitForFunction(() => !!find('145 m/s ice grain'));
+      await p.keyboard.press('Escape');
+      await report.waitFor();
+      assert.equal(new URL(p.url()).searchParams.get('story'), 'cassini-plumes');
       assert.deepEqual(errors, []);
     } catch (e) {
       await shot('error');
