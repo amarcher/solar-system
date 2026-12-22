@@ -209,7 +209,7 @@ try {
       : process.env.RAIN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/?scene=kraken&rain=1&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0')
       : process.env.RINGS_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn?rings=1')
       : process.env.OCEAN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
-      : process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1' : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
+      : process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1'+(process.env.PLUME_PHOTO?'%26cassini%3DPIA11688':'') : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
       : lesson === 'titan' ? '/ar?scene=kraken&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0'
       : lesson === 'site' ? '/ar?scene=io-heat&jiram=JRM207&lap=16&viewpoint=1,0,0,1,1,16,0,1,0'
       : lesson === 'lineup' ? '/ar?scene=tide-lineup&viewpoint=1,0,0,1,1,16,1,0,0,16'
@@ -2286,6 +2286,11 @@ try {
         try{
           if(process.env.PLUME_LINK){
             await p.waitForFunction(()=>!!scene.getObjectByName('Enceladus exhibit'));
+            if(process.env.PLUME_PHOTO){
+              await context('Cassini PIA11688');
+              await press('Back to the plume model');
+              await context('Across the limb.');
+            }
           }else if(room){
             await p.evaluate(()=>guide.clientTools.navigate_to_planet({name:'Saturn'}));
             await p.waitForTimeout(2500);
@@ -2295,6 +2300,17 @@ try {
           await p.waitForFunction(()=>scene.getObjectByName('Enceladus south pole')?.material.uniforms.mapped.value);
           console.log('mapped',room);
           await shot(0);
+          await say('Show me what Cassini saw');
+          await context('Cassini PIA14599');
+          await shot('limb');
+          await press('Geyser mosaic');
+          await context('Cassini PIA11688');
+          await shot('mosaic');
+          await press('Inspect the jets');
+          await context('Cropped detail');
+          await shot('detail');
+          await press('Back to the plume model');
+          await context('Across the limb.');
           await say('Show the tiger stripes');
           await context('Looking down on four tiger stripes');
           await shot(1);

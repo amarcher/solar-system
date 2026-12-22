@@ -660,6 +660,14 @@ try {
         await wait('Looking down on four tiger stripes');
         await say('Compare the grains');
         await wait('145 m/s');
+        await say('Show me what Cassini saw');
+        await wait('Cassini PIA14599');
+        await say('Next photo');
+        await wait('Cassini PIA11688');
+        await say('Zoom in');
+        await wait('Cropped detail');
+        await say('Back to the model');
+        await wait('145 m/s');
         await say('Fly through the plumes');
         await wait('South polar flyover');
         await say('Back to Enceladus');

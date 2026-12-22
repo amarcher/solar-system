@@ -1,3 +1,5 @@
+import { plates } from '../features/plumes/photos';
+
 export interface TextureVariant {
   path: string;
   width: number;
@@ -228,6 +230,11 @@ export const textureManifest: readonly TextureAsset[] = [
   },
   earthNightMap,
   enceladusSouth,
+  ...Object.values(plates).map(({id,width,height,source,credit,note}): TextureAsset => ({
+    id: 'cassini-' + id.toLowerCase(), bodyId: 'enceladus', kind: 'photograph',
+    variants: [{ path: '/textures/cassini/' + id + '.jpg', width, height, detailOnly: true }],
+    provenance: { status: 'verified', credit, sourceUrl: source, licenseUrl: NASA_TERMS, notes: note },
+  })),
   panCassini,
   waveShadowsCassini,
   daphnisCassini,

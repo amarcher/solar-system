@@ -23,6 +23,13 @@ try {
     });
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
     await p.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text) => {
+            window.copied = text;
+          },
+        },
+      });
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.visits = [];
       window.find = (name) => visits.map((s) => s.getObjectByName(name)).find(Boolean);
@@ -76,6 +83,33 @@ try {
       const paused = await pixels();
       await p.waitForTimeout(360);
       assert.ok(paused.equals(await pixels()), 'paused image should hold');
+      await press('Cassini’s photographs of Enceladus');
+      await p.getByText('Cassini · PIA14599', { exact: true }).waitFor();
+      await p.waitForTimeout(200);
+      await shot('crescent');
+      const image = () => p.evaluate(() => find('Enceladus observation').material.map.image.naturalWidth);
+      assert.equal(await image(), 958);
+      await at(width / 2, height * 0.5);
+      await p.getByRole('button', { name: 'Full image' }).waitFor();
+      await p.waitForTimeout(200);
+      await shot('backlight');
+      await press('Geyser mosaic');
+      await p.getByText('Cassini · PIA11688', { exact: true }).waitFor();
+      assert.equal(await image(), 1580);
+      await p.waitForTimeout(200);
+      await shot('mosaic');
+      await press('Inspect the jets');
+      await p.waitForTimeout(200);
+      await shot('jets');
+      await press('Copy Cassini photo link');
+      const link = await p.evaluate(() => window.copied);
+      assert.equal(new URL(link).searchParams.get('cassini'), 'PIA11688');
+      await press('Cassini photo notes');
+      assert.match(await p.locator('dialog[open] aside').innerText(), /Alexandria/);
+      await p.keyboard.press('Escape');
+      await press('Back to the plume model');
+      await p.waitForTimeout(320);
+      assert.ok(paused.equals(await pixels()), 'leaving the photos should restore the paused comparison');
       await press('Resume motion');
       await p.waitForTimeout(400);
       assert.ok(!paused.equals(await pixels()));
@@ -100,6 +134,15 @@ try {
       await p.goto(route + '?plumes=1');
       await press('About the plumes');
       assert.match(await p.locator('dialog[open] aside').innerText(), /Cassini/);
+      await p.goto(link);
+      await p.getByText('Cassini · PIA11688', { exact: true }).waitFor();
+      await p.keyboard.press('Escape');
+      await p.getByRole('button', { name: 'See tiger stripes' }).waitFor();
+      await p.waitForURL((u) => !u.searchParams.has('cassini') && u.searchParams.get('plumes') === '1');
+      await p.route('**/PIA14599.jpg', (r) => r.abort());
+      await press('Cassini’s photographs of Enceladus');
+      await p.getByRole('alert').filter({ hasText: 'Photo unavailable' }).waitFor();
+      assert.ok(await p.evaluate(() => find('Enceladus plume system').visible));
       assert.deepEqual(errors, []);
     } catch (e) {
       await shot('error');

@@ -1,5 +1,7 @@
+import { useExposure } from './useExposure';
+import { Observation } from './Observation';
 import { Curtains } from './Curtains';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
 import {
   DoubleSide,
@@ -179,6 +181,8 @@ function Saturn() {
 // Rotate and translate the entire moon system around the eye, never the
 // headset camera. Immersive flight keeps positional tracking in metres.
 export function Enceladus({ model, press, xr = false }: { model: Plumes; press?: () => void; xr?: boolean }) {
+  useSyncExternalStore(model.subscribe, model.snapshot);
+  const image = useExposure(model);
   const root = useRef<Group>(null),
     rotation = useRef<Group>(null),
     space = useRef<Group>(null);
@@ -212,17 +216,20 @@ export function Enceladus({ model, press, xr = false }: { model: Plumes; press?:
     if (space.current!.position.lengthSq() < above ** 2) space.current!.position.setLength(above);
   }, -1);
   return (
-    <group ref={root} name="Enceladus plume system">
-      <group ref={rotation}>
-        <group ref={space}>
-          <Ice model={model} press={press} />
-          <Curtains model={model} />
-          <Jets model={model} />
-          {model.compare && <Comparison model={model} />}
-          {model.immersive && <Saturn />}
+    <>
+      {image && <Observation image={image} xr={xr} press={press} />}
+      <group ref={root} visible={!image} name="Enceladus plume system">
+        <group ref={rotation}>
+          <group ref={space}>
+            <Ice model={model} press={press} />
+            <Curtains model={model} />
+            <Jets model={model} />
+            {model.compare && <Comparison model={model} />}
+            {model.immersive && <Saturn />}
+          </group>
         </group>
       </group>
-    </group>
+    </>
   );
 }
 export function PlumeLayer({ model }: { model: Plumes }) {
@@ -231,7 +238,8 @@ export function PlumeLayer({ model }: { model: Plumes }) {
   useEffect(() => {
     const ray = new Raycaster();
     return model.bindPicker((x, y) => {
-      const mesh = scene.getObjectByName('Enceladus south pole') as Mesh | undefined;
+      const mesh = scene.getObjectByName(model.photo ? 'Enceladus observation' : 'Enceladus south pole') as
+        Mesh | undefined;
       if (!mesh) return;
       ray.setFromCamera(new Vector2(x, y), camera);
       if (ray.intersectObject(mesh, false).length) return 'ice';
@@ -240,7 +248,7 @@ export function PlumeLayer({ model }: { model: Plumes }) {
   useFrame(({ gl, size }) => {
     Object.assign(camera, {
       aspect: size.width / size.height,
-      zoom: MathUtils.lerp(1, model.zoom, model.blend),
+      zoom: scene.getObjectByName('Enceladus observation') ? 1 : MathUtils.lerp(1, model.zoom, model.blend),
     });
     camera.updateProjectionMatrix();
     gl.setRenderTarget(null);

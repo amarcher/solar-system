@@ -55,7 +55,8 @@ import { rocks, terrainSource } from '../pilot/rockyWorld';
 import { useOceanSound } from '../ocean/oceanSound';
 import { oceanQuestion } from '../../journey/europaOcean';
 import { Dive, sources, credit } from '../ocean/dive';
-import { Plumes, limits, title } from '../plumes/model';
+import { photoAction, plates, returnAction } from '../plumes/photos';
+import { Plumes, limits, title, route as plumeRoute } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
 import {moonRoute,shackletonTitle,shackletonStory,shackletonCredit,polarTitle, polarSource, altimeterSource, polarStory, polarCredit} from '../mercury/polar';
 import { nameOf, story, footprintSource } from './footprint';
@@ -213,7 +214,7 @@ export function StudyDialog({
   const listen = useDotNarration(portrait, talking);
   const flight = model instanceof Passage ? model : undefined;
   const year = model instanceof Seasons ? model : undefined;
-  const returnFromView=()=>{if(!year?.leaveExperiment())back();};
+  const returnFromView=()=>{if(!plume?.leavePhoto() && !year?.leaveExperiment())back();};
   const dismiss = () => {
     if (cinema) setCinema(false);
     else if (notes) read(false);
@@ -384,10 +385,13 @@ export function StudyDialog({
                       : sea
                         ? 'Back to ' + sea.name
                         : plume
-                          ? 'Back to Enceladus'
+                          ? plume.photo ? returnAction : 'Back to Enceladus'
                           : 'Back to Jupiter',
             returnFromView,
           )}
+          {plume && !plume.photo && button('photo', photoAction, () => plume.photograph())}
+          {plume?.photoFailed && <span role="alert">Photo unavailable</span>}
+          {plume?.photo && <span className="plume-source" role="status">{plume.photo.ready ? 'Cassini · ' + plume.photo.source.id : 'Loading…'}</span>}
           {year?.world==='earth' && year.data && !year.lunar && year.coast===undefined && button('moonPair',tideLabel,()=>year.moveMoon())}
           {year?.ringed && !year.lunar && year.coast===undefined && button('land','Stand beneath the rings',()=>year.stand())}
           {year?.world==='earth' && year.data && !year.lunar && button('earthRings',year.ringLabel,()=>year.setRings(!year.ringed))}
@@ -417,7 +421,7 @@ export function StudyDialog({
                       : sea
                         ? 'About the ocean'
                         : plume
-                          ? 'About the plumes'
+                          ? plume.photo ? 'Cassini photo notes' : 'About the plumes'
                           : 'About the cutaway',
             () => {
               if (portrait && !notes) portrait.command('pause', back);
@@ -597,6 +601,16 @@ export function StudyDialog({
                 NASA · Ocean evidence ↗
               </a>
             </>
+          ) : plume?.photo ? (
+            <>
+              <strong>{plume.photo.source.label}</strong>
+              <p>{plume.photo.source.note}</p>
+              <p>The two views are separate observations. Tap the image to inspect the jets.</p>
+              <a href={plume.photo.source.source} target="_blank" rel="noreferrer">
+                Cassini · {plume.photo.source.id} ↗
+              </a>
+              <small>{plume.photo.source.credit}</small>
+            </>
           ) : model instanceof Plumes ? (
             <>
               <strong>{title}</strong>
@@ -757,6 +771,13 @@ export function StudyDialog({
               )}
               {button(oceanSound.icon, oceanSound.label, oceanSound.cycle)}
             </>
+          ) : plume?.photo ? (
+            <>
+              {plume.photo.ready && <CopyView key={plume.photo.exposure} label="Copy Cassini photo link"
+                link={()=>new URL(plumeRoute+'?plumes=1&cassini='+plume.photo!.source.id, location.origin).href}/>}
+              {plume.photo.ready && button('lens', plume.photo.detailLabel, () => plume.tap())}
+              {button('photo', plates[plume.photo.other].label, () => plume.photograph(plume.photo!.other))}
+            </>
           ) : model instanceof Plumes ? (
             <>
               {button(
@@ -785,7 +806,7 @@ export function StudyDialog({
               </>}
             </>
           )}
-          {button(model.paused ? 'play' : 'pause', model.paused ? 'Resume motion' : 'Pause motion', () =>
+          {!plume?.photo && button(model.paused ? 'play' : 'pause', model.paused ? 'Resume motion' : 'Pause motion', () =>
             model.command(model.paused ? 'resume' : 'pause', back),
           )}
         </footer>
