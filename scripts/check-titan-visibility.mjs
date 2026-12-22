@@ -288,9 +288,23 @@ export async function checkKrakenTurn(page) {
         const water = ground.children[2].children.find(
           (m) => m.geometry?.parameters?.widthSegments === 144,
         ).geometry;
+        // Count actual WebGL transfers for the two moving grids only. Do
+        // not infer traffic from draw counts or include sky and controller data.
+        const bed = ground.children[1].geometry;
+        const api = WebGL2RenderingContext.prototype;
+        const upload = api.bufferSubData;
+        let bytes = 0, calls = 0;
+        api.bufferSubData = function (target, offset, data, first = 0, count = 0) {
+          if (target === this.ELEMENT_ARRAY_BUFFER && (data === bed.index.array || data === water.index.array)) {
+            calls++;
+            bytes += (count || data.length - first) * data.BYTES_PER_ELEMENT;
+          }
+          return upload.apply(this, arguments);
+        };
         const samples = [];
         const strip = new Uint8Array(4 * Math.max(...eye.cameras.map((cam) => cam.viewport.z)));
         const restore = () => {
+          api.bufferSubData = upload;
           scene.onAfterRender = after;
           device.quaternion.set(x,y,z,w);
         };
@@ -321,7 +335,8 @@ export async function checkKrakenTurn(page) {
               3;
           });
           const count = (g) => Math.min(g.drawRange.count, g.index.count) / 3;
-          samples.push({ light, triangles, sky: count(sky), water: count(water) });
+          samples.push({ light, triangles, sky: count(sky), water: count(water), bytes, calls });
+          bytes = calls = 0;
           const angle = (Math.PI * 2 * samples.length) / 360,
             pitch = 1.56 * Math.sin(2 * angle);
           const a = Math.sin(angle / 2),
@@ -340,12 +355,20 @@ export async function checkKrakenTurn(page) {
   const { samples, travel } = report;
   const minimum = [0, 1].map((i) => Math.min(...samples.map((s) => s.light[i])));
   const hidden = samples.filter((s) => s.water === 0).length;
+  const transfers = samples.map(s => s.bytes).sort((a,b) => a-b);
+  const total = transfers.reduce((sum, n) => sum + n, 0);
   console.log('Kraken turn', {
+    gridBytes: total, peakBytes: transfers.at(-1), p95Bytes: transfers[Math.floor(transfers.length*.95)],
+    uploads: samples.reduce((sum,s) => sum+s.calls,0),
     travel,
     minimum,
     hidden,
     meanTriangles: samples.reduce((sum, s) => sum + s.triangles, 0) / samples.length,
   });
+  // This scripted turn changes both grids. Catch a missing probe, a
+  // return to full uploads, or a burst of separate calls per tile.
+  assert.ok(total > 0 && total < 24_000_000, 'Kraken grid transfer budget');
+  assert.ok(samples.every(s => s.calls <= 4), 'At most two transfers per grid per frame');
   assert.ok(travel > 0 && minimum.every((v) => v > 0));
   assert.ok(samples.every((s) => s.sky > 0));
   assert.ok(hidden > 0 && samples.at(-1).water > 0);

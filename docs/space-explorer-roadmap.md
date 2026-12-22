@@ -942,6 +942,12 @@ When every corner ray in one eye points upward or every ray points downward, the
 
 Add `TITAN_TURNS=1` to the command below to turn through 360 frames of flight. Check that the water leaves both eyes while looking overhead and returns on approach to the horizon. The test samples RGB on three rows per eye because the dark water below can fall under the brightness cutoff used for the horizon. In a separate simulated rainy run with two steep sweeps we measured about 46% fewer landscape triangles on average. This excludes the raindrops. Level views submit the same geometry. The test measures geometry and sampled pixels only.
 
+### Titan terrain transfers in WebXR
+
+During a head turn the visible dune, shore and sea tiles keep their existing slots where possible. Only displaced or newly visible tiles move. Each grid uses at most two index uploads per frame and one draw per eye. A skipped draw leaves its pending changes intact. The next update refreshes the visible range if those changes are still waiting.
+
+Run `STONE_VISIBILITY=1 TITAN_FRAMES=1 TITAN_TURNS=1 TITAN_ONLY=1 node scripts/check-headset.mjs http://localhost:4331` against a built preview. The 360-frame turn measures WebGL index transfers for the shore and water. Keep the total under 24 MB and check the two rendered eyes against the full meshes. Use device traces for frame pacing, since stereo pixel readback itself stalls the test renderer.
+
 ### Titan stereo terrain visibility
 
 Before submitting Titan’s stones, project each tracked eye’s view onto the ground. Keep a shared list that includes cells visible to either eye and allows for each stone’s footprint. Preserve the full angular range when looking vertically. The browser landscape, rock shapes, terrain, rain and simulation speed are unchanged.
