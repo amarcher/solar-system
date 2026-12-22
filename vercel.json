@@ -9,7 +9,7 @@
     {
       "source": "/room-worker.js",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache" }
+        { "key": "Cache-Control", "value": "private, no-cache, must-revalidate" }
       ]
     },
     {
@@ -28,7 +28,7 @@
     {
       "source": "/assets/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        { "key": "Cache-Control", "value": "private, no-cache, must-revalidate" }
       ]
     }
   ]

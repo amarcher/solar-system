@@ -24,8 +24,12 @@ try {
   for (const rule of headers) {
     if (!new RegExp('^' + rule.source + '$').test('/assets/missing.js')) continue;
     for (const {key, value} of rule.headers) {
-      if (key.toLowerCase() === 'cache-control')
+      if (key.toLowerCase() === 'cache-control') {
+        // A public zero TTL alone was raised to four hours by the outer CDN.
+        assert.match(value, /\bprivate\b/i);
+        assert.match(value, /\bno-(cache|store)\b/i);
         assert.doesNotMatch(value, /immutable|(?:s-)?max-age\s*=\s*[1-9]/i, 'missing bundles must revalidate');
+      }
     }
   }
   const room = headers.find(rule => rule.source.startsWith('/ar('));
