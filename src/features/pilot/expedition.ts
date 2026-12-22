@@ -178,7 +178,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     if (aim.melasLeg) scene += ' Route between two selected MOLA samples in ' + region + ' on Mars. The flight stops at the second point. Drag to steer away. Lighting and spin are staged. ';
     else if (place.mappedRoute) scene += ' The selected route in ' + region + ' is no longer guiding the flight. ';
     else if (place.melas) scene += ' The flight starts at the southern scarp of Melas Chasma in Valles Marineris, heading south. Morning light and spin are staged. The visitor can steer away. ';
-    if(place.planet==='mars') scene += ' Offer “show me Olympus Mons” or “open the canyon map” to choose a route.';
+    if(place.planet==='mars') scene += ' This is an illustrated sky with high cloud streaks. Fine dust scatters blue light near the Sun. Offer “look at the Sun” to pan without steering, or “show me Olympus Mons” or “open the canyon map” to choose a route.';
     scene += (aim.cruise?.moving ? ' Flying over ' : ' Hovering above ') + rocks[place.planet].name +
       '. ' + terrainSource(place.planet) + ' The ' + rocks[place.planet].detail +
       ' are artistic details. Do not identify these as specific mapped features. Light and sky are illustrated. Offer “start flying” or “hover”.';

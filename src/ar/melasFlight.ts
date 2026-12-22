@@ -168,7 +168,7 @@ export class MelasFlight {
       Math.round(clearance / 10) * 10 +
       ' metres above the MOLA surface, ' +
       ((this.length - this.distance) / 1000).toFixed(2) +
-      ' km remaining. The 1:200 model uses unexaggerated proportions. NASA MOLA gridded elevations include interpolation. Color, lighting and fine detail are illustrative. Offer “' +
+      ' km remaining. The 1:200 model uses unexaggerated proportions. NASA MOLA gridded elevations include interpolation. Clouds, color, lighting and fine detail are illustrative. Offer “' +
       (this.moving ? 'hover' : this.arrived ? 'start over' : 'start flying') +
       '” or “back to the map”.'
     );

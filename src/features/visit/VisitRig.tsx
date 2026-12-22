@@ -803,9 +803,16 @@ export function VisitRig({
       : range * Math.pow(altitude / range, t);
     camera.position.copy(focus).addScaledVector(right.applyQuaternion(rotation), approachRange);
     gaze.addScaledVector(radial, -gaze.dot(radial)).normalize();
-    if (landing && pose?.pan && !returning && t === 1 && !transfer.current) {
+    if (terrain === 'mars' && pose) pose.sunAboveHorizon = radial.dot(axis) > 0;
+    if ((landing || (terrain === 'mars' && pose?.pan?.solar)) && pose?.pan && !returning && t === 1 && !transfer.current) {
       const destination = pose.pan.target ? getMoonPosition(pose.pan.target) : center;
-      if (destination) panToBody(pose, radial, gaze, right.subVectors(destination, camera.position).normalize(), pitch, reduced ? 2 : dt);
+      if (pose.pan.solar) {
+        // Put the Sun above center to keep a strip of landscape in the shot.
+        // Follow the current lens without changing magnification or course.
+        const half = MathUtils.degToRad(MathUtils.clamp(field * framing.current, 2, 124) / 2);
+        const lift = Math.min(Math.atan(.54 * Math.tan(half)), Math.asin(MathUtils.clamp(radial.dot(axis), 0, 1)) * .78);
+        panToBody(pose, radial, gaze, axis, pitch + lift, reduced ? 2 : dt);
+      } else if (destination) panToBody(pose, radial, gaze, right.subVectors(destination, camera.position).normalize(), pitch, reduced ? 2 : dt);
       skyAim.current.yaw = pose.yaw;
       skyAim.current.pitch = pose.pitch;
     }
@@ -1119,7 +1126,8 @@ export function VisitRig({
       (distance * 0.056) / au,
       approach,
     );
-    sun.current.visible = !(terrain === 'venus' && t > .8) && !dawn && (system || reveal.current > 0.01 || t > 0.01);
+    // The Mars atmosphere draws its own Sun on the parallel lighting ray.
+    sun.current.visible = !((terrain === 'venus' || terrain === 'mars') && t > .8) && !dawn && (system || reveal.current > 0.01 || t > 0.01);
     sun.current.position.copy(center).addScaledVector(axis, distance);
     // Parallel light reaches every moon along the same axis. At this
     // compressed range a planet-centered disk would drift off that ray

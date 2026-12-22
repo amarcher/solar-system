@@ -30,6 +30,8 @@ try {
           s.onBeforeRender = (_, scene, camera) => {
             const grid = scene.getObjectByName('surface-tiles-mars');
             if (!grid?.visible || !camera.isPerspectiveCamera) return;
+            const sky = scene.getObjectByName('Martian sky');
+            if (sky?.visible) window.projectedSun = camera.position.clone().add(sky.material.uniforms.sun.value).project(camera).toArray();
             const pt = grid.worldToLocal(camera.getWorldPosition(camera.position.clone())).normalize();
             window.coords = [
               360 + (Math.atan2(-pt.z, pt.x) * 180) / Math.PI,
@@ -82,6 +84,20 @@ try {
       const pos = await p.evaluate(() => coords);
       assert.ok(pos.every((x, i) => Math.abs(x - coords(a)[i]) < 0.00001));
       await press('Fly');
+    }
+    if (process.env.MARS_SKY) {
+      await p.waitForTimeout(500);
+      await press('More');
+      await press('Look at the Sun');
+      await p.waitForFunction(() => {
+        const sun = window.projectedSun;
+        return sun && Math.abs(sun[0]) < .04 && sun[1] > .1 && sun[1] < .65;
+      });
+      await p.waitForTimeout(300);
+      const sun = await p.evaluate(() => window.projectedSun);
+      console.log('Sun position in clip space', sun);
+      assert.ok(sun && Math.abs(sun[0]) < .08 && sun[1] > .1 && sun[1] < .7);
+      await p.screenshot({path:'/tmp/sky-'+summit+'-'+mobile+'.png'});
     }
     if (summit) {
       await p.waitForTimeout(1300);
