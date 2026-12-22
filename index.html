@@ -132,6 +132,9 @@
       }
       if (arrival === 'kraken' || arrival === 'titan') {
         document.getElementById('root').dataset.titanEntry = arrival;
+      } else if (arrival === 'resonance') {
+        document.getElementById('root').dataset.flightEntry =
+          entryQuery.get('rise') === 'europa' ? 'europa-rise' : 'resonance';
       } else if (['tide-lineup', 'eclipse', 'europa', 'io-plains', 'ganymede-grooves', 'callisto-basin'].includes(arrival)) {
         document.getElementById('root').dataset.flightEntry = arrival;
       } else if (!arrival && location.pathname === '/planets/saturn' &&

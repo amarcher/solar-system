@@ -9,6 +9,11 @@ const browser = await chromium.launch({
 try {
   const moons = ['europa', 'io-plains', 'ganymede-grooves', 'callisto-basin'];
   for (const [scene, entry, path] of [
+    ['resonance', 'resonance', '/planets/jupiter?scene=resonance&journey=outer-worlds'],
+    ['resonance-phone', 'resonance', '/?scene=resonance'],
+    ['gallery-resonance', 'resonance', '/'],
+    ['rise', 'europa-rise', '/?scene=resonance&rise=europa'],
+    ['rise-phone', 'europa-rise', '/?scene=resonance&rise=europa'],
     ...moons.flatMap(id => [[id, id, '/?scene=' + id], [id + '-phone', id, '/?scene=' + id]]),
     ['gallery-europa', 'europa', '/'],
     ['gallery-io-phone', 'io-plains', '/'],
@@ -36,12 +41,13 @@ try {
     ['stationary-phone', 'titan', '/?scene=titan'],
     ['journey', 'kraken', '/?scene=kraken&journey=outer-worlds'],
   ]) {
-    const moon = moons.includes(entry);
-    const flight = moon || entry === 'eclipse' || entry === 'tide-lineup';
+    const jovian = moons.includes(entry) || entry === 'resonance' || entry === 'europa-rise';
+    const flight = jovian || entry === 'eclipse' || entry === 'tide-lineup';
     const attribute = flight ? 'data-flight-entry' : 'data-titan-entry';
     const gallery = scene.startsWith('gallery');
     const journey = scene === 'journey';
     const portrait = scene.endsWith('-phone');
+    const suffix = portrait && entry !== 'resonance' ? '-portrait' : '';
     const reduced = scene.startsWith('stationary');
     const page = await browser.newPage({
       baseURL: base.href,
@@ -62,13 +68,13 @@ try {
       if (url.origin !== base.origin) return route.abort();
       if (url.pathname.startsWith('/scenes/arrival/')) covers.add(url.pathname);
       if (url.pathname.includes('/PilotScene')) await waiting;
-      if (moon && !gallery && url.pathname.endsWith('/jupiter_diffuse.jpg')) {
+      if (jovian && !gallery && url.pathname.endsWith('/jupiter_diffuse.jpg')) {
         if (scene === 'missing-map') return route.abort();
         await waiting;
         await page.waitForTimeout(750);
       }
       // A late third map used to flash solid colors between the still and live moons.
-      if (entry === 'tide-lineup' && url.pathname.endsWith('/ganymede_diffuse.jpg'))
+      if ((entry === 'tide-lineup' || entry === 'resonance') && url.pathname.endsWith('/ganymede_diffuse.jpg'))
         await page.waitForTimeout(530);
       return route.continue();
     });
@@ -83,7 +89,7 @@ try {
         if (portrait) await scenes.tap();
         else await scenes.click();
         const image = flight ? entry : entry === 'titan' ? 'dunes' : 'coast';
-        const path = '/scenes/arrival/' + image + (portrait ? '-portrait' : '') + '.webp';
+        const path = '/scenes/arrival/' + image + suffix + '.webp';
         await page.waitForFunction((url) => performance.getEntriesByName(new URL(url, location.href).href).length > 0, path);
         assert.ok(covers.has(path));
         if (portrait) await tile.tap();
@@ -111,7 +117,7 @@ try {
     await page.waitForTimeout(400);
     assert.equal(await poster.isVisible(), true);
     if (flight) {
-      const expected = '/scenes/arrival/' + entry + (portrait ? '-portrait' : '') + '.webp';
+      const expected = '/scenes/arrival/' + entry + suffix + '.webp';
       if (gallery) assert.ok(covers.has(expected));
       else assert.deepEqual([...covers], [expected]);
       await poster.evaluate(async (el, path) => {
@@ -133,7 +139,7 @@ try {
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 160, maxHeight: 90 });
     await page.waitForTimeout(150);
     release();
-    if (moon && !gallery) {
+    if (jovian && !gallery) {
       await page.waitForTimeout(500);
       assert.ok(await poster.isVisible(), 'Untextured Jupiter exposed during ' + scene);
     }

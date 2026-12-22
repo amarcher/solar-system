@@ -74,12 +74,20 @@ dialog[open] img:is([data-titan-entry], [data-flight-entry]) {
 
 /* The first camera frames are different compositions on tall screens. */
 /* A previous deep link can leave the lineup crop on the parent root. */
-[data-titan-entry], [data-flight-entry] { --flight-size: cover; }
+[data-titan-entry], [data-flight-entry] { --flight-size: cover; --flight-background: #070707; }
 /* Match tideLayout's spacing cap of .86 / .312 on very wide screens. */
 [data-flight-entry="tide-lineup"] {
   --arrival-image: var(--opening-tide-lineup);
   --flight-size: min(100%, 275dvh) auto;
 }
+/* Jupiter occupies the same fraction of the short edge in both layouts.
+   No satellite positions are baked into the opening globe. */
+[data-flight-entry="resonance"] {
+  --arrival-image: var(--opening-resonance);
+  --flight-size: min(100vw, 100dvh) auto;
+  --flight-background: black;
+}
+[data-flight-entry="europa-rise"] { --arrival-image: var(--opening-europa-rise); }
 [data-flight-entry="europa"] { --arrival-image: var(--opening-europa); }
 [data-flight-entry="io-plains"] { --arrival-image: var(--opening-io-plains); }
 [data-flight-entry="ganymede-grooves"] { --arrival-image: var(--opening-ganymede-grooves); }
@@ -90,6 +98,7 @@ dialog[open] img:is([data-titan-entry], [data-flight-entry]) {
     --arrival-image: var(--opening-tide-lineup-portrait);
     --flight-size: auto min(100%, 275vw);
   }
+  [data-flight-entry="europa-rise"] { --arrival-image: var(--opening-europa-rise-portrait); }
   [data-flight-entry="europa"] { --arrival-image: var(--opening-europa-portrait); }
   [data-flight-entry="io-plains"] { --arrival-image: var(--opening-io-plains-portrait); }
   [data-flight-entry="ganymede-grooves"] { --arrival-image: var(--opening-ganymede-grooves-portrait); }
@@ -116,7 +125,7 @@ dialog[open] img:is([data-titan-entry], [data-flight-entry]) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-color: #070707;
+  background-color: var(--flight-background);
   background-image: var(--arrival-image);
   background-position: center;
   background-size: var(--flight-size, cover);
