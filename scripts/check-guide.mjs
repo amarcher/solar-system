@@ -153,7 +153,18 @@ try {
     await p.locator('.jupiter-photo').waitFor({state:'detached'});
     assert.equal(new URL(p.url()).pathname,'/planets/earth/moons/moon');
     assert.deepEqual(errors,[]);
-    console.log('Apollo 11 voice entry, reflection and return to Moon passed');
+    await say('Show me the scenes');
+    await p.locator('[data-scene-id="orion-flyby"]').waitFor();
+    await say('Preview Earthset');
+    await p.waitForFunction(()=>document.querySelector('[data-scene-id="orion-flyby"] video')?.currentTime>.15);
+    await say('Open Earthset');
+    await p.locator('.flyby input').waitFor();
+    await say('Back to the Moon');
+    await p.locator('.flyby input').waitFor({state:'detached'});
+    await p.getByRole('button',{name:'Explore scenes at The Moon'}).waitFor();
+    assert.equal(new URL(p.url()).pathname,'/planets/earth/moons/moon');
+    assert.deepEqual(errors,[]);
+    console.log('Apollo 11 reflection, Earthset preview, flight and voice return to Moon passed');
     await browser.close();
     process.exit(0);
   }

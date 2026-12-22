@@ -263,7 +263,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3684,6 +3684,33 @@ try {
       }
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/xr-lesson-'+lesson+'.jpg',quality:96});
       assert.deepEqual(guideErrors,[]);
+      await browser.close();
+      process.exit(0);
+    }
+    if (process.env.LUNAR_GALLERY) {
+      await p.waitForFunction(()=>window.guide);
+      await say('Go to the Moon');
+      await p.evaluate(()=>guide.clientTools.navigate_to_moon({name:'Moon'}));
+      await p.waitForTimeout(1500);
+      await select('Nearby scenes');
+      await p.waitForFunction(()=>!!panels()['Earthset']);
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+(room?'/room.png':'/stereo.png')});
+      await select('Earthset');
+      await p.waitForFunction(()=>!!scene.getObjectByName('Orion window'));
+      await select('Earthrise');
+      await select('Back to photo');
+      await p.waitForFunction(()=>!!panels()['Crescent Earth']);
+      await select('Back to model');
+      await p.waitForFunction(()=>!!panels()['Nearby scenes']);
+      await select('Nearby scenes');
+      await say('Preview Earthset');
+      await context('Earthset');
+      await say('Open Earthset');
+      await p.waitForFunction(()=>!!scene.getObjectByName('Orion window'));
+      await say('Back to the Moon');
+      await p.waitForFunction(()=>!!panels()['Nearby scenes'] && !scene.getObjectByName('Orion window'));
+      assert.deepEqual(guideErrors,[]);
+      console.log(room?'AR':'VR','Lunar gallery, replay, photo and return passed');
       await browser.close();
       process.exit(0);
     }
@@ -7454,6 +7481,18 @@ try {
         return session;
       };
     });
+    if (process.env.LUNAR_LINK) {
+      await page.goto('/ar?launch=app&link='+encodeURIComponent('/planets/earth/moons/moon?observation=orion-flyby'));
+      await page.waitForFunction(()=>window.xr?.isPresenting && !!scene.getObjectByName('Orion window'));
+      await pressController('Back to photo');
+      await page.waitForFunction(()=>!!panels()['Crescent Earth']);
+      await pressController('Back to model');
+      await page.waitForFunction(()=>!!panels()['Nearby scenes'] && !!panels()['The Moon']);
+      assert.deepEqual(errors,[]);
+      console.log('Moon app link, Orion replay, photograph and return passed');
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.APOLLO) {
       await page.goto('/ar?launch=app&link='+encodeURIComponent('/planets/earth/moons/moon?observation=apollo11'));
       await page.waitForFunction(()=>window.xr?.isPresenting && !!panels()['Find Neil Armstrong']);

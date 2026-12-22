@@ -3347,6 +3347,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (virtual) study(target==='uranus'?'uranus-flight':'neptune-flight','wind',()=>cloudCommand(target));
       if (target==='uranus') study('uranus-year','light',()=>openYear());
       else study('neptune-pass','fly',()=>openEncounter());
+    } else if (!surface && target === 'moon') {
+      study('apollo11','photo',()=>showPhoto(apollo.code));
+      study('shackleton','sunrise',()=>openDawn('shackleton'));
+      study('orion-flyby','play',()=>showPhoto('orion-flyby'));
     } else if (!surface && target === 'mars') {
       choices.push({icon:'room',label:'Valles Marineris',cue:'Compare elevations in a 3D map of Melas Chasma.',press:()=>showPhoto('melas')});
       choices.push({icon:'room',label:'Olympus Mons',cue:'Measure the summit calderas on a 3D map.',press:()=>showPhoto('olympus')});
@@ -4198,7 +4202,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('photo', auroraPhotoLabel, () => showPhoto(auroraPhoto.code));
     else if (session && !lineup && !pass && (focusId === 'jupiter' || (focusId && galilean(focusId))))
       add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
-    if (session && !lineup && !pass && focusId === 'moon')
+    if (session && !sceneScope && !lineup && !pass && focusId === 'moon')
     {
       add('photo', apollo.label, () => showPhoto(apollo.code));
       add('sunrise',shackletonTitle,()=>openDawn('shackleton'));

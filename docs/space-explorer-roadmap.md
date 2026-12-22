@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Find Earthset at the Moon
+
+Open [the Moon](https://spaceexplorer.tech/planets/earth/moons/moon), open its scenes and choose Earthset. Hover for a silent preview or ask Stella “Preview Earthset” and “Open Earthset” with the gallery open. In AR and VR, focus on the Moon and open Nearby scenes. The three pictures lead to Apollo 11, Shackleton and Earthset. The flight is simulated. Back reveals the crew’s photograph, then returns to the lunar model. “Back to the Moon” skips the photograph. [Share the replay with that return path](https://spaceexplorer.tech/planets/earth/moons/moon?observation=orion-flyby). The original news link still returns to the story.
+
+Use `BASE_URL=http://localhost:4388 node scripts/check-apollo.mjs` on a built preview and `APOLLO=1 node scripts/check-guide.mjs http://localhost:4393` on the Stella development server. For simulated headset input run `XR_GUIDE=http://localhost:4393 LUNAR_GALLERY=1 node scripts/check-headset.mjs http://localhost:4388` in VR and repeat with `ROOM_GUIDE=1`. Check app launch with `XR_BOOT=1 LUNAR_LINK=1 node scripts/check-headset.mjs http://localhost:4388`. These checks inject speech transcripts and controller input. They do not measure headset performance or test a live microphone.
+
 ### Watch Earth set and rise from Orion
 
 [Start the tracking view](https://spaceexplorer.tech/?observation=orion-flyby), [open a stationary headset window](https://spaceexplorer.tech/ar?observation=orion-flyby), or press play on the Earthset photograph. Ask Stella “Replay Earthset”, “Show Earthrise”, “Pause”, “Where is Earth?” or “Back to the photo”. The down and up arrows pause near the two crossings. The web slider covers 22:30 UTC on April 6 through midnight. Playback slows at the lunar horizon.

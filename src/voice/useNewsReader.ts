@@ -7,6 +7,7 @@ import { gaiaReport } from '../data/gaia';
 import { gaiaOffer, gaiaRequest, StarDance } from '../features/gaia/model';
 import { solargraphReport, sunsetReport } from '../data/sunsets';
 import {Sunsets,northernRequest,solargraphOffer,sunsetRequest,sunsetOffer} from '../features/sunsets/model';
+import { moonRoute } from '../features/mercury/polar';
 import {OrionFlyby, orionRequest, orionOffer} from '../features/clipper/orion';
 import {Flyby,flybyRequest} from '../features/clipper/model';
 import { asksPerseverance } from '../features/curiosity/singing';
@@ -72,7 +73,7 @@ type Reader = {
   terra?: TerraPose;
   terraFailed?: boolean;
   panorama?: Panorama;
-  earthset?: { focus: ImageView<keyof typeof earthsetSpots>; status: 'loading' | 'ready' | 'failed' };
+  earthset?: { fromMoon?:boolean; focus: ImageView<keyof typeof earthsetSpots>; status: 'loading' | 'ready' | 'failed' };
   haumea?: { focus: ImageView<keyof typeof layers>; status: 'loading' | 'ready' | 'failed' };
   odyssey?: { focus: OdysseyView; fromMars?: boolean; status: 'loading' | 'ready' | 'failed' };
   flyby?: Flyby;
@@ -98,9 +99,9 @@ function reportFromUrl(): Reader | null {
     if (index >= 0) return { items, index };
   }
   if (query.get('observation') === 'orion-flyby' && !query.has('atlas'))
-    return {items:[earthsetReport],index:0,earthset:{focus:'full',status:'loading'},flyby:new OrionFlyby(matchMedia('(prefers-reduced-motion: reduce)').matches)};
+    return {items:[earthsetReport],index:0,earthset:{fromMoon:location.pathname===moonRoute,focus:'full',status:'loading'},flyby:new OrionFlyby(matchMedia('(prefers-reduced-motion: reduce)').matches)};
   if (query.get('observation') === 'earthset' && !query.has('atlas'))
-    return { items: [earthsetReport], index: 0, earthset: {focus:'full',status:'loading'} };
+    return { items: [earthsetReport], index: 0, earthset: {fromMoon:location.pathname===moonRoute,focus:'full',status:'loading'} };
   if (query.get('observation') === 'haumea' && !query.has('atlas'))
     return { items: [haumeaReport], index: 0, haumea: {focus:'full',status:'loading'} };
   if (query.get('observation') === 'odyssey' && !query.has('atlas'))
@@ -401,12 +402,12 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     return terraBrief(terra);
   }
   const isEarthset = visible?.link === earthsetReport.link;
-  function openOrion() {
+  function openOrion(fromMoon = !reader && location.pathname === moonRoute) {
     pending.current = null;
     setAtlas(null);
     const flyby = new OrionFlyby(matchMedia('(prefers-reduced-motion: reduce)').matches);
     const source = isEarthset && reader ? reader : {items:[earthsetReport],index:0};
-    setReader({...source, flyby, earthset:source.earthset ?? {focus:'full',status:'loading'}});
+    setReader({...source, flyby, earthset:source.earthset ?? {fromMoon,focus:'full',status:'loading'}});
     return flyby.brief();
   }
   function openEarthset(focus: ImageView<keyof typeof earthsetSpots> = 'full') {
@@ -414,7 +415,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     setAtlas(null);
     const source = isEarthset && reader ? reader : { items:[earthsetReport], index:0 };
     const status = isEarthset && reader?.earthset ? reader.earthset.status : 'loading';
-    setReader({ ...source, earthset:{focus,status} });
+    setReader({ ...source, earthset:{focus,status,fromMoon:reader?.earthset?.fromMoon ?? (!reader && location.pathname === moonRoute)} });
     return status === 'loading' ? 'Loading Earthset photograph. Wait for confirmation.'
       : status === 'failed' ? 'Earthset photograph unavailable.' : earthsetBrief;
   }
@@ -625,6 +626,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     else if (!atlas && reader?.clip) setReader({...reader, clip:undefined});
     else if (!atlas && reader?.terra) setReader({ ...reader, terra: undefined, terraFailed: undefined });
     else if (!atlas && reader?.panorama) setReader({ ...reader, panorama: undefined });
+    else if (!atlas && reader?.earthset?.fromMoon) close();
     else if (!atlas && reader?.earthset) setReader({...reader,earthset:undefined});
     else if (!atlas && reader?.haumea) setReader({...reader,haumea:undefined});
     else if (!atlas && reader?.odyssey?.fromMars) close();
@@ -676,6 +678,10 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     }
     if (!atlas && gaiaRequest(message)) return openDance();
     if (!atlas) {
+      if (reader?.earthset?.fromMoon && /^(?:(?:go )?back|return) to (?:the )?moon[.!?]?$/i.test(message.trim())) {
+        close();
+        return 'Returning to the Moon.';
+      }
       if (reader?.flyby instanceof OrionFlyby) {
         if (returnToReport(message) && visible) {
           setReader({...reader,flyby:undefined,earthset:undefined});
@@ -689,7 +695,11 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       }
       if (orionRequest(message,!!reader?.earthset)) return openOrion();
       if (isEarthset && visible && reader?.earthset && (returnToReport(message) || /^(?:go )?back[.!?]?$/i.test(message.trim()))) {
-        back();
+        if (reader.earthset.fromMoon && !returnToReport(message)) {
+          close();
+          return 'Returning to the Moon.';
+        }
+        setReader({...reader,earthset:undefined});
         return newsBrief([visible]) + ' ' + earthsetOffer;
       }
       const earthsetFocus = earthsetCommand(message,!!reader?.earthset);

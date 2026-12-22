@@ -6,6 +6,7 @@ import './Odyssey.css';
 export function ImagePlate<K extends string>({
   image,
   focus,
+  backLabel,
   fromMars,
   change,
   report,
@@ -19,6 +20,7 @@ export function ImagePlate<K extends string>({
   image: { src: string; title: string; alt: string; label: string; source: string; credit: string; notes: string;
     aspect: number; photograph?: boolean; subjectWidth?: number; spots: Record<K, { x: number; y: number; name: string }> };
   focus: ImageView<K>;
+  backLabel?: string;
   fromMars?: boolean;
   change: (focus: ImageView<K>) => void;
   report: (failed: boolean) => void;
@@ -208,7 +210,7 @@ export function ImagePlate<K extends string>({
         )}
       </div>
       <div className="odyssey__top">
-        {button('back', fromMars ? 'Back to Mars' : 'Back to story', back)}
+        {button('back', backLabel ?? (fromMars ? 'Back to Mars' : 'Back to story'), back)}
         <span aria-live="polite">{failed ? 'Image unavailable' : (spot?.name ?? image.label)}</span>
         {hangUp
           ? button('close', 'End conversation', hangUp)

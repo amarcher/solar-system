@@ -17,6 +17,7 @@ const studies = {
   'io-footprint': '/planets/jupiter?inside=1&footprint=io',
 };
 const starts = {
+  'orion-flyby': 0,
   'mercury-dawn': 1,
   prokofiev: 3,
   'venus-descent': 40,
@@ -78,7 +79,10 @@ try {
         window.ms = 0;
         performance.now = () => window.ms;
       });
-      if (Object.hasOwn(studies,scene)) {
+      if (scene === 'orion-flyby') {
+        await page.goto(base + '/?observation=orion-flyby');
+        await page.locator('.flyby input').waitFor();
+      } else if (Object.hasOwn(studies,scene)) {
         await page.goto(base + studies[scene]);
         await page.locator('dialog.ice-view[open]').waitFor();
       } else if (scene === 'survey' || scene.startsWith('earth-')) {
@@ -152,6 +156,13 @@ try {
               document
                 .querySelector('dialog.bennu')
                 .dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+            if (scene === 'orion-flyby') {
+              // Scrub the simulated Earthset across the lunar limb.
+              const slider = document.querySelector('.flyby input');
+              const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+              set.call(slider, String(567 + Math.round(i * 65 / fps)));
+              slider.dispatchEvent(new Event('input', { bubbles: true }));
+            }
             window.ms += 1000 / fps;
             await new Promise(requestAnimationFrame);
             if (i < 0 || (scene === 'europa-rise' && i % 5 !== 0)) continue;

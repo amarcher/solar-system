@@ -681,6 +681,12 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             conversation.current?.sendContextualUpdate(listening);
             return;
           }
+          if (view?.photo?.image === earthset && !view.photo.fromReport && view.focusId() === 'moon' &&
+              /^(?:(?:go )?back|return) to (?:the )?moon[.!?]?$/i.test(message.trim())) {
+            turn.begin('atlas');
+            view.back(true);
+            return;
+          }
           if (view?.photo?.flyby) {
             const result = view.photo.flyby.command(message);
             if(result) {

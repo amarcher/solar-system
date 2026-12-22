@@ -285,7 +285,8 @@ export default function ArApp() {
     const address = linkedPath ?? '/ar'+location.search;
     const [path,query] = address.split('#')[0].split('?');
     const values = new URLSearchParams(query).getAll('observation');
-    if (path === '/planets/earth/moons/moon' && values.length === 1 && values[0] === 'apollo11') return 'apollo11';
+    if (path === '/planets/earth/moons/moon' && values.length === 1 &&
+        ['apollo11', 'orion-flyby', 'earthset'].includes(values[0])) return values[0];
     if (path==='/planets/mars' && values.length===1 && values[0]==='gale-sunset') return 'gale-sunset';
     if (!['/', '/ar', '/ar/'].includes(path) || values.length!==1) return;
     if (values[0]==='apollo11' || values[0]==='orion-flyby' || values[0]==='earthset' || values[0]==='haumea' || values[0]==='odyssey' || values[0]==='gale-sunset' || values[0]==='gaia' || values[0]==='solargraph' || values[0]==='sunsets' || values[0]==='huygens-descent' || values[0]==='huygens' || values[0]==='hexagon') return values[0];
@@ -297,6 +298,11 @@ export default function ArApp() {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
       if (!linked.current || !controls.current) return;
+      // Keep the lunar model as the return destination behind the exhibit.
+      if (observationLink && linkedBodyId(linkedPath) === 'moon' && controls.current.focusId() !== 'moon') {
+        controls.current.flyTo('moon');
+        return;
+      }
       const study=approachLink?'approach':lunarLink?'lunar':observationLink==='gaia'?'gaia':observationLink==='solargraph'?'solargraph':observationLink==='sunsets'?'sunsets':linkedStudy(linkedPath);
       const opened = transitLink ? controls.current.openPass() : sizes ? controls.current.showDiameters?.(sizes)
         : chapter ? controls.current.openChapter?.(chapter)
