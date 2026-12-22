@@ -3,6 +3,28 @@ import { alignmentBrief, oneLapRequest, pausedGeometry, ResonanceClock } from '.
 import { guideRequest } from '../../voice/guideRequests';
 import { laplace } from './resonance';
 
+it('stops late canvas ticks without cancelling an alignment or a lap', () => {
+  const clock = new ResonanceClock();
+  clock.seek('alignment');
+  clock.advance(0.1);
+  const moving = clock.current;
+  clock.setPlaybackPaused(true);
+  clock.advance(0.05);
+  expect(clock.current).toBe(moving);
+  clock.setPlaybackPaused(false);
+  for (let i = 0; i < 500; i++) clock.advance(1 / 60);
+  expect(clock.held).toBe(true);
+  expect(clock.current).toBe(8);
+  clock.playLap();
+  clock.advance(0.1);
+  clock.setPlaybackPaused(true);
+  clock.advance(0.1);
+  expect(clock.lapElapsed).toBeCloseTo(0.1);
+  clock.setPlaybackPaused(false);
+  clock.advance(0.1);
+  expect(clock.lapElapsed).toBeCloseTo(0.2);
+});
+
 it('holds the correct pair on both sides of the cycle boundary and releases cleanly', () => {
   const clock = new ResonanceClock();
   for (const target of [8, 16, 24, 8]) {

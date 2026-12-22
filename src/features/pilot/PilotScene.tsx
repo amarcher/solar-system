@@ -207,7 +207,13 @@ function initial(): Entry {
   return entry;
 }
 function Publish({ settings, host }: { settings: FlightSettings; host: Host }) {
-  useLayoutEffect(() => host.publish(settings), [settings, host]);
+  useLayoutEffect(() => {
+    // The scene and canvas commit separately. Stop the shared clock before
+    // publishing the geometry so the previous canvas cannot run one more tick.
+    const clock = settings.pilot?.alignmentClock ?? settings.pilot?.surfaceClock;
+    clock?.setPlaybackPaused(!!settings.paused);
+    return host.publish(settings);
+  }, [settings, host]);
   return null;
 }
 type FlightProps = { host: Host; saved: ReturnType<typeof readView> };
