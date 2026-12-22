@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { minuteSampler } from './minuteSampler';
 import rows from './encounter.json';
 
 // Geometric Earth-centered ICRF vectors. The second state in each row
@@ -6,29 +6,7 @@ import rows from './encounter.json';
 export const radius = 6371;
 export const duration = (rows.length - 1) * 60;
 const epoch = Date.UTC(2026, 11, 3, 19, 30);
-const vector = (r: number[], i: number) => new Vector3(r[i], r[i + 2], -r[i + 1]);
-const states = rows.map((r) => [vector(r, 0), vector(r, 3), vector(r, 6), vector(r, 9)]);
-
-function interpolate(seconds: number, index: number) {
-  const i = Math.min(states.length - 2, Math.floor(seconds / 60));
-  const u = seconds / 60 - i;
-  const a = states[i],
-    b = states[i + 1];
-  const p = a[index],
-    v = a[index + 1],
-    w = b[index + 1];
-  const delta = b[index].clone().sub(p);
-  const position = p
-    .clone()
-    .addScaledVector(delta, u * u * (3 - 2 * u))
-    .addScaledVector(v, 60 * u * (1 - u) ** 2)
-    .addScaledVector(w, 60 * u * u * (u - 1));
-  const velocity = delta
-    .multiplyScalar((u * (1 - u)) / 10)
-    .addScaledVector(v, 1 - 4 * u + 3 * u * u)
-    .addScaledVector(w, 3 * u * u - 2 * u);
-  return { position, velocity };
-}
+const interpolate = minuteSampler(rows);
 export function encounter(t: number) {
   const seconds = Math.min(duration, Math.max(0, t));
   const { position, velocity } = interpolate(seconds, 0);
@@ -84,6 +62,10 @@ export class Flyby {
     if (!this.playing) return;
     this.seconds = Math.min(duration, this.seconds + Math.min(dt, 0.1) * 150);
     if (this.seconds === duration) this.playing = false;
+  }
+  pan(dx: number, dy: number) {
+    this.yaw -= dx * .006 / this.zoom;
+    this.pitch = Math.max(-1.38, Math.min(1.38, this.pitch - dy * .006 / this.zoom));
   }
   camera(aboard: boolean) {
     this.aboard = aboard;

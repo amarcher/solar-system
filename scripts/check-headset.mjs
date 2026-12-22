@@ -7481,6 +7481,15 @@ try {
     if (process.env.EARTHSET) {
       await page.goto('/ar?launch=app&link=' + encodeURIComponent('/?observation=earthset'));
       await page.waitForFunction(() => window.xr?.isPresenting && !!panels()['Crescent Earth']);
+      await pressController('Replay Earthset');
+      await page.waitForFunction(()=>!!scene.getObjectByName('Orion window'));
+      await pressController('Earthset');
+      await page.waitForFunction(()=>!!panels()['Resume']);
+      await pressController('Earthrise');
+      await pressController('Resume');
+      await page.waitForFunction(()=>!!panels()['Pause']);
+      await pressController('Back to photo');
+      await page.waitForFunction(()=>!!panels()['Crescent Earth']);
       for (const feature of ['Crescent Earth','Lunar horizon','Impact craters']) {
         await pressController(feature);
         await page.waitForFunction(feature=>!panels()[feature],feature);

@@ -94,6 +94,8 @@ import { MelasFlight, suggestedCrossing, canyonRequest, type CanyonAction } from
 import { melasLink, melasPair } from './melasModel';
 import { useJezero } from '../features/curiosity/jezero';
 import { marsCommand } from '../features/curiosity/mars';
+import { RoomOrion } from '../features/clipper/OrionWindow';
+import { OrionFlyby, setTime as earthsetTime, riseTime } from '../features/clipper/orion';
 import { RoomFlyby } from '../features/clipper/FlybyLayer';
 import { Flyby, closest } from '../features/clipper/model';
 import { Bennu } from '../features/bennu/model';
@@ -446,6 +448,15 @@ function Panel({ texture, aimTarget, hint, aboveTerrain, meters = 0, aspect = 1,
       <meshBasicMaterial map={texture} transparent depthTest={!aboveTerrain} depthWrite={false} toneMapped={false} blending={additive ? AdditiveBlending : NormalBlending} />
     </mesh>
   );
+}
+
+function OrionCaption() {
+  const texture = useMemo(()=>createLabelTexture('Orion · Simulation',{wide:true}),[]);
+  useEffect(()=>()=>texture.dispose(),[texture]);
+  return <mesh position-y={.575} raycast={()=>{}}>
+    <planeGeometry args={[.88,.88/6]}/>
+    <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false}/>
+  </mesh>;
 }
 
 function BodyLabel({ body, large, arrows, source, returnToJupiter }: {
@@ -3189,8 +3200,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   function showPhoto(id: string, fromReport = false) {
     if (!session || !flightRef.current.placed) return false;
     const encounter = id==='clipper-flyby';
-    const view = encounter && photo?.image===clipperPair ? {...photo} : photoView(encounter?'clipper-earth':id, trackedHead(), heading(), fromReport);
+    const lunar = id==='orion-flyby';
+    const view = (encounter && photo?.image===clipperPair) || (lunar && photo?.image===earthset) ? {...photo} : photoView(lunar?'earthset':encounter?'clipper-earth':id, trackedHead(), heading(), fromReport);
     if (!view) return false;
+    if (lunar) view.flyby=new OrionFlyby(reducedMotion,true);
     if (encounter) view.flyby=new Flyby(reducedMotion,true);
     if (photo) {
       if (id === 'huygens' && 'instrument' in photo.image && photo.image.instrument === 'disr-descent')
@@ -3918,8 +3931,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add(canyon.moving?'hover':canyon.arrived?'replay':'fly',canyon.moving?'Hover':canyon.arrived?'Fly again':'Start flying',()=>flyCanyon(canyon.moving?'hold':'go'));
     if(!canyon.moving&&canyon.distance>0&&!canyon.arrived)add('replay','Back to first pin',()=>flyCanyon('restart'));
   } else if (photo?.flyby) {
-    add('back', 'Back to infrared', () => back());
-    add('pinpoint','Closest approach',()=>controlFlyby(closest));
+    if (photo.flyby instanceof OrionFlyby) {
+      add('back','Back to photo',()=>back());
+      add('land','Earthset',()=>controlFlyby(earthsetTime));
+      add('up','Earthrise',()=>controlFlyby(riseTime));
+    } else {
+      add('back', 'Back to infrared', () => back());
+      add('pinpoint','Closest approach',()=>controlFlyby(closest));
+    }
     motion(!photo.flyby.playing,()=>controlFlyby());
     add('replay','Replay flyby',()=>{photo.flyby!.command('replay');changePhoto({...photo});});
   } else if (photo) {
@@ -3932,6 +3951,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // Avoid implying that Kraken is the highlighted site on other seas.
     if (photo.image === orion || photo.image === romanOrion)
       add('lineup', 'Compare Hubble and Roman', () => showPhoto('orion-pair',photo.fromReport));
+    if (photo.image===earthset) add('play','Replay Earthset',()=>showPhoto('orion-flyby'));
     if (photo.image===clipperPair) add('orbit','Earth flyby',()=>showPhoto('clipper-flyby'));
     const otherSea = photo.marker && (photo.feature === 'Punga Mare' || photo.feature === 'Ligeia Mare');
     const site = virtual && !otherSea && titanPhotoSite(photo);
@@ -5029,7 +5049,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           )}
         </group>
         {photo?.flyby && <group position={photo.anchor} rotation-y={photo.yaw}>
-          <RoomFlyby view={photo.flyby} press={seconds=>holdTap({id:'flyby',seconds})} ended={()=>changePhoto({...photo})}/>
+          {photo.flyby instanceof OrionFlyby
+            ? <><OrionCaption/><RoomOrion view={photo.flyby} press={()=>holdTap({id:'flyby'})} ended={()=>changePhoto({...photo})}/></>
+            : <RoomFlyby view={photo.flyby} press={seconds=>holdTap({id:'flyby',seconds})} ended={()=>changePhoto({...photo})}/>}
+
         </group>}
         {canyon && photo && <MelasFlightView flight={canyon} arrived={()=>{changePhoto({...photo});controls.show()}}/>}
         {photo && !canyon && !photo.flyby && <NewsPhoto windGrid={windGrid} key={photo.earth ? 'earth-storm' : photo.image === orionPair ? 'orion-pair' : photo.image.src} view={photo} report={reportPhoto} finishRoute={()=>changePhoto({...photo,coast:coastView('aerial',photo.coast)})}

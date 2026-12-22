@@ -36,6 +36,21 @@ export async function checkEarthset(page, say, xr) {
     await say('Full photo');
     if (xr) await page.waitForFunction(() => !!panels()['Crescent Earth']);
     else await page.getByRole('button', { name: 'Crescent Earth', exact: true }).waitFor();
+    await say('Replay Earthset');
+    await wait('Illustrated tracking view from Orion');
+    await say('Show Earthrise');
+    await wait('Earth is rising');
+    if (xr) await page.waitForFunction(() => !!scene.getObjectByName('Orion window'));
+    else await page.getByRole('button', { name: 'Earthset', exact: true }).waitFor();
+    if (process.env.SHOTS) {
+      await page.waitForTimeout(950);
+      await page.screenshot({ path: '/tmp/orion-' + (xr ? 'xr' : 'web') + '-rise.png' });
+    }
+    await say('Show Earthset');
+    await wait('Earth is setting');
+    await say('Back to the photo');
+    if (xr) await page.waitForFunction(() => !!panels()['Crescent Earth']);
+    else await page.getByRole('button', { name: 'Crescent Earth', exact: true }).waitFor();
     await say('Back to the story');
     if (xr) await page.waitForFunction(() => !scene.getObjectByName('Telescope photograph'));
     else await page.getByRole('button', { name: 'Explore Earthset' }).waitFor();

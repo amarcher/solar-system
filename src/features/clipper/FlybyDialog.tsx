@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { closest, duration, encounter, type Flyby } from './model';
+import { OrionFlyby, fromOrion, riseTime, setTime } from './orion';
+import { icons } from '../pilot/icons';
 import { clipperReport } from '../../voice/clipper';
 import '../bennu/bennu.css';
 import './flyby.css';
@@ -39,7 +41,10 @@ export function FlybyDialog({
     let previous = '';
     const tick = window.setInterval(() => {
       const key = [view.seconds, view.playing, view.aboard].join('/');
-      if (key !== previous) update((n) => n + 1);
+      if (key !== previous) {
+        if (view.seconds === duration && !view.playing) wake();
+        update((n) => n + 1);
+      }
       previous = key;
     }, 80);
     el.addEventListener('pointermove', wake);
@@ -56,15 +61,17 @@ export function FlybyDialog({
       el.removeEventListener('wheel', wheel);
     };
   }, [view]);
-  const frame = encounter(view.seconds);
+  const orion = view instanceof OrionFlyby;
+  const frame = orion ? fromOrion(view.seconds) : encounter(view.seconds);
+  const jump = (t:number) => { view.camera(false); view.seek(t); };
   const toggle = () => {
-    if (view.playing) view.playing = false;
+    if (view.playing) view.seek(view.seconds);
     else view.play();
   };
   return (
     <dialog
       ref={dialog}
-      aria-label="Europa Clipper Earth flyby"
+      aria-label={orion ? 'Artemis II lunar flyby' : 'Europa Clipper Earth flyby'}
       className="bennu flyby"
       data-pinned={info || talking || undefined}
       onCancel={(e) => {
@@ -98,17 +105,16 @@ export function FlybyDialog({
         onPointerMove={(e) => {
           const p = drag.current;
           if (!p || p.id !== e.pointerId) return;
-          view.yaw -= ((e.clientX - p.x) * 0.006) / view.zoom;
-          view.pitch = Math.max(-1.38, Math.min(1.38, view.pitch - ((e.clientY - p.y) * 0.006) / view.zoom));
+          view.pan(e.clientX - p.x,e.clientY - p.y);
           p.x = e.clientX;
           p.y = e.clientY;
         }}
       />
       <header>
-        <button aria-label="Back to story" onClick={back}>
+        <button aria-label={orion ? 'Back to photo' : 'Back to story'} onClick={back}>
           ←
         </button>
-        <strong>Europa Clipper</strong>
+        <strong>{orion ? 'Orion · Simulation' : 'Europa Clipper'}</strong>
         {stella && (
           <button onClick={stella} aria-label={talking ? 'End conversation' : 'Talk to Stella'}>
             {talking ? '■' : '✦'}
@@ -120,7 +126,7 @@ export function FlybyDialog({
       </header>
       <footer>
         <div className="flyby__time">
-          <time>3 Dec 2026 · {frame.utc} UTC</time>
+          <time>{orion ? view.seconds >= duration-.5 ? '7 Apr 2026' : '6 Apr 2026' : '3 Dec 2026'} · {frame.utc} UTC</time>
           <span>{Math.round(frame.altitude).toLocaleString('en-US')} km</span>
         </div>
         <button
@@ -139,6 +145,10 @@ export function FlybyDialog({
           aria-valuetext={frame.utc + ' UTC'}
           onChange={(e) => view.seek(e.target.valueAsNumber)}
         />
+        {orion ? <>
+          <button aria-label="Earthset" title="Earthset" onClick={()=>jump(setTime)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d={icons.land}/></svg></button>
+          <button aria-label="Earthrise" title="Earthrise" onClick={()=>jump(riseTime)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d={icons.up}/></svg></button>
+        </> : <>
         <button aria-label="Closest approach" onClick={() => view.seek(closest)}>
           ◎
         </button>
@@ -168,8 +178,18 @@ export function FlybyDialog({
             )}
           </svg>
         </button>
+        </>}
       </footer>
-      {info && (
+      {info && orion && <aside>
+        The Moon hides Earth as Orion flies behind it. The kilometre reading is Orion’s height above a spherical Moon.
+        The camera tracks Earth and changes magnification. Time speeds up between crossings.
+        Geometric positions from NASA/JPL. Surface orientation, clouds and lighting are illustrated.
+        <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons · Artemis II −1024</a>
+        <a href="https://science.nasa.gov/svs/cgi-moon-kit/" target="_blank" rel="noreferrer">NASA · LROC and LOLA · Enhanced slopes</a>
+        <a href="https://www.nasa.gov/image-article/earthset/" target="_blank" rel="noreferrer">NASA · Earthset</a>
+        <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope · CC BY 4.0</a>
+      </aside>}
+      {info && 'solarSpeed' in frame && (
         <aside>
           Earth’s gravity turned Clipper toward the direction Earth travels around the Sun. During these 90
           minutes its Sun-relative speed rose from about 36 to 40 km/s.

@@ -25,6 +25,8 @@ import { partBrief, type CraftPart } from '../features/dragonfly/parts';
 import { isPassage, type Passage } from '../features/pilot/flightControls';
 import { StarDance } from '../features/gaia/model';
 import { Sunsets } from '../features/sunsets/model';
+import { orionRequest } from '../features/clipper/orion';
+import { earthset } from '../data/earthset';
 import { flybyRequest } from '../features/clipper/model';
 import { goldCommand, goldDates } from '../voice/escapade';
 import { clipperCommand } from '../voice/clipper';
@@ -692,6 +694,11 @@ export function useArStella(controls: RefObject<ArControls | null>) {
               view.back();
               return;
             }
+          }
+          if(view && orionRequest(message,view.photo?.image===earthset)){
+            turn.begin('atlas');
+            if(!view.showPhoto('orion-flyby',news.viewingEarthset())) conversation.current?.sendContextualUpdate(UNSUPPORTED_REPLY);
+            return;
           }
           if(view && !news.viewingClipper() && flybyRequest(message,view.photo?.image===clipperPair)){
             turn.begin('atlas');

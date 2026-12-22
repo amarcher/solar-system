@@ -6,6 +6,7 @@ import { spiral, spiralBrief, spiralRequest, spiralSpots } from '../features/atl
 import { isSelk, selkRadar, selkDetails, selkBrief } from '../features/dragonfly/selk';
 import { windRequest, type Winds } from '../features/pilot/jovianWind';
 import { goldBrief, goldCommand, goldCredit, goldInfrared, goldReport, goldVisible } from '../voice/escapade';
+import { orionOffer as replayOffer } from '../features/clipper/orion';
 import type { Flyby } from '../features/clipper/model';
 import { melasPlate, olympusPlate, reliefBrief, reliefView } from './melasModel';
 import { RoverView, roverImage, singingImage } from './roverView';
@@ -191,7 +192,7 @@ export function photoBrief(view: PhotoView, immersive=false) {
     if (image === earthset) {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Earthset photograph unavailable. Offer Back.' : 'Loading Earthset photograph.';
       const spot = Object.values(earthsetSpots).find(p=>view.detail?.x===p.x && view.detail.y===1-p.y);
-      return earthsetBrief + (spot ? ' Enlarged ' + spot.name + '.' : view.detail ? ' Free crop.' : ' Full Earthset photograph.');
+      return earthsetBrief + ' ' + replayOffer + (spot ? ' Enlarged ' + spot.name + '.' : view.detail ? ' Free crop.' : ' Full Earthset photograph.');
     }
     if (image.instrument === 'cutaway') {
       if (view.status !== 'ready') return view.status === 'failed' ? 'Haumea artwork unavailable. Offer Back.' : 'Loading Haumea artwork.';

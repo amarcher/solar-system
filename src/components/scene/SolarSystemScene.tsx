@@ -20,6 +20,8 @@ import { JupiterLayer } from '../../features/interior/JupiterModel';
 import { EdgeLayer } from '../../features/rings/RingIce';
 import { GaiaLayer } from '../../features/gaia/GaiaLayer';
 import { SunsetLayer } from '../../features/sunsets/SunsetLayer';
+import {OrionLayer} from '../../features/clipper/OrionWindow';
+import {OrionFlyby} from '../../features/clipper/orion';
 import {FlybyLayer} from '../../features/clipper/FlybyLayer';
 import { MeetingPair } from './labelLayout';
 import { JovianMeeting } from './JovianMeeting';
@@ -532,7 +534,7 @@ function SceneCanvas({ framedPlanet, recorder, recordLabels, interior, ringVisit
         {lineup && <TideLineup clock={lineup} heat={visit?.settings.pilot?.portraitHeat} cinema={!!visit?.settings.pilot?.cinema}/> }
         {dance&&!atlas&&<GaiaLayer view={dance}/>}
         {sunsets&&!atlas&&<SunsetLayer view={sunsets}/>}
-        {flyby&&!atlas&&<FlybyLayer view={flyby}/>}
+        {flyby&&!atlas&&(flyby instanceof OrionFlyby ? <OrionLayer view={flyby}/> : <FlybyLayer view={flyby}/>)}
         {voyager&&!atlas&&<VoyagerLayer view={voyager}/>}
         {bennu && !atlas && <BennuLayer view={bennu}/>}
         {interior instanceof BlueDot?<DotLayer model={interior}/>:interior instanceof Passage?<EncounterLayer model={interior}/>:interior instanceof Seasons?<SeasonLayer model={interior}/>:interior instanceof Descent?<VenusLayer model={interior}/>:interior instanceof Dawn?<SunriseLayer model={interior}/>:interior instanceof Dive?<OceanLayer model={interior} cache={oceanCache}/>:interior instanceof Plumes?<PlumeLayer model={interior}/>:interior && <JupiterLayer model={interior}/>}
