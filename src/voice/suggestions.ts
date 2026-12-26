@@ -1,3 +1,4 @@
+import { strangeSuggestion, type StrangePick } from './strangePlaces';
 import type { Expedition } from '../features/pilot/expedition';
 import { nextDiscovery } from './discovery';
 
@@ -92,7 +93,7 @@ type Reply = { message: string; preview?: Stop; handled?: boolean } | { open: St
 // A suggestion belongs to one visitor turn in one scene. Never save
 // transcripts or interpret a standalone yes as a navigation command.
 export function sceneSuggestions() {
-  let pending: { key: string; index: number; time: number; picture?: string; sampled?: boolean } | undefined;
+  let pending: { key: string; index: number; time: number; picture?: string; sampled?: boolean; pick?: StrangePick } | undefined;
   return {
     clear() {
       pending = undefined;
@@ -117,6 +118,15 @@ export function sceneSuggestions() {
         (!last.sampled || context?.gallery?.focused === last.picture);
       if (last && /^(?:no|no thanks|not now|stay here|never mind|nevermind)$/.test(text))
         return { message: 'We can stay here.' };
+      if (context && key) {
+        const idea = strangeSuggestion(text, context, valid ? last.pick?.world : undefined, !last);
+        if (idea) {
+          if (!idea.message) return { open: idea.target };
+          const pick = { world: idea.world, target: idea.target };
+          pending = { key, index: 0, time: now, pick };
+          return { message: idea.message, preview: idea.target };
+        }
+      }
       const sample =
         !!last?.picture &&
         /^(?:(?:can|could) (?:i|we|you) )?(?:preview (?:that|it|that one)|(?:see|show me|let me see) a preview)$/.test(
@@ -130,6 +140,7 @@ export function sceneSuggestions() {
           ))
       ) {
         if (!context || !valid) return { message: 'That suggestion has expired. Ask for a new one from here.' };
+        if (last.pick) return { open: last.pick.target };
         if (last.picture) {
           const answer = context.gallery?.select(last.picture, sample);
           if (sample && answer) pending = { ...last, sampled: true, time: now };

@@ -108,3 +108,45 @@ it('does not offer an unavailable cloud flight in the room', () => {
   expect(s.reply('What else?', room)).toMatchObject({ message: expect.stringContaining('my picks here') });
   expect(s.reply('Yes', room)).toBeUndefined();
 });
+
+it.each(['screen', 'vr', 'ar'] as const)('separates a strange-world question, evidence and a visit in %s', platform => {
+  const s = sceneSuggestions();
+  const here = { platform };
+  const question = 'Stella, what’s the strangest place in the solar system?';
+  expect(s.reply(question, here)).toMatchObject({ preview: platform === 'ar' ? 'polar' : 'kraken' });
+  expect(s.reply('How is that possible?', here)).toMatchObject({ message: expect.stringContaining('water ice') });
+  expect(s.reply('How do we know?', here)).toMatchObject({ preview: 'polar' });
+  expect(s.reply('Yes please', here)).toEqual({ open: 'polar' });
+  expect(s.reply('Yes', here)).toBeUndefined();
+  s.reply(question, here);
+  expect(s.reply('Another one?', here)).toMatchObject({ preview: platform === 'ar' ? 'io-heat' : 'io-plains' });
+  expect(s.reply('Why is Io so hot?', here)).toMatchObject({ preview: 'io-flex' });
+  expect(s.reply('Yes', here)).toEqual({ open: 'io-flex' });
+  s.reply(question, here);
+  s.reply('What else?', here);
+  expect(s.reply('How do scientists know?', here)).toMatchObject({ preview: 'io-heat' });
+  expect(s.reply('Take me there', here)).toEqual({ open: platform === 'ar' ? 'io-heat' : 'io-plains' });
+  expect(s.reply('Show me somewhere unusual', here)).toEqual({ open: platform === 'ar' ? 'polar' : 'kraken' });
+});
+
+it('keeps a fact question in place and drops stale or declined suggestions', () => {
+  const s = sceneSuggestions();
+  const ask = 'What is the weirdest moon?';
+  expect(s.reply(ask, titan, 0)).toMatchObject({ preview: 'io-plains' });
+  expect(s.reply('Show me the evidence', titan, 45001)).toBeUndefined();
+  s.reply(ask, titan);
+  expect(s.reply('Yes', { platform:'screen' })).toMatchObject({ message: expect.stringContaining('expired') });
+  s.reply(ask, titan);
+  s.reply('No thanks', titan);
+  expect(s.reply('Take me there', titan)).toBeUndefined();
+  expect(s.reply('Do not show me somewhere weird', titan)).toBeUndefined();
+  expect(s.reply('What is the strangest planet?', titan)).toBeUndefined();
+  expect(s.reply(ask, undefined)).toBeUndefined();
+});
+
+it('uses the visible landscape for a fresh evidence request after arrival', () => {
+  const s = sceneSuggestions();
+  expect(s.reply('Show me the evidence', titan)).toEqual({ open: 'polar' });
+  expect(s.reply('Show me the measurements', { platform: 'vr', current: 'io-plains' })).toEqual({ open: 'io-heat' });
+  expect(s.reply('Show me the data', { platform: 'screen', current: 'europa' })).toBeUndefined();
+});

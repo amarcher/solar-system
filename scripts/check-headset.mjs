@@ -263,7 +263,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.SELFIE || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.STRANGE || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.SELFIE || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3305,6 +3305,26 @@ try {
       assert.ok(await p.evaluate(() => xr.isPresenting && eye.cameras.length === 2));
       assert.deepEqual(guideErrors, []);
       console.log(room ? 'AR' : 'VR', 'Spoken selection kept the stereo scene active');
+      await browser.close();
+      process.exit(0);
+    }
+    if (process.env.STRANGE) {
+      await p.waitForFunction(() => window.guide);
+      await say('What is the strangest place in our solar system?');
+      await context(room ? 'Want to see Cassini’s radar map?' : 'Want to visit an imagined shoreline');
+      await say('Another one?');
+      await context(room ? 'Want to see the hot spots Juno measured?' : 'Want to look across an imagined volcanic plain');
+      await say('How do we know?');
+      await context('Juno saw bright rings');
+      assert.match(await p.evaluate(()=>guide.clientTools.go_back({})),/already handled/);
+      assert.ok(!await p.evaluate(()=>!!scene.getObjectByName('JIRAM 4.8 μm')));
+      await say('Show me the evidence');
+      await context('266 hot spots mapped');
+      await p.waitForFunction(() => scene.getObjectByName('JIRAM 4.8 μm'));
+      await p.waitForTimeout(2700);
+      if(process.env.SHOTS) await p.screenshot({path:'/tmp/strange-'+(room?'ar':'vr')+'.png'});
+      assert.deepEqual(guideErrors,[]);
+      console.log(room?'AR':'VR','Offered a reachable visit and opened Juno observations only on request');
       await browser.close();
       process.exit(0);
     }
