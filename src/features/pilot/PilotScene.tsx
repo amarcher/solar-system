@@ -1,3 +1,4 @@
+import { useProjector } from './useProjector';
 import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from './tideSites';
 import { callistoRequest } from './callistoLap';
 import { isSelk, selkAnswer } from '../dragonfly/selk';
@@ -337,6 +338,7 @@ function seaView(passage: string | null, moving: boolean): Aim {
 }
 
 function Flight({ host, saved }: FlightProps) {
+  const projector = useProjector();
   const headset = useHeadsetRoom();
   const openJournal = useJournal();
   const direct = host.start === 'link';
@@ -2352,7 +2354,7 @@ function Flight({ host, saved }: FlightProps) {
         onClick={click}
         data-icon={icon}
         data-on={active}
-        aria-pressed={['angular', 'light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain', 'flightPath'].includes(icon) ? active : undefined}
+        aria-pressed={['projector', 'angular', 'light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain', 'flightPath'].includes(icon) ? active : undefined}
       >
         <svg
           width="21"
@@ -2620,6 +2622,7 @@ function Flight({ host, saved }: FlightProps) {
       {!cinema && partHint && partHint === entry.aim.dragonfly?.part && (
         <div className="pilot-terrain" role="status">{hardware[partHint].name}</div>
       )}
+      {!panel && !cinema && projector.notice && <div className="pilot-terrain" role="status">{projector.notice}</div>}
       {terrainStatus && (
         <div className="pilot-terrain" role="status">
           {terrainStatus}
@@ -2898,6 +2901,9 @@ function Flight({ host, saved }: FlightProps) {
                 {button('home', 'Solar system', () => send('home'))}
                 {!lineup && place.level === 'orbit' && button('light', 'Sunlight', () => send('light'), light)}
                 {button('cinema', 'Cinema', () => send('cinema'))}
+                {'captureStream' in HTMLCanvasElement.prototype && button('projector',
+                  projector.active ? 'Stop presenting' : 'Present in another window',
+                  () => { projector.toggle(); close(); }, projector.active)}
                 {button('instant', 'Instant transitions', () => setInstant((v) => !v), instant)}
               </div>
               <div className="pilot-tools" role="group" aria-label="Navigation">

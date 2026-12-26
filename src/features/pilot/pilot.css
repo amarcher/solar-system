@@ -387,6 +387,19 @@
   gap: 3px;
   padding: 8px;
 }
+@media (pointer: fine) and (min-width: 641px) {
+  .pilot-panel[data-panel='more']:has([data-icon='projector']) {
+    width: min(326px, 94vw);
+  }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .pilot-panel button[data-icon='projector']:not([data-on='true']) {
+    display: none;
+  }
+}
+.pilot-panel > .pilot-tools:has([data-icon='projector']) {
+  flex-wrap: wrap;
+}
 .pilot-panel > .pilot-tools {
   display: flex;
   justify-content: center;
