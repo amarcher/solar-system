@@ -5,7 +5,7 @@ export const romanFirst = {
   published: '2026-12-07',
   title: 'Roman’s first views of the universe',
   excerpt:
-    'NASA released seven views. Explore four wide-field images here, then watch Roman’s coronagraph dim the glare of a nearby star.',
+    'NASA released seven views. Explore five wide-field images here, then watch Roman’s coronagraph dim the glare of a nearby star.',
 };
 
 export const romanViews = [
@@ -13,12 +13,13 @@ export const romanViews = [
   { id: 'galactic-center', label: 'Milky Way core', src: '/scenes/galactic-center.webp' },
   { id: 'fornax-a', label: 'Fornax A', src: '/scenes/fornax-preview.webp' },
   { id: 'abell-3128', label: 'Abell 3128', src: '/scenes/abell/preview.webp' },
+  { id: 'lmc', label: 'Large Magellanic Cloud', src: '/scenes/lmc-preview.webp' },
   { id: 'beta-carinae', label: 'Beta Carinae', src: '/scenes/beta-carinae.mp4#t=0.15' },
 ] as const;
 export type RomanView = (typeof romanViews)[number]['id'];
 
 export const romanChoices =
-  'Five of the seven release views are available here. In order, four Roman images of Orion, the Milky Way core, Fornax A and Abell 3128, then the Beta Carinae coronagraph video. Offer a choice. Say “open the second image” or “play the video”. Wait for a selection.';
+  'Six of the seven release views are available here. In order, five Roman images of Orion, the Milky Way core, Fornax A, Abell 3128 and the Large Magellanic Cloud, then the Beta Carinae coronagraph video. Offer a choice. Say “open the second image” or “play the video”. Wait for a selection.';
 
 function command(message: string) {
   return message
@@ -53,6 +54,7 @@ export function romanChoice(message: string): RomanView | 'list' | undefined {
   if (/^(?:galactic cent(?:er|re)|milky way(?: core| cent(?:er|re))?)$/.test(subject))
     return 'galactic-center';
   if (/^fornax(?: a)?$/.test(subject)) return 'fornax-a';
+  if (/^(?:large magellanic cloud|lmc)$/.test(subject)) return 'lmc';
   if (/^abell ?3128$/.test(subject)) return 'abell-3128';
   const ordinal = subject
     .replace(/^(?:image|view|number|picture) /, '')
@@ -63,6 +65,7 @@ export function romanChoice(message: string): RomanView | 'list' | undefined {
     ['third', 'three', '3'],
     ['fourth', 'four', '4'],
     ['fifth', 'five', '5'],
+    ['sixth', 'six', '6'],
   ];
   const index = positions.findIndex((words) => words.includes(ordinal));
   return romanViews[index]?.id;

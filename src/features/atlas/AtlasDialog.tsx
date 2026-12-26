@@ -1,3 +1,4 @@
+import { lmc, lmcBrief } from './lmc';
 import { spiral, spiralBrief } from './spiral';
 import { fornaxProcessing } from './fornax';
 import { abellProcessing } from './abell';
@@ -51,6 +52,7 @@ export function AtlasDialog({
   const comparing = photo && field.id === 'orion-pair';
   const split = useSyncExternalStore(atlas.subscribe, atlas.split);
   const sn = field.id === 'sn2023ono';
+  const cloud = image === lmc;
   const webb = image === spiral;
   const north = field.id === 'northern-coalsack';
   const pair=field.id==='fornax-a';
@@ -284,7 +286,7 @@ export function AtlasDialog({
         <button
           type="button"
           aria-label={
-            (cluster || pair) && photo ? 'Explore next galaxy detail' : webb && photo ? 'Explore next spiral detail' : north && photo
+            (cloud || cluster || pair) && photo ? 'Explore next galaxy detail' : webb && photo ? 'Explore next spiral detail' : north && photo
               ? 'Locate next globule'
               : roman
                 ? 'Locate Sagittarius A*'
@@ -292,7 +294,7 @@ export function AtlasDialog({
                   ? 'Locate supernova'
                   : 'Center target'
           }
-          onClick={roman || ((pair || cluster || sn || north || webb) && photo) ? atlas.locateTarget : atlas.reset}
+          onClick={roman || ((cloud || pair || cluster || sn || north || webb) && photo) ? atlas.locateTarget : atlas.reset}
         >
           ◎
         </button>
@@ -304,7 +306,7 @@ export function AtlasDialog({
         <aside>
           <a
             href={
-              webb ? spiral.source : pair ? 'https://science.nasa.gov/asset/roman/fornax-a/' : cluster ? 'https://science.nasa.gov/asset/roman/abell-3128/' : north
+              cloud ? lmc.source : webb ? spiral.source : pair ? 'https://science.nasa.gov/asset/roman/fornax-a/' : cluster ? 'https://science.nasa.gov/asset/roman/abell-3128/' : north
                 ? image?.source
                 : sn
                   ? 'https://www.wis-tns.org/object/2023ono'
@@ -313,7 +315,7 @@ export function AtlasDialog({
             target="_blank"
             rel="noreferrer"
           >
-            {webb ? 'NASA · Webb' : cluster || pair ? 'NASA · Roman' : north ? 'ESA/Hubble' : sn ? 'Transient Name Server' : 'SIMBAD'} ↗
+            {webb ? 'NASA · Webb' : cloud || cluster || pair ? 'NASA · Roman' : north ? 'ESA/Hubble' : sn ? 'Transient Name Server' : 'SIMBAD'} ↗
           </a>{' '}
           · J2000
           <br />
@@ -325,6 +327,9 @@ export function AtlasDialog({
             <a href={romanOrion.source} target="_blank" rel="noreferrer">NASA Roman</a> ·{' '}
             <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0 (Hubble)</a>
             <br/>{image.credit}
+          </p> : cloud ? <p>
+            {lmcBrief} Tap ◎ for NGC 1916, the S-shaped nebula and the wider field.
+            The edges are cropped. {lmc.credit}
           </p> : pair ? <p>
             Roman · 7 December 2026. Tap ◎ to visit Fornax A, the spiral NGC 1317 and the wider field.
             Colors represent filters. The view crops the irregular edges. {fornaxProcessing}

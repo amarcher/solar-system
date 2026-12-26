@@ -1,3 +1,4 @@
+import { lmcReport } from '../src/data/lmc.js';
 import { gaiaReport } from '../src/data/gaia.js';
 import { haumeaReport } from '../src/data/haumea.js';
 import { detectorReport } from '../src/data/dragns.js';
@@ -74,6 +75,7 @@ export function newsItems(xml: string, now = Date.now()) {
       (link === spiralReport.link && spiralReport.excerpt) ||
       (link === solargraphReport.link && solargraphReport.excerpt) ||
       (link === sunsetReport.link && sunsetReport.excerpt) ||
+      (link === lmcReport.link && lmcReport.excerpt) ||
       (link === fornaxReport.link && fornaxReport.excerpt) ||
       (link === voyagerReport.link && voyagerReport.excerpt) ||
       (link === bennuReport.link && bennuReport.excerpt) ||

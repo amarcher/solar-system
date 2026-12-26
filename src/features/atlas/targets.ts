@@ -1,3 +1,5 @@
+import { lmc, lmcOffset, lmcSpots } from './lmc';
+import { lmcReport } from '../../data/lmc';
 import { spiral, spiralSpots } from './spiral';
 import { spiralReport } from '../../data/ngc1365';
 import { fornax, fornaxOffset, fornaxSpots } from './fornax';
@@ -34,6 +36,10 @@ export const fields = [
     sim: 'Sgr A*',
     match:
       /\b(?:galactic cent(?:er|re)|milky way(?:[’']s)? (?:heart|core|cent(?:er|re))|(?:heart|cent(?:er|re)) of (?:our |the )?milky way|sagittarius a\s*(?:\*|star\b))/i,
+  },
+  {
+    id: 'lmc', name: 'Large Magellanic Cloud', ra: lmc.ra, dec: lmc.dec, sim: 'LMC',
+    match: /\b(?:large magellanic cloud|lmc)\b/i,
   },
   {
     id: 'ngc1365', name: 'NGC 1365', ra: spiral.ra, dec: spiral.dec, sim: 'NGC 1365',
@@ -80,6 +86,7 @@ export type Field = (typeof fields)[number];
 // Only verified article/image pairs can offer the actual release photo.
 // A matching subject alone can still lead to the chart and archival imagery.
 export function reportImage(link: string) {
+  if (link === lmcReport.link || link === lmc.source) return {id:'lmc',preview:'/scenes/lmc-preview.webp'};
   if (link === fornax.source) return {id:'fornax-a',preview:'/scenes/fornax-preview.webp'};
   if (link === orionReport.link) return { id:'roman-orion',preview:'/scenes/roman-orion-preview.jpg' };
   if (link === abell.source) return { id:'abell-3128',preview:'/scenes/abell/preview.webp' };
@@ -137,7 +144,7 @@ export function mosaicRequest(message: string, current?: Field) {
   if (target && mosaicFor(target.id)?.telescope.toLowerCase() === match[1]) return target;
 }
 
-export const archive = ['orion', 'galactic-center', 'northern-coalsack', 'sn2023ono','ngc1365','abell-3128','fornax-a','roman-orion'] as const;
+export const archive = ['orion', 'galactic-center', 'northern-coalsack', 'sn2023ono','ngc1365','abell-3128','fornax-a','lmc','roman-orion'] as const;
 
 export function adjacentPhoto(view: { image: Mosaic }, step: 1 | -1) {
   if (view.image === orionPair) return step < 0 ? 'orion' : 'roman-orion';
@@ -189,6 +196,8 @@ export function atlasBrief(field: Field, state: Exposure = 'map') {
       ? ' Tap the ring or say “show me the Roman image” to compare two galaxies.'
       : field.id === 'roman-orion'
       ? ' Tap the ring or say “show me the Roman image” to explore Orion in infrared.'
+      : field.id === 'lmc'
+      ? ' The marker is in the central bar. Tap it or ask for the Roman mosaic.'
       : field.id === 'abell-3128'
       ? ' Tap the ring or say “show me the Roman image” to explore the galaxy cluster.'
       : field.id === 'northern-coalsack'
@@ -289,10 +298,10 @@ export class Atlas {
     return index;
   }
   private get galaxies() {
-    return this.plate.image === spiral ? spiralSpots : this.plate.image === fornax ? fornaxSpots : abellSpots;
+    return this.plate.image === lmc ? lmcSpots : this.plate.image === spiral ? spiralSpots : this.plate.image === fornax ? fornaxSpots : abellSpots;
   }
   locateGalaxy(index = (this.galaxy + 1) % 3) {
-    if ((this.plate.image !== spiral && this.plate.image !== abell && this.plate.image !== fornax) || this.state !== 'photo') return;
+    if ((this.plate.image !== lmc && this.plate.image !== spiral && this.plate.image !== abell && this.plate.image !== fornax) || this.state !== 'photo') return;
     const { x, y, scale } = this.plate;
     this.flight = { start: performance.now(), x, y, scale };
     this.galaxy = index;
@@ -308,8 +317,10 @@ export class Atlas {
     const spot = this.galaxies[this.galaxy];
     const wideX = this.plate.image === fornax ? -.082 : 0;
     // Leave the arc and the tail in frame on a phone in portrait.
-    const zoom = this.plate.image === spiral ? 2.15 : this.plate.image === fornax ? 11 : 52;
-    const scale = spot ? Math.max(1, zoom * Math.min(1, aspect / 0.88)) : 1;
+    const zoom = this.plate.image === lmc ? (this.galaxy === 0 ? 10 : 4.3) : this.plate.image === spiral ? 2.15 : this.plate.image === fornax ? 11 : 52;
+    // Keep the lower nebula clear of the mosaic edge on tall screens.
+    const minimum = this.plate.image === lmc ? 2.45 : 1;
+    const scale = spot ? Math.max(minimum, zoom * Math.min(1, aspect / 0.88)) : 1;
     // Pull back between galaxies, then accelerate into the next target.
     const span = Math.hypot((spot?.x ?? wideX) - from.x, (spot?.y ?? 0) - from.y);
     const lift = Math.max(1, span * Math.min(scale, from.scale) * 2);
@@ -324,7 +335,7 @@ export class Atlas {
     }
   }
   locateTarget = () => {
-    if (this.plate.image === spiral || this.plate.image === abell || this.plate.image === fornax) return this.locateGalaxy();
+    if (this.plate.image === spiral || this.plate.image === lmc || this.plate.image === abell || this.plate.image === fornax) return this.locateGalaxy();
     if (this.state !== 'photo') return;
     if (this.plate.image === northern) {
       this.locateGlobule();
@@ -489,18 +500,18 @@ export class Atlas {
     eye.fov = this.fov * Math.pow(plate.fov / this.fov, t);
     eye.rotation.set(MathUtils.degToRad(dec), MathUtils.degToRad(ra - 90), plate.roll * t, 'YXZ');
     eye.updateProjectionMatrix();
-    if ((this.plate.image === abell || this.plate.image === romanOrion || this.plate.image === fornax) && t > 0) {
+    if ((this.plate.image === lmc || this.plate.image === abell || this.plate.image === romanOrion || this.plate.image === fornax) && t > 0) {
       // Shift the frustum instead of approximating a deep crop as a
       // change of RA and Dec. Fade it in as the camera reaches the field.
       const shift = (2 * t ** 12) / this.plate.height(aspect);
-      const origin = this.plate.image === fornax ? fornaxOffset : undefined;
+      const origin = this.plate.image === lmc ? lmcOffset : this.plate.image === fornax ? fornaxOffset : undefined;
       eye.projectionMatrix.elements[8] = (shift * (this.plate.x + (origin?.x ?? 0))) / aspect;
       eye.projectionMatrix.elements[9] = -shift * (this.plate.y + (origin?.y ?? 0));
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     }
     eye.updateMatrixWorld();
     if (marker) {
-      if (t === 1 && marking && (this.plate.image === spiral || this.plate.image === northern || this.plate.image === abell || this.plate.image === fornax)) {
+      if (t === 1 && marking && (this.plate.image === spiral || this.plate.image === northern || this.plate.image === lmc || this.plate.image === abell || this.plate.image === fornax)) {
         const spot = this.plate.image === northern ? globules[this.globule] : this.galaxies[this.galaxy];
         const h = this.plate.height(aspect);
         point.set((2 * (spot.x - this.plate.x)) / (h * aspect), (2 * (this.plate.y - spot.y)) / h, 0);

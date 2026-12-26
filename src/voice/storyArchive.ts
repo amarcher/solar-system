@@ -1,3 +1,4 @@
+import { lmcReport } from '../data/lmc';
 import { plumeReport } from './enceladusStory';
 import { spiralReport } from '../data/ngc1365';
 export { glintAnswer } from '../features/dragonfly/mission';
@@ -45,6 +46,7 @@ const stories: Record<string, NewsItem> = {
   escapade: goldReport,
   terra: terraReport,
   voyager: voyagerReport,
+  lmc: lmcReport,
   'fornax-a': fornaxReport,
   'ngc1365': spiralReport,
   'roman-orion': orionReport,

@@ -1,3 +1,4 @@
+import { lmcSpots, lmcRequest } from '../features/atlas/lmc';
 import { spiralOffer, spiralRequest, spiralSpots } from '../features/atlas/spiral';
 import { useJournal } from '../features/journal/useJournal';
 import { plumeStoryRequest, plumeStoryView, plumeEvidence, plumeOffer } from './enceladusStory';
@@ -895,6 +896,17 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       }
     }
     if (!reader && !atlas && returnToReport(message)) return resume();
+    if (atlas?.field.id === 'lmc' && atlas.snapshot() === 'photo') {
+      if (/^(?:zoom out|show (?:me )?the (?:whole|full) (?:field|image))[.!?]?$/i.test(message.trim())) {
+        atlas.locateGalaxy(2);
+        return 'Returning to the wide Large Magellanic Cloud field.';
+      }
+      const index = lmcRequest(message);
+      if (index !== undefined) {
+        atlas.locateGalaxy(index);
+        return lmcSpots[index].brief;
+      }
+    }
     if ((atlas?.field.id === 'ngc1365' || atlas?.field.id === 'abell-3128' || atlas?.field.id === 'fornax-a') && atlas.snapshot() === 'photo') {
       const pair = atlas.field.id === 'fornax-a';
       const webb = atlas.field.id === 'ngc1365';
