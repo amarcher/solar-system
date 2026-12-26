@@ -12,6 +12,7 @@ const names = { io: 'Io', europa: 'Europa', ganymede: 'Ganymede' };
 
 export function IoOrbitGuide({
   clock,
+  surface,
   interior,
   focus,
   source,
@@ -19,10 +20,11 @@ export function IoOrbitGuide({
   follow,
 }: {
   clock: ResonanceClock;
+  surface?: boolean;
   interior?: boolean;
   focus: ResonantMoon;
   source?: ResonantMoon | 'jupiter';
-  compare: (id: ResonantMoon | 'jupiter') => void;
+  compare?: (id: ResonantMoon | 'jupiter') => void;
   follow: (id?: ResonantMoon) => void;
 }) {
   const partner = source && source !== 'jupiter' ? source : undefined;
@@ -188,7 +190,7 @@ export function IoOrbitGuide({
       // Capture the moon at press time. Its orbit keeps advancing under
       // a stationary finger, including while the field changes.
       const pressed = drag.current;
-      if (pressed.tap && !pressed.peak && pressed.id !== focus) {
+      if (compare && pressed.tap && !pressed.peak && pressed.id !== focus) {
         hold.current = window.setTimeout(() => {
           if (drag.current !== pressed || !pressed.tap) return;
           pressed.held = true;
@@ -224,7 +226,7 @@ export function IoOrbitGuide({
       role="slider"
       aria-label={names[focus] + ' orbital longitude in degrees'}
       aria-keyshortcuts={interior?'F':undefined}
-      aria-description={(interior?'F pauses at the next flex peak. ':'')+(partner ? 'The longer mint arc marks the moon experiencing the stronger tidal gradient. ' : '')+'Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles.'}
+      aria-description={surface ? 'Drag a dot to turn the sky. Enter closes the map.' : (interior?'F pauses at the next flex peak. ':'')+(partner ? 'The longer mint arc marks the moon experiencing the stronger tidal gradient. ' : '')+'Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles.'}
       data-tide-source={source}
       onContextMenu={e => e.preventDefault()}
       data-follow={focus}
@@ -239,7 +241,7 @@ export function IoOrbitGuide({
           holdFlex(clock,'next');
           return;
         }
-        if (['PageUp', 'PageDown', 'Enter'].includes(e.key)) {
+        if (e.key === 'Enter' || (!surface && ['PageUp', 'PageDown'].includes(e.key))) {
           e.preventDefault();
           e.stopPropagation();
           const next = moons.indexOf(focus) + (e.key === 'PageUp' ? 1 : -1);
@@ -274,7 +276,8 @@ export function IoOrbitGuide({
       onPointerCancel={release}
       onLostPointerCapture={release}
     >
-      <title>Tap to follow, drag to change time, or hold another moon or Jupiter to toggle its tide. Tap the highlighted moon to swap roles.</title>
+      <title>{surface ? 'Drag a dot to turn the sky. Tap Jupiter to close.' :
+        'Tap to follow, drag to change time, or hold another moon or Jupiter to toggle its tide. Tap the highlighted moon to swap roles.'}</title>
       <defs>
         <radialGradient id="io-map-shadow" cx="65%" cy="30%" r="70%">
           <stop offset="30%" stopColor="#fff" stopOpacity=".05" />

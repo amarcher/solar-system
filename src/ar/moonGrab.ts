@@ -148,6 +148,9 @@ export function grabMapMoon(
   const project = (sample: XRPose) => {
     ray.origin.copy(sample.transform.position);
     ray.direction.set(0, 0, -1).applyQuaternion(rotation.copy(sample.transform.orientation));
+    // A surface updates the origin before controller input. The chart's
+    // world matrix can still belong to the previous orbital longitude.
+    map.updateWorldMatrix(true, false);
     ray.applyMatrix4(transform.copy(map.matrixWorld).invert().multiply(origin.matrixWorld));
     if (ray.direction.z >= -.1 || ray.origin.z <= 0) return false;
     ray.at(-ray.origin.z / ray.direction.z, point);

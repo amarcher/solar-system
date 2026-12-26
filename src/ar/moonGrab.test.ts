@@ -175,3 +175,15 @@ it('traces 4:2:1 from the grab point, reverses across zero and clears on release
   expect(clock.mapSweep('io')).toBeCloseTo(2*Math.PI);
   expect(clock.mapSweep('europa')).toBeCloseTo(1.5*Math.PI);
 });
+
+it('projects the ray in the current tracking frame when the surface moved before the map drew', () => {
+  const { origin, map, aim } = aimAtMap();
+  const clock = new ResonanceClock();
+  const turn = aim(0,35);
+  const drag = grabMapMoon('io',map,origin,clock,aim(35,0))!;
+  origin.rotation.y += 1;
+  origin.position.x += 5;
+  origin.updateWorldMatrix(true,false);
+  expect(drag(turn)).toBe(true);
+  expect(clock.current).toBeCloseTo(2);
+});

@@ -78,3 +78,20 @@ it.each(galileans)('scales the shadow of %s without moving its terrain', site =>
     forgetMoonPosition(site);
   }
 });
+
+it('opens one surface guide at a time without changing the sky scale or saving an extra overlay', () => {
+  const disk = new JupiterDisk('europa', () => {}, true);
+  expect(disk.orbitVisible).toBe(false);
+  expect(disk.mapCommand('Explain this orbit map')).toContain('Offer');
+  expect(disk.mapCommand('What is an orbit?')).toBeUndefined();
+  disk.toggleTide(true);
+  expect(disk.mapCommand('Stella, show the orbit map')).toContain('Europa');
+  expect(disk.tideVisible).toBe(false);
+  expect(disk.orbitVisible).toBe(true);
+  expect(disk.display).toEqual({ meanSky:true, localTide:false });
+  disk.toggleTide(true);
+  expect(disk.orbitVisible).toBe(false);
+  disk.mapCommand('Bring back the orbital map');
+  expect(disk.mapCommand('Hide the orbit map')).toBe('Orbit map hidden.');
+  expect(disk.orbitVisible).toBe(false);
+});

@@ -155,7 +155,7 @@ import { forcingLabel, forcingBrief, forcingRequest, forcingReading } from '../f
 import {flexRequest,holdFlex} from '../features/pilot/flexMap';
 import {flexHint,ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
 import { SurfaceTide } from './SurfaceTide';
-import { TideMap } from './TideMap';
+import { SurfaceOrbitMap, TideMap } from './TideMap';
 import { mapHint, mapRequest } from '../features/pilot/orbitInset';
 import {resonant} from '../features/pilot/resonance';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -1059,6 +1059,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const windSound = useCloudSound(clouds?.world, stella === 'on' || stella === 'connecting', !!clouds?.paused);
   const [soundOrientation] = useState(() => new Quaternion());
   const [soundEye] = useState(() => new Vector3());
+  const mapSite = rhythm && !lift && jupiterDisk && resonant(jupiterDisk.site) ? jupiterDisk : undefined;
+  const surfaceMap = !!mapSite?.orbitVisible;
   const tidalView = rhythm && !!focusId && resonant(focusId) && !active && !lineup && !visiting && !surface;
   const tideSource=tidalView && tides && field?.target===focusId ? field : undefined;
   const activeTidePair = tidePair(tideSource);
@@ -2518,6 +2520,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   },[ringId]);
   const tap = ({id,tideSite,tideMap,dial,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
     if (book.visible) { book.close(); return; }
+    if (tideMap && visiting) {
+      if (surfaceMap && id === 'jupiter') mapSite?.toggleMap(false);
+      return;
+    }
     if (id === 'tide-site') {
       if (jupiterDisk?.tideVisible) {
         if (tideSite) visitTideSite(tideSite);
@@ -2934,7 +2940,26 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   // After the view has been worked out for this frame.
   useFrame(({ gl }) => {
-    if (session?.visibilityState !== 'visible' || photo || visiting || (surface && !signal)) return;
+    if (session?.visibilityState !== 'visible' || photo || (surface && !signal)) return;
+    if (visiting) {
+      // Only a press on the map can turn the clock. Never send a surface
+      // gesture to the room manipulation code or move the tracked origin.
+      const flight = flightRef.current;
+      if (!surfaceMap || flight.grips.size !== 1 || !origin.current) return dropMoon();
+      const press = pinch.pendingTap;
+      if (!flight.moonGrab && !press?.tideMap) return;
+      const [source] = flight.grips.keys();
+      const space = gl.xr.getReferenceSpace();
+      const pose = space && gl.xr.getFrame()?.getPose(source.targetRaySpace, space);
+      if (!pose) return;
+      if (press?.tideMap && resonant(press.id))
+        flight.moonGrab ??= grabMapMoon(press.id, press.tideMap, origin.current, clock, pose);
+      if (flight.moonGrab?.(pose, false)) {
+        takeTap();
+        flight.dragging = true;
+      }
+      return;
+    }
     if (!clouds && !ice && !portal) dragWithHands(gl, flightRef.current);
     if(active || sizePair)return;
     touchWithFingers(gl, flightRef.current, live.scale);
@@ -4112,6 +4137,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (canLift) add('resonance','Rise from '+skyNames[visiting.anchor.id],riseFromMoon,false,riseEntry);
     if (jupiterDisk && returnSite && (shadowVisit || (!visiting.moving && jupiterDisk.aboveHorizon())))
       add('moonShadow', shadowVisit ? restoreLabel : shadowLabel, () => showMoonShadow(shadowVisit ? 'restore' : 'stage'));
+    if (mapSite) add('orbitMap', mapSite.orbitLabel, () => mapSite.toggleMap(), surfaceMap);
     if (jupiterDisk && !lift) add('tidal',jupiterDisk.tideLabel,()=>jupiterDisk.toggleTide(),jupiterDisk.tideVisible);
     if (jupiterDisk) add('angular', diskLabel, ()=>jupiterDisk.toggle(), jupiterDisk.natural);
     add('photo', 'Hubble map of Jupiter', () => showPhoto('opal'));
@@ -4647,7 +4673,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       openPass,
       setPassPaused,
       pace: (action) => rhythm && !signal ? clock.setPace(action) : 'Open Jupiter’s orbital resonance scene first.',
-      diskBrief: !lift && jupiterDisk ? jupiterDisk.brief + (returnSite ? ' ' + (shadowVisit ? stagedHint : shadowHint) : '') : undefined,
+      diskBrief: !lift && jupiterDisk ? jupiterDisk.brief + (mapSite ? ' ' + mapSite.orbitHint : '') + (returnSite ? ' ' + (shadowVisit ? stagedHint : shadowHint) : '') : undefined,
       liftCommand: question => {
         if(lift && /^(?:please )?(?:pause|hold|stop|resume|continue)(?:(?: the)? (?:lift|ascent|rise|flight))?[.!?]?$/i.test(question.trim())){
           const held=!/resume|continue/i.test(question);
@@ -4694,6 +4720,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           if(!jupiterDisk.tideVisible) jupiterDisk.toggleTide(true);
           return visitTideSite(tideSite);
         }
+        const surfaceRequest = mapSite?.mapCommand(question);
+        if (surfaceRequest) return surfaceRequest;
         const size=jupiterDisk?.command(question);
         if(size)return size;
         const map = canMap && mapRequest(question);
@@ -5008,7 +5036,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,surfaceMap,mapSite,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -5022,6 +5050,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       {session && photographic && <PrepareTitan session={session} />}
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
         {jupiterDisk?.tideVisible && !lift && <SurfaceTide select={tideSite=>holdTap({id:'tide-site',tideSite})} key={jupiterDisk.site} disk={jupiterDisk} head={trackedHead} heading={heading}/>}
+        {surfaceMap && mapSite && resonant(mapSite.site) && !photo && <SurfaceOrbitMap
+          key={mapSite.site} focus={mapSite.site} clock={clock} head={trackedHead} heading={heading}
+          press={(id,tideMap)=>holdTap({id,tideMap})}/>}
         {canMap && !hideTideMap && <TideMap
           interior={insideIo && visibleOrbits==='eccentric'}
           peak={leg=>{takeTap();pressedButton(true);holdFlex(clock,leg);}}

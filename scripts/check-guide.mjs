@@ -2556,7 +2556,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  await p.goto(process.env.FREEZE_ANGLES ? '/?scene=resonance' : process.env.TIDAL_SUGGEST ? '/?scene=europa-flex' : process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
+  await p.goto(process.env.SURFACE_MAP ? '/?scene=resonance&follow=europa&pace=0.5&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.FREEZE_ANGLES ? '/?scene=resonance' : process.env.TIDAL_SUGGEST ? '/?scene=europa-flex' : process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
   await p.locator('.pilot').waitFor({ state: 'attached' });
   await p.keyboard.press('v');
   await p.getByRole('button', { name: 'Talk to Stella' }).click();
@@ -2581,6 +2581,28 @@ try {
       assert.ok(report.includes(pair + ' are ' + gap), pair + ' should be ' + gap);
     }
     return measured;
+  }
+  if (process.env.SURFACE_MAP) {
+    await say('Land on Europa');
+    await wait('The 4:2:1 resonance model continues overhead');
+    await p.waitForTimeout(1800);
+    await say('Show the orbit map');
+    await p.locator('.io-orbit-guide[data-follow=europa]').waitFor();
+    await wait('The spoke marks your moon, Europa');
+    await say('Show the local tide');
+    await p.locator('.local-tide').waitFor();
+    assert.equal(await p.locator('.io-orbit-guide').count(),0);
+    await say('Bring back the orbit map');
+    await p.locator('.io-orbit-guide').waitFor();
+    assert.equal(await p.locator('.local-tide').count(),0);
+    await say('Hide the orbit map');
+    await p.locator('.io-orbit-guide').waitFor({state:'detached'});
+    await say('Where is Io?');
+    await wait('In this Europa view');
+    assert.deepEqual(errors,[]);
+    console.log('Surface map, local tide and sky readings passed');
+    await browser.close();
+    process.exit(0);
   }
   if (process.env.FREEZE_ANGLES) {
     await wait('Ganymede (violet)');
