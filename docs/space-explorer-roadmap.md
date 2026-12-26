@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### From Curiosity’s selfie to its view across Valle Grande
+
+[Open the archived story](https://spaceexplorer.tech/?story=curiosity-selfie). Tap the rover, inspect the mast or front wheel, then use the panorama thumbnail to look across the valley toward Cordillera. Back restores the same detail. Ask Stella “Show me Curiosity’s selfie”, “Find the mast”, “Show me the panorama” and “Back to the selfie”. Live coverage offers the photo only for the [matching NASA report](https://www.nasa.gov/missions/mars-science-laboratory/curiosity-rover/nasas-curiosity-mars-rover-becomes-longest-operating-surface-mission/). The archive remains available when that report leaves the feed.
+
+The [earlier panorama](https://www.jpl.nasa.gov/images/pia26807-curiositys-panorama-of-mishe-mokwa-butte/) dates to May 29, 2025. PIA26844 combines December 11 and 17, 2026 views. NASA published it on December 23. The camera positions differ. Both use colors adjusted for Earth lighting. The app loads NASA’s smaller preview with the story, then the 1638 × 2048 rendition on request. Credit NASA/JPL-Caltech/MSSS.
+
+Run `node scripts/check-selfie-navigation.mjs http://localhost:4404` for mouse, touch, crop restoration and missing-image behavior. Use `SELFIE=1 node scripts/check-guide.mjs http://localhost:4396` and `SELFIE=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs` with the local scripted guide. Both use a fixture for the dated release. Physical controller and live speech checks remain open.
+
 ### Compare two moons’ tides from the ground
 
 [Stand on Europa](https://spaceexplorer.tech/planets/jupiter/moons/europa?scene=orbit&phases=17zqaw0xto30t1vb010brpi1egsdkkgszevyff4n60w7tb0sj3f00000i000090000yms20jz0v07puuyo261j0shswa4ddw00000&viewpoint=1%2C0%2C0%2C1%2C0%2C1%2C8%2C0%2C0.5). Ask Stella “Compare tides with Io”. Or open the orbit map and tap Io. Try “Which way is stronger?”, “Show the weakest tide”, then “Show the strongest tide”. In VR, point at a dot and click the trigger. If the chart has keyboard focus, 1 selects Io, 2 Europa and 3 Ganymede. Repeat the selection to clear it.

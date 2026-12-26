@@ -1,3 +1,4 @@
+import { selfieBrief, selfieBridge, selfieCommand, selfieOffer, selfieReport, selfieSpots } from '../features/curiosity/selfie';
 import { lmcSpots, lmcRequest } from '../features/atlas/lmc';
 import { spiralOffer, spiralRequest, spiralSpots } from '../features/atlas/spiral';
 import { useJournal } from '../features/journal/useJournal';
@@ -76,6 +77,7 @@ type Reader = {
   panorama?: Panorama;
   earthset?: { fromMoon?:boolean; focus: ImageView<keyof typeof earthsetSpots>; status: 'loading' | 'ready' | 'failed' };
   haumea?: { focus: ImageView<keyof typeof layers>; status: 'loading' | 'ready' | 'failed' };
+  selfie?: { focus: ImageView<keyof typeof selfieSpots>; status: 'loading' | 'ready' | 'failed' };
   odyssey?: { focus: OdysseyView; fromMars?: boolean; status: 'loading' | 'ready' | 'failed' };
   flyby?: Flyby;
   dance?: StarDance;
@@ -436,6 +438,19 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
   function haumeaLoaded(failed: boolean) {
     setReader(r => r?.haumea ? {...r,haumea:{...r.haumea,status:failed?'failed':'ready'}} : r);
   }
+  const isSelfie = visible?.link === selfieReport.link;
+  function openSelfie(focus: ImageView<keyof typeof selfieSpots> = 'full') {
+    pending.current = null;
+    setAtlas(null);
+    const source = isSelfie && reader ? reader : { items: [selfieReport], index: 0 };
+    const status = isSelfie && reader?.selfie && !reader.panorama ? reader.selfie.status : 'loading';
+    setReader({ ...source, panorama: undefined, selfie: { focus, status } });
+    return status === 'loading' ? 'Loading Curiosity’s selfie. Wait for confirmation.'
+      : status === 'failed' ? 'Curiosity selfie unavailable.' : selfieBrief;
+  }
+  function selfieLoaded(failed: boolean) {
+    setReader(r => r?.selfie ? { ...r, selfie: { ...r.selfie, status: failed ? 'failed' : 'ready' } } : r);
+  }
   const isOdyssey = visible?.link === odysseyReport.link;
   function openOdyssey(focus: OdysseyView = 'full', fromMars = reader?.odyssey?.fromMars) {
     pending.current = null;
@@ -457,7 +472,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     pending.current = null;
     setAtlas(null);
     setReader(
-      (isCuriosity || (isOdyssey && !panorama.singing)) && reader
+      (isCuriosity || ((isOdyssey || isSelfie) && !panorama.singing)) && reader
         ? { ...reader, panorama }
         : { items: [panorama.singing ? singingReport : marsReport], index: 0, panorama },
     );
@@ -561,7 +576,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
         ? 'Terra images failed to load. Offer the NASA source or back to the story. ' + terraReport.link
         : terraBrief(reader.terra)
       : !atlas && reader?.panorama
-        ? reader.panorama.brief + ' ' + framing + (reader.panorama.singing ? ' ' + jezero.brief : '') + (isOdyssey ? ' ' + odysseyBridge : '')
+        ? reader.panorama.brief + ' ' + framing + (reader.panorama.singing ? ' ' + jezero.brief : '') + (isOdyssey ? ' ' + odysseyBridge : reader.selfie ? ' ' + selfieBridge : '')
         : !atlas && reader?.earthset
           ? reader.earthset.status === 'loading' ? 'Loading Earthset photograph. Wait for confirmation.'
             : reader.earthset.status === 'failed' ? 'Earthset photograph unavailable. Offer Back.'
@@ -570,6 +585,11 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
           ? reader.haumea.status === 'loading' ? 'Loading Haumea artwork. Wait for confirmation.'
             : reader.haumea.status === 'failed' ? 'Haumea artwork unavailable. Offer Back.'
             : haumeaBrief + (typeof reader.haumea.focus === 'object' ? ' Free crop.' : reader.haumea.focus === 'full' ? ' Full cutaway.' : ' Enlarged ' + layers[reader.haumea.focus].name + '.')
+        : !atlas && reader?.selfie
+          ? reader.selfie.status === 'loading' ? 'Loading Curiosity’s selfie. Wait for confirmation.'
+            : reader.selfie.status === 'failed' ? 'Curiosity selfie unavailable. Offer Back.'
+            : selfieBrief + (typeof reader.selfie.focus === 'object' ? ' Free crop.' : reader.selfie.focus === 'full'
+              ? ' Full selfie.' : ' Enlarged ' + selfieSpots[reader.selfie.focus].name + '.')
         : !atlas && reader?.odyssey
           ? reader.odyssey.status === 'loading' ? 'Loading Odyssey’s Mars images. Wait for confirmation.'
             : reader.odyssey.status === 'failed' ? 'Odyssey images unavailable. Offer Back.'
@@ -606,6 +626,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (isEarthset ? ' ' + earthsetOffer : '') +
                       (isHaumea ? ' ' + haumeaOffer : '') +
                       (isOdyssey ? ' ' + odysseyOffer : '') +
+                      (isSelfie ? ' ' + selfieOffer : '') +
                       (isCuriosity
                         ? ' Offer “show me the panorama” to look across Valle Grande with Curiosity or “show me Singing Canyon” for Perseverance.'
                         : '') +
@@ -630,6 +651,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     else if (!atlas && reader?.earthset?.fromMoon) close();
     else if (!atlas && reader?.earthset) setReader({...reader,earthset:undefined});
     else if (!atlas && reader?.haumea) setReader({...reader,haumea:undefined});
+    else if (!atlas && reader?.selfie) setReader({ ...reader, selfie: undefined });
     else if (!atlas && reader?.odyssey?.fromMars) close();
     else if (!atlas && reader?.odyssey) setReader({...reader,odyssey:undefined});
     else if (!atlas && voyager && reader) setReader({ ...reader, voyager: undefined });
@@ -713,6 +735,21 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       const layer = haumeaCommand(message,isHaumea);
       if (layer) return openHaumea(layer);
       if (isHaumea && !reader?.haumea && releasePhotoRequest(message)) return openHaumea();
+      if (isSelfie && visible && reader && (reader.selfie || reader.panorama)) {
+        if (returnToReport(message)) {
+          setReader({ ...reader, panorama: undefined, selfie: undefined });
+          return newsBrief([visible]) + ' ' + selfieOffer;
+        }
+        if (/^(?:go )?back[.!?]?$/i.test(message.trim()) ||
+          (reader.panorama && reader.selfie && /back to (?:the )?selfie/i.test(message))) {
+          back();
+          return reader.panorama && reader.selfie ? 'Returning to the selfie.' : newsBrief([visible]);
+        }
+      }
+      const detail = selfieCommand(message, isSelfie && !reader?.panorama);
+      if (detail === 'rover') return openCuriosity();
+      if (detail) return openSelfie(detail);
+      if (isSelfie && !reader?.selfie && !reader?.panorama && releasePhotoRequest(message)) return openSelfie();
       if (isOdyssey && visible && reader && (reader.odyssey || reader.panorama)) {
         if (returnToReport(message)) {
           setReader({...reader,panorama:undefined,odyssey:undefined});
@@ -817,7 +854,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       clipControl.current?.run(clip==='open'?'replay':clip);
       return 'Requested ' + clip + ' for Beta Carinae. Wait for the updated playback state.';
     }
-    if (!atlas && reader?.feed && !reader.earthset && !reader.haumea && !reader.odyssey && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
+    if (!atlas && reader?.feed && !reader.earthset && !reader.haumea && !reader.selfie && !reader.odyssey && !reader.terra && !reader.panorama && !reader.clip && !reader.flyby &&
         !reader.dance && !reader.sunsets && reader.split === undefined && !voyager && !bennu) {
       const next = refineHeadlines(message, reader.feed, reader.items?.[reader.index], !!reader.headlines, reader.topic, reader.period);
       if (next) {
@@ -1063,7 +1100,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     comparisonUnavailable,
     isTerra,
     compareTerra,
-    isEarthset, openOrion, openEarthset, earthsetLoaded, isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded,
+    isEarthset, openOrion, openEarthset, earthsetLoaded, isHaumea, openHaumea, haumeaLoaded, isCuriosity, isOdyssey, openOdyssey, odysseyLoaded, isSelfie, openSelfie, selfieLoaded,
     openCuriosity, openPerseverance,
     isPlumeStory, openPlumeStudy, isGaia, openDance, isSunset, northern, openSunsets: () => openSunsets(), openSiteSunsets, openFlyby,
     openVoyager,

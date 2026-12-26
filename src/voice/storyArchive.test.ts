@@ -158,3 +158,12 @@ it('keeps the Enceladus observation separate from publication, live news and the
   expect(await guide.begin('Open the Cassini story', false)).toContain('2014-10-30');
   expect(load).toHaveBeenCalledOnce();
 });
+
+it('keeps Curiosity’s record distinct from the earlier panorama report', () => {
+  const selfie = (date: string) => storyArchive(undefined, Date.parse(date))
+    .find(item => item.archived === 'curiosity-selfie');
+  expect(selfie('2026-12-22')).toBeUndefined();
+  expect(selfie('2026-12-23')?.published).toBe('2026-12-23');
+  const panorama = storyArchive('Curiosity', Date.parse('2026-12-23'))[0];
+  expect(panorama.link).not.toBe(selfie('2026-12-23')?.link);
+});

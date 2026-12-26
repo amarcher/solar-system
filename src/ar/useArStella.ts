@@ -729,7 +729,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             turn.begin('atlas');
             return;
           }
-          if ((!view?.photo?.rover || view.photo.rover.singing) && !news.viewingRover() && !news.viewingOdyssey() && marsCommand(message,false,false) && view?.showPhoto('curiosity')) {
+          if ((!view?.photo?.rover || view.photo.rover.singing) && !news.viewingRover() && !news.viewingSelfie() && !news.viewingOdyssey() && marsCommand(message,false,false) && view?.showPhoto('curiosity')) {
             turn.begin('atlas');
             return;
           }
@@ -867,7 +867,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return;
           }
           const image = archiveRequest(message, controls.current?.photo);
-          if (image && !(image === 'earthset' && news.viewingEarthset()) && !(image === 'haumea' && news.viewingHaumea()) && !(image === 'odyssey' && news.viewingOdyssey()) && !(image === 'vims' && news.viewingCassini()) && !(image === 'landingMap' && news.viewingDragonfly()) && controls.current?.showPhoto(image)) {
+          if (image && !(image === 'earthset' && news.viewingEarthset()) && !(image === 'haumea' && news.viewingHaumea()) && !(image === 'curiosity-selfie' && news.viewingSelfie()) && !(image === 'odyssey' && news.viewingOdyssey()) && !(image === 'vims' && news.viewingCassini()) && !(image === 'landingMap' && news.viewingDragonfly()) && controls.current?.showPhoto(image)) {
             turn.begin('atlas');
             return;
           }

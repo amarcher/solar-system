@@ -1,3 +1,4 @@
+import { selfie } from '../features/curiosity/selfie';
 import { JournalButton } from '../features/journal/access';
 import { romanViews } from './romanViews';
 import { storyPhoto } from '../features/atlas/targets';
@@ -74,7 +75,7 @@ export function NewsReader({
       className={
         reader.terra
           ? 'news-reader news-reader--terra'
-          : reader.panorama || reader.odyssey || reader.earthset || reader.haumea
+          : reader.panorama || reader.selfie || reader.odyssey || reader.earthset || reader.haumea
             ? 'news-reader news-reader--mars'
             : comparing
               ? 'news-reader news-reader--clipper'
@@ -90,7 +91,7 @@ export function NewsReader({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (reader.clip || comparing || reader.terra || reader.panorama || reader.odyssey || reader.earthset || reader.haumea) return;
+        if (reader.clip || comparing || reader.terra || reader.panorama || reader.selfie || reader.odyssey || reader.earthset || reader.haumea) return;
         if (e.key === 'ArrowRight') step(1);
         if (e.key === 'ArrowLeft') step(-1);
       }}
@@ -108,13 +109,17 @@ export function NewsReader({
           hangUp={hangUp}
         />
       ) : reader.panorama ? (
-        <Curiosity jezero={news.jezero} backLabel={reader.odyssey ? 'Back to Odyssey' : undefined} key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
+        <Curiosity jezero={news.jezero} startAt={reader.selfie ? 'cordillera' : undefined}
+          backLabel={reader.odyssey ? 'Back to Odyssey' : reader.selfie ? 'Back to selfie' : undefined} key={reader.panorama.id} talk={talk} view={reader.panorama} back={news.back} hangUp={hangUp} />
       ) : reader.earthset ? (
         <ImagePlate key="earthset" image={earthsetPlate} focus={reader.earthset.focus} change={news.openEarthset}
           backLabel={reader.earthset.fromMoon ? 'Back to the Moon' : undefined} replay={()=>news.openOrion()} report={news.earthsetLoaded} failed={reader.earthset.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
       ) : reader.haumea ? (
         <ImagePlate key="haumea" image={haumeaPlate} focus={reader.haumea.focus} change={news.openHaumea}
           report={news.haumeaLoaded} failed={reader.haumea.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
+      ) : reader.selfie ? (
+        <ImagePlate key="selfie" image={selfie} focus={reader.selfie.focus} change={news.openSelfie} rover={news.openCuriosity}
+          report={news.selfieLoaded} failed={reader.selfie.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
       ) : reader.odyssey ? (
         <ImagePlate key="odyssey" image={marsPlate} fromMars={reader.odyssey.fromMars} focus={reader.odyssey.focus} change={news.openOdyssey} rover={news.openCuriosity}
           report={news.odysseyLoaded} failed={reader.odyssey.status==='failed'} back={news.back} talk={talk} hangUp={hangUp}/>
@@ -260,6 +265,12 @@ export function NewsReader({
                   <button type="button" className="news-reader__photo" aria-label="Explore Haumea’s interior" onClick={()=>news.openHaumea()}>
                     <img src={haumeaPlate.src} alt={haumeaPlate.alt} />
                     <span>Inside Haumea · Artist’s concept ↗</span>
+                  </button>
+                )}
+                {news.isSelfie && (
+                  <button type="button" className="news-reader__photo" aria-label="Open Curiosity’s selfie" onClick={()=>news.openSelfie()}>
+                    <img src="/scenes/curiosity-selfie-preview.jpg" style={{ objectPosition: '50% 26%' }} alt={selfie.alt} />
+                    <span>Curiosity · Valle Grande ↗</span>
                   </button>
                 )}
                 {news.isOdyssey && (

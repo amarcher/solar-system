@@ -31,6 +31,7 @@ const covers: Record<string, string> = {
   ngc1365: 'ngc1365-preview.png',
   sn2023ono: 'sn2023ono.jpg',
   curiosity: 'curiosity.webp',
+  'curiosity-selfie': 'curiosity-selfie-preview.jpg',
   bennu: 'bennu.webp',
   'northern-coalsack': 'northern-coalsack.jpg',
   'clipper-earth': 'PIA26821.jpg',

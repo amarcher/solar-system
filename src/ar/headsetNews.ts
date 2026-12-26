@@ -1,3 +1,4 @@
+import { selfieCommand, selfieOffer, selfieReport } from '../features/curiosity/selfie';
 import { plumeStoryRequest, plumeStoryView, plumeEvidence, plumeOffer } from '../voice/enceladusStory';
 import { gaiaReport } from '../data/gaia';
 import { gaiaOffer, gaiaRequest } from '../features/gaia/model';
@@ -66,6 +67,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       story.archived === 'cassini-glint' && photo ? cassiniOffer : '',
       story.link === earthsetReport.link && photo ? earthsetOffer : '',
       story.link === haumeaReport.link && photo ? haumeaOffer : '',
+      story.link === selfieReport.link && photo ? selfieOffer : '',
       story.link === odysseyReport.link && photo ? odysseyOffer : '',
       story.link === marsReport.link && photo ? 'Offer “show me the panorama” to see Mishe Mokwa with Curiosity or “show me Singing Canyon” for Perseverance.' : '',
       story.link === bennuReport.link ? 'Offer “show me Bennu” to inspect the asteroid or “show me the sample site” to see Nightingale.' : '',
@@ -287,6 +289,13 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       items = [];
       return answer = Promise.resolve('Opening Haumea artwork. Wait for confirmation.');
     }
+    if (photo && story.link === selfieReport.link && (selfieCommand(message,true) || releasePhotoRequest(message))) {
+      const rover = selfieCommand(message,true) === 'rover';
+      if (!photo(rover ? 'curiosity' : 'curiosity-selfie')) return Promise.resolve('Image unavailable. Stay with the story.');
+      saved = items;
+      items = [];
+      return answer = Promise.resolve(rover ? 'Opening Curiosity’s panorama. Wait for confirmation.' : 'Opening Curiosity’s selfie. Wait for confirmation.');
+    }
     if (photo && story.link === odysseyReport.link && (odysseyCommand(message,true) || releasePhotoRequest(message))) {
       const rover = odysseyCommand(message,true) === 'rover';
       if (!photo(rover ? 'curiosity' : 'odyssey')) return Promise.resolve('Image unavailable. Stay with the story.');
@@ -403,5 +412,5 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     }
     return answer;
   }
-  return { begin, open, viewingEarthset: () => items[index]?.link === earthsetReport.link, viewingHaumea: () => items[index]?.link === haumeaReport.link, viewingOdyssey: () => items[index]?.link === odysseyReport.link, viewingCassini: () => items[index]?.archived === 'cassini-glint', viewingDragonfly: () => items[index]?.archived === 'dragonfly', viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingGold: () => items[index]?.link === goldReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
+  return { begin, open, viewingEarthset: () => items[index]?.link === earthsetReport.link, viewingHaumea: () => items[index]?.link === haumeaReport.link, viewingSelfie: () => items[index]?.link === selfieReport.link, viewingOdyssey: () => items[index]?.link === odysseyReport.link, viewingCassini: () => items[index]?.archived === 'cassini-glint', viewingDragonfly: () => items[index]?.archived === 'dragonfly', viewingRover: () => items[index]?.link === marsReport.link, viewingBennu: () => items[index]?.link === bennuReport.link, viewingGold: () => items[index]?.link === goldReport.link, viewingClipper: () => items[index]?.link === clipperReport.link, viewingTerra: () => items[index]?.link === terraReport.link, viewingBeta: () => !headlines && (items[index]?.link === betaReport.link || items[index]?.link === romanFirst.link), viewingVoyager: () => items[index]?.link === voyagerReport.link };
 }
