@@ -83,6 +83,7 @@ export const icons = {
   home: 'M3 11l9-8 9 8M5 10v11h5v-7h4v7h5V10',
   light:
     'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  projector: 'M2 4h20M4 4v13h16V4M12 17v4m-4 0h8M10 8l5 2.5-5 2.5z',
   cinema: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   land: 'M12 2v14m-6-6 6 6 6-6M4 21h16',
   go: 'M4 11L21 3l-8 17-2-7Z',

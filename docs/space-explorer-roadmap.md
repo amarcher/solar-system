@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Present a live flight on a second screen
+
+Open [Jupiter’s moons](https://spaceexplorer.tech/?scene=resonance) or [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) in desktop Chrome. Press M, open More and choose the projector icon. Move the audience window to a second display and double-click for fullscreen. Keep the presenter visible so the browser continues rendering. Hold Shift and move over the scene to point. Close the audience window or use the same icon to stop.
+
+The audience sees everything drawn on the flight canvas, including in-scene labels. Menus, microphone audio and Stella’s voice stay on the presenter device. Use that device’s speakers for narration. This is local video at up to 30 fps. It requires canvas capture, a fine pointer, a window wider than 640 pixels and pop-ups enabled. Remote classroom sessions and Quest casting are separate.
+
+Run `BASE_URL=http://localhost:4397 node scripts/check-projector.mjs` against a production preview. Set `SHOTS` to a local folder to retain recordings. The check isolates the external ad script and exercises live motion, pointing across aspect ratios, fullscreen, resize, blocked pop-ups and video track cleanup.
+
 ### Explore the Large Magellanic Cloud with Roman
 
 Open [the December 22 story](https://spaceexplorer.tech/?story=lmc), [the sky map](https://spaceexplorer.tech/?atlas=lmc) or [the mosaic](https://spaceexplorer.tech/?atlas=lmc&image=roman). Tap ◎ for NGC 1916, the S-shaped nebula and the wide field. In Telescope photos in the room or VR, advance from Fornax A. Ask Stella “Show me the Roman image of the Large Magellanic Cloud”, then “Find the star cluster” or “Show me the S-shaped nebula”.
