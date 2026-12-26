@@ -2,7 +2,7 @@ import type { CraftPart } from './parts';
 import { guideNote, guideRequest, rotorBalance, rotorKey, rotorTrackRequest, scoutReading } from './scoutGuide';
 import { sandNote, sandRequest } from './washField';
 import { useState } from 'react';
-import { seekRequest, seekScout } from './scoutSeek';
+import { scoutDrag, seekRequest, seekScout } from './scoutSeek';
 import { advanceScout, summit, scoutDuration, scoutNote, scoutRequest, type ScoutFlight } from './scout';
 import { rotorMotion } from './rotors';
 
@@ -30,6 +30,9 @@ export function useRotorDrive(
   const [landed, setLanded] = useState(false);
   if (landed && (!available || sampling || running)) setLanded(false);
   const [flight, setFlight] = useState<ScoutFlight>();
+  const [scrub] = useState(() => scoutDrag(last => {
+    setFlight(current => current === last ? { ...last } : current);
+  }));
   const [traceRotors, setTraceRotors] = useState(false);
   if (!flight && traceRotors) setTraceRotors(false);
   if ((!marked || running || flight) && before) setBefore(false);
@@ -115,13 +118,19 @@ export function useRotorDrive(
     flight,
     traceRotors,
     depart,
+    scrub,
+    grabPath(pointer: number, seconds: number) {
+      if (!flight || !setHeld || !scrub.start(pointer, flight)) return;
+      setHeld(true);
+      scrub.move(pointer, flight, seconds, motion);
+    },
     seek,
     guideLabel: flight?.guide ? 'Hide flight path' : 'Show flight path',
     toggleGuide: () => showGuide(!flight?.guide),
     watch,
     landed,
     advance(dt: number) {
-      if (!flight || paused) return;
+      if (!flight || paused || scrub.active(flight)) return;
       switch (advanceScout(flight, dt)) {
         case 'land':
           setFlight(undefined);

@@ -1129,6 +1129,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setMark(undefined);
     return scoutFlight(Math.atan2(lander.x-a.x,lander.z-a.z),true);
   }:undefined,holdScout);
+  const scoutScrub = drive.scrub;
   const titanSound = useTitanSound(!!surface && !signal, stella === 'on' || stella === 'connecting',
     scoutHeld || (!!surface?.anchor.mare && surface.paused));
   const miniatureSound=useEnvironmentSound(showingCraft?'Dragonfly':undefined,stella==='on'||stella==='connecting',false,rotorMix,rotorNote);
@@ -2973,6 +2974,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // Forget the grip as well as its tap, so release cannot start a flight
     // or fall through to an empty-space action.
     const cancelGesture = () => {
+      scoutScrub.end();
       dropMoon();
       flight.grips.clear();
       flight.dragging = false;
@@ -3000,6 +3002,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const end = (event: XRInputSourceEvent) => {
       if (interrupted || session.visibilityState !== 'visible' || !flight.grips.has(event.inputSource)) return;
       dropMoon();
+      scoutScrub.end();
       flight.grips.delete(event.inputSource);
       flight.regrip = true;
       if (flight.grips.size > 0) return;
@@ -3021,6 +3024,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const removed = (event: XRInputSourcesChangeEvent) => {
       for (const source of event.removed) {
         if (!flight.grips.delete(source)) continue;
+        scoutScrub.end();
         dropMoon();
         takeTap();
         flight.regrip = true;
@@ -3052,8 +3056,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       session.removeEventListener('selectend', end);
       cancelGesture();
     };
-  }, [session,controls,dropMoon,holdTravel,controlsRef,canvas]);
+  }, [session,controls,dropMoon,holdTravel,controlsRef,canvas,scoutScrub]);
 
+  const groundAim = ground && pointAt(ground.anchor, byVehicle);
   const toggleSpace = () => {
     if (spaceOn) return returnToRoom();
     trackedHead(flightRef.current.spot);
@@ -5255,13 +5260,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       {visiting?.marker && <TerrainMarker id={visiting.anchor.id} point={visiting.marker} confirm={confirmMoonStep}/>}
       {surface?.dune && !signal && <DuneMarker site={surface.dune} land={stepToMarker} />}
       {surface && !signal && <ambientLight intensity={1.2} />}
-      {ground && !signal && <group {...pointAt(ground.anchor, byVehicle)} onPointerDown={e=>{
+      {ground && !signal && <group onPointerOut={groundAim?.onPointerOut} onPointerMove={e=>{
+        groundAim?.onPointerMove(e);
+        if (selectable && e.object.name === 'Dragonfly flight path' && e.index !== undefined)
+          scoutScrub.move(e.pointerId, drive.flight, e.index / 1000, drive.motion);
+      }} onPointerDown={e=>{
         if(!selectable)return;
         e.stopPropagation();
         if(e.object.name==='Dragonfly flight path' && drive.flight?.guide && e.index!==undefined){
           takeTap();
           pressedButton(true);
-          drive.seek(e.index/1000);
+          drive.grabPath(e.pointerId, e.index / 1000);
           return;
         }
         holdTap({id:'dragonfly', part: byVehicle ? craftContact(e) : undefined});
