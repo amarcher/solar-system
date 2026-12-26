@@ -33,6 +33,7 @@ export class InspectionCamera {
   private angle = 0;
   private elevation = 0.44;
   private zoom = 1;
+  naturalFov = 72;
   private offset = new Vector3();
   apply(eye: PerspectiveCamera, view: Inspection | undefined, dt: number, instant: boolean) {
     if (!view && !this.blend) return;
@@ -79,6 +80,7 @@ export class InspectionCamera {
         Math.atan(Math.max(0.455 + 0.18 * Math.sin(2 * tilt), (0.78 - 0.31 * Math.sin(tilt)) / eye.aspect)) *
         180) /
       Math.PI;
+    this.naturalFov = MathUtils.clamp(fov, 7, 115);
     eye.fov = MathUtils.lerp(eye.fov, MathUtils.clamp(fov * this.zoom, 7, 115), t);
   }
   reset() {
