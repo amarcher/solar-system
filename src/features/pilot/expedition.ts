@@ -299,8 +299,11 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
   if (pilot.surfaceClock)
     scene += ' The 4:2:1 resonance model continues overhead at ' + pilot.surfaceClock.pace() +
       '×. The three moons follow ' + (pilot.circular ? 'circular' : 'exaggerated oval') +
-      ' orbits. Tidal stretching is shown only in orbit. An alignment around Jupiter need not be visible from here. Offer “which moons are up?” or “which moons are lining up?”.';
-  if (pilot.surfaceClock && pilot.jupiterDisk) scene += ' ' + pilot.jupiterDisk.orbitHint;
+      ' orbits. The orbit map compares tidal gradients. The ground stays fixed. An alignment around Jupiter need not be visible from here. Offer “which moons are up?” or “which moons are lining up?”.';
+  if (pilot.surfaceClock && pilot.jupiterDisk) {
+    scene += ' ' + pilot.surfaceClock.snapshot();
+    if (!pilot.cinema) scene += ' ' + pilot.jupiterDisk.orbitHint;
+  }
   if (pilot.jupiterDisk) scene += ' ' + pilot.jupiterDisk.brief;
   if (pilot.jupiterDisk && !pilot.surfaceClock)
     scene += ' ' + (pilot.skyFrame instanceof MoonShadow && pilot.skyFrame.site === name ? stagedHint : shadowHint);

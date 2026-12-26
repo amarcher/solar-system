@@ -300,9 +300,27 @@ async function surfaceMap(p, id) {
     assert.ok(difference(result.site, initial.site) < 0.0001, 'Observer moved on the moon');
     return result;
   }
+  const neighbor = id === 'io' ? 'europa' : 'io';
+  const dot = map.locator('[data-moon="' + neighbor + '"] ellipse');
+  const select = () => touch ? dot.tap() : dot.click();
+  await select();
+  await map.locator('[data-gradient="' + id + '"]').waitFor();
+  assert.equal(await map.getAttribute('data-tide-source'), neighbor);
+  assert.deepEqual((await read()).centers, initial.centers);
+  const stroke = () => map.locator('[data-gradient="' + id + '"] path').last().getAttribute('stroke-width');
+  const before = Number(await stroke());
+  const offsets = await map.locator('[data-gradient]').evaluateAll(arcs => arcs.map(arc => {
+    const disk = arc.ownerSVGElement.querySelector('[data-moon="' + arc.dataset.gradient + '"] ellipse');
+    const point = new DOMPoint(disk.cx.baseVal.value, 0).matrixTransform(disk.getCTM());
+    const center = arc.getCTM();
+    return Math.hypot(point.x - center.e, point.y - center.f);
+  }));
+  assert.equal(offsets.length, 2);
+  assert.ok(offsets.every(d => d < 0.01), 'Tide arcs must be centered on their moons at selection');
   const start = initial.angles[0];
   const turned = await drag(start, start + Math.PI / 2);
   await shot('turned');
+  assert.ok(Math.abs(Number(await stroke()) - before) > .01);
   assert.deepEqual((await read()).centers, turned.centers);
   const skyMove = difference(
     turned.rays[id === 'io' ? 'europa' : 'io'],
@@ -312,6 +330,11 @@ async function surfaceMap(p, id) {
   const restored = await drag(start + Math.PI / 2, start);
   console.log(id, 'sky direction change', skyMove, 'restored angles', restored.angles);
   assert.ok(restored.angles.every((angle, i) => Math.cos(initial.angles[i] - angle) > 0.999));
+  const after = Number(await stroke());
+  console.log(id, 'arc widths at selection and on return', before, after);
+  assert.ok(Math.abs(after - before) < .01);
+  await select();
+  await map.locator('[data-gradient]').first().waitFor({ state: 'detached' });
   if (touch) await p.touchscreen.tap(cx, cy);
   else await p.mouse.click(cx, cy);
   await map.waitFor({ state: 'detached' });

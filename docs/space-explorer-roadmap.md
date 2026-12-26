@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Compare two moons’ tides from the ground
+
+[Stand on Europa](https://spaceexplorer.tech/planets/jupiter/moons/europa?scene=orbit&phases=17zqaw0xto30t1vb010brpi1egsdkkgszevyff4n60w7tb0sj3f00000i000090000yms20jz0v07puuyo261j0shswa4ddw00000&viewpoint=1%2C0%2C0%2C1%2C0%2C1%2C8%2C0%2C0.5). Ask Stella “Compare tides with Io”. Or open the orbit map and tap Io. Try “Which way is stronger?”, “Show the weakest tide”, then “Show the strongest tide”. In VR, point at a dot and click the trigger. If the chart has keyboard focus, 1 selects Io, 2 Europa and 3 Ganymede. Repeat the selection to clear it.
+
+The longer mint arc marks the moon that experiences the stronger tidal gradient from its partner. Both strokes thicken as the moons approach. The width exaggerates small values using a square root scale normalized to this pair. The ratio of the arc lengths stays fixed because both directions share one separation. Jupiter dominates the tides. The arcs model differential gravity, without predicting ground motion or heating. The comparison uses [JPL gravity parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) and [mean orbital radii](https://ssd.jpl.nasa.gov/sats/elem/) with the displayed angle. The selection stays local to the open chart.
+
+The surface map checks below cover a tap, a quarter turn and rewind from each site. The scripted guide and stereo checks also visit the two extrema from Europa. Physical controller and optical clarity checks remain open.
+
 ### Turn the orbits from the ice
 
 [Follow Europa](https://spaceexplorer.tech/?scene=resonance&follow=europa&pace=0.5&viewpoint=1,0,0,1,1,8,0,0,0). Ask Stella “Land on Europa” and “Show the orbit map”, or open More and choose the landing icon, then the concentric orbits. Drag Io a quarter turn and watch it move off Jupiter. Trace the same path back. Tap the centre to put the map away.

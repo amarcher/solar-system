@@ -1063,7 +1063,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const surfaceMap = !!mapSite?.orbitVisible;
   const tidalView = rhythm && !!focusId && resonant(focusId) && !active && !lineup && !visiting && !surface;
   const tideSource=tidalView && tides && field?.target===focusId ? field : undefined;
-  const activeTidePair = tidePair(tideSource);
+  const activeTidePair = tidePair(mapSite?.orbitField ?? tideSource);
   const nextField=tidalView ? nextSource(focusId,tideSource) : undefined;
   const overviewGravity = rhythm && focusId === 'jupiter' && !active && !lineup && !visiting && !surface;
   const aimPin = useRef<MoonSpot | null>(null);
@@ -2521,7 +2521,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const tap = ({id,tideSite,tideMap,dial,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
     if (book.visible) { book.close(); return; }
     if (tideMap && visiting) {
-      if (surfaceMap && id === 'jupiter') mapSite?.toggleMap(false);
+      if (surfaceMap && (id === 'jupiter' || resonant(id))) mapSite?.selectDot(id === 'jupiter' ? undefined : id);
       return;
     }
     if (id === 'tide-site') {
@@ -4720,7 +4720,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           if(!jupiterDisk.tideVisible) jupiterDisk.toggleTide(true);
           return visitTideSite(tideSite);
         }
-        const surfaceRequest = mapSite?.mapCommand(question);
+        const surfaceRequest = mapSite?.mapCommand(question, {
+          hidden: !!photo,
+          seek: (field, stop) => seekTide(clock, field, stop, visibleOrbits === 'circular', reducedMotion),
+        });
         if (surfaceRequest) return surfaceRequest;
         const size=jupiterDisk?.command(question);
         if(size)return size;
@@ -5051,7 +5054,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       <XROrigin ref={origin} scale={UNITS_PER_METER}>
         {jupiterDisk?.tideVisible && !lift && <SurfaceTide select={tideSite=>holdTap({id:'tide-site',tideSite})} key={jupiterDisk.site} disk={jupiterDisk} head={trackedHead} heading={heading}/>}
         {surfaceMap && mapSite && resonant(mapSite.site) && !photo && <SurfaceOrbitMap
-          key={mapSite.site} focus={mapSite.site} clock={clock} head={trackedHead} heading={heading}
+          key={mapSite.site} focus={mapSite.site} source={mapSite.orbitField?.source} clock={clock} head={trackedHead} heading={heading}
           press={(id,tideMap)=>holdTap({id,tideMap})}/>}
         {canMap && !hideTideMap && <TideMap
           interior={insideIo && visibleOrbits==='eccentric'}

@@ -1,3 +1,6 @@
+import { resonant, type ResonantMoon } from './resonance';
+import { readSource, reciprocalTide, tideRange, tideStopRequest, type TideSource } from './tideSource';
+import type { PullStop } from './pullGuide';
 import { mapRequest } from './orbitInset';
 import type { MoonDisplay } from './viewpoint';
 import { localTideRequest, tideHint, tideKey, tideReading } from './localTide';
@@ -39,21 +42,58 @@ export class JupiterDisk {
   }
   tideVisible = false;
   orbitVisible = false;
+  orbitField?: TideSource;
+  selectDot(id?: ResonantMoon) {
+    if (!id) return this.toggleMap(false);
+    const field = readSource(this.site, id);
+    this.orbitField = field?.source === this.orbitField?.source ? undefined : field;
+    return this.toggleMap(true);
+  }
   get orbitLabel() {
     return this.orbitVisible ? 'Hide the orbit map' : 'Show the orbit map';
   }
   get orbitHint() {
+    const pair = this.orbitField;
+    const compare = pair
+      ? ' The mint arcs compare the direct tides between ' + skyNames[pair.target] + ' and ' + skyNames[pair.source] + '. The longer arc marks the stronger stretch per kilometer. Both arcs thicken as the moons approach. Thickness is compressed relative to this pair’s closest approach at mean orbital radii. Jupiter still dominates. Try “show the weakest tide”, then “show the strongest tide”. Select the same dot to clear.'
+      : ' Select a neighboring dot or ask “compare tides with ' + (this.site === 'io' ? 'Europa' : 'Io') + '”.';
     return this.orbitVisible
-      ? 'The spoke marks your moon, ' + skyNames[this.site] + '. Drag a dot to turn the sky forward or backward. Io is amber, Europa blue, Ganymede violet. Gold links show neighboring alignments from Jupiter. Spacing and sizes are illustrative. Your horizon can hide a moon. Select Jupiter in the map to close it.'
-      : 'Offer “show the orbit map” to turn the three moons through time from this spot.';
+      ? 'The spoke marks your moon, ' + skyNames[this.site] + '. Drag a dot to turn the sky forward or backward. Io is amber, Europa blue, Ganymede violet. Gold links show neighboring alignments from Jupiter. Spacing and sizes are illustrative. Your horizon can hide a moon. Select Jupiter in the map to close it.' + compare
+      : 'Offer “show the orbit map” to turn the three moons through time from this spot.' + compare;
   }
   toggleMap(show = !this.orbitVisible) {
     if (show) this.tideVisible = false;
+    if (!show) this.orbitField = undefined;
     this.orbitVisible = show;
     this.refresh();
     return show ? this.orbitHint : 'Orbit map hidden.';
   }
-  mapCommand(question: string, reveal?: () => void) {
+  mapCommand(
+    question: string,
+    { reveal, seek, hidden }: {
+      reveal?: () => void;
+      seek?: (field: TideSource, stop: PullStop) => string | undefined;
+      hidden?: boolean;
+    } = {},
+  ) {
+    const text = question.trim().toLowerCase().replace(/[.!?]+$/, '')
+      .replace(/^(?:hey )?stella,? /, '').replace(/^(?:can|could|would) (?:we|you) /, '').replace(/^please /, '');
+    const match = /^compare (?:the |our )?tides? with (io|europa|ganymede)$/.exec(text);
+    if (match && resonant(this.site)) {
+      const field = readSource(this.site, match[1]);
+      if (!field) return 'You’re standing on ' + skyNames[this.site] + '. Choose one of the other two moons.';
+      reveal?.();
+      this.orbitField = field;
+      return this.toggleMap(true);
+    }
+    if (this.orbitField && !hidden) {
+      if (/^(?:hide|clear|stop) (?:the )?tide comparison$/.test(text)) return this.selectDot(this.orbitField.source);
+      const answer = reciprocalTide(text, this.orbitField, true, false)?.answer;
+      if (answer) return answer;
+      const stop = tideStopRequest(text);
+      if (stop === 'compare') return tideRange(this.orbitField);
+      if (stop) return seek?.(this.orbitField, stop);
+    }
     const action = mapRequest(question);
     if (!action) return;
     if (action === 'explain') return this.orbitHint;
@@ -68,7 +108,10 @@ export class JupiterDisk {
     return this.tideVisible ? 'Hide the local tide' : 'Show the local tide';
   }
   toggleTide(show = !this.tideVisible) {
-    if (show) this.orbitVisible = false;
+    if (show) {
+      this.orbitVisible = false;
+      this.orbitField = undefined;
+    }
     this.tideVisible = show;
     this.refresh();
     return show ? tideKey + ' ' + this.readTide() + ' Say “hide the local tide” to close it.' : 'Local tide hidden.';

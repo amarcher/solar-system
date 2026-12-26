@@ -19,6 +19,11 @@ export function insetDistance(id: ResonantMoon, angle: number, e: number) {
 // GM. The common separation cubed cancels. Center the arcs away from
 // each other so even at conjunction the dashed link stays unobstructed.
 export const gradientRadius = 11;
+// Preserve the arc length ratio. Vary only the stroke weight to show how
+// both gradients change together, with a floor to keep weak tides visible.
+export function gradientWidth(relative: number) {
+  return 1 + 2.4 * Math.sqrt(relative);
+}
 export function gradientArc(receiver: ResonantMoon, other: ResonantMoon) {
   return (Math.PI * 11 / 9) * gm[other] / Math.max(gm[receiver], gm[other]);
 }

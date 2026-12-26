@@ -95,3 +95,31 @@ it('opens one surface guide at a time without changing the sky scale or saving a
   expect(disk.mapCommand('Hide the orbit map')).toBe('Orbit map hidden.');
   expect(disk.orbitVisible).toBe(false);
 });
+
+it('compares the two directions on the surface and clears the selection with the chart', () => {
+  const disk = new JupiterDisk('europa');
+  expect(disk.mapCommand('Could we compare tides with Io?')).toContain('Europa and Io');
+  expect(disk.mapCommand('Compare tides with Io')).toContain('longer arc');
+  expect(disk.mapCommand('Which way is stronger?')).toContain('1.86 times');
+  expect(disk.mapCommand('What do the arcs mean?')).not.toContain('arrow field');
+  expect(disk.mapCommand('How much does it change?')).toContain('84 times');
+  expect(disk.mapCommand('Show the weakest tide', {
+    seek: (field, stop) => [field.target, field.source, stop].join(' '),
+  })).toBe('europa io weakest');
+  expect(disk.mapCommand('Which way is stronger?', { hidden: true })).toBeUndefined();
+  disk.selectDot('ganymede');
+  expect(disk.orbitField).toEqual({ target: 'europa', source: 'ganymede' });
+  disk.selectDot('ganymede');
+  expect(disk.orbitField).toBeUndefined();
+  expect(disk.orbitVisible).toBe(true);
+  disk.selectDot('io');
+  disk.toggleTide(true);
+  expect(disk.mapCommand('Which way is stronger?')).toBeUndefined();
+  expect(disk.orbitVisible).toBe(false);
+  disk.selectDot('io');
+  disk.selectDot();
+  expect(disk.orbitField).toBeUndefined();
+  expect(disk.orbitVisible).toBe(false);
+  expect(disk.mapCommand('Compare tides with Europa')).toContain('standing on Europa');
+  expect(new JupiterDisk('callisto').mapCommand('Compare tides with Io')).toBeUndefined();
+});

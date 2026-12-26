@@ -5,7 +5,7 @@ import { Color, Vector3, Vector4, type Group, type Mesh, type ShaderMaterial } f
 import type { ResonanceClock } from '../features/pilot/alignment';
 import { flexPeak } from '../features/pilot/flexMap';
 import { displayEccentricity, beats, conjunctionStrength, type ResonantMoon } from '../features/pilot/resonance';
-import { gradientArc, gradientRadius, insetDistance, insetMoons, insetPairs, insetRadius, insetSize } from '../features/pilot/orbitInset';
+import { gradientArc, gradientRadius, gradientWidth, insetDistance, insetMoons, insetPairs, insetRadius, insetSize } from '../features/pilot/orbitInset';
 import { relativeTide } from '../features/pilot/moonReading';
 import { usePlanetTexture } from '../utils/textures';
 
@@ -27,6 +27,7 @@ uniform bool loaded;
 uniform vec4 moon[3]; // xy center, ellipse offset, stretch
 uniform vec3 tint[3], sizes, axes, sweep[3];
 uniform int focus, source, hover;
+uniform float arcWidth;
 uniform vec2 links;
 uniform float tide;
 uniform vec2 gradientLimits;
@@ -80,7 +81,7 @@ void main(){
       vec2 q=point-moon[j==0?focus:source].xy;
       float radius=length(q);
       float end=gradientLimits[j]*radius-dot(q,j==0?axis:-axis);
-      float edge=max(abs(radius-${gradientRadius.toFixed(1)})-1.2,end);
+      float edge=max(abs(radius-${gradientRadius.toFixed(1)})-.5*arcWidth,end);
       float band=1.-smoothstep(-aa,aa,edge);
       float outline=1.-smoothstep(1.1-aa,1.1+aa,edge);
       ink=mix(ink,vec3(.002,.007,.014),outline)+mint*band;
@@ -119,16 +120,18 @@ void main(){
 export function SurfaceOrbitMap({head, heading, ...props}: {
   clock: ResonanceClock;
   focus: ResonantMoon;
+  source?: ResonantMoon;
   head: () => Vector3;
   heading: () => Vector3;
   press: (id: Target, map: Group) => void;
 }) {
   const anchor = useRef<Vector3 | undefined>(undefined);
-  return <TideMap {...props} interior={false} peak={()=>{}} head={head}
+  return <TideMap {...props} surface interior={false} peak={()=>{}} head={head}
     anchor={() => anchor.current ??= anchorInFront(head(), heading(), {distance: 1.65, drop: .82})} />;
 }
 
-export function TideMap({clock,focus,source,head,anchor,press,interior,peak}:{
+export function TideMap({clock,focus,source,head,anchor,press,interior,peak,surface}:{
+  surface?: boolean;
   interior:boolean; peak:(leg:'inbound'|'outbound')=>void;
   clock:ResonanceClock; focus:ResonantMoon; source?:Target;
   head:(out:Vector3)=>Vector3; anchor:()=>Vector3|undefined; press:(id:Target,map:Group)=>void;
@@ -149,7 +152,7 @@ export function TideMap({clock,focus,source,head,anchor,press,interior,peak}:{
       axes:{value:insetMoons.map(id=>insetRadius[id])},
       sweep:{value:insetMoons.map(()=>new Vector3(0,0,1))},
       moon:{value:insetMoons.map(()=>new Vector4())},
-      focus:{value:0},source:{value:-1},hover:{value:-1},links:{value:[0,0]},tide:{value:0},
+      arcWidth:{value:2.4},focus:{value:0},source:{value:-1},hover:{value:-1},links:{value:[0,0]},tide:{value:0},
     },
   }),[texture]);
   useFrame(()=>{
@@ -202,7 +205,9 @@ export function TideMap({clock,focus,source,head,anchor,press,interior,peak}:{
     if(source && source!=='jupiter'){
       u.gradientLimits.value[0]=Math.cos(gradientArc(focus,source)/2);
       u.gradientLimits.value[1]=Math.cos(gradientArc(source,focus)/2);
-      u.tide.value=.42+.58*Math.sqrt(relativeTide(focus,source,figures[source].angle-figures[focus].angle));
+      const strength=relativeTide(focus,source,figures[source].angle-figures[focus].angle);
+      u.tide.value=.42+.58*Math.sqrt(strength);
+      u.arcWidth.value=surface?gradientWidth(strength):2.4;
     }
   });
   return <group name="Tide map" ref={map} scale={.0035}>

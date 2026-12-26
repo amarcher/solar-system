@@ -6334,6 +6334,7 @@ try {
         const u = map.children[0].material.uniforms;
         return {
           anchor: map.position.toArray(), focus: u.focus.value,
+          source: u.source.value, width: u.arcWidth.value,
           moons: u.moon.value.map(v => v.toArray()),
           eyes: eye.cameras.map(c => c.position.toArray()),
         };
@@ -6341,6 +6342,20 @@ try {
       await p.waitForTimeout(450);
       const initial = await mapFrame();
       assert.equal(initial.focus, 1);
+      assert.equal(initial.source, -1);
+      await p.evaluate(() => aimAt('Tide dot io'));
+      await p.waitForTimeout(200);
+      await p.evaluate(() => trigger(1));
+      await p.waitForTimeout(110);
+      await p.evaluate(() => trigger(0));
+      await p.waitForTimeout(420);
+      const selected = await mapFrame();
+      console.log('Tide comparison',selected);
+      assert.equal(selected.source, 0);
+      assert.ok(selected.width > 3.39);
+      assert.deepEqual(selected.moons, initial.moons);
+      await say('How much does it change?');
+      await context('84 times');
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/europa-map.png'});
       await p.evaluate(() => aimAt('Tide dot io'));
       await p.waitForFunction(() => scene.getObjectByName('Tide map').children[0].material.uniforms.hover.value === 0);
@@ -6359,11 +6374,21 @@ try {
       const angle = Math.atan2(x*v-y*u, x*u+y*v);
       console.log('Surface map turn',angle,turned.anchor,turned.moons);
       assert.ok(Math.abs(angle-Math.PI/2)<.04);
+      assert.equal(turned.source, 0);
+      assert.ok(turned.width < selected.width);
       assert.deepEqual(turned.anchor,initial.anchor);
       assert.deepEqual(turned.eyes,initial.eyes);
       await p.waitForTimeout(250);
       assert.deepEqual((await mapFrame()).moons,turned.moons);
       if (process.env.SHOTS) await p.screenshot({path:'/tmp/europa-map-turn.png'});
+      for (const stop of ['weakest', 'strongest']) {
+        await say('Show the ' + stop + ' tide');
+        await context('Held at ' + stop + ' modeled tide between Io and Europa');
+        const held = await mapFrame();
+        assert.deepEqual(held.anchor, initial.anchor);
+        assert.deepEqual(held.eyes, initial.eyes);
+        assert.ok(stop === 'weakest' ? held.width < 1.27 : held.width > 3.39);
+      }
       await say('Hide the orbit map');
       await p.waitForFunction(() => !scene.getObjectByName('Tide map'));
       await say('Resume the moons');

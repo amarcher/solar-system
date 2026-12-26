@@ -2589,6 +2589,23 @@ try {
     await say('Show the orbit map');
     await p.locator('.io-orbit-guide[data-follow=europa]').waitFor();
     await wait('The spoke marks your moon, Europa');
+    await say('Compare tides with Io');
+    const chart = p.locator('.io-orbit-guide[data-follow=europa][data-tide-source=io]');
+    await chart.waitFor();
+    const weight = () => chart.locator('[data-gradient=europa] path').last().getAttribute('stroke-width');
+    await p.waitForTimeout(300);
+    assert.ok(Number(await weight()) > 3.35);
+    await say('Which way is stronger?');
+    await wait('1.86 times');
+    await say('How much does it change?');
+    await wait('84 times');
+    for (const stop of ['weakest', 'strongest']) {
+      await say('Show the ' + stop + ' tide');
+      await wait('Held at ' + stop + ' modeled tide between Io and Europa');
+      await p.waitForTimeout(400);
+      console.log(stop, await weight());
+      assert.ok(stop === 'weakest' ? Number(await weight()) < 1.27 : Number(await weight()) > 3.39);
+    }
     await say('Show the local tide');
     await p.locator('.local-tide').waitFor();
     assert.equal(await p.locator('.io-orbit-guide').count(),0);
