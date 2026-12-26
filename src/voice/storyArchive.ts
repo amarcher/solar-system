@@ -1,3 +1,4 @@
+import { selfieReport } from '../features/curiosity/selfie';
 import { lmcReport } from '../data/lmc';
 import { plumeReport } from './enceladusStory';
 import { spiralReport } from '../data/ngc1365';
@@ -66,6 +67,7 @@ const stories: Record<string, NewsItem> = {
   earthset: earthsetReport,
   haumea: haumeaReport,
   odyssey: odysseyReport,
+  'curiosity-selfie': selfieReport,
   'cassini-glint': {
     title: 'Cassini caught sunlight bouncing off a sea on Titan',
     published: '2014-10-30',

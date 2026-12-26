@@ -15,12 +15,14 @@ function gesture(touches: Map<number, Point>) {
 export function Curiosity({
   jezero,
   view,
+  startAt,
   back, backLabel = 'Back to story',
   hangUp,
   talk,
 }: {
   jezero: Jezero;
   view: Panorama;
+  startAt?: 'cordillera';
   talk?: () => void;
   backLabel?: string;
   back: () => void;
@@ -32,7 +34,7 @@ export function Curiosity({
   const root = useRef<HTMLDivElement>(null);
   const touches = useRef(new Map<number, Point>());
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
-  const [pose, setPose] = useState(home);
+  const [pose, setPose] = useState(() => startAt ? view.destination(startAt, home, size.w / size.h) : home);
   const [loaded, setLoaded] = useState(false);
   const [failure, setFailure] = useState(false);
   const [idle, setIdle] = useState(false);

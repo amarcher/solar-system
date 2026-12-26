@@ -451,3 +451,21 @@ it('uses the same lunar horizon in stereo and returns to the full Earthset image
   expect(photoBrief(view)).toContain('unavailable');
   expect(pointOut(view,'Show the craters')).toBeUndefined();
 });
+
+it('keeps Curiosity’s selfie separate from the Mastcam panorama and other worlds', () => {
+  expect(archiveRequest('Stella, show me Curiosity’s selfie')).toBe('curiosity-selfie');
+  expect(archiveRequest('Show me the selfie')).not.toBe('curiosity-selfie');
+  const view = ready('curiosity-selfie');
+  expect(titanPhotoSite(view)).toBeUndefined();
+  expect(landmark(view)).toBeUndefined();
+  expect(photoBrief(view)).toContain('December 11, 2026');
+  expect(adjacentPhoto(view, 1)).toBe('curiosity-selfie');
+  const mast = pointOut(view, 'Find the mast')!;
+  expect(mast.detail?.y).toBeCloseTo(.752);
+  expect(photoBrief(mast)).toContain('Camera mast');
+  expect(pointOut(mast, 'Zoom out')!.detail).toBeUndefined();
+  expect(pointOut(view, 'Find Cordillera')!.detail?.x).toBeLessThan(.25);
+  expect(pointOut(view, 'Show the front wheel')!.detail?.y).toBeLessThan(.35);
+  expect(pointOut(view, 'Find the crater rim')!.detail?.x).toBeGreaterThan(.6);
+  expect(pointOut(view, 'Don’t show the wheel')).toBeUndefined();
+});

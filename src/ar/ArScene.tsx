@@ -1,3 +1,4 @@
+import { selfie, selfieCommand } from '../features/curiosity/selfie';
 import { angleHint, orbitAngleRequest, frameOrbits } from './resonanceAngle';
 import { earthset, earthsetSpots } from '../data/earthset';
 import { haumea, layers } from '../data/haumea';
@@ -2419,7 +2420,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (photo.detail) { changePhoto({...photo,detail:undefined}); return true; }
       if (photo.image.id === 'huygens-low') return showPhoto('huygens-descent');
     }
-    if (photo?.odysseyOrigin && !toReport) return showPhoto('odyssey', photo.fromReport);
+    if (photo?.roverOrigin && !toReport) return showPhoto(photo.roverOrigin.id, photo.fromReport);
     if(photo?.pebbles && !toReport){
       changePhoto({...photo,pebbles:false});
       controls.show();
@@ -3238,12 +3239,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (photo) {
       if (id === 'huygens' && 'instrument' in photo.image && photo.image.instrument === 'disr-descent')
         view.descentOrigin = photo.image.id;
-      if (photo.image === odyssey && id === 'curiosity') {
-        view.odysseyOrigin = { detail: photo.detail?.clone() };
+      if ((photo.image === odyssey || photo.image === selfie) && id === 'curiosity') {
+        if (photo.image === selfie) view.rover?.go('cordillera', true);
+        view.roverOrigin = { id: photo.image === selfie ? 'curiosity-selfie' : 'odyssey', detail: photo.detail?.clone() };
         view.fromReport = photo.fromReport;
       }
-      if (view.image === odyssey && photo.odysseyOrigin) {
-        view.detail = photo.odysseyOrigin.detail;
+      if (photo.roverOrigin && id === photo.roverOrigin.id) {
+        view.detail = photo.roverOrigin.detail;
         view.fromReport = photo.fromReport;
       }
       view.anchor.copy(photo.anchor);
@@ -3977,7 +3979,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('replay','Replay flyby',()=>{photo.flyby!.command('replay');changePhoto({...photo});});
   } else if (photo) {
     const approach = 'instrument' in photo.image && photo.image.instrument === 'disr-descent' ? photo.image : undefined;
-    add('back', approach && photo.detail ? 'Back to mosaic' : approach?.id === 'huygens-low' ? 'Back to upper mosaic' : photo.odysseyOrigin ? 'Back to Odyssey' : photo.pebbles?'Back to photo':photo.descentOrigin?'Back to descent mosaic':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
+    add('back', approach && photo.detail ? 'Back to mosaic' : approach?.id === 'huygens-low' ? 'Back to upper mosaic' : photo.roverOrigin ? (photo.roverOrigin.id === 'odyssey' ? 'Back to Odyssey' : 'Back to selfie') : photo.pebbles?'Back to photo':photo.descentOrigin?'Back to descent mosaic':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
     if (atHuygens && photo.status==='ready' && !photo.pebbles && !photo.detail)
       add('up','Show Huygens descent',()=>showPhoto('huygens-descent'));
     if('instrument' in photo.image && photo.image.instrument==='disr' && photo.status==='ready')
@@ -4035,7 +4037,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         add(layer,layer === 'core' ? 'Core' : layers[layer].name,()=>focus(layer));
         if (!photo.detail) add('mantle',layers.mantle.name,()=>focus('mantle'));
       }
-    } else if (photo.image === odyssey) {
+    } else if (photo.image === odyssey || photo.image === selfie) {
       if (photo.status === 'ready') add('land', 'Open Curiosity panorama', () => showPhoto('curiosity', photo.fromReport));
     } else if (photo.rover) {
       const rover = photo.rover;
@@ -4548,7 +4550,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       fromMap: !!surface?.fromMap && !byVehicle,
       locatePhoto(message) {
         if (photo?.image === odyssey && odysseyCommand(message, true) === 'rover') return showPhoto('curiosity', photo.fromReport);
-        if (photo?.odysseyOrigin && /odyssey/i.test(message) && odysseyCommand(message, true)) return showPhoto('odyssey', photo.fromReport);
+        if (photo?.image === selfie && selfieCommand(message, true) === 'rover') return showPhoto('curiosity', photo.fromReport);
+        if (photo?.roverOrigin?.id === 'curiosity-selfie' && /selfie/i.test(message) && selfieCommand(message, true)) return showPhoto('curiosity-selfie', photo.fromReport);
+        if (photo?.roverOrigin?.id === 'odyssey' && /odyssey/i.test(message) && odysseyCommand(message, true)) return showPhoto('odyssey', photo.fromReport);
         if (photo?.rover && photo.status === 'ready') {
           const action = marsCommand(message,true,true,photo.rover.singing);
           if (action) {
