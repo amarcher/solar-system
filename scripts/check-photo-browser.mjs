@@ -117,6 +117,8 @@ try {
       if(process.env.SHOTS) await p.screenshot({path:'/tmp/fornax-'+detail+touch+'.jpg',quality:96});
     }
     await press('Next photo');
+    await loaded('lmc');
+    await press('Next photo');
     await loaded('roman-orion');
     assert.match(await p.locator('.atlas header span').innerText(), /Orion · Roman/);
     assert.ok(!(await frame()).equals(initial));

@@ -3545,6 +3545,29 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if(process.env.LMC){
+    await p.waitForFunction(()=>window.session);
+    await say('Any news about the Large Magellanic Cloud?');
+    const report=await tool('get_astronomy_news',{});
+    assert.match(report,/space-out-in-the-large-magellanic-cloud/);
+    const headline=p.locator('.news-reader h2 a');
+    const url=await headline.getAttribute('href');
+    await say('Show me the image');
+    await p.locator('.atlas footer').waitFor();
+    await wait('163,000 light-years');
+    await say('Show me the S-shaped nebula');
+    await wait('LHA 120-N 119');
+    await p.waitForTimeout(2300);
+    await p.locator('.atlas__ring').waitFor();
+    await say('Find the star cluster');
+    await wait('NGC 1916');
+    await say('Back to the story');
+    assert.equal(await headline.getAttribute('href'),url);
+    assert.deepEqual(errors,[]);
+    console.log('Stella followed the live report to both Roman details and back');
+    await browser.close();
+    process.exit(0);
+  }
   if(process.env.FORNAX){
     await p.waitForFunction(()=>window.session);
     await say('Any news about Fornax A?');

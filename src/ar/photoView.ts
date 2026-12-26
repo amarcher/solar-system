@@ -1,3 +1,4 @@
+import { lmc, lmcSpots, lmcGuide, lmcRequest, lmcSpan } from '../features/atlas/lmc';
 import { apollo, apolloBrief, apolloCommand } from '../features/pilot/apollo';
 import { earthset, earthsetBrief, earthsetCommand, earthsetSpots } from '../data/earthset';
 import { haumea, haumeaCommand, haumeaBrief, layers } from '../data/haumea';
@@ -306,11 +307,11 @@ export function photoBrief(view: PhotoView, immersive=false) {
   return [
     '[Headset photo] ' + view.image.label + '. Credit ' + view.image.credit + '.',
     'Enlarged flat telescope image, not the actual angular size or a 3D reconstruction.',
-    image === spiral ? spiralBrief : image === fornax ? fornaxBrief + " " + fornaxProcessing : image === romanOrion ? orionBrief : image === abell ? abellBrief : image.telescope === 'Roman' ? 'Infrared mosaic with assigned colors. The black hole itself is unresolved.' : '',
+    image === lmc ? lmcGuide : image === spiral ? spiralBrief : image === fornax ? fornaxBrief + " " + fornaxProcessing : image === romanOrion ? orionBrief : image === abell ? abellBrief : image.telescope === 'Roman' ? 'Infrared mosaic with assigned colors. The black hole itself is unresolved.' : '',
     image === romanOrion || image === mosaicFor('orion') ? orionOffer : '',
     !view.fromReport ? 'Archive photograph. Do not describe it as a current news image.' : '',
     view.image === mosaicFor('orion') ? 'The Orion Nebula mosaic includes ground-based imagery. The Trapezium stars illuminate the nebula.' :
-    view.marker ?? (image === spiral ? 'Offer “find the galaxy center” or “show me the spiral arm”.' : image === abell || image === fornax || image === romanOrion ? '' : view.image === supernova ? 'Offer “where is the supernova?”' :
+    view.marker ?? (image === spiral ? 'Offer “find the galaxy center” or “show me the spiral arm”.' : image === lmc || image === abell || image === fornax || image === romanOrion ? '' : view.image === supernova ? 'Offer “where is the supernova?”' :
       view.image === northern ? 'Offer “show me the first globule”.' : 'Offer “where is Sagittarius A star?”'),
     view.detail ? 'A detail is enlarged. Select again for the full frame.' : 'Point and select a detail to enlarge it.',
     view.fromReport ? 'Offer “back to the story” to hear the report.' : '',
@@ -446,6 +447,13 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
     const spot = spiralSpots[index];
     return {...view, marker:'The gold ring marks the '+spot.name.toLowerCase()+'. '+spot.brief, credits:false, detail:new Vector2(.5+spot.x,.5-spot.y/spiral.ratio)};
   }
+  if (view.image === lmc) {
+    const galaxy = lmcRequest(message);
+    if (galaxy === undefined) return;
+    const spot = lmcSpots[galaxy];
+    return {...view, galaxy, marker:'The gold ring marks '+spot.name+'. '+spot.brief, credits:false,
+      detail:new Vector2(.5+spot.x/lmcSpan,.5-spot.y/(lmc.ratio*lmcSpan))};
+  }
   if (view.image === fornax) {
     const galaxy=fornaxRequest(message);
     if (galaxy === undefined) return;
@@ -504,6 +512,7 @@ export function landmark(view: PhotoView) {
     return 'Kraken Mare';
   }
   if (view.image === spiral) return spiralSpots[view.marker && view.detail && view.detail.x > .5 ? 1 : 0].name;
+  if (view.image === lmc) return lmcSpots[view.galaxy === 0 ? 1 : 0].name;
   if (view.image === fornax) return fornaxSpots[view.galaxy === 0 ? 1 : 0].name;
   if (view.image === abell) return abellSpots[view.galaxy === 0 ? 1 : 0].name;
   if (view.image === northern) return view.marker ? 'Other globule' : 'First globule';
@@ -520,7 +529,7 @@ export function lokiPanel(view: PhotoView) {
 }
 
 export function detailSpan(view: PhotoView) {
-  return !view.detail ? 1 : view.image === apollo ? 1 / apollo.focus.zoom : view.image === opal ? 1 / 4 : view.image === fornax ? (view.galaxy === undefined ? .25 : 1/10) : view.galaxy !== undefined ? 1 / 52 : 1 / 3;
+  return !view.detail ? 1 : view.image === apollo ? 1 / apollo.focus.zoom : view.image === opal ? 1 / 4 : view.image === lmc ? (view.galaxy === 0 ? .1 : .24) : view.image === fornax ? (view.galaxy === undefined ? .25 : 1/10) : view.galaxy !== undefined ? 1 / 52 : 1 / 3;
 }
 export function panDetail(center: Vector2, start: Vector2, current: Vector2, span = 1 / 3) {
   return center.clone().addScaledVector(start, span).addScaledVector(current, -span)

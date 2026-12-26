@@ -37,6 +37,7 @@ const covers: Record<string, string> = {
   escapade: 'escapade-20261109.jpg',
   terra: 'terra/preview.jpg',
   voyager: 'voyager.webp',
+  lmc: 'lmc-preview.webp',
   'fornax-a': 'fornax-preview.webp',
   'roman-orion': 'roman-orion-preview.jpg',
   roman: 'galactic-center.webp',

@@ -375,3 +375,28 @@ it('keeps the APOD distinct from the related Webb observation and frames each fe
     expect(atlas.plate.x).toBeCloseTo(x);
   }
 });
+
+import { lmc, lmcSpots, lmcRequest } from './lmc';
+import { lmcReport } from '../../data/lmc';
+
+it.each([390/844, 16/9])('centers both Roman LMC landmarks at aspect %f', aspect => {
+  const field = atlasRequest('Find the Large Magellanic Cloud')!;
+  expect(field.id).toBe('lmc');
+  expect(reportField('Roman', '', lmcReport.link)).toBe(field);
+  expect(reportImage(lmcReport.link + 'unrelated')).toBeUndefined();
+  expect(archiveRequest('Show me the Roman image of the LMC')).toBe('lmc');
+  expect(lmcRequest('Why is the nebula purple?')).toBeUndefined();
+  const atlas = new Atlas(field);
+  atlas.setExposure('photo');
+  const pos = mosaicGeometry(lmc).attributes.position;
+  const topLeft = new Vector3().fromBufferAttribute(pos, 0);
+  for (const spot of lmcSpots) {
+    atlas.locateTarget();
+    const eye = atlas.camera(aspect, performance.now(), true);
+    const point = topLeft.clone().lerp(new Vector3().fromBufferAttribute(pos,1), .5+spot.x)
+      .addScaledVector(new Vector3().fromBufferAttribute(pos,2).sub(topLeft), .5+spot.y/lmc.ratio);
+    point.project(eye);
+    expect(Math.hypot(point.x,point.y)).toBeLessThan(.002);
+    expect(atlas.detailBrief()).toContain(spot.name);
+  }
+});

@@ -1,3 +1,4 @@
+import { lmc, lmcSpan } from '../features/atlas/lmc';
 import { WindTrails } from './WindTrails';
 import { MelasRelief } from './MelasRelief';
 import { melasPlate, olympusPlate, reliefCaption } from './melasModel';
@@ -167,10 +168,11 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     map.repeat.setScalar(span);
     map.offset.set(0, 0);
     if (view.detail) map.offset.copy(view.detail).subScalar(span / 2).clampScalar(0, 1 - span);
-    if (image === fornax) {
-      const margin=(1-fornaxSpan)/2;
-      map.repeat.setScalar(span*fornaxSpan);
-      map.offset.multiplyScalar(fornaxSpan).addScalar(margin);
+    if (image === fornax || image === lmc) {
+      const crop = image === lmc ? lmcSpan : fornaxSpan;
+      const margin=(1-crop)/2;
+      map.repeat.setScalar(span*crop);
+      map.offset.multiplyScalar(crop).addScalar(margin);
     }
     if (frame) {
       const sx=frame.width/frame.fullWidth, sy=frame.height/frame.fullHeight;

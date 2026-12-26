@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Explore the Large Magellanic Cloud with Roman
+
+Open [the December 22 story](https://spaceexplorer.tech/?story=lmc), [the sky map](https://spaceexplorer.tech/?atlas=lmc) or [the mosaic](https://spaceexplorer.tech/?atlas=lmc&image=roman). Tap ◎ for NGC 1916, the S-shaped nebula and the wide field. In Telescope photos in the room or VR, advance from Fornax A. Ask Stella “Show me the Roman image of the Large Magellanic Cloud”, then “Find the star cluster” or “Show me the S-shaped nebula”.
+
+See [NASA imagery and registration](assets/roman-lmc.md). Run `BASE_URL=http://localhost:4395 LMC=1 node scripts/check-galaxy-tiles.mjs` and `ARCHIVE=1 node scripts/check-headset.mjs http://localhost:4395` on a built preview. The scripted guide check `LMC=1 node scripts/check-guide.mjs http://localhost:4396` requires the story in the live feed. The dated archive remains accessible after the feed rotates.
+
 ### Keep the shore in view through a head turn
 
 At Kraken Mare, slowly look from the water to the sky, down at the shore, and back during flight. The stereo renderer now tests each bank and water tile against both eye views. It keeps the full wave envelope, the snapped shoreline and a margin for head movement. The regular browser camera is unchanged.

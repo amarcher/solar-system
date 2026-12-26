@@ -1,3 +1,4 @@
+import { lmc, lmcOffset, lmcGuide, lmcSpan } from './lmc';
 import { spiral, spiralBrief } from './spiral';
 import { fornax, fornaxBrief, fornaxOffset, fornaxSpan } from './fornax';
 import { romanOrion, orionBrief } from './romanOrion';
@@ -95,6 +96,7 @@ const roman = {
   credit: core.credit,
 };
 export function mosaicFor(id: string) {
+  if (id === 'lmc') return lmc;
   if (id === 'fornax-a') return fornax;
   if (id === 'roman-orion') return romanOrion;
   if (id === 'orion-pair') return orionPair;
@@ -110,9 +112,10 @@ export type Mosaic = typeof roman | typeof orion;
 // longitude runs rightward in the release, latitude runs down.
 export function mosaicGeometry(image: Mosaic) {
   if ('width' in image) {
+    const origin = image === lmc ? lmcOffset : image === fornax ? fornaxOffset : undefined;
     const side = 20 * Math.tan(MathUtils.degToRad(image.width / 2));
     return new PlaneGeometry(side, side * image.ratio)
-      .translate(image === fornax ? side * fornaxOffset.x : 0, image === fornax ? -side * fornaxOffset.y : 0, 0)
+      .translate(side * (origin?.x ?? 0), -side * (origin?.y ?? 0), 0)
       .rotateZ(image.roll)
       .applyQuaternion(new Quaternion().setFromEuler(rotation(image.ra, image.dec)))
       .translate(...equatorialToCartesian(image.ra, image.dec, 10));
@@ -136,6 +139,11 @@ export function exposureBrief(state: Exposure, image?: Mosaic) {
     if (state === 'error') return 'The Orion comparison could not load. Offer the original photographs.';
     if (state === 'photo') return '[Sky map] ' + orionComparison;
     return '';
+  }
+  if (image === lmc) {
+    if (state === 'loading') return '[Sky map] Loading the Large Magellanic Cloud mosaic.';
+    if (state === 'error') return '[Sky map] Roman image unavailable. Only the direction is marked.';
+    if (state === 'photo') return '[Sky map] ' + lmcGuide + ' Credit ' + lmc.credit + '. ' + lmc.source;
   }
   if (image === fornax) {
     if (state === 'loading') return '[Sky map] Loading Roman’s Fornax A image.';
@@ -207,9 +215,9 @@ export class Plate {
     this.image = image;
     this.reset();
   }
-  get maxScale() {return this.image === abell ? 86 : this.image === fornax ? 18 : 6;}
+  get maxScale() {return this.image === abell ? 86 : this.image === lmc || this.image === fornax ? 18 : 6;}
   get span() {
-    return this.image === roman ? .86 : this.image === romanOrion ? .8 : this.image === fornax ? fornaxSpan : 1;
+    return this.image === roman ? .86 : this.image === romanOrion ? .8 : this.image === lmc ? lmcSpan : this.image === fornax ? fornaxSpan : 1;
   }
   height(aspect: number) {
     // Exclude the irregular, unobserved border of the release mosaic.
@@ -270,7 +278,7 @@ export class Plate {
     const limitY = (span * plate.ratio - height) / 2;
     this.x = MathUtils.clamp(this.x, -limitX, limitX);
     this.y = MathUtils.clamp(this.y, -limitY, limitY);
-    if (plate === abell || plate === romanOrion || plate === fornax) {
+    if (plate === lmc || plate === abell || plate === romanOrion || plate === fornax) {
       // At high magnification pan in the calibrated tangent plane.
       const fov = 2 * MathUtils.radToDeg(Math.atan(height * Math.tan(MathUtils.degToRad(plate.width / 2))));
       return {ra:plate.ra, dec:plate.dec, roll:plate.roll, fov};

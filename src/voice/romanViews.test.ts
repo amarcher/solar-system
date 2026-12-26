@@ -8,7 +8,7 @@ describe('Roman first images', () => {
     expect(requestsRomanViews('Stella, can we see Roman’s first images?')).toBe(true);
     expect(requestsRomanViews('How were Roman’s first images made?')).toBe(false);
     expect(romanChoice('Show me the image')).toBe('list');
-    expect(romanChoice('Show me the sixth image')).toBeUndefined();
+    expect(romanChoice('Show me the seventh image')).toBeUndefined();
     expect(romanChoice('Next story')).toBeUndefined();
   });
 
@@ -25,7 +25,7 @@ describe('Roman first images', () => {
     const other = { ...romanFirst, link: 'https://www.nasa.gov/other/' };
     const load = vi.fn(async () => [romanFirst, other]);
     const news = headsetNews(() => false, load, photo);
-    expect(await news.begin('Space news', true)).toContain('Five of the seven');
+    expect(await news.begin('Space news', true)).toContain('Six of the seven');
     for (const [request, id] of [
       ['Open the second image', 'galactic-center'],
       ['Play the video', 'beta-carinae'],
@@ -36,7 +36,7 @@ describe('Roman first images', () => {
     }
     const next = await news.begin('Next story', false);
     expect(next).toContain(other.link);
-    expect(next).not.toContain('Five of the seven');
+    expect(next).not.toContain('Six of the seven');
     expect(load).toHaveBeenCalledTimes(1);
   });
 });

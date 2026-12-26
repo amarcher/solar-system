@@ -5214,7 +5214,7 @@ try {
     }
     if (process.env.ROMAN_VIEWS) {
       await say('Show me Roman’s first images');
-      await context('Five of the seven');
+      await context('Six of the seven');
       for (const request of ['Open the second image','Show me Orion','Play the video']) {
         await say(request);
         await p.waitForFunction(()=>!!scene.getObjectByName('Telescope photograph')?.material.map.image);
@@ -5224,7 +5224,7 @@ try {
           await context('Holding the last frame');
         }
         await say('Back to the story');
-        await context('Five of the seven');
+        await context('Six of the seven');
         await p.waitForFunction(()=>!scene.getObjectByName('Telescope photograph'));
       }
       assert.deepEqual(guideErrors,[]);
@@ -9298,6 +9298,14 @@ try {
       await click('NGC 1317');
       await panel('Fornax A');
       await click('Next photo');
+      await check('lmc.webp');
+      await click('NGC 1916');
+      await panel('S-shaped nebula');
+      await shot(mode+'-lmc-cluster');
+      await click('S-shaped nebula');
+      await panel('NGC 1916');
+      await shot(mode+'-lmc-nebula');
+      await click('Next photo');
       await check('roman-orion.jpg');
       assert.ok(await page.evaluate(()=>!panels()['Sagittarius A*']));
       await shot(mode+'-roman-orion');
@@ -9305,6 +9313,8 @@ try {
       await check('heic0601a.jpg');
       await click('Previous photo');
       await check('roman-orion.jpg');
+      await click('Previous photo');
+      await check('lmc.webp');
       await click('Previous photo');
       await check('fornax-a.webp');
       await click('Previous photo');
