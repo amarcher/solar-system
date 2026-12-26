@@ -2556,7 +2556,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  await p.goto(process.env.SURFACE_MAP ? '/?scene=resonance&follow=europa&pace=0.5&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.FREEZE_ANGLES ? '/?scene=resonance' : process.env.TIDAL_SUGGEST ? '/?scene=europa-flex' : process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
+  await p.goto(process.env.SURFACE_MAP ? '/?scene=resonance&follow=europa&pace=0.5&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.FREEZE_ANGLES ? '/?scene=resonance' : process.env.TIDAL_SUGGEST ? '/?scene=europa-flex' : process.env.PLUME_TRIP ? '/?scene=io-heat&journey=dance-of-moons' : process.env.SUGGEST ? '/?scene=kraken' : process.env.ORBIT_COUNT ? '/?scene=resonance&lap=16&viewpoint=1,0,0,1,1,16,0,1,0' : process.env.SHARED_LAP ? '/?scene=tide-lineup&viewpoint=1,0,0,1,1,16,0,1,0,16' : (process.env.OPAL || process.env.MARKED_SKY || process.env.IO_ECLIPSE) ? '/?scene=europa' : process.env.IO_CAUSE ? '/?scene=io-plains' : process.env.HORIZON ? '/planets/jupiter/moons/europa?scene=orbit' : process.env.GALILEAN ? '/planets/jupiter?pilot=1&moon=callisto&land=1' : (process.env.DISCOVER || process.env.STRANGE || process.env.MOON_FLIGHTS) ? '/?scene=titan' : '/planets/saturn?pilot=1&moon=titan&land=1');
   await p.locator('.pilot').waitFor({ state: 'attached' });
   await p.keyboard.press('v');
   await p.getByRole('button', { name: 'Talk to Stella' }).click();
@@ -2656,6 +2656,62 @@ try {
     }
     assert.deepEqual(errors,[]);
     console.log('Stella offered Ganymede and the comparison, waiting for yes each time');
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.env.STRANGE) {
+    await wait('organic dunes');
+    const start = p.url();
+    await say('Stella, what’s the strangest place in the solar system?');
+    await wait('My pick is Titan');
+    assert.match(await tool('explore_scene',{scene:'discover'}),/already handled/);
+    await say('How do we know?');
+    await wait('Cassini sent radar');
+    assert.equal(start,p.url());
+    await say('Yes, please');
+    await p.locator('.dragonfly-map[data-view=polar]').waitFor();
+    await wait('North pole at center');
+    await p.waitForTimeout(900);
+    if(process.env.SHOTS) await p.screenshot({path:'/tmp/strange-radar.png'});
+    await say('Close the map');
+    await p.locator('dialog.dragonfly-map').waitFor({state:'detached'});
+    await say('Show me somewhere weird');
+    await wait('Kraken Mare, Titan');
+    await say('What is the weirdest moon?');
+    await wait('I’d pick Io');
+    await say('Why is Io so hot?');
+    await wait('changing tides bend');
+    assert.equal(new URL(p.url()).searchParams.get('scene'), 'kraken');
+    await say('How do scientists know that?');
+    await wait('Juno saw bright rings');
+    await say('Take me there');
+    await wait('Flying over Io');
+    await p.waitForURL(url=>url.searchParams.get('scene')==='io-plains');
+    await p.waitForTimeout(2300);
+    if(process.env.SHOTS) await p.screenshot({path:'/tmp/strange-plains.png'});
+    assert.deepEqual(errors,[]);
+    await say('Why is Io so hot?');
+    await p.waitForFunction(()=>updates.at(-1)?.includes('changing tides bend'));
+    await say('Yes');
+    await wait('The dashed outline');
+    await p.waitForURL(url=>url.searchParams.get('scene')==='io-flex');
+    await p.waitForTimeout(1800);
+    if(process.env.SHOTS) await p.screenshot({path:'/tmp/strange-flex.png'});
+    await p.goto('/',{waitUntil:'networkidle'});
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    await say('What’s the strangest place in the solar system?');
+    await wait('My pick is Titan');
+    assert.equal(new URL(p.url()).pathname,'/');
+    await say('Take me there');
+    await wait('Kraken Mare, Titan');
+    await p.waitForURL(url=>url.searchParams.get('scene')==='kraken');
+    await p.waitForTimeout(2200);
+    if(process.env.SHOTS) await p.screenshot({path:'/tmp/strange-sea.png'});
+    await say('Show me the evidence');
+    await p.locator('.dragonfly-map[data-view=polar]').waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Questions held the view, acceptance opened radar, both landscapes and the tide model');
     await browser.close();
     process.exit(0);
   }

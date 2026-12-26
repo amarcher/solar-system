@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Ask Stella for the strangest place in the solar system
+
+Ask “What’s the strangest place in the solar system?” from the opening view. Try “How do we know?” and “Yes” for Cassini radar, or “Take me there” for the illustrated Kraken Mare. At [Kraken Mare](https://spaceexplorer.tech/?scene=kraken), try the same question to hear about Io. “Show me the evidence” opens Juno’s hot spot map. “Why is Io so hot?” offers the exaggerated tide model. In a surface scene you can press V and type instead. The suggestion expires after 45 seconds or a change of scene. Room mode offers the map instead of asking for a landing.
+
+The picks are subjective. NASA describes [Titan’s methane cycle](https://science.nasa.gov/saturn/moons/titan/facts/), [Cassini’s northern radar mosaic](https://science.nasa.gov/resource/titans-north-unannotated/), [tidal heating on Io](https://science.nasa.gov/jupiter/jupiter-moons/io/facts/) and [Juno’s measurements of lava lakes](https://www.jpl.nasa.gov/news/nasas-juno-gets-a-close-up-look-at-lava-lakes-on-jupiters-moon-io/). The hot spots show the distribution of historical detections. Individual lake rims are below the resolution of that overlay.
+
+Use `STRANGE=1 node scripts/check-guide.mjs http://localhost:4396` on the scripted guide server. For simulated stereo use `STRANGE=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs` with and without `ROOM_GUIDE=1`. Real speech recognition and physical headset testing remain open.
+
 ### From Curiosity’s selfie to its view across Valle Grande
 
 [Open the archived story](https://spaceexplorer.tech/?story=curiosity-selfie). Tap the rover, inspect the mast or front wheel, then use the panorama thumbnail to look across the valley toward Cordillera. Back restores the same detail. Ask Stella “Show me Curiosity’s selfie”, “Find the mast”, “Show me the panorama” and “Back to the selfie”. Live coverage offers the photo only for the [matching NASA report](https://www.nasa.gov/missions/mars-science-laboratory/curiosity-rover/nasas-curiosity-mars-rover-becomes-longest-operating-surface-mission/). The archive remains available when that report leaves the feed.
