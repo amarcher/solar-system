@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Drag Dragonfly through a scouting flight
+
+[Stand beside Dragonfly](https://spaceexplorer.tech/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1). Ask Stella “Fly Dragonfly” and “Show the flight path”, or use the flight arrow and the arc above the ruler. Drag along the gold line or pale dashes to move the aircraft through time. In immersive VR, hold the trigger and trace the arc. Release to pause there. Ask “How high is Dragonfly?” or “Resume flight”.
+
+On screen, the camera holds steady during a drag, then returns to the chosen framing. Drag away from the path to orbit. In VR the observer stays on the dunes. Where departure and return overlap, start on a distinct stretch and drag toward the pad. The tabletop model remains parked. The path and rotor wash illustrate a possible flight, without spacecraft telemetry.
+
+Run `SCOUT=1 SCOUT_PATH=1 node scripts/check-titan-sound.mjs http://localhost:4398` against a production preview, then repeat with TOUCH=1 and STILL=1 separately. Use `XR_GUIDE=http://localhost:4396 DRAGONFLY=1 SCOUT=1 node scripts/check-headset.mjs` with the local scripted guide to exercise trigger movement, release, voice and stereo viewpoints.
+
 ### Present a live flight on a second screen
 
 Open [Jupiter’s moons](https://spaceexplorer.tech/?scene=resonance) or [Kraken Mare](https://spaceexplorer.tech/?scene=kraken) in desktop Chrome. Press M, open More and choose the projector icon. Move the audience window to a second display and double-click for fullscreen. Keep the presenter visible so the browser continues rendering. Hold Shift and move over the scene to point. Close the audience window or use the same icon to stop.
@@ -997,7 +1005,7 @@ Run the Titan journey checks below for desktop, reduced-motion touch, room and V
 
 During the loop, choose the arc above a dotted vertical line or ask Stella to “show the flight path”. The solid gold line follows the completed flight. Pale dashes trace the remaining path. The marks below the middle of the skids are one metre apart, starting at the simulated sand. Hide the guide with the same icon or say “hide the flight path”. Landing clears the guide. It stays off until requested on another flight.
 
-Tap or click a visible point on the line, or aim and squeeze the trigger in VR, to pause Dragonfly there. Gold marks divide the loop into quarters. The middle mark is the highest point above the sand. Dragging still changes the viewing angle on screen. The headset viewpoint stays on the dunes. A foreground aircraft can hide part of the line.
+Tap or click a visible point on the line, or aim and squeeze the trigger in VR, to pause Dragonfly there. Gold marks divide the loop into quarters. The middle mark is the highest point above the sand. Dragging away from the path changes the viewing angle on screen. The headset viewpoint stays on the dunes. A foreground aircraft can hide part of the line.
 
 Ask Stella “show me liftoff”, “show me the highest point”, “jump to 10 seconds” or “show the landing” during flight. These open the guide and pause at that moment. The landing cue starts on final approach. Say “resume flight” to watch the rest. Seeking rebuilds blade motion and airborne dust while keeping sand traces from the visit.
 

@@ -1,9 +1,9 @@
 import { pad, sampleScout, scoutDuration, scoutFlight, type ScoutFlight } from './scout';
 
 export const guideNote =
-  'The solid line traces the flight so far. Dashes show the rest of the loop. Select a point on the line to pause there. The marks below Dragonfly are one meter apart, starting at the sand. The ground ring is two meters across. This is a simulated flight.';
+  'The solid line traces the flight so far. Dashes show the rest of the loop. Select a point to pause there. Hold and trace the line in either direction to move Dragonfly through time. Release to stay paused. The marks below Dragonfly are one meter apart, starting at the sand. The ground ring is two meters across. This is a simulated flight.';
 export const flightCue =
-  'Offer “show the flight path” or “how high is Dragonfly?”. Select the line or say “show me the highest point”, “jump to 10 seconds” or “show the landing” to pause there. “Pause at the highest point” waits for the top during the climb. “Cancel the stop” keeps flying. “Show the rotors” traces their opposite spins without moving the camera. “Hide the rotor tracks” clears them. Use only the latest simulated reading for the aircraft.';
+  'Offer “show the flight path” or “how high is Dragonfly?”. Drag along the visible flight path to rewind or advance. In VR hold the trigger while aiming along the line. Release to stay paused. Select the line or say “show me the highest point”, “jump to 10 seconds” or “show the landing” to pause there. “Pause at the highest point” waits for the top during the climb. “Cancel the stop” keeps flying. “Show the rotors” traces their opposite spins without moving the camera. “Hide the rotor tracks” clears them. Use only the latest simulated reading for the aircraft.';
 
 // NASA Ames, Marshall et al. (2024), p. 2
 // https://rotorcraft.arc.nasa.gov/Publications/files/marshall-et-al-2024.pdf#page=2

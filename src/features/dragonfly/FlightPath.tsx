@@ -99,8 +99,8 @@ function strip(bearing: number) {
   };
 }
 
-export function ScoutGuide({ flight }: { flight: ScoutFlight }) {
-  const pick = useMemo(() => pathPicker(), []);
+export function ScoutGuide({ flight, dragTime }: { flight: ScoutFlight; dragTime: () => number | undefined }) {
+  const pick = useMemo(() => pathPicker(dragTime), [dragTime]);
   const geometry = useMemo(() => strip(flight.bearing), [flight.bearing]);
   const uniforms = useMemo(
     () => ({

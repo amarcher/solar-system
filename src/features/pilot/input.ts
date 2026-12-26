@@ -46,6 +46,11 @@ export function bindInput(
       if(trail)clock.previewSweep(trail.fraction, trail.fraction < 0 ? trail.time : -1);
     }
   }
+  let path: { pointer: number; time: number; drive: NonNullable<Pilot['drive']> } | undefined;
+  function dropPath() {
+    path?.drive.scrub.end(path.pointer);
+    path = undefined;
+  }
   let record: ReturnType<typeof pickRecord>;
   let target: Destination | undefined;
   let orbit: ReturnType<typeof orbitDrag>;
@@ -163,6 +168,7 @@ export function bindInput(
       if (points.size > 1) {
         preview();
         dropOrbit();
+        dropPath();
         pinch = true;
         initialGap = gap = distance();
         midpoint = midpointX();
@@ -174,6 +180,14 @@ export function bindInput(
       y = e.clientY;
       drag = held = pinch = false;
       target = pick(x, y);
+      const drive = current().drive;
+      if (!target && drive?.flight?.guide) {
+        const time = pathTime(x, y);
+        if (time !== undefined) {
+          path = { pointer: e.pointerId, time, drive };
+          return;
+        }
+      }
       record = !target && current().alignmentClock?.counting ? pickRecord(scene, camera, el, x, y) : undefined;
       if(!target && !record)preview(x,y,e.pointerType==='mouse'?9:15);
       else preview();
@@ -225,6 +239,18 @@ export function bindInput(
       marker.hidden = true;
       preview();
       const { aim, send, place } = current();
+      if (path && path.pointer === e.pointerId) {
+        const drive = current().drive;
+        if (drive?.flight && drive.flight === path.drive.flight) {
+          if (!drag) {
+            drive.grabPath(e.pointerId, path.time);
+            send('hide');
+          }
+          drive.scrub.move(e.pointerId, drive.flight, pathTime(p.x, p.y), drive.motion);
+        }
+        drag = true;
+        return;
+      }
       if (orbit && orbit.clock === current().alignmentClock && !place.moon) {
         if (!drag) {
           // A held conjunction becomes an ordinary pause when moved away.
@@ -293,6 +319,13 @@ export function bindInput(
     }
     if (!points.delete(e.pointerId)) return;
     dropOrbit();
+    if (path?.pointer === e.pointerId) {
+      if (e.type === 'pointerup' && !drag && current().drive?.flight === path.drive.flight)
+        path.drive.seek(path.time);
+      dropPath();
+      marker.hidden = true;
+      return;
+    }
     if (looking && points.size < 2) {
       if (looking === current().aim && freeFlight()) glance(looking, 'look-ahead');
       looking = undefined;
@@ -342,6 +375,7 @@ export function bindInput(
     clearTimeout(idleTimer);
     cancelAnimationFrame(pending);
     dropOrbit();
+    dropPath();
     abort.abort();
     clearTimeout(timer);
     marker.remove();

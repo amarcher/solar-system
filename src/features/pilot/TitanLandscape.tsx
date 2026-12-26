@@ -1771,7 +1771,7 @@ function TitanMeshes({
       )}
       {(!native || !mare) && (
         <group ref={dry}>
-          {drive?.flight?.guide && <ScoutGuide flight={drive.flight} />}
+          {drive?.flight?.guide && <ScoutGuide flight={drive.flight} dragTime={drive.scrub.time} />}
           {drive && <Downwash drive={drive} bed={uniforms} />}
           <Dragonfly drive={drive} eye={eye} uniforms={uniforms} native={native} onVehicle={onVehicle} selectable={selectable} />
           <mesh raycast={ignoreRaycast} geometry={distant} frustumCulled={false}>
@@ -1847,6 +1847,7 @@ export function TitanLandscape({
   const inspection = useMemo(() => new InspectionCamera(), []);
   const follow=useRef<number | null>(null);
   const surveyBlend=useRef(0);
+  const hold = useMemo(() => ({ eye: new PerspectiveCamera(), active: false, release: 1 }), []);
   const preparedSites = useMemo(() => new WeakSet<Group>(), []);
   useEffect(() => {
     const state = view.current;
@@ -1907,6 +1908,14 @@ export function TitanLandscape({
     if(resources.rainMesh.current)resources.rainMesh.current.visible=uniforms.rain.value>0;
     // Compare successive rendered eyes. The parked observer’s position
     // is a different reference point during inspection and scouting.
+    // Freeze the projection under a dragging finger. Otherwise following
+    // the selected pose moves the next stretch of ribbon out of reach.
+    const dragging = !!drive?.flight && drive.scrub.active(drive.flight);
+    if (dragging && !hold.active) {
+      hold.eye.copy(eye);
+      hold.release = 0;
+    }
+    hold.active = dragging;
     const {x:lastX,y:lastY,z:lastZ}=eye.position;
     eye.position.set(x, (cruise?.height ?? titanFloor(x, z, mare) + 1.65) + 135 * (1 - amount) ** 2, z);
     eye.rotation.set(pitch - 0.44 * (1 - amount), yaw, 0, 'YXZ');
@@ -1923,6 +1932,7 @@ export function TitanLandscape({
     if(!scout){
       follow.current=null;
       surveyBlend.current=0;
+      hold.release = 1;
     }
     if (scout && view.current.inspection) {
       const target=Number(!scout.fixed);
@@ -1939,8 +1949,11 @@ export function TitanLandscape({
       // Fixed observers (including reduced motion) keep the original eye.
       const guided=Number(scout.guide);
       surveyBlend.current=MathUtils.clamp(guided,surveyBlend.current-delta,surveyBlend.current+delta);
-      const span=scout.height*mix*MathUtils.smootherstep(surveyBlend.current,0,1)
-        *MathUtils.smoothstep(eye.aspect,.5,1.15);
+      const survey = mix * MathUtils.smootherstep(surveyBlend.current,0,1)
+        * MathUtils.smoothstep(eye.aspect,.5,1.15);
+      // While low, leave headroom for the rotors on the distant arc.
+      eye.fov = Math.min(115, eye.fov * (1 + .26 * survey * (1 - MathUtils.smoothstep(scout.height, 1.8, 5))));
+      const span = scout.height * survey;
       eye.position.multiplyScalar(1+pullback+.11*span);
       if(span>0){
         eye.position.y+=span*.32;
@@ -1948,6 +1961,14 @@ export function TitanLandscape({
       }
       eye.position.addScaledVector(scout.position,mix).addScaledVector(pad,1-mix);
       eye.position.y=Math.max(eye.position.y+.8,duneHeight(eye.position.x,eye.position.z)+.54);
+      if (hold.release < 1) {
+        if (!dragging) hold.release = view.current.instant ? 1 : Math.min(1, hold.release + 2 * Math.min(.08, dt));
+        const weight = 1 - MathUtils.smootherstep(hold.release, 0, 1);
+        eye.position.lerp(hold.eye.position, weight);
+        eye.quaternion.slerp(hold.eye.quaternion, weight);
+        eye.fov = MathUtils.lerp(eye.fov, hold.eye.fov, weight);
+        eye.position.y = Math.max(eye.position.y, duneHeight(eye.position.x, eye.position.z) + .54);
+      }
     }
     // Estimate how far the eye sweeps across the site over a short exposure.
     // Smooth velocity, not the image. Freeze the filter along with the waves

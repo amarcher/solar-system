@@ -200,13 +200,45 @@ try {
       await p.waitForTimeout(640);
       assert.deepEqual(await still(),held);
       if(process.env.SCOUT_PATH){
-        const point=await p.evaluate(()=>{
+        const project=async t=>p.evaluate(t=>{
           const path=vehicle.parent.getObjectByName('Dragonfly flight path');
           const {position,station}=path.geometry.attributes;
-          const i=station.array.findIndex((v,i)=>i%3===1 && v===10);
+          const i=station.array.findIndex((v,i)=>i%3===1 && v===t);
           const a=vehicle.position.clone().fromBufferAttribute(position,(i-1)/3).applyMatrix4(path.matrixWorld).project(pathEye);
           return [(1+a.x)*innerWidth/2,(1-a.y)*innerHeight/2];
-        });
+        },t);
+        if (!process.env.STILL) {
+          // Return through the overlapping vertical legs, then tap a visible point beyond the rotors.
+          const times = [10,11,12,13,14,13,12,11,10,9,8,7,6,5,4];
+          const points = await Promise.all(times.map(project));
+          const eye = await p.evaluate(()=>pathEye.position.toArray());
+          const client = await p.context().newCDPSession(p);
+          const finger = (type,point) => client.send('Input.dispatchTouchEvent', {
+            type, touchPoints: point ? [{x:point[0], y:point[1]}] : [],
+          });
+          if (touch) await finger('touchStart', points[0]);
+          else {
+            await p.mouse.move(...points[0]);
+            await p.mouse.down();
+          }
+          for (let i=1; i<points.length; i++) {
+            if (touch) await finger('touchMove', points[i]);
+            else await p.mouse.move(...points[i]);
+            await p.waitForTimeout(140);
+            const actual = await still();
+            console.log('Drag', times[i], actual[0]);
+            assert.ok(Math.abs(actual[0]-times[i])<.18);
+            const position = await p.evaluate(()=>pathEye.position.toArray());
+            assert.ok(position.every((v,j)=>Math.abs(v-eye[j])<.001));
+          }
+          if (touch) await finger('touchEnd');
+          else await p.mouse.up();
+          await client.detach();
+          const released=await still();
+          await p.waitForTimeout(700);
+          assert.deepEqual(await still(),released);
+        }
+        const point=await project(10);
         if(touch)await p.touchscreen.tap(...point);
         else await p.mouse.click(...point);
         await p.waitForTimeout(350);
