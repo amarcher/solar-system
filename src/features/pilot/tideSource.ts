@@ -123,7 +123,7 @@ export function tideGuide(field?: TideSource) {
 
 // Resolve pronouns only while a companion's field is actually visible.
 // An explanation must leave the camera and the simulation clock alone.
-export function reciprocalTide(message: string, field?: TideSource, mapVisible = true) {
+export function reciprocalTide(message: string, field?: TideSource, mapVisible = true, arrows = true) {
   if (!field) return;
   const text = message.toLowerCase().trim().replace(/[.!?]+$/, '')
     .replace(/^(?:hey )?stella,? /, '')
@@ -131,10 +131,10 @@ export function reciprocalTide(message: string, field?: TideSource, mapVisible =
   if (/^(?:what (?:are|do) (?:the|those|these) (?:two )?(?:(?:teal|green|mint|little|short|curved) )?(?:arcs|curves|bars)(?: mean| show)?|why (?:is (?:one|that|one of the arcs|that arc) (?:so much )?longer(?: than the other)?|are (?:the|those|these) arcs different(?: lengths)?))$/.test(text)) {
     if (!mapVisible) return;
     return { answer: 'The longer mint arc wraps the moon experiencing the stronger tidal gradient from its partner. The ratio stays fixed because the distance is the same both ways. ' +
-      reciprocalGradient(field.source, field.target) };
+      reciprocalGradient(field.source, field.target, arrows) };
   }
   if (/^(?:which (?:way|direction|tide) is stronger|which (?:one|moon) (?:raises|creates) the stronger tide|is (?:it|that|the tide) (?:the same|equal) (?:both ways|in both directions))$/.test(text))
-    return { answer: reciprocalGradient(field.source, field.target) };
+    return { answer: reciprocalGradient(field.source, field.target, arrows) };
   if (/^(?:(?:show (?:me |us )?|see |watch )(?:the reverse|(?:it )?the other way(?: (?:a)?round)?|the reverse tide)|(?:swap|switch) (?:the |their )?(?:moons|roles|source and target)|reverse (?:it|the tide)|what about the other way(?: (?:a)?round)?)$/.test(text))
     return { change: { target: field.source, field: { target: field.source, source: field.target } } };
 }

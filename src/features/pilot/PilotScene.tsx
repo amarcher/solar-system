@@ -606,7 +606,7 @@ function Flight({ host, saved }: FlightProps) {
   const tidalView = comparing && resonant(world);
   const tidalArrows = tidalView && tides;
   const tideSource = tidalArrows && field?.target===world ? field : undefined;
-  const activeTidePair = tidePair(tideSource);
+  const activeTidePair = tidePair(resonantSky ? jupiterDisk?.orbitField : tideSource);
   useEffect(() => clock.keepTidePair(activeTidePair), [clock, activeTidePair]);
   const nextField = tidalView ? nextSource(world,tideSource) : undefined;
   const outlined = comparing && resonant(world) && reference;
@@ -1780,7 +1780,14 @@ function Flight({ host, saved }: FlightProps) {
     const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
     if (shadowAction) return showMoonShadow(shadowAction);
     if (resonantSky) {
-      const response = jupiterDisk?.mapCommand(question, () => { setCinema(false); close(); });
+      const response = jupiterDisk?.mapCommand(question, {
+        hidden: cinema,
+        reveal: () => { setCinema(false); close(); },
+        seek: (field, stop) => {
+          setPaused(false);
+          return seekTide(clock, field, stop, circular, instant || reducedMotion);
+        },
+      });
       if (response) return response;
     }
     const tideSite = jupiterDisk && tideSiteRequest(question,jupiterDisk.tideVisible);
@@ -2604,7 +2611,7 @@ function Flight({ host, saved }: FlightProps) {
       {jupiterDisk?.tideVisible && !cinema && <LocalTide disk={jupiterDisk} visit={visitTideSite}/>}
       {resonantSky && jupiterDisk?.orbitVisible && !cinema && (
         <IoOrbitGuide surface clock={clock} focus={world}
-          follow={id => { if (!id) jupiterDisk.toggleMap(false); }} />
+          source={jupiterDisk.orbitField?.source} follow={id => jupiterDisk.selectDot(id)} />
       )}
       {lineup && <TideGestures cinema={cinema} clock={clock} focus={followPortrait} menu={()=>send('menu')} hide={close}/>}
       {comparing && resonant(world) && !cinema && !hotSpot && (

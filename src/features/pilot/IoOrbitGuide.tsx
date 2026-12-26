@@ -1,10 +1,10 @@
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react';
 import type { ResonanceClock } from './alignment';
 import { relativeTide } from './moonReading';
 import { flexBand, flexPeak, holdFlex, type FlexLeg } from './flexMap';
 import { phaseAt } from './orbitDrag';
 import { beats, conjunctionStrength, type ResonantMoon } from './resonance';
-import { gradientArc, gradientRadius, insetMoons as moons, insetRadius as radius, insetSize as size, insetPairs as pairs, insetDistance as distance } from './orbitInset';
+import { gradientArc, gradientRadius, gradientWidth, insetMoons as moons, insetRadius as radius, insetSize as size, insetPairs as pairs, insetDistance as distance } from './orbitInset';
 import './IoOrbitGuide.css';
 
 const tau = Math.PI * 2;
@@ -41,7 +41,7 @@ export function IoOrbitGuide({
   } | null>(null);
   const centers = useRef(new Map<ResonantMoon, { x: number; y: number }>());
   const eccentricity = useRef({ io: 0, europa: 0, ganymede: 0 });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = svg.current!;
     const bodies = new Map(
       moons.map((id) => {
@@ -71,7 +71,8 @@ export function IoOrbitGuide({
     const gauges = root.querySelectorAll<SVGGElement>('[data-gradient]');
     const lobes=root.querySelector<SVGGElement>('[data-flex]');
     let last=-1;
-    const unsubscribe = clock.observeMoons((id, x, z, e, stretch) => {
+    const draw = (id: ResonantMoon) => {
+      const { angle, eccentricity: e, stretch } = clock.figures[id];
       if (id==='io' && lobes && last!==e) {
         last=e;
         const peak=flexPeak(e);
@@ -80,7 +81,6 @@ export function IoOrbitGuide({
         lobes.querySelector('rect')!.setAttribute('transform','translate('+peak.x+' '+peak.y+') rotate(45)');
       }
       const body = bodies.get(id)!;
-      const angle = Math.atan2(-z, x);
       const d = distance(id, angle, e);
       if (e !== eccentricity.current[id]) {
         body.track.setAttribute('cx', String(-radius[id] * e * Math.cos(beats[id].peri)));
@@ -132,15 +132,25 @@ export function IoOrbitGuide({
         // Diagram spacing is compressed. Use the same angular separation
         // and mean radii as the 3D arrows for the varying emphasis.
         const strength = relativeTide(focus, companion, b.angle - a.angle);
+        if (surface) {
+          const width = gradientWidth(strength);
+          for (const gauge of gauges) {
+            gauge.firstElementChild!.setAttribute('stroke-width', String(width + 2.2));
+            gauge.lastElementChild!.setAttribute('stroke-width', String(width));
+          }
+        }
         link.setAttribute('opacity', String(.42 + .58 * Math.sqrt(strength)));
       }
       if (id !== focus) return;
       spoke.setAttribute('transform', 'rotate(' + (-angle * 360) / tau + ')');
       spoke.setAttribute('x2', String(d));
       root.setAttribute('aria-valuenow', String(Math.round((((angle + tau) % tau) * 360) / tau) % 360));
-    });
-    return unsubscribe;
-  }, [clock, focus, partner, interior]);
+    };
+    // A tap can add the arcs between renders, even with the sky paused.
+    // Place them on the last rendered moons before the first SVG paint.
+    moons.forEach(draw);
+    return clock.observeMoons(draw);
+  }, [clock, focus, partner, interior, surface]);
 
   useEffect(() => {
     function cancel() {
@@ -225,8 +235,8 @@ export function IoOrbitGuide({
       overflow="visible"
       role="slider"
       aria-label={names[focus] + ' orbital longitude in degrees'}
-      aria-keyshortcuts={interior?'F':undefined}
-      aria-description={surface ? 'Drag a dot to turn the sky. Enter closes the map.' : (interior?'F pauses at the next flex peak. ':'')+(partner ? 'The longer mint arc marks the moon experiencing the stronger tidal gradient. ' : '')+'Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles.'}
+      aria-keyshortcuts={surface ? '1 2 3' : interior?'F':undefined}
+      aria-description={surface ? 'Drag to turn the sky. Select a dot or press 1 for Io, 2 for Europa or 3 for Ganymede to compare tides. Enter closes the map.' : (interior?'F pauses at the next flex peak. ':'')+(partner ? 'The longer mint arc marks the moon experiencing the stronger tidal gradient. ' : '')+'Page Up and Page Down follow another moon. Enter returns to Jupiter. Hold a neighboring moon or Jupiter to toggle its tide. Follow the highlighted moon to swap roles.'}
       data-tide-source={source}
       onContextMenu={e => e.preventDefault()}
       data-follow={focus}
@@ -239,6 +249,12 @@ export function IoOrbitGuide({
           e.preventDefault();
           e.stopPropagation();
           holdFlex(clock,'next');
+          return;
+        }
+        if (surface && !e.ctrlKey && !e.metaKey && !e.altKey && ['1', '2', '3'].includes(e.key)) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) follow(moons[Number(e.key) - 1]);
           return;
         }
         if (e.key === 'Enter' || (!surface && ['PageUp', 'PageDown'].includes(e.key))) {
@@ -276,7 +292,7 @@ export function IoOrbitGuide({
       onPointerCancel={release}
       onLostPointerCapture={release}
     >
-      <title>{surface ? 'Drag a dot to turn the sky. Tap Jupiter to close.' :
+      <title>{surface ? 'Drag to turn the sky. Tap a moon to compare tides or Jupiter to close.' :
         'Tap to follow, drag to change time, or hold another moon or Jupiter to toggle its tide. Tap the highlighted moon to swap roles.'}</title>
       <defs>
         <radialGradient id="io-map-shadow" cx="65%" cy="30%" r="70%">
