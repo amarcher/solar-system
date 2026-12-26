@@ -1,3 +1,4 @@
+import { mapRequest } from './orbitInset';
 import type { MoonDisplay } from './viewpoint';
 import { localTideRequest, tideHint, tideKey, tideReading } from './localTide';
 import { useMemo, useReducer } from 'react';
@@ -37,6 +38,29 @@ export class JupiterDisk {
     this.light.sun = sun;
   }
   tideVisible = false;
+  orbitVisible = false;
+  get orbitLabel() {
+    return this.orbitVisible ? 'Hide the orbit map' : 'Show the orbit map';
+  }
+  get orbitHint() {
+    return this.orbitVisible
+      ? 'The spoke marks your moon, ' + skyNames[this.site] + '. Drag a dot to turn the sky forward or backward. Io is amber, Europa blue, Ganymede violet. Gold links show neighboring alignments from Jupiter. Spacing and sizes are illustrative. Your horizon can hide a moon. Select Jupiter in the map to close it.'
+      : 'Offer “show the orbit map” to turn the three moons through time from this spot.';
+  }
+  toggleMap(show = !this.orbitVisible) {
+    if (show) this.tideVisible = false;
+    this.orbitVisible = show;
+    this.refresh();
+    return show ? this.orbitHint : 'Orbit map hidden.';
+  }
+  mapCommand(question: string, reveal?: () => void) {
+    const action = mapRequest(question);
+    if (!action) return;
+    if (action === 'explain') return this.orbitHint;
+    const show = action === 'show' || action === 'bring back';
+    if (show) reveal?.();
+    return this.toggleMap(show);
+  }
   get display(): MoonDisplay {
     return { meanSky: this.natural, localTide: this.tideVisible };
   }
@@ -44,6 +68,7 @@ export class JupiterDisk {
     return this.tideVisible ? 'Hide the local tide' : 'Show the local tide';
   }
   toggleTide(show = !this.tideVisible) {
+    if (show) this.orbitVisible = false;
     this.tideVisible = show;
     this.refresh();
     return show ? tideKey + ' ' + this.readTide() + ' Say “hide the local tide” to close it.' : 'Local tide hidden.';

@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Turn the orbits from the ice
+
+[Follow Europa](https://spaceexplorer.tech/?scene=resonance&follow=europa&pace=0.5&viewpoint=1,0,0,1,1,8,0,0,0). Ask Stella “Land on Europa” and “Show the orbit map”, or open More and choose the landing icon, then the concentric orbits. Drag Io a quarter turn and watch it move off Jupiter. Trace the same path back. Tap the centre to put the map away.
+
+On Io, Europa and Ganymede in the resonance model, the sky and the diagram share one clock. Letting go restores the previous playback state. In immersive VR, point at a dot and hold the trigger while moving it. The map uses illustrative spacing and an idealised 4:2:1 rhythm. It stays closed on arrival and is separate from the local tide diagram.
+
+Run `CYCLE=1 SURFACE_MAP=1 node scripts/check-shared-sky.mjs` with BASE_URL set to the preview origin and repeat with TOUCH=1. Use `SURFACE_MAP=1 node scripts/check-guide.mjs http://localhost:4396` and `XR_GUIDE=http://localhost:4396 CYCLE_SITE=europa node scripts/check-headset.mjs` with the scripted guide.
+
 ### Drag Dragonfly through a scouting flight
 
 [Stand beside Dragonfly](https://spaceexplorer.tech/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1). Ask Stella “Fly Dragonfly” and “Show the flight path”, or use the flight arrow and the arc above the ruler. Drag along the gold line or pale dashes to move the aircraft through time. In immersive VR, hold the trigger and trace the arc. Release to pause there. Ask “How high is Dragonfly?” or “Resume flight”.

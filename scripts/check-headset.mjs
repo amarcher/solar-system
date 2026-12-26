@@ -6325,6 +6325,47 @@ try {
         assert.match(answer, angle > 0 ? /From Europa when you asked, (Io|Jupiter) was in your line of sight/ : /below the local horizon/);
       }
       await p.evaluate(() => device.quaternion.set(0,0,0,1));
+      assert.equal(await p.evaluate(() => !!scene.getObjectByName('Tide map')), false);
+      await say('Show the orbit map');
+      await context('The spoke marks your moon, Europa');
+      await p.waitForFunction(() => scene.getObjectByName('Tide map')?.visible);
+      const mapFrame = () => p.evaluate(() => {
+        const map = scene.getObjectByName('Tide map');
+        const u = map.children[0].material.uniforms;
+        return {
+          anchor: map.position.toArray(), focus: u.focus.value,
+          moons: u.moon.value.map(v => v.toArray()),
+          eyes: eye.cameras.map(c => c.position.toArray()),
+        };
+      });
+      await p.waitForTimeout(450);
+      const initial = await mapFrame();
+      assert.equal(initial.focus, 1);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/europa-map.png'});
+      await p.evaluate(() => aimAt('Tide dot io'));
+      await p.waitForFunction(() => scene.getObjectByName('Tide map').children[0].material.uniforms.hover.value === 0);
+      await p.evaluate(() => trigger(1));
+      await p.waitForTimeout(160);
+      const [x,y] = initial.moons[0];
+      for (let i=1; i<=8; i++) {
+        await p.evaluate(a => aimAt('Tide map',0,false,.22,[35*Math.cos(a),35*Math.sin(a),0]),
+          Math.atan2(y,x) + i*Math.PI/16);
+        await p.waitForTimeout(70);
+      }
+      await p.evaluate(() => trigger(0));
+      await p.waitForTimeout(320);
+      const turned = await mapFrame();
+      const [u,v] = turned.moons[0];
+      const angle = Math.atan2(x*v-y*u, x*u+y*v);
+      console.log('Surface map turn',angle,turned.anchor,turned.moons);
+      assert.ok(Math.abs(angle-Math.PI/2)<.04);
+      assert.deepEqual(turned.anchor,initial.anchor);
+      assert.deepEqual(turned.eyes,initial.eyes);
+      await p.waitForTimeout(250);
+      assert.deepEqual((await mapFrame()).moons,turned.moons);
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/europa-map-turn.png'});
+      await say('Hide the orbit map');
+      await p.waitForFunction(() => !scene.getObjectByName('Tide map'));
       await say('Resume the moons');
       await context('4:2:1 cycle');
       await say('Slow the moons down');

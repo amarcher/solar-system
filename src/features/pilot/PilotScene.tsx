@@ -1779,6 +1779,10 @@ function Flight({ host, saved }: FlightProps) {
     }
     const shadowAction = jupiterDisk && moonShadowRequest(question, jupiterDisk.site);
     if (shadowAction) return showMoonShadow(shadowAction);
+    if (resonantSky) {
+      const response = jupiterDisk?.mapCommand(question, () => { setCinema(false); close(); });
+      if (response) return response;
+    }
     const tideSite = jupiterDisk && tideSiteRequest(question,jupiterDisk.tideVisible);
     if (jupiterDisk && tideSite) {
       setCinema(false);
@@ -2354,7 +2358,7 @@ function Flight({ host, saved }: FlightProps) {
         onClick={click}
         data-icon={icon}
         data-on={active}
-        aria-pressed={['projector', 'angular', 'light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain', 'flightPath'].includes(icon) ? active : undefined}
+        aria-pressed={['orbitMap', 'projector', 'angular', 'light', 'instant', 'resonance', 'sunrise', 'heat', 'gravity', 'acceleration', 'tidal', 'rain', 'flightPath'].includes(icon) ? active : undefined}
       >
         <svg
           width="21"
@@ -2598,6 +2602,10 @@ function Flight({ host, saved }: FlightProps) {
         }}
       />
       {jupiterDisk?.tideVisible && !cinema && <LocalTide disk={jupiterDisk} visit={visitTideSite}/>}
+      {resonantSky && jupiterDisk?.orbitVisible && !cinema && (
+        <IoOrbitGuide surface clock={clock} focus={world}
+          follow={id => { if (!id) jupiterDisk.toggleMap(false); }} />
+      )}
       {lineup && <TideGestures cinema={cinema} clock={clock} focus={followPortrait} menu={()=>send('menu')} hide={close}/>}
       {comparing && resonant(world) && !cinema && !hotSpot && (
         <IoOrbitGuide interior={insideIo && !circular} source={tidalArrows ? tideSource?.source ?? 'jupiter' : undefined} clock={clock} focus={world}
@@ -2779,6 +2787,8 @@ function Flight({ host, saved }: FlightProps) {
                 {jupiterDisk && !resonantSky && (shadowVisit || (!flying && horizon && horizon !== 'entirely below')) &&
                   button('moonShadow', shadowVisit ? restoreLabel : shadowLabel,
                     () => showMoonShadow(shadowVisit ? 'restore' : 'stage', true))}
+                {resonantSky && jupiterDisk && button('orbitMap', jupiterDisk.orbitLabel,
+                  () => { jupiterDisk.toggleMap(); close(); }, jupiterDisk.orbitVisible)}
                 {jupiterDisk && button('tidal',jupiterDisk.tideLabel,()=>{jupiterDisk.toggleTide();close();},jupiterDisk.tideVisible)}
                 {jupiterDisk && button('angular',diskLabel,()=>{jupiterDisk.toggle(); close();},jupiterDisk.natural)}
                 {world==='mars' && button('radar',place.olympus?'Olympus Mons route map':'Melas Chasma route map',()=>openMelas())}

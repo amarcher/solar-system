@@ -1,3 +1,4 @@
+import { anchorInFront } from './arPlacement';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, Vector3, Vector4, type Group, type Mesh, type ShaderMaterial } from 'three';
@@ -112,6 +113,20 @@ void main(){
   gl_FragColor=vec4(ink,alpha);
   #include <colorspace_fragment>
 }`;
+
+// Place the chart once in tracking space beside the visitor. The parent
+// carries the surface through its orbit, while head turns leave the map still.
+export function SurfaceOrbitMap({head, heading, ...props}: {
+  clock: ResonanceClock;
+  focus: ResonantMoon;
+  head: () => Vector3;
+  heading: () => Vector3;
+  press: (id: Target, map: Group) => void;
+}) {
+  const anchor = useRef<Vector3 | undefined>(undefined);
+  return <TideMap {...props} interior={false} peak={()=>{}} head={head}
+    anchor={() => anchor.current ??= anchorInFront(head(), heading(), {distance: 1.65, drop: .82})} />;
+}
 
 export function TideMap({clock,focus,source,head,anchor,press,interior,peak}:{
   interior:boolean; peak:(leg:'inbound'|'outbound')=>void;

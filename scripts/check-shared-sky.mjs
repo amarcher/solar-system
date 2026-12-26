@@ -11,6 +11,7 @@ const browser = await chromium.launch({
 const errors = [];
 async function open(url, id, reduce = false) {
   const p = await browser.newPage({
+    hasTouch: !!process.env.TOUCH,
     reducedMotion: reduce ? 'reduce' : 'no-preference',
     viewport: { width: 900, height: 580 },
   });
@@ -81,6 +82,7 @@ async function open(url, id, reduce = false) {
     await p.waitForTimeout(1800);
     const landed = await p.evaluate(() => window.trio);
     assert.deepEqual(landed, before, 'paused descent changed orbital geometry');
+    if (process.env.SURFACE_MAP) await surfaceMap(p,id);
     await dock(p, 'Resume');
   }
   await p.waitForFunction(() => window.sample?.rays.callisto);
@@ -233,4 +235,85 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+// Match the interactive diagram against the rendered moon centers, then
+// check what the observer sees after a quarter turn and after rewinding.
+async function surfaceMap(p, id) {
+  const map = p.locator('.io-orbit-guide');
+  assert.equal(await map.count(), 0);
+  await dock(p, 'More');
+  await p.getByRole('button', { name: 'Show the orbit map', exact: true }).click();
+  await map.waitFor();
+  await p.waitForTimeout(500);
+  const shot = async (name) => {
+    if (process.env.MAP_SHOTS)
+      await p.screenshot({ path: process.env.MAP_SHOTS + '/' + id + '-' + name + '.png' });
+  };
+  const read = async () => {
+    const frame = await map.evaluate((root) => ({
+      focus: root.dataset.follow,
+      angles: ['io', 'europa', 'ganymede'].map((name) => {
+        const group = root.querySelector('[data-moon="' + name + '"]');
+        const m = group.transform.baseVal.getItem(0).matrix;
+        return Math.atan2(-m.b, m.a);
+      }),
+      centers: window.trio,
+      ...window.sample,
+    }));
+    assert.equal(frame.focus, id);
+    for (const [i, [x, , z]] of frame.centers.entries()) {
+      const delta = frame.angles[i] - Math.atan2(-z, x);
+      assert.ok(Math.cos(delta) > 0.999999, 'Map drifted from the 3D orbit');
+    }
+    return frame;
+  };
+  const initial = await read();
+  await shot('open');
+  const rect = await map.boundingBox();
+  const cx = rect.x + rect.width / 2,
+    cy = rect.y + rect.height / 2;
+  const touch = !!process.env.TOUCH;
+  const client = await p.context().newCDPSession(p);
+  const finger = (type, x, y) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+    });
+  async function drag(from, to) {
+    for (let i = 0; i <= 24; i++) {
+      const a = from + ((to - from) * i) / 24;
+      const x = cx + (Math.cos(a) * 35 * rect.width) / 168,
+        y = cy - (Math.sin(a) * 35 * rect.height) / 168;
+      if (touch) await finger(i ? 'touchMove' : 'touchStart', x, y);
+      else {
+        await p.mouse.move(x, y);
+        if (!i) await p.mouse.down();
+      }
+      await p.waitForTimeout(35);
+    }
+    if (touch) await finger('touchEnd');
+    else await p.mouse.up();
+    await p.waitForTimeout(380);
+    const result = await read();
+    assert.ok(Math.cos(result.angles[0] - to) > 0.999);
+    assert.ok(difference(result.site, initial.site) < 0.0001, 'Observer moved on the moon');
+    return result;
+  }
+  const start = initial.angles[0];
+  const turned = await drag(start, start + Math.PI / 2);
+  await shot('turned');
+  assert.deepEqual((await read()).centers, turned.centers);
+  const skyMove = difference(
+    turned.rays[id === 'io' ? 'europa' : 'io'],
+    initial.rays[id === 'io' ? 'europa' : 'io'],
+  );
+  assert.ok(skyMove > 0.05);
+  const restored = await drag(start + Math.PI / 2, start);
+  console.log(id, 'sky direction change', skyMove, 'restored angles', restored.angles);
+  assert.ok(restored.angles.every((angle, i) => Math.cos(initial.angles[i] - angle) > 0.999));
+  if (touch) await p.touchscreen.tap(cx, cy);
+  else await p.mouse.click(cx, cy);
+  await map.waitFor({ state: 'detached' });
+  await client.detach();
 }
