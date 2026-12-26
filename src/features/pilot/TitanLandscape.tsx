@@ -1,6 +1,7 @@
 import { TitanVisibility } from './titanVisibility';
 import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
-import {pad,parkedPose} from '../dragonfly/scout';
+import { ScoutFrame } from '../dragonfly/scoutFrame';
+import {pad,parkedPose,scoutDuration} from '../dragonfly/scout';
 import {ScoutGuide} from '../dragonfly/FlightPath';
 import {bedWidth} from '../dragonfly/sandBed';
 import {Downwash} from '../dragonfly/Downwash';
@@ -1847,6 +1848,7 @@ export function TitanLandscape({
   const inspection = useMemo(() => new InspectionCamera(), []);
   const follow=useRef<number | null>(null);
   const surveyBlend=useRef(0);
+  const surveyFrame = useMemo(() => new ScoutFrame(), []);
   const hold = useMemo(() => ({ eye: new PerspectiveCamera(), active: false, release: 1 }), []);
   const preparedSites = useMemo(() => new WeakSet<Group>(), []);
   useEffect(() => {
@@ -1949,18 +1951,14 @@ export function TitanLandscape({
       // Fixed observers (including reduced motion) keep the original eye.
       const guided=Number(scout.guide);
       surveyBlend.current=MathUtils.clamp(guided,surveyBlend.current-delta,surveyBlend.current+delta);
+      // Ease back to the inspection eye before the flight ends on the pad.
       const survey = mix * MathUtils.smootherstep(surveyBlend.current,0,1)
-        * MathUtils.smoothstep(eye.aspect,.5,1.15);
-      // While low, leave headroom for the rotors on the distant arc.
-      eye.fov = Math.min(115, eye.fov * (1 + .26 * survey * (1 - MathUtils.smoothstep(scout.height, 1.8, 5))));
-      const span = scout.height * survey;
-      eye.position.multiplyScalar(1+pullback+.11*span);
-      if(span>0){
-        eye.position.y+=span*.32;
-        eye.rotation.x=-Math.atan2(eye.position.y+span*.43,Math.hypot(eye.position.x,eye.position.z));
-      }
+        * MathUtils.smootherstep(scoutDuration - scout.seconds, 0, 2);
+      eye.position.multiplyScalar(1+pullback);
       eye.position.addScaledVector(scout.position,mix).addScaledVector(pad,1-mix);
-      eye.position.y=Math.max(eye.position.y+.8,duneHeight(eye.position.x,eye.position.z)+.54);
+      eye.position.y += .8;
+      surveyFrame.apply(eye, scout.bearing, survey, inspection.naturalFov);
+      eye.position.y=Math.max(eye.position.y,duneHeight(eye.position.x,eye.position.z)+.54);
       if (hold.release < 1) {
         if (!dragging) hold.release = view.current.instant ? 1 : Math.min(1, hold.release + 2 * Math.min(.08, dt));
         const weight = 1 - MathUtils.smootherstep(hold.release, 0, 1);

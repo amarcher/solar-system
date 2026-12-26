@@ -30,7 +30,7 @@ Run `CYCLE=1 SURFACE_MAP=1 node scripts/check-shared-sky.mjs` with BASE_URL set 
 
 [Stand beside Dragonfly](https://spaceexplorer.tech/?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1). Ask Stella “Fly Dragonfly” and “Show the flight path”, or use the flight arrow and the arc above the ruler. Drag along the gold line or pale dashes to move the aircraft through time. In immersive VR, hold the trigger and trace the arc. Release to pause there. Ask “How high is Dragonfly?” or “Resume flight”.
 
-On screen, the camera holds steady during a drag, then returns to the chosen framing. Drag away from the path to orbit. In VR the observer stays on the dunes. Where departure and return overlap, start on a distinct stretch and drag toward the pad. The tabletop model remains parked. The path and rotor wash illustrate a possible flight, without spacecraft telemetry.
+With the path visible, Follow frames the whole loop on desktop and phone. Hide it for a closer chase, or zoom in manually. The camera holds steady during a drag, then returns to the chosen framing. Drag away from the path to orbit. In VR the observer stays on the dunes. Where departure and return overlap, start on a distinct stretch and drag toward the pad. The tabletop model remains parked. The path and rotor wash illustrate a possible flight, without spacecraft telemetry.
 
 Run `SCOUT=1 SCOUT_PATH=1 node scripts/check-titan-sound.mjs http://localhost:4398` against a production preview, then repeat with TOUCH=1 and STILL=1 separately. Use `XR_GUIDE=http://localhost:4396 DRAGONFLY=1 SCOUT=1 node scripts/check-headset.mjs` with the local scripted guide to exercise trigger movement, release, voice and stereo viewpoints.
 

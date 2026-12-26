@@ -31,6 +31,18 @@ try {
             if(guide){
               const u=guide.material.uniforms;
               window.pathEye=eye;
+              // Check the near leg even when Dragonfly is at the far end.
+              if (u.elapsed.value >= 8 && u.elapsed.value <= 20) {
+                const {position,station}=guide.geometry.attributes;
+                const point=mesh.position.clone();
+                let edge=0;
+                for(let i=0;i<station.count;i+=2){
+                  if(station.getY(i)<0)continue;
+                  point.fromBufferAttribute(position,i).applyMatrix4(guide.matrixWorld).project(eye);
+                  edge=Math.max(edge,Math.abs(point.x),Math.abs(point.y),Math.abs(point.z));
+                }
+                window.pathEdge=Math.max(window.pathEdge||0,edge);
+              }
               window.pathSamples=(window.pathSamples||0)+1;
               if(u.elapsed.value!==mesh.material.uniforms.scoutTime.value || !u.skid.value.equals(mesh.position))
                 window.pathMismatch=true;
@@ -265,6 +277,11 @@ try {
       await p.waitForFunction(()=>vehicle?.parent && vehicle.material.uniforms.scoutTime.value===0);
       assert.equal(await path(),false);
       if(process.env.SCOUT_PATH){
+        // Touch also switches to a deliberately stationary, ground-level observer.
+        if(!touch && !process.env.STILL){
+          const edge=await p.evaluate(()=>window.pathEdge);
+          assert.ok(edge>0 && edge<1, 'flight path left the viewport: '+edge);
+        }
         const samples=await p.evaluate(()=>[window.pathSamples,!!window.pathMismatch]);
         console.log('Flight path frames, mismatch',samples);
         assert.ok(samples[0]>100 && !samples[1]);
