@@ -90,6 +90,7 @@ it('leaves unflipped images alone and releases only its own bitmap', () => {
 });
 
 it.each([url, '/textures/2k/earth_clouds.jpg',
+  '/textures/1k/titan_diffuse.jpg', '/textures/1k/europa_diffuse.jpg', '/textures/1k/hydra_diffuse.jpg',
   ...['titan', 'mimas', 'enceladus', 'dione', 'rhea', 'tethys', 'iapetus', 'hyperion', 'europa', 'lro_moon']
     .map(name => '/textures/2k/' + name + '_diffuse.jpg'), '/textures/skybox/galaxy_milky_way_2k.jpg', '/textures/skybox/galaxy_milky_way_4k.jpg',
   '/textures/hubble/jupiter-2019.png'])('decodes %s once and keeps ownership until eviction', async path => {
