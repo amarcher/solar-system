@@ -95,3 +95,33 @@ export function paintPoster(canvas: HTMLCanvasElement, image: CanvasImageSource,
   ctx.stroke();
   ctx.restore();
 }
+
+
+// Keep the aim target fixed while an image arrives. The number remains
+// available when the chapter is opened without a network connection.
+export function chapterPoster(image: CanvasImageSource | undefined, label: string, number: number, selected: boolean) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 160;
+  const ctx = controlContext(canvas);
+  ctx.beginPath();
+  ctx.arc(80,80,73,0,2*Math.PI);
+  ctx.fillStyle = '#071121';
+  ctx.fill();
+  ctx.strokeStyle = selected ? '#ffcb7e' : '#a7bad2';
+  ctx.lineWidth = selected ? 9 : 3;
+  ctx.stroke();
+  if (image) {
+    ctx.beginPath();
+    ctx.arc(80,80,66,0,2*Math.PI);
+    ctx.clip();
+    ctx.drawImage(image,14,14,132,132);
+  } else {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.font = '600 64px sans-serif';
+    ctx.fillText(String(number),80,103);
+  }
+  const texture = finish(canvas);
+  texture.name = label;
+  return texture;
+}

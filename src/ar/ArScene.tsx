@@ -71,6 +71,7 @@ import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWor
 import { ShoreWindow } from '../features/pilot/aperture';
 import { routes, type RouteId, type Stop } from '../journey/routes';
 import { gallery as journeys, gallerySelection, menuBrief } from './journeyGallery';
+import { destinations } from '../journey/chapters';
 import { starts } from '../journey/outerWorlds';
 import {useJourney} from '../journey/useJourney';
 import { demonstrateImpossible, impossibleScene, isImpossibleStop } from '../journey/impossible';
@@ -208,7 +209,7 @@ import { passageName, passageStops, type Passage } from '../features/pilot/fligh
 import { useTexturePath } from '../utils/textures';
 import { orion, orionPair } from '../features/atlas/mosaics';
 import { romanOrion } from '../features/atlas/romanOrion';
-import { controlIcon, passagePoster, type ControlIcon } from './controlIcon';
+import { chapterPoster, controlIcon, passagePoster, type ControlIcon } from './controlIcon';
 import { LABEL_ASPECT, createFlightHint, createGlowTexture, createLabelTexture } from './textSprite';
 import { FINGERTIP, POKE_JOINTS, TOUCH_HOVER_METERS, TOUCH_REACH_METERS, bodyInReach, isPoking } from './arTouch';
 import type { ArControls, StellaState } from './useArStella';
@@ -515,19 +516,20 @@ const STELLA_TEXT: Record<StellaState, string> = {
 
 type BarAction = { icon: ControlIcon; label: string; selected?: boolean; press: () => void; fixed?: boolean };
 
-type BarButtonProps = { journeySize?:number; titleAt?:(panel:Mesh)=>void; aboveTerrain?:boolean; voiceFocus?: string; clip?: ReturnType<typeof useHeadsetPreview>['playing']; previewScope?: string; hintBelow?:boolean; action: BarAction; place: (panel: Mesh) => void };
+type BarButtonProps = { step?: number; journeySize?:number; titleAt?:(panel:Mesh)=>void; aboveTerrain?:boolean; voiceFocus?: string; clip?: ReturnType<typeof useHeadsetPreview>['playing']; previewScope?: string; hintBelow?:boolean; action: BarAction; place: (panel: Mesh) => void };
 
 function SceneButton({ path, ...props }: BarButtonProps & { path: string }) {
   const poster = useTexturePath('/scenes/' + path);
   return <BarButton {...props} image={poster?.image instanceof HTMLImageElement ? poster.image : undefined} />;
 }
 
-function BarButton({ action, place, image, journeySize, titleAt, aboveTerrain, hintBelow, previewScope, clip, voiceFocus }: BarButtonProps & { image?: CanvasImageSource }) {
+function BarButton({ action, place, image, step, journeySize, titleAt, aboveTerrain, hintBelow, previewScope, clip, voiceFocus }: BarButtonProps & { image?: CanvasImageSource }) {
   const { icon, label, selected, press } = action;
   const target = useMemo(() => ({ label, previewScope, mic: icon === 'voice' || icon === 'muted' }), [label, previewScope, icon]);
   const texture = useMemo(
-    () => image ? passagePoster(image, label, journeySize) : controlIcon(icon, label, !!selected),
-    [icon, label, selected, image, journeySize],
+    () => step ? chapterPoster(image, label, step, !!selected)
+      : image ? passagePoster(image, label, journeySize) : controlIcon(icon, label, !!selected),
+    [icon, label, selected, image, step, journeySize],
   );
   useEffect(() => {
     if (clip?.id && image) return animatePoster(texture, image, clip.id);
@@ -541,7 +543,7 @@ function BarButton({ action, place, image, journeySize, titleAt, aboveTerrain, h
   useEffect(() => () => clearAim(target), [target]);
   return (
     <>
-      <Panel aboveTerrain={aboveTerrain} texture={texture} size={image ? .092 : BAR.buttonHeight} aspect={image ? 1.6 : 1} aimTarget={target} onClick={press}
+      <Panel aboveTerrain={aboveTerrain} texture={texture} size={step ? .094 : image ? .092 : BAR.buttonHeight} aspect={image && !step ? 1.6 : 1} aimTarget={target} onClick={press}
         place={panel => {
           button.current = panel;
           place(panel);
@@ -870,6 +872,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // Go to space. Scene actions and Stella follow the view they chose.
   const nativeVR = useXR(xr => xr.mode === 'immersive-vr');
   const [space, setSpace] = useState<{ session: typeof session; away: boolean } | null>(null);
+  const [chapter,setChapter]=useState<string>();
+  const [entryStop, setEntryStop] = useState<number>();
   const spaceOn = !!space && !!session && space.session === session;
   const virtual = nativeVR || (spaceOn && !space.away);
   const [infrared, setInfrared] = useState(false);
@@ -2327,6 +2331,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const aimingMic = !!aimedControl && 'mic' in aimedControl && aimedControl.mic === true;
     controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!visiting || !!clouds, byVehicle, aimingMic);
     if (book.visible && controls.opacity < .03) book.close();
+    if (chapter && (controls.opacity < .03 || session?.visibilityState !== 'visible')) setChapter(undefined);
     if (picker && (!compact || controls.opacity < .03)) setPicker(undefined);
     if (surface?.browsing && controls.opacity < .03) setLanding({ ...surface, browsing: false });
     const level = forward.setY(0).lengthSq() > 0.1;
@@ -2448,6 +2453,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return canyon.brief();
   }
   const back = (toReport = false) => {
+    if (!toReport && chapter && !book.visible) {
+      if (entryStop !== undefined) setEntryStop(undefined);
+      else setChapter(undefined);
+      controls.show();
+      return true;
+    }
     if (!toReport && plumes?.leavePhoto()) { controls.show(); return true; }
     if (waiting) { setExhibit(waiting.previous); controls.show(); return true; }
     if(book.visible){book.close();return true;}
@@ -3600,7 +3611,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     dismissPicker();
     choice.press();
   };
-  const [chapter,setChapter]=useState<string>();
+
   const previewChapter = (scene: Stop, route: RouteId) => {
     if (scene !== 'ice' && scene !== 'kraken' && scene !== 'europa') return false;
     return previewWorld(scene==='ice'?'rings':scene,route);
@@ -3745,6 +3756,31 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(journey.flash)setChapter(undefined);
   }
   const readingJourney = journey.ready && chapter===journey.stop.scene && !browsing;
+  const enterStop = readingJourney && entryStop !== undefined && !virtual
+    ? journey.stops[entryStop] : undefined;
+  if (entryStop !== undefined && !enterStop) setEntryStop(undefined);
+  // A picture in passthrough can only propose a destination. Consume the
+  // explicit star press once, after the immersive rig is committed.
+  const confirmedStop = useRef<number | undefined>(undefined);
+  const visitConfirmed = useEffectEvent(() => {
+    const target = confirmedStop.current;
+    confirmedStop.current = undefined;
+    if (target === undefined || !readingJourney || !virtual || session?.visibilityState !== 'visible') return;
+    setChapter(undefined);
+    journey.act(target);
+  });
+  useLayoutEffect(() => { visitConfirmed(); }, [virtual, session]);
+  const chooseStop = (index: number) => {
+    if (session?.visibilityState !== 'visible' || !readingJourney) return;
+    if (index !== journey.index && journey.requiresSpace(journey.stops[index].scene)) {
+      setEntryStop(index);
+      controls.show(18);
+      return;
+    }
+    controls.show(5);
+    setChapter(undefined);
+    if (index !== journey.index) journey.act(index);
+  };
   const tychoEntry=!!shadowReplay && !virtual && !spaceOn && journey.active && !journey.paused &&
     journey.id==='standing-in-shadow' && (journey.needsSpace || journey.stop.scene==='shadow-tycho');
   const narration = useJourneyNarration(journey, stella==='on' || stella==='connecting', session);
@@ -3769,9 +3805,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const plate=ice?.ice.plate;
   const plateNote=plate && (plate.notes||plate.status==='failed') ? plateReading(plate)+(plate.waves?'':' '+ringPhotos[plate.photo].credit) : undefined;
   const shadowNote=readingJourney ? undefined : shadowReplay?.note;
-  const card=useMemo(()=>readingJourney && journey.narrative ? journeyCard(journey.stopTitle,journey.narrative+(journey.needsSpace?(tychoEntry?' Choose Enter Tycho to continue.':' Choose Go to space to continue.'):''),journey.index,journey.stops.length):plateNote?journeyCard(plate?.photo==='pan'?'Pan':'Daphnis',plateNote):shadowNote?journeyCard('Lunar eclipse',shadowNote):danceNote?journeyCard('Gaia star dance',danceNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):approachInfo?journeyCard(approachTitle,approachInfo):passNote?journeyCard(encounterTitle,passNote):yearNote && year?journeyCard('A year on '+year.name,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(dawn?.lunar?shackletonTitle:dawn?.polar?polarTitle:sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?enceladusPhoto?journeyCard('Cassini · '+enceladusPhoto.source.id,plumeNotes+' '+enceladusPhoto.source.credit):journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?traceMoon==='all'?journeyCard('Jupiter’s auroral footprints',auroraNote):traceMoon?journeyCard(nameOf(traceMoon),story(traceMoon)):journeyCard(selected?names[selected]:insideTitle,
+  const card=useMemo(()=>enterStop ? journeyCard(destinations[enterStop.scene],
+    'Choose the star to enter space or the arrow to stay in your room.') : readingJourney && journey.narrative ? journeyCard(journey.stopTitle, journey.narrative):plateNote?journeyCard(plate?.photo==='pan'?'Pan':'Daphnis',plateNote):shadowNote?journeyCard('Lunar eclipse',shadowNote):danceNote?journeyCard('Gaia star dance',danceNote):sunsetNote?journeyCard(sunsetTitle,sunsetNote):dotNote?journeyCard(dotTitle,dotNote):approachInfo?journeyCard(approachTitle,approachInfo):passNote?journeyCard(encounterTitle,passNote):yearNote && year?journeyCard('A year on '+year.name,yearNote):skyNote?journeyCard('Earth sky',skyNote):strip&&venusNotes?probeStrip(venusNotes):venusNotes?journeyCard(venusTitle,venusNotes):dawnNotes?journeyCard(dawn?.lunar?shackletonTitle:dawn?.polar?polarTitle:sunriseTitle,dawnNotes):diveNotes?journeyCard('Under the ice',diveNotes):plumeNotes?enceladusPhoto?journeyCard('Cassini · '+enceladusPhoto.source.id,plumeNotes+' '+enceladusPhoto.source.credit):journeyCard(plumeTitle,plumeNotes+' Illustrated jets and relief. Sources: Cassini PIA14940 and PIA17188.'):showSectionNotes?traceMoon==='all'?journeyCard('Jupiter’s auroral footprints',auroraNote):traceMoon?journeyCard(nameOf(traceMoon),story(traceMoon)):journeyCard(selected?names[selected]:insideTitle,
     (selected?sections[selected]:'Pull your hands apart to open Jupiter. Select a region to learn more.')+(selected==='metal'?' Arcs show a simplified dipole. Colors and depths are illustrative.':' '+illustrated)):undefined,
-    [plate?.photo,plateNote,tychoEntry,shadowNote,danceNote,sunsetNote,dotNote,approachInfo,passNote,year,yearNote,skyNote,strip,venusNotes,dawnNotes,dawn?.lunar,dawn?.polar,diveNotes,plumeNotes,enceladusPhoto,selected,traceMoon,showSectionNotes,readingJourney,journey.narrative,journey.stopTitle,journey.needsSpace,journey.index,journey.stops.length]);
+    [enterStop,plate?.photo,plateNote,shadowNote,danceNote,sunsetNote,dotNote,approachInfo,passNote,year,yearNote,skyNote,strip,venusNotes,dawnNotes,dawn?.lunar,dawn?.polar,diveNotes,plumeNotes,enceladusPhoto,selected,traceMoon,showSectionNotes,readingJourney,journey.narrative,journey.stopTitle]);
   const canJournal = !!session && !active && !departure && !browsing && !sizePair && !ascent &&
     !journey.active && !pass && !rhythm && !visiting?.eclipse && !eclipse && (!spaceOn || virtual);
   const bookmark = surface ? () => titanReturn(location.origin, surface.anchor, surface.clock.value, byVehicle, component, raining)?.href
@@ -4507,13 +4544,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (readingJourney) {
       buttons.length=0;
       add('close','Close journey notes',()=>setChapter(undefined));
-      if (journey.index>0) add('previousPhoto','Previous stop',()=>journey.act('previous'));
       if (narration) add(narration.enabled ? 'soundOff' : 'narrate', narration.label, () => {
         if (!narration.enabled) setChapter(undefined);
         narration.toggle();
       }, narration.enabled);
       if (journey.demo) add(journey.demo.icon,journey.demo.label,()=>journey.act('demonstrate'));
-      if (!journey.last && !journey.needsSpace) add('nextPhoto','Next stop',()=>journey.act('next'));
       if(currentChapter)add('bookmark','Save chapter to journal',book.proposeChapter);
       add('pause','Pause journey',()=>journey.act('pause'));
       add('stop','End journey',()=>journey.act('finish'));
@@ -4521,7 +4556,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (!pendingDive && !(tychoEntry && journey.stop.scene==='shadow-tycho')) add('journey',journey.ready?'Journey notes':'Resume journey',()=>{
         if(journey.ready){
           setChapter(journey.stop.scene);
-          controls.expand(18);
+          controls.collapse();
+          controls.show(18);
         }else journey.act('resume');
       }, journey.ready && !!narration?.enabled);
       if(journey.flash && journey.demo)add(journey.demo.icon,journey.demo.label,()=>journey.act('demonstrate'));
@@ -4566,6 +4602,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     },true,true);
   } else if (session && !nativeVR && !browsing && !portal && !book.visible)
     add('stella', 'Go to space', toggleSpace);
+  if (enterStop && !book.visible) {
+    buttons.length = 0;
+    add('back', 'Back to journey notes', () => { setEntryStop(undefined); controls.collapse(); controls.show(18); });
+    add('stella', 'Enter space · ' + destinations[enterStop.scene], () => {
+      if (session?.visibilityState !== 'visible' || spaceOn || entryStop === undefined) return;
+      confirmedStop.current = entryStop;
+      toggleSpace();
+    }, true);
+  }
   if (waiting) {
     buttons.length=0;
     add('back','Cancel Kraken Mare',back,false,true);
@@ -4578,9 +4623,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
   if (session) add('exit', 'Leave', onLeave, false, true);
 
-  // Keep the requested book's arrows, confirmation and cancel together.
+  // Keep note actions in one row below the pictures, and journal controls together.
   // The general toolbar would hide some of them inside More in passthrough.
-  const {primary,secondary} = book.visible
+  const {primary,secondary} = book.visible || readingJourney
     ? {primary:buttons,secondary:[] as BarAction[]}
     : headsetRows(buttons, byVehicle, !focusId && !active && !surface);
   if (secondary.length) {
@@ -4634,7 +4679,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       preparingCoast:!!waiting, journal:book.command,
       clouds,cloudCommand, returnClouds: !!(cloudOrigin && (pickMoon || overviewGravity) && !book.visible && !sizePair),
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
-      journey,diveEntry,ringVisit:portal?undefined:ice?.ice,
+      journey, chapterChoice: enterStop ? destinations[enterStop.scene] : undefined,
+      chapterStrip: readingJourney && !book.visible,
+      diveEntry,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview || radarWindow ? previewWorld : undefined, windowWorld:portal?.world, guidedWindow:portal?.guided ? routes[portal.guided].title : undefined,
       diameterPair:sizePair,
       showDiameters:pair=>{
@@ -5204,7 +5251,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,surfaceMap,mapSite,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,ioDrive,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [readingJourney,enterStop,canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,surfaceMap,mapSite,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,ioDrive,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -5390,12 +5437,30 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           panel.position.copy(flightRef.current.bar);
           panel.position.y+=.435;
         }}/>}
-        {!book.visible && card && <Panel texture={card} size={strip ? .096 : .26} aspect={strip ? 7 : 3} place={panel=>{
+        <group renderOrder={readingJourney ? 1001 : 0}>
+        {!book.visible && card && <Panel aboveTerrain={readingJourney} texture={card} size={strip ? .096 : .26} aspect={strip ? 7 : 3} place={panel=>{
           placeControl(panel);
           panel.pointerEvents='none';
           panel.position.copy(flightRef.current.bar);
-          panel.position.y+=strip ? .35 : .425;
+          panel.position.y+=readingJourney ? .35 : strip ? .35 : .425;
         }}/>}
+        {readingJourney && !book.visible && !enterStop && journey.stops.map(({scene}, i) => (
+          <SceneButton key={scene} step={i+1} aboveTerrain path={'chapters/'+scene+'.jpg'}
+            action={{ icon:'journey', label:`Stop ${i+1} · ${destinations[scene]}`,
+              selected:i===journey.index, press:()=>chooseStop(i) }}
+            place={panel=>{
+              const flight=flightRef.current;
+              placeControl(panel);
+              panel.position.copy(flight.bar).addScaledVector(flight.barRight,(i-(journey.stops.length-1)/2)*.108);
+              panel.position.y+=.14;
+            }}
+            titleAt={panel=>{
+              panel.position.copy(flightRef.current.bar);
+              panel.position.y+=.53;
+            }}
+          />
+        ))}
+        </group>
         {browsing && choices.map((choice, index) => {
           const props: BarButtonProps = {
             journeySize:showingJourneys ? journeys[index].count : undefined,
@@ -5431,12 +5496,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {aperture && <RoomWindow placement={aperture} entering={!portal} onEntered={()=>setEntry(undefined)}/>}
         {/* A nearby ridge can cover both rows, including Leave, after returning
             from a photo. Keep only the requested toolbar above the terrain. */}
-        <group renderOrder={aperture || visiting ? 1001 : 0}>
+        <group renderOrder={aperture || visiting || readingJourney ? 1001 : 0}>
         {[primary,secondary].map((row, level) => row.map((action, index) => (
           <BarButton
             key={action.label}
-            aboveTerrain={!!visiting}
-            hintBelow={!level && !!secondary.length}
+            aboveTerrain={!!visiting || readingJourney}
+            hintBelow={readingJourney || (!level && !!secondary.length)}
             action={{...action, press: () => { controls.show(); action.press(); }}}
             place={panel => {
               const flight = flightRef.current;
@@ -5449,7 +5514,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
               panel.position.copy(flight.bar).addScaledVector(flight.barRight, offset);
               if (level) panel.position.y += .13;
               // Leave the skids clear even with the controls revealed.
-              if(byVehicle && !signal)panel.position.y-=.33;
+              if(byVehicle && !signal && !readingJourney)panel.position.y-=.33;
             }}
           />
         )))}

@@ -97,7 +97,7 @@ export function createGlowTexture(): CanvasTexture {
 }
 
 /** Authored observation, opened only on request from the journey dock. */
-export function journeyCard(title:string, line:string, index=-1, count=0) {
+export function journeyCard(title:string, line:string) {
   const canvas=document.createElement('canvas');
   canvas.width=1152;
   canvas.height=384;
@@ -108,14 +108,7 @@ export function journeyCard(title:string, line:string, index=-1, count=0) {
   ctx.fill();
   ctx.fillStyle='#ffcb7e';
   ctx.font='600 42px '+FONT;
-  const first = canvas.width - 60 - (count - 1)*32;
-  ctx.fillText(title,48,64,count ? first-85 : canvas.width-96);
-  for (let i=0; i<count; i++){
-    ctx.fillStyle = i===index ? '#ffcb7e' : i<index ? '#d9e7ff' : '#677795';
-    ctx.beginPath();
-    ctx.arc(first+32*i,49,i===index ? 10 : 6,0,2*Math.PI);
-    ctx.fill();
-  }
+  ctx.fillText(title,48,64,canvas.width-96);
   ctx.font='400 38px '+FONT;
   ctx.fillStyle='white';
   let row='',y=126;
