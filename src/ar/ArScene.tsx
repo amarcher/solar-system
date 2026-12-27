@@ -1919,6 +1919,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
 
   const returnToRoom = () => {
+    // An opaque scene hides the space dome. Revealing it just to
+    // fade it out would cover passthrough on the first frame back.
+    if (!nativeVR && skyGroup.current?.visible === false) flightRef.current.space = 0;
     if (dive || ice || clouds || (display?.previous && 'clouds' in display.previous)) setExhibit(undefined);
     pinFlight();
     // A hidden flight must never resume when space is selected again.
@@ -2323,6 +2326,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     sky.opacity.value = ice?.ice.tabletop && !virtual ? 0 : skyOpacity;
     if (stars.current) stars.current.opacity = flight.darkness / SKY_DARKNESS * (1 - immersion);
     if (skyGroup.current) skyGroup.current.visible = !canyon && year?.coast===undefined && !dance && !sunsets && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !(ice?.ice.tabletop && !virtual) && !clouds && (!ground || !!departure || !!signal) && skyOpacity > 0.002;
+    // Keep the room's lightweight point sky. Drawing the invisible
+    // galaxy can force a first texture upload during the return to AR.
+    if (realSky.current) realSky.current.visible = immersion > 0;
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
