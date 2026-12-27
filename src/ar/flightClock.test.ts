@@ -40,3 +40,13 @@ it('falls back on runtimes without predictions and leaves window time uncapped',
   expect(step(undefined, .12)).toBe(.12);
   expect(step({session}, .012)).toBe(0);
 });
+
+it('keeps moving on slow continuous frames without catching up after suspension', () => {
+  const step = flightClock();
+  const session = { visibilityState: 'visible' } as const;
+  const tick = (predictedDisplayTime: number) => step({session, predictedDisplayTime}, .6);
+  tick(0);
+  for (let i = 1; i <= 60; i++) expect(tick(i * 600)).toBe(.05);
+  expect(tick(41000)).toBe(0);
+  expect(tick(41600)).toBe(.05);
+});

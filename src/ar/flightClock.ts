@@ -22,7 +22,9 @@ export function flightClock() {
     session = frame.session;
     previous = current;
     // A headset can suspend without a visibility event. Re-anchor on
-    // return instead of catching up. Match the terrain integrator's limit.
-    return elapsed > 0 && elapsed < .25 ? Math.min(.05, elapsed) : 0;
+    // return instead of catching up. Use the same five-second boundary
+    // as framePace. Slow continuous frames must still make progress at
+    // the terrain integrator's capped step.
+    return elapsed > 0 && elapsed < 5 ? Math.min(.05, elapsed) : 0;
   };
 }

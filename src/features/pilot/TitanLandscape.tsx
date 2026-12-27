@@ -1687,7 +1687,7 @@ function Dragonfly({
     if (uniforms.mare.value || uniforms.alpha.value === 0) return;
     load.current();
     if (!vehicle.current?.visible)return;
-    uniforms.parked.value = Math.min(1, uniforms.parked.value + dt * 2.5);
+    uniforms.parked.value = Math.min(1, uniforms.parked.value + Math.max(0, delta) * 2.5);
     const flight=drive?.flight;
     if (!native || gl.xr.getSession()?.visibilityState === 'visible') drive?.advance(dt);
     uniforms.survey.value=!!flight?.guide;
