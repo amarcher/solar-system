@@ -179,3 +179,19 @@ describe('sky over the Jovian clouds', () => {
     }
   });
 });
+
+it('picks the closest visible moon by angular distance with a small aiming margin', () => {
+  const sky = new CloudFlight(new Vector3(), east, false).sky!;
+  const center = new Vector3(0,0,1);
+  sky.discs.forEach(d=>d.set(0,0,-1,.04));
+  sky.discs[1].set(0,0,1,.05);
+  sky.sunlight.set(1,1,1,1);
+  expect(sky.pick(center,center)).toBe(1);
+  expect(sky.pick(center,new Vector3(.061,0,1).normalize())).toBe(1);
+  expect(sky.pick(center,new Vector3(.09,0,1).normalize())).toBe(-1);
+  expect(sky.pick(east,center)).toBe(-1);
+  sky.discs[0].copy(sky.discs[1]);
+  expect(sky.pick(center,center)).toBe(0);
+  sky.sunlight.x=0;
+  expect(sky.pick(center,center)).toBe(1);
+});

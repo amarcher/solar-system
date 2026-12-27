@@ -882,6 +882,70 @@ try {
         await context('Ganymede is below the horizon');
         assert.deepEqual((await read()).eye, initial.eye);
       }
+      if (process.env.XR_CLOUD_MOON && planet === 'Jupiter') {
+        const hand = !!process.env.HAND;
+        const name = hand ? 'Europa' : 'Io';
+        if (hand) {
+          await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point';});
+          await p.waitForFunction(()=>Array.from(xr.getSession().inputSources).some(s=>s.hand));
+        }
+        // Aim along the rendered sky direction from an offset controller.
+        await p.evaluate(hand=>{
+          const u=cloudMesh().material.uniforms;
+          const d=scene.position.clone().copy(u.discs.value[hand?1:0]).applyMatrix3(u.skyFrame.value.clone().transpose());
+          const c=hand?device.hands.right:device.controllers.right;
+          c.position.set(.19,1.36,-.24);
+          c.quaternion.set(d.y,-d.x,0,1-d.z).normalize();
+        },hand);
+        await p.waitForFunction(i=>cloudMesh().material.uniforms.aimedMoon.value===i,hand?1:0);
+        await capture('aim-'+name);
+        const pressMoon = async()=>{
+          for (const value of [1,0]) {
+            await p.evaluate(([hand,v])=>hand?device.hands.right.updatePinchValue(v):trigger(v),[hand,value]);
+            await p.waitForTimeout(160);
+          }
+        };
+        if (!hand) {
+          // Fill the weather volume to hide the same disk and exercise
+          // the real GPU transmission check before restoring the sky.
+          await p.evaluate(()=>{
+            const field=cloudMesh().material.uniforms.field.value;
+            window.savedClouds=field.image.data.slice();
+            field.image.data.fill(255);
+            field.needsUpdate=true;
+          });
+          await p.waitForTimeout(300);
+          await pressMoon();
+          await p.waitForTimeout(350);
+          assert.ok(await p.evaluate(()=>!!cloudMesh()));
+          await p.evaluate(()=>{
+            const field=cloudMesh().material.uniforms.field.value;
+            field.image.data.set(window.savedClouds);
+            field.needsUpdate=true;
+          });
+          await p.waitForTimeout(300);
+        }
+        await pressMoon();
+        const orbit = name=>p.waitForFunction(n=>!cloudMesh() && panels()['Back to Jupiter clouds'] && panels()['Visit '+n+' surface'],name);
+        await orbit(name);
+        await p.waitForTimeout(3100);
+        await capture('orbit-'+name);
+        const back = async()=>{
+          await say('Back to the clouds');
+          await p.waitForFunction(()=>cloudMesh() && panels()['Start flying']);
+          const result=await read();
+          assert.deepEqual(result.eye,initial.eye);
+          assert.ok(result.clock>=initial.clock);
+        };
+        await back();
+        await say('Focus on Ganymede');
+        await orbit('Ganymede');
+        await back();
+        assert.deepEqual(guideErrors,[]);
+        console.log('Sky selection and return, then Stella round trip passed',name);
+        await browser.close();
+        process.exit(0);
+      }
       await capture('entry');
       if (planet === 'Saturn') {
         await say('What is that dark gap?');

@@ -151,7 +151,7 @@ export class CloudFlight {
             : ' Among the clouds.') +
       ' ' + weather[this.world].brief +
       site + ' This is an artist’s impression. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”.' +
-      (this.world === 'jupiter' ? ' The Galilean moons follow staged circular orbits with disks enlarged 14 times. Offer “Which moons are up?” for current directions. Offer “show lightning” for an illustrated glow and “hide lightning” to clear it.'
+      (this.world === 'jupiter' ? ' The Galilean moons follow staged circular orbits with disks enlarged 14 times. Offer “Which moons are up?” for current directions. Point and pinch or pull the trigger on a visible moon, or say “focus on Io” for an orbital view. Back returns here in a hover. Offer “show lightning” for an illustrated glow and “hide lightning” to clear it.'
         : ' The distant Sun is drawn as a small glint enlarged for visibility.') +
       ' Face a direction before starting. Looking around never steers. The visitor can enable imagined wind with the speaker icon, or ask to mute it.' +
       (this.reduced ? ' Cloud drift is off for reduced motion.' : '')

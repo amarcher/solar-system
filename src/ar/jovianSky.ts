@@ -49,6 +49,26 @@ export class JovianSky {
     }
   }
 
+  // The disks are at optical infinity. Use angular distances so a hand
+  // away from the face and the two eyes agree. Prefer the near moon when
+  // silhouettes overlap, then the closest edge in the small aiming margin.
+  pick(eye: Vector3, ray: Vector3) {
+    let best = -1;
+    let gap = MathUtils.degToRad(1.2);
+    for (let i = 0; i < this.discs.length; i++) {
+      const d = this.discs[i];
+      if (d.w <= 0 || this.sunlight.getComponent(i) <= 0) continue;
+      if (eye.x * d.x + eye.y * d.y + eye.z * d.z < 0.035) continue;
+      const edge = Math.hypot(ray.x - d.x, ray.y - d.y, ray.z - d.z) - d.w;
+      if (edge <= 0) return i;
+      if (edge < gap) {
+        best = i;
+        gap = edge;
+      }
+    }
+    return best;
+  }
+
   reading(eye: Vector3, forward: Vector3, target?: string) {
     const up = eye.clone().normalize();
     const right = forward.clone().cross(up).normalize();
@@ -83,6 +103,7 @@ export class JovianSky {
 // Cloud transmittance masks the moons without drawing them over the deck.
 export const moonSky = `
 uniform vec4 discs[4],sunlight,longitudes;
+uniform int aimedMoon;
 uniform sampler2D ioMap, europaMap, ganymedeMap, callistoMap;
 uniform vec3 sun,eye;
 uniform mat3 skyFrame;
@@ -114,5 +135,11 @@ vec3 paintMoons(vec3 sky,vec2 screen,float clear){
   sky=moon(sky,ray,pixel,discs[3],sunlight[3],longitudes[3],callistoMap,vec3(.23,.18,.15),clear);
   sky=moon(sky,ray,pixel,discs[2],sunlight[2],longitudes[2],ganymedeMap,vec3(.34,.29,.24),clear);
   sky=moon(sky,ray,pixel,discs[1],sunlight[1],longitudes[1],europaMap,vec3(.75,.72,.63),clear);
-  return moon(sky,ray,pixel,discs[0],sunlight[0],longitudes[0],ioMap,vec3(.74,.52,.16),clear);
+  sky=moon(sky,ray,pixel,discs[0],sunlight[0],longitudes[0],ioMap,vec3(.74,.52,.16),clear);
+  if(aimedMoon>=0){
+    vec4 target=discs[aimedMoon];
+    float edge=abs(length(ray-target.xyz)-target.w-.014);
+    sky=mix(sky,vec3(1.,.72,.28),clear*(1.-smoothstep(.001,.001+pixel,edge)));
+  }
+  return sky;
 }`;

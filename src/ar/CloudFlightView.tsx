@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
   Camera,
   Matrix3,
@@ -8,6 +8,8 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   Vector4,
+  Vector3,
+  type WebGLRenderer,
   Vector2,
   type Texture,
   WebGLRenderTarget,
@@ -15,6 +17,7 @@ import {
 import { jovianClouds } from '../features/pilot/jovianClouds';
 import { cloudLayers, cloudUniforms } from '../features/pilot/cloudLayers';
 import { ringFrames } from '../data/ringBands';
+import { galileans, type Companion } from '../features/pilot/galileanSky';
 import { moonSky } from './jovianSky';
 import { usePlanetTexture, useRingTexture } from '../utils/textures';
 import type { CloudFlight } from './cloudFlight';
@@ -28,6 +31,7 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
   const camera = new Camera();
   const { inner, outer, radius } = ringFrames.saturn;
   const uniforms = {
+    aimedMoon: { value: -1 },
     discs: { value: flight.sky?.discs },
     sunlight: { value: flight.sky?.sunlight },
     longitudes: { value: flight.sky?.longitudes },
@@ -86,9 +90,45 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
       gl.state.viewport(viewport);
     }
   };
+  const pick = { inverse: new Matrix4(), ray: new Vector3() };
+  const raycast: Mesh['raycast'] = function (this: Mesh, caster, hits) {
+    if (!flight.sky) return;
+    const inverse = pick.inverse.copy(this.matrixWorld).invert();
+    const ray = pick.ray.copy(caster.ray.direction).transformDirection(inverse).applyMatrix3(flight.frame);
+    const index = flight.sky.pick(flight.eye, ray);
+    if (index < 0) return;
+    // Put distant hits beyond local controls, even at moon scale.
+    const distance = 20 * this.matrixWorld.getMaxScaleOnAxis();
+    hits.push({ object: this, index, distance, point: caster.ray.at(distance, new Vector3()) });
+  };
   return {
+    raycast,
     render,
     uniforms,
+    aim(index: number) {
+      uniforms.aimedMoon.value = index;
+    },
+    // Check the actual cloud transmission at the selected moon, only on
+    // press. Reuse the last rendered eye and its asymmetric projection.
+    async visible(gl: WebGLRenderer, index: number) {
+      if (!flight.sky) return false;
+      const d = flight.sky.discs[index];
+      const view = new Vector3(d.x, d.y, d.z)
+        .applyMatrix3(flight.frame.clone().transpose())
+        .transformDirection(uniforms.localEye.value.clone().invert());
+      if (view.z >= 0) return false;
+      view.applyMatrix4(uniforms.inverseLens.value.clone().invert());
+      if (Math.abs(view.x) >= 1 || Math.abs(view.y) >= 1) return false;
+      const x = Math.floor(((view.x + 1) * target.width) / 2);
+      const y = Math.floor(((view.y + 1) * target.height) / 2);
+      const pixel = new Uint8Array(4);
+      try {
+        await gl.readRenderTargetPixelsAsync(target, x, y, 1, 1, pixel);
+        return pixel[3] > 32;
+      } catch {
+        return false;
+      }
+    },
     maps(io: Texture | null, europa: Texture | null, ganymede: Texture | null, callisto: Texture | null) {
       uniforms.ioMap.value = io;
       uniforms.europaMap.value = europa;
@@ -106,13 +146,16 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
 
 export function CloudFlightView({
   flight,
+  onMoon,
   lightning,
   sound,
 }: {
   flight: CloudFlight;
+  onMoon: (id: Companion, visible: Promise<boolean>) => void;
   lightning?: import('../features/pilot/lightning').JovianLightning;
   sound?: import('../features/pilot/cloudSound').CloudSound;
 }) {
+  const renderer = useThree((state) => state.gl);
   const rings = useRingTexture(flight.world === 'saturn' ? 'saturn' : '');
   const io = usePlanetTexture(flight.sky ? 'io' : '', { maxWidth: 1024 });
   const europa = usePlanetTexture(flight.sky ? 'europa' : '', { maxWidth: 1024 });
@@ -148,7 +191,16 @@ export function CloudFlightView({
     <mesh
       name={flight.name + ' cloud flight'}
       position={flight.anchor}
-      raycast={() => {}}
+      raycast={pass.raycast}
+      onPointerMove={(e) => {
+        e.stopPropagation();
+        pass.aim(e.index ?? -1);
+      }}
+      onPointerOut={() => pass.aim(-1)}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        if (e.index != null) onMoon(galileans[e.index], pass.visible(renderer, e.index));
+      }}
       frustumCulled={false}
       renderOrder={-120}
       onBeforeRender={pass.render}
