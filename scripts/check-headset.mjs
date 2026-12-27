@@ -6959,6 +6959,10 @@ try {
         if(process.env.SHOTS)await p.screenshot({path:'/tmp/site-'+(room?'ar':'vr')+code+'.jpg',quality:96});
       };
       await observe(207);
+      await say('Show me Io flex');
+      await context('The dashed outline marks a sphere');
+      await say('Back to the reading');
+      await observe(207);
       await say('Show me the spacecraft image');
       await context('Compare the islands at Loki Patera');
       await p.waitForFunction(()=>scene.getObjectByName('Telescope photograph')?.material.map.image.width===651);
@@ -6992,7 +6996,14 @@ try {
       // the visitor placed it. The pending turn must not take over again.
       await say('Find Pele on Io');
       await context('Turning the model to the selected reading.');
-      await p.evaluate(()=>{device.controllers.right.position.set(.22,1.3,-.25);trigger(1)});
+      // Aim off the globe before pressing. A ray left on Io after the
+      // photo comparison scrubs its orbital clock instead of moving it.
+      await p.evaluate(()=>{
+        device.controllers.right.quaternion.set(0,1,0,0);
+        device.controllers.right.position.set(.22,1.3,-.25);
+      });
+      await p.waitForTimeout(80);
+      await p.evaluate(()=>trigger(1));
       await p.waitForTimeout(220);
       await p.evaluate(()=>device.controllers.right.position.x+=.08);
       await p.waitForTimeout(220);

@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Return to a Juno measurement after seeing Io flex
+
+[Open Io’s infrared map](https://spaceexplorer.tech/?scene=io-heat). Ask Stella “Show me Loki Patera”, “Why is Io so hot?”, “Yes”, then “Back to the reading”. On screen, Back restores the marker too. In AR and VR, switch from the flex view to the infrared map to turn the model back to the site. The moons keep moving. The historical reading stays separate from the exaggerated deformation. A landing still takes an explicit request.
+
+Run `BASE_URL=http://localhost:4409 node scripts/check-io-descent.mjs` against a production preview. For scripted Stella, use `JIRAM=1 node scripts/check-guide.mjs http://localhost:4396` and `JIRAM=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs` with the local test agent. Add `ROOM_GUIDE=1` for simulated AR.
+
 ### Step from Cassini radar into Kraken Mare
 
 [Open the northern seas](https://spaceexplorer.tech/?observation=cassini). Zoom to Kraken Mare and choose the flight arrow. Browser Back restores the crop. With Stella, say “Show me Cassini radar”, “Find Kraken Mare”, “Take me there”, then “Back to the map”. The full polar view defaults to Kraken Mare. A marker on Ligeia or Punga does not stand in for Kraken Mare. The coast is an imagined scene with no exact location on the mosaic.
