@@ -1836,3 +1836,11 @@ Open the [Io transit](https://spaceexplorer.tech/ar?scene=io-transit) in VR and 
 The viewpoint is a stationary observation site, with head tracking and no automatic flight. Contact is calculated at the starting position, even if you lean. The sky uses the same two enlarged moons, compressed distances, staged illumination and accelerated time as the model. It does not predict a dated event. The browser version opens on the ice and still includes all four Galilean moons.
 
 Run `IO_CONTACT=1 SHOTS=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4396` with a scripted guide server and repeat with ROOM_GUIDE=1. Check both eye directions against the model, the actual ice contrast, the shadow caster during motion and a return with the clock held. Verify comfort, clarity and speech separately on hardware.
+
+### Two shadows from Europa
+
+Open [the crossing on the ice](https://spaceexplorer.tech/?scene=io-transit) or [the model in Quest](https://spaceexplorer.tech/ar?scene=io-transit). In VR ask to watch from Europa. Say “Show me both shadows” during this scene. On the web you can also press V and type it. The replay pauses just after Io clears the edge of Jupiter. The larger shadow belongs to the moon under your feet in this scaled illustration. Ask “Why are there two shadows?” to compare the sightline with incoming sunlight. “Back to the model” and “Watch from Europa” change perspectives without resetting the clock. Resume to see the shadows continue.
+
+Without voice, use the replay-and-pause icon under More to hold Io fully in front of Jupiter. Use the same icon again while held to replay to the two shadows. Both stops use geometry from the observing site. The staging holds the Sun’s direction steady over the crossing, exaggerates sizes and speeds, and starts Ganymede clear of the two shadows. It makes no prediction for a particular date. Turning away or moving from the site can change what is in view.
+
+Run `PAIR=1 BASE_URL=http://localhost:4469 node scripts/check-io-pass.mjs` and repeat with `REDUCED=1` for touch. This removes the two shadow casters in turn from one paused frame and measures which pixels brighten. With the scripted guide, run `IO_CONTACT=1 node scripts/check-guide.mjs http://localhost:4396` and the VR and room checks above.

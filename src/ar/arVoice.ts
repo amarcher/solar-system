@@ -107,13 +107,13 @@ export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMod
   if (transit && focusId==='jupiter' && virtual && transitOnIce) return controls +
     '[VR · Io transit] The visitor is on the ice on Europa, at the tip of the hidden gold cone. Look up toward Jupiter. ' +
     transit + ' Io is the round foreground moon. The dark patch on the clouds is where a moon blocks sunlight. Use the current shadow report before identifying a patch. Contact is measured at the original site even if the visitor leans. ' +
-    'This is an illustration with enlarged bodies, compressed distances and accelerated time, not a dated event. Offer “back to the model” without resetting time, pause, resume or “pause at full transit” to replay. ' + exit;
+    'This is an illustration with enlarged bodies, compressed distances and accelerated time, not a dated event. Offer “back to the model” without resetting time, pause, resume or “show me both shadows” to replay until Io clears Jupiter or “pause at full transit” to replay. ' + exit;
   if (transit && focusId==='jupiter') return headset + ' Jupiter’s clouds use a historical map, with simulated lighting and illustrated fine wisps at high magnification.' +
     '\n[Io transit] The gold cone spans Jupiter’s disk from Europa. Blue follows the light blocked by Io when the shadow center hits Jupiter. The visitor sees Jupiter, Io and Europa from outside. The observer for these readings is on Europa, independent of the headset. Other bodies are hidden during this illustration. ' +
     (virtual ? 'Offer “watch from Europa” to step to the tip of the cone without restarting. ' : 'Choose Go to space before watching from the ice. ') +
     'From the ice on Europa: ' + transit + ' Io orbits closer to Jupiter and overtakes Europa. ' +
     'Staged with enlarged bodies, compressed distances and accelerated time. No date prediction. ' +
-    'Offer “pause at full transit” to replay until all of Io is in front of Jupiter from Europa, or pause, resume, replay the Io transit or go back to Jupiter. Do not claim the visitor has landed.';
+    'Offer “show me both shadows” to replay until Io clears Jupiter or “pause at full transit” to replay until all of Io is in front of Jupiter from Europa, or pause, resume, replay the Io transit or go back to Jupiter. Do not claim the visitor has landed.';
   const clouds = focusId === 'jupiter' || (focusId && getMoonById(focusId)?.parentPlanetId === 'jupiter')
     ? (focusId==='jupiter' && !rhythm?' '+insideHint:'')+' Jupiter uses Hubble’s June 2019 cloud map with illustrated poles when available. Fine wisps at high magnification are artistic detail. This is historical weather. Added wisps near the storm can follow June 2019 winds. Offer “show the winds around the Great Red Spot”. In full space offer “fly through Jupiter’s clouds” for a stationary illustrated view with optional flight. Shadows are simulated separately.' : '';
   const setting = headset + clouds + (rhythm

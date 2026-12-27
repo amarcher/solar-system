@@ -1,3 +1,4 @@
+import { transitSunOffset } from '../features/pilot/ioTransit';
 import { Vector3 } from 'three';
 import { moonOrbitShape } from '../astronomy/moonOrbitShape';
 import { getMoonById } from '../data/moons';
@@ -11,5 +12,5 @@ export function transitFrame(right: Vector3) {
   const bearing = right.clone().projectOnPlane(normal);
   if (bearing.lengthSq() < 1e-8) bearing.set(1, 0, 0).projectOnPlane(normal);
   bearing.normalize().applyAxisAngle(normal, -0.42);
-  return { bearing, sunlight: bearing.clone().applyAxisAngle(normal, 0.46) };
+  return { bearing, sunlight: bearing.clone().applyAxisAngle(normal, transitSunOffset) };
 }

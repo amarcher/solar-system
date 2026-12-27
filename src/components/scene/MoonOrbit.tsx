@@ -20,7 +20,7 @@ import { exploreMoonOrbitRadius, orreryMoonHitRadius, ringSystem } from '../../a
 import { MoonTerrain } from '../../features/pilot/MoonTerrain';
 import type {LocalLight} from '../../features/pilot/localLight';
 import { IceField } from '../../features/visit/IceField';
-import { transitRadius } from '../../features/pilot/ioTransit';
+import { transitRadius, transitLead, transitSunOffset } from '../../features/pilot/ioTransit';
 import { moonVisualRadius } from '../../utils/moonFraming';
 import { useRef, useMemo, useEffect, useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -317,7 +317,7 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
     if (passDirection && (moon.id === 'io' || moon.id === 'europa')) {
       if (!arranged.current) {
         relative.copy(passDirection).applyQuaternion(inverse);
-        angleRef.current = Math.atan2(-relative.z, relative.x) - (moon.id === 'io' ? 1.26 : .63) - shape.periapsis;
+        angleRef.current = Math.atan2(-relative.z, relative.x) - transitLead[moon.id] - shape.periapsis;
         arranged.current = true;
       }
     } else if (startBearing === undefined) arranged.current = false;
@@ -325,8 +325,10 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
       const parent = getPlanetPosition(moon.parentPlanetId), sun = getPlanetPosition('sun');
       if (parent && sun) {
         relative.subVectors(sun,parent).applyQuaternion(inverse);
-        const bearing = ioPass && moon.id === 'io' ? .13 :
-          ioPass && moon.id === 'europa' ? -.50 : startBearing;
+        let bearing = startBearing;
+        if (ioPass && (moon.id === 'io' || moon.id === 'europa'))
+          bearing = transitLead[moon.id] + transitSunOffset;
+        else if (ioPass && moon.id === 'ganymede') bearing = -2.4;
         angleRef.current = Math.atan2(-relative.z,relative.x) - bearing - shape.periapsis;
         arranged.current = true;
       }

@@ -6,6 +6,7 @@ import { moonVisualRadius } from '../../utils/moonFraming';
 // as Jupiter. Keep it readable while exposing the bands behind it.
 export const transitRadius = (diameter: number) => moonVisualRadius(diameter) * 0.38;
 
+const separate = 'The disks are separate.';
 export const fullTransit = 'Io is fully projected against Jupiter.';
 export const transitCue = 'Replaying from the start. Wait for confirmation that the entire disk of Io is in front of Jupiter as seen from Europa.';
 export function transitStopRequest(message: string) {
@@ -20,7 +21,7 @@ export function diskContact(io: Vector3, jupiter: Vector3, ioRadius: number, pla
   const halfWidth = Math.asin(Math.min(1, ioRadius / near));
   const limb = Math.asin(Math.min(1, planetRadius / far));
   const gap = io.angleTo(jupiter);
-  if (gap > halfWidth + limb) return 'The disks are separate.';
+  if (gap > halfWidth + limb) return separate;
   if (near > far) return 'Io is behind Jupiter.';
   if (gap + halfWidth < limb) return fullTransit;
   return 'Io overlaps the limb of Jupiter.';
@@ -62,9 +63,13 @@ export function shadowCenter(io: Vector3, center: Vector3, sun: Vector3, radius:
   return true;
 }
 
+function facingObserver(hit: Vector3, center: Vector3, observer: Vector3) {
+  return right.subVectors(hit, center).dot(observer) > right.dot(hit);
+}
+
 export function shadowReport(hit: Vector3 | null, center: Vector3, observer: Vector3, moon: 'Io' | 'Europa' = 'Io') {
   if (!hit) return `The center of ${moon}’s shadow misses Jupiter.`;
-  const facing = right.subVectors(hit, center).dot(observer) > right.dot(hit);
+  const facing = facingObserver(hit, center, observer);
   return (
     `The center of ${moon}’s shadow falls on Jupiter’s ` +
     (facing ? 'observer-facing hemisphere.' : 'far hemisphere.')
@@ -87,4 +92,75 @@ export function placeShadow(
   path.quaternion.setFromUnitVectors(north, sun);
   path.material.uniforms.fade.value = fade * Math.min(1, incidence * 4);
   path.visible = path.material.uniforms.fade.value > 0;
+}
+
+// Stage the same alignment relative to the lamp on the web and in XR.
+// The web also shows the outer moons. Start Ganymede away from conjunction
+// so its enlarged shadow cannot cover the two being compared.
+export const transitSunOffset = 0.46;
+export const transitLead = { io: 1.26, europa: 0.63 };
+export const pairCue = 'Replaying from the start. Wait until Io clears Jupiter and both shadow centers face Europa.';
+export const pairContact = 'Io has cleared Jupiter with both shadow centers facing Europa.';
+export type TransitStop = 'full' | 'pair';
+
+const europaHit = new Vector3();
+export function transitReading(
+  contact: string, ioHit: Vector3 | null, europa: Vector3, center: Vector3,
+  observer: Vector3, sunlight: Vector3, radius: number,
+) {
+  const second = shadowCenter(europa, center, sunlight, radius, europaHit) ? europaHit : null;
+  const pair = contact === separate && ioHit && second &&
+    facingObserver(ioHit, center, observer) && facingObserver(second, center, observer);
+  const stop: TransitStop | undefined = pair ? 'pair' : contact === fullTransit ? 'full' : undefined;
+  const status = (pair ? pairContact : contact) + ' ' + shadowReport(ioHit, center, observer)
+    + ' ' + shadowReport(second, center, observer, 'Europa');
+  return { status, stop };
+}
+
+export function transitButton(paused: boolean, status?: string, pending?: TransitStop) {
+  const pair = pending === 'pair' || (paused && status?.startsWith(fullTransit));
+  return {
+    target: pair ? 'pair' as const : 'full' as const,
+    label: pair ? 'Replay and pause at both shadows' : 'Replay and pause at full transit',
+  };
+}
+
+export function transitRequest(message: string) {
+  const q = message
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '')
+    .replace(/^(?:can|could|would) (?:we|you|i) /, '')
+    .replace(/^please /, '');
+  if (/^(?:(?:show|see|watch)(?: me| us)? (?:both|the two) shadows|(?:pause|stop|freeze|hold) (?:at (?:both|the two) shadows|when (?:both|the two) shadows (?:appear|are visible|are on jupiter)))$/.test(q))
+    return 'pair';
+  if (
+    /^(?:why|which|what|where|is|are|whose|how) .*\b(?:shadows?|dark (?:patch(?:es)?|spots?|circles?))\b/.test(
+      q,
+    )
+  )
+    return 'shadows';
+  if (
+    /^(?:(?:(?:watch|see|show(?: me| us)?) (?:it |this |(?:the )?(?:io )?transit )?)?from (?:europa|the ice|europa['’]s surface)|(?:take me|go|fly|step) (?:down )?(?:to|onto) (?:the ice|the tip of the cone))$/.test(
+      q,
+    )
+  )
+    return 'ice';
+  if (
+    /^(?:(?:go |take me )?back to (?:the )?(?:model|cone|transit model|orbit)|pull back|show(?: me| us)? the (?:cone|transit model))$/.test(
+      q,
+    )
+  )
+    return 'model';
+}
+
+export function transitShadows(status: string) {
+  return (
+    'From the Europa observing site when you asked. ' +
+    status +
+    ' A transit follows your sightline. A shadow follows the sunlight, so Io can move off the disk while its shadow stays. ' +
+    'When both centers face Europa, the larger footprint belongs to Europa in this scaled model. ' +
+    'An edge can graze the planet or a moon can hide a spot. Do not assume both spots are in view.'
+  );
 }

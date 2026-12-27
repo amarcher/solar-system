@@ -1,7 +1,7 @@
 import { pullBack, travel, type Place } from './model';
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { transitStopRequest, diskContact, shadowCenter, shadowReport } from './ioTransit';
+import { transitReading, transitRequest, transitButton, fullTransit, transitStopRequest, diskContact, shadowCenter, shadowReport } from './ioTransit';
 import { guideRequest } from '../../voice/guideRequests';
 
 it('distinguishes a transit from a far-side occultation at the same bearing', () => {
@@ -78,4 +78,28 @@ it('separates a solar eclipse on Europa from the transit and Tycho replay', () =
   expect(guideRequest('Show me the eclipse from Tycho', true)).toBe('eclipse');
   expect(guideRequest('When is the next eclipse on Europa?', true)).toBeUndefined();
   expect(guideRequest('Do not replay the Europa eclipse', true)).toBeUndefined();
+});
+
+it('offers the second stop only after a hold and respects questions and negations', () => {
+  expect(transitButton(true, fullTransit).target).toBe('pair');
+  expect(transitButton(false, fullTransit).target).toBe('full');
+  expect(transitRequest('Stella, can we see both shadows?')).toBe('pair');
+  expect(transitRequest('Pause when both shadows are visible')).toBe('pair');
+  expect(transitRequest('Why are there two shadows?')).toBe('shadows');
+  expect(transitRequest('Do not show me both shadows')).toBeUndefined();
+  expect(transitRequest('Show me both shadows tonight')).toBeUndefined();
+});
+
+it('requires the two center hits facing Europa and Io clear of the limb', () => {
+  const sun = new Vector3(0,0,1), center = new Vector3();
+  const observer = new Vector3(0,0,4);
+  const hit = new Vector3(0.6,0,0.8);
+  const separate = diskContact(new Vector3(2,0,-2), new Vector3(0,0,-4), 0.1, 1);
+  const read = (io: Vector3 | null, europa: Vector3, contact = separate) =>
+    transitReading(contact,io,europa,center,observer,sun,1);
+  expect(read(hit,observer).stop).toBe('pair');
+  expect(read(hit,observer,fullTransit).stop).toBe('full');
+  expect(read(null,observer).stop).toBeUndefined();
+  expect(read(hit,new Vector3(2,0,5)).stop).toBeUndefined();
+  expect(read(hit.clone().negate(),observer).stop).toBeUndefined();
 });

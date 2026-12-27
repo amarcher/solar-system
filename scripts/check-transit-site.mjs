@@ -116,6 +116,16 @@ export async function checkTransitSite(p, { room, say, select, context, at, stop
   console.log('Moving Io', a.io, b.io, b.blocker);
   assert.notDeepEqual(a.io, b.io);
   assert.ok(b.io.every((v, i) => Math.abs(v - b.blocker[i]) < 1e-5));
+  await say('Show me both shadows');
+  await context('Wait until Io clears Jupiter');
+  await p.waitForFunction(()=>messages.some(m=>m.includes('Paused.') && m.includes('Io has cleared Jupiter')));
+  const pair = await measure();
+  await p.waitForTimeout(600);
+  assert.deepEqual((await measure()).io, pair.io);
+  assert.notDeepEqual(pair.io, first.io);
+  assert.ok(pair.gaps.every((gap) => gap > 0));
+  console.log('Held after Io cleared Jupiter', pair.gaps);
+  if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-pair-' + room + '.png' });
   await say('Show controls');
   const exit = room ? 'Back to my room' : 'Back to transit model';
   await p.waitForFunction((n) => !!panels()[n] || !!panels()['More controls'], exit);

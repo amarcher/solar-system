@@ -90,7 +90,7 @@ import { shoreline, coastContext } from './coastalGuide';
 import { guideRequest, namedFlight, nearbyRequest } from '../../voice/guideRequests';
 import { oneLapRequest, isNamedStop, openingStop, stopScene, isIoExtreme, ResonanceClock, type AlignmentRequest } from './alignment';
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { transitCue, transitStopRequest } from './ioTransit';
+import { transitCue, transitStopRequest, transitRequest, transitShadows, transitButton, pairCue, type TransitStop } from './ioTransit';
 import { commandShortcut, runFlightAction } from './flightAction';
 import { flexScenes, flexTarget, flyoverWorld, isFlyover, type Flyover, isExpedition, orbitAt, type Expedition, type Host, type FlightSettings } from './expedition';
 import { LensPicker } from './LensPicker';
@@ -526,7 +526,7 @@ function Flight({ host, saved }: FlightProps) {
   const [journey,setJourney] = useState(()=>launchRise ? new EuropaRise() : undefined);
   const [scenePaused, setPaused] = useState(saved?.paused ??
     (host.start === 'europa-eclipse' && matchMedia('(prefers-reduced-motion: reduce)').matches));
-  const [stopPass, setStopPass] = useState<number>();
+  const [stopPass, setStopPass] = useState<{ id: number; target: TransitStop }>();
   const [playedPass, setPlayedPass] = useState<number>();
   const holdPass = place.ioPass !== undefined && playedPass !== place.ioPass && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [clock] = useState(() => {
@@ -1860,11 +1860,14 @@ function Flight({ host, saved }: FlightProps) {
     setJourney(new EuropaRise(seconds));
     setPanel(null);
   }
-  function replayToContact() {
+  const currentPass = crossing?.place === place ? crossing.status : undefined;
+  const pendingStop = stopPass?.id === place.ioPass ? stopPass?.target : undefined;
+  const nextStop = transitButton(paused, currentPass, pendingStop);
+  function replayToContact(target: TransitStop = 'full') {
     explore('io-transit');
-    setStopPass(sequence.current);
+    setStopPass({ id: sequence.current, target });
     setPlayedPass(sequence.current);
-    return transitCue;
+    return target === 'pair' ? pairCue : transitCue;
   }
 
   const canVisitShadow = world === 'saturn' && (cloudFlight || place.level === 'orbit') && !shared && !dated;
@@ -1904,7 +1907,18 @@ function Flight({ host, saved }: FlightProps) {
       if (answer) return answer;
     }
     if (canVisitShadow && ringShadowRequest(question)) return visitShadow();
-    if ((pass || abovePass) && transitStopRequest(question)) return replayToContact();
+    if (pass || abovePass) {
+      const request = transitRequest(question);
+      if (request === 'pair') return replayToContact('pair');
+      if (request === 'shadows') return currentPass
+        ? transitShadows(currentPass) : 'Wait for the view from Europa to settle before identifying shadows.';
+      if (request === 'ice' || request === 'model') {
+        if (request === 'ice' && abovePass) send('back');
+        if (request === 'model' && pass) send('up');
+        return request === 'ice' ? 'Returning to the same observer on Europa.' : 'Viewing the same transit from above Europa.';
+      }
+      if (transitStopRequest(question)) return replayToContact();
+    }
     const light=aurora.answer(question);
     if(light)return light;
     if(!shared && !photo && !chart && !eclipse && auroraRequest(question,false)==='open'){
@@ -2148,7 +2162,10 @@ function Flight({ host, saved }: FlightProps) {
       return;
     }
     if (canVisitShadow && ringShadowRequest(text)) return void visitShadow();
-    if ((pass || abovePass) && transitStopRequest(text)) return void replayToContact();
+    if (pass || abovePass) {
+      if (transitRequest(text) === 'pair') return void replayToContact('pair');
+      if (transitStopRequest(text)) return void replayToContact();
+    }
     const planet = namedFlight(text);
     if (planet && !dated && !shared) {
       startPlanetFlight(planet);
@@ -2763,10 +2780,10 @@ function Flight({ host, saved }: FlightProps) {
     cinema,
     instant: instant || eclipse,
     transit,
-    ioCrossing: (pass || abovePass) && crossing?.place === place ? crossing.status : undefined,
-    reportCrossing: (pass || abovePass) && (host.talking || stopPass === place.ioPass) ? (status: string, full: boolean) => {
+    ioCrossing: (pass || abovePass) ? currentPass : undefined,
+    reportCrossing: (pass || abovePass) ? (status: string, stop?: TransitStop) => {
       setCrossing({ place, status });
-      if (full && stopPass !== undefined && stopPass === place.ioPass) {
+      if (stop && pendingStop === stop) {
         setStopPass(undefined);
         setPaused(true);
       }
@@ -3103,7 +3120,7 @@ function Flight({ host, saved }: FlightProps) {
                     close();
                     setEntry({ ...entry, aim: tychoArrival() });
                   })}
-                {(pass || abovePass) && button('transitStop', 'Replay and pause at full transit', replayToContact, stopPass === place.ioPass)}
+                {(pass || abovePass) && button('transitStop', nextStop.label, () => replayToContact(nextStop.target), !!pendingStop)}
                 {(pass || abovePass) && headset && button('headset', 'Open transit model in headset', () => location.assign('/ar?scene=io-transit'))}
                 {canRise && button('up', riseLabel, () => startRise())}
                 {world === 'europa' && place.level === 'surface' && host.cryobot &&

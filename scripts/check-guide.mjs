@@ -2243,7 +2243,18 @@ try {
       await say('Back to the ice');
       await p.waitForFunction(()=>updates.at(-1).includes('Staged Io transit')&&updates.at(-1).includes('Paused.'));
       assert.deepEqual(errors,[]);
-      console.log('Stella paused at full transit and retained the alignment through orbit and back.');
+      await say('Show me both shadows');
+      await wait('Wait until Io clears Jupiter');
+      await p.waitForFunction(()=>updates.some(m=>m.includes('Paused.') && m.includes('Io has cleared Jupiter')));
+      await say('Why are there two shadows?');
+      await wait('A shadow follows the sunlight');
+      const reply = await p.evaluate(()=>updates.find(m=>m.includes('A shadow follows the sunlight')));
+      for (const moon of ['Io','Europa']) assert.ok(reply.includes(moon+'’s shadow falls on Jupiter’s observer-facing hemisphere'));
+      await say('Back to the model');
+      await p.waitForFunction(()=>updates.at(-1).includes('The gold cone spans') && updates.at(-1).includes('Io has cleared Jupiter'));
+      await say('Watch from Europa');
+      await p.waitForFunction(()=>updates.at(-1).includes('Staged Io transit')&&updates.at(-1).includes('Io has cleared Jupiter'));
+      console.log('Stella held full contact, then both shadows through orbit and back.');
     } catch(error) {
       console.log(await p.evaluate(()=>updates.slice(-3).map(m=>m.slice(-540))));
       throw error;

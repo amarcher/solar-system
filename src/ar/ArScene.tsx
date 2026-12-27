@@ -152,12 +152,12 @@ import { useTideSound, tideMusic, tideHint } from '../features/pilot/tideSound';
 import { useTitanSound } from '../features/pilot/titanSound';
 import { TitanGround, PrepareTitan } from '../features/pilot/TitanLandscape';
 import { circleDragonfly, followScout, enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
-import { transitRequest, transitShadows, transitSite } from './transitSite';
+import { transitSite } from './transitSite';
 import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
 import { transitRadius } from '../features/pilot/ioTransit';
 import {sweepPicker} from '../features/pilot/sweepPick';
-import { transitCue, transitStopRequest } from '../features/pilot/ioTransit';
+import { transitCue, transitStopRequest, transitRequest, transitShadows, transitButton, pairCue, type TransitStop } from '../features/pilot/ioTransit';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
 import { forcingLabel, forcingBrief, forcingExplanation, forcingRequest, forcingReading, halfPower, powerReading } from '../features/pilot/ioForcing';
 import {flexRequest,holdFlex} from '../features/pilot/flexMap';
@@ -1011,7 +1011,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const passCounter = useRef(0);
   const [passState,setPass] = useState<{
     id: number; session: typeof session; bearing: Vector3; sunlight: Vector3;
-    paused: boolean; stopAtFull: boolean; status: string; site?: ReturnType<typeof transitSite>;
+    paused: boolean; stop?: TransitStop; status: string; site?: ReturnType<typeof transitSite>;
   }>();
   const pass = focusId === 'jupiter' && !rhythm && passState?.session === session ? passState : undefined;
   const passSite = virtual && !active ? pass?.site : undefined;
@@ -1907,14 +1907,14 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     controls.show(3);
     return true;
   };
-  const stagePass = (stopAtFull: boolean) => {
+  const stagePass = (stop?: TransitStop) => {
     setExhibit(undefined);
     setLanding(undefined);setLunar(undefined);
     if (focusId !== 'jupiter' && !flyTo(BODY_BY_ID.get('jupiter')!)) return false;
     const flight = flightRef.current;
     const right = flight.barRight.clone().applyQuaternion(flight.now.turn.clone().invert());
     setOrbits('all');
-    setPass({id:++passCounter.current,session,site:passSite,...transitFrame(right),stopAtFull,paused:!stopAtFull && reducedMotion,status:'Preparing the alignment.'});
+    setPass({id:++passCounter.current,session,site:passSite,...transitFrame(right),stop,paused:!stop && reducedMotion,status:'Preparing the alignment.'});
     return true;
   };
   function transitView(onIce: boolean) {
@@ -1932,8 +1932,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     return onIce ? 'Watching the same transit from the ice on Europa. Look up toward Jupiter.'
       : 'Viewing the same transit from outside. The gold cone starts at the viewing site.';
   }
-  const openPass = () => stagePass(false);
-  const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused,stopAtFull:false});
+  const openPass = () => stagePass();
+  const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused,stop:undefined});
 
   function cloudCommand(action: CloudAction) {
     if (!session || !virtual) {
@@ -4473,7 +4473,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (virtual) add('land', 'Watch from Europa', () => transitView(true));
       }
       add('replay', 'Replay', openPass);
-      add('transitStop', 'Replay and pause at full transit', () => stagePass(true), pass.stopAtFull);
+      const nextStop = transitButton(pass.paused, pass.status, pass.stop);
+      add('transitStop', nextStop.label, () => stagePass(nextStop.target), !!pass.stop);
       motion(pass.paused, () => setPassPaused(!pass.paused));
     } else if (focusId === 'jupiter') {
       if (lineup) {
@@ -4923,8 +4924,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(lift)return;
         const request = pass && transitRequest(question);
         if (pass && request === 'shadows') return transitShadows(pass.status);
+        if (request === 'pair') return stagePass('pair') ? pairCue : undefined;
         if (request) return transitView(request === 'ice');
-        if (pass && transitStopRequest(question) && stagePass(true)) return transitCue;
+        if (pass && transitStopRequest(question) && stagePass('full')) return transitCue;
         if (!active && !browsing && !surface && !visiting) {
           const light=aurora.answer(question);
           if(light)return light;
@@ -5600,9 +5602,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             tap targets below and so in front of them. Here the tap targets alone take input. */}
         <group pointerEvents="none">
         {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight} onIce={!!passSite}
-          report={(status, full) => setPass(prev => {
+          report={(status, stop) => setPass(prev => {
             if (prev?.id !== pass.id) return prev;
-            if (full && prev.stopAtFull) return {...prev, status, paused:true, stopAtFull:false};
+            if (stop && prev.stop === stop) return {...prev, status, paused:true, stop:undefined};
             return {...prev, status};
           })} />}
         <group visible={!pass && !eclipse && !visiting && (!ascent || focusId==='sun')}><SunMesh room={live.background} showLabel={false} paused={reducedMotion} /></group>
