@@ -1695,7 +1695,7 @@ function Flight({ host, saved }: FlightProps) {
       if (!aim.cruise.moving) aim.course = undefined;
       setEntry({ ...entry, aim });
       close();
-      return 'Turning toward the modeled reflection. A bank may block the view. Course unchanged.';
+      return 'Turning toward the modeled reflection. Course unchanged. ' + titanMeter.glintCue();
     }
     if (!canFly(place) || !aim.cruise?.moving || aim.descent || aim.shoreRun || aim.homeward || aim.hop || dated || aim.sunrise)
       return unavailable('Start a free flight first.');

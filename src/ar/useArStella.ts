@@ -954,7 +954,11 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           }
           const onIo=controls.current?.focusId()==='io' && !controls.current.signal && !controls.current.surface;
           const selected=onIo?controls.current?.observation?.site:undefined;
-          const reading=controls.current?.sceneReading?.(message) ?? ioReadingAnswer(message,onIo,selected);
+          // Head tracking owns the view. Give the same sightline as the
+          // browser's camera turn, leaving movement to the wearer.
+          const question = here?.surface === 'kraken' && request === 'look-glint'
+            ? 'Where is the reflection?' : message;
+          const reading=here?.sceneReading?.(question) ?? ioReadingAnswer(message,onIo,selected);
           if(reading){
             turn.begin('stay');
             conversation.current?.sendContextualUpdate('Answer in place. '+reading);

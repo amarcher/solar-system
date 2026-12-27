@@ -3785,6 +3785,26 @@ try {
       return z < -1501 && z > -1520;
     });
     console.log('Stella jumped to the narrows in hover and to the basin in flight');
+    await say('Hover');
+    await p.waitForTimeout(500);
+    for (const [reach, expected] of [['narrows','a ridge blocks direct sunlight'],['basin','leaves the light path open']]) {
+      await say('Show me the ' + reach);
+      await p.waitForFunction(z=>framesAtSea.at(-1)[2]===z,reach==='narrows'?-2810:-1500);
+      await say('Where is the reflection?');
+      const first = await p.evaluate(()=>updates.at(-1));
+      console.log(reach, first);
+      assert.ok(first.includes(expected));
+      assert.match(first, /15 degrees to your left/);
+      await say('Look at the reflection');
+      await wait('Turning toward the modeled reflection. Course unchanged. ' + (reach==='basin' ? 'The terrain' : 'We can see'));
+      await p.waitForTimeout(1600);
+      await say("Where's the Sun's reflection now?");
+      const aligned = await p.evaluate(()=>updates.at(-1));
+      console.log(aligned);
+      assert.match(aligned, /straight ahead/);
+      if (reach === 'basin') assert.match(aligned, /Keep this tilt/);
+      if (process.env.GLINT_SHOTS) await p.screenshot({path:process.env.GLINT_SHOTS+'/'+reach+'.png'});
+    }
     assert.deepEqual(errors,[]);
     await browser.close();
     process.exit(0);

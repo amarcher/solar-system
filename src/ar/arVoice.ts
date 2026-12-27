@@ -6,7 +6,7 @@ import { mistBrief } from '../features/pilot/titanMist';
 import { ganymedeMapNote } from '../data/textureManifest';
 import { photographic } from '../features/pilot/kraken';
 import { pullBrief } from '../features/pilot/moonReading';
-import { titanReadingBrief } from '../features/pilot/titanReading';
+import { glintHint, titanReadingBrief } from '../features/pilot/titanReading';
 import type { TitanSite } from './titanSite';
 import {alignmentBrief} from '../features/pilot/alignment';
 import { ioHeatBrief, siteBrief, type IoSite } from '../features/pilot/ioHeat';
@@ -91,7 +91,7 @@ export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMod
     (titanMotion==='flight'?'Flying at Kraken Mare on a fixed heading. Look around freely. Select empty space or say “hover” to stop.':'Hovering at Kraken Mare. Face a direction and say “start flying” to change course.')+
     ' Offer “take me to the shore” to return to the original bank. No landing on liquid. ';
   if(virtual && surface)return controls+'[VR · Titan] '+(surface==='titan'?motion[titanMotion]:coast)+
-    (surface === 'kraken' && photographic ? mistBrief+' The map icon opens four coastal previews. Select a picture or say “show me the narrows” to jump to a stationary hover. The headland, islands and basin are other artistic viewpoints.' : '') +
+    (surface === 'kraken' && photographic ? mistBrief+glintHint+' The map icon opens four coastal previews. Select a picture or say “show me the narrows” to jump to a stationary hover. The headland, islands and basin are other artistic viewpoints.' : '') +
     ' The visitor can look around by turning their head. ' +
     (surface==='titan'
       ? 'Illustrated organic dunes inspired by Ahmakiq Undae, the Dragonfly landing region south of Selk Crater. No exact landing point is shown. Offer “show me Dragonfly’s landing map” for the region. The dark stones recall Huygens. Offer “Show me the Huygens photo” for the real surface at a different site. A parked Dragonfly model marks the starting area. Its finish and position are illustrative. Fly clear before landing. Offer “take me back to Dragonfly” for a stationary return to the starting site, or “show me Kraken Mare”.'

@@ -1,4 +1,6 @@
 import { selkAnswer } from '../dragonfly/selk';
+import { glintPath } from './glintPath';
+import { reflectionPitch, reflectionYaw } from './seaLight';
 import { photographic } from './kraken';
 import type { Cruise } from './flight';
 import { lander, titanFloor } from './titan';
@@ -10,6 +12,7 @@ export type TitanSample = {
   mare: boolean;
   speed: number;
   yaw: number;
+  pitch?: number;
   course?: number;
 };
 
@@ -27,13 +30,19 @@ export class TitanMeter {
     this.sample.speed = Math.hypot(dx, dz) / seconds;
     if (this.sample.speed > 0.05) this.sample.course = Math.atan2(-dx, -dz);
   }
-  place(mare: boolean, yaw: number, cruise?: Cruise) {
+  place(mare: boolean, yaw: number, cruise?: Cruise, pitch?: number) {
     this.sample.x = cruise?.east ?? 0;
     this.sample.z = cruise?.south ?? 0;
     this.sample.yaw = yaw;
+    this.sample.pitch = pitch;
     this.sample.height = cruise?.height ?? titanFloor(0, 0, mare) + 1.65;
     this.sample.mare = mare;
     this.ready = true;
+  }
+  glintCue() {
+    const { mare, x, z, height } = this.sample;
+    if (!this.ready || !mare || !photographic || !(height > 0)) return '';
+    return lightPath[glintPath(x, z, height).state];
   }
   answer(question: string, mare: boolean) {
     return titanReading(question, () => (this.ready && this.sample.mare === mare ? this.sample : undefined));
@@ -43,7 +52,11 @@ export class TitanMeter {
 export const titanReadingBrief =
   'The speaker icon controls imagined wind and shore sounds. Only the visitor can enable them. On request, offer “How high are we?” or “How fast are we going?” Use only the latest reading. These are simulated distances and speeds at the moment of the question.';
 
+export const glintHint = ' Offer “Where is the reflection?” for a live terrain check. Do not assume the glint is visible.';
+
 const subjects = {
+  glint:
+    /^(?:where is|where should (?:i|we) look to see|which way is|how far (?:away )?is|can (?:i|we) see|why (?:can(?:not|['’]t) (?:i|we) see|is (?:there )?no)|what is blocking|is (?:a |the )?(?:bank|cliff|land|shore) blocking) (?:the |that )?(?:sun is |solar )?(?:sun ?glint|glint|reflection)(?: from here)?$/,
   speed:
     /^(?:how fast (?:are we|am i) (?:going|flying|moving|traveling|travelling)|what is (?:our|my|the) (?:ground ?|flight )?speed)$/,
   height:
@@ -115,6 +128,33 @@ function waterline(s: TitanSample, ahead: boolean) {
   );
 }
 
+const lightPath = {
+  land: 'That spot is on land. Try “show me the basin” for open liquid.',
+  hidden: 'A bank hides the patch of liquid that would reflect the Sun. Try “show me the basin”.',
+  shadow: 'We can see toward the liquid, but a ridge blocks direct sunlight on that spot. Try “show me the basin”.',
+  open: 'The terrain leaves the light path open. Haze can soften the glint and waves spread it out.',
+};
+
+function glintReading(s: TitanSample) {
+  if (!s.mare) return 'We’re in the dunes. Ask to see Kraken Mare for the reflection.';
+  if (!photographic) return 'This simplified sea uses different lighting. Try the photographic Kraken Mare view.';
+  if (!(s.height > 0)) return 'Ask again from above the sea.';
+  const { distance, state } = glintPath(s.x, s.z, s.height);
+  const delta = reflectionYaw - s.yaw;
+  const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+  const degrees = (radians: number) => Math.round(Math.abs(radians) * 180 / Math.PI);
+  const bearing = degrees(turn) < 4 ? 'straight ahead'
+    : degrees(turn) > 176 ? 'behind you'
+    : degrees(turn) + ' degrees to your ' + (turn > 0 ? 'left' : 'right');
+  const point = 'In our model, a flat sea would reflect the Sun toward you from ' +
+    metres(distance) + ' away horizontally, ' + bearing + '. ';
+  if (state !== 'open') return point + lightPath[state];
+  const dip = reflectionPitch - (s.pitch ?? 0);
+  const tilt = degrees(dip) < 4 ? 'Keep this tilt.' :
+    'Look ' + degrees(dip) + ' degrees ' + (dip < 0 ? 'down' : 'up') + (s.pitch === undefined ? ' from level.' : '.');
+  return point + tilt + ' ' + lightPath.open;
+}
+
 export function titanReading(question: string, read: () => TitanSample | undefined) {
   const q = question
     .toLowerCase()
@@ -124,11 +164,12 @@ export function titanReading(question: string, read: () => TitanSample | undefin
     .replace(/\s+/g, ' ')
     .replace(/^(?:hey )?stella /, '')
     .replace(/^(?:can|could) you tell (?:us|me) /, '')
-    .replace(/ (?:now|right now|at the moment)$/, '');
+    .replace(/ (?:right now|now|at the moment)$/, '');
   const topic = Object.entries(subjects).find(([, pattern]) => pattern.test(q))?.[0];
   if (!topic) return;
   const s = read();
   if (!s) return 'The flight view is changing. Ask again when the camera settles.';
+  if (topic === 'glint') return glintReading(s);
   if (topic === 'speed')
     return s.speed < 0.05
       ? 'Our simulated ground speed was zero.'

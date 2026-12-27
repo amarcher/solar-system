@@ -5038,6 +5038,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           return {
             x: head.x, z: head.z, height: head.y, mare: a.mare, speed: a.speed,
             yaw: Math.atan2(-view.x, -view.z),
+            pitch: Math.atan2(view.y, Math.hypot(view.x, view.z)),
             course: a.motion === 'flight' ? Math.atan2(-a.course.x, -a.course.z) : undefined,
           };
         });

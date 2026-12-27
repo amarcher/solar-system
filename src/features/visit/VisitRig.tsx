@@ -1031,14 +1031,14 @@ export function VisitRig({
       }
     }
     titan.current.amount = landing && moon.id === 'titan' ? MathUtils.smoothstep(t, 0.42, 1) : 0;
-    if (meter && titan.current.amount === 1 && !pose?.dragonfly && !transfer.current)
-      meter.place(!!pose?.mare, skyAim.current.yaw, cruise);
     titan.current.reportDragonfly = visit.pilot?.reportDragonfly;
     titan.current.inspection = pose?.dragonfly;
     titan.current.instant = reduced;
     titan.current.field = MathUtils.clamp((wide < 0.8 ? 86 : 68) * surfaceZoom, 3, 112);
     titan.current.pitch = MathUtils.clamp(-0.095 + skyAim.current.pitch, -Math.PI / 2, Math.PI / 2);
     titan.current.yaw = skyAim.current.yaw;
+    if (meter && titan.current.amount === 1 && !pose?.dragonfly && !transfer.current)
+      meter.place(!!pose?.mare, skyAim.current.yaw, cruise, titan.current.pitch);
     titan.current.cruise = cruise;
     titan.current.descending = !!pose?.descent;
     if (!returning) titan.current.mare = pose?.mare;
