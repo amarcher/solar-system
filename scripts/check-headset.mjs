@@ -7904,7 +7904,10 @@ try {
       const pose=XRFrame.prototype.getViewerPose;
       XRFrame.prototype.getViewerPose=function(space){
         const view=pose.call(this,space);
-        if(view && window.waitingForTracking) Object.defineProperty(view,'emulatedPosition',{value:true,configurable:true});
+        if(view && window.waitingForTracking) {
+          window.poseStart ??= performance.now();
+          Object.defineProperty(view,'emulatedPosition',{value:true,configurable:true});
+        }
         return view;
       };
     });
@@ -8143,6 +8146,10 @@ try {
       assert.equal(await page.evaluate(()=>window.shellExits),0);
       if (process.env.LATE_TRACKING) {
         // A headset can start on a desk and acquire tracking much later.
+        if (process.env.POSE_SHOT) {
+          await page.waitForFunction(() => performance.now() - poseStart >= 4300);
+          await page.screenshot({path:process.env.POSE_SHOT});
+        }
         await page.waitForFunction(()=>panels().Titan && Math.abs(eye.parent.scale.x-.206/.35)<.001, null,{timeout:100000});
         const measure = async () => page.evaluate(() => {
           const center = scene.getObjectByName('Titan haze').getWorldPosition(scene.position.clone());
@@ -8153,6 +8160,11 @@ try {
           await page.waitForFunction(n=>draws>=n+48,start);
         };
         const initial = await measure();
+        const launch = (await log()).split('---')[0];
+        const callback = Number(launch.match(/(\d+) ms  first visible XR callback/)?.[1]);
+        const placement = Number(launch.match(/(\d+) ms  provisional room placement/)?.[1]);
+        console.log('Visible XR callback and provisional placement (ms)', callback, placement);
+        assert.ok(placement > callback && placement - callback < 4000, 'excessive orientation-only wait');
         await page.evaluate(()=>{
           device.position.x+=.55;
           device.position.y+=.25;

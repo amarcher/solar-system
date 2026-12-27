@@ -1301,6 +1301,12 @@ Run npm run test:explorer to exercise a corrupt candidate, network loss, a share
 
 Check with PARTS=1 in check-dragonfly and check-guide, and XR_LESSON=craft in check-headset with XR_GUIDE set to the scripted conversation server, with and without ROOM_GUIDE=1. Inspect stereo placement, the moving sample, highlight removal, return to the original site and transitions to rotor inspection. Voice transport and headset poses in these checks are simulated.
 
+### Quest startup while tracking settles
+
+Room mode can show a provisional scene after a second of visible orientation samples. A tracked position still needs 20 consecutive frames for placement or realignment. Hidden sessions reset the initial wait. With no pose, or in native VR without room realignment, the longer fallback stays in place.
+
+Run `XR_BOOT=1 LATE_TRACKING=1 node scripts/check-headset.mjs http://localhost:4422` against a preview on that port. On USB, use `node scripts/read-quest-log.mjs` to compare handoff, first visible XR callback and placement. Callback gaps of five seconds or more are recorded separately. Check headset sleep and visibility before attributing a gap to rendering.
+
 ### Quest launch after the worker sleeps
 
 After an idle interval on Quest 3, the first installed navigation waited more than 65 seconds before workerStart. A second attempt at the library start URL showed the old worker stuck starting with no controlled windows and a replacement waiting. Stopping the stalled worker released the pending launch. The JS timeout in openRoom covers only the subsequent network request.

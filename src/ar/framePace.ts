@@ -20,6 +20,13 @@ export function framePace(name: string, limit?: number) {
         reset();
         return;
       }
+      // The Quest can suspend callbacks without sending visibilitychange.
+      // Preserve the gap independently, including a possible real stall,
+      // instead of reporting 0 fps for an entire window with no samples.
+      if (delta >= 5) {
+        reset();
+        return name + ' XR callback gap ' + Math.round(delta * 1000) + ' ms';
+      }
       seconds += delta;
       count++;
       worst = Math.max(worst, delta);

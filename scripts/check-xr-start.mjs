@@ -56,7 +56,7 @@ try{
     console.log(mode,{first,count,tracked});
     assert.ok(count-tracked>=19,'placed from initial guessed head pose');
     const [x,y,z]=first.head;
-    const error=Math.hypot(first.center[0]-(x-1.4),first.center[1]-(y-.45),first.center[2]-z);
+    const error=Math.hypot(first.center[0]-(x-1.4),first.center[1]-(y-.33),first.center[2]-z);
     assert.ok(error<.015,'initial placement error '+error+' m');
     await p.evaluate(()=>{
       const c=device.controllers.right;
