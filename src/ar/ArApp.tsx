@@ -20,6 +20,7 @@ import { ArScene, type WebReturn } from './ArScene';
 import { Launching, SceneFailure } from './Launching';
 import { readChapter } from '../journey/chapterLink';
 import { linkedJourney, routes } from '../journey/routes';
+import { linkedOcean } from '../features/ocean/link';
 import { linkedBodyId, linkedStudy } from './arLink';
 import { finishLaunch, retryOnFirstFrame, subscribeLaunch, fromAppShell, givenWay, launchUnderWay, linkedPath, note, openedAsApp, readLaunchLog, showingLaunchLog, takeLaunchSession } from './launch';
 import { createSceneStatus } from './sceneStatus';
@@ -291,9 +292,10 @@ export default function ArApp() {
     if (!['/', '/ar', '/ar/'].includes(path) || values.length!==1) return;
     if (values[0]==='apollo11' || values[0]==='orion-flyby' || values[0]==='earthset' || values[0]==='haumea' || values[0]==='odyssey' || values[0]==='gale-sunset' || values[0]==='gaia' || values[0]==='solargraph' || values[0]==='sunsets' || values[0]==='huygens-descent' || values[0]==='huygens' || values[0]==='hexagon') return values[0];
   });
+  const [oceanLink] = useState(() => linkedOcean(linkedPath ?? '/ar'+location.search));
   const approachLink=linkedStudy(linkedPath ?? '/ar'+location.search)==='approach';
   const lunarLink=linkedStudy(linkedPath ?? '/ar'+location.search)==='lunar';
-  const linked = useRef(transitLink ? 'io-transit' : lunarLink?'lunar':approachLink?'jupiter':observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath)));
+  const linked = useRef(oceanLink?.moon ?? (transitLink ? 'io-transit' : lunarLink?'lunar':approachLink?'jupiter':observationLink ?? (moonLink ? null : sizes ? 'diameters' : chapter ? routes[chapter.id].chapters[chapter.index].scene : linkedBodyId(linkedPath))));
   useEffect(() => {
     if (!active || !linked.current) return;
     const timer = setInterval(() => {
@@ -307,6 +309,7 @@ export default function ArApp() {
       const opened = transitLink ? controls.current.openPass() : sizes ? controls.current.showDiameters?.(sizes)
         : chapter ? controls.current.openChapter?.(chapter)
         : observationLink==='apollo11' || observationLink==='orion-flyby' || observationLink==='earthset' || observationLink==='haumea' || observationLink==='odyssey' || observationLink==='gale-sunset' || observationLink==='huygens-descent' || observationLink==='huygens' || observationLink==='hexagon' ? controls.current.showPhoto(observationLink)
+        : oceanLink ? controls.current.openDive(oceanLink)
         : study ? controls.current.openStudy(study,linkedPath?.split('?')[1] ?? location.search)
         : controls.current.flyTo(linked.current);
       if (!opened) return;
@@ -315,7 +318,7 @@ export default function ArApp() {
       clearInterval(timer);
     }, 250);
     return () => clearInterval(timer);
-  }, [active, chapter, sizes, observationLink, lunarLink, approachLink, transitLink]);
+  }, [active, chapter, sizes, observationLink, lunarLink, approachLink, transitLink, oceanLink]);
 
   // Leaving the room is leaving the app: in the headset the page behind the session is never shown,
   // so staying on it would strand the viewer in an empty room with nothing to press.

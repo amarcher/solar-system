@@ -9,6 +9,7 @@ import {Passage,passageRequest} from './features/neptune/passage';
 import {Seasons,seasonEntry,seasonLaunch} from './features/seasons/model';
 import {moonRoute} from './features/mercury/polar';
 import {Dawn,requestShackleton,route as mercuryRoute,requestIce,requestDawn} from './features/mercury/dawn';
+import { linkedOcean, type OceanStop } from './features/ocean/link';
 import {Dive,diveRequest,probeRequest,europaRoute,type Sea} from './features/ocean/dive';
 import {linkedExposure, type Exposure} from './features/plumes/photos';
 import {Plumes,plumeRequest,route as plumeRoute} from './features/plumes/model';
@@ -1125,7 +1126,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(site!=='equator')return dawn.brief();
     return 'Opening Mercury’s double sunrise. Wait for the terrain.';
   };
-  const openOcean=useCallback((body:Sea, probe=false)=>{
+  const openOcean=useCallback((body:Sea, stop:OceanStop='ice')=>{
     sceneChoices.current?.close();
     setToolbarOpen(false);
     setFlight(null);
@@ -1136,7 +1137,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       goToMoon(body==='europa'?'jupiter':'saturn',body);
     }
     const view=new Dive(body,reducedMotion);
-    if(probe)view.showProbe();
+    view.arrive(stop);
     setSection(view);
     return 'Opening '+view.title+'. Wait for arrival.';
   },[atEuropa,atEnceladus,closeIce,goToMoon,reducedMotion]);
@@ -1167,7 +1168,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dawn)&&requestIce(message,world?.id==='mercury'))return openDawn('prokofiev');
     if(!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dawn)&&requestDawn(message,world?.id==='mercury'))return openDawn();
     if(probeRequest(message)&&!wideOrbit&&!cinemaMode&&!gallery.current?.open)
-      return interior instanceof Dive && interior.body==='europa' ? interior.command(message,closeInterior) : openOcean('europa',true);
+      return interior instanceof Dive && interior.body==='europa' ? interior.command(message,closeInterior) : openOcean('europa','cryobot');
     const sea=diveRequest(message,expedition??world?.id);
     if(sea&&!wideOrbit&&!cinemaMode&&!gallery.current?.open&&!(interior instanceof Dive && interior.body===sea))return openOcean(sea);
   };
@@ -1202,7 +1203,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if(atMoon&&linkedPole.current){linkedPole.current=false;openDawn('shackleton')}
     if(atMercury&&linkedDawn.current){linkedDawn.current=false;openDawn(new URLSearchParams(location.search).get('site')==='prokofiev'?'prokofiev':'equator')}
     if((atEuropa||atEnceladus)&&linkedDive.current){
-      linkedDive.current=false;linkedPlumes.current=false;openOcean(atEuropa?'europa':'enceladus',atEuropa && new URLSearchParams(location.search).get('cryobot')==='1');
+      linkedDive.current=false;linkedPlumes.current=false;
+      openOcean(atEuropa?'europa':'enceladus',linkedOcean(location.pathname+location.search)?.stop);
     }
     if(atEnceladus&&linkedPlumes.current){linkedPlumes.current=false;openPlumes("",linkedExposure(location.search))}
     if (atMoon && linkedApollo.current) {
@@ -1220,7 +1222,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     }
   });
   const cassiniId=interior instanceof Plumes ? interior.photo?.source.id : undefined;
-  const cryobot=interior instanceof Dive && interior.probeStage!=='hidden';
+  const oceanStop=interior instanceof Dive ? interior.link.stop : undefined;
   const prokofiev=interior instanceof Dawn && !!interior.polar;
   const balloon=interior instanceof Descent && interior.balloon ? (interior.thermal?'thermal':'1') : undefined;
   const footprint=interior instanceof JupiterSection?interior.footprint:undefined;
@@ -1234,7 +1236,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       return;
     }
     if(url.pathname===europaRoute||url.pathname===plumeRoute){
-      if(cryobot)url.searchParams.set('cryobot','1');
+      if(oceanStop==='floor' && !url.searchParams.has('journey'))url.searchParams.set('depth','floor');
+      else url.searchParams.delete('depth');
+      if(oceanStop==='cryobot')url.searchParams.set('cryobot','1');
       else url.searchParams.delete('cryobot');
       url.searchParams.delete('ocean');
       url.searchParams.delete('plumes');
@@ -1268,7 +1272,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       if(key==='pale'||key==='encounter'||key==='seasons')url.searchParams.delete('moment');
     }
     if(url.href!==location.href)history.replaceState(history.state,'',url);
-  },[interior,yearOrigin,footprint,prokofiev,cassiniId,balloon,cryobot]);
+  },[interior,yearOrigin,footprint,prokofiev,cassiniId,balloon,oceanStop]);
   useSyncExternalStore(interior?.subscribe??emptySubscription,interior?.snapshot??emptySection);
   const meetings = useJovianMeeting(!!worldDock && world.id === 'jupiter' && mode === 'orrery');
   function readJupiter(message: string) {
@@ -1920,7 +1924,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     // eslint-disable-next-line react-hooks/exhaustive-deps -- missionTick is intentional to force recompute
   }, [currentMission, missionTick]);
 
-  const host=useMemo(()=>expedition?{start:expedition,skyWindow:shadow.surface,openFlight,cryobot:()=>openOcean('europa',true),mapOpen:!!dragonfly.view,dragonfly:dragonfly.choose,news:news.open,followNews:news.follow,exit:backFromFlight,publish:setFlight,
+  const host=useMemo(()=>expedition?{start:expedition,skyWindow:shadow.surface,openFlight,cryobot:()=>openOcean('europa','cryobot'),mapOpen:!!dragonfly.view,dragonfly:dragonfly.choose,news:news.open,followNews:news.follow,exit:backFromFlight,publish:setFlight,
     micNotice:voice.micError?(voice.micError==='not-allowed'?'Microphone permission denied. You can still type commands.':'Stella could not connect. You can still type commands.'):undefined,
     dismissNotice:voice.clearMicError,
     stella:voice.agentId && (voice.status!=='off'||stella.available)?voice.toggle:undefined,talking:voice.status!=='off'}:undefined,

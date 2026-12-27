@@ -18,6 +18,7 @@ try {
     });
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
     await p.addInitScript(() => {
+      navigator.clipboard.writeText = async (text) => { window.copiedDive = text; };
       const connect = GainNode.prototype.connect;
       GainNode.prototype.connect = function (target, ...args) {
         if (target === this.context.destination) {
@@ -129,6 +130,12 @@ try {
       assert.equal(await p.evaluate(depth), held, 'probe moved while paused');
       await press('Resume motion');
       await p.waitForFunction(() => find('Beneath the ice of Europa').position.y === 31);
+      await press('About the ocean');
+      await press('Copy ocean link');
+      const floor = await p.evaluate(() => window.copiedDive);
+      assert.equal(floor, baseURL + '/planets/jupiter/moons/europa?ocean=1&depth=floor');
+      await p.goto(floor);
+      await p.waitForFunction(() => find('Beneath the ice of Europa')?.position.y === 31);
       await press('Ascend to the ice');
       await p.waitForFunction(() => find('Beneath the ice of Europa').position.y === 0);
       await press('About the ocean');
@@ -145,6 +152,9 @@ try {
       await p.waitForFunction(() => find('Europa cryobot').material.uniforms.nose.value < 1.401);
       assert.ok(p.url().includes('cryobot=1'));
       await press('About the ocean');
+      await press('Copy ocean link');
+      assert.equal(await p.evaluate(() => window.copiedDive),
+        baseURL + '/planets/jupiter/moons/europa?ocean=1&cryobot=1');
       await press('Why might Europa’s ocean stay liquid?');
       await p.getByTitle('The return tug').waitFor();
       await press('Show Io’s tide on Europa');

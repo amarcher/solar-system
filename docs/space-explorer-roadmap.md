@@ -1732,3 +1732,13 @@ The streams illustrate imagined currents. Their shape and speed convey relative 
 [NASA’s cryobot concept](https://science.nasa.gov/science-research/science-enabling-technology/digging-deeper-to-find-life-on-ocean-worlds/) uses heat to melt ice. The view cuts from the surface to an observer below the shell for the last seconds of an imagined arrival. The probe, colors, flecks, lamp and timing are illustrative. The shader changes the local lighting and darkens the passage as the nose reaches the ice. There is no thermal simulation or continuous traversal of the shell.
 
 Run the Ocean Worlds checks above. The scripted guide exercises the spoken command and the simulated headset tests use both voice and the notes action. The headset observer stays in place. Reduced motion shows the end pose immediately. Check visibility with tracked head turns and real device performance separately.
+
+### Share a dive between the browser and Quest
+
+Open About the ocean to copy a link to the ice ceiling, the floor, or the Europa cryobot replay. A compatible browser also offers the headset icon here. The link shares the selected endpoint, including while travelling. It leaves out head position, tracking, microphone, lamp state and elapsed time. A shared cryobot starts from the beginning unless reduced motion is active.
+
+In passthrough, the installed app focuses on the moon. Select the gold star to enter the requested dive. Asking Stella to show the cryobot from the room can also prepare this action. Selecting Back to my room leaves the ocean. Choosing VR at launch opens the dive directly. Guided chapter links keep their journey.
+
+Run the Ocean Worlds browser checks above. For simulated stereo on the local scripted guide use
+`XR_GUIDE=http://localhost:4396 XR_JOURNEY=1 ROOM_GUIDE=1 XR_SPACE=1 OCEAN_ENTRY=1 OUTER_LINK='/planets/jupiter/moons/europa?ocean=1&cryobot=1' node scripts/check-headset.mjs http://localhost:4396`.
+Repeat with `OUTER_LINK='/planets/saturn/moons/enceladus?ocean=1&depth=floor'`. For a direct VR transfer use the Europa command without ROOM_GUIDE or XR_SPACE and with `OCEAN_BROWSER='/ar?ocean=1&moon=europa&cryobot=1'`. Check headset visibility, the first frame back and returning to a different moon on device.

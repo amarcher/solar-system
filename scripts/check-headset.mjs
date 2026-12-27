@@ -202,7 +202,7 @@ try {
       });
     }
     const lesson = process.env.XR_LESSON;
-    await p.goto(process.env.OUTER_LINK ? '/ar?launch=app&link='+encodeURIComponent(process.env.OUTER_LINK)
+    await p.goto(process.env.OCEAN_BROWSER ? process.env.OCEAN_BROWSER : process.env.OUTER_LINK ? '/ar?launch=app&link='+encodeURIComponent(process.env.OUTER_LINK)
       : process.env.DISR ? (room ? '/ar?observation=huygens-descent' : '/ar?launch=app&link='+encodeURIComponent('/?observation=huygens-descent'))
       : process.env.IO_CONTACT ? (room ? '/ar?scene=io-transit' : '/ar?launch=app&link='+encodeURIComponent('/?scene=io-transit'))
       : process.env.IO_SECTION ? '/ar?launch=app&link='+encodeURIComponent('/?scene=io-flex&section=io')
@@ -1244,6 +1244,72 @@ try {
         await p.waitForFunction(name => !!panels()[name], label);
         await select(label);
       };
+      if (process.env.OCEAN_ENTRY) {
+        const link = new URL(process.env.OUTER_LINK, guide.href);
+        const moon = link.pathname.endsWith('europa') ? 'Europa' : 'Enceladus';
+        const probe = link.searchParams.has('cryobot');
+        const enter = probe ? 'Watch the cryobot' : 'Enter ' + moon + ' ocean';
+        const ocean = 'Beneath the ice of ' + moon;
+        await p.waitForTimeout(1200);
+        console.log(await p.evaluate(()=>[Object.keys(panels()),messages.at(-1)?.slice(0,200)]));
+        if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'-start.png'});
+        if (room) {
+          await context('Only the visitor can enter the ocean');
+          await say(probe ? 'Show me the cryobot' : 'Dive under the ice');
+          await p.waitForTimeout(500);
+          assert.ok(await p.evaluate(()=>!panels()['Back to my room'] && !scene.getObjectByName('Ocean exhibit')));
+          // Capture the first ocean frame and the first frame back in
+          // passthrough. A later screenshot can miss a one-frame blackout.
+          await p.evaluate(() => {
+            const after = scene.onAfterRender;
+            window.crossings = [];
+            scene.onAfterRender = function(renderer, s, camera, ...args) {
+              after.call(this, renderer, s, camera, ...args);
+              const submerged = !!s.getObjectByName('Ocean exhibit');
+              if (camera !== eye || submerged !== (crossings.length === 0)) return;
+              const gl = renderer.getContext();
+              crossings.push(camera.cameras.map(({viewport:{x,y,z:w,w:h}}) => {
+                const row = new Uint8Array(w * 4);
+                gl.readPixels(x,y+Math.floor(h/2),w,1,gl.RGBA,gl.UNSIGNED_BYTE,row);
+                if (gl.getError()) throw Error('Ocean readback failed');
+                // Jupiter and the moons can cover most of the center row
+                // on return. Count lit bodies as well as open passthrough.
+                let visible = 0;
+                for (let j=0;j<row.length;j+=4) {
+                  const lit = Math.max(row[j],row[j+1],row[j+2]) > 8;
+                  if (submerged ? lit && row[j+3]>240 : lit || row[j+3]<200) visible++;
+                }
+                return visible / w;
+              }));
+              if (crossings.length === 2) scene.onAfterRender = after;
+            };
+          });
+          await press(enter);
+        }
+        await p.waitForFunction(name=>!!scene.getObjectByName(name),ocean);
+        assert.equal(await p.evaluate(name=>scene.getObjectByName(name).position.y,ocean),
+          link.searchParams.get('depth')==='floor'?31:0);
+        if (probe) {
+          await p.evaluate(()=>device.quaternion.set(Math.sin(.3),0,0,Math.cos(.3)));
+          await p.waitForFunction(()=>scene.getObjectByName('Europa cryobot')?.material.uniforms.nose.value < 1.401);
+          await context('A cryobot would use heat');
+        } else assert.ok(await p.evaluate(()=>!scene.getObjectByName('Europa cryobot')));
+        if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'-dive.png'});
+        await press(room?'Back to my room':'Back to '+moon);
+        await p.waitForFunction(()=>!scene.getObjectByName('Ocean exhibit'));
+        if (room) {
+          await p.waitForFunction(()=>crossings.length === 2);
+          const fractions = await p.evaluate(()=>crossings);
+          console.log('First visible ocean and room fractions',fractions);
+          assert.ok(fractions.every(pair=>pair.length === 2 && pair.every(f=>f>.1)));
+          if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'-return.png'});
+        }
+        assert.ok(await p.evaluate(name=>!panels()[name],enter));
+        assert.deepEqual(guideErrors,[]);
+        console.log('Ocean link and return',moon,probe,room);
+        await browser.close();
+        process.exit(0);
+      }
       if(process.env.SITE_JOURNAL) {
         const wait=label=>p.waitForFunction(key=>!!panels()[key],label);
         const snap=async()=>p.evaluate(()=>{

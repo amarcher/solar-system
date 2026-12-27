@@ -174,6 +174,7 @@ export interface ArControls {
   align:(request:AlignmentRequest|'pause'|'play')=>string;
   compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
+  openDive: (link: import('../features/ocean/link').OceanLink) => boolean;
   openStudy: (body:'approach'|'shackleton'|'earth-year'|'saturn-year'|'lunar'|'solargraph'|'gaia'|'sunsets'|'rings'|'pale'|'neptune'|'uranus'|'earth'|'jupiter'|'enceladus'|'oceans'|'mercury'|'venus',query?:string)=>boolean;
   flyTo: (id: string | null) => boolean;
   /** One step back: from a moon to its planet, from a planet or the Sun to the room. False if the scene is not ready. */
@@ -208,7 +209,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
     return '[Size comparison] ' + a.name + ' on the left (' + a.diameter + ' km across), ' +
       b.name + ' on the right (' + b.diameter + ' km). The spheres share a diameter scale. The gap, spin and lighting are illustrative.' + ringReading(view.diameterPair) + ' Say “back to orbits” to return.' + (moonRuler(view.diameterPair) ? ' Offer “show their real distance”.' : '');
   }
-  if (view?.diveEntry) return 'The shared underwater chapter is waiting in the room. Only the visitor can enter the ocean. Invite them to select “' + view.diveEntry + '”. Wait for the dive before describing the scene.';
+  if (view?.diveEntry) return 'The underwater view is waiting in the room. Only the visitor can enter the ocean. Invite them to select “' + view.diveEntry + '”. Wait for the dive before describing the scene.';
   const context = describeView(id, view) +
     (view?.openJourneys?' Offer “show me the journeys” for a picture gallery without leaving the overview.':'') +
     (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (!view?.windowWorld && view?.journey?.brief?' '+view.journey.brief:'');
@@ -400,7 +401,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             return 'Opening a window to Kraken Mare in the room. Wait for confirmation. Only the visitor can enter.';
           if(view.diveEntry) {
             view.requestControls('show');
-            return 'The star enters the shared ocean only. End the journey before choosing a different destination.';
+            return 'The star opens the ocean. Ask the visitor to select it or go back to choose a different destination.';
           }
           if(view.windowWorld){
             view.requestControls('show');

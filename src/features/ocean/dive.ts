@@ -1,3 +1,4 @@
+import type { OceanLink, OceanStop } from './link';
 import type { useOceanSound } from './oceanSound';
 import { MathUtils } from 'three';
 
@@ -87,6 +88,16 @@ export class Dive {
   }
   magnify(z: number) {
     this.zoom = MathUtils.clamp(z, 0.76, 3);
+  }
+  get link(): OceanLink {
+    return { moon: this.body, stop: this.deep ? 'floor' : this.probeStage === 'hidden' ? 'ice' : 'cryobot' };
+  }
+  arrive(stop: OceanStop) {
+    if (stop === 'cryobot') this.showProbe();
+    else if (stop === 'floor') {
+      this.progress = 1;
+      this.depth(true);
+    }
   }
   private elapsed?: number;
   get probeStage() {
