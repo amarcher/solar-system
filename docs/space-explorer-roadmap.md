@@ -1820,3 +1820,11 @@ Run `WORLD=Uranus XR_CLOUD=1 XR_GUIDE=$BASE_URL node scripts/check-headset.mjs "
 Drag away and choose the arc icon under More. “Where are the rings?” gives directions. “Look at the rings” turns the web camera without steering the flight. Both requests also work from Saturn’s clouds. If the rings are nearly edge-on or below the horizon, Stella explains how to reposition. In a headset the visitor always makes the turn.
 
 Run `BASE_URL=http://localhost:4463 node scripts/check-ring-sky.mjs` to sample the projected Epsilon arc before and after changing direction, and check an uninterrupted course on desktop and a stationary reduced-motion touch view. Use `URANUS_SKY=1 node scripts/check-guide.mjs http://localhost:4396` on the scripted guide server. Repeat the Uranus headset test above, the Saturn shadow flight and the Uranus cloud flight checks for mouse and touch.
+
+### Saturn’s shadows above the tiger stripes
+
+Open [Enceladus plumes](https://spaceexplorer.tech/planets/saturn/moons/enceladus?plumes=1) and fly through the jets. Look for the thin line across Saturn and the broader dark bands below it in this south-up view. Tap Saturn or say “Show me the ring shadows”. Tap again, use Back or say “Back to the wide view”. The saved framing returns while the flight keeps its place in time. In VR, turn toward the bright crescent yourself. The tabletop stays a moon model.
+
+Sunlight is staged, not tied to today's date. The shader traces toward the Sun using the shared [Saturn ring radii](https://pds-rings.seti.org/saturn/saturn_rings_table.html) and illustrated opacity. For comparison see [Cassini near equinox](https://science.nasa.gov/photojournal/narrow-band/), when the Sun was much closer to the ring plane, and [Cassini’s ice jets](https://science.nasa.gov/resource/bursting-at-the-seams/). The spray and camera path are artistic reconstructions.
+
+Run `SHOTS=1 node scripts/check-enceladus.mjs http://localhost:4465` against a build. The check enters the detail on desktop and touch, removes only the ring shadow from a paused frame, restores it, compares pixels and returns to the original zoom. Repeat the PLUMES scripted guide and headset checks above. Inspect the shadow contrast and thin rings in a worn headset.

@@ -90,3 +90,40 @@ describe('Enceladus plume illustration', () => {
     expect(plumeRequest('Show me the tiger stripes', true)).toBe(true);
   });
 });
+
+it('returns from Saturn to the chosen bearing and lens without rewinding the crossing', () => {
+  const m = new Plumes(true);
+  const back = vi.fn();
+  m.go('pass');
+  m.drag(0.04, 0.15);
+  m.magnify(1.2);
+  m.advance(0.05);
+  const crossing = m.crossing;
+  expect(m.command('Why are the rings so thin?', back)).toContain('edge-on');
+  expect(m.inspectingShadow).toBe(false);
+  m.command('Show me the ring shadows', back);
+  expect(m.zoom).toBeGreaterThan(2);
+  m.advance(0.05);
+  expect(m.crossing).toBeGreaterThan(crossing);
+  m.pause();
+  const held = m.time;
+  m.command('Look at the ring shadow', back);
+  m.command('Back', back);
+  expect(m.target).toBeCloseTo(0.04, 12);
+  expect([m.pitch, m.zoom]).toEqual([0.15, 1.2]);
+  expect(m.time).toBe(held);
+  expect(m.paused).toBe(true);
+  expect(back).not.toHaveBeenCalled();
+  m.inspectShadow();
+  m.go('pole');
+  expect(m.inspectingShadow).toBe(false);
+});
+
+it('offers the shadow direction without steering a headset', () => {
+  const m = new Plumes(true, true, true);
+  m.go('pass');
+  const aim = [m.target, m.pitch, m.zoom];
+  expect(m.command('Show me the ring shadows', vi.fn())).toContain('Turn toward Saturn');
+  expect([m.target, m.pitch, m.zoom]).toEqual(aim);
+  expect(m.inspectingShadow).toBe(false);
+});

@@ -43,6 +43,7 @@ try {
             const ice = scene.getObjectByName('Enceladus south pole');
             if (ice && cam.isPerspectiveCamera) {
               const eye = ice.worldToLocal(cam.getWorldPosition(ice.position.clone()));
+              window.plumeLens = cam.zoom;
               clearance.push((eye.length() - 1) * 252);
             }
           };
@@ -116,6 +117,52 @@ try {
       await press('Fly through the plumes');
       await p.waitForTimeout(2680);
       await shot('pass');
+      // Isolate the ring shadow from the surface map and the moving jets.
+      // Use the same paused camera in both renders, including on touch.
+      await press('Pause motion');
+      const wide = await p.evaluate(() => plumeLens);
+      await at(width * .42, height * .50);
+      await p.waitForFunction(z => plumeLens > 2.15*z, wide);
+      await p.waitForTimeout(touch ? 100 : 1000);
+      await shot('shadow');
+      const shadow = await p.evaluate(async () => {
+        const planet = find('Saturn cloud tops');
+        const scene = visits.find(s => s.getObjectByName(planet.name) === planet);
+        const read = () => new Promise(resolve => {
+          const original = scene.onAfterRender;
+          scene.onAfterRender = function(renderer, ...rest) {
+            scene.onAfterRender = original;
+            original.call(this, renderer, ...rest);
+            const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+            const data = new Uint8Array(w*h*4);
+            gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+            resolve(data);
+          };
+        });
+        const mat = planet.material, shader = mat.fragmentShader;
+        const shaded = await read();
+        mat.fragmentShader = shader.replace(/float transmission=[^;]+;/, 'float transmission=1.;');
+        mat.needsUpdate = true;
+        const unshaded = await read();
+        mat.fragmentShader = shader;
+        mat.needsUpdate = true;
+        const restored = await read();
+        let darker = 0, brighter = 0, drift = 0;
+        for (let i=0;i<shaded.length;i+=4) {
+          if (unshaded[i]-shaded[i]>16) darker++;
+          if (shaded[i]-unshaded[i]>16) brighter++;
+          if (Math.abs(shaded[i]-restored[i])>2) drift++;
+        }
+        return {darker,brighter,drift};
+      });
+      console.log({touch,shadow});
+      assert.ok(shadow.darker > 400);
+      assert.equal(shadow.brighter,0);
+      assert.equal(shadow.drift,0);
+      if (touch) await at(width*.5,height*.52);
+      else await p.keyboard.press('Escape');
+      await p.waitForFunction(z => Math.abs(plumeLens-z)<.001,wide);
+      await press('Resume motion');
       if (process.env.FULL_PASS && !touch) await p.waitForTimeout(32000);
       const heights = await p.evaluate(() => clearance);
       assert.ok(heights.length > 30);

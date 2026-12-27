@@ -218,7 +218,10 @@ export function StudyDialog({
   const listen = useDotNarration(portrait, talking);
   const flight = model instanceof Passage ? model : undefined;
   const year = model instanceof Seasons ? model : undefined;
-  const returnFromView=()=>{if(!plume?.leavePhoto() && !year?.leaveExperiment())back();};
+  const returnFromView = () => {
+    if (plume?.inspectingShadow) plume.inspectShadow(true);
+    else if (!plume?.leavePhoto() && !year?.leaveExperiment()) back();
+  };
   const dismiss = () => {
     if (cinema) setCinema(false);
     else if (notes) read(false);
@@ -365,6 +368,7 @@ export function StudyDialog({
               ? undefined
               : model.pick?.((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight);
           if (hit === 'ice') plume?.tap();
+          else if (hit === 'saturn') plume?.inspectShadow();
           else if (hit && model instanceof JupiterSection) model.tap(hit);
           else if (cinema) setCinema(false);
         }}
@@ -390,7 +394,7 @@ export function StudyDialog({
                       : sea
                         ? 'Back to ' + sea.name
                         : plume
-                          ? plume.photo ? returnAction : fromStory ? 'Back to the story' : 'Back to Enceladus'
+                          ? plume.photo ? returnAction : plume.inspectingShadow ? 'Back to the flyover' : fromStory ? 'Back to the story' : 'Back to Enceladus'
                           : 'Back to Jupiter',
             returnFromView,
           )}
@@ -642,12 +646,18 @@ export function StudyDialog({
               <p>{model.note}</p>
               {limits}
               <p>
-                Drag to turn. Tap the globe to see the fractures. The flyover crosses the pole in 32 seconds.
+                Drag to turn. Tap Enceladus to see the fractures. During the 32-second flyover, tap Saturn
+                to inspect the shadows. Tap it again to return.
                 Jet motion runs at 180× and the two test grains at 240×.
               </p>
               <a href={cassini} target="_blank" rel="noreferrer">
                 Cassini · Enceladus and the E ring ↗
               </a>
+              {plume?.view === 'pass' && (
+                <a href="https://science.nasa.gov/photojournal/narrow-band/" target="_blank" rel="noreferrer">
+                  Cassini · Ring shadows near equinox ↗
+                </a>
+              )}
               <a href={survey} target="_blank" rel="noreferrer">
                 Jet locations · PIA17188 ↗
               </a>
