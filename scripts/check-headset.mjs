@@ -6925,6 +6925,35 @@ try {
       await browser.close();
       process.exit(0);
     }
+    if (process.env.COAST_CRAFT) {
+      const grid=()=>p.evaluate(()=>scene.getObjectByName('Titan surface').children[1].material.uniforms.gridCenter.value.toArray());
+      const shore=()=>p.waitForFunction(()=>!!panels()['Fly over Kraken Mare']);
+      const parked=()=>p.waitForFunction(()=>scene.getObjectByName('Dragonfly LV')?.visible);
+      await say('Show me Kraken Mare');
+      await shore();
+      await say('Show me the narrows');
+      await p.waitForTimeout(950);
+      const start=await grid();
+      await say('Inspect Dragonfly');
+      await context('Beside the parked Dragonfly');
+      await parked();
+      await p.waitForTimeout(650);
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'-xr.png'});
+      await say('Back to my spot');
+      await shore();
+      assert.deepEqual(await grid(),start);
+      await say('Show me Dragonfly’s drill');
+      await parked();
+      await p.waitForFunction(()=>scene.getObjectByName('Dragonfly LV')?.material.uniforms.craftFocus.value===3);
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'-xr-drill.png'});
+      await say('Back to my spot');
+      await shore();
+      assert.deepEqual(await grid(),start);
+      assert.deepEqual(guideErrors,[]);
+      console.log('Stereo shore position after both returns',start);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.TITAN_READINGS) {
       const ask = async text => {
         await say(text);

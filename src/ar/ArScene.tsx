@@ -112,7 +112,7 @@ import { recordCenter } from '../features/pilot/recordPick';
 import { rainAnswer, rainfall, weatherChange, wetSky, type Shower } from '../features/pilot/titanRain';
 import { compareMist } from '../features/pilot/titanMist';
 import { ringAnswer, RingPointer, traceBand, type RingContact } from '../components/scene/ringShadow';
-import { craftReading, type CraftPart } from '../features/dragonfly/parts';
+import { coastHardware, craftReading, type CraftPart } from '../features/dragonfly/parts';
 import { StormGuide } from '../features/pilot/stormGuide';
 import { NewsPhoto } from './NewsPhoto';
 import { coastView } from './cassini';
@@ -1026,6 +1026,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     clock: { value: number };
     shower?: Shower;
     previous?: Saved;
+    coast?: { spot: Saved; clock: { value: number }; paused: boolean; shower?: Shower; departure?: Saved };
     saved?: boolean;
     browsing?: boolean;
     departure?: Saved;
@@ -1642,7 +1643,19 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
   function inspectDragonfly(part?: CraftPart){
     if(!surface)return showCraft();
-    if(!selectable || !surface || byVehicle)return false;
+    if (surface.site === 'kraken' && !signal && !photo) {
+      const head = trackedHead();
+      const step = stepToDragonfly(titanAnchor('titan', head, heading()), head);
+      if (!step) return false;
+      const coast = { spot: titanSpot(surface.anchor, head), clock: surface.clock,
+        paused: surface.paused, shower: surface.shower, departure: surface.departure };
+      if (part) setMark({model:step.anchor,part});
+      setLanding({ session, site:'titan', ...step, coast, fromMap:surface.fromMap,
+        clock:{value:0}, paused:reducedMotion });
+      controls.show(2);
+      return true;
+    }
+    if(!selectable || byVehicle)return false;
     const step=stepToDragonfly(surface.anchor,trackedHead());
     if(!step)return false;
     if (part) setMark({model:step.anchor,part});
@@ -1660,6 +1673,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
   function leaveDragonfly(){
     if(!surface?.previous)return false;
+    if (surface.coast) {
+      const {spot, ...state} = surface.coast;
+      const anchor = titanAnchor('kraken',trackedHead(),heading(),spot);
+      setLanding({session,site:'kraken',anchor,fromMap:surface.fromMap,...state});
+      controls.show(3);
+      return true;
+    }
     const anchor=titanAnchor('titan',trackedHead(),heading(),surface.previous);
     setLanding({...surface,anchor,previous:undefined});
     controls.show(2);
@@ -4229,6 +4249,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
       add('radar','Cassini radar',()=>showPhoto('polar'));
       if(state!=='ground')add('shore','Return to bank',()=>land('kraken'));
+      add('rotor', 'Inspect Dragonfly', () => inspectDragonfly());
       add('dunes', 'Titan dunes', () => land('titan'));
       add('rain',surface.shower?.enabled?'Stop the rain':'Make it rain',()=>setRain(!surface.shower?.enabled),!!surface.shower?.enabled);
       motion(surface.paused, () => pauseSea(!surface.paused));
@@ -4986,6 +5007,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             setGravity(request === 'off' ? undefined : request);
             return request === 'off' ? 'Gravity guide hidden.' : pullExplanation(request, acceleration);
           }
+        }
+        if (surface?.site === 'kraken' && !signal && !photo && coastHardware(question)) {
+          const answer = craftReading(question, undefined, undefined, part => inspectDragonfly(part)
+            ? 'Opening the separate Dragonfly dune site. Wait for the parked model. Say “back to my spot” to return to Kraken Mare.'
+            : 'The parked model is unavailable.');
+          if (answer) return answer;
         }
         if ((inspected || surface?.site === 'titan') && !signal && !photo) {
           const spin=drive.command(question)??miniatureSound.answer(question);

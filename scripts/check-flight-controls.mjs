@@ -18,7 +18,8 @@ try {
   const button = (name) => panel.getByRole('button', { name, exact: true });
   const show = () => p.touchscreen.tap(35, 155);
   async function inspect(single) {
-    const boxes = await panel.locator('button').evaluateAll((buttons) =>
+    // The inactive projector is intentionally hidden on touch screens.
+    const boxes = await panel.locator('button:visible').evaluateAll((buttons) =>
       buttons.map((b) => {
         const { x, y, width, height } = b.getBoundingClientRect();
         return { x, y, width, height, label: b.getAttribute('aria-label') };
@@ -79,6 +80,16 @@ try {
     await button('More').waitFor();
     await inspect(true);
     if (scene === 'kraken') {
+      await button('More').tap();
+      await button('Inspect Dragonfly').tap();
+      await panel.waitFor({ state: 'detached' });
+      await p.waitForTimeout(1400);
+      await show();
+      await button('Back').tap();
+      await panel.waitFor({ state: 'detached' });
+      await p.waitForTimeout(1400);
+      await show();
+      await button('Fly').waitFor();
       await button('More').tap();
       await button('Approach shoreline').tap();
       await panel.waitFor({ state: 'detached' });

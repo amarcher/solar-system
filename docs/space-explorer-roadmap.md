@@ -1742,3 +1742,9 @@ In passthrough, the installed app focuses on the moon. Select the gold star to e
 Run the Ocean Worlds browser checks above. For simulated stereo on the local scripted guide use
 `XR_GUIDE=http://localhost:4396 XR_JOURNEY=1 ROOM_GUIDE=1 XR_SPACE=1 OCEAN_ENTRY=1 OUTER_LINK='/planets/jupiter/moons/europa?ocean=1&cryobot=1' node scripts/check-headset.mjs http://localhost:4396`.
 Repeat with `OUTER_LINK='/planets/saturn/moons/enceladus?ocean=1&depth=floor'`. For a direct VR transfer use the Europa command without ROOM_GUIDE or XR_SPACE and with `OCEAN_BROWSER='/ar?ocean=1&moon=europa&cryobot=1'`. Check headset visibility, the first frame back and returning to a different moon on device.
+
+### Visit Dragonfly from Kraken Mare
+
+On the sea, open More and choose the rotor, or ask Stella to inspect Dragonfly. “Show me Dragonfly’s drill” opens the sampling assembly directly. The parked vehicle is at a separate illustrated dune site. Back or “Back to my spot” returns to a hover at the saved sea coordinates. This is a scene change, not a continuous flight or a claim about the mission landing site.
+
+With a scripted local guide, run `COAST_CRAFT=1 node scripts/check-guide.mjs http://localhost:4396` and `COAST_CRAFT=1 TITAN_READINGS=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4396`. On Quest, repeat from a moving flyover and check the first model load, head orientation, voice recognition and return while casting.

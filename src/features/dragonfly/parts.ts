@@ -69,6 +69,12 @@ export function partBrief(part?: CraftPart) {
 }
 
 // Separate questions from commands. A fact request never changes the selection.
+// At the sea, “how big is it?” refers to the sea. Only carry explicit
+// hardware requests over to the model at the separate dune site.
+export function coastHardware(message: string) {
+  return /\b(?:dragonfly|dragns|drill|rotors?|skids?|antenna|sampling system)\b/i.test(message);
+}
+
 export function craftReading(
   message: string,
   selected: CraftPart | undefined,
