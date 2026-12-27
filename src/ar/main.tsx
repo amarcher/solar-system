@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { startLaunch, failLaunch, note } from './launch'
+import { startLaunch, failLaunch, note, fromAppShell, showingLaunchLog } from './launch'
 
 // A cached error for the entry script happens before any app code can
 // run. Once here, the scene loader below takes over recovery.
@@ -25,14 +25,46 @@ async function emulatorReady() {
 // Before the scene's code is fetched: an installed app's go-ahead to start does not wait for it.
 startLaunch()
 
-void import('./ArApp.tsx').then(async ({ default: ArApp }) => {
-  await emulatorReady()
+// A shared scene can open on a phone or desktop without a headset.
+// Only substitute the web arrival when both immersive modes are unavailable.
+// A slow or inconclusive capability check leaves the room launcher in charge.
+async function screenOnly() {
+  if (!navigator.xr) return true
+  const xr = navigator.xr
+  const support = Promise.resolve().then(() => Promise.all([
+    xr.isSessionSupported('immersive-ar'),
+    xr.isSessionSupported('immersive-vr'),
+  ])).then(([ar, vr]) => !ar && !vr, () => false)
+  return Promise.race([support, new Promise<boolean>(resolve => setTimeout(() => resolve(false), 800))])
+}
+
+async function mount() {
+  const ready = emulatorReady()
+  if (!fromAppShell && !showingLaunchLog && !('getDigitalGoodsService' in window) &&
+      new URLSearchParams(location.search).has('scene')) {
+    await ready
+    if (await screenOnly()) {
+      const { browserDestination } = await import('./browserDestination')
+      const destination = browserDestination(location.search)
+      if (destination) {
+        const { default: BrowserArrival } = await import('./BrowserArrival')
+        createRoot(document.getElementById('root')!).render(
+          <StrictMode><BrowserArrival destination={destination} /></StrictMode>,
+        )
+        return
+      }
+    }
+  }
+  const { default: ArApp } = await import('./ArApp.tsx')
+  await ready
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ArApp />
     </StrictMode>,
   )
-}).catch(() => {
+}
+
+void mount().catch(() => {
   // A stale deployment or interrupted download can strand an early
   // session without a renderer. Return to the page and offer a retry.
   note('Could not load the headset scene')

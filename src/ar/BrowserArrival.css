@@ -1,0 +1,88 @@
+.arrival {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 30%, #192644, #050913);
+  color: white;
+  font: 1rem/1.4 system-ui, sans-serif;
+  display: flex;
+  align-items: end;
+  overflow: auto;
+}
+.arrival img, .arrival::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.arrival[data-image="resonance"] img {
+  object-fit: contain;
+  background: black;
+  height: 85%;
+}
+.arrival[data-image="titan"] img { object-position: 73% 40%; }
+.arrival::after {
+  content: '';
+  background: linear-gradient(transparent 46%, rgb(2 5 12 / 90%));
+}
+.arrival__caption {
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 24px;
+  padding: 0 6vw max(7vh, 28px, env(safe-area-inset-bottom));
+}
+.arrival__caption p { font-weight: 600; letter-spacing: .03em; color: #ffd397; }
+.arrival__caption span { color: #e5e9f2; font-weight: 400; }
+.arrival h1 {
+  margin-top: 6px;
+  font-size: clamp(2.25rem, 5vw, 5rem);
+  letter-spacing: -.04em;
+  line-height: 1.06;
+  font-weight: 550;
+}
+.arrival__explore, .arrival summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 99px;
+}
+.arrival__explore {
+  min-height: 52px;
+  gap: 16px;
+  padding: 0 22px;
+  background: #ffcd80;
+  color: #1c1308;
+  text-decoration: none;
+  font-weight: 650;
+}
+.arrival__explore:hover { background: #ffdfad; }
+.arrival details {
+  position: absolute;
+  top: max(22px, env(safe-area-inset-top));
+  right: 5vw;
+  z-index: 2;
+  text-align: right;
+}
+.arrival summary, .arrival details p {
+  border: 1px solid #ffffff40;
+  background: #060a16c9;
+}
+.arrival summary { width: 48px; height: 48px; }
+.arrival summary::-webkit-details-marker { display: none; }
+.arrival details p {
+  margin-top: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  max-width: min(18rem, 90vw);
+  text-align: left;
+}
+.arrival :focus-visible { outline: 3px solid white; outline-offset: 4px; }
+@media (max-width: 650px) {
+  .arrival::after { background: linear-gradient(transparent 34%, #02050cf5); }
+  .arrival__caption { flex-direction: column; align-items: start; }
+}

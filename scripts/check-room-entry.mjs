@@ -45,6 +45,10 @@ try {
   await page.goto('/ar');
   await page.locator('canvas').first().waitFor({state:'attached'});
   assert.deepEqual(await page.evaluate(()=>sessions), []);
+  await page.goto('/ar?scene=kraken');
+  await page.getByRole('button', {name:'In my room'}).waitFor();
+  await page.getByRole('button', {name:'In space · VR'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>sessions), []);
   await page.goto('/ar?launch=app');
   await page.waitForFunction(()=>stereoFrames >= 3, null, {timeout:60000});
   assert.deepEqual(await page.evaluate(()=>sessions), ['immersive-ar']);
