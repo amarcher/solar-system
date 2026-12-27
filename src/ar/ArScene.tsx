@@ -152,7 +152,7 @@ import { transitRadius } from '../features/pilot/ioTransit';
 import {sweepPicker} from '../features/pilot/sweepPick';
 import { transitCue, transitStopRequest } from '../features/pilot/ioTransit';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
-import { forcingLabel, forcingBrief, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
+import { forcingLabel, forcingBrief, forcingExplanation, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
 import {flexRequest,holdFlex} from '../features/pilot/flexMap';
 import {flexHint,ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
 import { SurfaceTide } from './SurfaceTide';
@@ -4751,10 +4751,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           if (hide || (map==='explain' && hideTideMap)) return 'Orbit map hidden. Say “show the orbit map” to restore it.';
           return mapHint;
         }
-        const forcing = insideIo && forcingRequest(question);
+        const forcing = tidalView && focusId === 'io' && forcingRequest(question, insideIo);
         if (forcing) {
           if (visibleOrbits === 'circular') return 'Restore eccentric orbits first. The circular comparison holds all three tracks round.';
+          if (forcing === 'explain') return forcingExplanation;
           if (forcing === 'read') return forcingReading(clock.ioForcing);
+          if (!insideIo && !openIoCutaway()) return 'Open Io’s cutaway first.';
           clock.setForcing(forcing === 'on');
           return forcingBrief(forcing === 'off') + (clock.held ? ' Resume to see the change.' : '');
         }

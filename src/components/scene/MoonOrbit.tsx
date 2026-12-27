@@ -7,7 +7,7 @@ import { TitanHaze } from './TitanHaze';
 import { MoonMarker, MoonTrack } from './MoonTrack';
 import { useMoonTarget } from './useMoonTarget';
 import { OrbitCount } from '../../features/pilot/OrbitCount';
-import { OrbitGuidePath, OrbitSweep } from '../../features/pilot/OrbitSweep';
+import { IoOriginalOrbit, OrbitGuidePath, OrbitSweep } from '../../features/pilot/OrbitSweep';
 import { TidalArrows, TideSourceRing } from '../../features/pilot/TidalArrows';
 import { TideReference } from '../../features/pilot/TideReference';
 import { IoSection } from '../../features/pilot/IoSection';
@@ -407,7 +407,7 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
       userData={{ satelliteId: moon.id, orbit: participant ? changingOrbit : undefined }}>
       {pointed && !selected && !hidePath && <HeadsetTrack id={moon.id} points={pathPoints} />}
       {chart && !selected && !hidePath && <MoonTrack id={moon.id} points={pathPoints} />}
-      {participant && guides ? !selected && !hidePath && (
+      {participant && guides ? (!selected || slice) && !hidePath && (
         <OrbitGuidePath id={participant} guides={guides} orbit={changingOrbit} points={pathPoints} />
       ) : <lineLoop visible={!selected && !hidePath}>
         <bufferGeometry>
@@ -415,6 +415,8 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
         </bufferGeometry>
         <lineBasicMaterial color="#ffffff" transparent opacity={0.12} depthWrite={false} />
       </lineLoop>}
+      {slice && cycle && guides && !circular && !hidePath &&
+        <IoOriginalOrbit guides={guides} orbit={changingOrbit} original={shape} radius={radius} clock={cycle} />}
       {showSweep && participant && cycle && guides && !hidePath && (
         <OrbitSweep id={participant} cycle={cycle} guides={guides} orbit={changingOrbit} radius={radius} />
       )}

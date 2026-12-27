@@ -33,6 +33,8 @@ try {
         s.onAfterRender = (_, scene) => {
           if (!scene.getObjectByName('resonance-plane-io')) return;
           const g = scene.getObjectByName('Io mantle');
+          window.original = scene.getObjectByName('Io original orbit');
+          window.track = scene.getObjectByName('io guide path');
           window.slice = g
             ? {
                 oval: g.children[0].children[0].material.uniforms.oval.value,
@@ -44,6 +46,25 @@ try {
         };
       });
     });
+    // Sample the bound shader. A stale WebGL binding can disagree with
+    // the JavaScript material even though both orbital meshes are correct.
+    const reference = () => p.evaluate(() => new Promise((resolve,reject) => {
+      const timeout = setTimeout(() => reject(Error('Orbit did not render')), 4000);
+      const mesh = window.original;
+      if (!mesh?.visible) throw Error('Missing original orbit');
+      const previous = mesh.onAfterRender;
+      mesh.onAfterRender = renderer => {
+        clearTimeout(timeout);
+        mesh.onAfterRender = previous;
+        const gl = renderer.getContext(), program = gl.getParameter(gl.CURRENT_PROGRAM);
+        const read = key => gl.getUniform(program, gl.getUniformLocation(program,key));
+        resolve({
+          width: read('viewport')[0], alpha: read('strength'),
+          near: mesh.geometry.attributes.position.getX(0),
+          live: window.track.geometry.attributes.position.getX(0),
+        });
+      };
+    }));
     const button = (name) => p.getByRole('button', { name, exact: true });
     const press = (name) => (touch ? button(name).tap() : button(name).click());
     const more = async () => {
@@ -81,6 +102,10 @@ try {
       await sample(24);
       await p.waitForFunction(() => !!window.slice);
       const frames = await sample(192);
+      const original = await p.evaluate(() => {
+        if (!window.original || window.original.visible) throw Error('Unexpected initial comparison');
+        return window.track.geometry.attributes.position.getX(0);
+      });
       const count = (key) => [Math.min(...frames.map((f) => f[key])), Math.max(...frames.map((f) => f[key]))];
       console.log({ touch, activity: count('activity'), glow: count('glow'), stretch: count('stretch') });
       assert.ok(count('activity')[0] < 0.01 && count('activity')[1] > 0.95);
@@ -111,7 +136,18 @@ try {
       await p.keyboard.press('Space');
       await more();
       await press('Turn off resonant tugs');
-      const fading = await sample(192);
+      const fading = await sample(48);
+      const size = p.viewportSize();
+      await p.setViewportSize({ ...size, width: size.width + 20 });
+      fading.push(...await sample(144));
+      const trace = await reference();
+      console.log('Original Io orbit', trace);
+      assert.equal(trace.width, size.width + 20);
+      assert.equal(trace.near, original);
+      assert.ok(trace.live > original && trace.alpha > .7);
+      await p.setViewportSize(size);
+      await sample(4);
+      assert.equal((await reference()).width, size.width);
       const last = fading.at(-1);
       console.log('Tugs off, one Io orbit', last);
       assert.ok(last.oval > .12 && last.oval < .16 && last.activity < .04);
@@ -129,6 +165,7 @@ try {
       await p.goto(href, { waitUntil: 'networkidle' });
       const restored = (await sample(50)).at(-1);
       assert.ok(href.includes('/forcing/off-'), href);
+      assert.equal((await reference()).near, original);
       assert.ok(Math.abs(restored.oval - hold.oval) < .0001);
       assert.ok(Math.abs(restored.stretch - hold.stretch) < 0.001);
       assert.ok(Math.abs(restored.activity - hold.activity) < 0.002);
@@ -138,6 +175,8 @@ try {
       await p.keyboard.press('Space');
       const recovery = await sample(192);
       assert.ok(recovery.at(-1).oval > .86 && recovery.some(f=>f.activity>.5));
+      await sample(24);
+      assert.equal(await p.evaluate(() => window.original.visible), false);
       await p.keyboard.press('Space');
       await p.keyboard.press('o');
       await sample(20);

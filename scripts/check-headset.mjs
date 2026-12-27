@@ -1431,6 +1431,7 @@ try {
           await press('Turn off resonant tugs');
           await say('Resume');
           await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.oval.value<.55);
+          assert.ok(await p.evaluate(()=>scene.getObjectByName('Io original orbit')?.visible));
           await say('How much eccentricity is left?');
           await context('original eccentricity');
           await say('Restore resonant tugs');
@@ -1450,8 +1451,18 @@ try {
           await p.screenshot({path:'/tmp/io-stereo-full.jpg',quality:95});
           await press('Close cutaway');
           await p.waitForFunction(()=>!scene.getObjectByName('Io mantle'));
+          await say('Show me what happens if Europa and Ganymede stop tugging on Io');
+          await section();
+          await p.waitForFunction(()=>scene.getObjectByName('Io original orbit')?.visible);
+          await say('Restore resonant tugs');
+          await p.waitForFunction(()=>scene.getObjectByName('Io original orbit')?.visible===false);
+          // Closing the experiment restores the baseline orbit. Test
+          // paused moon swaps below on that original, unmodified model.
+          await say('Close the cutaway');
+          await p.waitForFunction(()=>!scene.getObjectByName('Io mantle'));
           await say('Show me inside Io');
           await section();
+          await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.oval.value===1);
           const hands=!!process.env.HAND;
           if(hands){
             await p.evaluate(()=>{device.primaryInputMode='hand';device.hands.right.poseId='point'});
