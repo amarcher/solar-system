@@ -119,6 +119,18 @@ try {
       await p.getByTitle('Ice that hides a sea').waitFor();
       await press('End journey');
       await p.goto('/planets/jupiter/moons/europa?ocean=1');
+      const depth = () => find('Beneath the ice of Europa').position.y;
+      await press('Descend to the seafloor');
+      await p.waitForFunction(() => find('Beneath the ice of Europa')?.position.y > 8);
+      await press('Pause motion');
+      const held = await p.evaluate(depth);
+      assert.ok(held > 0 && held < 31);
+      await p.waitForTimeout(500);
+      assert.equal(await p.evaluate(depth), held, 'probe moved while paused');
+      await press('Resume motion');
+      await p.waitForFunction(() => find('Beneath the ice of Europa').position.y === 31);
+      await press('Ascend to the ice');
+      await p.waitForFunction(() => find('Beneath the ice of Europa').position.y === 0);
       await press('About the ocean');
       await p.getByText(/Artist’s impression under/).waitFor();
       await press('Why might Europa’s ocean stay liquid?');

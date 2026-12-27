@@ -1535,7 +1535,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
-    const model=new Dive(body,reducedMotion);
+    const model=new Dive(body,reducedMotion,true);
     setExhibit({session,section:model,anchor:trackedHead().clone(),right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return 'Opening '+model.title+'. Wait for arrival.';
