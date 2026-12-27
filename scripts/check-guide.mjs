@@ -3143,6 +3143,10 @@ try {
     await wait('Flying over Io');
     await say('How high is that plume?');
     await wait('Answer in place. Galileo saw a plume');
+    await say('Why does it look like a fountain?');
+    await wait('a different volcano, Tvashtar');
+    await say('How long does a grain stay up?');
+    await wait('seconds to watch');
     await say('Compare the two plumes');
     await wait('Two simulated grains');
     await wait('The gold Prometheus and blue Pillan paths');

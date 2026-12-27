@@ -418,7 +418,9 @@ function SceneCanvas({ draft, framedPlanet, recorder, recordLabels, interior, ri
           <>
             {!visit ? (
               <group rotation-x={-23.4393 * Math.PI / 180}><SystemSky /></group>
-            ) : !visit.settings.pilot?.aim.dated && (visit.settings.pilot ? <FlightSky /> : <CelestialBackdrop />)}
+            ) : !visit.settings.pilot?.aim.dated && (visit.settings.pilot ? (
+              <FlightSky brightSurface={visit.settings.pilot.place.level === 'surface' && visit.settings.pilot.place.moon === 'io'} />
+            ) : <CelestialBackdrop />)}
             <group visible={!visit && (!hidesSystemContext || nav.level === 'sun')}>
               <HeliocentricOrigin><SunMesh
                 overview={!isZoomedIn}

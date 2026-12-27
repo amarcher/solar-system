@@ -90,6 +90,12 @@ it('offers a causal illustration separately from measured infrared observations'
     expect(ioSurfaceAnswer(question)?.answer).toContain('75 kilometers');
     expect(ioSurfaceAnswer(question)?.answer).toContain('72 kilometers');
   }
+  for (const question of ['Why is the plume blue?', 'Why does it look like a fountain?', 'What are those strands?']) {
+    const reply = ioSurfaceAnswer(question)?.answer;
+    expect(reply).toContain('Tvashtar');
+    expect(reply).toContain('imagined');
+  }
+  expect(ioSurfaceAnswer('How long does a grain stay up?')?.answer).toContain('seconds to watch');
   expect(ioSurfaceAnswer('Why do the grains fall back?')?.answer).toContain('gravity');
   for (const question of ['What powers that plume?', 'Why lava?', 'Why is there lava here?', 'Stella, why is Io volcanic?', 'What powers Io’s volcanoes?']) {
     const result = ioSurfaceAnswer(question);

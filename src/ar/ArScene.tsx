@@ -5108,7 +5108,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           {/* Full space: the real Milky Way and the real bright stars, where they are in the sky. */}
           {(virtual||skyWanted) && (
             <group ref={realSky} name="Room star field">
-              <FlightSky headset dimRef={spaceDim} />
+              <FlightSky headset dimRef={spaceDim} brightSurface={visiting?.anchor.id === 'io'} />
             </group>
           )}
         </group>

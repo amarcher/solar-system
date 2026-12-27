@@ -88,26 +88,37 @@ try {
     canvas.width = 110;
     canvas.height = 100;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    let before;
+    let before, previous;
+    let maxStep = 0;
     for (let i = 0; i <= 60; i++) {
       window.clockMs += 1000 / 30;
       await new Promise(requestAnimationFrame);
-      if (i !== 30 && i !== 60) continue;
+      if (i < 30) continue;
       ctx.drawImage(source, 165, 115, 110, 100, 0, 0, 110, 100);
       const data = ctx.getImageData(0, 0, 110, 100).data;
-      if (!before) { before = data; continue; }
+      // A moving grain may change a pixel rapidly. Track the whole
+      // canopy crop on every frame so a one-frame flash cannot hide.
+      let brightness = 0;
+      for (let j = 0; j < data.length; j += 4)
+        brightness += (data[j] + 2 * data[j + 1] + data[j + 2]) / 4;
+      brightness /= 11000;
+      if (previous !== undefined) maxStep = Math.max(maxStep, Math.abs(brightness - previous));
+      previous = brightness;
+      if (!before) before = data;
+      if (i < 60) continue;
       let blue = 0, delta = 0;
       for (let j = 2; j < data.length; j += 4) {
         blue += data[j] - data[j - 2];
         delta += Math.abs(data[j] - before[j]);
       }
-      return { blue: blue / 11000, delta: delta / 11000 };
+      return { blue: blue / 11000, delta: delta / 11000, maxStep };
     }
   });
   const active = await plumeChange();
   await p.keyboard.press('Space');
   const frozen = await plumeChange();
   console.log('Canopy', {active, frozen});
+  assert.ok(active.maxStep < 5 && frozen.maxStep < .1, 'unexpected flash in the plume');
   assert.ok(active.blue > 25 && active.delta > 4, 'expected moving blue plume in hover');
   assert.ok(frozen.blue > 25 && frozen.delta < 0.1, 'plume vanished or moved while paused');
   const paused = await p.evaluate(async () => {

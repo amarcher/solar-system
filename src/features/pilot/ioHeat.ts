@@ -2,6 +2,7 @@
 // https://doi.org/10.1038/s41550-023-02123-5 (CC BY 4.0).
 // Reduced and rounded by scripts/assets/prepare-io-heat.py.
 // JRM ID, north latitude, west longitude, mean unsaturated 4.8 μm spectral radiance, designation.
+import { eruption, fountainSource } from './ioEruption';
 import raw from '../../data/ioHeat.json';
 import { MathUtils, Vector3, type Camera, type Points, type Vector2 } from 'three';
 import type { Aim } from './model';
@@ -124,6 +125,10 @@ export function ioSurfaceAnswer(message: string): IoAnswer | undefined {
   if (!text) return;
   if (/^(?:what(?: is|'s)|how (?:high|tall|big) is|tell me about|is) (?:that |this |the )?(?:volcanic )?plume(?: real| live)?$/.test(text))
     return { scene: 'io-heat', answer: 'Galileo saw a plume rise about 75 kilometers over Prometheus on Io. Our imagined eruption reaches about 72 kilometers, with enhanced colors and motion sped up 60 times. Try “Show me Galileo’s photo of the plume”.' };
+  if (/^(?:why (?:is (?:it|the plume|that plume) (?:so )?blue|does (?:it|the plume|that plume) look like a fountain)|what are (?:the|those) (?:blue )?(?:strands|threads|filaments|streaks))$/.test(text))
+    return { scene: 'io-heat', answer: 'Watch how the grains keep moving sideways as Io’s gravity pulls them back. New Horizons filmed fountain-like strands at a different volcano, Tvashtar. We enhanced the blue to make the arcs easier to follow. The colors and strands here are imagined. ' + fountainSource };
+  if (/^how long (?:does (?:a|one|that) grain (?:stay (?:up|aloft|in the air)|take to fall back)|are (?:the|those) grains (?:up|aloft|in the air))$/.test(text))
+    return { scene: 'io-heat', answer: 'In our model, a grain reaching 72 kilometers lands about ' + (eruption.flight / 60).toFixed(1) + ' minutes after launch. At 60 times speed that takes about ' + Math.round(eruption.flight / 60) + ' seconds to watch. Lower arcs finish sooner. We assume constant gravity and a flat launch plane.' };
   if (/^why (?:does (?:it|the plume|that plume)|do (?:the |those )?grains) fall back(?: down)?$/.test(text))
     return { scene: 'io-flex', answer: 'Io’s gravity slows the rising grains. They keep moving sideways as they fall, spreading into a canopy. Try “Show me Io flex” to see what powers the eruption.' };
   if (/^(?:why (?:lava|is io (?:so )?volcanic|does io have (?:so many )?volcanoes|is there lava(?: here)?|are there (?:so many )?volcanoes(?: here)?)|what (?:heats io|powers (?:the |these |that |this )?(?:volcanoes|plume|eruption))|where does (?:the|this) heat come from)$/.test(text))
