@@ -120,7 +120,7 @@ export function guideSky(
     const event = riseWindow(now, observer);
     return event ? event.description + ' Stay here. Offer “watch moonrise”.' : 'No moonrise found here in the next 32 days.';
   }
-  if (request.kind === 'rise' || request.kind === 'shadow' || request.kind === 'lunar' || request.kind === 'restore')
+  if (request.kind === 'rise' || request.kind === 'shadow' || request.kind === 'twins' || request.kind === 'holdTwins' || request.kind === 'lunar' || request.kind === 'restore')
     return actions.shadow(request.kind).message;
   if (request.kind === 'lens') {
     actions.lens(request.lens);

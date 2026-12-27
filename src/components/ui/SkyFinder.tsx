@@ -262,6 +262,26 @@ export function SkyFinder({
             </svg>
             {shadow.active ? 'Replay' : selected === 'moon' ? 'Lunar eclipse' : 'Io’s shadow'}
           </button>
+          {((!shadow.active && selected !== 'moon') || shadow.kind === 'twins') && (
+            <button
+              type="button"
+              className="sky-finder__chip"
+              aria-label={shadow.active ? 'Pause on both shadows' : 'Two shadows on Jupiter'}
+              title={shadow.active ? 'Pause on both shadows' : 'Io and Europa’s shadows'}
+              onClick={() => {
+                const result = shadow.command(shadow.active ? 'holdTwins' : 'twins');
+                setNotice(result.ok ? '' : result.message);
+                if (result.ok) close();
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+                <circle cx="12" cy="12" r="10" />
+                <circle cx="8" cy="10" r="1.7" fill="currentColor" />
+                <circle cx="16" cy="14" r="1.7" fill="currentColor" />
+              </svg>
+              {!shadow.active && 'Two shadows'}
+            </button>
+          )}
           {shadow.kind === 'lunar' && (
             <button className="sky-finder__chip" type="button" aria-label="Watch from Tycho"
               onClick={() => { close(); shadow.visitTycho(); }}>
