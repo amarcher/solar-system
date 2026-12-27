@@ -1,4 +1,4 @@
-import { loadRoomMap, disposeMap, loadWebMap } from './roomTexture';
+import { queueRoomMap, loadRoomMap, disposeMap, loadWebMap } from './roomTexture';
 import { saturnBands, uranusBands, ringFrames } from '../data/ringBands';
 import { createContext, useContext, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, TextureLoader, Texture, SRGBColorSpace, CanvasTexture, RepeatWrapping } from 'three';
@@ -43,6 +43,7 @@ const textureStore = createTextureStore<Texture>({
     const texture = await (room ? loadRoomMap(url, load) : largeMap ? loadWebMap(url, load) : load());
     texture.colorSpace = SRGBColorSpace;
     if (largeMap) texture.wrapS = RepeatWrapping;
+    if (room) queueRoomMap(texture, url);
     return texture;
   },
   dispose: disposeMap,

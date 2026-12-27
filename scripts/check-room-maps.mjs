@@ -14,8 +14,9 @@ function install(fallback) {
   device.installRuntime({ forceInstall: true, polyfillLayers: false });
   const proto = WebGL2RenderingContext.prototype;
   const upload = proto.texSubImage2D;
-  window.stats = { frames: [], bitmaps: 0, originals: 0, uploads: 0 };
+  window.stats = { frames: [], bitmaps: 0, originals: 0, uploads: 0, batches: {}, stereo: 0 };
   if (fallback) {
+    window.createImageBitmap = undefined;
     const transfer = OffscreenCanvas.prototype.transferToImageBitmap;
     OffscreenCanvas.prototype.transferToImageBitmap = function () {
       if (this.width === 2048 && this.height === 1024) throw Error('No image transfer');
@@ -29,6 +30,7 @@ function install(fallback) {
     if (img?.width === 2048 && img.height === 1024) {
       if (img instanceof ImageBitmap) stats.bitmaps++;
       else if (img instanceof HTMLImageElement) stats.originals++;
+      stats.batches[stats.stereo] = (stats.batches[stats.stereo] ?? 0) + 1;
       stats.uploads += performance.now() - t;
     }
     return out;
@@ -37,6 +39,7 @@ function install(fallback) {
   __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: s }) => {
     if (!s.isScene) return;
     s.onAfterRender = (renderer, scene, camera) => {
+      if (camera.cameras?.length === 2) stats.stereo++;
       if (camera.cameras?.length !== 2 || !scene.getObjectByName('target-saturn')) return;
       stats.frames.push(performance.now());
     };
@@ -63,14 +66,16 @@ try {
       await page.goto('/ar?launch=app');
       await page.waitForFunction(() => stats.frames.length > 90);
       await page.waitForTimeout(5100);
-      const { frames, bitmaps, originals, uploads } = await page.evaluate(() => stats);
+      const { frames, bitmaps, originals, uploads, batches } = await page.evaluate(() => stats);
       const longest = Math.max(...frames.slice(1).map((t, i) => t - frames[i]));
       assert.deepEqual(errors, []);
       assert.ok(
         fallback ? originals >= 11 && bitmaps === 0 : bitmaps >= 11,
         JSON.stringify({ bitmaps, originals }),
       );
-      captures.push(await page.screenshot());
+      const shot = await page.screenshot(process.env.ROOM_SHOT && !fallback ? { path: process.env.ROOM_SHOT } : {});
+      captures.push(shot);
+      console.log('Peak 2K uploads per frame', Math.max(...Object.values(batches)), batches);
       console.log({ fallback, longest, bitmaps, originals, uploads });
       await page.close();
     }
