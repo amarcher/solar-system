@@ -49,7 +49,7 @@
   top: 54px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(342px, 80vw);
+  width: min(348px, calc(100vw - 28px));
   padding: 16px 18px 4px;
   background: #071121ed;
   border-radius: 16px;
@@ -186,4 +186,63 @@ html:active-view-transition-type(journey)::view-transition-old(root) {
 }
 @keyframes journey-dissolve {
   to { opacity: 0; }
+}
+
+/* Keep the scene centre clear on wide screens, including the Enceladus jets. */
+@media (min-width: 1050px) {
+  .journey:not([data-route="standing-in-shadow"]):not([data-scene="resonance"]) .journey__caption {
+    left: calc(50% - 50vw + max(16px, env(safe-area-inset-left)));
+    transform: none;
+  }
+}
+
+/* Keep all stops in one row and preserve the vertical tap area. */
+.journey__chapters {
+  color: #c5d1e1;
+  text-align: center;
+  font-size: 13px;
+  margin: -4px -10px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #d5e5ff21;
+}
+.journey__chapters ol {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.journey__chapters li {
+  flex: 0 1 44px;
+  min-width: 0;
+}
+.journey__chapters button {
+  width: 100%;
+  min-width: 0;
+  padding: 2px;
+  border-radius: 50%;
+}
+.journey__chapters button > * {
+  grid-area: 1 / 1;
+}
+.journey__chapters [aria-current] {
+  color: #ffcb7e;
+}
+.journey__chapters img:not([hidden]) {
+  display: block;
+  background: #071121;
+  object-fit: cover;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: inherit;
+  border: 2px solid #071121;
+  outline: 1px solid #ffffff3b;
+}
+.journey__chapters [aria-current] img {
+  outline: 2px solid #ffcb7e;
+}
+.journey__chapters button:is(:hover,:focus-visible) img {
+  outline: 2px solid white;
 }

@@ -1,3 +1,4 @@
+import { destinations } from './chapters';
 import { LightStrip } from './LightStrip';
 import { JournalButton } from '../features/journal/access';
 import { CopyView } from '../features/pilot/CopyView';
@@ -7,6 +8,45 @@ import { useEffect, useState, useRef } from 'react';
 import type { Journey } from './useJourney';
 import { icons } from '../features/pilot/icons';
 import './journey.css';
+
+function ChapterStrip({ journey, close }: { journey: Journey; close: () => void }) {
+  const { index, stops } = journey;
+  const [preview, setPreview] = useState(index);
+  return (
+    <section className="journey__chapters" aria-label="Journey stops">
+      <ol>
+        {stops.map(({ scene }, i) => {
+          const name = destinations[scene];
+          return (
+            <li key={scene}>
+              <button
+                type="button"
+                aria-label={`Stop ${i + 1} · ${name}`}
+                aria-current={index === i ? 'step' : undefined}
+                onPointerEnter={() => setPreview(i)}
+                onPointerLeave={() => setPreview(index)}
+                onFocus={() => setPreview(i)}
+                onBlur={() => setPreview(index)}
+                onClick={() => {
+                  if (i === index) close();
+                  else journey.act(i);
+                }}
+              >
+                <span aria-hidden="true">{i + 1}</span>
+                <img
+                  alt="" width="44" height="44"
+                  src={`/scenes/chapters/${scene}.jpg`}
+                  onError={e => { e.currentTarget.hidden = true; }}
+                />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <span aria-hidden="true">{preview + 1} / {stops.length} · {destinations[stops[preview].scene]}</span>
+    </section>
+  );
+}
 
 export function JourneyBar({
   journey,
@@ -114,11 +154,12 @@ export function JourneyBar({
       {ready && !last && button('Next stop', 'M9 5l7 7-7 7', () => act('next'))}
       {button('End journey', 'M6 6l12 12M6 18 18 6', () => act('finish'))}
       {reading && ready && (
-        <div className="journey__caption" role="status">
+        <div className="journey__caption">
+          <ChapterStrip journey={journey} close={() => read(false)} />
           <a href={journey.source} target="_blank" rel="noreferrer">
             {journey.stopTitle} ↗
           </a>
-          {narrative}
+          <span role="status">{narrative}</span>
           <div>
             <JournalButton target={{ chapter: { id: journey.id, index } }} />
             {button('Pause journey', 'M8 5v14M16 5v14', () => act('pause'))}

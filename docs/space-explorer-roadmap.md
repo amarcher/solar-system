@@ -1786,3 +1786,11 @@ Use the scripted CLOUD_MOONS and XR_CLOUD_MOON checks above for the questions, p
 At the parked aircraft on Titan, “Fly Dragonfly” leaves you standing on the sand. During the loop, choose the flight icon or say “Follow Dragonfly”. To travel from takeoff, say “Fly with Dragonfly” beside the parked aircraft. Back or “Watch from the dunes” returns to the same spot without restarting the loop. Reduced motion keeps the observer on the ground.
 
 This is an illustrated scout flight. The viewpoint rises with the aircraft but leaves head orientation to the visitor. Select a point on the path to pause there. Drag through time from the stationary view. Run the SCOUT and DRAGONFLY headset check together for stereo pose, timing and return. Check comfort, casting and pausing in a worn headset before drawing conclusions about performance.
+
+### Choose a stop directly
+
+Open the progress dots on a guided route. The pictures appear only in the notes. Hover or focus to identify a stop, select a picture to travel there, or select the current one to close the notes. The 34 small JPEGs in public/scenes/chapters are browser captures of the app’s own chapter links at dd23b834. They preview a scene and do not represent the current clock, observer, or experiment state. The destination retains its observation credits and illustration notes. The separate Pale Blue Dot player keeps its timeline.
+
+On screen or in an XR session ask Stella “List the stops”, “What’s next?” or “Take me to stop three”. Only an explicit destination moves the active route. A paused journey must be resumed before jumping. Room entry and immersive transitions still need the visitor’s own action. No new headset panel.
+
+Use scripts/check-chapter-links.mjs on Vite with BASE_URL and again with TOUCH=1. Set CHAPTERS=1 in the OCEANS checks above on web, VR and room to include itinerary questions, paused attempts, invalid numbers and direct selection. The speech transport and headset poses in those checks are simulated.

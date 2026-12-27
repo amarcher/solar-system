@@ -1,3 +1,4 @@
+import { checkSpokenStops } from './check-spoken-stops.mjs';
 import { checkEclipseMaps } from './check-eclipse-maps.mjs';
 import { checkTitanFlight, checkTitanVisibility, checkKrakenTurn } from './check-titan-visibility.mjs';
 import { holdCoast } from './hold-coast.mjs';
@@ -2499,6 +2500,7 @@ try {
           if(process.env.OCEAN_LINK){
             await p.waitForFunction(()=>!!scene.getObjectByName('Enceladus south pole') && !!panels()['Journey notes']);
           }else await say('Start The Ocean Worlds');
+          if (process.env.CHAPTERS) await checkSpokenStops(p, say, context, room);
           for(let i=1;i<=5;i++){
             await context('[The Ocean Worlds '+i+' of 5]');
             console.log('Ocean Worlds',i,room);
