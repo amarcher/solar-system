@@ -122,9 +122,13 @@ try {
   // These tests share the graphics device. Run sequentially so a shader
   // compile in one browser cannot starve a controller event in another.
   const failures = [];
-  for (const name of ['overview', 'earth-site', 'cloud-flight', 'flight-recovery', 'orbit-count', 'room-entry', 'headset', 'offline-room', 'stella-audio']) {
+  for (const name of ['overview', 'earth-site', 'cloud-flight', 'flight-recovery', 'orbit-count', 'room-entry', 'resize-frames', 'headset', 'offline-room', 'stella-audio']) {
     console.log('Checking', name, 'on', origin);
     const env = { ...process.env, BASE_URL: origin };
+    if (name === 'resize-frames') {
+      env.CHROME = '1';
+      env.XR_PREVIEW = '1';
+    }
     if (name === 'headset' || name === 'offline-room') {
       if (name === 'offline-room') {
         env.XR_OFFLINE = '1';
