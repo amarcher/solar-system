@@ -163,6 +163,10 @@ Run `node scripts/check-follow.mjs http://localhost:4331` against a production p
 
 ### Investigate an intermittent black frame
 
+A production recording caught the black “Loading Titan…” dialog for one video frame when returning to Cassini radar from Kraken Mare. The map now reuses the last successfully loaded northern radar, sunglint or Dragonfly landing image before paint. Only one image is retained. A different image can replace it, and a first visit still needs a download. This explains one transition flash. Unexpected black frames during steady playback or on a cast remain unconfirmed.
+
+Run `BASE_URL=http://localhost:4408 node scripts/check-radar-return.mjs` against a production preview, then repeat with `WEBKIT=1`. The check disables caching and withholds repeat requests. Both the mouse and touch runs must have the full image available when the restored dialog first appears.
+
 A WebKit Kraken Mare stress run caught 9 near-black crops among 270 samples during resizing under load. With the drawing buffer resize moved to the start of the next render, the old image scales briefly to fill the available area. This addresses the resize gap. Flashes at a fixed viewport, in the headset or on a cast still need independent traces.
 
 Run `BASE_URL=http://localhost:4331 node scripts/check-resize-frames.mjs` on a production preview after `node node_modules/playwright-core/cli.js install webkit`. Set `CHROME=1` for Chrome or `SHOTS=/tmp/resize` for captures. This deliberately delays the next animation callback through three viewport changes and checks the actual visible terrain before, during and after. The separate live monitor below samples ordinary playback.

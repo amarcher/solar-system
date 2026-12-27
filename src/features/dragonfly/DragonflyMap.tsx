@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSelk, selkDetails, selkRadar } from './selk';
 import { descentPhoto } from './descent';
 import { icons } from '../pilot/icons';
@@ -12,6 +12,7 @@ export function DragonflyMap({
   origin,
   pending,
   view,
+  plateImage,
   coastMemory,
   choose,
   back,
@@ -27,6 +28,7 @@ export function DragonflyMap({
   origin?: string;
   pending?: boolean;
   view: MapView;
+  plateImage: React.RefObject<HTMLImageElement | null>;
   coastMemory: CoastControl;
   choose: (view: MapView) => void;
   back: () => void;
@@ -104,6 +106,13 @@ export function DragonflyMap({
   const sizes = view==='sizes';
   const surface = view === 'huygens' || view === 'pebbles' || sizes;
   const frame = huygens.frame;
+  const plate = (src: string, alt: string) => (
+    <MapImage src={src} alt={alt} memory={plateImage} onStatus={status => {
+      setReady(status === 'ready');
+      setFailed(status === 'failed');
+      report(status);
+    }} />
+  );
   const radar = isRadar(view);
   const vims = view === 'vims' || view === 'glint';
   const global = view === 'vims' || view === 'titan' || view === 'polar';
@@ -245,18 +254,7 @@ export function DragonflyMap({
           }} />
         ) : vims ? (
           <div className="dragonfly-map__vims">
-            <img
-              src="/scenes/PIA18432.jpg"
-              alt="Cassini’s near-infrared mosaic of Titan. Sunlight reflects off Kraken Mare at upper left."
-              onLoad={() => {
-                setReady(true);
-                report('ready');
-              }}
-              onError={() => {
-                setFailed(true);
-                report('failed');
-              }}
-            />
+            {plate('/scenes/PIA18432.jpg', 'Cassini’s near-infrared mosaic of Titan. Sunlight reflects off Kraken Mare at upper left.')}
             {ready &&
               (global ? (
                 <button className="dragonfly-map__spark" aria-label="Zoom to the sunglint" onClick={zoom} />
@@ -266,18 +264,7 @@ export function DragonflyMap({
           </div>
         ) : radar ? (
           <div className="dragonfly-map__radar">
-            <img
-              src="/scenes/PIA17655.jpg"
-              alt="Cassini radar in false color. Dark seas surround Titan’s north pole. Kraken Mare stretches toward the lower right."
-              onLoad={() => {
-                setReady(true);
-                report('ready');
-              }}
-              onError={() => {
-                setFailed(true);
-                report('failed');
-              }}
-            />
+            {plate('/scenes/PIA17655.jpg', 'Cassini radar in false color. Dark seas surround Titan’s north pole. Kraken Mare stretches toward the lower right.')}
             {ready &&
               global &&
               (Object.keys(seas) as Sea[]).map((sea) => (
@@ -287,18 +274,7 @@ export function DragonflyMap({
           </div>
         ) : (
           <div className="dragonfly-map__plate">
-            <img
-              src="/scenes/ahmakiq.webp"
-              alt="Titan with a yellow box locating Dragonfly’s destination. In the enlargement the purple dunes lie below Selk Crater."
-              onLoad={() => {
-                setReady(true);
-                report('ready');
-              }}
-              onError={() => {
-                setFailed(true);
-                report('failed');
-              }}
-            />
+            {plate('/scenes/ahmakiq.webp', 'Titan with a yellow box locating Dragonfly’s destination. In the enlargement the purple dunes lie below Selk Crater.')}
             {ready &&
               (global ? (
                 <button
@@ -363,4 +339,41 @@ export function DragonflyMap({
       </footer>
     </dialog>
   );
+}
+
+// Returning from a flight must paint the same plate on the first frame.
+// Remounting a fresh img can briefly show only the black dialog, even on
+// a warm cache. Reattach one loaded element before paint, without a copy.
+function MapImage({ src, alt, memory, onStatus }: {
+  src: string;
+  alt: string;
+  memory: React.RefObject<HTMLImageElement | null>;
+  onStatus: (status: 'ready' | 'failed') => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const notify = useEffectEvent(onStatus);
+  useLayoutEffect(() => {
+    const cached = memory.current;
+    if (cached && cached.getAttribute('src') === src) {
+      host.current!.appendChild(cached);
+      notify('ready');
+      return () => cached.remove();
+    }
+
+    const image = new Image();
+    image.alt = alt;
+    image.onload = () => {
+      // Retain at most one successful plate. Failed requests can retry.
+      memory.current = image;
+      notify('ready');
+    };
+    image.onerror = () => notify('failed');
+    image.src = src;
+    host.current!.appendChild(image);
+    return () => {
+      image.onload = image.onerror = null;
+      image.remove();
+    };
+  }, [memory, src, alt]);
+  return <div ref={host} />;
 }
