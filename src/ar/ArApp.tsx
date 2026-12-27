@@ -1,4 +1,5 @@
 import { readDiameterLink } from '../voice/diameterPair';
+import { useFrameResize } from '../components/scene/useFrameResize';
 import { useFramePace } from './useFramePace';
 import { moonView } from './moonView';
 import { skyNames } from '../features/pilot/galileanSky';
@@ -90,6 +91,7 @@ const inSession = () => store.getState().session != null;
 // scene clock until Three has rebuilt its context. Leave session ownership
 // with the runtime, including during the initial makeXRCompatible call.
 function GraphicsWatch({ onLoss }: { onLoss: (lost: boolean) => void }) {
+  useFrameResize();
   const gl = useThree(state => state.gl);
   useEffect(() => {
     const canvas = gl.domElement;
