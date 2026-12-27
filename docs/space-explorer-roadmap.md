@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Keep headset flight in step with the display
+
+Immersive travel, Titan’s surface flight, sea and Dragonfly use the XR frame’s predicted display time when available. The first frame after a gap of at least 250 ms holds position. Shorter steps are capped at 50 ms to match the terrain integrator. Performance logs still measure actual callback intervals. This smooths simulated motion when callbacks arrive unevenly. It cannot supply a missing frame or identify a black frame.
+
+On the scripted Vite server run `XR_GUIDE=http://localhost:4396 ROOM_GUIDE=1 XR_SPACE=1 XR_JOURNEY=1 RAIN_LINK=1 XR_CLOCK=1 node scripts/check-headset.mjs http://localhost:4396`. This prescribes 72 Hz display times and a 17.452 s discontinuity, and checks the rendered eye midpoint and shader time. Replace XR_CLOCK with XR_PACE to check ordinary emulated timing and sample both eye buffers. Verify flight, headset sleep and resume, and casting separately on a worn Quest.
+
 ### Choose where to resume over Kraken Mare
 
 [Start the coastal flight](https://spaceexplorer.tech/?observation=survey), then use Back or Escape to see the route on Cassini radar. Drag the gold marker or pick a spot on the line. Tap the marker to fly from there. With radar focused, Page Up and Page Down step by two seconds. Space resumes. Free panning and zooming leave the route. In VR or room view, follow the coast on the relief map, then use the same gold marker on the relief or radar. Ask Stella “Jump to the middle”, “Go to 12 seconds” or “Resume”.

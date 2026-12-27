@@ -13,6 +13,7 @@ import { DiameterDisplay, moonRuler } from '../voice/diameterPair';
 import { DiameterView } from '../components/scene/DiameterView';
 import { stageRoomMap } from '../utils/roomTexture';
 import { initialPose, SETTLE_FRAMES } from './initialPose';
+import { flightClock } from './flightClock';
 import { useFramePace } from './useFramePace';
 import {restoreStudy} from '../features/interior/studyLink';
 import {BlueDot,dotRequest,title as dotTitle} from '../features/dot/model';
@@ -2021,7 +2022,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
 
   // Runs after the planets have moved this frame and before the panels are laid out.
+  const flightStep = useMemo(() => flightClock(), []);
   useFrame(({ gl, camera: viewer }, delta, frame: XRFrame | undefined) => {
+    const travelStep = flightStep(frame, delta);
     const flight = flightRef.current;
     if (!origin.current || !system.current) return;
     // The point sky needs neither a tracked position nor a texture fetch.
@@ -2183,9 +2186,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // If a moon is never drawn, the flight goes to where its planet is rather than never leaving.
     if (flight.awaitedId && (getMoonPosition(flight.awaitedId) || ++flight.awaitedFrames > 120)) takeOff(BODY_BY_ID.get(flight.awaitedId) ?? null);
 
-    // XR and window frame clocks can have different baselines. A negative
-    // step must never extrapolate the logarithmic flight backwards.
-    const travelStep=Math.max(0,delta);
     if (ascent && !reducedMotion && !flight.awaitedId) {
       if(session?.visibilityState==='visible')
         flight.elapsed=skyTravelTime(ascent,flight.elapsed,travelStep,FLIGHT_SECONDS);
@@ -2284,7 +2284,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       const before=surface.anchor.motion;
       const a=surface.anchor;
       const blocked=!a.mare && nearLander(a.x,a.z);
-      advanceTitan(a,delta);
+      advanceTitan(a, travelStep);
       if(before!==a.motion || (!a.mare && blocked!==nearLander(a.x,a.z)))setLanding({...surface});
       const observer = chase && airborne ? airborne : a;
       if (chase && airborne) followScout(a, chase, airborne);
