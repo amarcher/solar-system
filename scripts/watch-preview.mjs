@@ -10,6 +10,27 @@ const test = process.argv.includes('--check');
 const url = new URL(process.env.BASE_URL || 'http://localhost:4331/?scene=kraken');
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && /^https?:$/.test(url.protocol));
 const browser = await chromium.launch({ channel: 'chrome', headless: test });
+// Sparse scenes such as the eclipse can average less than 10 even with
+// visible terrain. Require a brief dropout and the return of the same
+// bright regions. A move into empty space should not consume a report.
+let dropout;
+function sparseFlash(prev, frame) {
+  if (dropout) {
+    const { before, first } = dropout;
+    if (frame.ms - first.ms > 500) dropout = undefined;
+    else if (frame.lit <= 2) return;
+    else {
+      dropout = undefined;
+      let overlap = 0;
+      for (let i = 0; i < before.cells.length; i++)
+        overlap += Math.min(before.cells[i], frame.cells[i]);
+      if (overlap >= before.lit * 0.6) return first;
+    }
+  }
+  if (prev?.mean <= 10 && prev.lit >= 16 && frame.lit <= 2 && frame.mean < prev.mean * 0.15)
+    dropout = { before: prev, first: frame };
+}
+
 let analysis;
 try {
   // Closing the preview window must not destroy the last frames waiting to decode.
@@ -101,9 +122,22 @@ try {
     console.log('Local trace:', join(folder, 'index.html'));
     if (reports === 10) console.log('Trace limit reached. Restart the monitor to save more.');
     if (test) {
-      assert.equal(clip.reason, reports === 1 ? 'manual' : 'dark');
+      assert.equal(clip.reason, ['manual', 'dark', 'sparse'][reports - 1]);
       assert.ok(frames.some((f) => f.frame === clip.frame));
       assert.ok(frames[0].frame < clip.frame && frames.at(-1).frame > clip.frame);
+      if (clip.reason === 'sparse') {
+        const index = frames.findIndex((f) => f.frame === clip.frame);
+        const before = frames[index - 1], blank = frames[index], after = frames.at(-1);
+        assert.ok(blank.lit <= 2 && after.lit >= 16);
+        // Replay the measured frames. Avoid alerting on a pan through
+        // empty space to a different part of the sky, or a long absence.
+        assert.equal(sparseFlash(before, blank), undefined);
+        assert.equal(sparseFlash(blank, { ...after, ms: blank.ms + 50, cells: after.cells.slice().reverse() }), undefined);
+        assert.equal(sparseFlash(before, blank), undefined);
+        assert.equal(sparseFlash(blank, { ...after, ms: blank.ms + 501 }), undefined);
+        assert.equal(sparseFlash(before, blank), undefined);
+        assert.equal(sparseFlash(blank, { ...after, ms: blank.ms + 50 }), blank);
+      }
       if (clip.reason === 'dark') {
         assert.ok(frames.find((f) => f.frame === clip.frame).mean < 5);
         assert.ok(frames.at(-1).mean > 10);
@@ -125,14 +159,19 @@ try {
             await image.decode();
             ctx.drawImage(image, 0, 0, 96, 54);
             const pixels = ctx.getImageData(10, 6, 76, 42).data;
+            const cells = new Uint8Array(8 * 6);
             let sum = 0,
               lit = 0;
             for (let i = 0; i < pixels.length; i += 4) {
               const level = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
               sum += level;
-              if (level > 24) lit++;
+              if (level > 24) {
+                lit++;
+                const index = i / 4;
+                cells[Math.floor(index / (76 * 7)) * 8 + Math.floor((index % 76) / 10)]++;
+              }
             }
-            out.push({ mean: sum / (76 * 42), lit });
+            out.push({ mean: sum / (76 * 42), lit, cells: Array.from(cells) });
           }
           return out;
         },
@@ -145,7 +184,11 @@ try {
         if (history.length > 240) history.shift();
         // Empty space can be dark for a long time. Flag abrupt disappearance
         // of a lit scene, and leave judgement to the adjacent frames.
-        if (prev?.mean > 10 && f.mean < 5 && f.mean < prev.mean * 0.15 && f.lit < 20) {
+        const flash = sparseFlash(prev, f);
+        if (flash) {
+          dark++;
+          trigger('sparse', flash.frame);
+        } else if (prev?.mean > 10 && f.mean < 5 && f.mean < prev.mean * 0.15 && f.lit < 20) {
           dark++;
           trigger('dark', f.frame);
         }
@@ -191,10 +234,25 @@ try {
     assert.equal(dark, 0);
     await page.keyboard.press('F8');
     await page.waitForTimeout(1500);
-    const style = await page.addStyleTag({ content: 'html {filter:brightness(0) !important}' });
-    await page.waitForTimeout(180);
-    await style.evaluate((s) => s.remove());
-    await page.waitForTimeout(1500);
+    async function interrupt() {
+      const style = await page.addStyleTag({ content: 'html {filter:brightness(0) !important}' });
+      await page.waitForTimeout(180);
+      await style.evaluate((s) => s.remove());
+      await page.waitForTimeout(1500);
+      await processing;
+    }
+    await interrupt();
+    await page.goto(new URL('/?scene=eclipse', url).href);
+    await page.waitForTimeout(3000);
+    await page.mouse.move(550, 340);
+    await page.mouse.wheel(0, -1600);
+    await page.waitForTimeout(2500);
+    await processing;
+    const { mean, lit } = history.at(-1);
+    console.log('Eclipse before controlled interruption', { mean, lit, dark });
+    assert.ok(mean <= 10 && lit >= 16);
+    assert.equal(dark, 1);
+    await interrupt();
     await cdp.send('Page.stopScreencast');
   } else {
     console.log('Watching this tab only. F8 saves nearby frames locally. Close the tab to stop.');
@@ -206,8 +264,8 @@ try {
   console.log({ count, dark, skipped, reports });
   if (test) {
     assert.equal(skipped, 0);
-    assert.equal(dark, 1);
-    assert.equal(reports, 2);
+    assert.equal(dark, 2);
+    assert.equal(reports, 3);
   }
 } finally {
   await Promise.all([analysis?.close(), browser.close()]);
@@ -232,7 +290,7 @@ function review(marker, samples) {
       const sample=samples[slider.value];
       document.querySelector('img').src=String(sample.frame).padStart(7,'0')+'.jpg';
       const t=sample.ms-samples[marker].ms;
-      document.querySelector('output').textContent='Frame '+sample.frame+'  ·  '+(t>0?'+':'')+t+' ms  ·  Mean '+sample.mean.toFixed(1);
+      document.querySelector('output').textContent='Frame '+sample.frame+'  ·  '+(t>0?'+':'')+t+' ms  ·  Mean '+sample.mean.toFixed(1)+'  ·  Lit '+sample.lit+'/3192';
     }
     function reset(){ slider.value=marker;show();slider.focus() }
     slider.oninput=show;
