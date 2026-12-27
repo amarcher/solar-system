@@ -2664,6 +2664,8 @@ try {
           await context('South polar flyover');
           await p.waitForFunction(()=>scene.getObjectByName('Enceladus plume system')?.scale.x>40);
           await shot(3);
+          await say('Show me the ring shadows');
+          await context('Turn toward Saturn');
           await press('Pause');
           const clock=()=>p.evaluate(()=>scene.getObjectByName('Enceladus ice jets').material.uniforms.elapsed.value);
           const held=await clock();await p.waitForTimeout(430);assert.equal(await clock(),held);

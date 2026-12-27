@@ -764,6 +764,12 @@ try {
         await wait('145 m/s');
         await say('Fly through the plumes');
         await wait('South polar flyover');
+        await say('Why are the rings so thin?');
+        await wait('rings line up almost edge-on');
+        await say('Show me the ring shadows');
+        await wait('Ring shadow detail selected');
+        await say('Back to the wide view');
+        await p.waitForFunction(()=>updates.slice(-4).some(x=>x.includes('Previous flyover framing restored')));
         await say('Back to Enceladus');
         await p.waitForFunction(()=>!document.querySelector('dialog.ice-view[open]'));
         assert.equal(new URL(p.url()).pathname,'/planets/saturn/moons/enceladus');

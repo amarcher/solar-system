@@ -1580,7 +1580,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const yaw=Math.atan2(-direction.x,-direction.z);
     const right=new Vector3(Math.cos(yaw),0,-Math.sin(yaw));
     const anchor=anchorInFront(trackedHead(),direction,{distance:1.24,drop:0});
-    const model=new Plumes(reducedMotion,virtual);
+    const model=new Plumes(reducedMotion,virtual,true);
     if(exposure)model.photograph(exposure);
     const answer=message?model.command(message,()=>{}):undefined;
     setExhibit({session,section:model,anchor,right,yaw});

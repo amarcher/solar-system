@@ -51,6 +51,9 @@ const terrain = vert
   p+=position*relief*smoothstep(.73,.86,position.y);
  }`,
   );
+// In this south-up frame +Y points along Saturn's south pole. Keep the
+// staged sunlight parallel across the moon, Saturn and its rings.
+const sunlight = 'normalize(vec3(-.92,.35,-.44))';
 const crust = `
  varying vec3 p,eye;
  uniform sampler2D polar,globe;
@@ -65,7 +68,7 @@ const crust = `
   vec3 base=loaded?texture2D(globe,vec2(fract(lon),.5-asin(n.y)/3.141593)).rgb:vec3(.56);
   float gray=pow(texture2D(polar,uv).r,.4545);
   vec3 ice=mix(base,vec3(.53+1.28*(gray-.5)),w);
-  vec3 sun=normalize(vec3(-.92,.35,-.44));
+  vec3 sun=${sunlight};
   vec3 v=normalize(eye-n);
   float rim=pow(max(0.,1.-max(0.,dot(n,v))),3.);
   float light=dot(n,sun);
@@ -122,18 +125,28 @@ function Ice({ model, press }: { model: Plumes; press?: () => void }) {
 }
 const sat = ringFrames.saturn;
 const size = (sat.radius * 1000) / radius;
+const ringCoordinate = `float ringU(float r) {
+  return (r-${sat.inner / sat.radius})/${(sat.outer - sat.inner) / sat.radius};
+}`;
 function Saturn() {
   const map = usePlanetTexture('saturn'),
     rings = useRingTexture('saturn');
   const mat = useRef<ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ mapSat: { value: null }, loaded: { value: false } }), []);
+  const uniforms = useMemo(
+    () => ({
+      mapSat: { value: null },
+      loaded: { value: false },
+      rings: { value: rings },
+    }),
+    [rings],
+  );
   useFrame(() => {
     mat.current!.uniforms.mapSat.value = map;
     mat.current!.uniforms.loaded.value = !!map;
   });
   return (
     <group position-z={-separation} name="Saturn over Enceladus" scale={size}>
-      <mesh scale-y={0.902} raycast={() => {}}>
+      <mesh scale-y={0.902} name="Saturn cloud tops">
         <sphereGeometry args={[1, 128, 80]} />
         <shaderMaterial
           ref={mat}
@@ -142,13 +155,28 @@ function Saturn() {
           fragmentShader={`
     varying vec3 p;
     varying vec2 st;
-    uniform sampler2D mapSat;
+    varying vec3 eye;
+    uniform sampler2D mapSat, rings;
+    ${ringCoordinate}
     uniform bool loaded;
     void main(){
      vec3 n=normalize(p/vec3(1.,.902,1.));
-     float day=dot(n,normalize(vec3(-.92,.35,-.44)));
+     vec3 sun=${sunlight};
+     float day=dot(n,sun);
+     // Trace a sunbeam from the oblate cloud tops to the equator. The
+     // observer sees the rings edge-on, but the Sun sees their full width.
+     vec3 cloud=p*vec3(1.,.902,1.);
+     float t=-cloud.y/sun.y;
+     float u=ringU(length(cloud.xz+t*sun.xz));
+     float footprint=max(fwidth(u),.002);
+     float density=texture2D(rings,vec2(u,.5),.35).a;
+     float coverage=smoothstep(-footprint,footprint,u)*(1.-smoothstep(1.-footprint,1.+footprint,u));
+     float transmission=1.-step(0.,t)*coverage*(1.-pow(1.-density,1./sun.y));
      vec3 belts=loaded?texture2D(mapSat,vec2(st.x,1.-st.y)).rgb:vec3(.71,.56,.35);
-     vec3 albedo=belts*vec3(.98,.84,.61)*(.017+1.5*smoothstep(-.16,.82,day));
+     float direct=1.65*pow(max(day,0.),.68)*transmission;
+     float edge=1.-max(0.,dot(normalize(eye-p),normalize(p)));
+     vec3 haze=vec3(.48,.37,.20)*pow(edge,3.)*smoothstep(-.25,.35,day);
+     vec3 albedo=belts*vec3(.98,.84,.61)*(.022+direct)+haze*(.18+.82*transmission);
      gl_FragColor=vec4(albedo,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
@@ -166,9 +194,16 @@ function Saturn() {
           vertexShader={vert}
           fragmentShader={`
      varying vec3 p;uniform sampler2D rings;
+     ${ringCoordinate}
      void main(){
-       vec4 band=texture2D(rings,vec2((length(p.xy)-${sat.inner / sat.radius})/${(sat.outer - sat.inner) / sat.radius},.5));
-       gl_FragColor=vec4(.55*band.rgb,band.a);
+       vec4 band=texture2D(rings,vec2(ringU(length(p.xy)),.5));
+       // Rotate the ring mesh into planet space, then squash the light
+       // ray into unit sphere coordinates to test Saturn's shadow.
+       vec3 at=vec3(p.x,0.,-p.y);
+       vec3 ray=normalize(${sunlight}/vec3(1.,.902,1.));
+       float clearance=length(at+ray*max(0.,-dot(at,ray)));
+       float lit=smoothstep(.99,1.01,clearance);
+       gl_FragColor=vec4((.025+.70*lit)*band.rgb,band.a);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
      }`}
@@ -201,7 +236,8 @@ export function Enceladus({ model, press, xr = false }: { model: Plumes; press?:
     const depth = 0.305 - 0.465 * model.crossing;
     // Follow the dipping horizon in a screen flyover. Never steer the headset.
     const dip = Math.acos(1 / Math.hypot(above, depth)) - Math.atan2(depth, above);
-    const tilt = xr ? 0 : (dip - 0.172) * f;
+    // Ease off as the terrain falls away so the far limb stays in frame.
+    const tilt = xr ? 0 : 0.115 * Math.tanh((dip - 0.172) / 0.115) * f;
     const vertical = orbit * Math.sin(model.pitch) + center;
     const forward = orbit * Math.cos(model.pitch);
     root.current!.scale.setScalar(scale);
@@ -220,6 +256,7 @@ export function Enceladus({ model, press, xr = false }: { model: Plumes; press?:
       {image && <Observation image={image} xr={xr} press={press} />}
       <group ref={root} visible={!image} name="Enceladus plume system">
         <group ref={rotation}>
+          {!xr && <RealisticStarField sizeScale={0.93} />}
           <group ref={space}>
             <Ice model={model} press={press} />
             <Curtains model={model} />
@@ -239,16 +276,29 @@ export function PlumeLayer({ model }: { model: Plumes }) {
     const ray = new Raycaster();
     return model.bindPicker((x, y) => {
       const mesh = scene.getObjectByName(model.photo ? 'Enceladus observation' : 'Enceladus south pole') as
-        Mesh | undefined;
+        | Mesh
+        | undefined;
       if (!mesh) return;
       ray.setFromCamera(new Vector2(x, y), camera);
-      if (ray.intersectObject(mesh, false).length) return 'ice';
+      const ice = ray.intersectObject(mesh, false)[0];
+      if (!model.photo && model.view === 'pass') {
+        const planet = scene.getObjectByName('Saturn cloud tops');
+        const disk = planet && ray.intersectObject(planet, false)[0];
+        if (disk && (!ice || disk.distance < ice.distance)) return 'saturn';
+      }
+      if (ice) return 'ice';
     });
   }, [scene, camera, model]);
   useFrame(({ gl, size }) => {
+    const aspect = size.width / size.height;
+    // Reserve a little sky beyond the ~29 degree disk even on phones.
+    // Only widen the flyover lens. Pinch and wheel still adjust it.
+    const framing = Math.min(0.88, aspect * 1.23);
     Object.assign(camera, {
-      aspect: size.width / size.height,
-      zoom: scene.getObjectByName('Enceladus observation') ? 1 : MathUtils.lerp(1, model.zoom, model.blend),
+      aspect,
+      zoom: scene.getObjectByName('Enceladus observation')
+        ? 1
+        : MathUtils.lerp(1, model.zoom * framing, model.blend),
     });
     camera.updateProjectionMatrix();
     gl.setRenderTarget(null);
@@ -258,7 +308,6 @@ export function PlumeLayer({ model }: { model: Plumes }) {
   return createPortal(
     <>
       <color attach="background" args={['#01030a']} />
-      <RealisticStarField sizeScale={0.93} />
       <Enceladus model={model} />
     </>,
     scene,

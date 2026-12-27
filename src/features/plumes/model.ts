@@ -20,8 +20,11 @@ export type View = 'limb' | 'pole' | 'pass';
 const presets = {
   limb: { yaw: -0.43, pitch: 0.2, zoom: 1 },
   pole: { yaw: 0, pitch: 1.53, zoom: 4.8 },
-  pass: { yaw: -0.19, pitch: 0.037, zoom: 1 },
+  pass: { yaw: 0, pitch: 0.037, zoom: 1 },
 };
+const shadowAim = { yaw: -0.186, pitch: 0.062, zoom: 2.18 };
+const shadows =
+  'From Enceladus the rings line up almost edge-on. The Sun shines from above the ring plane in this south-up view, so the rings block light across a much wider strip of Saturn. Look below the fine ring line on the sunlit crescent. The lighting and ring opacity are illustrated.';
 const clean = (m: string) =>
   m
     .toLowerCase()
@@ -62,13 +65,14 @@ export class Plumes {
       this.view,
       this.paused,
       this.compare,
+      !!this.beforeShadow,
       this.notes,
       this.mapped,
       this.immersive,
       this.crossing === 1,
     ].join('/');
   changed = () => this.listeners.forEach((f) => f());
-  pick?: (x: number, y: number) => 'ice' | undefined;
+  pick?: (x: number, y: number) => 'ice' | 'saturn' | undefined;
   bindPicker(pick: NonNullable<Plumes['pick']>) {
     this.pick = pick;
     return () => {
@@ -114,8 +118,11 @@ export class Plumes {
   testTime = 0;
   crossing = 0;
   blend = 0;
-  private moving = false;
-  constructor(reduced: boolean, immersive = true) {
+  private moving?: typeof shadowAim;
+  private beforeShadow?: typeof shadowAim;
+  private headset: boolean;
+  constructor(reduced: boolean, immersive = true, headset = false) {
+    this.headset = headset;
     this.reduced = reduced;
     this.paused = reduced;
     this.immersive = immersive;
@@ -143,14 +150,31 @@ export class Plumes {
       this.paused = false;
     }
     if (view !== 'limb') this.compare = false;
-    this.moving = true;
+    this.beforeShadow = undefined;
+    this.moving = presets[view];
+    if (this.reduced) this.advance(0);
+    this.changed();
+  }
+  get inspectingShadow() {
+    return !!this.beforeShadow && !this.photo;
+  }
+  inspectShadow(close = this.inspectingShadow) {
+    if (this.headset || this.photo || this.view !== 'pass') return;
+    if (close) {
+      if (!this.beforeShadow) return;
+      this.moving = this.beforeShadow;
+      this.beforeShadow = undefined;
+    } else {
+      this.beforeShadow ??= this.moving ?? { yaw: this.target, pitch: this.pitch, zoom: this.zoom };
+      this.moving = shadowAim;
+    }
     if (this.reduced) this.advance(0);
     this.changed();
   }
   drag(yaw: number, pitch = this.pitch) {
     if (this.photo)
       return this.photo.crop(this.photo.zoom, (yaw - this.target) / 1.85, (pitch - this.pitch) / 2.3);
-    this.moving = false;
+    this.moving = undefined;
     this.target = yaw;
     this.pitch = MathUtils.clamp(pitch, this.view === 'pass' ? -1.4 : -0.22, 1.57);
   }
@@ -160,6 +184,7 @@ export class Plumes {
       this.changed();
       return;
     }
+    if (this.view === 'pass') this.moving = undefined;
     this.zoom = MathUtils.clamp(zoom, 0.72, this.immersive ? 5 : 1.65);
   }
   toggle() {
@@ -170,9 +195,9 @@ export class Plumes {
   advance(dt: number) {
     if (this.photo) return;
     const step = Math.min(0.06, dt);
-    const aim = presets[this.view],
-      mix = this.reduced ? 1 : 1 - Math.exp(-4.6 * step);
+    const mix = this.reduced ? 1 : 1 - Math.exp(-4.6 * step);
     if (this.moving) {
+      const aim = this.moving;
       const delta = Math.atan2(Math.sin(aim.yaw - this.target), Math.cos(aim.yaw - this.target));
       this.target += delta * mix;
       this.pitch += (aim.pitch - this.pitch) * mix;
@@ -182,7 +207,7 @@ export class Plumes {
         this.target = aim.yaw;
         this.pitch = aim.pitch;
         this.zoom = zoom;
-        this.moving = false;
+        this.moving = undefined;
       }
     }
     const end = Number(this.view === 'pass');
@@ -214,7 +239,7 @@ export class Plumes {
     return this.compare
       ? compareNote
       : this.view === 'pass'
-        ? 'The camera crosses the south pole above the fractures. At the pole, Saturn’s center is near the horizon. The rings appear nearly edge-on.'
+        ? 'The camera crosses the south pole above the fractures. At the pole, Saturn’s center is near the horizon. The rings appear nearly edge-on. Staged sunlight casts their shadows across Saturn’s clouds.'
         : science;
   }
   brief() {
@@ -242,6 +267,11 @@ export class Plumes {
       ' ' +
       (this.paused ? 'Paused. ' : 'In motion. ') +
       'Jets use accelerated time. Comparison markers show 240 times real time. ' +
+      (this.view === 'pass'
+        ? this.beforeShadow
+          ? 'Ring shadow detail selected. Offer “back to the wide view”. '
+          : 'Offer “show me the ring shadows”. '
+        : '') +
       this.note +
       ' ' +
       limits +
@@ -281,6 +311,33 @@ export class Plumes {
     return this.modelCommand(q, back);
   }
   private modelCommand(q: string, back: () => void) {
+    if (this.view === 'pass') {
+      if (
+        /^(?:show(?: me| us)?|look at|zoom in on|focus on|find) (?:the )?(?:saturn['’]s )?ring shadows?$/.test(
+          q,
+        )
+      ) {
+        this.inspectShadow(false);
+        return (
+          (this.headset
+            ? 'Turn toward Saturn. '
+            : 'Ring shadow detail selected. Tap Saturn again to return. ') + shadows
+        );
+      }
+      if (
+        /^(?:where|why|what|how) .*(?:ring shadows?|dark (?:lines|bands|stripes)|rings? (?:so |look |nearly )?(?:thin|narrow|edge.on)|rings? (?:cast|make) .*shadows?|saturn['’]s rings?)$/.test(
+          q,
+        )
+      )
+        return 'Answer in place. ' + shadows;
+      if (
+        this.beforeShadow &&
+        /^(?:back|go back|zoom out|(?:go )?back to (?:the )?(?:flyover|wide view|plumes))$/.test(q)
+      ) {
+        this.inspectShadow(true);
+        return 'Previous flyover framing restored. ' + this.brief();
+      }
+    }
     if (
       /^(?:fly (?:through|over)|enter|start|replay) (?:the )?(?:enceladus(?:['’]s?)? )?(?:ice |water )?(?:flyover|jets|plumes|geysers|fractures|tiger stripes)(?: (?:on|of|at|from) enceladus)?$/.test(
         q,
