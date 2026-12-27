@@ -122,6 +122,22 @@ function drift({ mouths }: ReturnType<typeof geology>, vents: boolean) {
     p.push(rand() * 32 - 16, rand() * 47 - 37, rand() * 32 - 16);
     a.push(rand(), rand(), 0);
   }
+  // Fold loose sheets of suspended material through the water column.
+  // Keep them in world space, so the probe passes through them in either direction.
+  if (!vents) {
+    for (let layer = 0; layer < 6; layer++) {
+      for (let i = 0; i < 950; i++) {
+        const x = rand() * 26 - 13;
+        const stream = i % 3;
+        const z = -8 + stream * 6 + 1.7 * Math.sin(x * .52 + layer) + (rand() + rand() - 1) * 1.9;
+        const phase = layer * 7 + .38 * x + .36 * z;
+        const bend = 1.5 * Math.sin(phase) + .65 * Math.cos(.42 * z - phase);
+        const spread = (rand() + rand() - 1) * (.46 + .3 * Math.cos(phase * 2));
+        p.push(x, -4 - layer * 4.9 + bend + spread, z);
+        a.push(rand(), rand(), i % 4 === 0 ? -2 : -1);
+      }
+    }
+  }
   if (vents)
     for (const mouth of mouths)
       for (let i = 0; i < 155; i++) {
@@ -143,7 +159,14 @@ void main(){
  float t=fract(seed.x+time*.104);
  float width=.011+.032*seed.y;
  float alpha=.42;
- if(seed.z>.5){
+ if(seed.z<0.){
+   float wave=p.x*.46+p.z*.28+time*.32;
+   p.xz+=vec2(.54*sin(wave),.37*cos(wave*.7));
+   p.y+=.28*sin(wave+seed.y);
+   bool mist=seed.z< -1.5;
+   width=mist ? .47+seed.x*.64 : .012+.041*seed.y;
+   alpha=mist ? .027 : .36;
+ }else if(seed.z>.5){
  float angle=seed.y*62.+t*4.;
  p.y+=t*8.;
  p.xz+=vec2(sin(angle),cos(angle))*(.05+t*.55)+vec2(t*t*2.,.13*sin(t*16.));
@@ -160,14 +183,13 @@ void main(){
    alpha*=.58+1.9*beam;
    width*=1.3;
  }
- dust=vec3(alpha*smoothstep(.35,2.,l)*(1.-smoothstep(6.,17.,l)),seed.z,seed.y);
+ dust=vec3(alpha*smoothstep(.35,2.,l)*(1.-smoothstep(6.,17.,l)),max(0.,seed.z),seed.y);
  gl_PointSize=clamp(width*pixels*projectionMatrix[1][1]/max(.2,-mv.z),1.,165.);
  gl_Position=projectionMatrix*mv;
 }`;
 type OceanProps = { model: Dive; cache?: ReadonlyMap<Sea, OceanData> };
 export function Ocean({ model, cache, xr = false, viewCamera }: OceanProps & { xr?: boolean; viewCamera?: PerspectiveCamera }) {
   const root = useRef<Group>(null);
-  const progress = useRef(0);
   const sea = model.body;
   const listener = useMemo(() => ({ ear: new Vector3(), right: new Vector3(), rotation: new Quaternion() }), []);
   const { result, snow, uniforms, mouths } = useMemo(() => {
@@ -202,14 +224,8 @@ export function Ocean({ model, cache, xr = false, viewCamera }: OceanProps & { x
     Object.assign(uniforms.lamp, {
       value: MathUtils.damp(uniforms.lamp.value, model.light ? 1 : 0.018, 14, dt),
     });
-    const dest = model.deep ? 31 : 0;
     const pos = root.current!.position;
-    if (xr || model.reduced) pos.y = dest;
-    else if (sea === 'europa') {
-      progress.current = MathUtils.clamp(progress.current + (model.deep ? dt : -dt) / 4, 0, 1);
-      pos.y = 31 * MathUtils.smootherstep(progress.current, 0, 1);
-    } else pos.y = MathUtils.damp(pos.y, dest, 1.1, dt);
-    if (Math.abs(pos.y - dest) < 0.02) pos.y = dest;
+    pos.y = model.advanceDepth(dt);
     if (model.sound?.enabled) {
       const { ear, right, rotation } = listener;
       const camera = viewCamera ?? gl.xr.getCamera();
@@ -267,7 +283,7 @@ export function OceanLayer({ model, cache }: OceanProps) {
   const pitch = useRef(model.pitch);
   useFrame(({ gl, size }, delta) => {
     Object.assign(camera, { aspect: size.width / size.height, zoom: model.zoom });
-    pitch.current = model.reduced
+    pitch.current = model.reduced || model.paused
       ? model.pitch
       : MathUtils.damp(pitch.current, model.pitch, 10, Math.min(delta, 0.08));
     if (Math.abs(pitch.current - model.pitch) < 0.0001) pitch.current = model.pitch;

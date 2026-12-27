@@ -52,3 +52,34 @@ it('describes the imagined cleft only under Europa’s ice', () => {
   expect(dive.brief()).not.toContain('cleft');
   expect(new Dive('enceladus', false).brief()).not.toContain('cleft');
 });
+
+it.each(['europa', 'enceladus'] as const)('holds the probe mid-dive on %s and resumes from there', body => {
+  const d = new Dive(body, false);
+  const command = (q: string) => d.command(q, () => {});
+  command('descend');
+  for (let i = 0; i < 100; i++) d.advanceDepth(.02);
+  const halfway = d.advanceDepth(0);
+  expect(halfway).toBeGreaterThan(0);
+  expect(halfway).toBeLessThan(31);
+  expect(command('pause')).toContain('In open water');
+  d.drag(1, .3);
+  command('Turn off the lamp');
+  expect(d.advanceDepth(4)).toBe(halfway);
+  command('resume');
+  expect(d.advanceDepth(.02)).toBeGreaterThan(halfway);
+  command('ascend');
+  expect(d.advanceDepth(.08)).toBeLessThan(halfway);
+  for (let i = 0; i < 500; i++) d.advanceDepth(.02);
+  expect(d.advanceDepth(0)).toBe(0);
+  expect(d.brief()).toContain('Ice ceiling');
+});
+
+it('cuts directly between depths for reduced motion and tracked headsets', () => {
+  for (const d of [new Dive('europa', true), new Dive('europa', false, true)]) {
+    d.depth(true);
+    expect(d.advanceDepth(0)).toBe(31);
+    expect(d.brief()).toContain('Seafloor');
+    d.depth(false);
+    expect(d.advanceDepth(0)).toBe(0);
+  }
+});

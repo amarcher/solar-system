@@ -29,7 +29,9 @@ export function diveRequest(message: string, local?: string): Sea | undefined {
 export class Dive {
   readonly body: Sea;
   readonly reduced: boolean;
-  constructor(body: Sea, reduced: boolean) {
+  readonly instantDepth: boolean;
+  constructor(body: Sea, reduced: boolean, instantDepth = reduced) {
+    this.instantDepth = instantDepth;
     this.body = body;
     this.reduced = reduced;
   }
@@ -51,7 +53,7 @@ export class Dive {
       this.listeners.delete(f);
     };
   };
-  snapshot = () => [this.body, this.deep, this.light, this.paused, this.notes].join('/');
+  snapshot = () => [this.body, this.deep, this.travelling, this.light, this.paused, this.notes].join('/');
   changed() {
     this.listeners.forEach((f) => f());
   }
@@ -80,8 +82,29 @@ export class Dive {
   magnify(z: number) {
     this.zoom = MathUtils.clamp(z, 0.76, 3);
   }
+  private progress = 0;
+  private get destination() {
+    return this.deep ? 1 : 0;
+  }
+  get travelling() {
+    return this.progress !== this.destination;
+  }
+  advanceDepth(dt: number) {
+    if (!this.paused && this.travelling) {
+      if (this.body === 'europa') {
+        this.progress = MathUtils.clamp(this.progress + (this.deep ? dt : -dt) / 4, 0, 1);
+      } else {
+        this.progress = MathUtils.damp(this.progress, this.destination, 1.1, dt);
+        if (Math.abs(this.progress - this.destination) < 0.02 / 31) this.progress = this.destination;
+      }
+      if (!this.travelling) this.changed();
+    }
+    return 31 * (this.body === 'europa' ? MathUtils.smootherstep(this.progress, 0, 1) : this.progress);
+  }
   depth(deep: boolean) {
     this.deep = deep;
+    // While paused, an explicit depth selection is a cut, as in XR.
+    if (this.paused || this.instantDepth) this.progress = this.destination;
     this.drag(0, deep ? (this.body === 'europa' ? -0.37 : 0.055) : 0.58);
     this.zoom = 1;
     this.changed();
@@ -91,13 +114,18 @@ export class Dive {
       '[' +
       this.title +
       '] ' +
-      (this.deep ? 'Seafloor' : 'Ice ceiling') +
+      (this.travelling
+        ? 'In open water ' + (this.deep ? 'on the way to the seafloor' : 'on the way up to the ice')
+        : this.deep ? 'Seafloor' : 'Ice ceiling') +
       '. Probe lamp ' +
       (this.light ? 'on' : 'off') +
       '. ' +
-      (this.paused ? 'Particles paused. ' : '') +
-      (this.body === 'europa' && !this.deep
+      (this.paused ? 'Motion paused. ' : '') +
+      (this.body === 'europa' && !this.deep && !this.travelling
         ? 'The layered cleft overhead is imagined. It ends in ice. Only the probe illuminates it. '
+        : '') +
+      (this.body === 'europa' && this.travelling
+        ? 'The swirling particles illustrate possible currents. Offer to pause motion to look around. '
         : '') +
       this.evidence +
       ' ' +

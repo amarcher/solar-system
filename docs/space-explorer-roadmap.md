@@ -1718,3 +1718,9 @@ Run the ring ice, RING_SHADOW and XR_RING_ICE checks above. Repeat XR_RING_ICE w
 [Enter the ocean](https://spaceexplorer.tech/planets/jupiter/moons/europa?ocean=1), look up and follow the dark cleft across the ceiling. Descend to the seafloor, then return to the ice. The probe lights an imagined recess with layers fixed in the ice. It ends within the shell. The shape, bands and colors are artistic choices. Stella gets this context at the ceiling.
 
 Repeat the Ocean Worlds checks above. Check both eyes for stable layers during head turns, lamp extinction and return from the floor. Use lamp-on frames for blackout checks. Turning the lamp off intentionally makes the scene nearly black.
+
+### Pause in open water
+
+In [Europa’s ocean](https://spaceexplorer.tech/planets/jupiter/moons/europa?ocean=1), choose the depth arrow and tap pause during the crossing. Pan to inspect the streams of particles in the beam. Play continues the crossing. Selecting a depth while paused jumps directly there. Enceladus follows the same pause rules. Reduced motion and tracked headsets always change depth instantly.
+
+The streams illustrate imagined currents. Their shape and speed convey relative motion through compressed depths. They share the existing particle pass. Run the Ocean Worlds desktop, touch and scripted headset checks above. On device, look down along the beam and check frame pacing with the extra particles in both eyes.
