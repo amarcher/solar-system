@@ -28,7 +28,7 @@ import { resonant, sweepBrief } from './resonance';
 import { alignmentBrief, pausedGeometry } from './alignment';
 import { titanReadingBrief } from './titanReading';
 import { coastContext } from './coastalGuide';
-import type { Place, Pilot } from './model';
+import { returnSite, type Place, type Pilot } from './model';
 import type { Visit } from '../visit/model';
 
 export const flyoverIds = ['io-plains', 'ganymede-grooves', 'callisto-basin'] as const;
@@ -148,7 +148,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       : ' Offer “find a spot with Jupiter on the horizon” to mark one without descending.';
   if (pilot.returnToMap)
     scene += ' Offer “back to the map” to restore the previous Titan image and zoom.';
-  if (pilot.canReturnToSite && place.departure && !pilot.cinema)
+  if (returnSite(pilot))
     scene += ' A gold ring marks the departure point when it faces you in close orbit. Tap the ring to return.';
   if (pilot.canReturnToSite)
     scene += ' The previous viewpoint is saved. Offer “take me back to my spot” to restore it.';

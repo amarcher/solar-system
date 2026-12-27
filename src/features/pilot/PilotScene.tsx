@@ -424,8 +424,11 @@ function Flight({ host, saved }: FlightProps) {
     }
   });
   const { place } = entry;
-  const planetFootprint = useMemo(() => place.level === 'sky' && planetFlight(place.planet)
-    ? [] as number[] : undefined, [place]);
+  const surfaceFootprint = useMemo(() => {
+    if (place.level === 'sky' && planetFlight(place.planet)) return [] as number[];
+    if (place.level === 'surface' && !place.feature && !place.ioPass &&
+        (galilean(place.moon) || place.moon === 'moon')) return [] as number[];
+  }, [place]);
   const world = place.moon ?? place.planet;
   const cloudFlight = place.level === 'sky' && cloudWorld(world);
   const galileanSky = useMemo(() => galilean(world) ? new GalileanSky(world) : undefined, [world]);
@@ -884,6 +887,17 @@ function Flight({ host, saved }: FlightProps) {
     flightRequest.current++;
     setTerrainStatus('');
     const keepAngle = place.level === 'orbit' && next.level === 'orbit' && next.planet === place.planet;
+    // Capture the live body-fixed direction, including travel since landing.
+    // Only a close orbit around that same world can offer a return ring.
+    if (fromSite && next.level === 'orbit' && next.planet === place.planet &&
+        next.moon === place.moon && surfaceFootprint?.length === 3) {
+      const normal = [...surfaceFootprint];
+      next = { ...next, departure: normal };
+      // The ascent itself interpolates to this orbit. Resolve its bearing
+      // once, leaving explicit lesson framing and subsequent drags alone.
+      if (next.moon && !arrival)
+        arrival = { ...neutral(), siteTurn: { normal, yaw: 0, pitch: 0, elapsed: 1 } };
+    }
     const nextEntry = {
       fromSite, ...origin,
       step: entry.step + 1,
@@ -1225,10 +1239,7 @@ function Flight({ host, saved }: FlightProps) {
         if (zoom) setEntry({ ...entry, aim: { ...neutral(), zoom } });
         else if (place.level === 'surface' || place.level === 'sky') {
           const next = pullBack(place);
-          if (planetFootprint?.length === 3) {
-            next.departure = [...planetFootprint];
-            if (place.melas) { next.melas = true; next.olympus = place.olympus; }
-          }
+          if (place.melas) { next.melas = true; next.olympus = place.olympus; }
           if (pass || mutual) next.observerOffset = europaObserver(entry.aim.cruise);
           move(next, undefined, !dated && !entry.aim.sunrise);
         } else if (place.level !== 'system') move(pullBack(place));
@@ -2613,7 +2624,7 @@ function Flight({ host, saved }: FlightProps) {
     lookParent: watchSky ? lookParent : undefined,
     siteView,
     canReturnToSite: entry.fromSite,
-    planetFootprint,
+    surfaceFootprint,
     startPlanetFlight: dated || shared || chart ? undefined : startPlanetFlight,
     reportHorizon: watchSky ? (band: string) => setReading({ place, band }) : undefined,
     landingTarget: place.level === 'orbit' &&

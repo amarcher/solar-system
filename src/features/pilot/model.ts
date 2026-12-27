@@ -14,7 +14,7 @@ export type Place = {
   melas?: boolean;
   olympus?: boolean;
   mappedRoute?: boolean;
-  // Body-fixed radial at the moment the viewer left a planet.
+  // Body-fixed radial at the moment the viewer left this world.
   departure?: number[];
   ioOrigin?: import('./ioHeat').IoSite;
   feature?: 'tide-lineup' | 'tycho' | 'io-transit' | 'europa-eclipse';
@@ -105,7 +105,7 @@ export type Pilot = {
   shower?: import('./titanRain').Shower;
   seaClock?: { value: number };
   canReturnToSite?: boolean;
-  planetFootprint?: number[];
+  surfaceFootprint?: number[];
   startPlanetFlight?: (world: import('./rockyWorld').FlightPlanet | 'olympus') => string;
   siteView?: (action: 'orbit' | 'return-site') => string;
   landingPreview?: number[];
@@ -155,6 +155,13 @@ export type Pilot = {
   align?: (request: import('./alignment').AlignmentRequest) => string;
   circular?: boolean;
 };
+// Share availability with Stella. Actual visibility also depends on the camera.
+export function returnSite(pilot: Pilot) {
+  if (pilot.place.level !== 'orbit' || !pilot.canReturnToSite || pilot.cinema ||
+      pilot.insideIo || pilot.ioHeat || pilot.landingPreview) return;
+  return pilot.place.departure;
+}
+
 export function travel(p: Place, t: Destination, land = false): Place {
   const planet = t.kind === 'moon' ? moons.find((m) => m.id === t.id)!.parentPlanetId : t.id;
   const encounter = p.ioPass && planet === 'jupiter' ? { ioPass: p.ioPass } : {};
