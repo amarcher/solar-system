@@ -6,36 +6,49 @@ import {
   AdditiveBlending,
   DataArrayTexture,
   DoubleSide,
-  Uint8BufferAttribute,
+  BufferAttribute,
+  BufferGeometry,
+  Sphere,
   Group,
   LinearFilter,
   Mesh,
-  PlaneGeometry,
   RedFormat,
   ShaderMaterial,
   Vector3,
 } from 'three';
+import { polarMesh, type PolarMesh } from './polarMesh';
 import type { Dawn } from './dawn';
 import { frames, polarSun, readPolar, size, threeDayTurn } from './polar';
 
-type Relief = ReturnType<typeof readPolar>;
+type Relief = Pick<ReturnType<typeof readPolar>, 'light' | 'cold'> & PolarMesh;
 const cache = new Map<boolean, Relief>();
-async function load(lunar: boolean) {
+const loading = new Map<boolean, Promise<Relief>>();
+function load(lunar: boolean, xr: boolean) {
+  // An immediate return to the site can overlap the first mesh build.
+  const pending = loading.get(lunar);
+  if (pending) return pending;
+  const request = fetchMap(lunar, xr).finally(() => loading.delete(lunar));
+  loading.set(lunar, request);
+  return request;
+}
+async function fetchMap(lunar: boolean, xr: boolean) {
   const res = await fetch(lunar ? '/terrain/shackleton.bin' : '/terrain/prokofiev.bin');
   if (!res.ok || !res.body) throw Error('Missing polar terrain');
   const raw = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const terrain = readPolar(raw);
+  const { height, cold, light } = readPolar(raw);
+  const terrain = { cold, light, ...(await polarMesh(height, lunar, size, xr)) };
   cache.set(lunar, terrain);
   return terrain;
 }
-function createMap(data: Relief, lunar: boolean) {
-  const relief = new PlaneGeometry(2, 2, size - 1, size - 1);
-  relief.rotateX(-Math.PI / 2);
-  const xyz = relief.attributes.position;
-  for (let i = 0; i < xyz.count; i++)
-    xyz.setY(i, lunar ? data.height[i] / 32000 : (4 * (data.height[i] + 4200)) / 80000);
-  relief.computeVertexNormals();
-  relief.setAttribute('cold', new Uint8BufferAttribute(data.cold, 1, true));
+function createMap(data: Relief) {
+  const relief = new BufferGeometry();
+  relief.setAttribute('position', new BufferAttribute(data.position, 3));
+  relief.setAttribute('normal', new BufferAttribute(data.normal, 3));
+  relief.setIndex(new BufferAttribute(data.index, 1));
+  relief.setAttribute('cold', new BufferAttribute(data.cold, 1, true));
+  // Bound the entire square including the largest possible int16 height
+  // in either projection, without scanning 103,041 vertices at first draw.
+  relief.boundingSphere = new Sphere(new Vector3(), 2.5);
   const light = new DataArrayTexture(data.light, size, size, frames);
   light.format = RedFormat;
   light.minFilter = light.magFilter = LinearFilter;
@@ -97,7 +110,7 @@ void main(){
  #include <colorspace_fragment>
 }`;
 function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }) {
-  const { relief, light } = useMemo(() => createMap(data, model.lunar), [data, model.lunar]);
+  const { relief, light } = useMemo(() => createMap(data), [data]);
   const uniforms = useMemo(
     () => ({
       scaleSlope: { value: model.lunar ? 1 : 0.25 },
@@ -202,7 +215,7 @@ function PolarMap({ model, xr }: { model: Dawn; xr: boolean }) {
   useEffect(() => {
     let alive = true;
     if (!data)
-      void load(model.lunar)
+      void load(model.lunar, xr)
         .then((v) => {
           if (alive) setData(v);
         })
@@ -217,7 +230,7 @@ function PolarMap({ model, xr }: { model: Dawn; xr: boolean }) {
     return () => {
       alive = false;
     };
-  }, [data, model]);
+  }, [data, model, xr]);
   return (
     <>
       {!xr && (
