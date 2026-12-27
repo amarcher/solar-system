@@ -44,3 +44,11 @@ it('resumes the right web chapter and limits room launches to the stationary exh
     expect(linkedStudy(moon + q)).toBeUndefined();
   }
 });
+
+it('describes the imagined cleft only under Europa’s ice', () => {
+  const dive = new Dive('europa', false);
+  expect(dive.brief()).toContain('layered cleft overhead is imagined');
+  dive.depth(true);
+  expect(dive.brief()).not.toContain('cleft');
+  expect(new Dive('enceladus', false).brief()).not.toContain('cleft');
+});

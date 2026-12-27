@@ -1712,3 +1712,9 @@ Open [the collision](https://spaceexplorer.tech/planets/saturn?rings=1&collision
 The illustrated shards have cut faces around fixed impact poles. A short refracted path samples internal fractures beneath the frost. Both eyes use the same object coordinates. The cracks predate the demonstration. Their shapes and color are artistic choices. There is no full optical transmission or fracture simulation. The simplified collision and its timescale are unchanged.
 
 Run the ring ice, RING_SHADOW and XR_RING_ICE checks above. Repeat XR_RING_ICE with ROOM_GUIDE=1. Use the same paused instant for visual comparisons. Inspect for sparkle, discomfort and frame pacing on a physical headset.
+
+### Europa’s ice ceiling
+
+[Enter the ocean](https://spaceexplorer.tech/planets/jupiter/moons/europa?ocean=1), look up and follow the dark cleft across the ceiling. Descend to the seafloor, then return to the ice. The probe lights an imagined recess with layers fixed in the ice. It ends within the shell. The shape, bands and colors are artistic choices. Stella gets this context at the ceiling.
+
+Repeat the Ocean Worlds checks above. Check both eyes for stable layers during head turns, lamp extinction and return from the floor. Use lamp-on frames for blackout checks. Turning the lamp off intentionally makes the scene nearly black.

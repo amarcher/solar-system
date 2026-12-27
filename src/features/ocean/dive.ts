@@ -96,6 +96,9 @@ export class Dive {
       (this.light ? 'on' : 'off') +
       '. ' +
       (this.paused ? 'Particles paused. ' : '') +
+      (this.body === 'europa' && !this.deep
+        ? 'The layered cleft overhead is imagined. It ends in ice. Only the probe illuminates it. '
+        : '') +
       this.evidence +
       ' ' +
       credit +

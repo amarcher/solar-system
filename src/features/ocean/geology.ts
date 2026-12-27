@@ -29,14 +29,17 @@ export function geology(sea: Sea) {
     const rough = 0.29 * n(x * 0.9, z * 0.86) + 0.12 * n(x * 2, z * 2) + 0.06 * n(x * 5, z * 5);
     if (roof) {
       const seam = Math.abs(Math.sin(ridge * 0.64 + z * 0.11));
-      if (sea === 'europa')
-        return (
-          4.9 +
-          0.94 * n(x * 0.22, z * 0.24) +
-          rough * 0.7 +
-          1.65 * Math.pow(seam, 0.4) -
-          0.84 * Math.cos(z * 0.63 + x * 0.37)
-        );
+      if (sea === 'europa') {
+        // A blind cleft in the underside, widening toward the probe. Both
+        // walls belong to the same continuous grid, including the dark apex.
+        const drift = n(x * .16, z * .21);
+        const across = x + .52 * z + 3.55 + .38 * drift + .11 * rough;
+        const width = .85 + .22 * n(z * .26, 5);
+        const wall = Math.exp(-((across / width) ** 4) * 2.5);
+        const lip = Math.exp(-5 * (Math.abs(across) - width) ** 2);
+        return 4.7 + .65 * drift + .68 * rough + .68 * seam ** .4
+          + 3.55 * wall - .86 * lip - .47 * Math.cos(z * .63 + x * .37);
+      }
       return 5.8 + 1.55 * n(x * 0.21, z * 0.14) + rough + 1.6 * Math.pow(seam, 4) - 1.7 * Math.exp(-seam * 7);
     }
     return floor + (1.35 * n(x * 0.2, z * 0.22) + rough) * Math.min(1, Math.hypot(x, z) / 6);
@@ -61,6 +64,11 @@ export function geology(sea: Sea) {
       z = (random() - 0.5) * 34;
     if (Math.hypot(x, z) < 3.4) continue;
     const r = 0.055 + 1.05 * random() ** 3;
+    // Skip hanging boulders without shifting the seeded seafloor sequence.
+    if (roof && sea === 'europa') {
+      random(); // rotation
+      continue;
+    }
     const g = new IcosahedronGeometry(1, sea === 'europa' && !roof && r > .55 ? 2 : 1);
     g.scale(r, r * (roof ? 1.8 : 1), r * 1.55);
     // Keep the two large terrain grids indexed when batching the rubble.
