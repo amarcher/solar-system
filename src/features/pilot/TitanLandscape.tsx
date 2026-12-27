@@ -1,4 +1,4 @@
-import { TitanVisibility } from './titanVisibility';
+import { browserGrid, TitanVisibility } from './titanVisibility';
 import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
 import { ScoutFrame } from '../dragonfly/scoutFrame';
 import {pad,parkedPose,scoutDuration} from '../dragonfly/scout';
@@ -1931,6 +1931,8 @@ export function TitanLandscape({
     };
   }, [view, local, eye]);
   const resources = useTitanResources();
+  const selectBed = useMemo(browserGrid, []);
+  const selectWater = useMemo(browserGrid, []);
   const { uniforms } = resources;
   useFrame(({ gl, size }, dt) => {
     const { amount, yaw, pitch, field, cruise } = view.current;
@@ -2057,6 +2059,11 @@ export function TitanLandscape({
     if (resources.bed.current) resources.bed.current.visible = belowClouds;
     if (resources.dry.current) resources.dry.current.visible = belowClouds && !mare;
     if (resources.wet.current) resources.wet.current.visible = belowClouds && mare;
+    if (belowClouds) {
+      eye.updateMatrix();
+      selectBed(resources.bed.current?.geometry, eye, x, z, !mare ? 'dunes' : photographic ? 'bank' : 'procedural');
+      if (mare) selectWater(resources.water.current?.geometry, eye, x, z, 'waves');
+    }
     const auto = gl.autoClear;
     try {
       gl.autoClear = false;

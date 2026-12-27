@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { TitanGridGeometry } from './titanGrid';
 import {
   Euler,
   InstancedBufferAttribute,
@@ -9,7 +10,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import { TitanVisibility } from './titanVisibility';
+import { browserGrid, TitanVisibility } from './titanVisibility';
 
 function field() {
   const mask = new TitanVisibility();
@@ -321,4 +322,59 @@ it('refreshes stereo stone bands at a grid snap or coast change and restores mis
   expect(count(1, deep, false)).toBe(1);
   expect(count(1, deep)).toBe(0);
   expect(count(1, shoal)).toBe(1);
+});
+
+it('keeps visible browser grid cells during turns, vertical views and live changes of terrain', () => {
+  const eye = new PerspectiveCamera(72, 1, .04, 2500);
+  const point = new Vector3();
+  for (const n of [288, 384]) {
+    const geometry = new TitanGridGeometry(n);
+    const index = geometry.index!;
+    const select = browserGrid();
+    const drawn = new Uint8Array((n + 1) ** 2);
+    const shapes = ['bank', 'dunes', 'procedural'] as const;
+    for (let frame = 0; frame < 36; frame++) {
+      const shape = n === 288 ? 'waves' : shapes[frame % shapes.length];
+      const x = frame * .71 - 13, z = -1105 + frame * 2.19;
+      eye.aspect = frame % 2 ? 390 / 844 : 1.6;
+      eye.updateProjectionMatrix();
+      eye.position.set(x + 3, 4, z - 2);
+      eye.rotation.set(frame % 5 ? Math.sin(frame) * .7 : -Math.PI / 2, frame * .35, .1, 'YXZ');
+      eye.updateMatrixWorld();
+      select(geometry, eye, x, z, shape);
+      const version = index.version;
+      select(geometry, eye, x, z, shape);
+      expect(index.version).toBe(version);
+      const end = Math.min(geometry.drawRange.count, index.count);
+      if (!(frame % 5)) expect(end).toBe(index.count);
+      if (frame === 1) expect(end).toBeLessThan(index.count * .6);
+      drawn.fill(0);
+      for (let i = 0; i < end; i += 6) drawn[index.array[i]] = 1;
+      expect(drawn.reduce((sum, cell) => sum + cell, 0)).toBe(end / 6);
+      const axis = (i: number, center: number) => {
+        const q = i * 2 / n;
+        if (shape === 'waves') return center + 10 * q + 790 * q ** 3;
+        if (shape === 'procedural') return center + 15 * q + 740 * q ** 3;
+        const g = Math.abs(i);
+        const dune = shape === 'dunes';
+        const snap = dune ? Math.floor(2 * center) / 2 : Math.floor(center);
+        const t = Math.max(0, Math.min(1, dune ? (g - 119) / 13 : (g - 134) / 11));
+        const rim = Math.max(0, dune ? (g - 120) / 72 : (g - 144) / 48);
+        const r = dune
+          ? g / 8 + .375 * Math.max(0, g - 120) + 235 * rim ** 2 + 420 * rim ** 3
+          : g / 4 + .75 * Math.max(0, g - 104) + 638 * rim ** 3;
+        return snap + t * t * (3 - 2 * t) * (center - snap) + Math.sign(i) * r;
+      };
+      for (let row = 0; row < n; row += 16)
+        for (let col = 0; col < n; col += 16) {
+          if (drawn[row * (n + 1) + col]) continue;
+          for (let k = 0; k < 4; k++) {
+            point.set(axis(col - n / 2 + 16 * (k & 1), x), Math.sin(row + col) * 6,
+              axis(n / 2 - row - 16 * (k >> 1), z)).project(eye);
+            if (Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <= 1)
+              throw Error('Discarded visible ' + shape + ' corner');
+          }
+        }
+    }
+  }
 });
