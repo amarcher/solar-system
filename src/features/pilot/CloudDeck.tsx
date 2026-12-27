@@ -25,7 +25,7 @@ export function CloudDeck({
 }) {
   const mesh = useRef<Mesh>(null);
   const listener = useMemo(()=>({rotation:new Matrix3(), relative:new Matrix4()}),[]);
-  const defines = useMemo(() => rings ? { SATURN: 1 } : world === 'neptune' ? { NEPTUNE: 1 } : {}, [rings, world]);
+  const defines = useMemo(() => rings ? { SATURN: 1 } : world === 'neptune' ? { NEPTUNE: 1 } : world === 'uranus' ? { SOLAR_GLINT: 1 } : {}, [rings, world]);
   const uniforms = useMemo(() => ({
     ...cloudUniforms(world),
     ...(rings && {

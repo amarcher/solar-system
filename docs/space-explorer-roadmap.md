@@ -1806,3 +1806,11 @@ In Quest VR, select Uranus and the wind icon (under More if needed) or ask Stell
 This staged arrival faces the equator from 30° south. The illustrated bands share the orbit view’s circularized [PDS ring radii](https://pds-rings.seti.org/uranus/uranus_tables.html). Their widths and brightness are exaggerated. The faint outer dust rings are omitted. Cloud height, lighting and speed are artistic. This sky does not show the current season.
 
 Run `WORLD=Uranus XR_CLOUD=1 XR_GUIDE=$BASE_URL node scripts/check-headset.mjs "$BASE_URL"` on the scripted guide server. Repeat with ROOM_GUIDE=1 XR_SPACE=1. The check projects Epsilon into each eye, reads pixel contrast and verifies Stella’s bearing after a head turn. Check headset clarity, thin-line shimmer and voice recognition with a wearer.
+
+### Find the rings again from a browser flight
+
+[Fly through the clouds of Uranus](https://spaceexplorer.tech/planets/uranus?scene=orbit&clouds=1). Look over the cloud tops toward the equator. The default departure shares the staged light and latitude of Quest. With reduced motion the browser opens in a hover. Picking a specific site retains that site. Sun size, ring widths and brightness are enhanced. The source and illustration notes are in the information panel.
+
+Drag away and choose the arc icon under More. “Where are the rings?” gives directions. “Look at the rings” turns the web camera without steering the flight. Both requests also work from Saturn’s clouds. If the rings are nearly edge-on or below the horizon, Stella explains how to reposition. In a headset the visitor always makes the turn.
+
+Run `BASE_URL=http://localhost:4463 node scripts/check-ring-sky.mjs` to sample the projected Epsilon arc before and after changing direction, and check an uninterrupted course on desktop and a stationary reduced-motion touch view. Use `URANUS_SKY=1 node scripts/check-guide.mjs http://localhost:4396` on the scripted guide server. Repeat the Uranus headset test above, the Saturn shadow flight and the Uranus cloud flight checks for mouse and touch.

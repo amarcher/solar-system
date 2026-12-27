@@ -11,6 +11,7 @@ export type Place = {
   moon?: string;
   site?: number[];
   ringShadow?: boolean;
+  ringSky?: boolean;
   moonrise?: { start?: number; turn: number };
   melas?: boolean;
   olympus?: boolean;
@@ -41,7 +42,7 @@ export type Aim = {
   siteTurn?: {normal:number[];elapsed:number;yaw:number;pitch:number};
   ioTurn?: { site: import('./ioHeat').IoSite; elapsed: number; yaw: number; pitch: number };
   sunAboveHorizon?: boolean;
-  pan?: { solar?: boolean; opening?: { bearing: number; altitude: number }; bearing?: number; target?: import('./galileanSky').Companion; elapsed: number; yaw: number; pitch: number };
+  pan?: { rings?: boolean; solar?: boolean; opening?: { bearing: number; altitude: number }; bearing?: number; target?: import('./galileanSky').Companion; elapsed: number; yaw: number; pitch: number };
   dated?: boolean;
   eclipse?: import('./eclipse').EclipseLens;
   sunrise?: { seconds: number };
@@ -83,6 +84,7 @@ export type Pilot = {
   markMoonSite?: (site: number[], x: number, y: number) => void;
   markDune?: (site: import('./dragonflyReturn').DuneSite, x: number, y: number) => void;
   skyFrame?: import('./skyFrame').SkyFrame;
+  ringView?: import('./ringSky').RingSky;
   cloudSky?: import('./jupiterMoonrise').JupiterMoonrise;
   resumeSky?: boolean;
   showEclipse?: (side:'earth'|'space'|'tycho', restart?:boolean) => void;

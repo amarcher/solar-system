@@ -1423,6 +1423,32 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.URANUS_SKY) {
+    await p.goto('/planets/uranus');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
+    await p.waitForFunction(() => window.session);
+    const say = message => p.evaluate(message => session.onMessage({source:'user',message}), message);
+    const context = phrase => p.waitForFunction(phrase => updates.at(-1)?.includes(phrase), phrase);
+    await say('Fly through the clouds of Uranus');
+    await context('Flying in an illustrated atmosphere');
+    await p.waitForTimeout(3000);
+    await say('What are those arcs?');
+    await context('51,149 km');
+    await say('Where are the rings?');
+    await context('Epsilon arches highest straight ahead');
+    await say('Look right');
+    await p.waitForTimeout(1350);
+    await say('Where are the rings?');
+    await context('to your left');
+    await say('Look at the rings');
+    await p.waitForTimeout(1450);
+    await say('Where are the rings?');
+    await context('Epsilon arches highest straight ahead');
+    assert.deepEqual(errors,[]);
+    console.log('Stella located Epsilon before and after turning.');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.RING_SHADOW_FLIGHT) {
     await p.goto('/planets/saturn');
     await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();

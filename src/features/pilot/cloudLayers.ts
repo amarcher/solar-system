@@ -141,18 +141,26 @@ void main(){
  sky+=gold*pow(max(dot(dir,sun),0.),30.)*.66;
  vec3 haze=sky*exp(-max(-.11,h)*3.2);
  float alpha=clamp((.68+day*.32)*exp(-max(0.,h)*hazeRate),0.,1.);
+ #if defined(TRACKED) || defined(SOLAR_GLINT)
+ float glare=1.-clamp(dot(dir,sun),0.,1.);
+ vec3 glint=vec3(1.,.94,.84)*(.21*exp(-glare*650.)+1.9*exp(-glare*48000.));
+ #endif
  #ifdef TRACKED
  // No sky mesh behind this offscreen pass. Keep a deep blue zenith
  // and a small, softened glint so the distant Sun survives sampling.
- float mu=clamp(dot(dir,sun),0.,1.);
  vec3 zenith=mix(vec3(.002,.005,.015),air*.17,day);
  haze=mix(zenith,haze,alpha);
- float glare=1.-mu;
- haze+=vec3(1.,.94,.84)*(.21*exp(-glare*650.)+1.9*exp(-glare*48000.));
+ haze+=glint;
  #if defined(SATURN) || defined(URANUS)
  haze=ringSky(haze,dir,h);
  #endif
  alpha=1.;
+ #elif defined(SOLAR_GLINT)
+ // In the web view the rings and stars are already behind this layer.
+ // Keep the glint on the lighting ray, behind all foreground clouds.
+ float disk=smoothstep(.0,.6,glint.r)*smoothstep(-.01,.015,h);
+ alpha=mix(alpha,1.,disk);
+ haze+=glint;
  #endif
  vec3 rgb=haze;
  #ifdef SATURN
