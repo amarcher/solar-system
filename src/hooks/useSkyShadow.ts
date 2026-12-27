@@ -1,8 +1,9 @@
 import { nextPair, noPair, type MoonPair } from '../astronomy/moonPair';
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import type { RiseBody } from '../astronomy/AstronomyService';
 import { riseRate, riseWindow } from '../astronomy/skyRise';
+import { readShadowTime, sharedShadowSite, shadowPath } from '../astronomy/sharedShadows';
 import { nextTwinShadows, twinShadowView } from '../astronomy/twinShadows';
 import { halfPass, nextIoShadow, nextLunarPass, shadowRate } from '../astronomy/skyShadow';
 import type { ObserverLocation } from '../astronomy/types';
@@ -13,6 +14,8 @@ type Pass = {
   half: number;
   kind: 'twins' | 'shadow' | 'lunar' | 'rise' | 'pair';
   pair?: MoonPair;
+  shared?: boolean;
+  fromStart?: boolean;
   returnView?: () => void;
   description?: string;
   riseBody?: RiseBody;
@@ -29,11 +32,66 @@ export function useSkyShadow(
   away: boolean,
   rememberView: () => (() => void) | undefined,
 ) {
-  const { mode, timeRef, observer, rate, dateRevision, engineReady, saveClock, setDate, setRate } =
+  const { mode, setMode, setSite, timeRef, observer, rate, dateRevision, engineReady, saveClock, setDate, setRate } =
     useAstronomy();
   const reduced = useReducedMotion();
   const [pass, setPass] = useState<Pass | null>(null);
   const [surface, setSurface] = useState(false);
+  const [incoming] = useState(() => readShadowTime(location.pathname, location.search));
+  const opening = useRef<'waiting' | 'sky' | 'done'>('waiting');
+  const openShared = useEffectEvent(() => {
+    if (!incoming || !engineReady || opening.current === 'done') return;
+    if (+incoming !== +(readShadowTime(location.pathname,location.search) ?? NaN)) {
+      opening.current = 'done';
+      return;
+    }
+    if (opening.current === 'waiting') {
+      opening.current = 'done';
+      if (mode !== 'orrery' || dateRevision !== 0) return;
+      const site = sharedShadowSite(incoming);
+      if (!site) return;
+      // Enter ordinary Sky first so Restore has its own live clock and
+      // the telescope uses the shared observer from the first zoom.
+      opening.current = 'sky';
+      setSite(site);
+      setMode('sky');
+      return;
+    }
+    if (mode !== 'sky') return;
+    opening.current = 'done';
+    const clock = saveClock();
+    setPass({
+      center:incoming, half:halfPass, kind:'twins', site:observer, shared:true, fromStart:true,
+      restore:()=>{setSite(null); clock();},
+      revision: dateRevision+1, playing:false,
+    });
+    setRate(0);
+    setDate(incoming);
+    aim(incoming,'jupiter',{twins:true});
+  });
+  useEffect(()=>{openShared();},[engineReady,mode]);
+
+  const center = pass?.kind === 'twins' ? pass.center : undefined;
+  const share = useMemo(()=>{
+    if (!center) return;
+    const site=sharedShadowSite(center);
+    if (site) return {site,center,href:location.origin + shadowPath(center)};
+  },[center]);
+
+  // Keep the link reloadable during playback, but don't reopen it on a
+  // refresh after the visitor leaves the replay or chooses another date.
+  const wasShared = useRef(false);
+  useEffect(() => {
+    const left = wasShared.current && !pass?.shared;
+    wasShared.current = !!pass?.shared;
+    if (!incoming || !left) return;
+    if (+incoming !== +(readShadowTime(location.pathname,location.search) ?? NaN)) return;
+    const url = new URL(location.href);
+    url.searchParams.delete('sky');
+    url.searchParams.delete('at');
+    history.replaceState(history.state, '', url);
+  }, [incoming, pass?.shared]);
+
   const centerMs = pass?.kind === 'lunar' ? +pass.center : undefined;
   const halfMs = pass?.half;
   const lunar = useMemo(
@@ -84,7 +142,7 @@ export function useSkyShadow(
         return;
       }
       if (!pass.playing) {
-        if (rate === speed) setPass({ ...pass, playing: true });
+        if (rate === speed) setPass({ ...pass, playing: true, fromStart:false });
         return;
       }
       if (rate !== speed) {
@@ -97,11 +155,38 @@ export function useSkyShadow(
       }
       setDate(new Date(end));
       setRate(0);
-      setPass({ ...pass, revision: pass.revision + 1, playing: false });
+      setPass({ ...pass, revision: pass.revision + 1, playing: false, fromStart:true });
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [pass, surface, lunar, mode, away, rate, dateRevision, timeRef, setDate, setRate, observer]);
+
+  function playTwins() {
+    if (!center || !pass || pass.site !== observer || pass.revision !== dateRevision) return;
+    if (rate !== 0) {
+      setRate(0);
+      setPass({...pass,playing:false,fromStart:false});
+      return;
+    }
+    if (pass.fromStart) {
+      const start = new Date(+center - pass.half);
+      setDate(start);
+      aim(start,'jupiter',{twins:true});
+    }
+    setPass({...pass,revision:dateRevision + (pass.fromStart ? 1 : 0),playing:true,fromStart:false});
+    setRate(shadowRate);
+  }
+
+  function answer(message:string) {
+    if (!center || pass?.site !== observer || pass.revision !== dateRevision) return;
+    const text = message.trim().toLowerCase().replace(/[.?!]+$/, '');
+    if (share && /^(?:how (?:can|do) i share (?:this|these shadows)|share (?:this|these shadows))$/.test(text))
+      return 'Open Find in sky and tap the chain link. It copies the time of the shadow pair, without location coordinates. The shared Earth view can be rotated differently. Nothing was sent.';
+    if (!/^(?:which (?:shadow|one) is which|which shadow (?:is|belongs to) (?:io|europa)(?:[’']s)?|what are (?:those|the|these) (?:two )?(?:dark |black )?(?:dots|spots))$/.test(text)) return;
+    const view = twinShadowView(new Date(timeRef.current),observer);
+    if (!view || rate !== 0) return 'Io and Europa cast shadows by blocking sunlight. Offer “pause on both shadows” to identify them at a clear moment. Leave the clock unchanged.';
+    return 'In this paused Earth telescope view, Io’s shadow is ' + view.direction + ' Europa’s shadow. Each dark spot is where a moon blocks sunlight on Jupiter. Keep the view still.';
+  }
 
   function command(action: ShadowCommand, target: RiseBody = 'moon'): ShadowResult {
     if (action === 'restore') {
@@ -118,7 +203,7 @@ export function useSkyShadow(
         return { ok:false, message:'First ask to see two shadows on Jupiter from Sky.' };
       const view = twinShadowView(pass.center, observer);
       if (!view) return {ok:false, message:'The two shadow positions are unavailable.'};
-      setPass({...pass, revision: dateRevision + 1, playing:false});
+      setPass({...pass, revision: dateRevision + 1, playing:false, fromStart:true});
       setRate(0);
       setDate(pass.center);
       aim(pass.center, 'jupiter', {twins:true});
@@ -134,7 +219,7 @@ export function useSkyShadow(
       const start = reduced ? center : new Date(+center - half);
       setPass({
         center, half, pair, kind: action, site: observer,
-        restore: pass?.restore ?? saveClock(),
+        shared: pass?.shared, restore: pass?.restore ?? saveClock(),
         returnView: pass ? pass.returnView : rememberView(),
         revision: dateRevision + 1, playing: !reduced,
       });
@@ -159,7 +244,7 @@ export function useSkyShadow(
         riseBody: target,
         kind: action,
         site: observer,
-        restore: pass?.restore ?? saveClock(),
+        shared: pass?.shared, restore: pass?.restore ?? saveClock(),
         revision: dateRevision + 1,
         playing: !reduced,
       });
@@ -191,9 +276,10 @@ export function useSkyShadow(
       center,
       half,
       kind: action,
+      fromStart: twins && reduced,
       returnView: pass ? pass.returnView : twins ? rememberView() : undefined,
       site: observer,
-      restore: pass?.restore ?? saveClock(),
+      shared: pass?.shared, restore: pass?.restore ?? saveClock(),
       revision: dateRevision + 1,
       playing: !reduced,
     });
@@ -228,6 +314,8 @@ export function useSkyShadow(
     };
   }
   return {
+    share,
+    playTwins, answer,
     pair: pass?.pair,
     riseBody: pass?.riseBody,
     riseCenter:

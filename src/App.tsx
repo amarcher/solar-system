@@ -1713,6 +1713,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           if(currentLift)return sunglintAnswer(message) ?? currentLift.brief;
           const meteor=meteors(meteorRequest(message));
           if(meteor)return meteor;
+          const shadowAnswer = skyTarget === 'jupiter' && shadow.answer(message);
+          if (shadowAnswer) return shadowAnswer;
           const observation = moments.command(message);
           if (observation) return observation;
           if (shadow.kind === 'lunar' && eclipseSideRequest(message,'tycho')) {
