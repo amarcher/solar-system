@@ -117,7 +117,7 @@ import { ringAnswer, RingPointer, traceBand, type RingContact } from '../compone
 import { coastHardware, craftReading, type CraftPart } from '../features/dragonfly/parts';
 import { StormGuide } from '../features/pilot/stormGuide';
 import { NewsPhoto } from './NewsPhoto';
-import { coastView } from './cassini';
+import { coastView, onReliefMarker, reliefTime, seekCoast } from './cassini';
 import { earthSlide, stormScale } from '../features/pilot/stormScale';
 import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, nextHaumeaLayer, lokiPanel, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
 import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
@@ -2742,7 +2742,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         return;
       }
       if (photo.rover && detail) return photo.rover.tap(detail,reducedMotion);
-      if (photo.coast) return showPhoto(photo.coast.mode === 'coast' ? 'aerial' : 'coast');
+      if (photo.coast) {
+        if (photo.coast.route && photo.coast.mode !== 'survey' && detail && onReliefMarker(detail, photo.coast.clock.value))
+          return showPhoto('survey');
+        const seconds = photo.coast.route && detail ? reliefTime(detail) : undefined;
+        if (seconds !== undefined) return changePhoto({...photo, coast: seekCoast(photo.coast, seconds)});
+        return showPhoto(photo.coast.mode === 'coast' ? 'aerial' : 'coast');
+      }
       if (photo.player) return photo.player.run('toggle');
       if (photo.image === apollo && !photo.detail && detail &&
         Math.hypot(detail.x-apollo.focus.x, detail.y-(1-apollo.focus.y)) < .08) {
@@ -5364,6 +5370,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           drag={uv => {
             const flight = flightRef.current;
             const grip = pan.current;
+            if (photo.coast?.route) {
+              const start = pinch.pendingTap?.detail;
+              if (!start || flight.grips.size !== 1 || reliefTime(start) === undefined) return;
+              if (!flight.dragging && start.distanceTo(uv) < .014) return;
+              const seconds = reliefTime(uv, true);
+              if (seconds === undefined) return;
+              flight.dragging = true;
+              if (photo.coast.mode === 'survey') changePhoto({...photo, coast: seekCoast(photo.coast, seconds)});
+              else photo.coast.clock.value = seconds;
+              return;
+            }
             if (photo.rover) {
               const start = pinch.pendingTap?.detail;
               if (!start || flight.grips.size !== 1) return;

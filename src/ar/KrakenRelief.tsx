@@ -1,26 +1,23 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, useEffect } from 'react';
 import { CanvasTexture, MathUtils, Vector2, type Mesh, type Texture } from 'three';
-import { surveyDuration, surveyPose } from '../features/dragonfly/survey';
+import { surveyDuration, surveyPose, surveyTrace } from '../features/dragonfly/survey';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import type { CoastView } from './cassini';
+import { reliefCrop, type CoastView } from './cassini';
 
 // A square window in the original, unlabelled PIA17655. Keep the
 // instrument pixels, the raised surface and the route registered.
 function routePoint(seconds: number, target: Vector2) {
   const pose = surveyPose(seconds);
-  return target.set((pose.x * 2746 - 1476) / 768, 1 - (pose.y * 2687 - 1351) / 768);
+  const { x, y, size } = reliefCrop;
+  return target.set((pose.x * 2746 - x) / size, 1 - (pose.y * 2687 - y) / size);
 }
 
 function routeTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 768;
+  canvas.width = canvas.height = reliefCrop.size;
   const pen = canvas.getContext('2d')!;
-  const point = new Vector2();
-  for (let i = 0; i <= 128; i++) {
-    routePoint((i * surveyDuration) / 128, point);
-    pen.lineTo(point.x * 768, (1 - point.y) * 768);
-  }
+  for (const point of surveyTrace) pen.lineTo(point.x - reliefCrop.x, point.y - reliefCrop.y);
   pen.lineWidth = 3;
   pen.strokeStyle = 'white';
   pen.stroke();
@@ -61,7 +58,7 @@ uniform sampler2D radar;
 uniform sampler2D trace;
 uniform float lift;
 uniform vec2 marker;
-uniform bool showPath;
+uniform bool showPath, paused;
 varying vec2 plate;
 varying vec2 local;
 varying vec3 face;
@@ -81,8 +78,15 @@ void main(){
     float dotRadius=distance(local,marker);
     float path=texture2D(trace,local).a;
     ink=mix(ink,vec3(1.,.65,.21),path*.83);
-    ink=mix(ink,vec3(.035,.02,.01),1.-smoothstep(.014,.017,dotRadius));
-    ink=mix(ink,vec3(1.,.82,.39),1.-smoothstep(.009,.012,dotRadius));
+    float r = paused ? .024 : .012;
+    vec3 dark = vec3(.035,.02,.01);
+    ink=mix(ink,dark,1.-smoothstep(r+.002,r+.005,dotRadius));
+    ink=mix(ink,vec3(1.,.82,.39),1.-smoothstep(r-.003,r,dotRadius));
+    if (paused) {
+      vec2 d = (local-marker)/r;
+      float triangle = max(-d.x-.28, abs(d.y)+.6*d.x-.32);
+      ink=mix(ink,dark,1.-smoothstep(-.07,.07,triangle));
+    }
   }
   gl_FragColor=vec4(ink,1.);
   #include <colorspace_fragment>
@@ -97,12 +101,15 @@ function advanceRoute(coast: CoastView, dt: number) {
 export function KrakenRelief({
   map,
   coast,
-  press,
+  pointer,
   finish,
 }: {
   map: Texture;
   coast: CoastView;
-  press: () => void;
+  pointer: {
+    onPointerDown: (event: import('@react-three/fiber').ThreeEvent<PointerEvent>) => void;
+    onPointerMove: (event: import('@react-three/fiber').ThreeEvent<PointerEvent>) => void;
+  };
   finish: () => void;
 }) {
   const mesh = useRef<Mesh>(null);
@@ -114,6 +121,7 @@ export function KrakenRelief({
       lift: { value: 0 },
       marker: { value: new Vector2() },
       showPath: { value: false },
+      paused: { value: false },
     }),
     [map],
   );
@@ -128,16 +136,14 @@ export function KrakenRelief({
     mesh.current!.position.y = 0.025 * lift.value;
     if (advanceRoute(coast, dt)) finish();
     material.uniforms.showPath.value = coast.route;
+    material.uniforms.paused.value = coast.mode !== 'survey';
     routePoint(coast.clock.value, material.uniforms.marker.value);
   });
   return (
     <mesh
       name="Kraken relief"
       ref={mesh}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        press();
-      }}
+      {...pointer}
     >
       <planeGeometry args={[1.36, 1.36, 192, 192]} />
       <shaderMaterial

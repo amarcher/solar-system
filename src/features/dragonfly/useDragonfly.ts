@@ -1,3 +1,4 @@
+import { surveyDuration, surveyRequest } from './survey';
 import { descentPhoto, type DescentId } from './descent';
 import { isSelk, selkAnswer, selkRadar } from './selk';
 import { returnToReport } from '../../voice/newsWorlds';
@@ -104,6 +105,15 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     if (view && (mapPlate(view) === 'landing' || isSelk(view))) {
       const answer = selkAnswer(message, isSelk(view) && loaded?.plate === 'selkRadar' && loaded.status === 'ready');
       if (answer) return 'Answer in place. ' + answer;
+    }
+    if (view === 'coast' || view === 'aerial' || view === 'survey') {
+      const seconds = surveyRequest(message);
+      if (seconds !== undefined) {
+        if (loaded?.plate !== 'coast' || loaded.status !== 'ready' || !handle.current) return describe(view);
+        handle.current.seek(seconds);
+        return 'Paused at ' + seconds + ' seconds on the illustrated Kraken Mare route. ' +
+          (seconds === surveyDuration ? 'Play restarts the route.' : 'Say “resume” to continue.');
+      }
     }
     const next = mapCommand(message, view);
     if (!next) return;

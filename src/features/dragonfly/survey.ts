@@ -27,7 +27,40 @@ export function surveyPose(seconds: number) {
   };
   return {x:coordinate(0)/2746, y:coordinate(1)/2687, zoom:coordinate(2)};
 }
-export const surveyLine = Array.from({length:129},(_,i)=>{
-  const p=surveyPose(i*surveyDuration/128);
-  return p.x*2746+','+p.y*2687;
-}).join(' ');
+// Use the drawn polyline in original radar pixels for both the flat
+// map and the headset relief. The route runs north toward smaller y.
+export const surveyTrace = Array.from({ length: 129 }, (_, i) => {
+  const seconds = (i * surveyDuration) / 128;
+  const p = surveyPose(seconds);
+  return { x: p.x * 2746, y: p.y * 2687, seconds };
+});
+export const surveyLine = surveyTrace.map(p => p.x + ',' + p.y).join(' ');
+
+export function pickSurvey(x: number, y: number, radius: number) {
+  let limit = radius * radius;
+  let seconds: number | undefined;
+  for (let i = 1; i < surveyTrace.length; i++) {
+    const a = surveyTrace[i - 1], b = surveyTrace[i];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)));
+    const error = (x - a.x - t * dx) ** 2 + (y - a.y - t * dy) ** 2;
+    if (error <= limit) {
+      limit = error;
+      seconds = a.seconds + t * (b.seconds - a.seconds);
+    }
+  }
+  return seconds;
+}
+
+export function surveyRequest(message: string) {
+  const text = message.trim().toLowerCase().replace(/[.!?]+$/, '')
+    .replace(/^(?:hey )?stella,? /, '').replace(/^(?:can|could|would) (?:you|we) /, '')
+    .replace(/^please /, '').replace(/ please$/, '');
+  const match = /^(?:go|jump|skip|take me|move|rewind) to (?:the )?(start|beginning|middle|halfway point|end|\d{1,2} seconds?)(?: (?:of|into) (?:the )?(?:coastal |kraken mare )?(?:route|flight|survey))?$/.exec(text);
+  if (!match) return;
+  if (/^(start|beginning)$/.test(match[1])) return 0;
+  if (/^(middle|halfway point)$/.test(match[1])) return surveyDuration / 2;
+  if (match[1] === 'end') return surveyDuration;
+  const seconds = parseInt(match[1], 10);
+  if (seconds <= surveyDuration) return seconds;
+}

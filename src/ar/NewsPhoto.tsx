@@ -187,7 +187,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     {view.pebbles && <group position={[.17,-.035,.75]} rotation-y={-.2}><Pebbles/></group>}
     <group position-x={view.pebbles?-.37:0}>
     {view.relief?.grid && <MelasRelief view={{...view.relief,grid:view.relief.grid}} press={select}/>}
-    {map && view.coast && <KrakenRelief map={map} coast={view.coast} press={()=>select(new Vector2(.5,.5))} finish={finishRoute}/>}
+    {map && view.coast && <KrakenRelief map={map} coast={view.coast} pointer={pointer} finish={finishRoute}/>}
     {map && view.rover && <RoverArc view={view.rover} preview={map} pointer={pointer}/>}
     {map && !view.rover && !view.coast && <mesh name="Telescope photograph" {...pointer}>
       <planeGeometry args={[width, height]} />
