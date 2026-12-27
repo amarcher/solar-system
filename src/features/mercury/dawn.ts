@@ -127,6 +127,7 @@ export class Dawn {
     [
       this.loaded,
       this.polar?.cold,
+      this.polar?.interval?.start,
       this.polar?.failed,
       this.paused ? this.polar?.angle : undefined,
       this.room,
@@ -158,7 +159,10 @@ export class Dawn {
   }
   seek(day: number) {
     this.paused = true;
-    if (this.polar) this.polar.angle = MathUtils.clamp(day, -this.polar.limit, this.polar.limit);
+    if (this.polar) {
+      this.polar.interval = undefined;
+      this.polar.angle = MathUtils.clamp(day, -this.polar.limit, this.polar.limit);
+    }
     else this.day = MathUtils.clamp(day, start, end);
     this.changed();
   }
@@ -188,7 +192,10 @@ export class Dawn {
     this.zoom = 1;
   }
   replay() {
-    if (this.polar) this.polar.angle = -this.polar.limit;
+    if (this.polar) {
+      this.polar.interval = undefined;
+      this.polar.angle = -this.polar.limit;
+    }
     else this.day = start;
     this.paused = false;
     this.center();
@@ -209,6 +216,10 @@ export class Dawn {
       return (
         '[Shackleton crater] ' +
         status +
+        (this.polar.interval
+          ? (this.polar.interval.progress === 1 ? ' Three Earth days later.' : ' Comparing three Earth days.') +
+            ' The gold arc traces sunlight from the starting point. Say “restore starting light” to compare.'
+          : ' Try “show three days of sunlight”.') +
         ' ' +
         shackletonStory +
         ' ' +
@@ -275,10 +286,16 @@ export class Dawn {
         return this.brief();
       }
       if (this.polar.failed) return this.brief();
-      if (/^(?:replay|restart)(?: the day)?$/.test(q)) this.replay();
+      if (this.lunar && /^(?:(?:show(?: me| us)?|advance|skip ahead|play) )?(?:(?:3|three) (?:earth )?days|(?:72|seventy[- ]two) hours)(?: of sunlight| later)?$/.test(q)) {
+        this.polar.compare(this.reduced);
+        this.paused = this.reduced;
+      } else if (this.lunar && this.polar.interval && /^(?:restore starting light|back to the start|show the starting light)$/.test(q)) {
+        this.seek(this.polar.interval.start);
+      } else if (/^(?:replay|restart)(?: the day)?$/.test(q)) this.replay();
       else if (/^(?:pause|stop)(?: motion)?$/.test(q)) this.paused = true;
       else if (/^(?:resume|play)(?: motion)?$/.test(q)) {
-        if (this.polar.angle === this.polar.limit) this.replay();
+        if (this.polar.interval?.progress === 1) this.polar.interval = undefined;
+        if (!this.polar.interval && this.polar.angle === this.polar.limit) this.replay();
         this.paused = false;
       } else if (
         /^(show(?: me)?|hide|highlight|clear) (?:the )?(?:(?:persistent |permanent )?shadows?)$/.test(q) ||

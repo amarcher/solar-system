@@ -755,6 +755,7 @@ export function StudyDialog({
                 {button('replay','Replay polar day',()=>model.replay())}
                 <StudyClock model={model}/>
                 {button(model.lunar?'moonShadow':'iceCrystal',model.polar.toggleLabel,()=>model.command(model.polar!.toggleLabel,back))}
+                {model.lunar&&button(model.polar.interval?'previousPhoto':'sunrise',model.polar.comparisonLabel,()=>model.command(model.polar!.comparisonLabel,back))}
                 {!model.lunar&&button('sunrise',sunrise,()=>model.changeSite(false))}
               </>:<>
               {button('iceCrystal',polarTitle,()=>model.changeSite(true))}

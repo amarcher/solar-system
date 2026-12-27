@@ -3920,7 +3920,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(dawn.polar){
       add(dawn.lunar?'moonShadow':'iceCrystal',dawn.polar.toggleLabel,()=>dawn.command(dawn.polar!.toggleLabel,back));
       add('replay','Replay polar day',()=>dawn.replay());
-      if(!dawn.lunar)add('sunrise',sunriseTitle,()=>dawn.changeSite(false));
+      if(dawn.lunar)add(dawn.polar.interval?'previousPhoto':'sunrise',dawn.polar.comparisonLabel,()=>dawn.command(dawn.polar!.comparisonLabel,back));
+      else add('sunrise',sunriseTitle,()=>dawn.changeSite(false));
       add('info',dawn.lunar?(dawn.notes?'Hide Shackleton notes':'About Shackleton'):dawn.notes?'Hide Prokofiev notes':'About Prokofiev',()=>{dawn.notes=!dawn.notes;dawn.changed()});
     }else{
     add('iceCrystal',polarTitle,()=>dawn.changeSite(true));

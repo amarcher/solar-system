@@ -52,6 +52,7 @@ import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOpening, ca
 import { headlineBrief, headlinePage, headlineTurn, refineHeadlines } from './headlines';
 import { recentNews, newsBrief, type NewsItem } from './news';
 import { publicationAnswer, newsWorlds, newsFollowUp, returnToReport } from './newsWorlds';
+import { polarStory, poleOffer, moonfallAnswer } from './moonfall';
 import { requestShackleton } from '../features/mercury/dawn';
 import type { Destination } from '../features/visit/picking';
 const noDetail = () => '';
@@ -327,7 +328,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
     showIo();
     return junoOpening;
   }
-  const isPole = !!showPole && !!visible && /\b(?:lunar south pole|moon['’]s south pole|south pole of the moon|shackleton crater)\b/i.test(visible.title+' '+visible.excerpt);
+  const isPole = !!showPole && !!visible && polarStory(visible);
   function openPole() {
     if (!isPole || !reader || !showPole) return;
     const origin = location.href;
@@ -611,7 +612,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                     : publicationBrief(reader.period) + newsBrief(visible ? [visible] : []) +
                       (visible ? '' : archiveHint(reader.topic)) +
                       (worlds.length ? ' Related models available on request: ' + worlds.map(w=>w.name).join(', ') + '. Wait for a choice.' : '') +
-                      (isPole ? ' Offer “Show me Shackleton crater” as a related model of polar sunlight. No landing site is implied.' : '') +
+                      (isPole ? ' ' + poleOffer(visible) : '') +
                       (isDetector ? ' ' + detectorOffer : '') +
                       (isDragonfly ? ' ' + landingOffer : '') +
                       (isPlumeStory ? ' ' + plumeOffer : '') +
@@ -836,7 +837,11 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       if (junoCutaway(message)) return openIo() ?? 'The cutaway is unavailable in this view. Stay with the story.';
     }
     if (wantsStoryArchive(message)) return browseStories();
-    if (!atlas && isPole && requestShackleton(message)) return openPole();
+    if (!atlas && isPole) {
+      if (requestShackleton(message, true)) return openPole();
+      const evidence = moonfallAnswer(visible, message);
+      if (evidence) return evidence;
+    }
     if (!atlas && isDetector && detectorRequest(message)) return openDetector();
     if (!atlas && isCassini) {
       const evidence = glintAnswer(message);

@@ -57,3 +57,45 @@ it('resolves a named pole without redirecting other satellites', () => {
   expect(newsWorlds('Moon Base development', 'Voyager Technologies')).toMatchObject([{ id: 'moon' }]);
   expect(newsWorlds('The moon Titan')).toMatchObject([{ id: 'titan' }]);
 });
+
+it('advances a bounded three-day arc across the seam and restores the same view', () => {
+  const model = new Dawn(false, true);
+  model.ready();
+  model.seek(170);
+  model.drag(1, 0.6);
+  const say = (s: string) => model.command(s, vi.fn());
+  say('Show me 72 hours of sunlight');
+  for (let i = 0; i < 20; i++) model.tick(0.1);
+  say('pause');
+  const paused = model.polar!.angle;
+  expect(paused).toBeLessThan(-170);
+  model.tick(0.1);
+  expect(model.polar!.angle).toBe(paused);
+  say('resume');
+  for (let i = 0; i < 50; i++) model.tick(0.1);
+  expect(model.paused).toBe(true);
+  expect(model.polar!.angle).toBeCloseTo(-190 + 1080 / 29.53);
+  expect(model.brief()).toContain('Three Earth days later');
+  say('restore starting light');
+  expect([model.polar!.angle, model.target, model.pitch]).toEqual([170, 1, 0.6]);
+  expect(model.polar!.interval).toBeUndefined();
+  say('three days later');
+  model.seek(-80);
+  expect(model.polar!.interval).toBeUndefined();
+  say('show three days');
+  model.replay();
+  expect(model.polar!.interval).toBeUndefined();
+});
+
+it('jumps to the endpoint with reduced motion and leaves Mercury alone', () => {
+  const model = new Dawn(true, true);
+  model.ready();
+  model.command('Show three days of sunlight', vi.fn());
+  expect(model.paused).toBe(true);
+  expect(model.polar!.angle).toBeCloseTo(-143.43);
+  model.command('resume', vi.fn());
+  expect(model.polar!.interval).toBeUndefined();
+  const mercury = new Dawn(false);
+  mercury.changeSite(true);
+  expect(mercury.command('show three days', vi.fn())).toBeUndefined();
+});

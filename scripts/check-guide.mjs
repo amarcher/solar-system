@@ -561,6 +561,40 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if(process.env.MOONFALL){
+    await p.clock.setFixedTime(new Date('2026-12-26T12:00Z'));
+    await p.route('**/api/astronomy-news',r=>r.fulfill({json:[{
+      title:'MoonFall lunar drones',published:'2026-12-23',
+      link:'https://www.nasa.gov/missions/moonfall/nasas-moonfall-lunar-drones-taking-shape-at-jpl/',
+      excerpt:'Three drones would explore the lunar south pole.',
+    }]}));
+    await p.goto('/');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session);
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text,{timeout:12000});
+    try {
+      await say('Any news about MoonFall?');
+      await wait('72 hours');
+      await say('How can they fly without air?');
+      await wait('six small rocket engines');
+      await say('Show me Shackleton crater');
+      await wait('Playing. Overlay off');
+      await say('Show three days of sunlight');
+      await wait('Three Earth days later');
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/comparison.png'});
+      await p.mouse.move(510,350);
+      await p.getByRole('button',{name:'Restore starting light'}).click();
+      await p.getByRole('button',{name:'Show three days of sunlight'}).waitFor();
+      await say('Go back');
+      await p.waitForURL(url=>url.pathname.endsWith('/moons/moon')&&!url.searchParams.has('site'));
+      await p.getByRole('button',{name:'Go back',exact:true}).first().click();
+      await wait('72 hours');
+      assert.deepEqual(errors,[]);
+      console.log('MoonFall report, flight, three days, restore, report return');
+    }catch(e){console.log(await p.evaluate(()=>updates.slice(-3)),errors);throw e}
+    await browser.close();process.exit(0);
+  }
   if(process.env.SHACKLETON){
     await p.clock.setFixedTime(new Date('2026-12-22T12:00Z'));
     await p.route('**/api/astronomy-news',r=>r.fulfill({json:[{

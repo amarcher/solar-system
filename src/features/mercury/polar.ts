@@ -4,7 +4,7 @@ export const shackletonTitle = 'Shackleton crater';
 export const shackletonStory =
   'At the lunar south pole the Sun skims the horizon. Follow the light around Shackleton’s rim. Which parts of the floor never see it?';
 export const shackletonCredit =
-  'LRO laser terrain at 200 m spacing, true proportions. Simulated sunlight at 1.5° elevation. Blue marks shadow in all 96 samples. Surface detail, fill light, Sun size and speed are illustrative. The model cannot locate ice or predict a landing site.';
+  'LRO laser terrain at 200 m spacing, true proportions. Simulated sunlight at 1.5° elevation. Three Earth days span about 37° in a mean 29.53-day lunar solar cycle. Blue marks shadow in all 96 samples. Surface detail, fill light, Sun size and speed are illustrative. The model cannot locate ice or predict a landing site.';
 export const polarTitle = 'Ice on Mercury';
 export const polarSource = 'https://science.nasa.gov/photojournal/in-prokofievs-shadow/';
 export const altimeterSource =
@@ -43,7 +43,24 @@ export function polarSun(angle: number, lunar = false) {
     frame: (frames * (1 + angle / 360)) % frames,
   };
 }
+// Mean synodic cycle, not a date-specific solar ephemeris.
+// https://science.nasa.gov/svs/100-lunar-days-parts-i-and-ii-3/
+export const threeDayTurn = 360 * 3 / 29.53;
 export class PolarDay {
+  interval?: { start: number; progress: number };
+  get comparisonLabel() {
+    return this.interval ? 'Restore starting light' : 'Show three days of sunlight';
+  }
+  compare(reduced: boolean) {
+    this.interval = { start: this.angle, progress: 0 };
+    if (reduced) this.advance(1);
+  }
+  private advance(step: number) {
+    const interval = this.interval!;
+    interval.progress = Math.min(1, interval.progress + step);
+    this.angle = MathUtils.euclideanModulo(interval.start + interval.progress * threeDayTurn + 180, 360) - 180;
+    return interval.progress === 1;
+  }
   angle = -55;
   cold: boolean;
   readonly limit: number;
@@ -57,6 +74,7 @@ export class PolarDay {
   }
   failed = false;
   tick(dt: number) {
+    if (this.interval) return this.advance(Math.min(dt, 0.1) / 5);
     this.angle = MathUtils.clamp(this.angle + (Math.min(dt, 0.1) * this.limit) / 15, -this.limit, this.limit);
     return this.angle === this.limit;
   }

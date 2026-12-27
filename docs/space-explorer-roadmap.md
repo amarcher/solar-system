@@ -1666,3 +1666,11 @@ The ring-shadow flight check covers photo entry and return in hover and in motio
 The gold line spans the modeled gap projected onto the line of impact. Blue spans the gap for a perfectly elastic bounce. Both use the ideal contact radii, independent of the sculpted surface detail. At equal times either side of contact, the outgoing gold span is 45% of its incoming length. The chosen coefficient is the mean in [41 microgravity collisions of ice spheres](https://arxiv.org/abs/0908.3424). This is a staged illustration, not a measurement of the rings.
 
 Run scripts/check-rings-journey.mjs and scripts/check-ring-ice.mjs with the preview URL. Run the scripted guide with RING_SHADOW=1 and simulated headset with XR_RING_ICE=1. Verify the lines and controller reach on a worn headset separately.
+
+### MoonFall and three days of polar sunlight
+
+While [NASA’s MoonFall report](https://www.nasa.gov/missions/moonfall/nasas-moonfall-lunar-drones-taking-shape-at-jpl/) is in the feed, ask Stella “Any news about MoonFall?”, “Why three days?” and “Show me Shackleton crater”. The [Shackleton model](https://spaceexplorer.tech/planets/earth/moons/moon?site=shackleton) also works independently. Ask “Show three days of sunlight” or choose the sunrise icon, then “Restore starting light”. Compare the crater rim against the floor. The fixed arrays on the proposed drones motivate the example. No particular landing site, battery endurance or flight plan is inferred.
+
+The arc spans 360 × 3 / 29.53 degrees using the [mean lunar solar day](https://science.nasa.gov/svs/100-lunar-days-parts-i-and-ii-3/). Sun elevation remains fixed at 1.5°. The existing LRO terrain and 96 lighting samples are unchanged. Scrubbing or replay clears the arc. Reduced motion jumps straight to the endpoint.
+
+With a scripted development server, run `MOONFALL=1 node scripts/check-guide.mjs http://localhost:4396` and `MOONFALL=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs`, repeating with `ROOM_GUIDE=1`. These exercise a fixed news fixture and simulated speech and poses. Physical controller reach and live conversation remain device checks. The intermittent preview blackout is still open.

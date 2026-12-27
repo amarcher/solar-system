@@ -29,6 +29,8 @@ import { detectorReport, detectorOffer, detectorRequest, detectorOpening } from 
 import { junoStoryRequest, junoEvidence, junoCutaway, junoOffer, junoOpening } from '../voice/junoStory';
 import { glintAnswer, cassiniStoryRequest, reflectionRequest, cassiniOffer, cassiniOpening, archiveHint, dragonflyStoryRequest, landingMapRequest, landingOffer, storyArchive, wantsStoryArchive } from '../voice/storyArchive';
 import { newsBrief, recentNews, type NewsItem } from '../voice/news';
+import { requestShackleton } from '../features/mercury/dawn';
+import { polarStory, poleOffer, moonfallAnswer } from '../voice/moonfall';
 import { publicationAnswer, newsFollowUp, newsWorlds, returnToReport } from '../voice/newsWorlds';
 
 // One spoken story at a time. Keep the current model in place and never
@@ -42,6 +44,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
   let offered: ReturnType<typeof newsWorlds> | undefined;
   let archiveTopic: string | undefined;
   let saved: NewsItem[] | undefined;
+  let poleOrigin: NewsItem[] | undefined;
   let generation = 0;
   let answer: Promise<string> | undefined;
 
@@ -57,6 +60,7 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
         items.length +
         '. The model has not moved. No news panel or telescope photo is visible.',
       items.length > 1 ? 'Offer “next story” or “previous story”.' : '',
+      polarStory(story) ? poleOffer(story) : '',
       story.archived === 'cassini-plumes' ? plumeOffer : '',
       story.link === gaiaReport.link ? gaiaOffer : '',
       story.link === solargraphReport.link ? solargraphOffer : story.link === sunsetReport.link ? sunsetOffer : '',
@@ -202,7 +206,9 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
     if (saved && returnToReport(message)) {
       if (saved[index]?.archived === 'cassini-plumes') visit('close-plumes');
       else if (saved[index]?.link === detectorReport.link) visit('close-dragns');
+      else if (saved === poleOrigin) visit('close-shackleton');
       else photo?.();
+      poleOrigin = undefined;
       items = saved;
       saved = undefined;
       offered = undefined;
@@ -225,6 +231,16 @@ export function headsetNews(visit: (id: string) => boolean, load = recentNews, p
       }
       if (!keep && !saved) snapshot = undefined;
       return;
+    }
+    if (polarStory(story)) {
+      const evidence = moonfallAnswer(story, message);
+      if (evidence) return answer = Promise.resolve(evidence);
+      if (requestShackleton(message, true)) {
+        if (!visit('shackleton')) return answer = Promise.resolve('The polar model is unavailable. Stay with the story.');
+        poleOrigin = saved = items;
+        items = [];
+        return answer = Promise.resolve('Opening Shackleton as an illustration of polar lighting. No landing site is implied. Try “Show three days of sunlight”.');
+      }
     }
     if (story.archived === 'cassini-plumes') {
       const evidence = plumeEvidence(message);
