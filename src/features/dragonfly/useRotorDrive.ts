@@ -16,7 +16,7 @@ export function useRotorDrive(
   highlight: () => void,
   launch?: () => ScoutFlight,
   setHeld?: (paused: boolean) => void,
-  reframe?: (flight: ScoutFlight, fixed: boolean) => void,
+  reframe?: 'tracked' | ((flight: ScoutFlight, fixed: boolean) => void),
 ) {
   const sampling = part === 'skids' || part === 'dragns';
   const [visit, setVisit] = useState({ available, motion: rotorMotion() });
@@ -44,16 +44,20 @@ export function useRotorDrive(
     : '';
   if ((!available || sampling) && running) setRunning(false);
   if (flight && (!available || !launch)) setFlight(undefined);
-  const depart = () => {
+  const startFlight = (alongside: boolean) => {
     if (!launch || !available)
       return 'Inspect the vehicle on Titan’s dunes first. The room model stays in place.';
     if (flight) return 'A scouting loop is already in progress.';
     if (paused) return 'Resume the simulation first.';
     setRunning(false);
     setLanded(false);
-    setFlight(launch());
-    return 'Starting the scouting flight. ' + scoutNote;
+    const next = launch();
+    if (alongside && reframe === 'tracked') next.fixed = false;
+    setFlight(next);
+    return 'Starting the scouting flight. ' +
+      (alongside && !next.fixed ? 'Following Dragonfly over the dunes. ' : '') + scoutNote;
   };
+  const depart = () => startFlight(false);
   function seek(seconds: number) {
     if (!flight || !setHeld) return;
     if (!Number.isFinite(seconds) || seconds < 0 || seconds > scoutDuration)
@@ -72,13 +76,17 @@ export function useRotorDrive(
   function showGuide(guide: boolean) {
     if (!flight) return 'Start a scouting flight beside Dragonfly on Titan first.';
     if (flight.guide !== guide) setFlight({ ...flight, guide, stopAtTop: guide && flight.stopAtTop });
-    return guide ? guideNote : 'Flight path hidden.';
+    if (!guide) return 'Flight path hidden.';
+    if (reframe === 'tracked' && !flight.fixed)
+      return 'Select a point to jump there and pause. To drag through the loop, first say “watch from the dunes”.';
+    return guideNote;
   }
   const watch = (fixed: boolean) => {
     if (!flight) return;
-    if (!reframe) return 'In VR the visitor stays on the dunes and can turn their head to follow Dragonfly.';
+    if (!reframe) return 'Reduced motion is on. Watch from the dunes and turn your head to follow Dragonfly.';
     if (fixed !== flight.fixed) {
-      reframe(flight, fixed);
+      if (scrub.active(flight)) return 'Release the flight path before changing views.';
+      if (reframe !== 'tracked') reframe(flight, fixed);
       setFlight({ ...flight, fixed });
     }
     return fixed ? 'Watching from the dunes.' : 'Following Dragonfly over the dunes.';
@@ -183,9 +191,14 @@ export function useRotorDrive(
       if (guide !== undefined) return showGuide(guide);
       const reading = scoutReading(q, flight, paused);
       if (reading) return reading;
-      if (flight && /^(?:watch|look|see it|watch dragonfly) from (?:the )?(?:ground|dunes)$/.test(q))
+      if (flight && /^(?:(?:watch|look|see it|watch dragonfly) from|(?:go )?back to) (?:the )?(?:ground|dunes)$/.test(q))
         return watch(true);
-      if (flight && /^follow (?:dragonfly|the aircraft|the rotorcraft|it)$/.test(q)) return watch(false);
+      if (/^(?:fly with|fly alongside) dragonfly$/.test(q) && !flight) {
+        if (!reframe && launch) return 'Reduced motion is on. Say “fly Dragonfly” to watch from the ground.';
+        return startFlight(true);
+      }
+      if (flight && /^(?:follow|fly with|fly alongside) (?:dragonfly|the aircraft|the rotorcraft|it)$/.test(q))
+        return watch(false);
       const sand = sandRequest(q);
       if (sand === 'before' || sand === 'after') {
         if (!compareBed)

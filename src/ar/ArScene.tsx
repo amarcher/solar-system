@@ -149,7 +149,7 @@ import { useCloudSound } from '../features/pilot/cloudSound';
 import { useTideSound, tideMusic, tideHint } from '../features/pilot/tideSound';
 import { useTitanSound } from '../features/pilot/titanSound';
 import { TitanGround, PrepareTitan } from '../features/pilot/TitanLandscape';
-import { circleDragonfly, enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
+import { circleDragonfly, followScout, enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
 import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
 import { transitRadius } from '../features/pilot/ioTransit';
@@ -1134,7 +1134,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const a=surface!.anchor;
     setMark(undefined);
     return scoutFlight(Math.atan2(lander.x-a.x,lander.z-a.z),true);
-  }:undefined,holdScout);
+  }:undefined,holdScout,reducedMotion ? undefined : 'tracked');
+  const chase = byVehicle && !reducedMotion && drive.flight && !drive.flight.fixed ? drive.flight : undefined;
+  const station = surface?.anchor;
+  const airborne = useMemo(() => station && { ...station, position: station.position.clone() }, [station]);
   const scoutScrub = drive.scrub;
   const titanSound = useTitanSound(!!surface && !signal, stella === 'on' || stella === 'connecting',
     scoutHeld || (!!surface?.anchor.mare && surface.paused));
@@ -1156,7 +1159,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }, [session, landscape]);
   useFramePace(titanVisible
     ? (ground.site === 'titan' ? 'Titan dunes ' : 'Kraken Mare ') +
-      (portal ? 'window' : drive.flight ? 'scout' : ground.anchor.motion) +
+      (portal ? 'window' : chase ? 'follow' : drive.flight ? 'scout' : ground.anchor.motion) +
       (ground.shower?.enabled ? ' rain' : '')
     : europaVisible ? 'Europa ' + (portal ? 'window' : visiting.moving ? 'flight' : 'hover') : '');
   const titanSite = surface?.anchor;
@@ -2240,10 +2243,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       const blocked=!a.mare && nearLander(a.x,a.z);
       advanceTitan(a,delta);
       if(before!==a.motion || (!a.mare && blocked!==nearLander(a.x,a.z)))setLanding({...surface});
-      origin.current.position.copy(surface.anchor.position);
-      origin.current.quaternion.copy(surface.anchor.turn);
+      const observer = chase && airborne ? airborne : a;
+      if (chase && airborne) followScout(a, chase, airborne);
+      origin.current.position.copy(observer.position);
+      origin.current.quaternion.copy(a.turn);
       if (titanSound.enabled) {
-        trackedHead(soundEye).applyQuaternion(a.turn).add(a.position);
+        trackedHead(soundEye).applyQuaternion(a.turn).add(observer.position);
         soundOrientation.multiplyQuaternions(a.turn, camera.quaternion);
         titanSound.update(soundEye.x, soundEye.y, soundEye.z, soundOrientation,
           a.mare, surface.clock.value, session?.visibilityState !== 'visible',rainfall(surface.shower,surface.clock.value),byVehicle?drive.motion:undefined);
@@ -2523,6 +2528,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       controls.show(3);
       return true;
     }
+    if (chase) { drive.watch(true); controls.show(); return true; }
     if (byVehicle)return leaveDragonfly();
     if (surface?.dune) { setLanding({...surface,dune:undefined}); return true; }
     if (previousDune()) return true;
@@ -4281,10 +4287,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   } else if (surface) {
     add(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled);
     const returning = byVehicle || !!surface.trail?.length;
-    add(surface.dune || returning || surface.fromMap ? 'back' : 'up',
+    if (chase) add('dunes','Watch from the dunes',back);
+    else add(surface.dune || returning || surface.fromMap ? 'back' : 'up',
       surface.dune ? 'Cancel marker' : returning ? 'Back to my spot' : surface.fromMap ? 'Back to map' : 'Back to model', back);
     if (drive.flight){
       motion(scoutHeld,()=>holdScout(!scoutHeld));
+      if (!chase && !reducedMotion) add('fly','Follow Dragonfly',()=>drive.watch(false));
       add('flightPath',drive.guideLabel,drive.toggleGuide,drive.flight.guide);
     }
     else if (byVehicle) {
@@ -4696,7 +4704,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         return true;
       },
       showPhoto,
-      craftStatus:craft?craftStatus:undefined, component,rotorsOn:drive.running,gentleWash:drive.gentle,bedHint:drive.bedHint,scouting:drive.flight?(scoutHeld?"paused":"flying"):undefined,holdScout,
+      craftStatus:craft?craftStatus:undefined, component,rotorsOn:drive.running,gentleWash:drive.gentle,bedHint:drive.bedHint,followingScout:!!chase,scoutMotion:!reducedMotion,scouting:drive.flight?(scoutHeld?"paused":"flying"):undefined,holdScout,
       earthView,
       spectrum,
       titanIR: displayedIR,
@@ -5461,13 +5469,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(e.object.name==='Dragonfly flight path' && drive.flight?.guide && e.index!==undefined){
           takeTap();
           pressedButton(true);
-          drive.grabPath(e.pointerId, e.index / 1000);
+          // A drag must never carry the headset back and forth. While
+          // following, a deliberate press moves to one paused pose.
+          if (chase) drive.seek(e.index / 1000);
+          else drive.grabPath(e.pointerId, e.index / 1000);
           return;
         }
         holdTap({id:'dragonfly', part: byVehicle ? craftContact(e) : undefined});
       }}>
         <TitanGround drive={byVehicle?drive:undefined} passage={ice && departure ? {view:ice.ice,direction:departure.direction}:undefined}
-          shower={ground.shower} window={ground.window} part={component} anchor={ground.anchor} mare={ground.anchor.mare} paused={ground.paused}
+          shower={ground.shower} window={ground.window} part={component} anchor={chase && airborne ? airborne : ground.anchor} mare={ground.anchor.mare} paused={ground.paused}
           clock={ground.clock} selectable={selectable} onVehicle={setVehicleReady}/>
       </group>}
       {/* XR hit testing traverses invisible groups. The hidden ring chart

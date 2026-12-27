@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
-import { circleDragonfly, pointDune, stepToDune, stepToDragonfly, advanceTitan, steerTitan, titanAnchor, titanSpot } from './titanSite';
+import { pad, scoutFlight, sampleScout, scoutDuration } from '../features/dragonfly/scout';
+import { followScout, circleDragonfly, pointDune, stepToDune, stepToDragonfly, advanceTitan, steerTitan, titanAnchor, titanSpot } from './titanSite';
 import { lander, titanFloor } from '../features/pilot/titan';
 import { shore } from '../features/pilot/kraken';
 import { arSceneContext } from './arVoice';
@@ -231,4 +232,41 @@ it('circles Dragonfly in eight stationary views without rotating the craft or ch
   expect(anchor.x).toBeCloseTo(start.x);
   expect(anchor.z).toBeCloseTo(start.z);
   expect(anchor.turn.angleTo(start.turn)).toBeCloseTo(0);
+});
+
+it('carries a level inspection station over the dunes and returns to the same pad from every bearing', () => {
+  const head = new Vector3(1.12, 1.2, -.5);
+  const forward = new Vector3(.17, .5, -.2);
+  let clearance = Infinity;
+  let nearest = Infinity;
+  let maxStep = 0;
+  const eye = new Vector3(), previous = new Vector3();
+  for (let degrees = 0; degrees < 360; degrees += 5) {
+    const bearing = degrees * Math.PI / 180;
+    const x = pad.x - 3.35 * Math.sin(bearing);
+    const z = pad.z - 3.35 * Math.cos(bearing);
+    const site = titanAnchor('titan', head, forward, {
+      x, z, height: titanFloor(x,z), motion:'ground', bearing,
+      turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), bearing),
+    });
+    const start = site.position.clone();
+    const air = { ...site, position: site.position.clone() };
+    const flight = scoutFlight(bearing, false);
+    for (let i = 0; i <= scoutDuration * 72; i++) {
+      sampleScout(flight, i / 72);
+      followScout(site, flight, air);
+      eye.copy(head).applyQuaternion(air.turn).add(air.position);
+      clearance = Math.min(clearance, eye.y - titanFloor(eye.x, eye.z));
+      nearest = Math.min(nearest, Math.hypot(eye.x-flight.position.x, eye.z-flight.position.z));
+      if (i) maxStep = Math.max(maxStep, previous.distanceTo(eye));
+      previous.copy(eye);
+    }
+    expect(air.position.distanceTo(start)).toBeLessThan(1e-10);
+    expect(site.position).toEqual(start);
+    expect(air.turn).toEqual(site.turn);
+  }
+  console.log('Minimum eye clearance, horizontal spacing, max step at 72 Hz', clearance, nearest, maxStep);
+  expect(clearance).toBeGreaterThan(1.19);
+  expect(nearest).toBeGreaterThan(3.34);
+  expect(maxStep).toBeLessThan(.1);
 });
