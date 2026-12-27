@@ -1,3 +1,4 @@
+import { pad, type ScoutFlight } from '../features/dragonfly/scout';
 import type { TitanView } from './titanView';
 import { passages, type Passage } from '../features/pilot/flightControls';
 import { duneHit, type DuneSite } from '../features/pilot/dragonflyReturn';
@@ -203,4 +204,20 @@ export function stepToDune(anchor: TitanAnchor, head: Vector3, site: DuneSite) {
   const previous = titanSpot(anchor, head);
   const destination = { ...previous, ...site, height: titanFloor(site.x, site.z) };
   return { anchor: titanAnchor('titan', head, new Vector3(), destination), previous };
+}
+
+// Carry the inspection station with the aircraft, never the aircraft's
+// rotation. The saved station remains the reference for landing and Back.
+// Both eyes retain their real offsets and full six-degree head tracking.
+export function followScout(station: TitanAnchor, flight: ScoutFlight, out: TitanAnchor) {
+  const craft = flight.position;
+  // Ease back along the original sightline as the rotorcraft banks.
+  // The same clock drives takeoff, seeking and the approach to the pad.
+  const room = .48 * flight.follow;
+  const x = station.x + (craft.x - pad.x) + room * (station.x - pad.x);
+  const z = station.z + (craft.z - pad.z) + room * (station.z - pad.z);
+  out.x = x;
+  out.z = z;
+  out.height = Math.max(titanFloor(x, z), station.height + (craft.y - pad.y));
+  out.position.set(x, out.height, z).sub(station.offset);
 }

@@ -7674,6 +7674,39 @@ try {
         await aimAtTime(12);
         await p.waitForTimeout(400);
         assert.ok(Math.abs((await read()).t-14)<.1, 'Released trigger still moves aircraft');
+        // Changing observers at the summit must not restart the flight
+        // or rotate either eye. The existing stationary checks resume below.
+        const summit = await read();
+        await say('Follow Dragonfly');
+        await p.waitForFunction(() => {
+          const craft = scene.getObjectByName('Dragonfly LV').position;
+          const eyePose = eye.cameras[0].matrixWorld.elements;
+          return Math.hypot(eyePose[12]-craft.x, eyePose[14]-craft.z) < 6;
+        });
+        await p.waitForTimeout(350);
+        const alongside = await read();
+        assert.equal(alongside.t, summit.t);
+        assert.deepEqual(alongside.point, summit.point);
+        assert.ok(Math.abs((await position()).distance - 3.35*1.48) < .01);
+        for (const [i, matrix] of alongside.eyes.entries()) {
+          assert.deepEqual(matrix.slice(0,12), summit.eyes[i].slice(0,12));
+          assert.ok(matrix[13] > summit.eyes[i][13]+4);
+        }
+        await p.evaluate(()=>device.quaternion.set(0,Math.sin(.4),0,Math.cos(.4)));
+        await p.waitForTimeout(400);
+        const looking = await read();
+        assert.notDeepEqual(looking.eyes, alongside.eyes);
+        assert.deepEqual(looking.point, alongside.point);
+        assert.ok(Math.abs((await position()).ipd - original.ipd)<1e-6);
+        await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+        await say('Watch from the dunes');
+        await p.waitForFunction(() => {
+          const craft = scene.getObjectByName('Dragonfly LV').position;
+          const eyePose = eye.cameras[0].matrixWorld.elements;
+          return Math.hypot(eyePose[12]-craft.x, eyePose[14]-craft.z) > 15;
+        });
+        await p.waitForTimeout(300);
+        assert.deepEqual(await read(), summit);
         await say('Jump to 4 seconds');
         await context('Paused at 4.0 seconds');
         await p.waitForFunction(()=>scene.getObjectByName('Dragonfly LV').material.uniforms.scoutTime.value===4);

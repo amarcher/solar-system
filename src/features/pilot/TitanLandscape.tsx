@@ -1677,20 +1677,21 @@ function Dragonfly({
       uniforms.parked.value = 0;
     };
   }, [uniforms, onVehicle]);
-  useFrame((_, dt) => {
+  // In VR the tracked origin at -1 must use this frame’s aircraft pose.
+  useFrame(({ gl }, dt) => {
     if (uniforms.mare.value || uniforms.alpha.value === 0) return;
     load.current();
     if (!vehicle.current?.visible)return;
     uniforms.parked.value = Math.min(1, uniforms.parked.value + dt * 2.5);
     const flight=drive?.flight;
-    drive?.advance(dt);
+    if (!native || gl.xr.getSession()?.visibilityState === 'visible') drive?.advance(dt);
     uniforms.survey.value=!!flight?.guide;
     const position=flight?.position??pad;
     vehicle.current.position.copy(position);
     vehicle.current.quaternion.copy(flight?.rotation??parkedPose);
     uniforms.craftPose.value.set(position.x,position.z,flight?.height??0,flight?.blur??0);
     uniforms.scoutTime.value=flight?.seconds??0;
-  },-1);
+  }, native ? -1.25 : -1);
   return (
     <mesh
       ref={vehicle}

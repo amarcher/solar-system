@@ -1780,3 +1780,9 @@ Start in Jupiter’s staged cloud flight. In More, choose the inward arrows for 
 Ask “How hard are Io and Europa pulling on each other?” or “Which moon raises the strongest tide on Io?” in the clouds. The calculation uses the mean longitudes of the staged inner trio at the time of the question. The overhead illustration takes its own snapshot when requested. It removes the observer’s perspective, tilt and eccentricity and uses the existing JPL mean distances for force ratios. Teal marks compare mutual force. The planets and moons do not respond dynamically to those marks. Callisto is outside this three-moon comparison.
 
 Use the scripted CLOUD_MOONS and XR_CLOUD_MOON checks above for the questions, paused markers and return. Check the inward-arrow icon in More on touch and with a controller. On a worn headset check overhead framing, legibility and comfort on return.
+
+### Accompany Dragonfly over the dunes in VR
+
+At the parked aircraft on Titan, “Fly Dragonfly” leaves you standing on the sand. During the loop, choose the flight icon or say “Follow Dragonfly”. To travel from takeoff, say “Fly with Dragonfly” beside the parked aircraft. Back or “Watch from the dunes” returns to the same spot without restarting the loop. Reduced motion keeps the observer on the ground.
+
+This is an illustrated scout flight. The viewpoint rises with the aircraft but leaves head orientation to the visitor. Select a point on the path to pause there. Drag through time from the stationary view. Run the SCOUT and DRAGONFLY headset check together for stereo pose, timing and return. Check comfort, casting and pausing in a worn headset before drawing conclusions about performance.
