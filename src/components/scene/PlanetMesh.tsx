@@ -1,3 +1,4 @@
+import { planetPreview } from './planetPreview';
 import { melasSpin } from '../../features/pilot/melas';
 import { useFocusedSpace } from '../../sceneLayout/useFocusedSpace';
 import { EarthSitePin } from './EarthSitePin';
@@ -31,13 +32,6 @@ import { celestialRotationMatrix } from '../../astronomy/celestialCoordinates';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { useLabelBelow } from './useLabelBelow';
 import './SceneLabels.css';
-
-// Solar System Scope, CC BY 4.0. See scripts/assets/planet-previews.sh.
-// Inline the compressed bytes so a stalled network cannot block the preview.
-// useTexturePath still skips decoding and uploading covered planets.
-const previews = import.meta.glob<string>('./planetPreviews/*.webp', {
-  query: '?inline', import: 'default', eager: true,
-});
 
 interface PlanetMeshProps {
   melas?: boolean;
@@ -111,7 +105,7 @@ export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, olymp
   const spinSign=useRealRotation && planet.id!=='pluto' && planet.rotationPeriod<0 ? -1 : 1;
   const surface = usePlanetTexture(planet.id, { detail: teachingPhases, maxWidth: settings.bodyWidth });
   // Only rendered globes use previews. Arrival checks still wait for the full map.
-  const preview = useTexturePath(surface ? '' : previews[`./planetPreviews/${planet.id}.webp`] ?? '');
+  const preview = useTexturePath(surface ? '' : planetPreview(planet.id));
   const diffuseMap = surface ?? preview;
   const jupiter = planet.id === 'jupiter' && showMoons && settings.bodyWidth >= 2048;
   const base = useJupiterClouds(jupiter, meshRef, paused, useRealRotation ? timeRef : undefined, stormGuide, lighting);

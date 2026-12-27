@@ -28,6 +28,7 @@ import { benchmarkMode } from '../../performance/benchmark';
 import type CameraControlsImpl from 'camera-controls';
 
 interface CameraRigProps {
+  directPlanet?: string;
   framedPlanet?: React.RefObject<string | null>;
   meeting?: Pair;
   locate?: boolean;
@@ -104,7 +105,7 @@ function planetOffset(planet: Planet, light: Vector3, aspect: number, fov: numbe
   return planetChartDirection(axis, light, aspect < 1).multiplyScalar(distance);
 }
 
-export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
+export function CameraRig({ directPlanet, framedPlanet, locate, meeting, skyTrip, onWide, nav, planets, orreryMissionId, rubinFocus = null, cinematicShot = null }: CameraRigProps) {
   const space = useFocusedSpace();
   const layoutScratch = useRef({ shift: new Vector3(), target: new Vector3(), end: new Vector3() });
   const controlsRef = useRef<CameraControlsImpl>(null);
@@ -120,6 +121,7 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
         camera instanceof PerspectiveCamera ? camera.fov : 50, size.width, size.height)
     : base;
   const lastBase = useRef(base);
+  const arrival = useRef(directPlanet);
   const initialShot = useRef(new URLSearchParams(location.search).get('shot') === 'solar-orbit' && location.pathname === '/planets/'+focus?.id);
   const pairedShot = useRef<{ pair: Pair; previous: Vector3 } | null>(null);
   const manualView = useRef(false);
@@ -169,7 +171,7 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
       !reducedMotion && !skyTrip && !orreryMissionId
       ? new HomeFlight(from, camera.position.clone().sub(center)) : null;
   }, [nav, camera, framedPlanet, mode, reducedMotion, skyTrip, orreryMissionId]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
     const firstFrame = !framedView.current;
@@ -496,16 +498,23 @@ export function CameraRig({ framedPlanet, locate, meeting, skyTrip, onWide, nav,
           const shot = initialShot.current;
           initialShot.current = false;
           const dist = base * (shot ? orbitContextZoom : 1);
-          controls.smoothTime = flightSmoothTime;
+          // Direct links have no prior camera pose to preserve. Start in
+          // the planet system and ease in along the final sightline.
+          const opening = arrival.current === planet.id && !manualView.current && !reducedMotion;
+          arrival.current = undefined;
+          const range = opening ? dist * 1.45 : dist;
+          const animate = !opening && !shot && !reducedMotion;
+          controls.smoothTime = opening ? .48 : flightSmoothTime;
           if(!shot && !manualView.current && (ringSystem(planet.id)||planet.id==='jupiter')){
             const light = new Vector3().subVectors(getPlanetPosition('sun') ?? new Vector3(), pos);
             const eye = planetOffset(planet, light, size.width / size.height,
-              camera instanceof PerspectiveCamera ? camera.fov : 50, mode === 'orrery', dist).add(pos);
-            flyTo(controls,eye.toArray(),pos.toArray(),!reducedMotion);
+              camera instanceof PerspectiveCamera ? camera.fov : 50, mode === 'orrery', range).add(pos);
+            flyTo(controls,eye.toArray(),pos.toArray(),animate);
           }else{
-            controls.moveTo(pos.x, pos.y, pos.z, !shot && !reducedMotion);
-            controls.dollyTo(dist, !shot && !reducedMotion);
+            controls.moveTo(pos.x, pos.y, pos.z, animate);
+            controls.dollyTo(range, animate);
           }
+          if (opening) void controls.dollyTo(dist, true);
           flyInDone.current = true;
           flyInTime.current = 0;
         } else {

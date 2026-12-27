@@ -178,12 +178,20 @@ export function labelPositions(
       if (keep && attempt(keep.dx, keep.dy)) continue;
       // Prefer a short diagonal away from the Sun. Quantize offsets so
       // orbital motion does not cause a React render on every layout pass.
-      const base = Math.round((Math.atan2(body.y - height / 2, body.x - width / 2) * 8) / Math.PI);
-      search: for (const length of [38, 50, 64, 80, 96]) {
-        for (let i = 0; i < 16; i++) {
-          const angle = ((base + (i % 2 ? -(i + 1) / 2 : i / 2)) * Math.PI) / 8;
-          if (attempt(Math.round(length * Math.cos(angle)), Math.round(length * Math.sin(angle))))
-            break search;
+      const bearing = Math.atan2(body.y - height / 2, body.x - width / 2);
+      // Try narrower gaps only if all the usual offsets missed. Never
+      // trade away clearance from another label, globe or connector.
+      search: for (const steps of [16, 64]) {
+        const step = (2 * Math.PI) / steps;
+        const base = Math.round(bearing / step);
+        for (const length of [38, 50, 64, 80, 96]) {
+          for (let i = 0; i < steps; i++) {
+            const index = base + (i % 2 ? -(i + 1) / 2 : i / 2);
+            if (steps === 64 && index % 4 === 0) continue;
+            const angle = index * step;
+            if (attempt(Math.round(length * Math.cos(angle)), Math.round(length * Math.sin(angle))))
+              break search;
+          }
         }
       }
     }

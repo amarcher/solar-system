@@ -39,6 +39,7 @@ try {
         window.earthRendered = !!mesh.material.map;
         window.strength = u?.nightStrength?.value;
         if (!u?.blackMarble?.value) return;
+        window.earthScene = scene;
         window.globe = mesh;
         window.eye = cam;
         window.sunRay = u.earthSun.value;
@@ -80,12 +81,23 @@ try {
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      const capture = async (black) => {
+      // Read the fourth Earth draw itself. An independent animation callback
+      // can sample a discarded buffer or the previous lighting pass.
+      const capture = black => new Promise((resolve, reject) => {
         window.blackout = black;
-        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-        ctx.drawImage(document.querySelector('[data-solar-canvas] canvas'), 0, 0, w, h);
-        return ctx.getImageData(0, 0, w, h).data;
-      };
+        const scene = window.earthScene;
+        const previous = scene.onAfterRender;
+        const timeout = setTimeout(() => reject(Error('No Earth draw')), 5000);
+        let draws = 0;
+        scene.onAfterRender = function (renderer, ...args) {
+          previous.call(this, renderer, ...args);
+          if (++draws !== 4) return;
+          scene.onAfterRender = previous;
+          clearTimeout(timeout);
+          ctx.drawImage(renderer.domElement, 0, 0, w, h);
+          resolve(ctx.getImageData(0, 0, w, h).data);
+        };
+      });
       const lit = await capture(false),
         off = await capture(true),
         restored = await capture(false);

@@ -695,6 +695,12 @@ In VR, look around before choosing Start flying. In the room, the moon turns to 
 
 With the production preview running, test the room handoff with `XR_FLIGHT_LINK=io-plains XR_LESSON=ar XR_HANDOFF=1 node scripts/check-headset.mjs http://localhost:4326`. Use `XR_LESSON=vr` without `XR_HANDOFF` to test direct entry, flight and return to the web.
 
+### Arriving at a planet
+
+Plain planet links and common social referral links open close enough to recognize the globe. The camera eases in to the same orbit view as before. Reduced motion skips the approach. Selecting a body from inside the app keeps the in-scene flight. Directed shots, tours and saved viewpoints use their own framing.
+
+In a crowded Orrery, a label that would disappear can use a finer search for a clear connector. Test the 390 × 844 layout at 2026-12-17 08:00 UTC with `scripts/check-framing.mjs`. Use `scripts/check-planet-arrivals.mjs` for direct and referred links with full maps delayed, and `scripts/check-earth-light.mjs` for city lights, shadow and reflection alignment after turning the globe. Set `BASE_URL` to the built preview.
+
 ### Planet globes on a slow connection
 
 All eight planet globes can use [small previews](assets/public-domain-maps.md#planet-previews-during-slow-loads) while their 2048-pixel maps load. Try [Earth](https://spaceexplorer.tech/planets/earth) or [Mars](https://spaceexplorer.tech/planets/mars) and zoom in immediately. The Hubble layer loads independently. The preview does not mark the full map ready.
