@@ -8240,10 +8240,10 @@ try {
       await page.waitForTimeout(400);
       assert.equal(await page.evaluate(()=>starts.length),1,'late grant restarted an ended launch');
       await page.goto('/ar?launch=app');
-      await page.waitForFunction(()=>window.xr?.isPresenting && panels()['Loading the solar system…'] && panels().Leave && draws>30);
+      await page.waitForFunction(()=>window.xr?.isPresenting && panels()['Loading the solar system…'] && panels().Leave && draws>2);
       await leaveWithController();
       await page.waitForFunction(()=>window.shellExits===1);
-      assert.doesNotMatch((await log()).split('---')[0],/placed in the room/);
+      assert.doesNotMatch((await log()).split('---')[0],/placed in the room|provisional room placement/);
       await page.goto('/ar?log');
       assert.match(await page.locator('pre').innerText(),/session ended/);
       assert.equal(await page.evaluate(()=>starts.length),0);
