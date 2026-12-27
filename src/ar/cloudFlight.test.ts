@@ -1,5 +1,5 @@
 import { laplace } from '../features/pilot/resonance';
-import { ringFrames, saturnBands } from '../data/ringBands';
+import { ringFrames, saturnBands, uranusBands } from '../data/ringBands';
 import { describe, it, expect } from 'vitest';
 import { Vector3 } from 'three';
 import { CloudFlight, cloudAction } from './cloudFlight';
@@ -80,6 +80,29 @@ describe.each(['saturn', 'uranus', 'neptune'] as const)('%s cloud flight', world
     expect(cloudAction('Why do the clouds move on ' + world + '?', false, world)).toBeUndefined();
     expect(cloudAction('Please don’t fly into ' + world + '’s clouds', false, world)).toBeUndefined();
   });
+});
+
+it('finds the ring crest from a turned head and follows it across the equator', () => {
+  const flight = new CloudFlight(new Vector3(), east, false, 'uranus');
+  const where = (heading: Vector3) => flight.ringReading('Where are the rings?', heading);
+  const ring = new Vector3(0, 0, uranusBands.Epsilon[0] / ringFrames.uranus.radius);
+  const sight = ring.sub(flight.eye).applyMatrix3(flight.frame.clone().transpose()).normalize();
+  expect(sight.z).toBeCloseTo(0);
+  expect(sight.x).toBeGreaterThan(0);
+  const upAngle = Math.round(Math.asin(sight.y) * 180 / Math.PI);
+  expect(upAngle).toBe(36);
+  expect(where(east)).toContain('straight ahead, about 36°');
+  expect(where(new Vector3(0,0,-1))).toContain('90° to your right');
+  expect(where(new Vector3(0,0,1))).toContain('90° to your left');
+  expect(flight.ringReading('What are those arcs?')).toContain('wider and brighter');
+  expect(flight.ringReading('Why are the clouds blue?')).toBeUndefined();
+  flight.command('fly', east);
+  for (let i=0; i<44; i++) tick(flight);
+  expect(where(east)).toContain('edge-on');
+  for (let i=0; i<10; i++) tick(flight);
+  expect(where(east)).toContain('180°');
+  for (let i=0; i<85; i++) tick(flight);
+  expect(where(east)).toContain('below the horizon');
 });
 
 it('places the Cassini Division ahead at entry and higher as we fly north', () => {

@@ -1003,6 +1003,37 @@ try {
         process.exit(0);
       }
       await capture('entry');
+      if (planet === 'Uranus') {
+        // Project the PDS Epsilon radius independently of the ring map.
+        // A bright crest must stand out in both eyes at the predicted height.
+        const crests=await p.evaluate(()=>new Promise(resolve=>{
+          const after=scene.onAfterRender;
+          scene.onAfterRender=function(renderer,...args){
+            after.call(this,renderer,...args);
+            scene.onAfterRender=after;
+            const gl=renderer.getContext();
+            const u=cloudMesh().material.uniforms;
+            const ray=u.eye.value.clone().set(0,0,51149/25559).sub(u.eye.value)
+              .applyMatrix3(u.skyFrame.value.clone().transpose()).normalize();
+            resolve(eye.cameras.map(cam=>{
+              const {x,y,z:w,w:h}=cam.viewport;
+              const ndc=ray.clone().transformDirection(cloudMesh().matrixWorld).transformDirection(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);
+              const scan=new Uint8Array(17*4);
+              gl.readPixels(x+Math.floor((1+ndc.x)*w/2),y+Math.floor((1+ndc.y)*h/2)-8,1,17,gl.RGBA,gl.UNSIGNED_BYTE,scan);
+              const green=scan.filter((_,i)=>i%4===1);
+              return Math.max(...green.slice(6,11))-Math.max(green[0],green[16]);
+            }));
+          };
+        }));
+        console.log('Epsilon contrast',crests);
+        assert.equal(crests.length,2);
+        assert.ok(crests.every(delta=>delta>18));
+        await say('What are those arcs?');
+        await context('51,149 km');
+        await say('Where are the rings?');
+        await context('Epsilon arches highest straight ahead');
+        assert.deepEqual((await read()).eye, initial.eye);
+      }
       if (planet === 'Saturn') {
         await say('What is that dark gap?');
         await context('Cassini Division');
@@ -1115,6 +1146,11 @@ try {
       assert.deepEqual(turned.eye,held.eye);
       assert.equal(turned.clock,held.clock);
       await capture('turn');
+      if (planet === 'Uranus') {
+        await say('Which way should I look for the rings?');
+        await context('69° to your right');
+        assert.deepEqual((await read()).eye, held.eye);
+      }
       await say('Go back');
       await p.waitForFunction(id=>!window.cloudMesh() && scene.getObjectByName('target-'+id),planet.toLowerCase());
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -1140,7 +1176,11 @@ try {
           await context('[VR · Uranus clouds] Hovering');
           await p.waitForFunction(()=>!window.cloudMesh() && scene.getObjectByName('Uranus cloud flight')?.material.uniforms.seconds.value>.3);
           await say('Go back to Uranus');
-          await p.waitForFunction(()=>!scene.getObjectByName('Uranus cloud flight') && panels()['Visit Uranus clouds']);
+          await p.waitForFunction(()=>!scene.getObjectByName('Uranus cloud flight') && panels()['A year on Uranus']);
+          // The live microphone takes a dock slot. The wind icon can be in More.
+          if (await p.evaluate(()=>!panels()['Visit Uranus clouds'])) await select('More controls');
+          await select('Visit Uranus clouds');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Uranus cloud flight'));
         }
       }
       assert.deepEqual(guideErrors,[]);

@@ -4998,7 +4998,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(chartOpen && !browsing && (focusId==='jupiter'?enterSection(question):!focusId && namedSection(question)))return openSection(question);
         const cloudGravity = (clouds ?? cloudOrbit)?.sky?.orbit.gravityReading(question, pickMoon);
         if (cloudGravity) return cloudGravity;
-        if (clouds) return clouds.moonReading(question,heading()) ?? clouds.ringReading(question) ?? (clouds.world === 'jupiter' ? lightning.answer(question) : undefined) ?? windSound.answer(question);
+        if (clouds) return clouds.moonReading(question,heading()) ?? clouds.ringReading(question,heading()) ?? (clouds.world === 'jupiter' ? lightning.answer(question) : undefined) ?? windSound.answer(question);
         if (ice && !portal) return ice.ice.command(question,back);
         if(canPreview && flyThroughRings(question) && previewWorld('rings'))return windowBrief('rings');
         if(chartOpen && focusId==='saturn' && showRain(question)){

@@ -1,4 +1,5 @@
 import { MathUtils, Matrix4, Matrix3, Quaternion, Vector3 } from 'three';
+import { ringFrames, saturnBands, uranusBands } from '../data/ringBands';
 import { JovianSky } from './jovianSky';
 import { shadowSun, shadowFrame, shadowAltitude, ringShadowRequest } from '../features/pilot/saturnShadow';
 import { namedFlight, cloudRequest } from '../voice/guideRequests';
@@ -69,8 +70,10 @@ export class CloudFlight {
     // Face north from 30° south so the main rings clear the horizon.
     // Look east and a little north into the rising arc of the moons.
     if (world === 'jupiter') this.sky = new JovianSky();
-    const latitude = world === 'saturn' ? -Math.PI / 6 : this.sky ? MathUtils.degToRad(-24) : 0;
+    const latitude = world === 'saturn' || world === 'uranus' ? -Math.PI / 6 : this.sky ? MathUtils.degToRad(-24) : 0;
     if (world === 'saturn') this.sun.copy(shadowSun);
+    // Stage the glint just below the ring arc. This is not a dated sky.
+    if (world === 'uranus') this.sun.set(-.46, .78, .8).normalize();
     this.turn
       .setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2 - latitude)
       .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw - (this.sky ? MathUtils.degToRad(68) : 0)));
@@ -128,15 +131,44 @@ export class CloudFlight {
     }
   }
 
-  ringReading(question: string) {
+  // Highest point of the chosen circular band is on the observer’s
+  // meridian. Work in the same rotating frame as the sky shader.
+  private ringBearing(world: 'saturn' | 'uranus', heading: Vector3) {
+    const up = this.eye.clone().normalize();
+    if (Math.abs(this.eye.y) < .006) return 'The rings are nearly edge-on here at the equator. Fly away from the equator to open up the arc.';
+    const radius = world === 'uranus' ? uranusBands.Epsilon[0] : saturnBands['A ring'][1];
+    const target = world === 'uranus' ? 'Epsilon' : 'The outer edge of the A ring';
+    const sight = new Vector3(up.x, 0, up.z).setLength(radius / ringFrames[world].radius).sub(this.eye).normalize();
+    const elevation = MathUtils.radToDeg(Math.asin(MathUtils.clamp(up.dot(sight), -1, 1)));
+    if (elevation < 1) return target + ' is near or below the horizon from this latitude. Fly toward the equator.';
+    const right = heading.clone().applyMatrix3(this.frame).cross(up);
+    const level = up.clone().cross(right);
+    const turn = Math.round(MathUtils.radToDeg(Math.atan2(sight.dot(right), sight.dot(level))));
+    const direction = right.lengthSq() < .001 ? 'toward the equator' : Math.abs(turn) < 6 ? 'straight ahead'
+      : Math.abs(turn) + '° to your ' + (turn < 0 ? 'left' : 'right');
+    return target + ' arches highest ' + direction + ', about ' + Math.round(elevation) + '° above the horizon. Clouds and haze can hide it.';
+  }
+
+  ringReading(question: string, heading?: Vector3) {
     const answer = cloudShadowAnswer(this.world, question);
     if (answer) return answer;
-    if (this.world !== 'saturn' || !/\b(rings?|gap|dark lane|division|cassini)\b/i.test(question)) return;
+    if (this.world !== 'saturn' && this.world !== 'uranus') return;
+    if (/\bepsilon\b/i.test(question) && this.world !== 'uranus') return;
+    if (heading && /\b(where|which way|how (?:high|far)|look|find|see)\b.*\b(rings?|epsilon)\b/i.test(question))
+      return this.ringBearing(this.world, heading);
+    if (this.world === 'uranus') {
+      if (/\b(rings?|strands?|lines?|arcs?|epsilon)\b/i.test(question))
+        return 'The narrow arcs follow the equator of Uranus. Epsilon is the outermost arc we draw here, about 51,149 km from the planet’s center. We use measured radii but make the dark rings wider and brighter so you can see them. Ask where the rings are for directions.';
+      return;
+    }
+    if (!/\b(rings?|gap|dark lane|division|cassini)\b/i.test(question)) return;
     return 'The dark lane between the bright B ring and the outer A ring is the Cassini Division. It contains narrow rings too. The rings circle Saturn’s equator, so their arc changes as you fly. We use measured ring radii with artistic brightness and simulated lighting.';
   }
 
   brief() {
-    const site = this.world !== 'saturn' ? '' : this.shadowVisit
+    const site = this.world === 'uranus'
+      ? ' You arrived facing the equator from 30 degrees south. The narrow rings are widened and brightened. Offer “Where are the rings?” for directions from your current heading.'
+      : this.world !== 'saturn' ? '' : this.shadowVisit
       ? ' You arrived above the northern clouds. Look slightly down for a bright stripe between shadows. Fly on your arrival heading to cross it. Offer “show me Cassini’s photo” to see the observation.'
       : ' You arrived facing the equator from 30 degrees south. Offer “show me the ring shadows” for a stationary view from the other hemisphere.';
     return (

@@ -13,9 +13,10 @@ varying vec3 point;
 uniform mat3 skyFrame;
 varying vec3 offset;
 #endif
-#ifdef SATURN
+#if defined(SATURN) || defined(URANUS)
 uniform sampler2D ringBands;
 uniform vec2 ringWindow;
+#ifdef SATURN
 // Follow direct sunlight from the actual bank to the equatorial plane.
 // The ring map's alpha is illustrative. An explicit mip integrates fine
 // ringlets even in divergent ray-march branches without blurring the gap.
@@ -29,6 +30,8 @@ float ringTransmission(vec3 bank){
  float direct=smoothstep(.0,.10,dot(normalize(bank),sun))*smoothstep(.002,.035,elevation);
  return 1.-direct*(1.-pow(max(.001,1.-density),1./max(.32,elevation)));
 }
+#endif
+#ifdef TRACKED
 // Intersect the equator in planet radii. The nearby cloud field uses
 // exaggerated eye separation, but the rings are effectively at infinity.
 vec3 ringSky(vec3 sky,vec3 ray,float h){
@@ -41,11 +44,20 @@ vec3 ringSky(vec3 sky,vec3 ray,float h){
  if(t<=0. || u<0. || u>1.)return sky;
  float clearance=length(q+max(0.,-dot(q,sun))*sun);
  float lit=smoothstep(.988,1.012,clearance);
+ #ifdef URANUS
+ // Brighten the dark strands. Integrate over the projected
+ // pixel first, then boost contrast so subpixel strands survive both eyes.
+ float face=smoothstep(-.01,.01,eye.y*sun.y);
+ vec3 color=mix(vec3(.003,.009,.018),vec3(.51,.65,.69),lit*(.68+.32*face));
+ float opacity=1.-exp(-10.*ice.a);
+ #else
  float face=mix(.32,1.,smoothstep(-.01,.01,eye.y*sun.y));
  vec3 color=mix(vec3(.035,.046,.082),sqrt(ice.rgb)*vec3(1.25,1.2,1.13)*face,lit);
  float opacity=1.-pow(max(.001,1.-ice.a),1.15/max(.18,abs(ray.y)));
+ #endif
  return mix(sky,color,coverage*opacity);
 }
+#endif
 #endif
 float noise(vec3 p){return texture(field,p/64.).r;}
 float billows(vec3 p){
@@ -137,7 +149,7 @@ void main(){
  haze=mix(zenith,haze,alpha);
  float glare=1.-mu;
  haze+=vec3(1.,.94,.84)*(.21*exp(-glare*650.)+1.9*exp(-glare*48000.));
- #ifdef SATURN
+ #if defined(SATURN) || defined(URANUS)
  haze=ringSky(haze,dir,h);
  #endif
  alpha=1.;

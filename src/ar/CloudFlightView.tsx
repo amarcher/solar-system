@@ -16,7 +16,7 @@ import {
 } from 'three';
 import { jovianClouds } from '../features/pilot/jovianClouds';
 import { cloudLayers, cloudUniforms } from '../features/pilot/cloudLayers';
-import { ringFrames } from '../data/ringBands';
+import { ringFrame } from '../data/ringBands';
 import { galileans, type Companion } from '../features/pilot/galileanSky';
 import { moonSky } from './jovianSky';
 import { usePlanetTexture, useRingTexture } from '../utils/textures';
@@ -29,7 +29,7 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
   const target = new WebGLRenderTarget(512, 512, { depthBuffer: false });
   const viewport = new Vector4();
   const camera = new Camera();
-  const { inner, outer, radius } = ringFrames.saturn;
+  const frame = ringFrame(flight.world);
   const uniforms = {
     aimedMoon: { value: -1 },
     discs: { value: flight.sky?.discs },
@@ -40,7 +40,7 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
     ganymedeMap: { value: null as Texture | null },
     callistoMap: { value: null as Texture | null },
     ringBands: { value: rings },
-    ringWindow: { value: new Vector2(inner / radius, outer / radius) },
+    ringWindow: { value: frame && new Vector2(frame.inner, frame.outer).divideScalar(frame.radius) },
     eye: { value: flight.eye },
     sun: { value: flight.sun },
     skyFrame: { value: flight.frame },
@@ -54,7 +54,7 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
   };
   const shader = new ShaderMaterial({
     defines: rings
-      ? { TRACKED: 1, SATURN: 1 }
+      ? { TRACKED: 1, [flight.world.toUpperCase()]: 1 }
       : flight.world === 'neptune'
         ? { TRACKED: 1, NEPTUNE: 1 }
         : { TRACKED: 1 },
@@ -156,7 +156,7 @@ export function CloudFlightView({
   sound?: import('../features/pilot/cloudSound').CloudSound;
 }) {
   const renderer = useThree((state) => state.gl);
-  const rings = useRingTexture(flight.world === 'saturn' ? 'saturn' : '');
+  const rings = useRingTexture(flight.world);
   const io = usePlanetTexture(flight.sky ? 'io' : '', { maxWidth: 1024 });
   const europa = usePlanetTexture(flight.sky ? 'europa' : '', { maxWidth: 1024 });
   const ganymede = usePlanetTexture(flight.sky ? 'ganymede' : '', { maxWidth: 1024 });
