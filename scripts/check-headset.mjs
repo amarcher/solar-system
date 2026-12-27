@@ -971,6 +971,22 @@ try {
         assert.deepEqual(await orbitSample(), still);
         await back();
         assert.equal((await read()).clock, held.clock);
+        await say('How hard are Io and Europa pulling on each other?');
+        await context('two forces are equal');
+        await say('Which moon raises the strongest tide on Io?');
+        await context('Jupiter’s tide was about');
+        await say('Show the pull between Io and Europa');
+        await p.waitForFunction(()=>!cloudMesh() && panels()['Back to Jupiter clouds'] &&
+          scene.getObjectByName('Gravity toward io') && scene.getObjectByName('Gravity toward europa'));
+        await p.waitForTimeout(2100);
+        const strength = () => p.evaluate(()=>scene.getObjectByName('Gravity toward io').material.uniforms.force.value);
+        const force = await strength();
+        assert.ok(force > .5 && force < 1);
+        await capture('pull');
+        await p.waitForTimeout(300);
+        assert.ok(Math.abs(force - await strength()) < .0001);
+        await back();
+        assert.equal((await read()).clock, held.clock);
         assert.deepEqual(guideErrors,[]);
         console.log('Sky selection and return, then Stella round trip passed',name);
         await browser.close();

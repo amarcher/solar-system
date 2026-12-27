@@ -878,7 +878,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const reducedMotion = useReducedMotion();
 
   // A visit belongs to the session it began in; starting or ending a session returns to the room.
-  const [visit, setVisit] = useState<{ id: string; session: typeof session; cloudOrigin?: CloudFlight; dive?: OceanStop } | null>(null);
+  const [visit, setVisit] = useState<{ id: string; session: typeof session; cloudOrigin?: CloudFlight; cloudTurn?: Quaternion; dive?: OceanStop } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
   const cloudOrigin = virtual && focusId ? visit?.cloudOrigin : undefined;
   type Lunar = {lift?:ReturnType<typeof moonLift>; liftHeld?:boolean; display?:MoonDisplay;session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
@@ -2484,7 +2484,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       return true;
     }
     if (browsing) { dismissPicker(); return true; }
-    if (overviewGravity && gravity) { leaveGravity(); return true; }
+    if (overviewGravity && gravity && !cloudOrigin) { leaveGravity(); return true; }
     if (craft || photo || rock) {
       const savedSpot = asteroid?.spot ?? display?.spot;
       if (savedSpot && localSite && !localSite.saved) {
@@ -2533,6 +2533,19 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (lineup) { setComparison(undefined); controls.show(); return true; }
     if (fromRow) return compareTides();
     if (cloudOrigin && session && flyTo(BODY_BY_ID.get('jupiter')!,true)) {
+      if (overviewGravity) {
+        // Restore the orbital framing behind the clouds before the next
+        // ordinary moon visit. Keep head tracking in the current pose.
+        const flight = flightRef.current;
+        if (visit?.cloudTurn) {
+          flight.to.turn.copy(visit.cloudTurn);
+          flight.elapsed = FLIGHT_SECONDS;
+          if (realSky.current) skyOffset.copy(flight.to.turn).invert().multiply(realSky.current.quaternion);
+        }
+        leaveGravity();
+        setOrbits('all');
+        clock.release();
+      }
       trackedHead(cloudOrigin.anchor);
       setExhibit({session,clouds:cloudOrigin});
       controls.show(3);
@@ -3350,7 +3363,26 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       }
       back();
     }
+    const snapshot = target === 'jupiter' && pair && clouds?.sky;
     if (focusId !== target && !flyTo(BODY_BY_ID.get(target)!)) return false;
+    if (snapshot && clouds) {
+      // The orbital model is still hidden. Open it toward the tracked
+      // head before revealing it, without rotating the visitor or stars.
+      const flight = flightRef.current;
+      const cloudTurn = flight.to.turn.clone();
+      controls.collapse();
+      anchorInFront(trackedHead(), heading(), {distance: 1.96, drop: .025}, flight.to.anchor);
+      frameOrbits(flight.to, trackedHead(), jupiterTilt, 'above')(0, true);
+      flight.elapsed = FLIGHT_SECONDS;
+      flight.orbitFramed = true;
+      flight.orbitGoal = undefined;
+      if (realSky.current) skyOffset.copy(flight.to.turn).invert().multiply(realSky.current.quaternion);
+      clouds.command('hover', heading());
+      setVisit({ id: target, session, cloudOrigin: clouds, cloudTurn });
+      setAcceleration(false);
+      clock.restoreSnapshot(snapshot.orbit.comparisonTime(), undefined, 1);
+      setOrbits('circular');
+    }
     setExhibit(undefined);
     setLanding(undefined);
     setLunar(undefined);
@@ -3373,7 +3405,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     else if (lineup) setComparison({ ...lineup, following: target });
     // Changing the focus must preserve a held conjunction, a moving
     // approach, and the visitor's circular comparison.
-    if (!rhythm) setOrbits('eccentric');
+    if (!rhythm && !snapshot) setOrbits('eccentric');
     return true;
   };
   function openIoCutaway() {
@@ -3797,6 +3829,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add(high?'land':'climb',high?'Descend into clouds':'Rise above clouds',()=>cloudCommand(high?'low':'high'));
     if (clouds.world === 'saturn') add('photo',ringPhotoLabel,()=>showPhoto(ringPhoto.code));
     if (clouds.world === 'jupiter') add('lightning',lightning.label,lightning.toggle,!!lightning.storm);
+    if (clouds.sky) add('gravity', 'Show the pull between Io and Europa', () => resonance('jupiter', 'io-europa'));
     add(windSound.icon,windSound.label,windSound.cycle,windSound.enabled);
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
   } else if (ice) {
@@ -4287,7 +4320,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('waves', 'Kraken Mare', () => land('kraken'));
     }
   } else if (overviewGravity && gravity) {
-    add('back', 'Hide gravity arrows', leaveGravity);
+    if (cloudOrigin) add('up', 'Back to Jupiter clouds', back);
+    else add('back', 'Hide gravity arrows', leaveGravity);
     add('pair', pairLabel(gravity), () => {
       clock.clearPullStop();
       setGravity(nextPullPair(gravity));
@@ -4374,7 +4408,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         add('heat','Juno infrared hot spots',()=>setPortraitHeat(!lineup.portraitHeat),false,!!lineup.portraitHeat);
       }
       else if (rhythm) {
-        add('back', 'All moons', () => setOrbits('all'));
+        if (cloudOrigin) add('up', 'Back to Jupiter clouds', back);
+        else add('back', 'All moons', () => setOrbits('all'));
         if (overviewGravity) add('gravity', 'Show gravity arrows', () => setGravity(clock.heldPair ?? 'io-europa'));
         if (session) add('lineup','Compare tides',compareTides);
       }
@@ -4589,7 +4624,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
     controlsRef.current = {
       preparingCoast:!!waiting, journal:book.command,
-      clouds,cloudCommand, returnClouds: !!(cloudOrigin && pickMoon && !book.visible && !sizePair),
+      clouds,cloudCommand, returnClouds: !!(cloudOrigin && (pickMoon || overviewGravity) && !book.visible && !sizePair),
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
       journey,diveEntry,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview || radarWindow ? previewWorld : undefined, windowWorld:portal?.world, guidedWindow:portal?.guided ? routes[portal.guided].title : undefined,
@@ -4906,6 +4941,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(globe)return globe.section.command(question,back);
         if(!active && !surface && !visiting && !browsing && (!focusId||focusId==='saturn'||focusId==='enceladus') && plumeRequest(question,focusId==='enceladus'))return openPlumes(question);
         if(chartOpen && !browsing && (focusId==='jupiter'?enterSection(question):!focusId && namedSection(question)))return openSection(question);
+        const cloudGravity = (clouds ?? cloudOrbit)?.sky?.orbit.gravityReading(question, pickMoon);
+        if (cloudGravity) return cloudGravity;
         if (clouds) return clouds.moonReading(question,heading()) ?? clouds.ringReading(question) ?? (clouds.world === 'jupiter' ? lightning.answer(question) : undefined) ?? windSound.answer(question);
         if (ice && !portal) return ice.ice.command(question,back);
         if(canPreview && flyThroughRings(question) && previewWorld('rings'))return windowBrief('rings');

@@ -1772,3 +1772,11 @@ Open `/planets/jupiter?scene=orbit&clouds=1`. Select Io or Europa above the clou
 The default flight uses an illustrated starting alignment, enlarged moons and compressed Explore tracks. Jupiter rotates once per eight minutes at normal flight speed. Directions use the rendered positions and local horizon. Clouds may hide a moon. Explicit site picks and dated Orrery positions are independent. VR starts from a different staged alignment.
 
 Run `CLOUD_MOONS=1 node scripts/check-guide.mjs http://localhost:4396` against the scripted guide preview. Check a portrait round trip as well. Europa should stay in frame as the camera rises and descends.
+
+### From Jupiter’s sky to mutual gravity
+
+Start in Jupiter’s staged cloud flight. In More, choose the inward arrows for Io and Europa or ask Stella “Show the pull between Europa and Ganymede”. The overhead model opens paused. Compare the strongest and weakest pulls, switch pairs, or play the 4:2:1 cycle. Back from this comparison restores a hover at the original cloud location. An ordinary moon visit still runs on flight time.
+
+Ask “How hard are Io and Europa pulling on each other?” or “Which moon raises the strongest tide on Io?” in the clouds. The calculation uses the mean longitudes of the staged inner trio at the time of the question. The overhead illustration takes its own snapshot when requested. It removes the observer’s perspective, tilt and eccentricity and uses the existing JPL mean distances for force ratios. Teal marks compare mutual force. The planets and moons do not respond dynamically to those marks. Callisto is outside this three-moon comparison.
+
+Use the scripted CLOUD_MOONS and XR_CLOUD_MOON checks above for the questions, paused markers and return. Check the inward-arrow icon in More on touch and with a controller. On a worn headset check overhead framing, legibility and comfort on return.

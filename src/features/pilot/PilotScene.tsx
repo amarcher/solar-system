@@ -183,7 +183,7 @@ function planetArrival(planet: FlightPlanet, reduced: boolean, route?: ReturnTyp
   }
   return { place, aim: reduced ? neutral() : { ...neutral(), cruise: launch(planet) } };
 }
-type Entry = { coast?: { aim: Aim; paused: boolean }; fromReading?: IoSite; fromMap?: MapOrigin; fromSite?: boolean; place: Place; aim: Aim; step: number };
+type Entry = { fromCloudPull?: boolean; coast?: { aim: Aim; paused: boolean }; fromReading?: IoSite; fromMap?: MapOrigin; fromSite?: boolean; place: Place; aim: Aim; step: number };
 // A staged Explore alignment, independent of the dated Orrery.
 const ringPlane = new URLSearchParams(location.search).get('shot') === 'ring-plane';
 const iceShot =
@@ -890,7 +890,7 @@ function Flight({ host, saved }: FlightProps) {
     host.dragonfly?.(origin.view);
     setPanel(null);
   }, [host, seaClock]);
-  function move(next: Place, arrival?: Aim, fromSite = false, origin?: Pick<Entry, 'fromReading' | 'fromMap'>) {
+  function move(next: Place, arrival?: Aim, fromSite = false, origin?: Pick<Entry, 'fromReading' | 'fromMap' | 'fromCloudPull'>) {
     setJourney(undefined);
     flightRequest.current++;
     setTerrainStatus('');
@@ -939,13 +939,17 @@ function Flight({ host, saved }: FlightProps) {
       } else if (place.planet === 'jupiter' && next.planet === 'jupiter') {
         // A detour should never restart travel on return. Preserve the
         // exact flight orientation and the sky clock shared by both views.
-        const departure = next.moonrise && entry.aim.cruise
+        const departure = (next.moonrise || origin?.fromCloudPull) && entry.aim.cruise
           ? { ...entry, aim: { ...entry.aim, cruise: { ...entry.aim.cruise, moving: false, speed: 0 } } }
           : entry;
         const originalSite = fromSite && next === place ? location.href : undefined;
         // Back restores the presentation (including a hidden outline) while
         // a shared orbital clock continues through the change of viewpoint.
         stack.current.push({ entry: departure, restore: () => {
+          if (origin?.fromCloudPull) {
+            setGravity(gravity);
+            setAcceleration(acceleration);
+          }
           if (originalSite && new URL(originalSite).searchParams.has('viewpoint'))
             history.replaceState(history.state, '', originalSite);
           if (nextEntry.fromReading) restoreReading(entry.aim, nextEntry.fromReading);
@@ -1420,6 +1424,18 @@ function Flight({ host, saved }: FlightProps) {
     return (request === 'closer' ? 'Zoomed in' : 'Zoomed out') + ' at the current site. Playback unchanged.';
   }
   function explore(scene: Exclude<Expedition, 'eclipse'>, pair?: PullPair) {
+    if (scene === 'resonance' && pair && cloudSky && place.level === 'sky') {
+      close();
+      clock.restoreSnapshot(cloudSky.comparisonTime(), undefined, 1);
+      setGravity(pair);
+      setAcceleration(false);
+      setCinema(false);
+      setCircular(true);
+      setPaused(false);
+      setResonance(true);
+      move({ level: 'orbit', planet: 'jupiter' }, neutral(), false, { fromCloudPull: true });
+      return;
+    }
     if (scene === 'resonance' && pair) {
       if (pair !== gravity) clock.clearPullStop();
       setGravity(pair);
@@ -1838,7 +1854,14 @@ function Flight({ host, saved }: FlightProps) {
     return 'Hovering over Saturn’s northern clouds in a staged winter view. Offer “start flying” to cross the bright stripe.';
   }
   function sceneReading(question: string) {
+    if (entry.fromCloudPull && /^(?:go )?back to (?:the |jupiter[’']?s? )?clouds[.!?]*$/i.test(question.trim())) {
+      close();
+      previousView();
+      return 'Returning to the saved hover in Jupiter’s clouds.';
+    }
     if (cloudSky && !photo && !chart) {
+      const gravityAnswer = cloudSky.gravityReading(question, place.moon);
+      if (gravityAnswer) return gravityAnswer;
       const text = question.toLowerCase().trim().replace(/^(?:hey )?stella,? /, '').replace(/[?.!]+$/, '');
       if (place.level === 'sky') {
         const answer = cloudSky.reading(text);
@@ -3007,6 +3030,7 @@ function Flight({ host, saved }: FlightProps) {
                 {outlined && !insideIo && button('stretch', 'Hide reference outline', () => { setReference(false); close(); })}
                 {(tideSource || pullPair || (flexing && !circular) || (comparing && clock.held && !clock.ioExtreme && !clock.opposite)) && comparisonButton}
                 {aurora.focused && button('waves',aurora.label,()=>{aurora.toggle();close();},aurora.compare)}
+                {cloudFlight && cloudSky && button('gravity', 'Show the pull between Io and Europa', () => explore('resonance', 'io-europa'))}
                 {cloudFlight && world==='jupiter' && button('lightning',lightning.label,()=>{lightning.toggle();close();},!!lightning.storm)}
                 {marsSky && button('brightest', 'Look at the Sun', () => {
                   const result = lookSun();

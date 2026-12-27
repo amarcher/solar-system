@@ -33,3 +33,18 @@ it('calculates directions relative to the observer and changes them when looking
   expect(sky.reading('where is io')).toContain('45° left');
   expect(sky.reading('fly to io')).toBeUndefined();
 });
+
+it('samples the staged sky for gravity questions without changing time or answering for an unrelated scene', () => {
+  const state = { turn: 0 };
+  const sky = new JupiterMoonrise(state);
+  expect(sky.gravityReading('How far apart are Io and Europa?')).toContain('10° apart');
+  expect(sky.gravityReading('How far apart are Europa and Ganymede?')).toContain('85° apart');
+  expect(sky.gravityReading('Which moon raises the strongest tide on it?', 'io')).toContain('Europa raised a stronger direct tide than Ganymede');
+  expect(sky.gravityReading('How strong is the pull between Io and Europa?')).toContain('equal and opposite');
+  expect(sky.gravityReading('How far apart are Callisto and Europa?')).toBeUndefined();
+  expect(sky.gravityReading('Show the pull between Io and Europa')).toBeUndefined();
+  expect(sky.gravityReading('Is Io stretching?')).toBeUndefined();
+  expect(state.turn).toBe(0);
+  for (let i = 0; i < 4800; i++) sky.advance(.1);
+  expect(sky.gravityReading('How far apart are Io and Europa?')).toContain('52° apart');
+});
