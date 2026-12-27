@@ -299,3 +299,17 @@ it('keeps the lunar drone report available after visiting the illustrative pole'
   expect(await news.begin('Back to the report', false)).toContain(report.link);
   expect(visit).toHaveBeenLastCalledWith('close-shackleton');
 });
+
+it('returns from the related S106 Hubble view to the December feature', async () => {
+  const { angelReport } = await import('../features/atlas/snowAngel');
+  const open = vi.fn(() => true);
+  const news = headsetNews(vi.fn(), async () => [angelReport], open);
+  const report = await news.begin('News about S106', true);
+  expect(report).toContain('Hubble and Subaru');
+  open.mockClear(); // Starting a news session closes any previous photograph.
+  await news.begin('Show me the Webb image', false, true);
+  expect(open).not.toHaveBeenCalled();
+  expect(await news.begin('Show me the Hubble image', false)).toContain('separate 2011 Hubble');
+  expect(open).toHaveBeenCalledWith('s106');
+  expect(await news.begin('Back to the story', false)).toBe(report);
+});

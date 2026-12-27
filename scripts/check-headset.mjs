@@ -9928,6 +9928,13 @@ try {
       await panel('NGC 1916');
       await shot(mode+'-lmc-nebula');
       await click('Next photo');
+      await check('heic1118a.jpg');
+      await click('Dusty waist');
+      await panel('Right wing');
+      await shot(mode+'-s106-waist');
+      await click('Right wing');
+      await panel('Dusty waist');
+      await click('Next photo');
       await check('roman-orion.jpg');
       assert.ok(await page.evaluate(()=>!panels()['Sagittarius A*']));
       await shot(mode+'-roman-orion');
@@ -9935,6 +9942,8 @@ try {
       await check('heic0601a.jpg');
       await click('Previous photo');
       await check('roman-orion.jpg');
+      await click('Previous photo');
+      await check('heic1118a.jpg');
       await click('Previous photo');
       await check('lmc.webp');
       await click('Previous photo');

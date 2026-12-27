@@ -400,3 +400,28 @@ it.each([390/844, 16/9])('centers both Roman LMC landmarks at aspect %f', aspect
     expect(atlas.detailBrief()).toContain(spot.name);
   }
 });
+
+it('keeps the Snow Angel report separate from its Hubble field and cycles both stops', async () => {
+  const { angel, angelReport, angelRequest } = await import('./snowAngel');
+  const { storyPhoto } = await import('./targets');
+  expect(reportImage(angelReport.link)).toBeUndefined();
+  expect(storyPhoto(angelReport.link)).toMatchObject({ id: 's106', related: true });
+  expect(storyPhoto(angelReport.link + 'other/')).toBeUndefined();
+  const field = reportField('Sh 2-106', '')!;
+  expect(field.id).toBe('s106');
+  expect(archiveRequest('Show me the Hubble image of the Celestial Snow Angel')).toBe(field.id);
+  expect(mosaicRequest('Show me the Roman image of S106')).toBeUndefined();
+  expect(angel.width * 60).toBeCloseTo(2.873, 2);
+  expect(angelRequest('Do not show me the right wing')).toBeUndefined();
+  expect(angelRequest('Why does it have wings?')).toBeUndefined();
+  expect(angelRequest('Stella, could you find the young star?')).toBe(0);
+  expect(angelRequest('Right wing')).toBe(1);
+  const atlas = Atlas.fromPhoto(field);
+  atlas.setExposure('photo');
+  for (const x of [-0.061, 0.17, 0]) {
+    atlas.locateTarget();
+    atlas.camera(1.6, performance.now() + 2500, true);
+    expect(atlas.plate.x).toBeCloseTo(x);
+  }
+  expect(atlas.plate.scale).toBe(1);
+});

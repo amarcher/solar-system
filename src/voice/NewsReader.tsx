@@ -358,7 +358,7 @@ export function NewsReader({
                     >
                       <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
                     </svg>
-                    <span>{'related' in news.release ? 'Webb · Infrared · 2022' : photo.credit}</span>
+                    <span>{'related' in news.release ? news.release.caption : photo.credit}</span>
                   </button>
                 )}
                 <h2>

@@ -1,3 +1,4 @@
+import { angelReport } from '../features/atlas/snowAngel';
 import { selfieReport } from '../features/curiosity/selfie';
 import { lmcReport } from '../data/lmc';
 import { plumeReport } from './enceladusStory';
@@ -49,6 +50,7 @@ const stories: Record<string, NewsItem> = {
   voyager: voyagerReport,
   lmc: lmcReport,
   'fornax-a': fornaxReport,
+  s106: angelReport,
   'ngc1365': spiralReport,
   'roman-orion': orionReport,
   'beta-carinae': betaReport,

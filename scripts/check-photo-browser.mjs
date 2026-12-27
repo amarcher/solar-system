@@ -119,6 +119,19 @@ try {
     await press('Next photo');
     await loaded('lmc');
     await press('Next photo');
+    await loaded('s106');
+    const snow = await frame();
+    let previous = snow;
+    for (const detail of ['waist', 'wing', 'wide']) {
+      await press('Explore next S106 detail');
+      await p.waitForTimeout(touch ? 240 : 2300);
+      const rendered = await frame();
+      assert.equal(rendered.equals(snow), detail === 'wide');
+      assert.ok(!rendered.equals(previous));
+      previous = rendered;
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/s106-'+detail+touch+'.png'});
+    }
+    await press('Next photo');
     await loaded('roman-orion');
     assert.match(await p.locator('.atlas header span').innerText(), /Orion · Roman/);
     assert.ok(!(await frame()).equals(initial));

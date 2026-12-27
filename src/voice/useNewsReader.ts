@@ -1,6 +1,4 @@
 import { selfieBrief, selfieBridge, selfieCommand, selfieOffer, selfieReport, selfieSpots } from '../features/curiosity/selfie';
-import { lmcSpots, lmcRequest } from '../features/atlas/lmc';
-import { spiralOffer, spiralRequest, spiralSpots } from '../features/atlas/spiral';
 import { useJournal } from '../features/journal/useJournal';
 import { plumeStoryRequest, plumeStoryView, plumeEvidence, plumeOffer } from './enceladusStory';
 import { Plumes } from '../features/plumes/model';
@@ -15,10 +13,8 @@ import {Flyby,flybyRequest} from '../features/clipper/model';
 import { asksPerseverance } from '../features/curiosity/singing';
 import { romanChoices, romanChoice, romanFirst, requestsRomanViews, type RomanView } from './romanViews';
 import { orionDivider } from '../features/atlas/mosaics';
-import { fornaxRequest, fornaxSpots } from '../features/atlas/fornax';
 import { betaReport, clipBrief, coronagraphRequest, type ClipStatus } from './coronagraph';
 import type { ClipControl } from './ObservationClip';
-import { abellRequest, abellSpots } from '../features/atlas/abell';
 import { terraDates, terraDateQuestion, frameTerra, terraCommand, terraBrief, terraReport, terraHome, type TerraPose } from './terra';
 import { earthsetCommand, earthsetOffer, earthsetReport, earthsetBrief, earthsetSpots } from '../data/earthset';
 import { haumeaCommand, haumeaOffer, haumeaReport, haumeaBrief, layers } from '../data/haumea';
@@ -636,7 +632,7 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
                       (gold ? ' ' + goldDates + ' Offer “compare both images” for visible light and thermal infrared.' : '') +
                       (clipper ? ' Offer “show me the flyby” to replay the JPL prediction or “show me the image” to compare two infrared views of Earth.' : '') +
                       (release
-                        ? 'related' in release ? ' ' + spiralOffer : ' This report has a verified photo in the atlas. Offer “show me the image”.'
+                        ? 'related' in release ? ' ' + release.offer : ' This report has a verified photo in the atlas. Offer “show me the image”.'
                         : '') +
                       (field ? ' A sky map is available for ' + field.name + '. Offer “show me that”.' : '');
   function back() {
@@ -938,29 +934,15 @@ export function useNewsReader(visit?: (target: Destination, restore: () => void)
       }
     }
     if (!reader && !atlas && returnToReport(message)) return resume();
-    if (atlas?.field.id === 'lmc' && atlas.snapshot() === 'photo') {
-      if (/^(?:zoom out|show (?:me )?the (?:whole|full) (?:field|image))[.!?]?$/i.test(message.trim())) {
-        atlas.locateGalaxy(2);
-        return 'Returning to the wide Large Magellanic Cloud field.';
-      }
-      const index = lmcRequest(message);
+    const tour = atlas?.photoTour;
+    if (tour && atlas?.snapshot() === 'photo') {
+      const index = tour.request(message);
       if (index !== undefined) {
-        atlas.locateGalaxy(index);
-        return lmcSpots[index].brief;
+        atlas.locateDetail(index);
+        return tour.spots[index].brief;
       }
-    }
-    if ((atlas?.field.id === 'ngc1365' || atlas?.field.id === 'abell-3128' || atlas?.field.id === 'fornax-a') && atlas.snapshot() === 'photo') {
-      const pair = atlas.field.id === 'fornax-a';
-      const webb = atlas.field.id === 'ngc1365';
-      const index = webb ? spiralRequest(message) : pair ? fornaxRequest(message) : abellRequest(message);
-      if (index !== undefined) {
-        atlas.locateGalaxy(index);
-        return (webb ? spiralSpots : pair ? fornaxSpots : abellSpots)[index].brief;
-      }
-      if (
-        /^(?:zoom out|show (?:me )?the (?:whole|full) (?:field|image|cluster))[.!?]?$/i.test(message.trim())
-      ) {
-        atlas.locateGalaxy(2);
+      if (/^(?:zoom out|show (?:me )?the (?:whole|full) (?:field|image|cluster))[.!?]?$/i.test(message.trim())) {
+        atlas.locateDetail(tour.spots.length);
         return 'Returning to the wide ' + atlas.field.name + ' field.';
       }
     }

@@ -1,3 +1,4 @@
+import { angel, angelBrief } from './snowAngel';
 import { lmc, lmcBrief } from './lmc';
 import { spiral, spiralBrief } from './spiral';
 import { fornaxProcessing } from './fornax';
@@ -53,6 +54,7 @@ export function AtlasDialog({
   const split = useSyncExternalStore(atlas.subscribe, atlas.split);
   const sn = field.id === 'sn2023ono';
   const cloud = image === lmc;
+  const snow = image === angel;
   const webb = image === spiral;
   const north = field.id === 'northern-coalsack';
   const pair=field.id==='fornax-a';
@@ -203,7 +205,7 @@ export function AtlasDialog({
           {image && !photo && (
             <button
               type="button"
-              aria-label={'Open ' + image.telescope + (sn || north || webb ? ' image' : ' mosaic')}
+              aria-label={'Open ' + image.telescope + (sn || north || snow || webb ? ' image' : ' mosaic')}
               disabled={state === 'loading'}
               onClick={(e) => {
                 if (e.detail === 0) atlas.setExposure('loading');
@@ -263,7 +265,7 @@ export function AtlasDialog({
       )}
       {state === 'loading' && (
         <div role="status">
-          Loading {image?.telescope} {sn || north || webb ? 'image' : 'mosaic'}…
+          Loading {image?.telescope} {sn || north || snow || webb ? 'image' : 'mosaic'}…
         </div>
       )}
       {state === 'error' && <div role="alert">Image unavailable. Tap + to retry.</div>}
@@ -286,7 +288,7 @@ export function AtlasDialog({
         <button
           type="button"
           aria-label={
-            (cloud || cluster || pair) && photo ? 'Explore next galaxy detail' : webb && photo ? 'Explore next spiral detail' : north && photo
+            (cloud || cluster || pair) && photo ? 'Explore next galaxy detail' : snow && photo ? 'Explore next S106 detail' : webb && photo ? 'Explore next spiral detail' : north && photo
               ? 'Locate next globule'
               : roman
                 ? 'Locate Sagittarius A*'
@@ -294,7 +296,7 @@ export function AtlasDialog({
                   ? 'Locate supernova'
                   : 'Center target'
           }
-          onClick={roman || ((cloud || pair || cluster || sn || north || webb) && photo) ? atlas.locateTarget : atlas.reset}
+          onClick={roman || ((cloud || pair || cluster || sn || north || snow || webb) && photo) ? atlas.locateTarget : atlas.reset}
         >
           ◎
         </button>
@@ -306,7 +308,7 @@ export function AtlasDialog({
         <aside>
           <a
             href={
-              cloud ? lmc.source : webb ? spiral.source : pair ? 'https://science.nasa.gov/asset/roman/fornax-a/' : cluster ? 'https://science.nasa.gov/asset/roman/abell-3128/' : north
+              snow ? angel.source : cloud ? lmc.source : webb ? spiral.source : pair ? 'https://science.nasa.gov/asset/roman/fornax-a/' : cluster ? 'https://science.nasa.gov/asset/roman/abell-3128/' : north
                 ? image?.source
                 : sn
                   ? 'https://www.wis-tns.org/object/2023ono'
@@ -315,7 +317,7 @@ export function AtlasDialog({
             target="_blank"
             rel="noreferrer"
           >
-            {webb ? 'NASA · Webb' : cloud || cluster || pair ? 'NASA · Roman' : north ? 'ESA/Hubble' : sn ? 'Transient Name Server' : 'SIMBAD'} ↗
+            {webb ? 'NASA · Webb' : cloud || cluster || pair ? 'NASA · Roman' : north || snow ? 'ESA/Hubble' : sn ? 'Transient Name Server' : 'SIMBAD'} ↗
           </a>{' '}
           · J2000
           <br />
@@ -350,6 +352,8 @@ export function AtlasDialog({
               A*. The black hole itself is unresolved. Processing by Alyssa Pagan, Joseph DePasquale, Robert
               Hurt, Dario Fadda and Maxime Rizzo.
             </p>
+          ) : snow ? (
+            <p>{angelBrief} <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
           ) : webb ? (
             <p>{spiralBrief} Tap ◎ to move between the bright center and a spiral arm. The map marks the approximate field center.</p>
           ) : north ? (
