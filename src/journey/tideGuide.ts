@@ -16,7 +16,7 @@ export function tideCue(
   demo: Demo | undefined,
   field?: TideSource,
   stage?: ResonanceClock['directTideStage'],
-  { insideIo, circular, driven }: { insideIo?: boolean; circular?: boolean; driven?: boolean } = {},
+  { insideIo, circular, driven }: { insideIo?: boolean; circular?: boolean; driven?: boolean | 'half' } = {},
 ): Cue | undefined {
   const onIo = demo === 'europaPull';
   if (!onIo && demo !== 'ioPull') return;
@@ -27,6 +27,8 @@ export function tideCue(
         source,
         line: 'All three orbits are circular. Jupiter still raises a bulge. Restore eccentric orbits to compare the effect of the other moons.',
       };
+    if (driven === 'half')
+      return { action: 'ovalIo', source, line: 'At half eccentricity, just one of four arcs is gold. This model gives a quarter of the original heating from eccentricity.' };
     if (driven)
       return {
         source,

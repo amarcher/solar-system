@@ -1688,3 +1688,9 @@ Check all mesh values with `npx vitest run src/features/mercury/polarMesh.test.t
 Back to my room used to replace opaque terrain with an almost opaque space dome and then fade the dome out over 1.5 seconds. When leaving an experience that hid the dome, resume the normal room tint immediately. The regular space view keeps its gradual fade. Skip drawing the galaxy once immersion reaches zero, avoiding a large first texture upload on the way back.
 
 With the scripted development server, run `XR_GUIDE=http://localhost:4396 XR_WINDOW=1 ROOM_GUIDE=1 XR_SPACE=1 node scripts/check-headset.mjs`. It reads the center row of both eyes on the first frame without Titan. The test failed on main with zero passthrough samples. On the branch 84% of each row was below alpha 200/255. In three additional controller runs per build including flight and hover, the first-frame dome opacity changed from about 0.988 to 0.55 and the median interval including readback changed from 149 to 79 ms. This explains a dark return to passthrough. It does not reproduce an all-black frame during flight. Physical full immersion and casting remain open checks.
+
+### Io’s heating at half eccentricity
+
+In Inside Io, use More or ask Stella to halve Io’s eccentricity. Four arcs track relative orbit-averaged power from eccentricity alone. [Wisdom 2008, equation 1](https://web.mit.edu/wisdom/www/dissipation.pdf) gives the small-eccentricity scaling for synchronous rotation with fixed orbital size and interior response. We square the relative eccentricity, never the exaggerated display ellipse. Gold seams illustrate flexing. Neither channel measures temperature.
+
+Run the Inside Io browser, guide and simulated headset checks above. The half setting survives a shared snapshot. Resume to keep orbiting, restore tugs to watch recovery, or restore the original orbit to reset. Check readability and voice recognition with a wearer.

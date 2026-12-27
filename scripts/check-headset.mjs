@@ -1478,6 +1478,13 @@ try {
           assert.ok(picked.moons[0][1]<-30);
           assert.equal(await p.evaluate(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.activity.value),1);
           await say('Show controls');
+          await press('Halve Io’s eccentricity');
+          await p.waitForFunction(()=>scene.getObjectByName('Io tidal power')?.material.uniforms.power.value===.25);
+          await say('How much tidal heating is left?');
+          await p.waitForFunction(()=>messages.some(s=>s.includes('about 25%')));
+          await say('Show controls');
+          await press('Restore original orbit');
+          await say('Show controls');
           await press('Turn off resonant tugs');
           await say('Resume');
           await p.waitForFunction(()=>scene.getObjectByName('Io mantle').children[0].children[0].material.uniforms.oval.value<.55);

@@ -267,6 +267,17 @@ try {
       await p.waitForFunction(()=>updates.some(s=>s.includes('Paused on the outbound flex peak')));
       await say('Show me the next flex peak');
       await p.waitForFunction(()=>updates.some(s=>s.includes('Paused on the inbound flex peak')));
+      await say('What if we halve Io’s eccentricity?');
+      await wait('one quarter');
+      assert.equal(await p.evaluate(()=>scenes.some(s=>s.getObjectByName('Io tidal power')?.visible)),false);
+      await say('Halve Io’s eccentricity');
+      await wait('Holding Io at half');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io tidal power')?.material.uniforms.power.value===.25));
+      await say('How much tidal heating is left?');
+      await wait('about 25%');
+      await say('Restore the original orbit');
+      await p.waitForFunction(()=>updates.some(s=>s.includes('Restored Io’s original illustrated orbit')));
+      await p.waitForFunction(()=>!scenes.some(s=>s.getObjectByName('Io tidal power')?.visible));
       await say('Resume');
       await say('Turn off resonant tugs');
       await wait('Resonant tugs off');
