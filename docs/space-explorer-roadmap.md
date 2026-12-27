@@ -1674,3 +1674,11 @@ While [NASA’s MoonFall report](https://www.nasa.gov/missions/moonfall/nasas-mo
 The arc spans 360 × 3 / 29.53 degrees using the [mean lunar solar day](https://science.nasa.gov/svs/100-lunar-days-parts-i-and-ii-3/). Sun elevation remains fixed at 1.5°. The existing LRO terrain and 96 lighting samples are unchanged. Scrubbing or replay clears the arc. Reduced motion jumps straight to the endpoint.
 
 With a scripted development server, run `MOONFALL=1 node scripts/check-guide.mjs http://localhost:4396` and `MOONFALL=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs`, repeating with `ROOM_GUIDE=1`. These exercise a fixed news fixture and simulated speech and poses. Physical controller reach and live conversation remain device checks. The intermittent preview blackout is still open.
+
+### Polar terrain entry on Quest
+
+The installed app opened the Shackleton link in passthrough. A USB command advanced the solar direction from −165.15° to −128.58° and restored −165.15°. This checked the live model and clock. Voice recognition, aim and comfort still need a wearer. Launch traces included gaps of 216 and 500 ms. One trace identified PlaneGeometry allocations, vertex access and garbage collection near scene entry. This does not establish the source of the reported black frames.
+
+Both polar scenes now build the final buffers directly. Stereo preparation yields between blocks after a 3 ms target. Seven paired construction runs in the Quest 3 app gave a median 61.3 ms for the original Shackleton mesh and 32.6 ms elapsed for the new builder including yields. Median longest uninterrupted work fell to 3.2 ms. This isolates construction, excluding asset transfer and GPU upload. Cached arrays retain about 4.7 MiB per visited site for instant reuse. On Chrome, seven paired runs per site measured the interval from terrain decompression to the start of the index upload. Medians fell from 52.8 to 31.7 ms for Shackleton and 38.0 to 14.4 ms for Prokofiev.
+
+Check all mesh values with `npx vitest run src/features/mercury/polarMesh.test.ts`. For the scripted headset checks use the MoonFall commands above, then `XR_GUIDE=http://localhost:4396 XR_JOURNEY=1 MERCURY_DAWN=1 node scripts/check-headset.mjs` for Mercury. Recheck the launch log separately from construction timing.
