@@ -180,6 +180,7 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
       if (!(resonance && (clock?.scrubbing || measuring)))
         angleRef.current -= delta * planet.orbitSpeed * (lunarVisit || slowRotatorVisit ? 0.15 : 1);
     }
+    if (!paused && planet.id === 'jupiter') visit?.pilot?.cloudSky?.advance(delta);
     if (skyFrame) angleRef.current = skyFrame.angle(planet.id, angleRef.current);
     const angle = winter ?? angleRef.current;
     raw.current.set(Math.cos(angle) * planet.orbitRadius, 0, Math.sin(angle) * planet.orbitRadius);

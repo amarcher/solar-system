@@ -185,6 +185,9 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       '. ' + terrainSource(place.planet) + ' The ' + rocks[place.planet].detail +
       ' are artistic details. Do not identify these as specific mapped features. Light and sky are illustrated. Offer “start flying” or “hover”.';
   }
+  if (place.moonrise) scene += place.level === 'sky'
+    ? ' Staged moonrise with compressed spacing and enlarged moons. One rotation lasts eight minutes. Ask “Which moons are up?” or “Where is Io?” Select a moon to focus in orbit.'
+    : ' This is an orbital detour from Jupiter’s cloud flight. Offer “back to the clouds” for a hover at the same site.';
   if (place.level === 'sky' && cloudWorld(place.planet)) {
     scene += ' — ' + (aim.cruise?.moving ? 'Flying' : 'Hovering') +
       ' in an illustrated atmosphere. No solid landing surface. ' + weather[place.planet].brief +

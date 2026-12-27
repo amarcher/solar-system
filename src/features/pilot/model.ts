@@ -11,6 +11,7 @@ export type Place = {
   moon?: string;
   site?: number[];
   ringShadow?: boolean;
+  moonrise?: { start?: number; turn: number };
   melas?: boolean;
   olympus?: boolean;
   mappedRoute?: boolean;
@@ -82,6 +83,7 @@ export type Pilot = {
   markMoonSite?: (site: number[], x: number, y: number) => void;
   markDune?: (site: import('./dragonflyReturn').DuneSite, x: number, y: number) => void;
   skyFrame?: import('./skyFrame').SkyFrame;
+  cloudSky?: import('./jupiterMoonrise').JupiterMoonrise;
   resumeSky?: boolean;
   showEclipse?: (side:'earth'|'space'|'tycho', restart?:boolean) => void;
   runEclipse?: (demo:string) => string | undefined;
