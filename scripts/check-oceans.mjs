@@ -133,6 +133,18 @@ try {
       await p.waitForFunction(() => find('Beneath the ice of Europa').position.y === 0);
       await press('About the ocean');
       await p.getByText(/Artist’s impression under/).waitFor();
+      await press('Watch a cryobot break through');
+      await p.waitForFunction(() => find('Europa cryobot')?.material.uniforms.nose.value < 5);
+      await press('Pause motion');
+      const tip = () => find('Europa cryobot').material.uniforms.nose.value;
+      const paused = await p.evaluate(tip);
+      await p.waitForTimeout(350);
+      assert.equal(await p.evaluate(tip), paused);
+      assert.ok(paused > 1.41);
+      await press('Resume motion');
+      await p.waitForFunction(() => find('Europa cryobot').material.uniforms.nose.value < 1.401);
+      assert.ok(p.url().includes('cryobot=1'));
+      await press('About the ocean');
       await press('Why might Europa’s ocean stay liquid?');
       await p.getByTitle('The return tug').waitFor();
       await press('Show Io’s tide on Europa');

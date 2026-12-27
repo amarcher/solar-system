@@ -66,6 +66,7 @@ export type Host = {
   exit: () => void;
   openFlight: (scene: Expedition, stop?: import('./alignment').NamedStop, site?: import('./ioHeat').IoSite, pair?: import('./pullGuide').PullPair) => void;
   news: (topic?: string, period?: import('../../voice/newsTopic').PublicationWindow, headlines?: boolean) => void;
+  cryobot?: () => void;
   mapOpen?:boolean;
   dragonfly?:(view:import('../dragonfly/mission').MapView)=>void;
   followNews?: (message: string) => string | undefined;

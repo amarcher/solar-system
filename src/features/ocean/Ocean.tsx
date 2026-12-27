@@ -18,7 +18,8 @@ import {
 } from 'three';
 import { geology, generator } from './geology';
 import { oceanGeometry, type OceanData } from './prepare';
-import type { Dive, Sea } from './dive';
+import { Cryobot } from './Cryobot';
+import { probeZ, type Dive, type Sea } from './dive';
 
 function grain() {
   const random = generator(1234);
@@ -62,6 +63,7 @@ const fragmentShader =
   water +
   `
 uniform sampler2D tex;
+uniform float nose,probeZ;
 varying float forwardDepth;
 varying vec3 p,v,n;
 float noise(vec2 q){return texture2D(tex,q/256.).r;}
@@ -108,6 +110,16 @@ void main(){
    }
    lit*=transmission*(.46+1.16*core+.55*pow(aim,4.));
    lit=lit/(1.+.52*lit);
+   if(ice && nose>0.){
+     vec3 delta=p-vec3(0.,nose+.45,probeZ);
+     float radius=length(delta.xz);
+     float pool=exp(-1.42*dot(delta,delta));
+     // The passage opens only where the nose has reached this patch of ice.
+     float melted=smoothstep(-.06,.23,p.y-nose);
+     float rim=exp(-19.*abs(radius-.4))*melted;
+     lit+=vec3(.36,.84,1.)*(pool*(1.2+.7*m)+rim*.54);
+     lit*=1.-.86*melted*(1.-smoothstep(.34,.41,radius));
+   }
    lit+=tint*(.12*core*(1.-exp(-.24*l)));
  }
  float fog=smoothstep(3.,24.,l);
@@ -137,6 +149,10 @@ function drift({ mouths }: ReturnType<typeof geology>, vents: boolean) {
         a.push(rand(), rand(), i % 4 === 0 ? -2 : -1);
       }
     }
+    for (let i = 0; i < 190; i++) {
+      p.push(0, 5.32, probeZ);
+      a.push(rand(), rand(), -3);
+    }
   }
   if (vents)
     for (const mouth of mouths)
@@ -151,7 +167,7 @@ function drift({ mouths }: ReturnType<typeof geology>, vents: boolean) {
 }
 const particles = `
 attribute vec3 seed;
-uniform float time, pixels;
+uniform float time, pixels, nose;
 uniform bool europa;
 varying vec3 dust;
 void main(){
@@ -159,7 +175,15 @@ void main(){
  float t=fract(seed.x+time*.104);
  float width=.011+.032*seed.y;
  float alpha=.42;
- if(seed.z<0.){
+ if(seed.z< -2.5){
+   // Flecks displaced from the melt front. Drive them from the same clock as the hull.
+   float age=(5.44-nose)*.52-seed.x;
+   float angle=seed.y*62.;
+   p.xz+=vec2(sin(angle),cos(angle))*(.37+age*(.3+seed.y));
+   p.y-=age*(.6+1.8*fract(seed.y*29.));
+   width=.014+.037*seed.y;
+   alpha=.52*smoothstep(0.,.16,age)*(1.-smoothstep(.42,1.,age));
+ }else if(seed.z<0.){
    float wave=p.x*.46+p.z*.28+time*.32;
    p.xz+=vec2(.54*sin(wave),.37*cos(wave*.7));
    p.y+=.28*sin(wave+seed.y);
@@ -201,6 +225,8 @@ export function Ocean({ model, cache, xr = false, viewCamera }: OceanProps & { x
       uniforms: {
         europa: { value: sea === 'europa' },
         lamp: { value: 1 },
+        nose: { value: 0 },
+        probeZ: { value: probeZ },
         time: { value: 0 },
         pixels: { value: 600 },
         tex: { value: grain() },
@@ -226,6 +252,7 @@ export function Ocean({ model, cache, xr = false, viewCamera }: OceanProps & { x
     });
     const pos = root.current!.position;
     pos.y = model.advanceDepth(dt);
+    Object.assign(uniforms.nose, { value: model.advanceProbe(dt) });
     if (model.sound?.enabled) {
       const { ear, right, rotation } = listener;
       const camera = viewCamera ?? gl.xr.getCamera();
@@ -274,6 +301,7 @@ export function Ocean({ model, cache, xr = false, viewCamera }: OceanProps & { x
           }
         />
       </points>
+      {model.probeStage !== 'hidden' && <Cryobot nose={uniforms.nose} lamp={uniforms.lamp} />}
     </group>
   );
 }

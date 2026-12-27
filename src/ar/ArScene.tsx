@@ -42,7 +42,7 @@ import {Dawn,requestShackleton,title as sunriseTitle,requestIce,requestDawn,expl
 import {Sunrise} from '../features/mercury/Sunrise';
 import { oceanQuestion } from '../journey/europaOcean';
 import { useOceanSound } from '../features/ocean/oceanSound';
-import {Dive,credit,diveRequest,type Sea} from '../features/ocean/dive';
+import {Dive,credit,diveRequest,probeNote,probeRequest,type Sea} from '../features/ocean/dive';
 import {Ocean} from '../features/ocean/Ocean';
 import {Enceladus} from '../features/plumes/Enceladus';
 import { linkedExposure, photoAction, plates, returnAction, type Exposure } from '../features/plumes/photos';
@@ -1527,7 +1527,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(site!=='equator')return model.brief();
     return 'Opening the double sunrise. Wait for the terrain.';
   };
-  const openOcean=(body:Sea, entering=false)=>{
+  const openOcean=(body:Sea, entering=false, probe=false)=>{
     if(!virtual && !entering)return diveEntry
       ? 'Only the visitor can enter. Select “'+diveEntry+'” or end the journey to explore elsewhere.'
       : 'Choose Go to space first, then ask to dive again.';
@@ -1536,6 +1536,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const model=new Dive(body,reducedMotion,true);
+    if(probe)model.showProbe();
     setExhibit({session,section:model,anchor:trackedHead().clone(),right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return 'Opening '+model.title+'. Wait for arrival.';
@@ -3664,7 +3665,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const venusNotes=descent?.notes?descent.balloon?balloonNote:greenhouse+' Illustrated descent, rocks and clouds. Magellan relief when available.':descent?.instruments?readout(descent.height)+(descent.balloon?' · '+descent.gasReading+' volume':''):undefined;
   const dawnNotes=dawn?.notes?dawn.polar?dawn.polar.failed?'Terrain unavailable. Showing the preview.':dawn.lunar?shackletonStory+' '+shackletonCredit:polarStory+' '+polarCredit:sunriseExplanation+' MESSENGER regional relief when available. Artist’s foreground. 20 days in 32 seconds.':undefined;
   const oceanSound = useOceanSound(virtual ? dive : undefined, stella==='on'||stella==='connecting'||!!narration?.enabled);
-  const diveNotes=dive?.notes?dive.evidence+' '+credit:undefined;
+  const diveNotes=dive?.notes?(dive.body==='europa'?probeNote+' ':'')+dive.evidence+' '+credit:undefined;
   const enceladusPhoto = plumes?.photo;
   const plumeNotes=plumes?.notes?plumes.note:undefined;
   const danceNote=dance?.notes ? gaiaModes[dance.mode]+'. '+gaiaNotes : undefined;
@@ -3942,6 +3943,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('back','Back to '+dive.name,back);
     add(dive.deep?'up':'land',dive.deep?'Ascend to the ice':'Descend to the seafloor',()=>dive.depth(!dive.deep));
     add('light',dive.light?'Turn off the lamp':'Turn on the lamp',()=>dive.command(dive.light?'Turn off the lamp':'Turn on the lamp',back));
+    if(dive.notes && dive.body==='europa' && virtual)
+      add('replay','Show the cryobot',()=>dive.showProbe());
     if(dive.notes && dive.body==='europa' && virtual && journey.available)
       add('tidal',oceanQuestion,journey.showOceanLesson);
     if(virtual) add(oceanSound.icon,oceanSound.label,oceanSound.cycle,oceanSound.enabled);
@@ -4835,6 +4838,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(!active&&!browsing&&requestShackleton(question,focusId==='moon'))return openDawn('shackleton');
         if(!active&&!browsing&&requestIce(question,focusId==='mercury'))return openDawn('prokofiev');
         if(!active&&!browsing&&requestDawn(question,focusId==='mercury'))return openDawn();
+        if(probeRequest(question) && !browsing && (!active||globe) && dive?.body!=='europa')return openOcean('europa',false,true);
         const ocean=diveRequest(question,focusId??undefined);
         if(ocean && !browsing && (!active||globe) && dive?.body!==ocean)return openOcean(ocean);
         if(globe)return globe.section.command(question,back);

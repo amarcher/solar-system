@@ -2339,6 +2339,12 @@ try {
           await say('What keeps the water liquid?');
           await p.waitForFunction(n=>messages.slice(n).some(m=>m.includes('repeating rhythm')),startAnswer);
           assert.ok(await p.evaluate(()=>!!scene.getObjectByName('Beneath the ice of Europa')));
+          if (room) {
+            await press('About the ocean');
+            await press('Show the cryobot');
+          } else await say('Show me the cryobot');
+          await p.waitForFunction(()=>scene.getObjectByName('Europa cryobot')?.material.uniforms.nose.value < 4.5);
+          assert.equal(await p.evaluate(()=>scene.getObjectByName('Beneath the ice of Europa').position.y),0);
           if(room){
             await press('About the ocean');
             await press('Why might Europa’s ocean stay liquid?');

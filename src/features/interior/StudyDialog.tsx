@@ -54,7 +54,7 @@ import {
 import { rocks, terrainSource } from '../pilot/rockyWorld';
 import { useOceanSound } from '../ocean/oceanSound';
 import { oceanQuestion } from '../../journey/europaOcean';
-import { Dive, sources, credit } from '../ocean/dive';
+import { Dive, sources, credit, probeNote, probeSource } from '../ocean/dive';
 import { photoAction, plates, returnAction } from '../plumes/photos';
 import { Plumes, limits, title, route as plumeRoute } from '../plumes/model';
 import { survey, cassini, atlas } from '../plumes/flight';
@@ -604,6 +604,16 @@ export function StudyDialog({
                   {oceanQuestion}
                 </button>
               )}
+              {model.body === 'europa' && <>
+                <button className="ocean-question" type="button" onClick={() => model.showProbe()}>
+                  <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                    <path d={icons.land} />
+                  </svg>
+                  {model.probeStage === 'hidden' ? 'Watch a cryobot break through' : 'Show the cryobot again'}
+                </button>
+                <p>{probeNote}</p>
+                <a href={probeSource} target="_blank" rel="noreferrer">NASA · Cryobot concept ↗</a>
+              </>}
               <p>{credit}</p>
               <a href={sources[model.body]} target="_blank" rel="noreferrer">
                 NASA · Ocean evidence ↗

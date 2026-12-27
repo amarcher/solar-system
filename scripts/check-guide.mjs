@@ -701,6 +701,9 @@ try {
       }
       await say('End journey');
       await p.waitForFunction(()=>!location.search.includes('journey='));
+      await say('Show me the cryobot');
+      await wait('A cryobot would use heat');
+      await p.waitForFunction(()=>location.search.includes('cryobot=1'));
       const dive=p.url();
       await say('Why does Europa have an ocean?');
       await wait('repeating rhythm');
