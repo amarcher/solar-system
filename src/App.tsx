@@ -415,7 +415,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     setSkyLook((previous) => ({ id: body.id, azimuth: body.azimuth, altitude: body.altitude, key: (previous?.key ?? 0) + 1 }));
   }, [deviceOrientation]);
 
-  const shadow = useSkyShadow((date,target,rise,pair) => {
+  const shadow = useSkyShadow((date,target,{rise,pair,twins} = {}) => {
     if (deviceOrientation.active) deviceOrientation.stop();
     setMoonJump(null);
     setSkyTarget(date ? target : null);
@@ -424,7 +424,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       ...position,
       altitude:rise ? 3 : Math.max(0,position.altitude),
       id:date?target:undefined,
-      shadow:!!date && !rise && !pair,
+      shadow:twins ? 'twins' : !!date && !rise && !pair,
       pair,
       rise,
       horizon:!date || rise,

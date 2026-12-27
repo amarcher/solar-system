@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useAstronomy } from '../astronomy/useAstronomy';
 import type { RiseBody } from '../astronomy/AstronomyService';
 import { riseRate, riseWindow } from '../astronomy/skyRise';
+import { nextTwinShadows, twinShadowView } from '../astronomy/twinShadows';
 import { halfPass, nextIoShadow, nextLunarPass, shadowRate } from '../astronomy/skyShadow';
 import type { ObserverLocation } from '../astronomy/types';
 import { useReducedMotion } from './useReducedMotion';
@@ -10,7 +11,7 @@ import { useReducedMotion } from './useReducedMotion';
 type Pass = {
   center: Date;
   half: number;
-  kind: 'shadow' | 'lunar' | 'rise' | 'pair';
+  kind: 'twins' | 'shadow' | 'lunar' | 'rise' | 'pair';
   pair?: MoonPair;
   returnView?: () => void;
   description?: string;
@@ -20,11 +21,11 @@ type Pass = {
   revision: number;
   playing: boolean;
 };
-export type ShadowCommand = Pass['kind'] | 'restore';
+export type ShadowCommand = Pass['kind'] | 'restore' | 'holdTwins';
 export type ShadowResult = { ok: boolean; message: string };
 
 export function useSkyShadow(
-  aim: (date: Date | null, target: RiseBody, rise?: boolean, pair?: MoonPair) => void,
+  aim: (date: Date | null, target: RiseBody, options?: {rise?: boolean; pair?: MoonPair; twins?: boolean}) => void,
   away: boolean,
   rememberView: () => (() => void) | undefined,
 ) {
@@ -108,10 +109,22 @@ export function useSkyShadow(
       pass.restore();
       setPass(null);
       if (pass.returnView) pass.returnView();
-      else aim(null, pass.riseBody ?? (pass.kind === 'shadow' ? 'jupiter' : 'moon'));
+      else aim(null, pass.riseBody ?? (pass.kind === 'shadow' || pass.kind === 'twins' ? 'jupiter' : 'moon'));
       return { ok: true, message: 'Restored the previous Sky time and speed.' };
     }
     if (!engineReady) return { ok: false, message: 'Sky positions are loading.' };
+    if (action === 'holdTwins') {
+      if (pass?.kind !== 'twins' || pass.site !== observer || pass.revision !== dateRevision)
+        return { ok:false, message:'First ask to see two shadows on Jupiter from Sky.' };
+      const view = twinShadowView(pass.center, observer);
+      if (!view) return {ok:false, message:'The two shadow positions are unavailable.'};
+      setPass({...pass, revision: dateRevision + 1, playing:false});
+      setRate(0);
+      setDate(pass.center);
+      aim(pass.center, 'jupiter', {twins:true});
+      return {ok:true, message:'Paused on both shadows at ' + pass.center.toISOString() +
+        '. In this telescope view Io’s shadow is ' + view.direction + ' Europa’s shadow. The spots trace blocked sunlight, not the moons themselves. Offer “restore my sky”.'};
+    }
     const now = new Date(timeRef.current);
     const replay = action === pass?.kind ? pass : null;
     if (action === 'pair') {
@@ -127,7 +140,7 @@ export function useSkyShadow(
       });
       setDate(start);
       setRate(reduced ? 0 : shadowRate);
-      aim(start, pair.id, false, pair);
+      aim(start, pair.id, {pair});
       return {
         ok: true,
         message: (reduced ? 'Paused at the midpoint. ' : 'Playing one hour at 600×. ') +
@@ -152,7 +165,7 @@ export function useSkyShadow(
       });
       setDate(reduced ? center : new Date(+center - half));
       setRate(reduced ? 0 : riseRate);
-      aim(center, target, true);
+      aim(center, target, {rise:true});
       return {
         ok: true,
         message:
@@ -167,7 +180,10 @@ export function useSkyShadow(
     const event = replay ?? (lunar ? nextLunarPass(now, observer) : null);
     if (lunar && !event)
       return { ok: false, message: 'No full lunar eclipse passage high enough here in the next 12 years.' };
-    const center = event?.center ?? nextIoShadow(now, observer);
+    const twins = action === 'twins';
+    const center = event?.center ?? (twins ? nextTwinShadows(now, observer) : nextIoShadow(now, observer));
+    if (!center && twins)
+      return { ok: false, message: 'No clear Io and Europa shadow pair found from here in the next 730 days. Try Io alone.' };
     const half = event?.half ?? halfPass;
     if (!center) return { ok: false, message: 'No clear Io shadow pass found here in the next 30 days.' };
     const start = reduced ? center : new Date(+center - half);
@@ -175,6 +191,7 @@ export function useSkyShadow(
       center,
       half,
       kind: action,
+      returnView: pass ? pass.returnView : twins ? rememberView() : undefined,
       site: observer,
       restore: pass?.restore ?? saveClock(),
       revision: dateRevision + 1,
@@ -182,7 +199,16 @@ export function useSkyShadow(
     });
     setDate(start);
     setRate(reduced ? 0 : shadowRate);
-    aim(start, lunar ? 'moon' : 'jupiter');
+    aim(start, lunar ? 'moon' : 'jupiter', {twins});
+    if (twins)
+      return {
+        ok: true,
+        message:
+          (reduced ? 'Paused with' : 'Playing 100 simulated minutes at 600× around') +
+          ' two shadows on Jupiter near ' + center.toISOString() +
+          ' from the selected Earth site. Near the middle, Io and Europa each block sunlight on a different patch of cloud. ' +
+          'The moons themselves can be off the disk. This is a calculated telescope view. Times and shading are approximate. Offer “pause on both shadows” to identify them or “restore my sky”.',
+      };
     if (lunar)
       return {
         ok: true,

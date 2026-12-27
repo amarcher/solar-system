@@ -25,7 +25,7 @@ export type SkyLookRequest =
   | { pose: SkyFrame; key: number }
   | (SkyLook & {
       id?: string;
-      shadow?: boolean;
+      shadow?: boolean | 'twins';
       rise?: boolean;
       pair?: MoonPair;
       horizon?: boolean;
@@ -272,7 +272,8 @@ export function TerrestrialRig({
       const radius = A.JUPITER_EQUATORIAL_RADIUS_KM / (dist * A.KM_PER_AU);
       const camera = controls.camera;
       if ('fov' in camera) {
-        const zoom = (0.56 * Math.min(1, camera.aspect) * Math.tan((camera.fov * Math.PI) / 360)) / radius;
+        const fill = look.shadow === 'twins' ? 0.78 : 0.56;
+        const zoom = (fill * Math.min(1, camera.aspect) * Math.tan((camera.fov * Math.PI) / 360)) / radius;
         controls.zoomTo(zoom, false);
       }
     } else if (look.horizon) controls?.zoomTo(1, !look.immediate && !reducedMotion);
@@ -391,7 +392,7 @@ export function TerrestrialRig({
         lift?.phase==='above'?6:isDiscPlanet(selected)
           ? 80000
           : look && 'shadow' in look && look.shadow && look.id === 'jupiter'
-            ? 3400
+            ? look.shadow === 'twins' ? 6000 : 3400
             : 144
       }
       minDistance={0.01}

@@ -1768,6 +1768,10 @@ try {
       process.exit(0);
     }
     if(process.env.SKY_SHADOW){
+      await check('Show me two shadows on Jupiter', /two shadows on Jupiter near 2026-12-19T00:19/);
+      await button('Fly to Jupiter in the Orrery').waitFor();
+      await check('Pause on both shadows', /Io’s shadow is below Europa’s shadow/);
+      await check('Restore my sky', /Restored the previous Sky time/);
       await check("Show me Io's shadow on Jupiter", /100 simulated minutes/);
       await button('Fly to Jupiter in the Orrery').waitFor();
       const duplicate=await p.evaluate(()=>session.clientTools.explore_scene({scene:'io-transit'}));
