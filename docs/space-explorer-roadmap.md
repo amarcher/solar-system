@@ -669,6 +669,8 @@ On Io, choose the plume icon in More or ask “Show me Galileo’s photo of the 
 
 The vent is fixed to the illustrated terrain and unrelated to the historical Juno markers. [Galileo at Prometheus](https://science.nasa.gov/image-article/apod-2002-june-22-io-the-prometheus-plume/) inspired the roughly 72 km height. [New Horizons at Tvashtar](https://science.nasa.gov/photojournal/tvashtar-in-motion/) inspired the visible strands. These are two different eruptions. The illustration groups grains into 160 streams and projects the direction of motion separately for each eye. The grains follow simple parabolas under constant local gravity at 60× speed. Ask Stella “Why does it look like a fountain?” or “How long does a grain stay up?” Color, density and the vent itself are imagined. Gas dynamics and the fallout deposit are omitted.
 
+When leaving Io, Europa or Ganymede to see that moon flex, the model starts at its current longitude projected into Jupiter’s equatorial plane. The other two moons move to their illustrated 4:2:1 phases. On return the ordinary orbits pick up the moons’ latest directions. The scripted web check samples the Io–Jupiter direction throughout a moving round trip, then repeats with time paused. In simulated VR run `XR_GUIDE=http://localhost:4396 IO_DESCENT=1 node scripts/check-headset.mjs http://localhost:4396` to verify the return to Loki Patera.
+
 `scripts/check-io-plains.mjs` samples the rendered canopy in hover and on pause alongside the moving terrain checks. Run the scripted guide with `IO_CAUSE=1` and the headset harness with `CYCLE_SITE=europa MOON_LIFT=direct LIFT_WORLD=Io` for the question, ascent and return.
 
 ### Lunar globe detail

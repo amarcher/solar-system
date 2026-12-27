@@ -14,7 +14,7 @@ import { IoSection } from '../../features/pilot/IoSection';
 import { ioSlice } from '../../features/pilot/ioInterior';
 import { IoHeat } from '../../features/pilot/IoHotSpots';
 import type { Guides } from '../../features/pilot/resonanceGuides';
-import {resonant,laplace,teachingOrbit,stretch,displayEccentricity} from '../../features/pilot/resonance';
+import {resonant,laplace,meanAtLongitude,teachingOrbit,stretch,displayEccentricity} from '../../features/pilot/resonance';
 import { exploreMoonOrbitRadius, orreryMoonHitRadius, ringSystem } from '../../astronomy/moonSpacing';
 import { MoonTerrain } from '../../features/pilot/MoonTerrain';
 import type {LocalLight} from '../../features/pilot/localLight';
@@ -181,6 +181,7 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
   const groupRef = useRef<Group>(null);
   const moonMeshRef = useRef<Mesh>(null);
   const arranged = useRef(false);
+  const outgoing = useRef<Quaternion | undefined>(undefined);
   const lastPass = useRef<number | undefined>(undefined);
   const angleRef = useRef((hashString(moon.id) / 4294967296) * Math.PI * 2);
   const { settings } = useGraphicsQuality();
@@ -299,6 +300,15 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
   useFrame((_, delta) => {
     // Replay from the same sun-relative longitudes. Leave the measured
     // orbital planes and the relative rates intact, including during pause.
+    // Carry the last rendered teaching position into the ordinary sky.
+    // The orbit group now has a new frame, but its local point is still
+    // the previous frame's. Explicit eclipses and transits stage their own sky.
+    if (!participant && outgoing.current && groupRef.current && skyFrame && !ioPass && !passDirection) {
+      relative.copy(groupRef.current.position).applyQuaternion(outgoing.current).applyQuaternion(inverse);
+      angleRef.current = meanAtLongitude(Math.atan2(-relative.z, relative.x), shape.periapsis, shape.eccentricity);
+      arranged.current = true;
+    }
+    outgoing.current = participant ? shape.frame : undefined;
     if (ioPass && lastPass.current !== ioPass) arranged.current = false;
     lastPass.current = ioPass;
     // In a room there is no fixed camera. Stage conjunction beside

@@ -1,14 +1,6 @@
 import { Matrix4, Plane, Raycaster, Vector2, Vector3, type Camera, type Scene } from 'three';
-import { beats, cycleSeconds, resonant, type ResonantMoon } from './resonance';
+import { meanAtLongitude, beats, cycleSeconds, resonant, type ResonantMoon } from './resonance';
 import type { Pilot } from './model';
-
-// The display compresses distances radially, so longitude still recovers
-// the correct Kepler time even when the pointer strays off the line.
-export function meanAtLongitude(longitude: number, periapsis: number, e: number) {
-  const v = longitude - periapsis;
-  const E = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(v), e + Math.cos(v));
-  return E - e * Math.sin(E);
-}
 
 export function orbitDrag(
   pilot: Pilot,

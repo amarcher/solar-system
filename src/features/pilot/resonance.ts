@@ -31,6 +31,22 @@ export function laplace(id: ResonantMoon, seconds: number) {
   return (Math.PI * 2 * beat.turns * seconds) / cycleSeconds + beat.offset;
 }
 export const displayEccentricity = (id: ResonantMoon) => (id === 'ganymede' ? 0.026 : 0.085);
+// The display compresses distances radially, so longitude still recovers
+// the correct Kepler time even when the pointer strays off the line.
+export function meanAtLongitude(longitude: number, periapsis: number, e: number) {
+  const v = longitude - periapsis;
+  const E = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(v), e + Math.cos(v));
+  return E - e * Math.sin(E);
+}
+
+// Keep the launch moon's longitude. The other two are staged by the 4:2:1 relation.
+export function liftPhase(id: ResonantMoon, offset: Vector3, tilt = 0) {
+  const beat = beats[id];
+  const local = offset.clone().applyAxisAngle(new Vector3(0, 0, 1), -MathUtils.degToRad(tilt));
+  const mean = meanAtLongitude(Math.atan2(-local.z, local.x), beat.peri, displayEccentricity(id)) + beat.peri - beat.offset;
+  return (MathUtils.euclideanModulo(mean, 2 * Math.PI) * cycleSeconds) / (2 * Math.PI * beat.turns);
+}
+
 export function teachingOrbit(shape: MoonOrbitShape, id: ResonantMoon, tilt: number) {
   // Shared plane and magnified eccentricity for an explicitly illustrative
   // view. The dated Orrery retains its measured elements.

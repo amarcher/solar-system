@@ -5,7 +5,8 @@ import { getMoonById } from '../data/moons';
 import { laplace, teachingOrbit } from '../features/pilot/resonance';
 import { moonVisualRadius } from '../utils/moonFraming';
 import { createView, originForView, scenePosition } from './arPlacement';
-import { liftPhase, moonLift } from './moonLift';
+import { liftPhase } from '../features/pilot/resonance';
+import { moonLift } from './moonLift';
 import { moonSite, saveMoonView } from './moonSite';
 
 const up = new Vector3(0, 1, 0);

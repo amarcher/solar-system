@@ -1,22 +1,10 @@
 import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { FOCUS_PLACEMENT, focusScale, type View } from './arPlacement';
-import { type ResonantMoon, beats, cycleSeconds, displayEccentricity } from '../features/pilot/resonance';
 import type { MoonSpot } from './moonSite';
 
 const up = new Vector3(0, 1, 0);
 const ease = MathUtils.smootherstep;
 export const liftSeconds = 12;
-
-// Match the outgoing moon's true longitude when entering the exaggerated
-// teaching ellipse. The other two moons are staged by the 4:2:1 relation.
-export function liftPhase(id: ResonantMoon, offset: Vector3) {
-  const beat = beats[id];
-  const trueAnomaly = Math.atan2(-offset.z, offset.x) - beat.peri;
-  const e = displayEccentricity(id);
-  const eccentric = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(trueAnomaly), e + Math.cos(trueAnomaly));
-  const mean = eccentric - e * Math.sin(eccentric) + beat.peri - beat.offset;
-  return (MathUtils.euclideanModulo(mean, 2 * Math.PI) * cycleSeconds) / (2 * Math.PI * beat.turns);
-}
 
 // A tracking-space miniature. The launch midpoint is fixed once. No eye,
 // controller, projection or subsequent head pose is written by this path.
