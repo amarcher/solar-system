@@ -3,6 +3,9 @@ import { MathUtils } from 'three';
 
 export type Sea = 'europa' | 'enceladus';
 export const europaRoute = '/planets/jupiter/moons/europa';
+export const probeZ = -4.25;
+export const probeSource = 'https://science.nasa.gov/science-research/science-enabling-technology/digging-deeper-to-find-life-on-ocean-worlds/';
+export const probeNote = 'A cryobot would use heat to melt through ice. This imagined design shows the last part of the trip in seconds. The blue ring is a lamp.';
 export const sources = {
   europa: 'https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/',
   enceladus:
@@ -17,6 +20,9 @@ function clean(message: string) {
     .replace(/[.?!]+$/, '')
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:(?:can|could|would) (?:we|you|i) )?(?:please )?/, '');
+}
+export function probeRequest(message: string) {
+  return /^(?:(?:show|replay|watch|follow|launch|start)(?: me| us)? (?:the |a )?(?:europa )?cryo ?bot|melt through (?:europa['’]s |the )?ice)$/.test(clean(message));
 }
 export function diveRequest(message: string, local?: string): Sea | undefined {
   const match = clean(message).match(
@@ -53,7 +59,7 @@ export class Dive {
       this.listeners.delete(f);
     };
   };
-  snapshot = () => [this.body, this.deep, this.travelling, this.light, this.paused, this.notes].join('/');
+  snapshot = () => [this.body, this.deep, this.travelling, this.probeStage, this.light, this.paused, this.notes].join('/');
   changed() {
     this.listeners.forEach((f) => f());
   }
@@ -82,6 +88,30 @@ export class Dive {
   magnify(z: number) {
     this.zoom = MathUtils.clamp(z, 0.76, 3);
   }
+  private elapsed?: number;
+  get probeStage() {
+    return this.elapsed === undefined ? 'hidden' : this.elapsed < 7 ? 'melting' : 'arrived';
+  }
+  showProbe() {
+    if (this.body !== 'europa') return;
+    this.notes = false;
+    this.light = true;
+    this.deep = false;
+    this.progress = 0;
+    this.drag(0, .61);
+    this.zoom = 1.27;
+    this.elapsed = this.reduced ? 7 : 0;
+    this.paused = false;
+    this.changed();
+  }
+  advanceProbe(dt: number) {
+    if (this.elapsed === undefined) return 0;
+    if (!this.paused && this.elapsed < 7) {
+      this.elapsed = Math.min(7, this.elapsed + dt);
+      if (this.elapsed === 7) this.changed();
+    }
+    return 6.15 - 4.75 * MathUtils.smoothstep(this.elapsed, 0, 7);
+  }
   private progress = 0;
   private get destination() {
     return this.deep ? 1 : 0;
@@ -102,6 +132,7 @@ export class Dive {
     return 31 * (this.body === 'europa' ? MathUtils.smootherstep(this.progress, 0, 1) : this.progress);
   }
   depth(deep: boolean) {
+    this.elapsed = undefined;
     this.deep = deep;
     // While paused, an explicit depth selection is a cut, as in XR.
     if (this.paused || this.instantDepth) this.progress = this.destination;
@@ -121,8 +152,10 @@ export class Dive {
       (this.light ? 'on' : 'off') +
       '. ' +
       (this.paused ? 'Motion paused. ' : '') +
-      (this.body === 'europa' && !this.deep && !this.travelling
-        ? 'The layered cleft overhead is imagined. It ends in ice. Only the probe illuminates it. '
+      (this.probeStage !== 'hidden'
+        ? probeNote + (this.probeStage === 'arrived' ? ' The probe is below the ice. ' : ' Watch the glow overhead. ')
+        : this.body === 'europa' && !this.deep && !this.travelling
+        ? 'The layered cleft overhead is imagined. It ends in ice. Only the probe illuminates it. Offer “Show me the cryobot”. '
         : '') +
       (this.body === 'europa' && this.travelling
         ? 'The swirling particles illustrate possible currents. Offer to pause motion to look around. '
@@ -135,6 +168,10 @@ export class Dive {
   }
   command(message: string, back: () => void) {
     const q = clean(message);
+    if (this.body === 'europa' && probeRequest(q)) {
+      this.showProbe();
+      return this.brief();
+    }
     const audio = this.sound?.answer(q);
     if (audio) return audio;
     if (/^(?:go back|back|leave the ocean|return to orbit)$/.test(q)) {

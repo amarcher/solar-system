@@ -2993,6 +2993,8 @@ function Flight({ host, saved }: FlightProps) {
                 {(pass || abovePass) && button('transitStop', 'Replay and pause at full transit', replayToContact, stopPass === place.ioPass)}
                 {(pass || abovePass) && headset && button('headset', 'Open transit model in headset', () => location.assign('/ar?scene=io-transit'))}
                 {canRise && button('up', riseLabel, () => startRise())}
+                {world === 'europa' && place.level === 'surface' && host.cryobot &&
+                  button('land', 'Watch a cryobot break through', host.cryobot)}
                 {world === 'europa' && place.level === 'surface' && !related.includes('io-transit') &&
                   button(pass ? 'replay' : 'alignment', pass ? 'Replay Io transit' : 'Watch Io cross Jupiter',
                     () => explore('io-transit'))}

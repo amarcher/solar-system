@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Dive, diveRequest } from './dive';
+import { Dive, diveRequest, probeRequest } from './dive';
 import { linkedJourney } from '../../journey/routes';
 import { linkedStudy } from '../../ar/arLink';
 import { journeyRequest } from '../../journey/outerWorlds';
@@ -82,4 +82,31 @@ it('cuts directly between depths for reduced motion and tracked headsets', () =>
     d.depth(false);
     expect(d.advanceDepth(0)).toBe(0);
   }
+});
+
+it('runs a replayable cryobot arrival without moving the observer through the ocean', () => {
+  const d = new Dive('europa', false);
+  const say = (q: string) => d.command(q, () => {});
+  expect(probeRequest('What is a cryobot?')).toBe(false);
+  expect(probeRequest('Melt through Europa’s ice')).toBe(true);
+  expect(say('Can you show me the cryobot?')).toContain('imagined design');
+  expect(d.advanceProbe(0)).toBeGreaterThan(6);
+  const y = d.advanceProbe(3);
+  expect(y).toBeLessThan(5);
+  say('pause');
+  expect(d.advanceProbe(5)).toBe(y);
+  say('resume');
+  d.advanceProbe(5);
+  expect(d.probeStage).toBe('arrived');
+  expect(d.advanceDepth(7)).toBe(0);
+  say('Replay the cryobot');
+  expect(d.advanceProbe(0)).toBeGreaterThan(y);
+  say('Descend');
+  expect(d.probeStage).toBe('hidden');
+  const still = new Dive('europa', true);
+  still.showProbe();
+  expect(still.probeStage).toBe('arrived');
+  const other = new Dive('enceladus', false);
+  other.showProbe();
+  expect(other.probeStage).toBe('hidden');
 });

@@ -1724,3 +1724,11 @@ Repeat the Ocean Worlds checks above. Check both eyes for stable layers during h
 In [Europa’s ocean](https://spaceexplorer.tech/planets/jupiter/moons/europa?ocean=1), choose the depth arrow and tap pause during the crossing. Pan to inspect the streams of particles in the beam. Play continues the crossing. Selecting a depth while paused jumps directly there. Enceladus follows the same pause rules. Reduced motion and tracked headsets always change depth instantly.
 
 The streams illustrate imagined currents. Their shape and speed convey relative motion through compressed depths. They share the existing particle pass. Run the Ocean Worlds desktop, touch and scripted headset checks above. On device, look down along the beam and check frame pacing with the extra particles in both eyes.
+
+### A cryobot reaches Europa’s ocean
+
+[Watch the breakthrough](https://spaceexplorer.tech/planets/jupiter/moons/europa?ocean=1&cryobot=1). On Europa’s surface, open More and choose the down arrow. In the ocean, open About the ocean or ask Stella “Show me the cryobot”. Look up toward the bright patch of ice. Select pause to inspect the head. Resume to watch the tether appear. Changing depth exits the demonstration. The ordinary ocean link keeps the uninterrupted ice ceiling.
+
+[NASA’s cryobot concept](https://science.nasa.gov/science-research/science-enabling-technology/digging-deeper-to-find-life-on-ocean-worlds/) uses heat to melt ice. The view cuts from the surface to an observer below the shell for the last seconds of an imagined arrival. The probe, colors, flecks, lamp and timing are illustrative. The shader changes the local lighting and darkens the passage as the nose reaches the ice. There is no thermal simulation or continuous traversal of the shell.
+
+Run the Ocean Worlds checks above. The scripted guide exercises the spoken command and the simulated headset tests use both voice and the notes action. The headset observer stays in place. Reduced motion shows the end pose immediately. Check visibility with tracked head turns and real device performance separately.
