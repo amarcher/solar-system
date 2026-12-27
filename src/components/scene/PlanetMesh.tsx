@@ -12,6 +12,9 @@ import { earthLight } from './earthLight';
 import { earthNightMap } from '../../data/textureManifest';
 import { bandAtRadius } from '../../data/ringBands';
 import { RingPointer, traceBand, ringLight, ringShadow, type RingLight } from './ringShadow';
+// Solar System Scope 2k_jupiter (CC BY 4.0, see textureManifest).
+// cwebp -resize 512 256 -q 72 public/textures/2k/jupiter_diffuse.jpg -o src/components/scene/jupiter-preview.webp
+import jupiterPreview from './jupiter-preview.webp?inline';
 import { useJupiterClouds } from './useJupiterClouds';
 import { MoonSizing, GlobeSizing, LabelLayout, leaderStyle } from './labelLayout';
 import { cloudWorld } from '../../features/pilot/cloudWorld';
@@ -102,7 +105,11 @@ export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, olymp
   // Explore already tilts the spin axis past 90° for retrograde planets.
   // In the IAU convention Pluto's positive pole also encodes that reversal.
   const spinSign=useRealRotation && planet.id!=='pluto' && planet.rotationPeriod<0 ? -1 : 1;
-  const diffuseMap = usePlanetTexture(planet.id, { detail: teachingPhases, maxWidth: settings.bodyWidth });
+  const surface = usePlanetTexture(planet.id, { detail: teachingPhases, maxWidth: settings.bodyWidth });
+  // Keep the preview out of MoonOpening's readiness check. The arrival
+  // still waits for the real map, but a timeout can reveal cloud bands.
+  const preview = useTexturePath(planet.id === 'jupiter' && !surface ? jupiterPreview : '');
+  const diffuseMap = surface ?? preview;
   const jupiter = planet.id === 'jupiter' && showMoons && settings.bodyWidth >= 2048;
   const base = useJupiterClouds(jupiter, meshRef, paused, useRealRotation ? timeRef : undefined, stormGuide, lighting);
   const earth = useMemo(() => planet.id === 'earth' ? earthLight() : undefined, [planet.id]);

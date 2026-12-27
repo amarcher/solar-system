@@ -1,3 +1,4 @@
+import { delayJupiter } from './check-jupiter-preview.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
@@ -20,6 +21,7 @@ try {
     ['gallery-europa', 'europa', '/'],
     ['gallery-io-phone', 'io-plains', '/'],
     ['stationary-europa', 'europa', '/?scene=europa'],
+    ['late-maps', 'io-plains', '/?scene=io-plains'],
     ['missing-map', 'europa', '/?scene=europa'],
     ['detector', 'titan', '/?scene=titan&part=dragns'],
     ['detector-phone', 'titan', '/?scene=titan&part=dragns'],
@@ -79,6 +81,13 @@ try {
       if ((entry === 'tide-lineup' || entry === 'resonance') && url.pathname.endsWith('/ganymede_diffuse.jpg'))
         await page.waitForTimeout(530);
       return route.continue();
+    });
+    const checkJupiter = scene === 'late-maps' ? await delayJupiter(page) : undefined;
+    if (checkJupiter) await page.addInitScript(() => {
+      window.__THREE_DEVTOOLS__ = new EventTarget();
+      window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
+        if (detail.isScene) (window.jovianScenes ??= []).push(detail);
+      });
     });
     await page.goto(path, {
       waitUntil: 'domcontentloaded',
@@ -147,6 +156,7 @@ try {
       assert.ok(await poster.isVisible(), 'Untextured Jupiter exposed during ' + scene);
     }
     await poster.waitFor({ state: 'detached', timeout: 10000 });
+    if (checkJupiter) await checkJupiter();
     await page.waitForTimeout(1200);
     const stages = [{ name: 'entry', start: 0 }];
     if (scene.startsWith('detector')) {

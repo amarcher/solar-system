@@ -1,3 +1,4 @@
+import { delayJupiter } from './check-jupiter-preview.mjs';
 import { checkTransitSite } from './check-transit-site.mjs';
 import { checkSpokenStops } from './check-spoken-stops.mjs';
 import { checkEclipseMaps } from './check-eclipse-maps.mjs';
@@ -8895,6 +8896,7 @@ try {
     await browser.close();
     process.exit(0);
   }
+  const checkJupiter = process.env.HOLD_JUPITER ? await delayJupiter(page) : undefined;
   const flightLink = process.env.XR_FLIGHT_LINK;
   const ascentLink = !!process.env.XR_EUROPA_RISE;
   if (ascentLink) await page.addInitScript(()=>{ window.entrySky = []; });
@@ -9019,6 +9021,7 @@ try {
       await page.waitForFunction(name=>!!scene.getObjectByName(name),vr?'surface-tiles-'+moonLink:'Moon site marker');
       await page.waitForTimeout(800);
       await shot(mode+'-linked-'+moonLink);
+      if (checkJupiter) await checkJupiter();
       const readSite = (immersive = vr) => page.evaluate(([id,vr])=>{
         let globe;
         scene.traverseVisible(m=>{if(m.userData.destination?.id===id && m.geometry?.type==='SphereGeometry')globe=m});
