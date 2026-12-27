@@ -290,7 +290,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene += (pilot.hotSpot ? '' : ' Hold another moon or Jupiter on the orbit map to toggle its direct tide without changing the camera. A dashed teal link identifies a moon pair.') +
       (pilot.tidalArrows ? ' ' + tideGuide(pilot.tideSource) + (pilot.tideSource ? ' Tap the highlighted moon on the orbit map to swap roles.' : '') : ' Offer “show tidal arrows” to see how Jupiter stretches both sides.');
   if(pilot.resonance && place.level==='orbit' && place.planet==='jupiter')scene+=' '+(pilot.insideIo
-    ? ioInteriorBrief + (pilot.circular ? '' : ' ' + forcingBrief(!!pilot.alignmentClock?.tugsOff()))
+    ? ioInteriorBrief + (pilot.circular ? '' : ' ' + forcingBrief(pilot.alignmentClock?.ioDrive()))
     : ioInteriorHint);
   if (pilot.ioHeat) {
     scene += ' ' + ioHeatBrief + ' Tap a glow or say “Show me Loki Patera” or “Find Pele”.';

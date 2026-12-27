@@ -155,7 +155,7 @@ import { transitRadius } from '../features/pilot/ioTransit';
 import {sweepPicker} from '../features/pilot/sweepPick';
 import { transitCue, transitStopRequest } from '../features/pilot/ioTransit';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
-import { forcingLabel, forcingBrief, forcingExplanation, forcingRequest, forcingReading } from '../features/pilot/ioForcing';
+import { forcingLabel, forcingBrief, forcingExplanation, forcingRequest, forcingReading, halfPower, powerReading } from '../features/pilot/ioForcing';
 import {flexRequest,holdFlex} from '../features/pilot/flexMap';
 import {flexHint,ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioInterior';
 import { SurfaceTide } from './SurfaceTide';
@@ -1211,7 +1211,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const alignment=useSyncExternalStore(clock.subscribe,clock.snapshot);
   useEffect(()=>{if(!rhythm){clock.release();clock.setPace('normal-speed');}},[clock,rhythm]);
   const visibleOrbits = rhythm ? orbits : 'all';
-  const tugsOff = useSyncExternalStore(clock.subscribe, clock.tugsOff);
+  const ioDrive = useSyncExternalStore(clock.subscribe, clock.ioDrive);
+  const tugsOff = ioDrive !== true;
   useEffect(() => {
     if (!insideIo || visibleOrbits !== 'eccentric') clock.resetForcing();
   }, [clock, insideIo, visibleOrbits]);
@@ -4332,8 +4333,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       if (tidalView && focusId === 'io')
         add(ioFlex ? 'heat' : 'stretch', ioFlex ? 'Juno infrared hot spots' : 'Watch Io flex',
           () => resonance(ioFlex ? 'io' : 'io-flex'));
-      if (insideIo && visibleOrbits === 'eccentric')
+      if (insideIo && visibleOrbits === 'eccentric') {
+        add('halfOrbit', ioDrive === 'half' ? 'Restore original orbit' : 'Halve Io’s eccentricity',
+          () => ioDrive === 'half' ? clock.resetForcing() : clock.setForcing('half'), ioDrive === 'half');
         add(tugsOff ? 'relink' : 'unlink', forcingLabel(tugsOff), () => clock.setForcing(tugsOff), tugsOff);
+      }
       if(tidalView && focusId==='io')add('interior',insideIo?'Close cutaway':'Inside Io',()=>{
         if(insideIo)setCutIo(false);
         else if(resonance('io-flex'))setCutIo(true);
@@ -4660,7 +4664,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (action === 'show') controls.expand();
         else controls.hide();
       },
-      observation, ioFlex,insideIo, openIoCutaway, forcing: insideIo && visibleOrbits==='eccentric' ? forcingBrief(tugsOff) : undefined,
+      observation, ioFlex,insideIo, openIoCutaway, forcing: insideIo && visibleOrbits==='eccentric' ? forcingBrief(ioDrive) : undefined,
       markSite: site => {
         setIoFlex(false);
         setCutIo(false);
@@ -4766,12 +4770,23 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         }
         const forcing = tidalView && focusId === 'io' && forcingRequest(question, insideIo);
         if (forcing) {
+          if (visibleOrbits === 'circular' && forcing === 'power') return 'A circular orbit gives zero heating from eccentricity. Io can still be hot.';
           if (visibleOrbits === 'circular') return 'Restore eccentric orbits first. The circular comparison holds all three tracks round.';
           if (forcing === 'explain') return forcingExplanation;
+          if (forcing === 'predict') return halfPower + ' Say “halve Io’s eccentricity” to try it.';
+          if (forcing === 'power') return powerReading(clock.ioForcing);
           if (forcing === 'read') return forcingReading(clock.ioForcing);
           if (!insideIo && !openIoCutaway()) return 'Open Io’s cutaway first.';
+          if (forcing === 'reset') {
+            clock.resetForcing();
+            return 'Restored Io’s original illustrated orbit. ' + forcingBrief();
+          }
+          if (forcing === 'half') {
+            clock.setForcing('half');
+            return forcingBrief('half');
+          }
           clock.setForcing(forcing === 'on');
-          return forcingBrief(forcing === 'off') + (clock.held ? ' Resume to see the change.' : '');
+          return forcingBrief(forcing === 'on') + (clock.held ? ' Resume to see the change.' : '');
         }
         if(!active&&!browsing&&!surface&&!visiting&&lunarRequest(question))return openLunar();
         if(!globe&&chartOpen&&sunsetSite&&siteSunsetRequest(question)&&openEarthStudy('sunsets',sunsetSite))return 'Opening monthly sunset directions for the selected Earth site.';
@@ -4780,7 +4795,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const slice=ioInteriorRequest(question);
         if(slice==='open' && openIoCutaway()) return ioInteriorBrief;
         if(slice==='close' && insideIo){setCutIo(false);return 'Io’s cutaway is closed.';}
-        if(slice==='explain' && insideIo)return ioInteriorBrief + (visibleOrbits==='circular' ? '' : ' ' + forcingBrief(tugsOff));
+        if(slice==='explain' && insideIo)return ioInteriorBrief + (visibleOrbits==='circular' ? '' : ' ' + forcingBrief(ioDrive));
         if(!active&&!browsing&&observed&&skyReturn(question))return returnSky(/launch moment/i.test(question));
         if(!active&&!surface&&!visiting&&!browsing&&!virtual&&ceilingRequest(question))return openSky(undefined,false,true);
         if(!active&&!surface&&!visiting&&!browsing&&nightRequest(question))return openSky(undefined,/greenwich/i.test(question));
@@ -5071,7 +5086,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,surfaceMap,mapSite,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,tugsOff,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,surfaceMap,mapSite,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,ioDrive,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused

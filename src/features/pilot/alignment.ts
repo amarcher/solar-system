@@ -1,6 +1,6 @@
 import { phaseAt } from './orbitDrag';
 import { callistoReading } from './callistoLap';
-import { advanceForcing, type IoForcing } from './ioForcing';
+import { advanceForcing, type IoDrive, type IoForcing } from './ioForcing';
 import { TideStereo } from './tideStereo';
 import { PortraitGuide } from './portraitGuide';
 import { pullNames, pullPairs, type PullPair, type PullStop } from './pullGuide';
@@ -402,9 +402,9 @@ export class ResonanceClock {
   }
 
   ioForcing?: IoForcing;
-  tugsOff = () => this.ioForcing?.driven === false;
-  setForcing(driven: boolean, fraction = this.ioForcing?.fraction ?? 1) {
-    this.ioForcing = { driven, fraction };
+  ioDrive = () => this.ioForcing?.driven ?? true;
+  setForcing(driven: IoDrive, fraction = this.ioForcing?.fraction ?? 1) {
+    this.ioForcing = { driven, fraction: driven === 'half' ? 0.5 : fraction };
     this.notify();
   }
   resetForcing() {

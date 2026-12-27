@@ -1,5 +1,5 @@
 import { ResonanceClock } from './alignment';
-import { advanceForcing, forcingRequest, readForcing } from './ioForcing';
+import { advanceForcing, forcingRequest, powerShare, readForcing } from './ioForcing';
 import { expect, it } from 'vitest';
 import { flexActivity, ioInteriorRequest } from './ioInterior';
 import { displayEccentricity, laplace } from './resonance';
@@ -80,8 +80,8 @@ it('advances damping in playback time and preserves the experiment while scrubbi
 
 it('round trips the current envelope and switch through room and web snapshots', () => {
   const place = {level:'orbit',planet:'jupiter',moon:'io'} as const;
-  for (const driven of [false,true]) {
-    const ioForcing = {driven,fraction:.32145};
+  for (const driven of [false,true,'half'] as const) {
+    const ioForcing = {driven,fraction: driven === 'half' ? .5 : .32145};
     const view = {aim: neutral(), paused:true, phase: 6, reference:true, insideIo:true, ioForcing};
     const href = viewLink('https://example.org',place,view)!;
     const path = new URL(sharedViewLink(href)).pathname;
@@ -105,4 +105,23 @@ it('opens the Io experiment only for a deliberate action from outside', () => {
     'Do not turn off the tugs', 'Show me what happens if Europa stops pulling on Io']) {
     expect(forcingRequest(question, false)).toBeUndefined();
   }
+});
+
+it('holds a quarter of the eccentricity heating while the moons continue orbiting', () => {
+  const clock = new ResonanceClock();
+  clock.setForcing('half');
+  const start = clock.current;
+  for (let i = 0; i < 90; i++) clock.advance(.1);
+  expect(clock.current).not.toBe(start);
+  expect(powerShare(clock.ioForcing!.fraction)).toBe(.25);
+  clock.setForcing(true);
+  clock.advance(.1);
+  expect(clock.ioForcing!.fraction).toBeGreaterThan(.5);
+  clock.resetForcing();
+  expect(clock.ioForcing).toBeUndefined();
+  expect(forcingRequest('What if we halve Io’s eccentricity?', false)).toBe('predict');
+  expect(forcingRequest("Halve Io's eccentricity", false)).toBe('half');
+  expect(forcingRequest('Do not halve Io’s eccentricity')).toBeUndefined();
+  expect(forcingRequest('How much tidal heating is left?')).toBe('power');
+  expect(forcingRequest('Restore the original orbit')).toBe('reset');
 });

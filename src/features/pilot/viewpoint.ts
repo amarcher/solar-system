@@ -128,7 +128,7 @@ export function viewLink(origin: string, place: Place, view: View) {
     if (place.moon==='io' && view.reference && view.insideIo && !view.heat) {
       url.searchParams.set('section','io');
       if (view.ioForcing && !view.circular) url.searchParams.set('forcing',
-        (view.ioForcing.driven ? 'on-' : 'off-') + Math.round(view.ioForcing.fraction * 100000));
+        view.ioForcing.driven === 'half' ? 'half' : (view.ioForcing.driven ? 'on-' : 'off-') + Math.round(view.ioForcing.fraction * 100000));
     }
     if (place.moon === 'io' && view.heat && view.site) url.searchParams.set('jiram', view.site.code);
     url.searchParams.set(

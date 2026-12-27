@@ -9,6 +9,7 @@ import { useMoonTarget } from './useMoonTarget';
 import { OrbitCount } from '../../features/pilot/OrbitCount';
 import { IoOriginalOrbit, OrbitGuidePath, OrbitSweep } from '../../features/pilot/OrbitSweep';
 import { TidalArrows, TideSourceRing } from '../../features/pilot/TidalArrows';
+import { IoPower } from '../../features/pilot/IoPower';
 import { TideReference } from '../../features/pilot/TideReference';
 import { IoSection } from '../../features/pilot/IoSection';
 import { ioSlice } from '../../features/pilot/ioInterior';
@@ -435,6 +436,7 @@ export function MoonOrbit({ compareAurora, aurora, disk, insideIo, countClock, p
           <OrbitCount guides={guides} focused={!showSweep} radius={visualRadius} clock={countClock} id={participant} />}
         {chart && <MoonMarker id={moon.id} radius={visualRadius} />}
         {participant && tideSource?.source===participant && <TideSourceRing radius={visualRadius}/>}
+        {slice && cycle && !circular && <IoPower radius={visualRadius} clock={cycle} />}
         {participant && tideReference && <TideReference name={moon.name} radius={visualRadius} />}
         <mesh
           ref={moonMeshRef}

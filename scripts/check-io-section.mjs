@@ -35,6 +35,8 @@ try {
           const g = scene.getObjectByName('Io mantle');
           window.original = scene.getObjectByName('Io original orbit');
           window.track = scene.getObjectByName('io guide path');
+          const meter = scene.getObjectByName('Io tidal power');
+          window.power = meter?.visible ? meter.material.uniforms.power.value : null;
           window.slice = g
             ? {
                 oval: g.children[0].children[0].material.uniforms.oval.value,
@@ -133,6 +135,15 @@ try {
         assert.deepEqual(picked.at(-1).position,picked[4].position);
       }
       if(process.env.SHOTS)await p.screenshot({path:'/tmp/io-flex-pick-'+touch+'.jpg'});
+      await more();
+      await press('Halve Io’s eccentricity');
+      await sample(8);
+      assert.equal(await p.evaluate(()=>window.power), .25);
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/io-half-'+touch+'.png'});
+      await more();
+      await press('Restore original orbit');
+      await sample(4);
+      assert.equal(await p.evaluate(()=>window.power), null);
       await p.keyboard.press('Space');
       await more();
       await press('Turn off resonant tugs');

@@ -65,7 +65,7 @@ import { shadowChapter, shadowSide, shadowMaximum, shadowSpeed, shadowRun, runni
 import { useCoast } from './useCoast';
 import { coastReady, photographic } from './kraken';
 import { glance, isPassage, passages, type FlightControl } from './flightControls';
-import { forcingLabel, forcingBrief, forcingExplanation, forcingRequest, forcingReading, forcingNote } from './ioForcing';
+import { forcingLabel, forcingBrief, forcingExplanation, forcingRequest, forcingReading, halfPower, powerNote, powerReading, powerSource, forcingNote } from './ioForcing';
 import {flexRequest,holdFlex} from './flexMap';
 import {flexHint,ioInteriorRequest,ioInteriorBrief,ioInteriorNote,ioInteriorSource} from './ioInterior';
 import {portraitReading, type IoAnswer, ioObservation, ioSurfaceAnswer, ioNormal, brightest, brightnessRank, ioReadingAnswer, linkedSite,measurement,nextFainter,requestedSite,siteBrief,type IoSite} from './ioHeat';
@@ -630,7 +630,8 @@ function Flight({ host, saved }: FlightProps) {
   const flexing = outlined && world === 'io';
   const showingHeat=comparing && world==='io' && heat;
   const insideIo=section && flexing && !heat;
-  const tugsOff = useSyncExternalStore(clock.subscribe, clock.tugsOff);
+  const ioDrive = useSyncExternalStore(clock.subscribe, clock.ioDrive);
+  const tugsOff = ioDrive !== true;
   useEffect(() => {
     if (!insideIo || circular) clock.resetForcing();
   }, [insideIo, circular, clock]);
@@ -1861,20 +1862,31 @@ function Flight({ host, saved }: FlightProps) {
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
       const forcing = comparing && !lineup && world === 'io' && forcingRequest(question, insideIo);
       if (forcing) {
+        if (circular && forcing === 'power') return 'A circular orbit gives zero heating from eccentricity. Io can still be hot.';
         if (circular) return 'Restore eccentric orbits first. The circular comparison holds all three tracks round.';
         if (forcing === 'explain') return forcingExplanation;
+        if (forcing === 'predict') return halfPower + ' Say “halve Io’s eccentricity” to try it.';
+        if (forcing === 'power') return powerReading(clock.ioForcing);
         if (forcing === 'read') return forcingReading(clock.ioForcing);
         if (!insideIo) seeIo(true);
+        if (forcing === 'reset') {
+          clock.resetForcing();
+          return 'Restored Io’s original illustrated orbit. ' + forcingBrief();
+        }
+        if (forcing === 'half') {
+          clock.setForcing('half');
+          return forcingBrief('half');
+        }
         clock.setForcing(forcing === 'on');
         close();
-        return forcingBrief(forcing === 'off') + (paused ? ' Resume to see the change.' : '');
+        return forcingBrief(forcing === 'on') + (paused ? ' Resume to see the change.' : '');
       }
       const peak=insideIo && flexRequest(question);
       if(peak)return peak==='explain'?flexHint:holdFlex(clock,peak,circular);
       const action=ioInteriorRequest(question);
       if(action==='open'){seeIo(true);return ioInteriorBrief;}
       if(action==='close' && insideIo){seeIo(false);return 'The cutaway is closed. The same orbit continues.';}
-      if(action==='explain' && insideIo)return ioInteriorBrief + (circular ? '' : ' ' + forcingBrief(tugsOff));
+      if(action==='explain' && insideIo)return ioInteriorBrief + (circular ? '' : ' ' + forcingBrief(ioDrive));
     }
     if (titan || cloudFlight) {
       const answer = cloudShadowAnswer(world, question) ?? lightning.answer(question) ?? (titan?titanSound:windSound).answer(question);
@@ -2894,6 +2906,11 @@ function Flight({ host, saved }: FlightProps) {
                 {!lineup && place.level === 'orbit' && landing(landingTarget)}
                 {comparing && !lineup && !related.includes('tide-lineup') && button('lineup','Compare tides',()=>explore('tide-lineup'))}
                 {lineup && button('heat', 'Juno infrared hot spots', () => { setPortraitHeat(!portraitHeat); close(); }, portraitHeat)}
+                {insideIo && !circular && button('halfOrbit', ioDrive === 'half' ? 'Restore original orbit' : 'Halve Io’s eccentricity', () => {
+                  if (ioDrive === 'half') clock.resetForcing();
+                  else clock.setForcing('half');
+                  close();
+                }, ioDrive === 'half')}
                 {insideIo && !circular && button(tugsOff ? 'relink' : 'unlink', forcingLabel(tugsOff), () => {
                   clock.setForcing(tugsOff);
                   close();
@@ -3102,7 +3119,7 @@ function Flight({ host, saved }: FlightProps) {
                       ? 'Circular comparison. The moons keep the same rhythm. Each stays the same distance from Jupiter, so its tidal bulge holds steady in this model.'
                       : 'Io makes four circuits to Europa’s two and Ganymede’s one. Gold links mark alignments. Repeated tugs keep the orbits oval. Each moon stretches more as it nears Jupiter. Internal friction turns flexing into heat.'}{' '}
                     {outlined && !flexing && 'The dashed circle shows a sphere of the same volume. Each moon’s shape change is magnified separately. Drag violet Ganymede through one lap to compare the rhythm. '}
-                    {insideIo && <>{ioInteriorNote} {forcingNote} <a href={ioInteriorSource} target="_blank" rel="noreferrer">NASA · Inside Io</a>{' '}</>}
+                    {insideIo && <>{ioInteriorNote} {forcingNote} {powerNote} <a href={powerSource} target="_blank" rel="noreferrer">Wisdom · Tidal heating</a>{' '} <a href={ioInteriorSource} target="_blank" rel="noreferrer">NASA · Inside Io</a>{' '}</>}
                     {flexing && 'Drag any moon in the inset. In one lap of violet Ganymede, blue Europa makes two and gold Io makes four. Orbit spacing is compressed. The dashed outline marks a sphere with the same volume as Io. Compare the limb nearest Jupiter with the top and bottom. On Io the solid surface can move by about 100 metres. '}
                     {tidalArrows && <>{fieldBrief(tideSource)} <a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noreferrer">JPL</a>{' '}</>}
                     {pullPair && <>{pullExplanation(pullPair, acceleration)} <a href={acceleration ? "https://ssd.jpl.nasa.gov/sats/phys_par/" : "https://ssd.jpl.nasa.gov/sats/elem/"} target="_blank" rel="noreferrer">JPL</a>{' '}</>}
