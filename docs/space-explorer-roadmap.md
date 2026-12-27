@@ -1638,3 +1638,11 @@ During the [Saturn crossing](https://spaceexplorer.tech/planets/saturn?scene=orb
 [PIA06142, Nature’s Canvas](https://science.nasa.gov/photojournal/natures-canvas/) is the original 1010 × 899 RGB composite from 7 November 2004, credited to NASA/JPL/Space Science Institute. The bright stripe near Mimas is sunlight through the Cassini Division. The right end is overexposed. The broad dark band below is the B ring’s shadow. The Mimas crop points to image pixels only.
 
 The ring-shadow flight check covers photo entry and return in hover and in motion. The scripted guide and XR cloud checks above exercise the same observation and return. The stereo harness does not establish physical headset performance or microphone recognition.
+
+### Measure a bounce in the A ring
+
+[Inside the A ring](https://spaceexplorer.tech/planets/saturn?stop=ice&journey=life-of-rings) uses the same journey action for descent, contact, the rebound comparison and the incoming snapshot. In the ring ice, ask Stella “Two seconds before impact”, “Pause at contact” or “Two seconds after impact”. The other ice stays fixed while comparing. Replay restarts the encounter. On departure the next chapter resumes drift if the demonstration paused it. A visitor’s own pause is preserved.
+
+The gold line spans the modeled gap projected onto the line of impact. Blue spans the gap for a perfectly elastic bounce. Both use the ideal contact radii, independent of the sculpted surface detail. At equal times either side of contact, the outgoing gold span is 45% of its incoming length. The chosen coefficient is the mean in [41 microgravity collisions of ice spheres](https://arxiv.org/abs/0908.3424). This is a staged illustration, not a measurement of the rings.
+
+Run scripts/check-rings-journey.mjs and scripts/check-ring-ice.mjs with the preview URL. Run the scripted guide with RING_SHADOW=1 and simulated headset with XR_RING_ICE=1. Verify the lines and controller reach on a worn headset separately.

@@ -5,7 +5,7 @@ export const contactSeconds = 4;
 export const rebound = .45;
 export const radii = [.62, .48] as const;
 export const compareTime = 2;
-export const compareBrief = 'The blue outlines show where these same pieces would be after a perfectly elastic bounce. Watch the gap. The solid ice separates more slowly. At 45% of the closing speed, it keeps about 20% of the energy of relative motion along the line between the centers. Some energy can go into heat and deformation. Sideways motion stays the same in both versions.';
+export const compareBrief = 'The blue outlines show where these same pieces would be after a perfectly elastic bounce. Gold measures the solid ice gap and blue the perfectly elastic gap along the line of impact. The solid ice separates more slowly. At 45% of the closing speed, it keeps about 20% of the energy of relative motion along the line between the centers. Some energy can go into heat and deformation. Sideways motion stays the same in both versions.';
 const mass = radii.map(r => r ** 3);
 const total = mass[0] + mass[1];
 const fractions = [-mass[1] / total, mass[0] / total];

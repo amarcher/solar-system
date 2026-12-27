@@ -5,7 +5,7 @@ import { ioPhoto } from '../features/pilot/ioPhotos';
 import { compareIo, openPeak, useTideGuide } from './tideGuide';
 import type { TideSource } from '../features/pilot/tideSource';
 import { titanCue, type TitanView } from './titanGuide';
-import { wakeCue } from './rings';
+import { encounterCue, wakeCue } from './rings';
 import { useLapGuide } from './lapGuide';
 import type { ResonanceClock } from '../features/pilot/alignment';
 import { useEffect, useEffectEvent, useState } from 'react';
@@ -17,7 +17,7 @@ const sendLight = { icon: 'light', label: 'Send a flash from the Sun', prompt: '
 const hideLight = { icon: 'occultation', label: 'Hide the flash', prompt: 'Hide the flash' } as const;
 export type Journey = ReturnType<typeof useJourney>;
 export function useJourney({
-  moonClock, circular, insideIo, lokiSelected, plumePaths, seafloor, panView, titanView, tideSource,
+  moonClock, circular, insideIo, lokiSelected, plumePaths, seafloor, ringView, titanView, tideSource,
   planetReady,
   available: exploring,
   here,
@@ -37,7 +37,7 @@ export function useJourney({
   lokiSelected?: boolean;
   plumePaths?: boolean;
   insideIo?: boolean;
-  panView?: Pick<import('../features/rings/edge').RingVisit,'gravity'|'plate'>;
+  ringView?: import('../features/rings/edge').RingVisit;
   room?: boolean;
   previewChapter?: (scene: Stop, route: RouteId) => boolean;
   stageDive?: (body: 'europa' | 'enceladus') => boolean;
@@ -66,7 +66,7 @@ export function useJourney({
   const available = exploring || inSky || exhibit;
   const immersive = ['shadow-tycho', 'europa', 'ice', 'kraken', 'europa-ocean', 'enceladus-ocean'];
   const needsSpace = room && active && immersive.includes(stops[index + 1]?.scene) && !(id==='outer-worlds' && previewChapter);
-  const atPan = here === 'ring-pan' && panView !== undefined &&
+  const atPan = here === 'ring-pan' && ringView?.pan &&
     (stop?.scene === 'ring-pan' || (id === 'outer-worlds' && stop?.scene === 'ice'));
   const titan = id === 'outer-worlds' && stop?.scene === 'kraken' && titanView
     ? titanCue(here, titanView) : undefined;
@@ -103,7 +103,7 @@ export function useJourney({
     canPrepare && id === 'outer-worlds' && active && !place.paused &&
     ((stop.scene === 'ice' && ready) || (stop.scene === 'resonance' && present && !ready));
   const lap = useLapGuide(ready ? stop.demo : undefined, moonClock, circular);
-  const wake = atPan ? wakeCue(panView.gravity,panView.plate) : undefined;
+  const wake = atPan ? wakeCue(ringView.gravity,ringView.plate) : undefined;
   const cue = wake ?? lap;
   const tide = useTideGuide(ready ? stop.demo : undefined, moonClock, tideSource, insideIo, circular);
   const loki = ready && stop.demo === 'loki' && lokiSelected ? {
@@ -124,7 +124,8 @@ export function useJourney({
       : 'Look left of Jupiter for the illustrated plume. How far would a grain fly if it rose nearly twice as high? Compare two heights Galileo saw on Io.',
     source: ioPhoto('PIA00703')?.source,
   } : undefined;
-  const live = plume ?? titan ?? tide ?? loki ?? dive;
+  const encounter = ready && here === 'ice' && stop.scene === 'ice' && ringView ? encounterCue(ringView) : undefined;
+  const live = encounter ?? plume ?? titan ?? tide ?? loki ?? dive;
   const actionId = ready ? (live ? live.action : cue?.action ?? stop.demo) : undefined;
   const reduced = useReducedMotion();
   const canFlash = ready && id === 'long-way-home' && !inSky;

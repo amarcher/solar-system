@@ -380,6 +380,12 @@ try {
       await wait('cuts off direct sunlight');
       await say('Restore sunlight');
       await wait('The nearby ice is in sunlight');
+      await say('Two seconds before impact');
+      await wait('Gold measures the gap');
+      await say('Pause at contact');
+      await wait('Paused at contact');
+      await say('Two seconds after impact');
+      await wait('perfectly elastic gap');
       await say('Back to Saturn');
       await p.locator('.ice-view').waitFor({state:'detached'});
       assert.deepEqual(errors,[]);

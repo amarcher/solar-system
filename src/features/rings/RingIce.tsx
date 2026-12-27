@@ -173,6 +173,26 @@ const fragment = `
     #include <colorspace_fragment>
   }`;
 
+// A single world-space gauge in the plane of the encounter, shared by both
+// eyes. Endpoints come from the same ideal contact spheres as the collision.
+const gaugeFragment = `
+  varying vec2 point;
+  uniform vec4 spans;
+  uniform float opacity;
+  float ruler(vec2 ends, float y, float pixel) {
+    vec2 d = vec2(abs(point.x - .5*(ends.x+ends.y)) - .5*(ends.y-ends.x), point.y-y);
+    float stroke = length(vec2(max(d.x,0.),d.y)) - max(.006,pixel*.75);
+    float tip = length(d) - max(.023,pixel*1.55);
+    return 1.-smoothstep(-pixel,pixel,min(stroke,tip));
+  }
+  void main(){
+    float pixel = min(.032,max(.001,fwidth(point.y)));
+    float gold = ruler(spans.xy,.067,pixel);
+    float blue = ruler(spans.zw,-.067,pixel)*step(.001,spans.w-spans.z);
+    gl_FragColor = vec4(mix(vec3(1.,.53,.085), vec3(.09,.72,1.), blue),max(gold,blue)*opacity);
+    #include <colorspace_fragment>
+  }`;
+
 function Encounter({ view, crystals }: { view: RingVisit; crystals: Data3DTexture }) {
   const group = useRef<Group>(null);
   const pieces = useMemo(() => iceSeeds.map(encounterIce), []);
@@ -185,11 +205,13 @@ function Encounter({ view, crystals }: { view: RingVisit; crystals: Data3DTextur
     }));
   }, [view, crystals]);
   const comparison = useRef<Group>(null);
+  const gauge = useRef<Mesh>(null);
+  const measure = useMemo(() => ({spans:{value:new Vector4()}, opacity:{value:1}}), []);
   const elastic = useMemo(() => pair.map(({ seed, elapsed }) => ({
     seed, elapsed, body: { value: new Vector4() },
   })), [pair]);
   useFrame(() => {
-    if (!group.current || !comparison.current) return;
+    if (!group.current || !comparison.current || !gauge.current) return;
     const t = view.contactTime;
     comparison.current.visible = view.comparingBounce && t !== undefined && t > 0 && t < 10;
     if (comparison.current.visible && t !== undefined) {
@@ -200,9 +222,23 @@ function Encounter({ view, crystals }: { view: RingVisit; crystals: Data3DTextur
     if (t === undefined) return;
     icePosition(0, t, pair[0].body.value);
     icePosition(1, t, pair[1].body.value);
+    gauge.current.visible = view.comparingBounce && Math.abs(t) < 3.5;
+    if (gauge.current.visible) {
+      const a = pair[0].body.value, b = pair[1].body.value;
+      const c = elastic[0].body.value, d = elastic[1].body.value;
+      measure.spans.value.set(a.x+a.w, b.x-b.w, t>0 ? c.x+c.w : 0, t>0 ? d.x-d.w : 0);
+      measure.opacity.value = Math.min(1, 3.5 - Math.abs(t));
+    }
   });
   return (
     <group ref={group} name="Ring encounter">
+      <mesh ref={gauge} name="Rebound distances" position={[0,-1.18,-3.55]} raycast={() => {}}>
+        <planeGeometry args={[6,.32]} />
+        <shaderMaterial uniforms={measure} transparent depthWrite={false}
+          vertexShader={`varying vec2 point;
+            void main(){point=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+          fragmentShader={gaugeFragment} />
+      </mesh>
       <group ref={comparison} name="Elastic rebound">
         {elastic.map((uniforms, i) => (
           <mesh key={i} geometry={pieces[i]} name={'Elastic ice ' + i} frustumCulled={false} raycast={() => {}}>

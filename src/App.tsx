@@ -1363,7 +1363,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
       raining:flight.pilot.shower?.enabled, approaching:!!flight.pilot.aim.descent,
       nearby:flight.pilot.nearDragonfly, drive:flight.pilot.drive,
     }:undefined,
-    panView:ringVisit?.pan ? ringVisit : undefined,
+    ringView:ringVisit ?? undefined,
     seafloor:interior instanceof Dive && interior.deep,
     plumePaths:flight?.pilot.plumePaths,
     lokiSelected:flight?.pilot.lastSpot?.code === 'JRM207',

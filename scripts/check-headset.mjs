@@ -3128,6 +3128,14 @@ try {
       await say('Compare the bounces');
       await p.waitForFunction(()=>scene.getObjectByName('Elastic rebound')?.visible);
       if(process.env.BOUNCE_CAPTURE) await p.screenshot({path:process.env.BOUNCE_CAPTURE});
+      await say('Two seconds before impact');
+      await p.waitForFunction(()=>scene.getObjectByName('Colliding ice 0').material.uniforms.elapsed.value===-2);
+      await say('Two seconds after impact');
+      await p.waitForFunction(()=>scene.getObjectByName('Colliding ice 0').material.uniforms.elapsed.value===2);
+      await p.waitForFunction(()=>scene.getObjectByName('Elastic rebound').visible);
+      assert.equal(await elapsed(),t);
+      const [a,b,c,d] = await p.evaluate(()=>scene.getObjectByName('Rebound distances').material.uniforms.spans.value.toArray());
+      assert.ok(Math.abs((b-a)/(d-c)-.45)<1e-6);
       await press('Hide elastic bounce');
       await p.waitForFunction(()=>!scene.getObjectByName('Elastic rebound')?.visible);
       await press('Resume');
