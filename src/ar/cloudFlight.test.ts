@@ -134,3 +134,48 @@ it('reserves ring shadow travel for an explicit request in Saturn’s clouds', (
   const visit = new CloudFlight(new Vector3(), east, false, 'saturn');
   expect(visit.ringReading('What is the bright stripe?')).toContain('Cassini Division');
 });
+
+describe('sky over the Jovian clouds', () => {
+  it('reads the local horizon and current head turn without steering', () => {
+    const flight = new CloudFlight(new Vector3(), east, false);
+    expect(flight.moonReading('Which moons are up?', east)).toMatch(/Io 12° up .*right.*Europa.*Callisto/);
+    expect(flight.moonReading('Where is Ganymede?', east)).toContain('below the horizon');
+    expect(flight.moonReading('Stella, where is Io?', east.clone().negate())).toMatch(/Io .*left/);
+    expect(flight.moonReading('Go to Io', east)).toBeUndefined();
+    expect(flight.moving).toBe(false);
+    expect(new CloudFlight(new Vector3(), east, false, 'saturn').moonReading('Where is Io?', east)).toBeUndefined();
+  });
+
+  it('keeps the Laplace phase, topocentric sizes and shadows through a model day', () => {
+    const flight = new CloudFlight(new Vector3(), east, false);
+    const sky = flight.sky!;
+    let eclipsed = false;
+    for (let seconds = 0; seconds <= 480; seconds += 2) {
+      sky.update(flight.eye, flight.sun, seconds);
+      const { x: io, y: europa, z: ganymede } = sky.longitudes;
+      expect(Math.cos(io - 3 * europa + 2 * ganymede)).toBeCloseTo(-1);
+      const center = new Vector3(Math.sin(io), 0, Math.cos(io)).multiplyScalar(421700 / 71492);
+      const size = (14 * 3643) / (2 * 71492 * center.distanceTo(flight.eye));
+      expect(sky.discs[0].w).toBeCloseTo(size, 9);
+      if (sky.sunlight.x === 0) {
+        eclipsed = true;
+        expect(center.dot(flight.sun)).toBeLessThan(0);
+        expect(center.cross(flight.sun).length()).toBeLessThan(1);
+      }
+    }
+    expect(eclipsed).toBe(true);
+  });
+
+  it('holds the sky on pause and with reduced motion', () => {
+    for (const reduced of [true, false]) {
+      const flight = new CloudFlight(new Vector3(), east, reduced);
+      const original = flight.sky!.discs[0].clone();
+      tick(flight);
+      expect(flight.sky!.discs[0].equals(original)).toBe(reduced);
+      flight.command('pause', east);
+      const held = flight.sky!.discs[0].clone();
+      tick(flight);
+      expect(flight.sky!.discs[0]).toEqual(held);
+    }
+  });
+});

@@ -187,10 +187,13 @@ void main(){
   float alpha=1.-through*(1.-skyAlpha);
   #ifdef TRACKED
   skyAlpha=1.;
-  alpha=1.;
+  alpha=through; // XR stores cloud transmittance for the full-resolution sky.
   sky+=vec3(2.8,2.2,1.6)*smoothstep(.99987,.99995,mu);
   #endif
-  vec3 linear=(color+through*sky*skyAlpha)/max(alpha,.001);
+  vec3 linear=color+through*sky*skyAlpha;
+  #ifndef TRACKED
+  linear/=max(alpha,.001);
+  #endif
   gl_FragColor=vec4(linear/(.86+.68*max(linear.r,max(linear.g,linear.b))),alpha*opacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
