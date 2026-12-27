@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Steadier stars over Europa
+
+[Look up from the ice](https://spaceexplorer.tech/planets/jupiter/moons/europa?scene=orbit&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1). The shared flight star field draws a continuous light profile around each catalog direction. Width, contrast and color are tuned for display. The catalog and orbital overview exposure are unchanged.
+
+Run `BASE_URL=http://localhost:4499 node scripts/check-flight-stars.mjs`. The check moves the camera diagonally by one source pixel in 16 increments, then switches to telephoto. The median faint star kept 95% of its peak integrated green-channel signal in both orientations in Chrome at device ratio one. The previous medians were 81% in portrait and 82% in landscape. This measures rendering stability at a specific site. It is independent of the unresolved intermittent full-screen flashes.
+
 ### Open a headset scene on a phone or laptop
 
 Try [Kraken Mare](https://spaceexplorer.tech/ar?scene=kraken) or [Rise from Europa](https://spaceexplorer.tech/ar?scene=resonance&rise=europa). A screen-only browser shows a representative view captured in the app. Choose Explore here to enter the live web scene. Saved views restore their own position in the live scene. The headset icon explains how to use the same link in VR. A headset browser still offers the supported immersive modes. The installed app keeps its early launch path.

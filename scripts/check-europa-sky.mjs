@@ -188,19 +188,24 @@ try {
       await p.close();
       continue;
     }
-    assert.ok(overview.includes('Ganymede'));
+    // The touch visit opens Io's transit. Jupiter hides Ganymede there,
+    // while the standard landing places Callisto below the horizon.
+    const hidden = touch ? 'Ganymede' : 'Io';
+    assert.ok(start[hidden.toLowerCase()].hidden);
+    assert.equal(start.callisto.below, !touch);
     for (const id of ['Io', 'Callisto', 'Ganymede']) {
       const d = start[id.toLowerCase()];
       const answer = await ask('Where is ' + id + '?');
       console.log(answer);
       if (!d) throw Error(id + ' missing');
+      assert.equal(overview.includes(id), !d.below && !d.hidden, id + ' visibility');
       if (!answer.includes('crossing'))
         assert.ok(answer.includes(Math.round((Math.abs(d.elevation) * 180) / Math.PI) + '° '), answer);
       if (d.hidden) assert.match(answer, /hidden behind Jupiter/);
       if (d.below) assert.match(answer, /below/);
     }
-    assert.match(await ask('Look at Callisto'), /below/);
-    if (!touch) assert.match(await ask('Look at Io'), /hidden behind Jupiter/);
+    if (!touch) assert.match(await ask('Look at Callisto'), /below/);
+    assert.match(await ask('Look at ' + hidden), /hidden behind Jupiter/);
     const name = touch ? 'Io' : 'Ganymede';
     const id = name.toLowerCase();
     assert.ok(start[id].angle > 0.2);
