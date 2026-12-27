@@ -128,7 +128,7 @@ export class MoonReading {
     phase: number,
     motion: 'forward' | 'paused' | 'being dragged' | 'in rewind',
     next: string,
-    viewpoint: 'orbit' | 'surface',
+    viewpoint: 'orbit' | 'surface' | 'moonrise',
     shown?: PullPair,
     meeting?: PullPair,
     changingIo = false,
@@ -182,6 +182,9 @@ export class MoonReading {
     const subject = jupiter && (resonant(jupiter[1]) ? jupiter[1] : focus);
     if (jupiter && (!subject || !resonant(subject))) return;
     const direct = directTide(text, focus);
+    // A moonrise supplies mean longitudes only. Don't infer instantaneous
+    // strain, a scheduled conjunction or a visible marker from those.
+    if (viewpoint === 'moonrise' && !pair && !gravity && !direct) return;
     if (!why && !askAcceleration && !askPull && !askGap && !compare && !tide && !pair && !overview && !future && !gravity && !direct && !jupiter) return;
     const body = tide && (resonant(tide[1]) ? tide[1] : focus);
     if (tide && (!body || !resonant(body))) return;

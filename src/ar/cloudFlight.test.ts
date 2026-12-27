@@ -1,3 +1,4 @@
+import { laplace } from '../features/pilot/resonance';
 import { ringFrames, saturnBands } from '../data/ringBands';
 import { describe, it, expect } from 'vitest';
 import { Vector3 } from 'three';
@@ -212,4 +213,16 @@ it('converts rotating sky longitudes to the same inertial motion in orbit', () =
   const frozen = sky.orbit.angle('amalthea', 0);
   tick(flight);
   expect(sky.orbit.angle('amalthea', 1)).toBe(frozen);
+});
+
+it('opens the overhead comparison at the rotating sky’s current angular separations', () => {
+  const flight = new CloudFlight(new Vector3(), east, false);
+  const sky = flight.sky!;
+  for (const seconds of [0, 120, 480, 13000]) {
+    sky.update(flight.eye, flight.sun, seconds);
+    const phase = sky.orbit.comparisonTime();
+    const [io, europa, ganymede] = sky.longitudes.toArray();
+    expect(Math.cos(laplace('io', phase) - laplace('europa', phase))).toBeCloseTo(Math.cos(io - europa), 9);
+    expect(Math.cos(laplace('europa', phase) - laplace('ganymede', phase))).toBeCloseTo(Math.cos(europa - ganymede), 9);
+  }
 });

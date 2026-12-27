@@ -2,7 +2,8 @@ import { MathUtils, Vector3, type Quaternion } from 'three';
 import { moonOrbitShape } from '../../astronomy/moonOrbitShape';
 import { getMoonById, getMoonsByPlanet } from '../../data/moons';
 import { getPlanetById } from '../../data/planets';
-import { beats } from './resonance';
+import { MoonReading } from './moonReading';
+import { beats, cycleSeconds, laplace } from './resonance';
 import { galilean, galileans, skyNames, type Companion } from './galileanSky';
 import { SkyFrame } from './skyFrame';
 
@@ -52,6 +53,26 @@ export class JupiterMoonrise extends SkyFrame {
       if (center) this.rays[i].subVectors(center, eye).normalize();
       else this.rays[i].setScalar(0);
     });
+  }
+
+  // Removing the common spin and sky orientation leaves the phase of
+  // the circular 4:2:1 model. Europa gains one lap on Ganymede per cycle.
+  comparisonTime() {
+    const { europa, ganymede } = this.alignment.east;
+    const start = MathUtils.degToRad(europa - ganymede) - beats.europa.offset;
+    const rate = planet.rotationPeriod / (24 * ioDays * beats.io.turns);
+    return MathUtils.euclideanModulo((start + rate * this.clock.turn) * cycleSeconds / (2 * Math.PI), cycleSeconds);
+  }
+
+  gravityReading(question: string, focus?: string) {
+    const time = this.comparisonTime();
+    const sample = new MoonReading();
+    for (const id of ['io', 'europa', 'ganymede'] as const) {
+      const angle = laplace(id, time);
+      sample.record(id, Math.cos(angle), -Math.sin(angle), 0, time);
+    }
+    const result = sample.answer(question, focus, time, 'paused', '', 'moonrise');
+    if (result) return 'In this model of Io, Europa and Ganymede, we use their mean orbits. ' + result;
   }
 
   reading(text: string) {
