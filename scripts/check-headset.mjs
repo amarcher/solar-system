@@ -1134,8 +1134,32 @@ try {
       for(const eye of await spans())assert.ok(eye.width>.99);
       console.log({initial,leaned,inside});
       assert.ok(inside.same && inside.mask[3]===-1 && inside.t>leaned.t);
+      // Sample the very first stereo frame without the landscape. Waiting
+      // for the next controller action would miss the dark dome fading out.
+      await p.evaluate(() => {
+        const after = scene.onAfterRender;
+        scene.onAfterRender = function(renderer, s, camera, ...args) {
+          after.call(this, renderer, s, camera, ...args);
+          if (camera !== eye || s.getObjectByName('Titan surface')) return;
+          scene.onAfterRender = after;
+          const gl = renderer.getContext();
+          window.firstRoom = camera.cameras.map(({viewport:{x,y,z:w,w:h}}) => {
+            const row = new Uint8Array(w * 4);
+            gl.readPixels(x, y + Math.floor(h / 2), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+            const error = gl.getError();
+            if (error) throw Error('Room readback failed ' + error);
+            let open = 0;
+            for (let i = 3; i < row.length; i += 4) if (row[i] < 200) open++;
+            return open / w;
+          });
+        };
+      });
       await press('Back to my room');
-      await p.waitForFunction(()=>!scene.getObjectByName('Titan surface'));
+      await p.waitForFunction(()=>window.firstRoom);
+      const firstRoom = await p.evaluate(()=>window.firstRoom);
+      console.log('First frame passthrough fractions', firstRoom);
+      assert.equal(firstRoom.length, 2);
+      assert.ok(firstRoom.every(f => f > .5), 'room obscured immediately after leaving Kraken Mare');
       await p.evaluate(()=>device.position.x-=.24);
       await p.waitForTimeout(350);
       await press('Window to Kraken Mare');
