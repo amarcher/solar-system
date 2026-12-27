@@ -5,6 +5,10 @@ const roomMap =
   /\/textures\/2k\/(?:(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune|pluto|ceres)_diffuse|earth_clouds)\.jpg$/;
 const owned = new WeakMap<Texture, ImageBitmap>();
 
+// Moon families become visible together. Decode their JPEGs before the first
+// stereo draw so WebGL doesn't synchronously decode a whole family at once.
+const bodyMap = /\/textures\/2k\/[a-z_]+_diffuse\.jpg$/;
+
 // The full-size sky and cloud maps arrive during flight. Drawing the
 // 3600px PNG through a canvas can itself block several headset frames.
 // Decode the encoded bytes asynchronously with the WebGL orientation.
@@ -34,7 +38,7 @@ export async function loadWebMap(url: string, fallback: () => Promise<Texture>) 
 }
 
 export async function loadRoomMap(url: string, fallback: () => Promise<Texture>) {
-  if ((roomMap.test(url) || flightMap.test(url)) && typeof createImageBitmap === 'function') {
+  if ((bodyMap.test(url) || roomMap.test(url) || flightMap.test(url)) && typeof createImageBitmap === 'function') {
     try {
       const response = await fetch(url);
       if (response.ok) {
