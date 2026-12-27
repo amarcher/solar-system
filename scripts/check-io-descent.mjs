@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+const base = new URL(process.env.BASE_URL || 'http://localhost:4318').origin;
 const data = JSON.parse(await readFile('src/data/ioHeat.json', 'utf8'));
 const b = await chromium.launch({
   channel: 'chrome',
@@ -20,7 +21,7 @@ try {
       if (e.type() === 'error' && /shader|three\.|react/i.test(e.text())) errors.push(e.text());
     });
     await p.route('**/*', (r) =>
-      r.request().url().startsWith('http://localhost:4318/') ? r.continue() : r.abort(),
+      r.request().url().startsWith(base + '/') ? r.continue() : r.abort(),
     );
     await p.addInitScript(() => {
       window.__THREE_DEVTOOLS__ = new EventTarget();
@@ -54,7 +55,7 @@ try {
         };
       });
     });
-    await p.goto('http://localhost:4318/?scene=io-heat');
+    await p.goto(base + '/?scene=io-heat');
     await p.waitForLoadState('networkidle');
     const command = async (msg) => {
       await p.keyboard.press('v');
@@ -79,6 +80,25 @@ try {
         else await p.mouse.click(...xy);
         await label.waitFor();
         assert.equal(await label.innerText(), name);
+      }
+      if (code === 207) {
+        const initial = await p.evaluate(() => orbit);
+        await command('Show me Io flex');
+        await p.waitForURL(url => url.searchParams.get('scene') === 'io-flex');
+        await label.waitFor({state:'hidden'});
+        await p.waitForTimeout(1600);
+        const open = p.getByRole('button', { name: 'Back', exact: true }).first();
+        if (touch) await p.touchscreen.tap(55,110);
+        else await p.mouse.click(55,110);
+        if (touch) await open.tap();
+        else await open.click();
+        await label.waitFor();
+        assert.equal(await label.innerText(), name);
+        await p.waitForTimeout(1200);
+        assert.notDeepEqual(await p.evaluate(() => orbit), initial);
+        const [x,y] = await p.evaluate(i => projectSite(i),index);
+        const {width,height} = p.viewportSize();
+        assert.ok(Math.hypot(x-width/2,y-height/2) < 0.1*Math.min(width,height));
       }
       const land = p.getByRole('button', { name: 'Land at ' + name });
       await land.waitFor();

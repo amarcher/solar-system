@@ -164,3 +164,14 @@ it('resolves another pick after arrival without storing an unconfirmed destinati
   expect(s.reply('Another one?', { platform: 'screen', current: 'europa' })).toBeUndefined();
   expect(s.reply('Another one?', { platform: 'ar', current: 'io-heat' })).toMatchObject({ preview: 'polar' });
 });
+
+it('returns to Juno measurements only in the Io flex context', () => {
+  const s = sceneSuggestions();
+  for (const platform of ['screen', 'ar', 'vr'] as const) {
+    const io = { platform, current: 'io-flex', world: 'io' } as const;
+    expect(s.reply('Stella, back to the reading!', io)).toEqual({ open: 'io-heat' });
+    expect(s.reply('Take me back to that hot spot', io)).toEqual({ open: 'io-heat' });
+    expect(s.reply('Back to the reading', titan)).toBeUndefined();
+    expect(s.reply('Land here', io)).toBeUndefined();
+  }
+});

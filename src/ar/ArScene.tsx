@@ -3290,7 +3290,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (target === 'io') {
       setIoFlex(request === 'io-flex');
       setCutIo(false);
-      if (request === 'io-flex') setReading(undefined);
+      // inspecting gates the marker, Stella and landing while flexing.
+      // Returning rotates the exhibit back to the site, never the headset.
+      if (ioFlex && request === 'io' && reading && focusId === 'io') {
+        const { site } = reading;
+        setReading({site, visible: true, turn: ioTurn(site.index), arriving: true});
+      }
     }
     if (pair) {
       if (gravity !== pair) clock.clearPullStop();

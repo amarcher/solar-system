@@ -3790,6 +3790,12 @@ try {
     const label=p.locator('.pilot-source strong');
     await label.waitFor();
     assert.equal(await label.innerText(),'Loki Patera');
+    await say('Show me Io flex');
+    await wait('The dashed outline');
+    await label.waitFor({state:'hidden'});
+    await say('Back to the reading');
+    await label.waitFor();
+    assert.equal(await label.innerText(),'Loki Patera');
     await say('Show me the spacecraft image');
     const plate = p.getByRole('dialog',{name:'Loki · Voyager 1 & Juno'});
     await plate.waitFor();

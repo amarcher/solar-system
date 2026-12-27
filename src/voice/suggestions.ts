@@ -109,6 +109,9 @@ export function sceneSuggestions() {
         .trim()
         .replace(/^(?:hey )?stella /, '')
         .replace(/ please$/, '');
+      if (context?.current === 'io-flex' &&
+          /^(?:(?:take me |go )?back to|return to|show me) (?:the |that |my )?(?:hot ?spot|reading|measurement)(?: again)?$/.test(text))
+        return { open: 'io-heat' };
       const key =
         context && [context.platform, context.world, context.current, context.gallery?.ids.join(',')].join('/');
       const valid =

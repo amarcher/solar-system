@@ -165,7 +165,7 @@ function planetArrival(planet: FlightPlanet, reduced: boolean, route?: ReturnTyp
   }
   return { place, aim: reduced ? neutral() : { ...neutral(), cruise: launch(planet) } };
 }
-type Entry = { fromMap?: MapOrigin; fromSite?: boolean; place: Place; aim: Aim; step: number };
+type Entry = { fromReading?: IoSite; fromMap?: MapOrigin; fromSite?: boolean; place: Place; aim: Aim; step: number };
 // A staged Explore alignment, independent of the dated Orrery.
 const ringPlane = new URLSearchParams(location.search).get('shot') === 'ring-plane';
 const iceShot =
@@ -854,7 +854,7 @@ function Flight({ host, saved }: FlightProps) {
     const reduced = instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const aim = dunes ? duneApproach(reduced) : seaView(null, !reduced);
     move({ level: 'surface', planet: 'saturn', moon: 'titan' }, aim, false,
-      { view, paused: scenePaused, seconds: seaClock.value });
+      { fromMap: { view, paused: scenePaused, seconds: seaClock.value } });
     if (aim.descent || aim.cruise?.moving) setPaused(false);
     setPanel(null);
   }
@@ -864,13 +864,13 @@ function Flight({ host, saved }: FlightProps) {
     host.dragonfly?.(origin.view);
     setPanel(null);
   }, [host, seaClock]);
-  function move(next: Place, arrival?: Aim, fromSite = false, fromMap?: MapOrigin) {
+  function move(next: Place, arrival?: Aim, fromSite = false, origin?: Pick<Entry, 'fromReading' | 'fromMap'>) {
     setJourney(undefined);
     flightRequest.current++;
     setTerrainStatus('');
     const keepAngle = place.level === 'orbit' && next.level === 'orbit' && next.planet === place.planet;
     const nextEntry = {
-      fromSite, fromMap,
+      fromSite, ...origin,
       step: entry.step + 1,
       place: next,
       aim:
@@ -903,7 +903,8 @@ function Flight({ host, saved }: FlightProps) {
         stack.current.push({ entry, restore: () => {
           if (originalSite && new URL(originalSite).searchParams.has('viewpoint'))
             history.replaceState(history.state, '', originalSite);
-          if (next.ioOrigin && selected?.hotSpot) {
+          if (nextEntry.fromReading) restoreReading(entry.aim, nextEntry.fromReading);
+          else if (next.ioOrigin && selected?.hotSpot) {
             select(selected);
             setPanel('focus');
           }
@@ -1404,11 +1405,16 @@ function Flight({ host, saved }: FlightProps) {
       select(undefined);
       if (!sameGlobe(target) || !outlined || showingHeat)
         move({ level: 'orbit', planet: 'jupiter', moon: target },
-          sameGlobe(target) ? framed() : tideView(target), place.level === 'surface' && world === target);
+          sameGlobe(target) ? framed() : tideView(target), place.level === 'surface' && world === target,
+          { fromReading: target === 'io' ? readingSite : undefined });
       setPanel(null);
       return;
     }
     if (scene === 'io-heat') {
+      if (sameGlobe('io') && !showingHeat && entry.fromReading) {
+        previousView();
+        return;
+      }
       setReference(false);
       setHeat(true);
       setResonance(true);
@@ -1592,6 +1598,14 @@ function Flight({ host, saved }: FlightProps) {
     const site = requestedSite(text, world === 'io', showingHeat ? selected?.hotSpot : undefined);
     if (site) return visitReading(site);
   }
+  // Reacquire the measured coordinates on the rotating globe. A fixed
+  // camera angle would leave the reading behind during a long comparison.
+  const restoreReading = useCallback((aim: Aim, site: IoSite) => {
+    aim.siteTurn = undefined;
+    aim.ioTurn = { site, elapsed: 0, yaw: aim.yaw, pitch: aim.pitch };
+    select({ kind: 'moon', id: 'io', name: 'Io', hotSpot: site });
+    setPanel('focus');
+  }, []);
   function visitReading(site:IoSite) {
     close();
     if (host.start === 'eclipse' || dated) {
@@ -1601,7 +1615,6 @@ function Flight({ host, saved }: FlightProps) {
     setCinema(false);
     const local = comparing && world === 'io';
     const aim = local ? entry.aim : neutral();
-    aim.ioTurn = { site, elapsed: 0, yaw: aim.yaw, pitch: aim.pitch };
     if (!local) {
       setResonance(true);
       setReference(false);
@@ -1617,8 +1630,7 @@ function Flight({ host, saved }: FlightProps) {
       };
     }
     setHeat(true);
-    select({kind:'moon',id:'io',name:'Io',hotSpot:site});
-    setPanel('focus');
+    restoreReading(aim, site);
     return 'Turning toward the selected site. '+siteBrief(site);
   }
   function adjustCruise(cruise: ReturnType<typeof launch>, action: 'higher' | 'lower' | 'faster' | 'slower') {
@@ -2130,8 +2142,19 @@ function Flight({ host, saved }: FlightProps) {
         clearCommand();
         select(undefined);
         setEntry(e.state.pilot);
-        if (entry.fromMap && e.state.pilot.step === entry.step - 1) restoreMap(entry.fromMap);
-        else setPanel('dock');
+        const returning = e.state.pilot.step === entry.step - 1;
+        if (entry.fromReading && returning) {
+          setHeat(true);
+          setReference(false);
+          restoreReading(e.state.pilot.aim, entry.fromReading);
+        } else if (entry.fromMap && returning) restoreMap(entry.fromMap);
+        else {
+          if (e.state.pilot.fromReading) {
+            setHeat(false);
+            setReference(true);
+          }
+          setPanel('dock');
+        }
       }
     };
     window.addEventListener('popstate', pop);
@@ -2140,7 +2163,7 @@ function Flight({ host, saved }: FlightProps) {
       window.removeEventListener('popstate', pop);
       speech.current?.abort();
     };
-  }, [entry, direct, restoreMap, clearCommand]);
+  }, [entry, direct, restoreMap, restoreReading, clearCommand]);
   useEffect(() => {
     if (!direct) return;
     const query = new URLSearchParams(location.search);
@@ -2245,9 +2268,10 @@ function Flight({ host, saved }: FlightProps) {
       }
       if (comparing && (world === 'io' || lineup) && e.key.toLowerCase() === 'h') {
         e.preventDefault();
-        if (lineup) setPortraitHeat(value => !value);
-        else setHeat(!heat);
-        close();
+        if (lineup) {
+          setPortraitHeat(value => !value);
+          close();
+        } else toggleHeat();
         return;
       }
       if (comparing && e.key.toLowerCase() === 'o') {
@@ -2429,8 +2453,14 @@ function Flight({ host, saved }: FlightProps) {
     : pass ? pullOut : comparing
     ? nextAlignment
     : flightButton || pullOut;
+  function toggleHeat() {
+    close();
+    setHeat(!heat);
+    const site = selected?.hotSpot ?? entry.fromReading;
+    if (!heat && site) restoreReading(entry.aim, site);
+  }
   const heatButton = comparing && world === 'io' &&
-    button('heat', 'Juno infrared hot spots', () => { setHeat(!heat); close(); }, heat);
+    button('heat', 'Juno infrared hot spots', toggleHeat, heat);
   const secondAction = tideSource
     ? button('weakPull', 'Show weakest tide', () => compareTide('weakest'))
     : pullPair
