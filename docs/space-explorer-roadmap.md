@@ -1696,3 +1696,11 @@ With the scripted development server, run `XR_GUIDE=http://localhost:4396 XR_WIN
 In Inside Io, use More or ask Stella to halve Io’s eccentricity. Four arcs track relative orbit-averaged power from eccentricity alone. [Wisdom 2008, equation 1](https://web.mit.edu/wisdom/www/dissipation.pdf) gives the small-eccentricity scaling for synchronous rotation with fixed orbital size and interior response. We square the relative eccentricity, never the exaggerated display ellipse. Gold seams illustrate flexing. Neither channel measures temperature.
 
 Run the Inside Io browser, guide and simulated headset checks above. The half setting survives a shared snapshot. Resume to keep orbiting, restore tugs to watch recovery, or restore the original orbit to reset. Check readability and voice recognition with a wearer.
+
+### Following a reflection across Kraken Mare
+
+Start over the [Narrows](https://spaceexplorer.tech/?scene=kraken&coast=2&viewpoint=1,0.269849,-0.146285,1,0,-2810,3.8,3.8,18,0,0). Ask “Why can’t I see the glint?” Say “Show me the basin” and “Look at the reflection”. The [Basin snapshot](https://spaceexplorer.tech/?scene=kraken&coast=2&viewpoint=1,0.269849,-0.146285,1,0,-1500,3.8,3.8,18,0,0) matches the angle and height. Both start hovering. On a headset the wearer turns. On the web the camera can turn independently of the course. “Show me Cassini’s glint” opens the observation.
+
+On request Stella checks both legs of a mirror reflection at mean sea level against the illustrated coast. She uses the shader’s solar direction and the current eye position. A bank can obscure the liquid, a ridge can shade it, or the reflection point can lie on land. This estimates a light path, not pixel visibility. Wave slopes, cloud, mist, shoreline details and stereo rendering can change the appearance. No surveyed location is implied.
+
+Run the web and headset checks with TITAN_READINGS=1 on the scripted server. GLINT_SHOTS on the web accepts an existing output directory. Confirm the head turn, timing and recognition with a wearer before claiming live headset verification.

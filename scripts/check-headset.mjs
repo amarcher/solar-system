@@ -6937,6 +6937,15 @@ try {
       await say('Show me the narrows');
       await context('Hovering over the narrows');
       await p.waitForTimeout(550);
+      const glint = await ask("Why can't I see the glint?");
+      assert.equal(await ask('Look at the reflection'), glint);
+      console.log(glint);
+      assert.match(glint, /15 degrees to your left.*ridge blocks direct sunlight/);
+      await p.evaluate(()=>device.quaternion.set(0,Math.sin(.3),0,Math.cos(.3)));
+      await p.waitForTimeout(450);
+      assert.match(await ask('Where is the reflection?'), /19 degrees to your right.*ridge blocks/);
+      await p.evaluate(()=>device.quaternion.set(0,0,0,1));
+      await p.waitForTimeout(450);
       assert.match(await ask('How fast are we going?'), /ground speed was zero/);
       assert.match(await ask('What is below us?'), /liquid below/);
       await say('Start flying');

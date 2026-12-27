@@ -26,7 +26,7 @@ import { tideMusic, tideHint } from './tideSound';
 import { callistoBrief } from './callistoLap';
 import { resonant, sweepBrief } from './resonance';
 import { alignmentBrief, pausedGeometry } from './alignment';
-import { titanReadingBrief } from './titanReading';
+import { glintHint, titanReadingBrief } from './titanReading';
 import { coastContext } from './coastalGuide';
 import { returnSite, type Place, type Pilot } from './model';
 import type { Visit } from '../visit/model';
@@ -243,7 +243,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
             : 'landed') +
       ' over an artist’s impression of organic dunes under dense amber haze. The stones recall Huygens. Offer “Show me the Huygens photo” for the real surface at a different site. A parked model of Dragonfly near the starting point is adapted from NASA’s printable model. Colors and placement are illustrative. Fly clear before landing. This is not a surveyed site or Dragonfly footage. Dragonfly will investigate prebiotic chemistry. The haze obscures Saturn. Drag to steer, F to fly or hover, wheel controls clearance in flight. Land here or L sets down at the current position.';
   if (name === 'titan' && place.level === 'surface' && !aim.dragonfly)
-    scene += ' ' + titanReadingBrief + (aim.mare ? mistBrief+' Offer “How far to shore?”' : ' Offer “Where is Dragonfly?”');
+    scene += ' ' + titanReadingBrief + (aim.mare ? mistBrief+glintHint+' Offer “How far to shore?”' : ' Offer “Where is Dragonfly?”');
   if (galilean(name) && place.level === 'surface') {
     if (aim.hop) scene += ' Flying to a selected site. Drag or say “hover” to stop.';
     else if (pilot.moonMarker)
