@@ -22,7 +22,7 @@ import { sizeRequest, stretchLapRequest } from './portraitGuide';
 import { MelasMap } from './MelasMap';
 import { melasPair, summitMarks, reliefBrief, type Relief } from '../../ar/melasModel';
 import { melasSite, melasRoute, summitPair, type MarsRegion } from './melas';
-import { cloudWorld } from './cloudWorld';
+import { cloudShadowAnswer, cloudWorld } from './cloudWorld';
 import { RockyCredit } from '../../components/detail/RockyCredit';
 import { planetFlight, rockyWorld, melasGrid, loadTerrain, type FlightPlanet } from './rockyWorld';
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
@@ -1829,7 +1829,7 @@ function Flight({ host, saved }: FlightProps) {
       if(action==='explain' && insideIo)return ioInteriorBrief + (circular ? '' : ' ' + forcingBrief(tugsOff));
     }
     if (titan || cloudFlight) {
-      const answer = lightning.answer(question) ?? (titan?titanSound:windSound).answer(question);
+      const answer = cloudShadowAnswer(world, question) ?? lightning.answer(question) ?? (titan?titanSound:windSound).answer(question);
       if (answer) return answer;
     }
     if (marsSky && /^(?:(?:can|could) (?:we|you) )?(?:look (?:at|towards?)|face|turn (?:to|towards?)|show(?: me| us)?) (?:the )?(?:martian )?sun[.!?]?$/i.test(question.trim())) return lookSun();
@@ -3158,6 +3158,7 @@ function Flight({ host, saved }: FlightProps) {
                     <a href={`https://science.nasa.gov/${world}/facts/`} target="_blank" rel="noreferrer">
                       NASA · {current.name}
                     </a>
+                    {world==='saturn' && <> · <a href="https://science.nasa.gov/photojournal/natures-canvas/" target="_blank" rel="noreferrer">Cassini · Ring shadows</a> · Shadow strength is illustrative.</>}
                     {world==='jupiter' && <> · <a href={lightningSource} target="_blank" rel="noreferrer">Juno lightning</a> · Glow location, color and timing are imagined.</>}
                   </small>
                 )}

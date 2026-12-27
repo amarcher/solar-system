@@ -1,18 +1,20 @@
 import { jovianClouds } from './jovianClouds';
 import { useMemo, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BackSide, Matrix3, Matrix4, Mesh, Vector4, Vector3 } from 'three';
+import { ringFrames } from '../../data/ringBands';
+import { type Texture, Vector2, BackSide, Matrix3, Matrix4, Mesh, Vector4, Vector3 } from 'three';
 import { cloudLayers, cloudUniforms } from './cloudLayers';
 import type { CloudWorld } from './cloudWorld';
 import type { LocalLight } from './localLight';
 
 export function CloudDeck({
-  sound, moving, lightning,
+  sound, moving, lightning, rings,
   world,
   radius,
   lighting,
   paused,
 }: {
+  rings?: Texture;
   sound?: import('./cloudSound').CloudSound;
   lightning?: import('./lightning').JovianLightning;
   moving?: boolean;
@@ -23,15 +25,19 @@ export function CloudDeck({
 }) {
   const mesh = useRef<Mesh>(null);
   const listener = useMemo(()=>({rotation:new Matrix3(), relative:new Matrix4()}),[]);
-  const defines = useMemo(() => (world === 'neptune' ? { NEPTUNE: 1 } : {}), [world]);
+  const defines = useMemo(() => rings ? { SATURN: 1 } : world === 'neptune' ? { NEPTUNE: 1 } : {}, [rings, world]);
   const uniforms = useMemo(() => ({
     ...cloudUniforms(world),
+    ...(rings && {
+      ringBands: { value: rings },
+      ringWindow: { value: new Vector2(ringFrames.saturn.inner, ringFrames.saturn.outer).divideScalar(ringFrames.saturn.radius) },
+    }),
     eye: { value: new Vector3() },
     sun: { value: new Vector3() },
     seconds: { value: 0 },
     storm: { value: new Vector4(0,0,0,0) },
     opacity: { value: 0 },
-  }), [world]);
+  }), [world, rings]);
   useEffect(() => () => uniforms.field.value.dispose(), [uniforms]);
   useFrame(({ camera }, dt) => {
     const m = mesh.current;

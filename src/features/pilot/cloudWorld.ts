@@ -26,7 +26,7 @@ export const weather = {
     haze: 5.1,
     speed: 0.019,
     brief:
-      'Broad golden bands. Look around for the rings. Their visible arc depends on the site and heading.',
+      'Broad golden bands. Look around for the rings. Their visible arc depends on the site and heading. When the rings lie between the clouds and the Sun, the dense B ring casts a dark band and sunlight through the Cassini Division can leave a bright stripe. The opacity is illustrative.',
   },
   uranus: {
     sky: [0.15, 0.39, 0.425],
@@ -58,4 +58,10 @@ export const weather = {
 export type CloudWorld = keyof typeof weather;
 export function cloudWorld(id?: string): id is CloudWorld {
   return !!id && Object.hasOwn(weather, id);
+}
+
+export function cloudShadowAnswer(world: string, question: string) {
+  if (world !== 'saturn' || !/^(?:what|why|where|how|can|do|does|are|is|tell me|explain)\b/i.test(question.trim())) return;
+  if (/\b(?:ring shadows?|shadows? (?:on|across) the clouds|(?:those|these|the) shadows|bright (?:stripe|band|lane)|dark bands?)\b/i.test(question))
+    return 'The B ring blocks much of the sunlight. More light passes through the Cassini Division, so a dark gap in the rings can paint a bright stripe on Saturn. Cassini photographed this effect. The cloud colors and shadow strength here are illustrative.';
 }

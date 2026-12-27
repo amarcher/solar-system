@@ -385,6 +385,46 @@ try {
         await press('Close');
       }
       if (!touch && !rock) assert.ok(still.at(-1).clock > still[2].clock);
+      if (id === 'saturn') {
+        // Hold the clock and aim the sunlight through the middle of the
+        // B ring. Move only the shadow sampler out of reach for the control.
+        const result = await page.evaluate(async () => {
+          const { eye, sun, ringWindow } = deck.material.uniforms;
+          const windowSize = ringWindow.value.clone();
+          const prior = deck.onBeforeRender;
+          const source = document.querySelector('[data-solar-canvas] canvas');
+          const ctx = new OffscreenCanvas(120, 80).getContext('2d', { willReadFrequently: true });
+          async function read(through, rings) {
+            deck.onBeforeRender = () => {
+              const bank = eye.value.clone().setLength(1.008);
+              const light = bank.clone().setY(0).setLength(1.73).sub(bank);
+              if (!through) light.y *= -1;
+              sun.value.copy(light.normalize());
+            };
+            if (rings) ringWindow.value.copy(windowSize);
+            else ringWindow.value.set(10, 11);
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+            ctx.drawImage(source, 0, 0, 120, 80);
+            const data = ctx.getImageData(15, 55, 90, 20).data;
+            let sum = 0;
+            for (let j = 1; j < data.length; j += 4) sum += data[j];
+            return sum / (90 * 20);
+          }
+          try {
+            return {
+              shade: await read(true, true), clear: await read(true, false),
+              opposite: await read(false, true), control: await read(false, false),
+            };
+          } finally {
+            deck.onBeforeRender = prior;
+            ringWindow.value.copy(windowSize);
+          }
+        });
+        console.log('Saturn cloud light', result);
+        assert.ok(result.shade > 15 && result.clear - result.shade > 12);
+        assert.ok(Math.abs(result.control - result.opposite) < 1);
+      }
       await dock('Fly');
       await page.keyboard.press('e');
       const higher = await run(36);

@@ -320,7 +320,7 @@ export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, olymp
           {lighting && rockyWorld(planet.id) && <MoonTerrain key={planet.id} id={planet.id} radius={planet.visualRadius} lighting={lighting}/>}
           {lighting && (planet.id === 'venus' || planet.id === 'mars') && <RockySky id={planet.id} radius={planet.visualRadius} lighting={lighting}/>}
           {/* Only the web pilot descends through this layer. XR uses CloudFlightView. */}
-          {lighting && cloudFlight && cloudWorld(planet.id) && <CloudDeck lightning={lightning} sound={cloudSound} moving={cruising} world={planet.id} radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
+          {lighting && cloudFlight && cloudWorld(planet.id) && <CloudDeck rings={planet.id === 'saturn' ? bands : undefined} lightning={lightning} sound={cloudSound} moving={cruising} world={planet.id} radius={planet.visualRadius} lighting={lighting} paused={paused}/>}
         </mesh>
 
         {teachingPhases && !lighting && planet.id === 'earth' && (

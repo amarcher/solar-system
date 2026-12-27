@@ -101,3 +101,36 @@ it('places the Cassini Division ahead at entry and higher as we fly north', () =
   expect(flight.ringReading('What is that gap?')).toContain('Cassini Division');
   expect(flight.ringReading('How fast is the wind?')).toBeUndefined();
 });
+
+it.each([east, new Vector3(0, 0, -1)])('crosses the A ring shadow, Division and B ring shadow from a level hover', gaze => {
+  const flight = new CloudFlight(new Vector3(), gaze, true, 'saturn');
+  const radius = () => {
+    const bank = flight.eye.clone().setLength(1.008);
+    const t = -bank.y / flight.sun.y;
+    expect(t).toBeGreaterThan(0);
+    return bank.addScaledVector(flight.sun, t).length() * ringFrames.saturn.radius;
+  };
+  flight.command('fly', gaze);
+  expect(flight.command('shadow', gaze)).toBe(true);
+  expect(flight.moving).toBe(false);
+  const start = radius();
+  tick(flight);
+  expect(radius()).toBe(start);
+  expect(start).toBeGreaterThan(saturnBands['A ring'][0]);
+  expect(start).toBeLessThan(saturnBands['A ring'][1]);
+  const [inner, outer] = saturnBands['Cassini Division'];
+  flight.command('fly', gaze);
+  const route = Array.from({ length: 14 }, () => { tick(flight); return radius(); });
+  expect(route.some(r => r > inner && r < outer)).toBe(true);
+  expect(route.at(-1)).toBeLessThan(inner);
+  expect(route.at(-1)).toBeGreaterThan(saturnBands['B ring'][0]);
+});
+
+it('reserves ring shadow travel for an explicit request in Saturn’s clouds', () => {
+  expect(cloudAction('Show me the ring shadows', true, 'saturn')).toBe('shadow');
+  expect(cloudAction('What are the ring shadows?', true, 'saturn')).toBeUndefined();
+  expect(cloudAction('Show me the ring shadows', false, 'saturn')).toBeUndefined();
+  expect(cloudAction('Show me the ring shadows', true, 'uranus')).toBeUndefined();
+  const visit = new CloudFlight(new Vector3(), east, false, 'saturn');
+  expect(visit.ringReading('What is the bright stripe?')).toContain('Cassini Division');
+});
