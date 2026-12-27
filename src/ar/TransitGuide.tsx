@@ -7,9 +7,9 @@ import { EuropaSightline } from '../features/pilot/EuropaSightline';
 import {
   placeShadow,
   shadowCenter,
-  shadowReport,
+  transitReading,
   type ShadowMesh,
-  diskContact, fullTransit,
+  diskContact, type TransitStop,
   transitRadius,
   placeSightline,
   type SightlineMesh,
@@ -33,7 +33,7 @@ export function TransitGuide({
   sunlight: Vector3;
   onIce: boolean;
   room: { radiusBoost: number };
-  report: (state: string, full: boolean) => void;
+  report: (state: string, stop?: TransitStop) => void;
 }) {
   const shadow = useRef<ShadowMesh>(null);
   const sightline = useRef<SightlineMesh>(null);
@@ -59,12 +59,10 @@ export function TransitGuide({
       else shadow.current.visible = false;
     }
     const contact = diskContact(near.subVectors(io, eye), far.subVectors(jupiter, eye), ioRadius, size);
-    const ioShadow = shadowReport(hit, jupiter, eye);
-    const europaHit = shadowCenter(europa, jupiter, sunlight, size, scratch.hit) ? scratch.hit : null;
-    const state = contact + ' ' + ioShadow + ' ' + shadowReport(europaHit, jupiter, eye, 'Europa');
+    const { status: state, stop } = transitReading(contact, hit, europa, jupiter, eye, sunlight, size);
     if (last.current !== state) {
       last.current = state;
-      report(state, contact === fullTransit);
+      report(state, stop);
     }
   }, -0.75);
   // Continue measuring the same rays while looking through the cone.

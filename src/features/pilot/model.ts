@@ -138,7 +138,7 @@ export type Pilot = {
   instant: boolean;
   transit?: boolean;
   ioCrossing?: string;
-  reportCrossing?: (status: string, full: boolean) => void;
+  reportCrossing?: (status: string, stop?: import('./ioTransit').TransitStop) => void;
   iceShot?: boolean;
   ringPlane?: boolean;
   tideSource?: import('./tideSource').TideSource;

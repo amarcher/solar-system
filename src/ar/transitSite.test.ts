@@ -3,7 +3,8 @@ import { Object3D, Quaternion, Vector3 } from 'three';
 import { eyeHeight, siteUp } from '../features/pilot/relief';
 import { getMoonById } from '../data/moons';
 import { moonVisualRadius } from '../utils/moonFraming';
-import { transitRequest, transitSite } from './transitSite';
+import { transitRequest } from '../features/pilot/ioTransit';
+import { transitSite } from './transitSite';
 
 it('keeps the cone tip at the original tracked head position as Europa revolves, with room to lean', () => {
   const radius = moonVisualRadius(getMoonById('europa')!.diameter);

@@ -51,6 +51,10 @@ try {
         if (io && jupiter && light?.localMoons) {
           const caster = light.localMoons.value.find((v) => Math.abs(v.w - io.size) < 1e-6);
           if (window.omitIo && caster) caster.w = 0;
+          if (window.omitEuropa && europa) {
+            const ice = light.localMoons.value.find((v) => Math.abs(v.w - europa.size) < 1e-6);
+            if (ice) ice.w = 0;
+          }
           if (path?.visible) {
             const end = (y) => path.localToWorld(eye.position.clone().set(0, y, 0)).sub(eye.position);
             const hit = end(-0.5);
@@ -248,8 +252,60 @@ try {
     assert.ok(held.slice(-24).every(row => Math.abs(row.gap - final.gap) < 1e-7));
     console.log('Full disk from Europa, first contact and stop', first, final.gap, final.r);
     if(process.env.SHOTS) await p.screenshot({path:'/tmp/io-held-'+(portrait?'phone':'desktop')+'.png'});
-    await p.keyboard.press('Space');
-    assert.ok(Math.abs((await run(20)).at(-1).gap - final.gap) > .001);
+    if (!process.env.PAIR || !portrait) {
+      await p.keyboard.press('Space');
+      assert.ok(Math.abs((await run(20)).at(-1).gap - final.gap) > .001);
+    }
+    if (process.env.PAIR) {
+      if (portrait) {
+        const stop = p.getByRole('button', { name: 'Replay and pause at both shadows' });
+        if (!(await stop.isVisible())) {
+          const more = p.getByRole('button', { name: 'More', exact: true });
+          if (!(await more.isVisible())) await p.touchscreen.tap(35, 155);
+          await more.tap();
+        }
+        await stop.tap();
+      } else {
+        await p.keyboard.press('v');
+        await field.fill('Show me both shadows');
+        await field.press('Enter');
+        await field.waitFor({ state: 'hidden' });
+      }
+      const pair = await run(300);
+      const last = pair.at(-1);
+      console.log('Io and Jupiter centers', last.screens[0], last.screens[2]);
+      assert.ok(last.gap > 0 && pair.some((row) => row.gap < -2 * row.r));
+      assert.ok(pair.slice(-24).every((row) => Math.abs(row.gap - last.gap) < 1e-7));
+      if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-pair-' + (portrait ? 'phone' : 'desktop') + '.png' });
+      // Disable one caster at a time in the same held frame. Each should
+      // reveal a separate patch of brighter clouds, with Europa's larger.
+      const pixels = await p.evaluate(async () => {
+        const source = document.querySelector('[data-solar-canvas] canvas');
+        const { width, height } = source;
+        const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
+        async function read(id) {
+          window.omitIo = id === 'io';
+          window.omitEuropa = id === 'europa';
+          await new Promise(requestAnimationFrame);
+          ctx.drawImage(source, 0, 0);
+          return ctx.getImageData(0, 0, width, height).data;
+        }
+        const before = await read(), io = await read('io'), europa = await read('europa'), after = await read();
+        const counts = { io: 0, europa: 0, overlap: 0, drift: 0 };
+        for (let i = 1; i < before.length; i += 4) {
+          const a = io[i] - before[i] > 15, b = europa[i] - before[i] > 15;
+          if (a) counts.io++;
+          if (b) counts.europa++;
+          if (a && b) counts.overlap++;
+          if (Math.abs(after[i] - before[i]) > 2) counts.drift++;
+        }
+        return counts;
+      });
+      console.log('Shadow pair pixels', pixels);
+      assert.ok(pixels.io > 100 && pixels.europa > pixels.io && pixels.overlap < 10 && pixels.drift < 10);
+      await p.keyboard.press('Space');
+      assert.ok(Math.abs((await run(15)).at(-1).gap - last.gap) > .001);
+    }
     if (folder)
       await Promise.all(
         rows.map((v, i) => writeFile(folder + '/' + i + '.jpg', Buffer.from(v.image, 'base64'))),

@@ -179,7 +179,10 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
       // The hollow marker is the reference for an entire measured lap.
       // Hold Jupiter's accelerated year while this scale is on screen.
       const measuring = !countFocus && !visit?.pilot?.cinema && clock?.comparingCallisto();
-      if (!(resonance && (clock?.scrubbing || measuring)))
+      // An accelerated Jupiter year would swing the light away from
+      // Europa during the transit. Keep the moons moving under a fixed Sun.
+      const transitYear = planet.id === 'jupiter' && visit?.pilot?.place.ioPass;
+      if (!(resonance && (clock?.scrubbing || measuring)) && !transitYear)
         angleRef.current -= delta * planet.orbitSpeed * (lunarVisit || slowRotatorVisit ? 0.15 : 1);
     }
     if (!paused && planet.id === 'jupiter') visit?.pilot?.cloudSky?.advance(delta);

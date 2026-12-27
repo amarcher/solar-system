@@ -165,7 +165,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       ' — ' +
       (aim.cruise?.moving ? 'flying over' : aim.cruise ? 'hovering above' : 'standing on') +
       ' Europa’s ice. Offer “rise from Europa” for a staged ascent to the three resonant moons. The reddish fractures and ridges are an artist’s impression. Motion is accelerated. Ask “Which moons are above the horizon?” or “Where is Io?” for a live reading. “Look at Io”, “look at Ganymede” and “look at Callisto” turn once from here without landing or locking on. Offer “start flying”, “hover” or “show me Jupiter’s tides”.';
-  if (place.feature === 'io-transit') scene += ' Offer “pause at full transit” to replay until Io is entirely in front of Jupiter as seen from Europa. ';
+  if (place.feature === 'io-transit') scene += ' Offer “show me both shadows” to replay until Io clears Jupiter or “pause at full transit” to replay until Io is entirely in front of Jupiter as seen from Europa. ';
   if (place.ioPass && place.level === 'orbit')
     scene +=
       ' Same staged Io passage with compressed distances. Io travels on the inner orbit. ' +
@@ -208,7 +208,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene +=
       ' Staged Io transit from Europa, with compressed distances and enlarged disks. No date prediction. Io orbits closer to Jupiter and overtakes Europa. ' +
       (pilot.ioCrossing ?? 'Wait for the viewing geometry.') +
-      ' The dark spot is cast by Io blocking sunlight when its shadow reaches Jupiter. The camera can turn away. Offer “show this from above” or “replay the Io transit”.';
+      ' Check both shadow centers before identifying a dark patch. In this model Europa casts the larger shadow. The camera can turn away. Offer “show this from above” or “replay the Io transit”.';
   if (name === 'moon' && place.level === 'surface')
     scene +=
       ' — ' +

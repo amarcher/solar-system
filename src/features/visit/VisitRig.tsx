@@ -46,7 +46,7 @@ import { vertex, beams, glow } from '../../components/scene/SolarLight';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { Planet } from '../../types/celestialBody';
 import { getMoonById } from '../../data/moons';
-import { fullTransit, placeShadow, shadowCenter, shadowReport, type ShadowMesh, diskContact, transitRadius, placeSightline, type SightlineMesh } from '../pilot/ioTransit';
+import { transitReading, placeShadow, shadowCenter, type ShadowMesh, diskContact, transitRadius, placeSightline, type SightlineMesh } from '../pilot/ioTransit';
 import { galilean } from '../pilot/galileanSky';
 import { horizonBand } from '../pilot/expedition';
 import { europaObserver } from '../pilot/flight';
@@ -1019,10 +1019,11 @@ export function VisitRig({
         const hit = shadowCenter(io, center, axis, r, scratch.shadowHit) ? scratch.shadowHit : null;
         if (path && hit && cone?.visible)
           placeShadow(path, io, hit, center, axis, radius, cone.material.uniforms.fade.value);
-        if (pilot.reportCrossing) {
+        const europa = getMoonPosition('europa');
+        if (pilot.reportCrossing && europa) {
           const contact = diskContact(right.subVectors(io, observer), up.subVectors(center, observer), radius, r);
-          const status = contact + ' ' + shadowReport(hit, center, observer);
-          if (pilot.ioCrossing !== status) pilot.reportCrossing(status, contact === fullTransit);
+          const { status, stop } = transitReading(contact, hit, europa, center, observer, axis, r);
+          if (pilot.ioCrossing !== status) pilot.reportCrossing(status, stop);
         }
       }
     }
@@ -1109,7 +1110,12 @@ export function VisitRig({
     const portrait = pose?.dated
       ? MathUtils.smoothstep(1 - aspect, 0, 0.5) * MathUtils.smoothstep(target, 100, 130)
       : 0;
-    camera.fov = configureLens(lens, target + 18 * portrait, aspect, amount);
+    // Fit the departing Io beside Jupiter on narrow screens. Widen the
+    // projected sky only at wide angles, leaving close-up lenses alone.
+    const transitSky = pilot?.place.feature === 'io-transit'
+      ? amount * (1 - MathUtils.smoothstep(aspect, .45, .78)) * MathUtils.smoothstep(target, 70, 105)
+      : 0;
+    camera.fov = configureLens(lens, target + 18 * portrait + transitSky * Math.min(50, 160 - target), aspect, amount);
     // The telephoto skyline is about 530 m away. Keep it at native 2 m
     // spacing even when its tiles would normally switch to coarse geometry.
     camera.userData.terrainDetailMeters = pose?.eclipse === 'telephoto' ? 640 : 0;
