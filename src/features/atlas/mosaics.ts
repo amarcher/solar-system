@@ -1,3 +1,4 @@
+import { angel, angelBrief, angelGuide } from './snowAngel';
 import { lmc, lmcOffset, lmcGuide, lmcSpan } from './lmc';
 import { spiral, spiralBrief } from './spiral';
 import { fornax, fornaxBrief, fornaxOffset, fornaxSpan } from './fornax';
@@ -96,6 +97,7 @@ const roman = {
   credit: core.credit,
 };
 export function mosaicFor(id: string) {
+  if (id === 's106') return angel;
   if (id === 'lmc') return lmc;
   if (id === 'fornax-a') return fornax;
   if (id === 'roman-orion') return romanOrion;
@@ -171,6 +173,11 @@ export function exposureBrief(state: Exposure, image?: Mosaic) {
         '. Source ' +
         northern.source
       );
+  }
+  if (image === angel) {
+    if (state === 'loading') return '[Sky map] Opening the 2011 Hubble view of S106. Wait for confirmation.';
+    if (state === 'photo') return '[Sky map] ' + angelBrief + ' ' + angelGuide + ' Credit ' + angel.credit + '. ' + angel.source;
+    return '[Sky map] Hubble image unavailable. The S106 field is marked.';
   }
   if (image === spiral) {
     if (state === 'loading') return '[Sky map] Opening a separate Webb infrared image of NGC 1365 from 2022. Wait for confirmation.';

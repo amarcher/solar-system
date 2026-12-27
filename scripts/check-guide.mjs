@@ -3992,6 +3992,29 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.S106) {
+    await p.waitForFunction(() => window.session);
+    await say('Any news about the Celestial Snow Angel?');
+    const report = await tool('get_astronomy_news', {});
+    assert.match(report, /s106-the-celestial-snow-angel/);
+    const headline = p.locator('.news-reader h2 a');
+    const url = await headline.getAttribute('href');
+    assert.match(url, /s106-the-celestial-snow-angel/);
+    await say('Show me the image');
+    await p.locator('.atlas footer').waitFor();
+    await wait('S106 IR');
+    await say('Find the young star');
+    await wait('dusty region');
+    await p.locator('.atlas__ring').waitFor();
+    await say('Show me the right wing');
+    await wait('blue ripples');
+    await say('Back to the story');
+    assert.equal(await headline.getAttribute('href'), url);
+    assert.deepEqual(errors, []);
+    console.log('Stella followed S106 to both Hubble details and back');
+    await browser.close();
+    process.exit(0);
+  }
   if(process.env.LMC){
     await p.waitForFunction(()=>window.session);
     await say('Any news about the Large Magellanic Cloud?');

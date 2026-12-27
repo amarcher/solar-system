@@ -8,6 +8,8 @@ it.each([
   ['Show me any news about the Moon please.', 'Moon'],
   ['Is there any news about black holes?', 'black holes'],
   ['Any Io news?', 'Io'],
+  ['Any news about the Celestial Snow Angel?', 'S106'],
+  ['News about S 106', 'S106'],
   ['Any news about Juno?', 'Juno'],
   ['The latest Webb headlines', 'Webb'],
   ['What is the latest on the Milky Way?', 'Milky Way'],

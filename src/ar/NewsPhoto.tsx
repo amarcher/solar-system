@@ -1,3 +1,4 @@
+import { angel } from '../features/atlas/snowAngel';
 import { lmc, lmcSpan } from '../features/atlas/lmc';
 import { WindTrails } from './WindTrails';
 import { MelasRelief } from './MelasRelief';
@@ -97,7 +98,7 @@ export function NewsPhoto({ view, report, select, drag, finishRoute, windGrid }:
     : clipper
     ? view.divider?.value === 0 ? 'Longer wavelength' : view.divider?.value === 1 ? 'Two bands' : image.label
     : view.divider?.value === 0 ? 'Terra · 2026' : view.divider?.value === 1 ? 'Terra · 2000' : image.label;
-  const text = view.relief ? view.status === 'failed' ? 'Terrain unavailable' : reliefCaption(view.relief) : view.status === 'failed' ? 'Image unavailable' : view.coast && view.coast.mode !== 'coast' ? 'Kraken · Imagined relief' : comparison && view.winds !== 'off' ? windGrid === null ? 'Wind unavailable' : 'Wind model · 2019' : caption;
+  const text = view.relief ? view.status === 'failed' ? 'Terrain unavailable' : reliefCaption(view.relief) : view.status === 'failed' ? 'Image unavailable' : view.coast && view.coast.mode !== 'coast' ? 'Kraken · Imagined relief' : comparison && view.winds !== 'off' ? windGrid === null ? 'Wind unavailable' : 'Wind model · 2019' : image === angel ? 'S106 · Hubble · NASA & ESA' : caption;
   const attribution = useMemo(() => creditTexture(image === huygens
     ? 'Huygens landed outside Dragonfly’s planned landing region. ' + image.credit
     : image.credit), [image]);

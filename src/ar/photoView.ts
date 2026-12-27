@@ -1,3 +1,4 @@
+import { angel, angelBrief, angelGuide, angelRequest, angelSpots } from '../features/atlas/snowAngel';
 import { ringPhoto, ringPhotoBrief, ringPhotoRequest } from '../features/pilot/ringPhoto';
 import { selfie, selfieBrief, selfieBridge, selfieCommand, selfieSpots } from '../features/curiosity/selfie';
 import { lmc, lmcSpots, lmcGuide, lmcRequest, lmcSpan } from '../features/atlas/lmc';
@@ -317,11 +318,11 @@ export function photoBrief(view: PhotoView, immersive=false) {
   return [
     '[Headset photo] ' + view.image.label + '. Credit ' + view.image.credit + '.',
     'Enlarged flat telescope image, not the actual angular size or a 3D reconstruction.',
-    image === lmc ? lmcGuide : image === spiral ? spiralBrief : image === fornax ? fornaxBrief + " " + fornaxProcessing : image === romanOrion ? orionBrief : image === abell ? abellBrief : image.telescope === 'Roman' ? 'Infrared mosaic with assigned colors. The black hole itself is unresolved.' : '',
+    image === angel ? angelBrief : image === lmc ? lmcGuide : image === spiral ? spiralBrief : image === fornax ? fornaxBrief + " " + fornaxProcessing : image === romanOrion ? orionBrief : image === abell ? abellBrief : image.telescope === 'Roman' ? 'Infrared mosaic with assigned colors. The black hole itself is unresolved.' : '',
     image === romanOrion || image === mosaicFor('orion') ? orionOffer : '',
     !view.fromReport ? 'Archive photograph. Do not describe it as a current news image.' : '',
     view.image === mosaicFor('orion') ? 'The Orion Nebula mosaic includes ground-based imagery. The Trapezium stars illuminate the nebula.' :
-    view.marker ?? (image === spiral ? 'Offer “find the galaxy center” or “show me the spiral arm”.' : image === lmc || image === abell || image === fornax || image === romanOrion ? '' : view.image === supernova ? 'Offer “where is the supernova?”' :
+    view.marker ?? (image === angel ? angelGuide : image === spiral ? 'Offer “find the galaxy center” or “show me the spiral arm”.' : image === lmc || image === abell || image === fornax || image === romanOrion ? '' : view.image === supernova ? 'Offer “where is the supernova?”' :
       view.image === northern ? 'Offer “show me the first globule”.' : 'Offer “where is Sagittarius A star?”'),
     view.detail ? 'A detail is enlarged. Select again for the full frame.' : 'Point and select a detail to enlarge it.',
     view.fromReport ? 'Offer “back to the story” to hear the report.' : '',
@@ -463,11 +464,12 @@ export function pointOut(view: PhotoView, message: string): PhotoView | undefine
     const target = pinpoint(view.image.instrument === 'radar', text);
     return target && {...view, credits:false, ...target};
   }
-  if (view.image === spiral) {
-    const index = spiralRequest(message);
+  if (view.image === spiral || view.image === angel) {
+    const snow = view.image === angel;
+    const index = snow ? angelRequest(message) : spiralRequest(message);
     if (index === undefined) return;
-    const spot = spiralSpots[index];
-    return {...view, marker:'The gold ring marks the '+spot.name.toLowerCase()+'. '+spot.brief, credits:false, detail:new Vector2(.5+spot.x,.5-spot.y/spiral.ratio)};
+    const spot = (snow ? angelSpots : spiralSpots)[index];
+    return {...view, marker:'The gold ring marks the '+spot.name.toLowerCase()+'. '+spot.brief, credits:false, detail:new Vector2(.5+spot.x,.5-spot.y/(snow ? angel : spiral).ratio)};
   }
   if (view.image === lmc) {
     const galaxy = lmcRequest(message);
@@ -533,6 +535,7 @@ export function landmark(view: PhotoView) {
     if (view.marker && view.feature === 'Ligeia Mare') return 'Punga Mare';
     return 'Kraken Mare';
   }
+  if (view.image === angel) return angelSpots[view.marker && view.detail && view.detail.x < .5 ? 1 : 0].name;
   if (view.image === spiral) return spiralSpots[view.marker && view.detail && view.detail.x > .5 ? 1 : 0].name;
   if (view.image === lmc) return lmcSpots[view.galaxy === 0 ? 1 : 0].name;
   if (view.image === fornax) return fornaxSpots[view.galaxy === 0 ? 1 : 0].name;

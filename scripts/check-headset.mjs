@@ -267,7 +267,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.MOONFALL || process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.RADAR_VISIT || process.env.STRANGE || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.SELFIE || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.MOONFALL || process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.RADAR_VISIT || process.env.STRANGE || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.SELFIE || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.S106 || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -6589,6 +6589,25 @@ try {
       await browser.close();
       process.exit(0);
     }
+    if (process.env.S106) {
+      await say('News about the Celestial Snow Angel');
+      await context('separate Hubble view');
+      await say('Show me the image');
+      await context('S106 IR');
+      await p.waitForFunction(() => scene.getObjectByName('Telescope photograph')?.material.map.image.src.endsWith('heic1118a.jpg'));
+      await say('Find the young star');
+      await context('dusty region');
+      await say('Show me the right wing');
+      await context('blue ripples');
+      await say('Back to the story');
+      await context('separate Hubble view');
+      await say('Show me the Hubble image of S106');
+      await context('S106 IR');
+      assert.deepEqual(guideErrors, []);
+      console.log(room ? 'AR' : 'VR', 'Stella followed the S106 feature and reopened the photograph by name');
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.PHOTOS) {
       const mode = room ? 'AR' : 'VR';
       const log = async () => console.log(mode, await p.evaluate(() => messages.at(-1)?.slice(0,210)));
@@ -9928,6 +9947,13 @@ try {
       await panel('NGC 1916');
       await shot(mode+'-lmc-nebula');
       await click('Next photo');
+      await check('heic1118a.jpg');
+      await click('Dusty waist');
+      await panel('Right wing');
+      await shot(mode+'-s106-waist');
+      await click('Right wing');
+      await panel('Dusty waist');
+      await click('Next photo');
       await check('roman-orion.jpg');
       assert.ok(await page.evaluate(()=>!panels()['Sagittarius A*']));
       await shot(mode+'-roman-orion');
@@ -9935,6 +9961,8 @@ try {
       await check('heic0601a.jpg');
       await click('Previous photo');
       await check('roman-orion.jpg');
+      await click('Previous photo');
+      await check('heic1118a.jpg');
       await click('Previous photo');
       await check('lmc.webp');
       await click('Previous photo');

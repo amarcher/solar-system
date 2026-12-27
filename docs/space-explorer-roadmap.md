@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Find the star shaping the wings of S106
+
+[Open the story](https://spaceexplorer.tech/?story=s106) or [go straight to the photograph](https://spaceexplorer.tech/?atlas=s106&image=hubble). Choose the picture or ask Stella “Show me the image.” Choose ◎ to visit the waist, the right wing and the wide view. Try “Find the young star” and “Show me the right wing.” In the headset, ask for “the Hubble image of S106” or browse Telescope photos between the Large Magellanic Cloud and Roman’s Orion. Use the detail button for each stop and select the enlarged photo to pull back.
+
+The [2011 Hubble view](assets/s106.md) is a separate observation of the region featured by NASA in December 2026. The guide points out regions in the image, with no simulated depth.
+
+Run `node scripts/check-photo-browser.mjs http://localhost:4478` and `ARCHIVE=1 node scripts/check-headset.mjs http://localhost:4478` against a built preview. While the December 25 item is in the feed, run `S106=1 node scripts/check-guide.mjs http://localhost:4396` against the scripted Stella server. For stereo use `S106=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4478` and repeat with `ROOM_GUIDE=1`.
+
 ### Fly through Saturn’s ring shadows
 
 [Start above the ring shadows](https://spaceexplorer.tech/planets/saturn?scene=orbit&clouds=1&shot=ring-shadow). Press F or tap Fly. Without steering, the bright stripe passes beneath you in the first few seconds. Press F again to hover. Under More, return to the start or copy the flight link. The link always starts in a hover. From Saturn in Explore, ask Stella “Show me the ring shadows” or choose the arc over two lines under More. Back returns to the previous visit.

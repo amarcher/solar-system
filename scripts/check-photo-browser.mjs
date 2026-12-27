@@ -22,6 +22,19 @@ try {
     });
     // Isolate rendered pixels from loading status, controls and attribution.
     await p.addInitScript(()=>{
+      // Wait for the actual tile uploads. The footer only confirms that
+      // the base field loaded, and the two crops can arrive on later frames.
+      window.fornaxTiles = new Set();
+      const gl = WebGL2RenderingContext.prototype;
+      for (const name of ['texImage2D', 'texSubImage2D']) {
+        const upload = gl[name];
+        gl[name] = function (...args) {
+          const result = upload.apply(this, args);
+          const src = args.at(-1)?.src;
+          if (src && /\/fornax-(core|spiral)\.webp$/.test(src)) window.fornaxTiles.add(src);
+          return result;
+        };
+      }
       const context=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,options){
         return context.call(this,type,type==='webgl2'?{...options,preserveDrawingBuffer:true}:options);
@@ -108,6 +121,7 @@ try {
     assert.ok(wide.equals(last),'wide view did not survive both flights');
     await press('Next photo');
     await loaded('fornax-a');
+    await p.waitForFunction(() => window.fornaxTiles.size === 2);
     const pair=await frame();
     for (const detail of ['core','spiral','wide']) {
       await press('Explore next galaxy detail');
@@ -118,6 +132,19 @@ try {
     }
     await press('Next photo');
     await loaded('lmc');
+    await press('Next photo');
+    await loaded('s106');
+    const snow = await frame();
+    let previous = snow;
+    for (const detail of ['waist', 'wing', 'wide']) {
+      await press('Explore next S106 detail');
+      await p.waitForTimeout(touch ? 240 : 2300);
+      const rendered = await frame();
+      assert.equal(rendered.equals(snow), detail === 'wide');
+      assert.ok(!rendered.equals(previous));
+      previous = rendered;
+      if (process.env.SHOTS) await p.screenshot({path:'/tmp/s106-'+detail+touch+'.png'});
+    }
     await press('Next photo');
     await loaded('roman-orion');
     assert.match(await p.locator('.atlas header span').innerText(), /Orion · Roman/);
