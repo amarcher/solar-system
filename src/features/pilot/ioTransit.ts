@@ -1,5 +1,6 @@
 import { Vector3, type Mesh, type CylinderGeometry, type ConeGeometry, type ShaderMaterial } from 'three';
 
+import { getMoonById } from '../../data/moons';
 import { moonVisualRadius } from '../../utils/moonFraming';
 
 // From Europa, the normal Explore minimum makes nearby Io almost as wide
@@ -7,6 +8,12 @@ import { moonVisualRadius } from '../../utils/moonFraming';
 export const transitRadius = (diameter: number) => moonVisualRadius(diameter) * 0.38;
 
 const separate = 'The disks are separate.';
+export const transitRadii = {
+  io: transitRadius(getMoonById('io')!.diameter),
+  europa: moonVisualRadius(getMoonById('europa')!.diameter),
+};
+export type Caster = keyof typeof transitRadii;
+
 export const fullTransit = 'Io is fully projected against Jupiter.';
 export const transitCue = 'Replaying from the start. Wait for confirmation that the entire disk of Io is in front of Jupiter as seen from Europa.';
 export function transitStopRequest(message: string) {
@@ -52,14 +59,14 @@ export function placeSightline(
   cone.visible = cone.material.uniforms.fade.value > 0;
 }
 
-// The local lamp sends parallel rays. Intersect the ray behind Io with
+// The local lamp sends parallel rays. Intersect the ray behind a moon with
 // Jupiter's sunward surface. A grazing penumbra can outlast the center.
-export function shadowCenter(io: Vector3, center: Vector3, sun: Vector3, radius: number, hit: Vector3) {
-  hit.subVectors(io, center);
+export function shadowCenter(caster: Vector3, center: Vector3, sun: Vector3, radius: number, hit: Vector3) {
+  hit.subVectors(caster, center);
   const depth = hit.dot(sun);
   const chord2 = radius * radius - (hit.lengthSq() - depth * depth);
   if (depth <= 0 || chord2 <= 0) return false;
-  hit.copy(io).addScaledVector(sun, Math.sqrt(chord2) - depth);
+  hit.copy(caster).addScaledVector(sun, Math.sqrt(chord2) - depth);
   return true;
 }
 
@@ -76,22 +83,36 @@ export function shadowReport(hit: Vector3 | null, center: Vector3, observer: Vec
   );
 }
 
-export function placeShadow(
-  path: ShadowMesh,
-  io: Vector3,
+// The solid surface hit has already passed the lens and occlusion tests.
+// Use the same parallel ray and half-light boundary as solarVisibility.
+export function castsOn(point: Vector3, caster: Vector3, sun: Vector3, radius: number) {
+  const depth = right.subVectors(caster, point).dot(sun);
+  return depth > 0 && right.addScaledVector(sun, -depth).lengthSq() < radius * radius;
+}
+
+export function traceShadow(
+  path: ShadowMesh | null,
+  caster: Vector3,
   hit: Vector3,
   center: Vector3,
   sun: Vector3,
-  radius: number,
+  planetRadius: number,
+  moon: Caster,
   fade: number,
 ) {
-  const length = io.distanceTo(hit);
+  const intersects = shadowCenter(caster, center, sun, planetRadius, hit);
+  if (path) path.visible = false;
+  if (!intersects) return null;
+  if (!path || fade <= 0) return hit;
+  const radius = transitRadii[moon];
+  const length = caster.distanceTo(hit);
   const incidence = right.subVectors(hit, center).normalize().dot(sun);
-  path.position.lerpVectors(io, hit, 0.5);
+  path.position.lerpVectors(caster, hit, 0.5);
   path.scale.set(radius, length, radius);
   path.quaternion.setFromUnitVectors(north, sun);
   path.material.uniforms.fade.value = fade * Math.min(1, incidence * 4);
   path.visible = path.material.uniforms.fade.value > 0;
+  return hit;
 }
 
 // Stage the same alignment relative to the lamp on the web and in XR.
@@ -103,12 +124,9 @@ export const pairCue = 'Replaying from the start. Wait until Io clears Jupiter a
 export const pairContact = 'Io has cleared Jupiter with both shadow centers facing Europa.';
 export type TransitStop = 'full' | 'pair';
 
-const europaHit = new Vector3();
 export function transitReading(
-  contact: string, ioHit: Vector3 | null, europa: Vector3, center: Vector3,
-  observer: Vector3, sunlight: Vector3, radius: number,
+  contact: string, ioHit: Vector3 | null, second: Vector3 | null, center: Vector3, observer: Vector3,
 ) {
-  const second = shadowCenter(europa, center, sunlight, radius, europaHit) ? europaHit : null;
   const pair = contact === separate && ioHit && second &&
     facingObserver(ioHit, center, observer) && facingObserver(second, center, observer);
   const stop: TransitStop | undefined = pair ? 'pair' : contact === fullTransit ? 'full' : undefined;
@@ -133,6 +151,7 @@ export function transitRequest(message: string) {
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^(?:can|could|would) (?:we|you|i) /, '')
     .replace(/^please /, '');
+  if (/^(?:trace|follow) (?:both|the two|the) shadows$/.test(q)) return 'model';
   if (/^(?:(?:show|see|watch)(?: me| us)? (?:both|the two) shadows|(?:pause|stop|freeze|hold) (?:at (?:both|the two) shadows|when (?:both|the two) shadows (?:appear|are visible|are on jupiter)))$/.test(q))
     return 'pair';
   if (

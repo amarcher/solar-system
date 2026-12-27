@@ -2206,14 +2206,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     // Open the teaching plane once on arrival. Head movements, counted
     // laps, pair changes and return flights must never re-aim the model.
-    if (!rhythm) flight.orbitFramed = false;
-    else if (overviewGravity && flight.dragging) flight.orbitFramed = true;
-    if (!overviewGravity || lift || launchSpot || flight.dragging || flight.targetId !== 'jupiter') {
+    // Seen edge on, the two shadow paths can eclipse each other.
+    // Tilt the model about its anchor, leaving head tracking untouched.
+    const model = overviewGravity || (pass && !passSite && !active);
+    if (!rhythm && !pass) flight.orbitFramed = false;
+    else if (model && flight.dragging) flight.orbitFramed = true;
+    if (!model || lift || launchSpot || flight.dragging || flight.targetId !== 'jupiter') {
       flight.orbitGoal = undefined;
     } else if (progress === 1) {
       if (!flight.orbitFramed) {
         flight.orbitFramed = true;
-        flight.orbitGoal = frameOrbits(flight.to, trackedHead(), jupiterTilt);
+        flight.orbitGoal = frameOrbits(flight.to, trackedHead(), jupiterTilt, pass ? 'transit' : undefined);
       }
       if (flight.orbitGoal) {
         if (flight.orbitGoal(travelStep, reducedMotion)) flight.orbitGoal = undefined;
@@ -5131,7 +5134,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             return request === 'on' ? fieldBrief() : 'Tidal arrows hidden.';
           }
         }
-        if (overviewGravity) {
+        if (overviewGravity || (pass && !passSite && !active)) {
           const angle = orbitAngleRequest(question);
           if (angle) {
             const flight = flightRef.current;
@@ -5142,6 +5145,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             return 'Turning the model ' + (angle === 'above' ? 'face on' : angle === 'edge' ? 'edge on' : 'to an oblique view') +
               '. The orbit clock is unchanged. ' + angleHint;
           }
+        }
+        if (overviewGravity) {
           const quantity = gravity && accelerationRequest(question);
           if (quantity && gravity) {
             if (quantity === 'explain') return accelerationAnswer(gravity, acceleration);

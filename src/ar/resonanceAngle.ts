@@ -15,7 +15,7 @@ export function orbitAngleRequest(message: string): OrbitAngle | undefined {
 
 // Rotate the whole display about its anchor in tracking space, retaining
 // the existing line of nodes. Sample once so walking around still works.
-export function orbitTurn(turn: Quaternion, head: Vector3, anchor: Vector3, tilt: number, angle: OrbitAngle) {
+export function orbitTurn(turn: Quaternion, head: Vector3, anchor: Vector3, tilt: number, angle: OrbitAngle | 'transit') {
   const eye = head.clone().sub(anchor);
   if (eye.lengthSq() < 1e-8) return turn.clone();
   eye.normalize();
@@ -29,13 +29,14 @@ export function orbitTurn(turn: Quaternion, head: Vector3, anchor: Vector3, tilt
     axis.crossVectors(new Vector3(0,1,0), eye);
     if (axis.lengthSq() < 1e-8) axis.set(1,0,0);
   }
-  const goal = MathUtils.degToRad(angle === 'above' ? 90 : angle === 'edge' ? 0 : 58);
+  // The transit needs both shadow footprints visible above the dock.
+  const goal = MathUtils.degToRad({ above: 90, edge: 0, transit: 38, tilt: 58 }[angle]);
   return new Quaternion().setFromAxisAngle(axis.normalize(), goal - opening).multiply(turn).normalize();
 }
 
 // Allow room for the near side of Ganymede's track. Keep scale and IPD
 // untouched. A visitor-requested turn always uses their existing anchor.
-export function frameOrbits(view: {turn: Quaternion; anchor: Vector3}, head: Vector3, tilt: number, angle?: OrbitAngle) {
+export function frameOrbits(view: {turn: Quaternion; anchor: Vector3}, head: Vector3, tilt: number, angle?: OrbitAngle | 'transit') {
   const anchor = view.anchor.clone();
   const offset = anchor.clone().sub(head);
   if (!angle && offset.lengthSq() > 1e-8 && offset.length() < 1.96) {

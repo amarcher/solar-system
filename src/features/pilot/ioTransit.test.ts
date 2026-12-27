@@ -1,7 +1,7 @@
 import { pullBack, travel, type Place } from './model';
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { transitReading, transitRequest, transitButton, fullTransit, transitStopRequest, diskContact, shadowCenter, shadowReport } from './ioTransit';
+import { castsOn, transitReading, transitRequest, transitButton, fullTransit, transitStopRequest, diskContact, shadowCenter, shadowReport } from './ioTransit';
 import { guideRequest } from '../../voice/guideRequests';
 
 it('distinguishes a transit from a far-side occultation at the same bearing', () => {
@@ -95,11 +95,22 @@ it('requires the two center hits facing Europa and Io clear of the limb', () => 
   const observer = new Vector3(0,0,4);
   const hit = new Vector3(0.6,0,0.8);
   const separate = diskContact(new Vector3(2,0,-2), new Vector3(0,0,-4), 0.1, 1);
+  const newHit = new Vector3();
   const read = (io: Vector3 | null, europa: Vector3, contact = separate) =>
-    transitReading(contact,io,europa,center,observer,sun,1);
+    transitReading(contact,io,shadowCenter(europa,center,sun,1,newHit) ? newHit : null,center,observer);
   expect(read(hit,observer).stop).toBe('pair');
   expect(read(hit,observer,fullTransit).stop).toBe('full');
   expect(read(null,observer).stop).toBeUndefined();
   expect(read(hit,new Vector3(2,0,5)).stop).toBeUndefined();
   expect(read(hit.clone().negate(),observer).stop).toBeUndefined();
+});
+
+it('only picks the dark side of the half-light boundary, behind the moon', () => {
+  const sun = new Vector3(1, 0, 0);
+  const moon = new Vector3(11, 5, 2);
+  expect(castsOn(new Vector3(7, 5.09, 2), moon, sun, .1)).toBe(true);
+  expect(castsOn(new Vector3(7, 5.11, 2), moon, sun, .1)).toBe(false);
+  expect(castsOn(new Vector3(12, 5, 2), moon, sun, .1)).toBe(false);
+  expect(transitRequest('Trace both shadows')).toBe('model');
+  expect(transitRequest('Do not trace both shadows')).toBeUndefined();
 });

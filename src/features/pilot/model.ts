@@ -23,6 +23,7 @@ export type Place = {
   // Stable across camera changes. Only a new staging or replay resets the moons.
   flyover?: import('./expedition').Flyover;
   ioPass?: number;
+  trace?: import('./ioTransit').Caster;
   observerOffset?: number[];
 };
 export type Aim = {

@@ -47,13 +47,24 @@ try {
         });
         const { io, jupiter, europa } = disks;
         const path = scene.getObjectByName('Io shadow path');
-        let alignment;
+        const second = scene.getObjectByName('Europa shadow path');
+        let alignment, other;
         if (io && jupiter && light?.localMoons) {
           const caster = light.localMoons.value.find((v) => Math.abs(v.w - io.size) < 1e-6);
           if (window.omitIo && caster) caster.w = 0;
           if (window.omitEuropa && europa) {
             const ice = light.localMoons.value.find((v) => Math.abs(v.w - europa.size) < 1e-6);
             if (ice) ice.w = 0;
+          }
+          if (second?.visible) {
+            const end = (y) => second.localToWorld(eye.position.clone().set(0, y, 0)).sub(eye.position);
+            const hit = end(-0.5);
+            other = [
+              end(0.5).distanceTo(europa.v),
+              Math.abs(hit.distanceTo(jupiter.v) - jupiter.size),
+              europa.v.clone().sub(hit).normalize().distanceTo(light.solarDirection.value),
+              Math.abs(second.scale.x - europa.size),
+            ];
           }
           if (path?.visible) {
             const end = (y) => path.localToWorld(eye.position.clone().set(0, y, 0)).sub(eye.position);
@@ -71,7 +82,8 @@ try {
         if (io && jupiter && europa)
           window.gap = {
             clouds: light?.opalMix?.value,
-            alignment,
+            alignment, other,
+            fades: [path, second].map((mesh) => mesh?.visible ? mesh.material.uniforms.fade.value : 0),
             tangent: cone?.visible
               ? tangent.distanceTo(jupiter.v.clone().add(eye.position)) / jupiter.size
               : null,
@@ -291,18 +303,48 @@ try {
           return ctx.getImageData(0, 0, width, height).data;
         }
         const before = await read(), io = await read('io'), europa = await read('europa'), after = await read();
+        const centers = { io: [0, 0], europa: [0, 0] };
         const counts = { io: 0, europa: 0, overlap: 0, drift: 0 };
+        const mark = (id, i) => {
+          counts[id]++;
+          centers[id][0] += Math.floor(i / 4) % width;
+          centers[id][1] += Math.floor(i / (4 * width));
+        };
         for (let i = 1; i < before.length; i += 4) {
           const a = io[i] - before[i] > 15, b = europa[i] - before[i] > 15;
-          if (a) counts.io++;
-          if (b) counts.europa++;
+          if (a) mark('io', i);
+          if (b) mark('europa', i);
           if (a && b) counts.overlap++;
           if (Math.abs(after[i] - before[i]) > 2) counts.drift++;
         }
-        return counts;
+        const rect = source.getBoundingClientRect();
+        for (const id of ['io', 'europa']) {
+          centers[id][0] = rect.left + rect.width * centers[id][0] / (width * counts[id]);
+          centers[id][1] = rect.top + rect.height * centers[id][1] / (height * counts[id]);
+        }
+        return { ...counts, centers };
       });
       console.log('Shadow pair pixels', pixels);
       assert.ok(pixels.io > 100 && pixels.europa > pixels.io && pixels.overlap < 10 && pixels.drift < 10);
+      for (const id of ['io', 'europa']) {
+        const [x, y] = pixels.centers[id];
+        if (portrait) await p.touchscreen.tap(x, y);
+        else await p.mouse.click(x, y);
+        const up = (await run(60)).at(-1);
+        console.log('Paths from', id, up.alignment, up.other, up.fades);
+        if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-path-' + id + '-' + portrait + '.png' });
+        assert.ok(up.alignment?.every((e) => e < 1e-6) && up.other?.every((e) => e < 1e-6));
+        assert.ok(id === 'io' ? up.fades[0] > up.fades[1] : up.fades[1] > up.fades[0]);
+        assert.ok(up.position.every((v, i) => Math.abs(v - last.position[i]) < 1e-8));
+        await p.keyboard.press('c');
+        assert.deepEqual((await run(3)).at(-1).fades, [0, 0]);
+        await p.keyboard.press('c');
+        await run(4);
+        await p.keyboard.press('ArrowDown');
+        const back = (await run(65)).at(-1);
+        assert.deepEqual(back.fades, [0, 0]);
+        assert.ok(Math.abs(back.gap - last.gap) < 1e-7);
+      }
       await p.keyboard.press('Space');
       assert.ok(Math.abs((await run(15)).at(-1).gap - last.gap) > .001);
     }

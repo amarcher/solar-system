@@ -171,7 +171,8 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       ' Same staged Io passage with compressed distances. Io travels on the inner orbit. ' +
       (place.feature === 'io-transit'
         ? 'The view pulled back from Europa. ' +
-          (pilot.cinema ? '' : 'The gold cone spans Jupiter’s disk from the observer on Europa. When the shadow center hits Jupiter, blue traces the path behind Io away from the Sun. ') +
+          (pilot.cinema ? '' : 'The gold cone spans Jupiter’s disk from the observer on Europa. When the shadow centers hit Jupiter, blue traces the paths behind Io and Europa away from the Sun. The wider one belongs to Europa. ') +
+          (place.trace ? 'The visitor tapped the shadow of ' + (place.trace === 'io' ? 'Io' : 'Europa') + ' on Jupiter. ' : '') +
           'Say “back to the ice” to return. From the original observer: ' +
           (pilot.ioCrossing ?? 'wait for geometry.')
         : '');
@@ -208,7 +209,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
     scene +=
       ' Staged Io transit from Europa, with compressed distances and enlarged disks. No date prediction. Io orbits closer to Jupiter and overtakes Europa. ' +
       (pilot.ioCrossing ?? 'Wait for the viewing geometry.') +
-      ' Check both shadow centers before identifying a dark patch. In this model Europa casts the larger shadow. The camera can turn away. Offer “show this from above” or “replay the Io transit”.';
+      ' Check both shadow centers before identifying a dark patch. In this model Europa casts the larger shadow. The camera can turn away. Tap either shadow or say “trace both shadows” to pull back at the current time. Offer “show this from above” or “replay the Io transit”.';
   if (name === 'moon' && place.level === 'surface')
     scene +=
       ' — ' +

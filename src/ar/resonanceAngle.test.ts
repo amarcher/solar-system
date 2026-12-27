@@ -10,7 +10,7 @@ it('sets the opening relative to a tracked visitor at any bearing, including fac
     const anchor = new Vector3(Math.sin(yaw),-.15,Math.cos(yaw)).add(head);
     const eye = head.clone().sub(anchor).normalize();
     let turn = new Quaternion().setFromEuler(new Euler(.2,yaw,.8));
-    for (const [mode,degrees] of [['above',90],['edge',0],['tilt',58]] as const) {
+    for (const [mode,degrees] of [['above',90],['edge',0],['tilt',58],['transit',38]] as const) {
       turn = orbitTurn(turn,head,anchor,tilt,mode);
       expect(Math.abs(pole.clone().applyQuaternion(turn).dot(eye))).toBeCloseTo(Math.sin(degrees*Math.PI/180),8);
     }
