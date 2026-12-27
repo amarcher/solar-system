@@ -1,3 +1,4 @@
+import { flightClock } from '../../ar/flightClock';
 import { browserGrid, TitanVisibility } from './titanVisibility';
 import {marineLiquid, marineRock, marineSky, marineSkyColor, marineTerrain, reflectedShore} from './stereoKraken';
 import { ScoutFrame } from '../dragonfly/scoutFrame';
@@ -1463,8 +1464,10 @@ function useTitanResources(native?: TrackedSite) {
       talus: mask.field(talus, 'talus'),
     };
   }, [stereo, rocks, gravel, distant, bank, talus]);
-  useFrame(({ gl, camera }, dt) => {
+  const siteStep = useMemo(() => flightClock(), []);
+  useFrame(({ gl, camera }, delta, frame) => {
     if (!native) return;
+    const dt = siteStep(frame, delta);
     if(native.passage){
       const {view,direction}=native.passage;
       uniforms.aperture.value.set(direction.x,direction.y,direction.z,2+view.opening);
@@ -1678,11 +1681,13 @@ function Dragonfly({
     };
   }, [uniforms, onVehicle]);
   // In VR the tracked origin at -1 must use this frame’s aircraft pose.
-  useFrame(({ gl }, dt) => {
+  const scoutStep = useMemo(() => flightClock(), []);
+  useFrame(({ gl }, delta, frame) => {
+    const dt = native ? scoutStep(frame, delta) : delta;
     if (uniforms.mare.value || uniforms.alpha.value === 0) return;
     load.current();
     if (!vehicle.current?.visible)return;
-    uniforms.parked.value = Math.min(1, uniforms.parked.value + dt * 2.5);
+    uniforms.parked.value = Math.min(1, uniforms.parked.value + Math.max(0, delta) * 2.5);
     const flight=drive?.flight;
     if (!native || gl.xr.getSession()?.visibilityState === 'visible') drive?.advance(dt);
     uniforms.survey.value=!!flight?.guide;

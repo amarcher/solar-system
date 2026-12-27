@@ -50,3 +50,46 @@ export async function checkKrakenStereo(page, press) {
   assert.ok(Math.hypot(stats.last[0]-stats.first[0],stats.last[2]-stats.first[2]) > 1);
   await press('Hover');
 }
+
+// Prescribe display timestamps independently of the host browser's RAF.
+// Observe the rendered stereo midpoint and the shader's actual water clock.
+export async function checkFlightClock(page, press) {
+  await press('Fly over Kraken Mare');
+  await page.waitForFunction(() => !!panels().Hover);
+  await page.waitForTimeout(4500);
+  const rows = await page.evaluate(() => new Promise(resolve => {
+    const previous = scene.onAfterRender;
+    const original = Object.getOwnPropertyDescriptor(XRFrame.prototype, 'predictedDisplayTime');
+    const water = scene.getObjectByName('Methane shower').material.uniforms.seconds;
+    const samples = [];
+    let predicted = performance.now();
+    Object.defineProperty(XRFrame.prototype, 'predictedDisplayTime', {configurable:true, get:()=>predicted});
+    scene.onAfterRender = function(renderer, s, cam, ...args) {
+      previous.call(this, renderer, s, cam, ...args);
+      if (cam !== eye || cam.cameras?.length !== 2) return;
+      const [a,b] = cam.cameras.map(c => scene.position.clone().setFromMatrixPosition(c.matrixWorld));
+      const {x,z} = a.lerp(b,.5);
+      samples.push({x,z,water:water.value,predicted,now:performance.now()});
+      if (samples.length === 150) {
+        scene.onAfterRender = previous;
+        Object.defineProperty(XRFrame.prototype, 'predictedDisplayTime', original);
+        resolve(samples);
+      }
+      predicted += samples.length === 80 ? 17452 : 1000/72;
+    };
+  }));
+  const steps = rows.map((row,i) => ({
+    mm:1000*Math.hypot(row.x-rows[i-1]?.x,row.z-rows[i-1]?.z),
+    waveMs:1000*(row.water-rows[i-1]?.water),
+  }));
+  const steady = steps.slice(5).filter((_,i)=>i+5!==80);
+  const range = key => [Math.min(...steady.map(r=>r[key])),Math.max(...steady.map(r=>r[key]))];
+  console.log('Display clock', {mm:range('mm'),waveMs:range('waveMs'),resume:steps[80]});
+  if (process.env.CLOCK_TRACE) {
+    const {writeFile} = await import('node:fs/promises');
+    await writeFile(process.env.CLOCK_TRACE,JSON.stringify(rows));
+  }
+  assert.ok(steady.every(r=>r.mm>40 && r.mm<42 && Math.abs(r.waveMs-1000/72)<.01));
+  assert.ok(steps[80].mm<.01 && steps[80].waveMs===0);
+  await press('Hover');
+}
