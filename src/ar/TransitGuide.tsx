@@ -6,7 +6,7 @@ import { EuropaSightline } from '../features/pilot/EuropaSightline';
 import {
   traceShadow,
   transitReading,
-  type ShadowMesh,
+  type ShadowMesh, type Caster,
   diskContact, type TransitStop,
   transitRadii,
   placeSightline,
@@ -23,11 +23,11 @@ const radius = getPlanetById('jupiter')!.visualRadius;
 export function TransitGuide({
   room,
   sunlight,
-  onIce,
+  onIce, trace,
   report,
 }: {
   sunlight: Vector3;
-  onIce: boolean;
+  onIce: boolean; trace?: Caster;
   room: { radiusBoost: number };
   report: (state: string, stop?: TransitStop) => void;
 }) {
@@ -50,8 +50,8 @@ export function TransitGuide({
     eye.copy(siteUp).multiplyScalar(europaEye).applyQuaternion(frame).add(europa);
     const size = radius + room.radiusBoost;
     placeSightline(cone, eye, jupiter, size, 2.1);
-    const hit = traceShadow(shadow.current, io, scratch.hit, jupiter, sunlight, size, 'io', 3.2);
-    const second = traceShadow(europaShadow.current, europa, scratch.second, jupiter, sunlight, size, 'europa', 2.1);
+    const hit = traceShadow(shadow.current, io, scratch.hit, jupiter, sunlight, size, 'io', trace ? (trace === 'io' ? 5 : .45) : 3.2);
+    const second = traceShadow(europaShadow.current, europa, scratch.second, jupiter, sunlight, size, 'europa', trace ? (trace === 'europa' ? 5 : .45) : 2.1);
     const contact = diskContact(near.subVectors(io, eye), far.subVectors(jupiter, eye), transitRadii.io, size);
     const { status: state, stop } = transitReading(contact, hit, second, jupiter, eye);
     if (last.current !== state) {

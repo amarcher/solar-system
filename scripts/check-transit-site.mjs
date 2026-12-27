@@ -166,4 +166,71 @@ export async function checkTransitSite(p, { room, say, select, context, at, stop
   if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-trace-' + room + '.png' });
   for (const path of paths)
     assert.ok(path.visible && path.facing.every((v) => v > 0) && Math.max(path.origin, path.surface, path.direction, path.size) < 1e-5);
+
+  if (!room) await pickShadows(p, say, context, at);
+}
+
+async function pickShadows(p, say, context, at) {
+  const held = await at();
+  for (const [name, moving] of [
+    ['Io', false],
+    ['Europa', false],
+    ['Europa', true],
+  ]) {
+    const hand = name === 'Europa';
+    await say('Watch from Europa');
+    await p.waitForFunction(
+      () => scene.getObjectByName('surface-tiles-europa')?.children.length && eye.parent.scale.x < 0.001,
+    );
+    if (hand && !moving) {
+      await p.evaluate(() => {
+        device.primaryInputMode = 'hand';
+        device.hands.right.poseId = 'point';
+      });
+      await p.waitForFunction(() => Array.from(xr.getSession().inputSources).some((s) => s.hand));
+    }
+    const aim = (y) =>
+      p.evaluate(([n, h, y]) => aimAt(n + ' shadow path', 0, h, 0.22, [0, y, 0]), [name, hand, y]);
+    const press = (v) =>
+      p.evaluate(([h, v]) => (h ? device.hands.right.updatePinchValue(v) : trigger(v)), [hand, v]);
+    await aim(-0.5);
+    const marker = name.toLowerCase() + ' shadow aim';
+    await p.waitForFunction((n) => scene.getObjectByName(n)?.visible, marker);
+    if (!hand) {
+      await aim(0.5); // Io itself occludes the cloud deck
+      await p.waitForFunction((n) => !scene.getObjectByName(n)?.visible, marker);
+      await press(1);
+      await p.waitForTimeout(180);
+      await press(0);
+      await p.waitForTimeout(300);
+      assert.ok(await p.evaluate(() => !!scene.getObjectByName('surface-tiles-europa')));
+      await aim(-0.5);
+      await p.waitForFunction((n) => scene.getObjectByName(n)?.visible, marker);
+    }
+    if (moving) {
+      await say('Resume');
+      await context('Playing.');
+      await aim(-0.5);
+      await p.waitForFunction((n) => scene.getObjectByName(n)?.visible, marker);
+    }
+    await press(1);
+    await p.waitForTimeout(180);
+    await press(0);
+    await p.waitForFunction(
+      () => !!scene.getObjectByName('target-io') && !scene.getObjectByName('surface-tiles-europa'),
+    );
+    await context('Selected shadow: ' + name);
+    await p.waitForTimeout(450);
+    if (moving) {
+      const position = await at();
+      assert.notDeepEqual(position, held);
+      await p.waitForTimeout(300);
+      assert.notDeepEqual(await at(), position);
+    } else assert.deepEqual(await at(), held);
+    const fades = await p.evaluate(() =>
+      ['Io', 'Europa'].map((n) => scene.getObjectByName(n + ' shadow path').material.uniforms.fade.value),
+    );
+    console.log(name, moving, hand ? 'pinch' : 'trigger', fades);
+    assert.ok(fades[+hand] > fades[+!hand]);
+  }
 }

@@ -155,7 +155,8 @@ import { circleDragonfly, followScout, enterTitan, pointDune, stepToDune, stepTo
 import { transitSite } from './transitSite';
 import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
-import { transitRadius } from '../features/pilot/ioTransit';
+import { TransitTarget } from './TransitTarget';
+import { transitRadius, type Caster } from '../features/pilot/ioTransit';
 import {sweepPicker} from '../features/pilot/sweepPick';
 import { transitCue, transitStopRequest, transitRequest, transitShadows, transitButton, pairCue, type TransitStop } from '../features/pilot/ioTransit';
 import {oneLapRequest, isNamedStop, isIoExtreme, pausedGeometry, ResonanceClock} from '../features/pilot/alignment';
@@ -335,7 +336,7 @@ const pointAt = (target: object, inspect = false, control = false) => ({
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
  * drag of the selected resonant moon or the whole scene if it moves first.
  */
-type Tap = { id: string; cloudHit?: { flight: CloudFlight; visible: Promise<boolean> }; tideSite?: TideSite; tideMap?: Group; dial?: PortraitDial; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'|Satellite; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+type Tap = { id: string; shadow?: {pass:number; site:ReturnType<typeof transitSite>; caster:Caster}; cloudHit?: { flight: CloudFlight; visible: Promise<boolean> }; tideSite?: TideSite; tideMap?: Group; dial?: PortraitDial; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'|Satellite; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
 const pinch = { pendingTap: null as Tap | null, onButton: false };
 const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
@@ -1011,7 +1012,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const passCounter = useRef(0);
   const [passState,setPass] = useState<{
     id: number; session: typeof session; bearing: Vector3; sunlight: Vector3;
-    paused: boolean; stop?: TransitStop; status: string; site?: ReturnType<typeof transitSite>;
+    paused: boolean; trace?: Caster; stop?: TransitStop; status: string; site?: ReturnType<typeof transitSite>;
   }>();
   const pass = focusId === 'jupiter' && !rhythm && passState?.session === session ? passState : undefined;
   const passSite = virtual && !active ? pass?.site : undefined;
@@ -1218,7 +1219,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   const [table,setTable]=useState<{session:typeof session; frame:ReturnType<typeof eclipseVisit>['frame']; offset:Vector3; paused:boolean}>();
   const eclipse = session && !virtual && table?.session===session && focusId==='europa' && !rhythm ? table : undefined;
-  const transit = pass ? (pass.paused ? 'Paused. ' : 'Playing. ') + pass.status : '';
+  const transit = pass ? (pass.paused ? 'Paused. ' : 'Playing. ') + pass.status +
+    (pass.trace ? ' Selected shadow: ' + (pass.trace === 'io' ? 'Io' : 'Europa') + '. Its path is emphasized while it hits Jupiter.' : '') : '';
   const [clock]=useState(()=>new ResonanceClock());
   useEffect(() => clock.keepTidePair(activeTidePair), [clock, activeTidePair]);
   const callisto = useSyncExternalStore(clock.subscribe, clock.comparingCallisto);
@@ -1917,7 +1919,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     setPass({id:++passCounter.current,session,site:passSite,...transitFrame(right),stop,paused:!stop && reducedMotion,status:'Preparing the alignment.'});
     return true;
   };
-  function transitView(onIce: boolean) {
+  function transitView(onIce: boolean, trace?: Caster) {
     if (!pass || !session || active) return;
     if (onIce && !virtual) {
       controls.show(3);
@@ -1926,7 +1928,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     if (onIce !== !!passSite) {
       const site = onIce ? transitSite(trackedHead(), heading()) : undefined;
-      setPass(prev => prev?.id === pass.id ? { ...prev, site } : prev);
+      setPass(prev => prev?.id === pass.id ? { ...prev, site, trace } : prev);
       controls.show(3);
     }
     return onIce ? 'Watching the same transit from the ice on Europa. Look up toward Jupiter.'
@@ -2628,8 +2630,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       press:(band:RingContact)=>holdTap({id:ringId,band}),
     };
   },[ringId]);
-  const tap = ({id,cloudHit,tideSite,tideMap,dial,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+  const tap = ({id,shadow,cloudHit,tideSite,tideMap,dial,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
     if (book.visible) { book.close(); return; }
+    if (shadow) {
+      if (pass?.id === shadow.pass && passSite === shadow.site) transitView(false, shadow.caster);
+      return;
+    }
     if (cloudHit && galilean(id)) {
       void cloudHit.visible.then(visible => {
         if (visible && session?.visibilityState === 'visible' && controlsRef.current?.clouds === cloudHit.flight)
@@ -5606,7 +5612,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {/* The bodies bring hit areas of their own from the flat-screen app, some larger than the
             tap targets below and so in front of them. Here the tap targets alone take input. */}
         <group pointerEvents="none">
-        {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight} onIce={!!passSite}
+        {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight} onIce={!!passSite} trace={pass.trace}
           report={(status, stop) => setPass(prev => {
             if (prev?.id !== pass.id) return prev;
             if (stop && prev.stop === stop) return {...prev, status, paused:true, stop:undefined};
@@ -5662,6 +5668,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         </EntryIce.Provider>
         </group>
         {ringId && focused && bandReading && bandReading.ring.userData.destination.id===ringId && <RingReading body={focused} contact={bandReading}/>}
+        {pass && passSite && !book.visible && (['io','europa'] as const).map(moon =>
+          <TransitTarget key={pass.id + moon} moon={moon} room={live} sunlight={pass.sunlight}
+            select={caster=>{
+              const target = {id:'transit-shadow',shadow:{pass:pass.id,site:passSite,caster}};
+              if (flightRef.current.grips.size > 0) holdTap(target);
+              else tap(target);
+            }} />)}
         {overviewGravity && <SweepTarget clock={clock}/>}
         {overviewGravity && clock.counting && <>
           <RecordTarget inner="io" />
