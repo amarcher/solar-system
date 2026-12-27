@@ -48,6 +48,13 @@ const vertex = `
     vec3 p=position;
     p*=vec3(1.,.64+.32*salt,.82+.14*cos(salt*44.));
     p*=1.+.12*sin(p.x*4.+salt*22.)*cos(p.z*6.)+.11*cos(4.*p.y+2.*p.z+salt*6.);
+    // Flatten a few faces on larger shards in the surrounding field.
+    #ifdef FACETS
+      vec3 cut=normalize(vec3(.45,salt-.5,-.83));
+      float slab=dot(p,cut);
+      p-=cut*sign(slab)*max(0.,abs(slab)-.71)*.77;
+      p.y=clamp(p.y,-.71,.78);
+    #endif
     pos=p;
     p.xy=spin*p.xy;
     p.xz=spin*p.xz;
@@ -97,6 +104,15 @@ const fragment = `
   #ifdef CONTACT
     uniform vec4 neighbor;
     uniform float elapsed, seed;
+
+    // A buried fracture has two lips. Its bright edge drifts relative
+    // to the frost as the refracted sightline moves through the piece.
+    float vein(vec3 q,vec3 plane,float offset,float width) {
+      float d=dot(q,plane)+offset;
+      float pixel=max(fwidth(d),.001);
+      return smoothstep(-width-pixel,0.,d)*(1.-smoothstep(0.,pixel+.24*width,d))
+        *width/(width+pixel);
+    }
   #endif
   varying vec3 pos, face, rounded, toEye;
   varying float salt;
@@ -116,7 +132,7 @@ const fragment = `
     mat2 spin=mat2(turn.x,turn.y,-turn.y,turn.x);
     #ifdef CONTACT
       vec4 fine=texture(crystals,grain*(108./32.))-.5;
-      slope=.76*slope+fine.xyz*.78;
+      slope=.53*slope+fine.xyz*.44;
       frost+=fine.w*.29;
       slope.yz=spin*slope.yz;
     #else
@@ -159,13 +175,39 @@ const fragment = `
     float thin=smoothstep(.2,.84,frost)*(.5+.5*salt);
     tint+=vec3(.16,.32,.41)*scatter*thin*sunlight*exposed
       *smoothstep(-.65,.48,dot(normalize(rounded),sun))*(1.-max(ref,0.));
+    #ifdef FACETS
+      float glass=1.-smoothstep(.23,.56,frost);
+      float spill=sunlight*smoothstep(-.45,.65,dot(normalize(rounded),sun));
+      tint+=vec3(.071,.17,.24)*glass*(.14+spill)*(.42+.58*exposed);
+    #endif
     #ifdef CONTACT
-      // Shallow translucent patches between frosted grains.
-      float clearIce=1.-smoothstep(.28,.56,frost);
-      float edge=1.-clamp(dot(eye,normalize(rounded)),0.,1.);
-      float through=clearIce*(.17+.83*edge)*smoothstep(-.7,.65,dot(normalize(rounded),sun));
-      tint+=sunlight*visibility*vec3(.10,.24,.31)*through;
-      tint+=sunlight*visibility*vec3(.42,.52,.61)*glaze*exposed*(.2+clearIce)*smoothstep(0.,.26,ref);
+      // Return to the body's own coordinates before tracing a short
+      // path into the ice. Smooth normals keep the inclusions coherent
+      // across triangles. The exit path is estimated, not ray traced.
+      vec3 localN=normalize(rounded);
+      vec3 incident=refract(-eye,localN,.76);
+      incident.yz=incident.yz*spin;
+      vec3 under=pos+.19*incident;
+      vec4 strata=texture(crystals,(under+salt*18.)*(2.8/32.))-.5;
+      vec3 q=under+.068*strata.xyz+.021*bed.xyz;
+      q.xz=mat2(cos(seed*4.),sin(seed*4.),-sin(seed*4.),cos(seed*4.))*q.xz;
+      vec3 plane=normalize(vec3(.84,seed-.19,-.53));
+      float split=vein(q,plane,.45,.025)+vein(q,plane,.545,.008)
+        +vein(q,vec3(-.36,.91,.21),.21,.015)
+        +vein(q,vec3(.17,.54,.82),-.52,.01);
+      split*=smoothstep(-.42,.31,strata.w+.22*chips.w);
+      float clearIce=1.-smoothstep(.29,.61,frost+.29*strata.w);
+      float edge=1.-clamp(dot(eye,localN),0.,1.);
+      float path=max(.0,dot(localN,sun));
+      float scatterLight=sunlight*visibility*(.16+.84*smoothstep(-.65,.5,dot(localN,sun)));
+      float through=clearIce*(.17+.83*edge);
+      vec3 core=vec3(.053,.115,.155)*(.36+.62*strata.y);
+      tint=mix(tint,tint*.48+core*(.29+scatterLight*2.),clearIce);
+      tint+=(vec3(.22,.39,.51)*through+vec3(.53,.77,.84)*split*(.12+.88*clearIce))
+        *(.07+scatterLight);
+      float polish=pow(max(0.,dot(normalize(localN+.26*slope),normalize(eye+sun))),58.);
+      tint+=sunlight*visibility*vec3(.81,.88,.98)*(.4*glaze+1.4*polish)
+        *(.2+clearIce)*smoothstep(0.,.28,path);
     #endif
     float horizon=smoothstep(20.,140.,length(face));
     gl_FragColor=vec4(mix(tint,mix(vec3(.027,.043,.087),vec3(.26,.214,.17),sunlight),.51*horizon),1.);
@@ -292,7 +334,8 @@ function Ice({
   });
   return (
     <mesh geometry={geometry} frustumCulled={false} name="A ring ice">
-      <shaderMaterial ref={material} vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms} />
+      <shaderMaterial ref={material} vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms}
+        defines={size > 1 && detail > 0 ? { FACETS: 1 } : undefined} />
     </mesh>
   );
 }
@@ -531,6 +574,8 @@ export function RingIce({ view, tap }: { view: RingVisit; tap?: (wide?: boolean)
 function orient(camera: PerspectiveCamera, aspect: number, view: RingVisit) {
   camera.aspect = aspect;
   camera.fov = aspect < 0.9 ? 86 : 65;
+  if (view.lens !== 1 && !view.diagram && !view.comparingBounce)
+    camera.fov = 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) / view.lens) * 180 / Math.PI;
   // Keep both outgoing paths inside a narrow portrait frame.
   if (view.comparingBounce)
     camera.fov = Math.max(camera.fov, Math.min(120, 2 * Math.atan(.78 / aspect) * 180 / Math.PI));

@@ -18,7 +18,14 @@ export function encounterIce(seed: number) {
     triangles[cursor++] = b;
     triangles[cursor++] = c;
   }
-  const axis = new Vector3(0.31, seed - 0.77, 0.49).normalize();
+  // Broken faces cut across the rounded mass. Constrain each plane
+  // outside both poles so rotation preserves the two impact points.
+  const cuts = Array.from({ length: 14 }, (_, i) => {
+    const azimuth = i * 2.4 + seed * 9;
+    const normal = new Vector3(.85 * Math.cos(i * 1.18 + seed * 8),
+      Math.cos(azimuth), Math.sin(azimuth)).normalize();
+    return { normal, depth: .818 + .105 * Math.sin(i * 4.5 + seed * 17) };
+  });
   const v = new Vector3();
   for (let row = 1; row < steps; row++) {
     const theta = (Math.PI * row) / steps,
@@ -40,12 +47,14 @@ export function encounterIce(seed: number) {
         c = v.z * 11 + seed * 65;
       const chip =
         Math.abs(Math.sin(a + b) * Math.sin(c - b)) + 0.4 * Math.abs(Math.sin(c * 2.7 + a) * Math.cos(b * 3));
-      const plane = Math.max(0, Math.abs(v.dot(axis)) - 0.74);
-      v.multiplyScalar(1 + (0.065 * (chip - 0.55) - 0.78 * plane) * (1 - v.x * v.x));
-      const shape = Math.sin(5 * v.y + seed * 21) * Math.cos(5 * v.z) + 0.48 * Math.sin(7 * v.x - 2 * v.z);
-      v.y *= 0.86 * (1 + 0.105 * shape);
-      v.z *= 0.91 * (1 + 0.105 * shape);
-      v.x *= 1 - 0.09 * (1 - v.x * v.x) * (0.8 + 0.5 * shape);
+      let radius = 1 + .044 * Math.sin(4 * v.y + seed * 21) * Math.cos(6 * v.z) * r * r;
+      for (const { normal, depth } of cuts) {
+        const facing = normal.dot(v);
+        if (facing > depth / radius) radius = depth / facing;
+      }
+      v.multiplyScalar(radius + .054 * (chip - .55) * r * r);
+      v.y *= .94;
+      v.x *= 1 - .07 * r * r;
       vertices.setXYZ(i, v.x, v.y, v.z);
     }
   }

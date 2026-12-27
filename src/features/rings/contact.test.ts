@@ -86,3 +86,45 @@ it('keeps reduced motion still until explicitly played', () => {
   expect(view.command('Do the particles collide?',vi.fn())).toContain('laboratory');
   expect(view.paused).toBe(true);
 });
+
+it('lets the screen lens move independently of impact, playback and the comparison', () => {
+  const view = new RingVisit(false, 'screen');
+  const back = vi.fn();
+  view.command('Pause at contact', back);
+  for (let i = 0; i < 70; i++) view.advance(.06, false);
+  expect(view.height).toBe(0);
+  expect(view.command('Zoom in on the ice', back)).toContain('Magnifying');
+  view.advance(.05, false);
+  expect(view.lens).toBeGreaterThan(1);
+  expect(view.lens).toBeLessThan(1.8);
+  expect(view.contactTime).toBe(0);
+  view.command('resume', back);
+  view.frameIce(-3, 3);
+  for (let i = 0; i < 16; i++) view.advance(.05, false);
+  expect(view.lens).toBe(3);
+  expect(view.contactTime).toBeCloseTo(.8);
+  view.frameIce(4, .2);
+  expect(view.target).toBe(0);
+  view.advance(.05, true);
+  expect(view.lens).toBe(1);
+  view.frameIce(-5, 2);
+  view.advance(.05, true);
+  expect(view.lens).toBe(2);
+  view.compareBounce(true);
+  view.advance(.05, false);
+  expect(view.lens).toBe(1);
+  view.frameIce(4, .7);
+  expect(view.target).toBe(4);
+  expect(back).not.toHaveBeenCalled();
+});
+
+it('keeps headset projection and the impact unchanged during questions about the ice', () => {
+  const view = new RingVisit(true);
+  view.inspectEncounter(0);
+  view.advance(.1, true);
+  expect(view.command('Are those cracks real?', vi.fn())).toContain('imagined');
+  expect(view.command('Zoom in', vi.fn())).toBeUndefined();
+  view.advance(.1, true);
+  expect(view.lens).toBe(1);
+  expect(view.contactTime).toBe(0);
+});

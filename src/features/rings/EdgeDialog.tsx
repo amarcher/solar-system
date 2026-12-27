@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { icons } from '../pilot/icons';
 import { ringFrames } from '../../data/ringBands';
 import { traceLabel, traceBrief, traceSource, waveLabel, waveReturn, panSource, panBrief, ringPhotos, panPhotoLabel, panReturn, plateReading } from './pan';
-import { compareBrief, contactSource } from './contact';
+import { iceSource, compareBrief, contactSource } from './contact';
 import { edgeBrief, type RingVisit } from './edge';
 import './edge.css';
 
@@ -69,13 +69,15 @@ export function EdgeDialog({
       }, 3200);
     };
     const wheel = (event: WheelEvent) => {
+      if (event.target instanceof Element && event.target.closest('aside')) return;
       event.preventDefault();
       event.stopPropagation();
       if(view.plate && !view.waves){view.magnifyPan(event.deltaY<0);return;}
       if (view.diagram)
         view.diagram.zoom = Math.min(3, Math.max(0.65, view.diagram.zoom * Math.exp(-event.deltaY * 0.0015)));
       else if (view.approach === 1) {
-        view.adjustHeight(event.deltaY * (event.deltaMode ? 0.7 : 0.022));
+        const delta = event.deltaY * (event.deltaMode ? 0.7 : 0.022);
+        view.frameIce(delta, Math.exp(-delta * .083));
       }
       show();
     };
@@ -149,6 +151,9 @@ export function EdgeDialog({
             diagram.yaw += e.key === 'ArrowLeft' ? 0.14 : -0.14;
           else
             diagram.tilt = Math.max(0.13, Math.min(1.56, diagram.tilt + (e.key === 'ArrowUp' ? 0.1 : -0.1)));
+        } else if (!diagram && !approaching && ['+', '=', '-'].includes(e.key)) {
+          const out = e.key === '-';
+          view.frameIce(out ? 2 : -2, out ? 1 / 1.25 : 1.25);
         } else if (e.key === 'ArrowDown') view.command('descend', back);
         else if (e.key === 'ArrowUp') view.command('rise', back);
         else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
@@ -199,7 +204,7 @@ export function EdgeDialog({
           const p = fingers.current.get(e.pointerId);
           if (!p) return;
           const prev = span(),
-            scale = 1.4 / Math.min(innerHeight, innerWidth);
+            scale = 1.4 / (Math.min(innerHeight, innerWidth) * view.lens);
           if (Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 5)
             dragged.current = true;
           if (view.plate && !view.waves) {
@@ -230,7 +235,7 @@ export function EdgeDialog({
           }
           p.x = e.clientX;
           p.y = e.clientY;
-          if (prev) view.adjustHeight((prev - span()) * 0.055);
+          if (prev && span()) view.frameIce((prev - span()) * 0.055, span() / prev);
         }}
       />
       {view.opening === 1 && guide}
@@ -293,6 +298,7 @@ export function EdgeDialog({
             <>
               {view.comparingBounce && <p>{compareBrief}</p>}
               {edgeBrief} {shadowCredit}
+              <a href={iceSource} target="_blank" rel="noreferrer">NASA · Saturn’s rings ↗</a>
               <a href={contactSource} target="_blank" rel="noreferrer">Ice collisions in microgravity ↗</a>
               <a href={shadowSource} target="_blank" rel="noreferrer">Cassini · Saturn at night ↗</a>
             </>
