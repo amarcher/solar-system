@@ -332,7 +332,7 @@ const pointAt = (target: object, inspect = false, control = false) => ({
  * A pinch or trigger pull is a tap if the hand lets go without moving, and a
  * drag of the selected resonant moon or the whole scene if it moves first.
  */
-type Tap = { id: string; tideSite?: TideSite; tideMap?: Group; dial?: PortraitDial; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'|Satellite; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
+type Tap = { id: string; cloudHit?: { flight: CloudFlight; visible: Promise<boolean> }; tideSite?: TideSite; tideMap?: Group; dial?: PortraitDial; diameter?: string; earthNormal?:Vector3; section?:Layer|'skin'|Satellite; seconds?: number; part?: CraftPart; record?: 'io' | 'europa'; band?: RingContact; detail?: PhotoView['detail']; site?: IoSite; spot?: MoonSpot };
 const pinch = { pendingTap: null as Tap | null, onButton: false };
 const holdTap = (id: Tap) => { pinch.pendingTap = id; };
 const takeTap = () => { const id = pinch.pendingTap; pinch.pendingTap = null; return id; };
@@ -878,8 +878,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const reducedMotion = useReducedMotion();
 
   // A visit belongs to the session it began in; starting or ending a session returns to the room.
-  const [visit, setVisit] = useState<{ id: string; session: typeof session; dive?: OceanStop } | null>(null);
+  const [visit, setVisit] = useState<{ id: string; session: typeof session; cloudOrigin?: CloudFlight; dive?: OceanStop } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
+  const cloudOrigin = virtual && focusId ? visit?.cloudOrigin : undefined;
   type Lunar = {lift?:ReturnType<typeof moonLift>; liftHeld?:boolean; display?:MoonDisplay;session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
   type RingRoom = {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}};
   type Preview = Placement & { guided?: RouteId } & (
@@ -1325,7 +1326,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
 
   /** Fly to a body, or back to the room view when no body is given. */
-  const flyTo = (body: Body | null, instant = false, requestedDive?: OceanStop) => {
+  const flyTo = (body: Body | null, instant = false, requestedDive?: OceanStop, originClouds?: CloudFlight) => {
     const flight = flightRef.current;
     if (!flight.placed) return false;
     if (!body) setMoved(false);
@@ -1349,13 +1350,19 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(!focusId || !body || (body.id!=='jupiter' && !resonant(body.id)))setOrbits('all');
     if (body) setMoonsOf(body.parentId ?? body.id);
     setPin(undefined);
-    setVisit(body && { id: body.id, session, dive: requestedDive });
+    setVisit(body && { id: body.id, session, dive: requestedDive, cloudOrigin: originClouds });
     // A moon is only given a place once its planet's moons are drawn, a frame or two from now.
     // A linked surface or lesson owns the final heading and skips transit.
     // Install its target now so a late moon position cannot restart the flight.
     if (!instant && body?.parentId && !getMoonPosition(body.id)) { flight.awaitedId = body.id; flight.awaitedFrames = 0; }
     else takeOff(body);
     return true;
+  };
+
+  const focusCloudMoon = (id: Companion) => {
+    if (!clouds?.sky) return false;
+    clouds.command('hover', heading());
+    return flyTo(BODY_BY_ID.get(id)!, false, undefined, clouds);
   };
 
   const setPortraitHeat = (portraitHeat: boolean) =>
@@ -2518,6 +2525,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (pass) { setPass(undefined); return true; }
     if (lineup) { setComparison(undefined); controls.show(); return true; }
     if (fromRow) return compareTides();
+    if (cloudOrigin && session && flyTo(BODY_BY_ID.get('jupiter')!,true)) {
+      trackedHead(cloudOrigin.anchor);
+      setExhibit({session,clouds:cloudOrigin});
+      controls.show(3);
+      return true;
+    }
     return flyTo(focused?.parentId ? BODY_BY_ID.get(focused.parentId) ?? null : null);
   };
   // Resolve the surface feature on press. Release may come several frames later.
@@ -2551,8 +2564,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       press:(band:RingContact)=>holdTap({id:ringId,band}),
     };
   },[ringId]);
-  const tap = ({id,tideSite,tideMap,dial,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
+  const tap = ({id,cloudHit,tideSite,tideMap,dial,diameter,earthNormal,site,spot,detail,band,record,part,seconds,section:area}:Tap) => {
     if (book.visible) { book.close(); return; }
+    if (cloudHit && galilean(id)) {
+      void cloudHit.visible.then(visible => {
+        if (visible && session?.visibilityState === 'visible' && controlsRef.current?.clouds === cloudHit.flight)
+          focusCloudMoon(id);
+      });
+      return;
+    }
     if (tideMap && visiting) {
       if (surfaceMap && (id === 'jupiter' || resonant(id))) mapSite?.selectDot(id === 'jupiter' ? undefined : id);
       return;
@@ -4285,7 +4305,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     }
     if (launchSpot) add('land','Return to '+skyNames[launchSpot.id]+' launch site',returnToSite);
     if (landingMoon) {
-      add('up',fromRow?'Back to comparison':'Back to Jupiter',back);
+      add('up',fromRow?'Back to comparison':cloudOrigin?'Back to Jupiter clouds':'Back to Jupiter',back);
       add('land', observation ? 'Land at ' + observation.site.name : markedSpot?.view ? 'Return to my spot' : markedSpot ? 'Visit marked site' :
         'Visit '+skyNames[landingMoon]+' surface',()=>visitMoon(landingMoon),!!markedSpot);
     }
@@ -4562,7 +4582,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     };
     controlsRef.current = {
       preparingCoast:!!waiting, journal:book.command,
-      clouds,cloudCommand,
+      clouds,cloudCommand, returnClouds: !!(cloudOrigin && pickMoon && !book.visible && !sizePair),
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
       journey,diveEntry,ringVisit:portal?undefined:ice?.ice,
       previewWorld:canPreview || radarWindow ? previewWorld : undefined, windowWorld:portal?.world, guidedWindow:portal?.guided ? routes[portal.guided].title : undefined,
@@ -4595,6 +4615,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         return true;
       },
       flyTo: (id) => {
+        if(clouds?.sky && id && galilean(id))return focusCloudMoon(id);
         if (lookout && id && lookout.up.some(b=>b.id===id)) {launchSky(id);return true;}
         return flyTo(id ? BODY_BY_ID.get(id) ?? null : null);
       },
@@ -5157,7 +5178,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {sizePair && <DiameterView room pair={sizePair} display={diameters}
           select={body=>holdTap({id:'diameter',diameter:body.id})}/>}
         {ascent && <LaunchHorizon route={ascent}/>}
-        {clouds && <CloudFlightView lightning={lightning.storm} flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
+        {clouds && <CloudFlightView onMoon={(id,visible)=>holdTap({id,cloudHit:{flight:clouds,visible}})} lightning={lightning.storm} flight={clouds} sound={windSound.enabled ? windSound : undefined} />}
         {/* Fixed to the room, so the stars hold still while the planets fly past. */}
         <group ref={skyGroup} visible={false}>
           {/* Like the galaxy, place the backdrop at infinity per eye. A

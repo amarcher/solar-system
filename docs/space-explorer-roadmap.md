@@ -1756,3 +1756,11 @@ In full space, ask Stella to fly through Jupiter’s clouds. Look slightly up an
 The entry looks 68° east of north from 24° south. This illustrated sky uses circular equatorial orbits at catalog distances, with disk radii enlarged 14 times and one rotation every eight minutes. The inner three repeat the Explore resonance demonstration. Callisto keeps its own period. The shadow uses a softened cylinder. Angles refer to the geometric horizon and a bank can hide a moon above it. For calendar dates use the Orrery.
 
 Run `XR_CLOUD=1 XR_LIGHTNING=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4396` with the scripted guide, then repeat with `ROOM_GUIDE=1 XR_SPACE=1 XR_SOUND=1`. Check stereo sharpness, wind direction and sustained performance on a worn headset.
+
+### Select a moon from Jupiter’s cloud tops
+
+In VR point a controller or hand at a moon. A gold ring marks the target. Pull the trigger or pinch to focus in orbit. The surface remains a separate choice. Back from that orbit returns to the saved cloud flight in a hover. The staged sky is held while away. The orbital view uses its own clock and scale.
+
+Try “Focus on Europa” and “Back to the clouds”. The guide can also focus a named moon below the horizon. Direct selection checks cloud transmission at the disk center on press. A partially visible limb with a hidden center may not respond.
+
+Run the scripted XR cloud test above with `XR_CLOUD_MOON=1` to select Io and check cloud occlusion. Repeat with `HAND=1 ROOM_GUIDE=1 XR_SPACE=1` for a pinch on Europa after leaving the room. Both routes include a voice visit to Ganymede. Check the targeting margin and return comfort on hardware.

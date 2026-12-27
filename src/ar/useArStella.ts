@@ -65,6 +65,7 @@ import { moonVisitRequest, FIRST_MESSAGE, UNSUPPORTED_REPLY, UNSUPPORTED_TOOLS, 
 export interface ArControls {
   journal?:(message:string)=>string|undefined;
   clouds?:CloudFlight;
+  returnClouds?:boolean;
   cloudCommand:(action: CloudAction)=>string;
   skyJourney?:string;
   preparingCoast?:boolean;
@@ -291,7 +292,7 @@ function describeView(id: string | null, view: ArControls | null) {
     ' Select nearby sand to mark a spot, then select the marker to step there.' +
     (view.selectable ? ' Select the parked vehicle or say “inspect Dragonfly” to step closer.' : '');
   if(view?.selectable)return scene+' Select the parked vehicle or say “inspect Dragonfly” to step closer.';
-  return [scene,id && 'Distant globes shrink for clarity in close-up. Use the diameter comparison for relative sizes.',id==='mars'&&sunsetHint,id==='saturn'&&hexagonHint,id==='earth'&&'Offer “show me a lunar eclipse” for Earth’s shadow or “show me A Pale Blue Dot” for a trip from Voyager 1’s photograph to Earth.',id==='neptune'&&'Offer “show me Voyager 2 at Neptune” for the 1989 flyby, then “whole path” or “look at Triton”.',id==='uranus'&&'Offer “show me a year on Uranus” for seasonal light, then “compare Earth” or “compare Saturn”.',id==='earth'&&"Tap the focused Earth to mark a location, then ask for tonight’s sky. Default Greenwich. In the sky use ‘fly to Jupiter’ for a visible planet and ‘return to my sky’ to come back.",id==='venus'&&descentHint,id==='mercury'&&dawnHint,(id==="saturn" ||id==="enceladus")&&plumeHint,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “fly through Saturn’s rings” to open a window. Select Enter to start the approach. Offer “show me Pan” for an experiment with ring wakes in the room or “show me a moon breaking apart” to compare tides.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
+  return [scene,view?.returnClouds && 'You came from Jupiter’s clouds. Offer “back to the clouds” to return to a hover at the same spot. Landing is optional.',id && 'Distant globes shrink for clarity in close-up. Use the diameter comparison for relative sizes.',id==='mars'&&sunsetHint,id==='saturn'&&hexagonHint,id==='earth'&&'Offer “show me a lunar eclipse” for Earth’s shadow or “show me A Pale Blue Dot” for a trip from Voyager 1’s photograph to Earth.',id==='neptune'&&'Offer “show me Voyager 2 at Neptune” for the 1989 flyby, then “whole path” or “look at Triton”.',id==='uranus'&&'Offer “show me a year on Uranus” for seasonal light, then “compare Earth” or “compare Saturn”.',id==='earth'&&"Tap the focused Earth to mark a location, then ask for tonight’s sky. Default Greenwich. In the sky use ‘fly to Jupiter’ for a visible planet and ‘return to my sky’ to come back.",id==='venus'&&descentHint,id==='mercury'&&dawnHint,(id==="saturn" ||id==="enceladus")&&plumeHint,id==="saturn" && (view?.virtual ? edgeHint : 'Offer “fly through Saturn’s rings” to open a window. Select Enter to start the approach. Offer “show me Pan” for an experiment with ring wakes in the room or “show me a moon breaking apart” to compare tides.'),view?.pointOrbit && orbitHint,view?.pointOrbit && (id==="saturn" || id==="uranus") && ringHint,view?.gravity,view?.paceStatus,view?.geometry].filter(Boolean).join('\n');
 }
 
 export type StellaState = 'unavailable' | 'off' | 'connecting' | 'on' | 'error' | 'blocked';
@@ -597,6 +598,19 @@ export function useArStella(controls: RefObject<ArControls | null>) {
             turn.begin('atlas');
             here.back();
             return;
+          }
+          if (here?.returnClouds && /^(?:go )?back to (?:the |jupiter[’']?s? )?clouds[.!?]*$/i.test(message.trim())) {
+            turn.begin('stay');
+            if (here.back()) conversation.current?.sendContextualUpdate('Returning to your hover above Jupiter.');
+            return;
+          }
+          if (here?.clouds?.sky && !hold) {
+            const target = message.trim().toLowerCase().match(/^(?:please )?(?:focus on|fly to|take me to|go to) (io|europa|ganymede|callisto)[.!?]*$/)?.[1];
+            if (target && galilean(target) && here.flyTo(target)) {
+              turn.begin('stay');
+              conversation.current?.sendContextualUpdate('Focusing on ' + skyNames[target] + ' from orbit. Wait for arrival.');
+              return;
+            }
           }
           const weather = cloudAction(message, !!here?.clouds, here?.clouds?.world ?? here?.focusId());
           if (weather && here) {
