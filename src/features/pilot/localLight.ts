@@ -511,6 +511,24 @@ const frost = `
      ember*=1.-.62*max(raft,coverage);
      ember+=vec3(1.34,.38,.046)*fracture*activeFlow*.79;
      ember+=vec3(.28,.044,.009)*shoulder*activeFlow*(.7+clinker);
+     // The small clinker plates disappear at a grazing angle. Break
+     // the wider cooling skin at the intersection of two folded fields.
+     // Keep the fissure and its charred lip on the same body-fixed contour.
+     float chips=(.26*clinker+.14*chip)*broken;
+     float shelf=crustFront+.5*shards+.32*mottling-.16*layer+chips;
+     float gap=min(abs(shelf),abs(plates-.42*shards+.21*layer-.65*chips));
+     float filterWidth=clamp(pixel*23.,.012,.22);
+     float cut=1.-smoothstep(.005,.035+filterWidth,gap);
+     float exposed=cut*.052/(.052+filterWidth);
+     float lip=smoothstep(.028,.088+filterWidth,gap)*(1.-smoothstep(.09,.20+filterWidth,gap));
+     float skin=(1.-smoothstep(.004,.025,pixel))*smoothstep(.075,.65,activeFlow);
+     float cooled=skin*smoothstep(-.18,.075,shelf)*(1.-cut);
+     ember*=vec3(1.)-vec3(.79,.59,.54)*cooled;
+     ember+=vec3(1.05,.112,.012)*exposed*skin*(.055+1.32*heat);
+     vec3 soot=vec3(1.)-vec3(.45,.22,.18)*cooled;
+     reflectedLight.directDiffuse*=soot;
+     reflectedLight.indirectDiffuse*=soot;
+     ember+=vec3(.022,.003,.001)*lip*skin;
      totalEmissiveRadiance+=ember;
      rough*=max(.22,1.+.86*plates+.53*shards+.38*mottling);
      }

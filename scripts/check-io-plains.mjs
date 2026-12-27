@@ -32,7 +32,8 @@ try {
     canvas.width = 960;
     canvas.height = 600;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    let last, previous;
+    let last, previous, lastLight;
+    let maxLightStep = 0;
     let jitter = 0,
       hot = 0,
       dark = 0,
@@ -58,15 +59,23 @@ try {
       previous = last;
       last = pixels;
       if (frame < 120 || frame >= 180) continue;
+      // The crust moves quickly under the camera. Check for a whole
+      // foreground flash separately from individual moving edges.
+      let light = 0, samples = 0;
       for (let y = 90; y < 315; y += 2)
         for (let x = 0; x < 956; x += 2) {
           const i = 4 * (y * 960 + x);
           if (Math.abs(pixels[i + 1] - previous[i + 1]) > 28) jumps++;
+          light += .2126 * pixels[i] + .7152 * pixels[i+1] + .0722 * pixels[i+2];
+          samples++;
           if (pixels[i] > 185 && pixels[i + 1] < 165) hot++;
           if (pixels[i] < 60) dark++;
           texture += Math.abs(pixels[i + 1] - pixels[i + 17]);
           count++;
         }
+      light /= samples;
+      if (lastLight !== undefined) maxLightStep = Math.max(maxLightStep, Math.abs(light - lastLight));
+      lastLight = light;
     }
     return {
       frames,
@@ -74,6 +83,7 @@ try {
       hot: hot / count,
       dark: dark / count,
       detail: texture / count,
+      maxLightStep,
       jumps: (100 * jumps) / count,
     };
   }, !!folder);
@@ -153,6 +163,7 @@ try {
   console.log('Paused foreground change', paused);
   assert.deepEqual(errors, []);
   assert.ok(paused.max <= 1 && paused.mean < 0.001, 'ground changed while both clocks were stopped');
+  assert.ok(metrics.maxLightStep < 6, 'abrupt change in foreground brightness');
   assert.ok(metrics.jumps < 8.5, 'frequent large brightness changes across the flow');
   assert.ok(metrics.ridge < 5, 'shimmer along the ridge');
   assert.ok(metrics.hot > 0.02 && metrics.dark > 0.06, 'missing glowing channels or dark crust');
