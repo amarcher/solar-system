@@ -157,6 +157,25 @@ float height(vec2 p){
  float spur=spread*apron*apron*apron*smoothstep(144.,1024.,dot(p,p));
  return base+amplitude*pow(ridge,1.42)+2.9*swell*swell+spur;
 }
+// Project gaps in an imagined cloud deck along the incident light.
+// In this frame every point on a sunbeam has the same coordinates, so
+// the light on a ridge and in the haze above it stays fixed during flight.
+vec2 duneColumn(vec3 p){
+ vec2 q=p.xz-p.y*(sun.xz/sun.y);
+ return vec2(dot(q,vec2(.85,-.53)),dot(q,vec2(.53,.85)))*vec2(.024,.009);
+}
+float duneGap(vec2 q){
+ return smoothstep(.23,.81,noise(q+vec2(1.7,3.2)));
+}
+// Mean extinction in a shallow layer. Low valleys fill before distant
+// summits. The series at zero slope avoids a horizontal seam.
+float duneExtinction(float eye, float bed){
+ vec2 altitude=max(vec2(eye,bed)+1.,0.)*.215;
+ float span=abs(altitude.x-altitude.y);
+ float density=exp(-min(altitude.x,altitude.y))*
+   (span<.001?1.-.5*span:(1.-exp(-span))/span);
+ return .0034+.018*density;
+}
 // Estimate the angular height of the skyline toward the Sun. A broad
 // source in the haze keeps the lee slopes lit by diffuse skylight.
 float duneLight(vec3 pos){
@@ -533,14 +552,25 @@ vec4 atmosphere(vec3 color, float fog){
  vec3 v=normalize(point-cameraPosition);
  if(!mare){
    vec3 air=duneHaze(v);
-   // A low layer settles between the crests. Integrate exponential
-   // density along the sightline, including nearly horizontal rays.
-   vec2 altitude=max(vec2(cameraPosition.y,point.y)+2.,0.)*.102;
-   float span=abs(altitude.x-altitude.y);
-   float density=exp(-min(altitude.x,altitude.y))*
-     (span<.001?1.-.5*span:(1.-exp(-span))/span);
-   float depth=length(point-cameraPosition)*(.0041+.0065*density);
-   vec3 film=mix(air,color,exp(-depth));
+   float d=length(point-cameraPosition);
+   float depth=d*duneExtinction(cameraPosition.y,point.y);
+   vec2 a=duneColumn(cameraPosition), b=duneColumn(point);
+   float gap=duneGap(b);
+   float shaft=duneGap(mix(a,b,.36));
+   // Average out distant bands across long slant paths. Rays close to
+   // the Sun sample a much narrower column than rays across the light.
+   float coherence=1.-smoothstep(.5,3.8,length(b-a));
+   float beam=mix(.5,.66*shaft+.34*gap,coherence);
+   float forward=forwardLight(dot(v,sun),.59);
+   vec3 glow=vec3(.52,.46,.31)*forward;
+   vec3 scattered=air*vec3(.84,.82,.85)+glow*(.21+beam);
+   scattered+=vec3(.47,.37,.21)*(beam-.42);
+   color*=mix(vec3(.77,.84,.96),vec3(1.17,1.14,1.08),gap);
+   // Broad skylight still reaches shadowed sand. Lift only the toe
+   // of the response and leave the contact under the skids intact.
+   color+=vec3(.029,.026,.025)*smoothstep(.01,.09,color.r)*(1.-smoothstep(.09,.35,color.r));
+   vec3 film=mix(scattered,color,exp(-depth));
+   film=mix(film,air,smoothstep(1.15,3.4,depth));
    return vec4(mix(film,air,mist)+.006*(hash(v.xy*1536.)-.5),alpha);
  }
  vec3 air=horizon + vec3(.25,.23,.17)*pow(max(dot(v,sun),0.),8.);
@@ -824,6 +854,7 @@ void main(){
  }
  c*=stoneLight*shade*(.81+.27*drift+.39*fleck+.57*grain+.16*(noise(p*3.2)-.5));
  c*=windBeds(p,footprint)*shiftedSand(p,footprint,fleck);
+ c*=mix(vec3(.92,.89,.87),vec3(1.12,1.15,1.17),smoothstep(.29,.72,band));
  c*=mix(vec3(.64,.69,.77),vec3(1.),sunlit)*landingLight(p,sunlit,0.);
  c=surveyRing(c,p);
  gl_FragColor=atmosphere(c,0.);
@@ -922,14 +953,19 @@ void main(){
    flow.y+=1.52*noise(uv*.09)+.32*noise(uv*.29);
    float fan=noise(flow)+.46*noise(flow*2.5);
    float line=noise(flow*vec2(4.6,6.3)+fan);
-   float strata=(fan-.73)*.57+(line-.5)*.33*(1.-smoothstep(.1,.44,fine));
+   float resolvedLine=(line-.5)*(1.-smoothstep(.1,.44,fine));
+   float strata=(fan-.73)*.68+resolvedLine*.42;
    float flank=bank*(1.-smoothstep(.75,2.4,fine));
    sediment*=1.+flank*strata;
+   // Coarser ribbons of pale grains remain resolved in a fast pass,
+   // even as individual ripples blend into the bed.
+   float stream=smoothstep(.54,.92,fan+.18*resolvedLine);
+   sediment*=mix(vec3(.92,.89,.87),vec3(1.12,1.15,1.17),stream);
    // Forward scattering along the crest lifts the darkest silhouettes.
    vec3 view=normalize(point-cameraPosition);
    float grazing=1.-smoothstep(.02,.31,abs(dot(view,face)));
    float scatter=grazing*forwardLight(dot(view,sun),.57);
-   sediment+=vec3(.32,.19,.085)*scatter*(.25+.75*bank);
+   sediment+=vec3(.46,.31,.155)*scatter*(.32+.68*bank);
    float lee=sw.x*swept;
    // A mix of darker grains, irregular pale inclusions and low ridges.
    float gritBand=noise(p*vec2(12.,19.)+.49*s)-.5;
@@ -1289,7 +1325,8 @@ void main(){
    // Small, fast-moving highlights mix with the surrounding sand over
    // the exposure. Leave the silhouettes and larger stone faces intact.
    float fineStone=smoothstep(3.,17.,length(point-cameraPosition));
-   c=mix(c,vec3(.34,.19,.11),sweep*(.16+.29*fineStone));
+   c=mix(c,vec3(.28,.155,.09),sweep*(.16+.29*fineStone));
+   c*=1.-.23*sand;
    c+=vec3(.087,.061,.034)*pow(max(0.,1.-abs(dot(n,normalize(cameraPosition-point)))),3.)*max(n.y,0.);
    c*=landingLight(point.xz,direct,elevation);
    c=surveyRing(c,point.xz);

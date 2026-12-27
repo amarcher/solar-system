@@ -137,7 +137,7 @@ try {
   const route = [...arrival, ...still, ...flight, ...descent, ...again];
   const points = route.map(({ pos: [x, , z] }) => [x, z]);
   for (let z = -400; z <= 400; z += 10) for (let x = -400; x <= 400; x += 10) points.push([x, z]);
-  const heights = await p.evaluate((points) => {
+  const readings = await p.evaluate((points) => {
     const gl = document.createElement('canvas').getContext('webgl2');
     const program = gl.createProgram();
     const add = (type, code) => {
@@ -154,11 +154,20 @@ try {
       uniform vec3 cameraPosition;
       ${source}
       layout(location=0) in vec2 site;
-      out float metres;
-      void main(){metres=height(site);gl_Position=vec4(0.,0.,0.,1.);}`,
+      out vec4 sampleData;
+      void main(){
+        float y=height(site);
+        vec3 p=vec3(site.x,y,site.y);
+        // The same sunbeam must reach the surface and the haze above.
+        float drift=distance(duneColumn(p),duneColumn(p+sun*75.));
+        // Exercise level, nearly horizontal and steep rays in both directions.
+        float eye=y+float(gl_VertexID%3)*(gl_VertexID%2==0?.0001:16.);
+        sampleData=vec4(y,drift,duneExtinction(eye,y),duneExtinction(y,eye));
+        gl_Position=vec4(0.,0.,0.,1.);
+      }`,
     );
     add(gl.FRAGMENT_SHADER, 'out vec4 pixel; void main(){pixel=vec4(1.);}');
-    gl.transformFeedbackVaryings(program, ['metres'], gl.INTERLEAVED_ATTRIBS);
+    gl.transformFeedbackVaryings(program, ['sampleData'], gl.INTERLEAVED_ATTRIBS);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
@@ -167,7 +176,7 @@ try {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const output = gl.createBuffer(),
-      result = new Float32Array(points.length);
+      result = new Float32Array(points.length * 4);
     gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, output);
     gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, result.byteLength, gl.STREAM_READ);
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, output);
@@ -179,6 +188,15 @@ try {
     if (gl.getError() !== gl.NO_ERROR) throw Error('Failed to sample terrain shader');
     return Array.from(result);
   }, points);
+  const heights = points.map((_, i) => readings[4 * i]);
+  const drift = Math.max(...points.map((_, i) => readings[4 * i + 1]));
+  assert.ok(drift < 0.00001, 'Cloud lighting moved along a sunbeam');
+  for (let i = 0; i < points.length; i++) {
+    const density = readings[4 * i + 2];
+    assert.ok(density > 0 && density < 0.022);
+    assert.equal(density, readings[4 * i + 3], 'Haze depends on direction of travel');
+  }
+  console.log('Maximum sunbeam coordinate drift', drift);
   const error = Math.max(...points.map(([x, z], i) => Math.abs(heights[i] - duneHeight(x, z))));
   const clearance = Math.min(...route.map(({ pos }, i) => pos[1] - heights[i]));
   console.log('Dune surface', { samples: points.length, error, clearance });
