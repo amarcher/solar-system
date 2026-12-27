@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { surfacePoint } from '../astronomy/earthSite';
 import { getHorizontalPosition } from '../astronomy/AstronomyService';
@@ -117,4 +117,28 @@ it('keeps the immersive compass and restores the original sky across shower swit
   model.now();
   expect(model.meteor).toBeUndefined();
   expect(Math.abs(Date.now()-model.time)).toBeLessThan(500);
+});
+
+it('plans from real time without moving and restores a different sky after preview', async () => {
+  const now = vi.spyOn(Date,'now').mockReturnValue(Date.UTC(2026,11,27));
+  try {
+    const model = new Observatory();
+    await model.start(new Date('2027-10-03T01:15:00Z'));
+    model.setRunning(false);
+    const {time, selected, bearing} = model;
+    const ask = (text: string) => model.command(text, () => undefined);
+    const response = ask('When is the next meteor shower?');
+    expect(response).toContain('Quadrantids');
+    expect(model).toMatchObject({time, selected, bearing, running:false, meteor:undefined});
+    expect(ask('Show me the next meteor shower')).toContain('Quadrantids preview');
+    expect(response).toContain(new Date(model.time).toISOString().slice(0,16).replace('T',' '));
+    expect(model.bearing).toBe(bearing);
+    ask('Stop the meteors');
+    expect(model).toMatchObject({time, selected, bearing, running:false, meteor:undefined});
+    now.mockReturnValue(Date.UTC(2028,0,1));
+    expect(ask('Show me the next meteor shower')).toContain('No upcoming dark hour');
+    expect(model.time).toBe(time);
+  } finally {
+    now.mockRestore();
+  }
 });

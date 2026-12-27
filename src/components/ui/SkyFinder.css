@@ -174,3 +174,22 @@
   0%, 70% { opacity: 1; }
   100% { opacity: 0; visibility: hidden; }
 }
+
+.sky-finder__shower {
+  margin: 8px 0;
+  padding: 10px;
+  border-top: 1px solid #cbe0ff24;
+  color: #c7d6ea;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sky-finder__shower > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.sky-finder__shower > div + div { margin-top: 6px; }
+.sky-finder__shower strong { font-size: 15px; color: #ffda9c; }
+.sky-finder__shower a { color: #adceff; text-underline-offset: 3px; }

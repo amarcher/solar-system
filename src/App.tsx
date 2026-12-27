@@ -80,7 +80,7 @@ import { SpeedInsights } from '@vercel/speed-insights/react';
 import { pairAnswer, pairLook, pairRequest } from './astronomy/moonPair';
 import { useSkyShadow } from './hooks/useSkyShadow';
 import { useSkyIdle } from './hooks/useSkyIdle';
-import { meteorBrief, meteorNight, meteorRequest, noMeteors, type MeteorNight } from './astronomy/meteors';
+import { meteorBrief, meteorNight, meteorPlan, meteorRequest, noMeteors, noUpcoming, type MeteorNight } from './astronomy/meteors';
 import { type SkyFrame, useSkyMoments, observationRequest } from './hooks/useSkyMoments';
 import { useSkyTrip } from './hooks/useSkyTrip';
 import { useNavigation } from './hooks/useNavigation';
@@ -464,6 +464,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }
   function meteors(request: ReturnType<typeof meteorRequest>) {
     if (!request || !engineReady || shadow.kind) return;
+    if (request === 'when') return meteorPlan(meteorNight('next', observer));
     if (request === 'explain') return replay ? meteorBrief(replay.night) : undefined;
     if (request === 'stop') {
       if (!replay) return;
@@ -476,7 +477,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     const frame = moments.camera.current.frame;
     if (!frame) return;
     const night = meteorNight(request, observer);
-    if (!night) return noMeteors;
+    if (!night) return request === 'next' ? noUpcoming : noMeteors;
     beginReplay(night, frame);
     if (deviceOrientation.active) deviceOrientation.stop();
     setSkyTarget(null);
@@ -1935,7 +1936,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const dock = overview || !!worldDock || skyDock;
   const skyControls = skyDock ? {
     idle: skyIdle, tracking: deviceOrientation.active,
-    finder: {meteor:replay?.night.name,meteors,lift:currentLift,liftAction,album: moments.album, shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
+    finder: {meteor:replay?.night,meteors,lift:currentLift,liftAction,album: moments.album, shadow,onDusk: jumpToDusk, selected: skyTarget, onLaunch: launchFromSky, planets, onFind: findInSky,
       onLab: canOpenLab ? openLab : undefined},
     compass: <>
           {deviceOrientation.supported && (

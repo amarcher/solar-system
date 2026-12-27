@@ -417,7 +417,13 @@ The two arcs follow a centered tilted dipole from the moon to an oblate cloud su
 
 Run `node scripts/check-inside-jupiter.mjs http://localhost:4331` and the scripted Stella and headset checks with `INTERIOR=1`. Check the field icon, switching moons, occlusion, returning to the cutaway and comfort while turning on a physical Quest.
 
-### Trace the Perseids and Geminids
+### Find the next meteor shower from your site
+
+Ask Stella “When is the next meteor shower?” for a suggested hour in UTC without moving the sky. Say “Show me the next meteor shower” to preview it. The [IMO 2027 calendar](https://www.imo.net/files/data/calendar/cal2027.pdf) supplies approximate peaks and radiants for five selected showers, the Quadrantids, Lyrids, Eta Aquariids, Perseids and Geminids. The search starts at the actual time even if you have moved the simulation clock. It checks darkness and radiant height at the start, middle and end of each candidate hour, favors times near the peak and accounts for moonlight midway through the hour. No weather or light pollution forecast is included.
+
+If no future hour qualifies, asking for the next shower leaves the sky alone. The shooting star can still open a dated 2026 replay. Ask for a specific year with “Replay the 2026 Perseids” or “Show me the 2027 Perseids”.
+
+#### Trace the Perseids and Geminids
 
 Open [Earth’s sky](https://spaceexplorer.tech/planets/earth?sky=tonight), then choose the shooting star in Find in sky. In the Quest observatory use More controls. Ask Stella “Show me the Perseids” or “Show me the Geminids”, then “Why do they fan out?” and “Stop the meteors”. The return action restores the original sky and clock. In the web finder, save a streak and reopen it paused from the sky album until you reload the tab. The room window centers the radiant. In VR, keep your bearings and turn toward the direction Stella gives.
 

@@ -2071,8 +2071,11 @@ try {
             await browser.close();process.exit(0);
           }
           if(process.env.METEORS){
-            await say('Show me the Geminids');
-            await context('Geminids replay');
+            await say('When is the next meteor shower?');
+            await context('Quadrantids — our next selected viewing hour');
+            assert.ok(await p.evaluate(()=>!scene.getObjectByName('Meteor shower')));
+            await say('Show me the next meteor shower');
+            await context('Quadrantids preview at 2027-01-04');
             if(!room){
               await p.waitForFunction(()=>scene.getObjectByName('Meteor shower')?.material.uniforms.origin.value.length()>.99);
               await p.evaluate(()=>{
@@ -2089,7 +2092,8 @@ try {
             await context('2026-12-17 01:30 UTC');
             await p.evaluate(()=>device.quaternion.set(0,0,0,1));
             await press('More controls');
-            await press('Replay 2026 meteor shower');
+            await press('Preview a meteor shower');
+            await context('Quadrantids preview');
             await press('Stop meteors and restore sky');
             assert.deepEqual(guideErrors,[]);
             await browser.close();process.exit(0);

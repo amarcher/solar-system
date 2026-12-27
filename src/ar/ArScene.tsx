@@ -71,6 +71,7 @@ import { adjacentWindow, defaultWindow, windowBrief, windowNames, type WindowWor
 import { ShoreWindow } from '../features/pilot/aperture';
 import { routes, type RouteId, type Stop } from '../journey/routes';
 import { gallery as journeys, gallerySelection, menuBrief } from './journeyGallery';
+import { meteorButton } from '../astronomy/meteors';
 import { destinations } from '../journey/chapters';
 import { starts } from '../journey/outerWorlds';
 import {useJourney} from '../journey/useJourney';
@@ -4021,7 +4022,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('replay','Sky now',()=>lookout.now());
       if(!lookout.meteor)add('moonPair',lookout.pair?'Restore my sky':moonPairLabel,
         ()=>lookout.pair?lookout.restoreSky():lookout.showPair(),!!lookout.pair);
-      if(lookout.canReplay && !lookout.pair)add('meteor',lookout.meteor?'Stop meteors and restore sky':'Replay 2026 meteor shower',
+      if(lookout.canReplay && !lookout.pair)add('meteor',lookout.meteor?'Stop meteors and restore sky':meteorButton,
         ()=>lookout.playMeteors(lookout.meteor?'stop':'either'),!!lookout.meteor);
       add('previousPhoto','One hour earlier',()=>lookout.step(-1));
       add('nextPhoto','One hour later',()=>lookout.step(1));

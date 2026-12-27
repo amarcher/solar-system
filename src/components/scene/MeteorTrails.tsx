@@ -120,7 +120,7 @@ export function MeteorTrails({
     u.darkness.value = (1 - daylight.current) ** 3;
     if (last.current !== Math.floor(now / 1000)) {
       last.current = Math.floor(now / 1000);
-      const p = radiant(night.name, new Date(now), night.site);
+      const p = radiant(night.id, new Date(now), night.site);
       u.origin.value.copy(p.direction);
       u.across.value.copy(p.across);
       u.up.value.crossVectors(u.across.value, p.direction);

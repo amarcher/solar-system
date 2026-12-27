@@ -11,12 +11,12 @@ import { useAstronomy } from '../../astronomy/useAstronomy';
 import * as AstronomyService from '../../astronomy/AstronomyService';
 import { satellites, isSatellite, skyDirection } from '../../astronomy/telescope';
 import { compassPoint, skyBodyColor, sortForFinder, type SkyBody } from '../../astronomy/skyFinder';
-import { meteorNote, noMeteors, type Shower } from '../../astronomy/meteors';
+import { calendar, meteorButton, meteorStamp, noMeteors, type MeteorNight } from '../../astronomy/meteors';
 import './SkyFinder.css';
 
 export interface SkyFinderProps {
-  meteor?: Shower;
-  meteors: (request: Shower | 'either' | 'stop') => string | undefined;
+  meteor?: MeteorNight;
+  meteors: (request: 'either' | 'stop') => string | undefined;
   lift?:SkyLift;
   liftAction:(action:LiftAction)=>void;
   album: Album;
@@ -130,8 +130,8 @@ export function SkyFinder({
           </span>
         )}
         {meteor && !target && (
-          <span key={meteor} role="status" className="sky-finder__replay">
-            {meteor} · 2026 replay · Simulated streaks
+          <span key={meteor.id} role="status" className="sky-finder__replay">
+            {meteor.name} · {meteorStamp(meteor)} · Simulated streaks
           </span>
         )}
         {target && showLaunch && (
@@ -287,7 +287,22 @@ export function SkyFinder({
           )}
         </div>
       )}
-      {meteor && <p className="sky-finder__below">{meteor} · {meteorNote}</p>}
+      {meteor && (
+        <section className="sky-finder__shower" aria-label="Meteor viewing hour">
+          <div>
+            <strong>{meteor.name}</strong>
+            <time dateTime={meteor.date.toISOString()}>{meteorStamp(meteor)}</time>
+          </div>
+          <div>
+            <span>Radiant · {compassPoint(meteor.azimuth)} {Math.round(meteor.altitude)}°</span>
+            <span>Moon · {meteor.moon > 0 ? Math.round(meteor.phase*100) + '% lit' : 'below horizon'}</span>
+          </div>
+          <div>
+            <span>Simulated streaks · Faster rate</span>
+            <a href={calendar[meteor.date.getUTCFullYear()]} target="_blank" rel="noreferrer">IMO calendar</a>
+          </div>
+        </section>
+      )}
       {notice && (
         <p role="status" className="sky-finder__below">
           {notice}
@@ -296,8 +311,8 @@ export function SkyFinder({
       <div className="sky-finder__actions">
         {!shadow.kind && action('up','Rise above Earth',icons.climb)}
         {!shadow.kind && <button type="button" className="sky-finder__chip"
-          aria-label={meteor?'Stop meteors and restore sky':'Replay 2026 meteor shower'}
-          title={meteor?'Restore sky':'Replay 2026 meteor shower · Illustrated streaks'}
+          aria-label={meteor?'Stop meteors and restore sky':meteorButton}
+          title={meteor?'Restore sky':meteorButton}
           onClick={()=>{
             const result=meteors(meteor?'stop':'either');
             if(result===noMeteors)setNotice(result);
