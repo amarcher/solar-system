@@ -17,6 +17,7 @@ import { morningSun, advanceSunrise } from '../pilot/sunrise';
 import { tycho } from '../pilot/tycho';
 import { configureLens } from './lens';
 import { advanceGlance } from '../pilot/flightControls';
+import { uranusSkyFrame } from '../pilot/ringSky';
 import { shadowFrame } from '../pilot/saturnShadow';
 import { advanceFlight, orientFlight } from '../pilot/flight';
 import { solarFraming } from './solarFraming';
@@ -550,8 +551,9 @@ export function VisitRig({
     } else if (planetView?.moonrise) {
       site.set(1, -.29, 0).normalize();
       heading.set(0, 0, -1);
-    } else if (planetView?.ringShadow) {
-      const frame = shadowFrame(axis.clone().applyQuaternion(local.copy(rotationRef.current).invert()));
+    } else if (planetView?.ringShadow || planetView?.ringSky) {
+      const sunlight = axis.clone().applyQuaternion(local.copy(rotationRef.current).invert());
+      const frame = planetView.ringSky ? uranusSkyFrame(sunlight) : shadowFrame(sunlight);
       site.set(0, 1, 0).applyQuaternion(frame);
       heading.set(0, 0, -1).applyQuaternion(frame);
     } else if (stage.point) {
@@ -833,9 +835,16 @@ export function VisitRig({
     camera.position.copy(focus).addScaledVector(right.applyQuaternion(rotation), approachRange);
     gaze.addScaledVector(radial, -gaze.dot(radial)).normalize();
     if (terrain === 'mars' && pose) pose.sunAboveHorizon = radial.dot(axis) > 0;
-    if ((landing || (terrain === 'mars' && pose?.pan?.solar)) && pose?.pan && !returning && t === 1 && !transfer.current) {
+    const ringView = visit.pilot?.ringView;
+    if (ringView && !returning && t === 1 && !transfer.current)
+      ringView.observe(radial, altitude / r, local.copy(rotationRef.current).invert());
+    if ((landing || (ringView && pose?.pan?.rings) || (terrain === 'mars' && pose?.pan?.solar)) && pose?.pan && !returning && t === 1 && !transfer.current) {
       const destination = pose.pan.target ? getMoonPosition(pose.pan.target) : center;
-      if (pose.pan.solar) {
+      if (pose.pan.rings && ringView) {
+        const sight = right.copy(ringView.sight).applyQuaternion(rotationRef.current);
+        const lift = Math.min(.28, Math.asin(MathUtils.clamp(radial.dot(sight), 0, 1)) * .55);
+        panToBody(pose, radial, gaze, sight, pitch + lift, reduced ? 2 : dt);
+      } else if (pose.pan.solar) {
         // Put the Sun above center to keep a strip of landscape in the shot.
         // Follow the current lens without changing magnification or course.
         const half = MathUtils.degToRad(MathUtils.clamp(field * framing.current, 2, 124) / 2);
@@ -961,6 +970,8 @@ export function VisitRig({
       camera.near = 0.00004;
       if (u === 1 && !turning) transfer.current = null;
     } else transfer.current = null;
+    if (ringView && t === 1 && !leg && !returning)
+      ringView.heading.set(0,0,-1).applyQuaternion(camera.quaternion).applyQuaternion(local.copy(rotationRef.current).invert());
     if (visit.view === 'sky' && t === 1 && !leg)
       visit.pilot?.cloudSky?.observe(camera.position, radial, camera.quaternion, getMoonPosition);
     if (visit.pilot?.reportHorizon && landing && t === 1 && !leg) {
@@ -1187,8 +1198,9 @@ export function VisitRig({
       (distance * 0.056) / au,
       approach,
     );
-    // The Mars atmosphere draws its own Sun on the parallel lighting ray.
-    sun.current.visible = !((terrain === 'venus' || terrain === 'mars') && t > .8) && !dawn && (system || reveal.current > 0.01 || t > 0.01);
+    // Some atmospheres draw the Sun on the parallel lighting ray.
+    const glint = planet.id === 'uranus' && !!visit.pilot && !stage.moonId && approachRange < r * 1.06;
+    sun.current.visible = !glint && !((terrain === 'venus' || terrain === 'mars') && t > .8) && !dawn && (system || reveal.current > 0.01 || t > 0.01);
     sun.current.position.copy(center).addScaledVector(axis, distance);
     // Parallel light reaches every moon along the same axis. At this
     // compressed range a planet-centered disk would drift off that ray

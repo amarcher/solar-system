@@ -24,7 +24,9 @@ import { MelasMap } from './MelasMap';
 import { melasPair, summitMarks, reliefBrief, type Relief } from '../../ar/melasModel';
 import { melasSite, melasRoute, summitPair, type MarsRegion } from './melas';
 import { shadowAltitude, ringShadowRequest } from './saturnShadow';
-import { cloudShadowAnswer, cloudWorld } from './cloudWorld';
+import { RingSky } from './ringSky';
+import { ringFrames } from '../../data/ringBands';
+import { cloudWorld } from './cloudWorld';
 import { RockyCredit } from '../../components/detail/RockyCredit';
 import { planetFlight, rockyWorld, melasGrid, loadTerrain, type FlightPlanet } from './rockyWorld';
 import { observationCommand, sceneSuggestions } from '../../voice/suggestions';
@@ -168,6 +170,10 @@ function shadowArrival(): { place: Place; aim: Aim } {
 
 function planetArrival(planet: FlightPlanet, reduced: boolean, route?: ReturnType<typeof melasRoute>): { place: Place; aim: Aim } {
   const place: Place = { planet, level: 'sky' };
+  if (planet === 'uranus') {
+    const aim = { ...neutral(), pitch: .12 };
+    return { place: { ...place, ringSky: true }, aim: reduced ? aim : { ...aim, cruise: { ...launch(planet), tilt: 1 } } };
+  }
   if (planet === 'jupiter') {
     place.moonrise = { turn: 0 };
     const aim = { ...neutral(), pitch: .16, yaw: .44 };
@@ -438,6 +444,8 @@ function Flight({ host, saved }: FlightProps) {
   }, [place]);
   const world = place.moon ?? place.planet;
   const cloudFlight = place.level === 'sky' && cloudWorld(world);
+  const ringView = useMemo(() => place.level === 'sky' && (place.planet === 'uranus' || place.planet === 'saturn')
+    ? new RingSky(place.planet) : undefined, [place]);
   const galileanSky = useMemo(() => galilean(world) ? new GalileanSky(world) : undefined, [world]);
   const flying = entry.aim.cruise?.moving;
   // Keep the last observation scoped to this landing. The renderer
@@ -1640,6 +1648,20 @@ function Flight({ host, saved }: FlightProps) {
     return frame.brief;
   }
   const marsSky = world === 'mars' && place.level === 'sky';
+  function lookRings() {
+    if (!ringView?.eye.lengthSq()) return 'Wait for the cloud descent to finish.';
+    if (!ringView.visible) return ringView.answer('Where are the rings?')!;
+    const aim = { ...entry.aim };
+    takeAim(aim, place);
+    if (aim.cruise?.moving) {
+      aim.course ??= aim.yaw;
+      aim.cruise = { ...aim.cruise, tilt: 1 };
+    }
+    aim.pan = { rings: true, elapsed: 0, yaw: aim.yaw, pitch: aim.pitch };
+    close();
+    setEntry({ ...entry, aim });
+    return 'Turning toward the high point of the rings. Course unchanged. Haze may hide them.';
+  }
   function lookSun() {
     if (!marsSky || entry.aim.sunAboveHorizon === undefined) return 'Wait for the Mars descent to finish.';
     if (!entry.aim.sunAboveHorizon) return 'The Sun is below the local horizon. Staying here.';
@@ -1962,7 +1984,8 @@ function Flight({ host, saved }: FlightProps) {
       if(action==='explain' && insideIo)return ioInteriorBrief + (circular ? '' : ' ' + forcingBrief(ioDrive));
     }
     if (titan || cloudFlight) {
-      const answer = cloudShadowAnswer(world, question) ?? lightning.answer(question) ?? (titan?titanSound:windSound).answer(question);
+      if (ringView?.wantsPan(question)) return lookRings();
+      const answer = ringView?.answer(question) ?? lightning.answer(question) ?? (titan?titanSound:windSound).answer(question);
       if (answer) return answer;
     }
     if (marsSky && /^(?:(?:can|could) (?:we|you) )?(?:look (?:at|towards?)|face|turn (?:to|towards?)|show(?: me| us)?) (?:the )?(?:martian )?sun[.!?]?$/i.test(question.trim())) return lookSun();
@@ -2119,6 +2142,11 @@ function Flight({ host, saved }: FlightProps) {
     return 'Opening the illustrated flight at ' + planet + '. Wait for the new viewpoint before describing motion.';
   }
   function command(text: string) {
+    if (ringView?.wantsPan(text)) {
+      const result = lookRings();
+      if (!ringView.visible) setMessage(result);
+      return;
+    }
     if (canVisitShadow && ringShadowRequest(text)) return void visitShadow();
     if ((pass || abovePass) && transitStopRequest(text)) return void replayToContact();
     const planet = namedFlight(text);
@@ -2680,6 +2708,7 @@ function Flight({ host, saved }: FlightProps) {
     showNearby,
     closeChoices: panel === 'more' || panel === 'nearby' ? close : undefined,
     choosePreview: (panel === 'more' || panel === 'nearby') && choices.length ? choosePreview : undefined,
+    ringView,
     cloudSky,
     skyFrame: place.planet === 'jupiter' && !place.ioPass ? cloudSky ?? skyFrame : undefined,
     resumeSky: playedPaths || (europaPass || (!!saved?.phases && watchSky)) && !!galileanSky && !place.ioPass && !paused,
@@ -3032,6 +3061,10 @@ function Flight({ host, saved }: FlightProps) {
                 {aurora.focused && button('waves',aurora.label,()=>{aurora.toggle();close();},aurora.compare)}
                 {cloudFlight && cloudSky && button('gravity', 'Show the pull between Io and Europa', () => explore('resonance', 'io-europa'))}
                 {cloudFlight && world==='jupiter' && button('lightning',lightning.label,()=>{lightning.toggle();close();},!!lightning.storm)}
+                {ringView?.world === 'uranus' && button('ringShadow', 'Look at the rings', () => {
+                  const result = lookRings();
+                  if (!ringView.visible) { setMessage(result); setPanel('voice'); }
+                })}
                 {marsSky && button('brightest', 'Look at the Sun', () => {
                   const result = lookSun();
                   if (!entry.aim.sunAboveHorizon) { setMessage(result); setPanel('voice'); }
@@ -3310,6 +3343,7 @@ function Flight({ host, saved }: FlightProps) {
                     <a href={`https://science.nasa.gov/${world}/facts/`} target="_blank" rel="noreferrer">
                       NASA · {current.name}
                     </a>
+                    {world==='uranus' && <> · <a href={ringFrames.uranus.source} target="_blank" rel="noreferrer">PDS · Ring radii</a> · Rings widened and brightened. Sun enlarged for visibility.{place.ringSky && ' Sun angle staged.'}</>}
                     {world==='saturn' && <> · <a href="https://science.nasa.gov/photojournal/natures-canvas/" target="_blank" rel="noreferrer">Cassini · Ring shadows</a> · Shadow strength is illustrative.</>}
                     {cloudSky && <> · The moonrise is staged. Moons are enlarged, distances compressed and a rotation lasts eight minutes. </>}
                     {world==='jupiter' && <> · <a href={lightningSource} target="_blank" rel="noreferrer">Juno lightning</a> · Glow location, color and timing are imagined.</>}

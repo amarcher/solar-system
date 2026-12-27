@@ -191,6 +191,8 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
   if (place.level === 'sky' && cloudWorld(place.planet)) {
     scene += ' — ' + (aim.cruise?.moving ? 'Flying' : 'Hovering') +
       ' in an illustrated atmosphere. No solid landing surface. ' + weather[place.planet].brief +
+      (pilot.ringView ? ' Offer “Where are the rings?” for a bearing or “Look at the rings” to turn without steering.' : '') +
+      (place.ringSky ? ' The view starts 30 degrees south facing the equator. Sun angle staged. Rings widened and brightened.' : '') +
       (place.ringShadow ? ' Staged northern winter with a fixed Sun angle. Look slightly down. On the starting heading, fly from the A ring shadow across a bright stripe to the B ring shadow. Offer “show me Cassini’s photo” to compare the observation. Sharing returns to the start.'
         : place.planet==='saturn' ? ' Offer “show me the ring shadows” for a staged view above the clouds.' : '') +
       (place.planet==='jupiter' ? (pilot.lightning ? ' Lightning illustration on. Offer “hide lightning”.' : ' Offer “show lightning” for an optional illustrated glow in the clouds.') : '') +
