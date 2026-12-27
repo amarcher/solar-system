@@ -22,6 +22,7 @@ import { sizeRequest, stretchLapRequest } from './portraitGuide';
 import { MelasMap } from './MelasMap';
 import { melasPair, summitMarks, reliefBrief, type Relief } from '../../ar/melasModel';
 import { melasSite, melasRoute, summitPair, type MarsRegion } from './melas';
+import { shadowAltitude, ringShadowRequest } from './saturnShadow';
 import { cloudShadowAnswer, cloudWorld } from './cloudWorld';
 import { RockyCredit } from '../../components/detail/RockyCredit';
 import { planetFlight, rockyWorld, melasGrid, loadTerrain, type FlightPlanet } from './rockyWorld';
@@ -153,6 +154,15 @@ type SpeechCtor = new () => Speech;
 const browser = window as Window & { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
 const Recognizer = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
 type MapOrigin = { view: MapView; paused: boolean; seconds: number };
+function shadowArrival(): { place: Place; aim: Aim } {
+  return {
+    place: { level: 'sky', planet: 'saturn', ringShadow: true },
+    aim: { ...neutral(), pitch: -.38, cruise: {
+      ...launch('saturn'), moving: false, tilt: 1, height: shadowAltitude, clearance: shadowAltitude,
+    } },
+  };
+}
+
 function planetArrival(planet: FlightPlanet, reduced: boolean, route?: ReturnType<typeof melasRoute>): { place: Place; aim: Aim } {
   const place: Place = { planet, level: 'sky' };
   if (planet === 'mars') {
@@ -365,6 +375,8 @@ function Flight({ host, saved }: FlightProps) {
         const orbit = orbitAt(location.pathname)!;
         if (!orbit.moon && planetFlight(orbit.planet) && new URLSearchParams(location.search).get(rockyWorld(orbit.planet) ? 'terrain' : 'clouds') === '1') {
           const query = new URLSearchParams(location.search);
+          if (orbit.planet === 'saturn' && query.get('shot') === 'ring-shadow')
+            return { step: 0, ...shadowArrival() };
           const route = melasRoute(query.get('olympus'), 'olympus') ?? melasRoute(query.get('melas'));
           return { step: 0, ...planetArrival(orbit.planet, reduced, route) };
         }
@@ -1759,7 +1771,16 @@ function Flight({ host, saved }: FlightProps) {
     return transitCue;
   }
 
+  const canVisitShadow = world === 'saturn' && (cloudFlight || place.level === 'orbit') && !shared && !dated;
+  function visitShadow() {
+    const arrival = shadowArrival();
+    if (place.ringShadow) setEntry({ ...entry, ...arrival });
+    else move(arrival.place, arrival.aim);
+    close();
+    return 'Hovering over Saturn’s northern clouds in a staged winter view. Offer “start flying” to cross the bright stripe.';
+  }
   function sceneReading(question: string) {
+    if (canVisitShadow && ringShadowRequest(question)) return visitShadow();
     if ((pass || abovePass) && transitStopRequest(question)) return replayToContact();
     const light=aurora.answer(question);
     if(light)return light;
@@ -1982,6 +2003,7 @@ function Flight({ host, saved }: FlightProps) {
     return 'Opening the illustrated flight at ' + planet + '. Wait for the new viewpoint before describing motion.';
   }
   function command(text: string) {
+    if (canVisitShadow && ringShadowRequest(text)) return void visitShadow();
     if ((pass || abovePass) && transitStopRequest(text)) return void replayToContact();
     const planet = namedFlight(text);
     if (planet && !dated && !shared) {
@@ -2890,6 +2912,7 @@ function Flight({ host, saved }: FlightProps) {
                   const result = lookSun();
                   if (!entry.aim.sunAboveHorizon) { setMessage(result); setPanel('voice'); }
                 })}
+                {canVisitShadow && button('ringShadow', place.ringShadow ? 'Return to ring shadows' : 'Visit ring shadows', visitShadow)}
                 {cloudFlight && button(windSound.icon, windSound.label, windSound.cycle, windSound.enabled)}
                 {titan && entry.aim.mare && button('rain',shower.enabled?'Stop the rain':'Make it rain',()=>setRain(!shower.enabled),shower.enabled)}
                 {titan && button(titanSound.icon, titanSound.label, titanSound.cycle, titanSound.enabled)}
@@ -2964,6 +2987,7 @@ function Flight({ host, saved }: FlightProps) {
                     host.stella,
                     host.talking,
                   )}
+                {place.ringShadow && <CopyView link={snapshotLink} label="Copy ring shadow flight link" />}
                 {(titan || shareMoon || countable) && (
                   <><CopyView link={snapshotLink} />{!rise && <JournalButton target={{link:journalLink}} />}</>
                 )}

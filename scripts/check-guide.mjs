@@ -1265,6 +1265,28 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.RING_SHADOW_FLIGHT) {
+    await p.goto('/planets/saturn');
+    await p.getByRole('button', { name: 'Talk to Stella', exact: true }).first().click();
+    await p.waitForFunction(() => window.session);
+    const say = message => p.evaluate(message => session.onMessage({source:'user',message}), message);
+    const context = phrase => p.waitForFunction(phrase => updates.at(-1)?.includes(phrase), phrase);
+    await say('Fly through Saturn’s clouds');
+    await context('Flying in an illustrated atmosphere');
+    await say('Show me the ring shadows');
+    await context('Staged northern winter');
+    await say('What is that bright stripe?');
+    await context('Cassini photographed');
+    await say('Start flying');
+    await context('Flying in an illustrated atmosphere');
+    await say('Go back');
+    await p.evaluate(() => session.clientTools.go_back({}));
+    await context('Offer “show me the ring shadows”');
+    assert.deepEqual(errors, []);
+    console.log('Stella visited ring shadows, explained the stripe, started flight and returned.');
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.CLOUD_FLIGHT || process.env.ROCK_FLIGHT) {
     const rocky=!!process.env.ROCK_FLIGHT;
     await p.goto(rocky?'/planets/mars':'/planets/neptune');

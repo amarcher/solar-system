@@ -16,6 +16,7 @@ import { morningSun, advanceSunrise } from '../pilot/sunrise';
 import { tycho } from '../pilot/tycho';
 import { configureLens } from './lens';
 import { advanceGlance } from '../pilot/flightControls';
+import { shadowFrame } from '../pilot/saturnShadow';
 import { advanceFlight, orientFlight } from '../pilot/flight';
 import { solarFraming } from './solarFraming';
 import { SolarOrbitGuide } from './SolarOrbitGuide';
@@ -531,6 +532,10 @@ export function VisitRig({
     if (remembered) {
       site.copy(remembered.site);
       heading.copy(remembered.heading);
+    } else if (planetView?.ringShadow) {
+      const frame = shadowFrame(axis.clone().applyQuaternion(local.copy(rotationRef.current).invert()));
+      site.set(0, 1, 0).applyQuaternion(frame);
+      heading.set(0, 0, -1).applyQuaternion(frame);
     } else if (stage.point) {
       site.fromArray(stage.point);
       heading.set(0, 1, 0).cross(site).normalize();

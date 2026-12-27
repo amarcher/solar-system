@@ -10,6 +10,7 @@ export type Place = {
   level: 'system' | 'orbit' | 'sky' | 'surface';
   moon?: string;
   site?: number[];
+  ringShadow?: boolean;
   melas?: boolean;
   olympus?: boolean;
   mappedRoute?: boolean;

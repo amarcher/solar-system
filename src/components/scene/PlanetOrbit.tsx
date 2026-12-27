@@ -25,6 +25,8 @@ import { applyFocusSpace } from '../../sceneLayout/focusedSpace';
 import { HeliocentricOrbit } from '../../sceneLayout/HeliocentricOrbit';
 import { setPlanetPosition } from '../../utils/planetPositions';
 
+import { shadowSeason } from '../../features/pilot/saturnShadow';
+
 function startingAngle(id: string): number {
   let hash = 0;
   for (let i = 0; i < id.length; i++) {
@@ -142,6 +144,9 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
   useEffect(() => () => { space.raw.delete(planet.id); }, [space, planet.id]);
   const skyFrame = roomFrame ?? visit?.pilot?.skyFrame;
   const angleRef = useRef(startingAngle(planet.id));
+  // Keep integrating the original orbit underneath the staged cloud visit.
+  const winter = planet.id === 'saturn' && visit?.pilot?.place.ringShadow
+    ? shadowSeason(planet.axialTilt) : undefined;
 
   const music = tideSound ?? visit?.pilot?.tideSound;
   useFrame(({gl, camera, size}, delta) => {
@@ -176,7 +181,8 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
         angleRef.current -= delta * planet.orbitSpeed * (lunarVisit || slowRotatorVisit ? 0.15 : 1);
     }
     if (skyFrame) angleRef.current = skyFrame.angle(planet.id, angleRef.current);
-    raw.current.set(Math.cos(angleRef.current) * planet.orbitRadius, 0, Math.sin(angleRef.current) * planet.orbitRadius);
+    const angle = winter ?? angleRef.current;
+    raw.current.set(Math.cos(angle) * planet.orbitRadius, 0, Math.sin(angle) * planet.orbitRadius);
     space.raw.set(planet.id, raw.current);
   }, -4);
   useFrame(() => {
@@ -211,7 +217,7 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
       {/* Planet group (orbiting) */}
       <group ref={groupRef}>
         <group ref={globe} visible={!hideGlobe && !visit?.pilot?.aim.dated}>
-        <PlanetMesh lightning={planet.id==='jupiter' ? visit?.pilot?.lightning : undefined} cloudFlight={!!visit?.pilot} cloudSound={visit?.pilot?.place.planet === planet.id ? visit.pilot.cloudSound : undefined} cruising={visit?.pilot?.aim.cruise?.moving} olympus={visit?.pilot?.place.olympus} melas={planet.id === 'mars' && visit?.pilot?.place.melas} stormGuide={planet.id==='jupiter' ? stormGuide ?? visit?.pilot?.stormGuide : undefined} skyFrame={planet.id==='jupiter'?skyFrame:undefined} lighting={lighting} rotationRef={rotationRef} timeScale={rotationRef ? .68 : 1} teachingPhases={!!visit && showMoons} planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
+        <PlanetMesh lightning={planet.id==='jupiter' ? visit?.pilot?.lightning : undefined} cloudFlight={!!visit?.pilot} cloudSound={visit?.pilot?.place.planet === planet.id ? visit.pilot.cloudSound : undefined} cruising={visit?.pilot?.aim.cruise?.moving} olympus={visit?.pilot?.place.olympus} melas={planet.id === 'mars' && visit?.pilot?.place.melas} stormGuide={planet.id==='jupiter' ? stormGuide ?? visit?.pilot?.stormGuide : undefined} skyFrame={planet.id==='jupiter'?skyFrame:undefined} lighting={lighting} rotationRef={rotationRef} timeScale={winter !== undefined ? 0 : rotationRef ? .68 : 1} teachingPhases={!!visit && showMoons} planet={planet} onClick={onClick} showLabel={showLabel} showMoons={showMoons} paused={paused} />
 
         </group>
         {/* Moons orbiting this planet */}

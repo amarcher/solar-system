@@ -4,7 +4,13 @@
 
 ### Fly through Saturn’s ring shadows
 
-[Enter the clouds](https://spaceexplorer.tech/planets/saturn?scene=orbit&clouds=1). Watch the changing light beneath the rings as the planet turns. In the web flight, visibility depends on the time in the accelerated Explore simulation, latitude and direction. In VR, ask Stella “Fly through Saturn’s clouds”, then “Show me the ring shadows”. Look slightly down, ask “What is that bright stripe?”, then face the arrival heading and say “Start flying”. This optional jump starts in a hover at 28.9° north. The Sun stays fixed in the headset model.
+[Start above the ring shadows](https://spaceexplorer.tech/planets/saturn?scene=orbit&clouds=1&shot=ring-shadow). Press F or tap Fly. Without steering, the bright stripe passes beneath you in the first few seconds. Press F again to hover. Under More, return to the start or copy the flight link. The link always starts in a hover. From Saturn in Explore, ask Stella “Show me the ring shadows” or choose the arc over two lines under More. Back returns to the previous visit.
+
+This staged visit holds the direction of sunlight relative to Saturn while the clouds drift. It shares the northern winter lighting and course with VR. Cloud features, nearby moons and speed can differ. The illustrated position in Saturn’s year applies only to this shot.
+
+Run `BASE_URL=http://localhost:4415 node scripts/check-ring-shadow-flight.mjs` against a production build. Set FRAMES to an output directory to save the 20 Hz desktop flight. Test scripted conversation with `RING_SHADOW_FLIGHT=1 node scripts/check-guide.mjs http://localhost:4396` on the scripted guide server.
+
+[Enter the clouds](https://spaceexplorer.tech/planets/saturn?scene=orbit&clouds=1). Watch the changing light beneath the rings as the planet turns. In this ordinary web flight, visibility depends on the time in the accelerated Explore simulation, latitude and direction. In VR, ask Stella “Fly through Saturn’s clouds”, then “Show me the ring shadows”. Look slightly down, ask “What is that bright stripe?”, then face the arrival heading and say “Start flying”. This optional jump starts in a hover at 28.9° north. The Sun stays fixed in the headset model.
 
 [Cassini saw a bright stripe through the Cassini Division](https://science.nasa.gov/photojournal/natures-canvas/). In the model the direct ray from a cloud bank intersects the same equatorial band map as the visible rings. The band opacity, diffuse light, cloud heights and speed are artistic. Thin vapour uses interpolated illumination. This is an illustration, not a reconstruction of the spacecraft photograph.
 

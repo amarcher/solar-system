@@ -1,4 +1,5 @@
 import { MathUtils, Matrix4, Matrix3, Quaternion, Vector3 } from 'three';
+import { shadowSun, shadowFrame, shadowAltitude, ringShadowRequest } from '../features/pilot/saturnShadow';
 import { namedFlight, cloudRequest } from '../voice/guideRequests';
 import { cloudShadowAnswer, weather } from '../features/pilot/cloudWorld';
 
@@ -25,7 +26,7 @@ export function cloudAction(
     .replace(/[.!?]+$/, '')
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^please /, '');
-  if (focus === 'saturn' && /^(?:show me|take me (?:to|under)|visit) (?:the |saturn['’]s )?ring shadows?$/.test(text)) return 'shadow';
+  if (focus === 'saturn' && ringShadowRequest(text)) return 'shadow';
   if (/^(?:start flying|fly|fly forward|keep flying)$/.test(text)) return 'fly';
   if (/^(?:stop|hover|stop flying|hold position)$/.test(text)) return 'hover';
   if (/^(?:go higher|fly higher|rise|rise above the clouds|climb)$/.test(text)) return 'high';
@@ -64,7 +65,7 @@ export class CloudFlight {
     const yaw = Math.atan2(forward.x, -forward.z);
     // Face north from 30° south so the main rings clear the horizon.
     const latitude = world === 'saturn' ? -Math.PI / 6 : 0;
-    if (world === 'saturn') this.sun.set(-.84, -.38, .38).normalize();
+    if (world === 'saturn') this.sun.copy(shadowSun);
     this.turn
       .setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2 - latitude)
       .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw));
@@ -74,16 +75,11 @@ export class CloudFlight {
   command(action: Exclude<CloudAction, FlightWorld | 'back'>, forward: Vector3) {
     if (action === 'shadow') {
       if (this.world !== 'saturn') return false;
-      // Face diagonally toward the equator from the winter side on the subsolar meridian.
-      // The nearby A-ring shadow gives way to the sunlit Division ahead.
-      const yaw = Math.atan2(forward.x, -forward.z);
-      this.turn.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(this.sun.x, this.sun.z))
-        .multiply(this.step.setFromAxisAngle(new Vector3(1, 0, 0), MathUtils.degToRad(90 - 28.9)))
-        .multiply(this.step.setFromAxisAngle(new Vector3(0, 1, 0), yaw + Math.PI + .94));
+      this.turn.copy(shadowFrame(this.sun, Math.atan2(forward.x, -forward.z)));
       this.shadowVisit = true;
       this.moving = false;
       this.speed = 0;
-      this.height = this.target = .031;
+      this.height = this.target = shadowAltitude;
       this.advance(0);
     } else if (action === 'fly') {
       if (this.moving || Math.hypot(forward.x, forward.z) < 0.1) return false;
