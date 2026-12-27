@@ -46,3 +46,24 @@ it('keeps a clear leader stable in a crowded overview and withdraws it when the 
   expect(sameLayout(first,behind)).toBe(false);
   expect(labelPositions(discs,320,300,false,'Venus').leaders.size).toBe(0);
 });
+
+it('can reach Mars through a narrow gap in the 390px Orrery', () => {
+  // Projected centers and radii at 2026-12-17 08:00 UTC, in draw order.
+  const bodies = [
+    disc('Jupiter', 114.05, 353.59, 14),
+    { ...disc('Saturn', 318.9, 397.45, 12.4), extent: 2.4 },
+    { ...disc('Uranus', 258.09, 307.27, 10.4), extent: 2.027 },
+    disc('Neptune', 356.2, 415.68, 9.75),
+    disc('Earth', 200.73, 362.46, 7.04),
+    disc('Venus', 167.78, 373.95, 6.8),
+    disc('Mars', 153.21, 360.12, 6.2),
+    disc('Mercury', 168.41, 460.9, 5.6),
+    disc('Pluto', 295.09, 559.37, 5),
+    disc('Ceres', 176.54, 338.86, 5),
+    disc('Sun', 195, 422, 28.39),
+  ];
+  const labels = labelPositions(bodies, 390, 844, true);
+  expect(labels.leaders.has('Mars')).toBe(true);
+  expect(labels.leaders.has('Venus')).toBe(true);
+  expect(sameLayout(labels, labelPositions(bodies, 390, 844, true, undefined, labels))).toBe(true);
+});

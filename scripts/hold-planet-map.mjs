@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export function observePlanets() {
-  window.__THREE_DEVTOOLS__ = new EventTarget();
+  window.__THREE_DEVTOOLS__ ??= new EventTarget();
   window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
     if (detail.isScene) (window.planetScenes ??= []).push(detail);
   });
@@ -23,12 +23,13 @@ export async function delayPlanet(page, id) {
   return async (inspect) => {
     try {
       await page.waitForFunction(boundMap, {id, width}, {timeout: 8000});
-      assert.ok(requested, 'Expected a request for ' + path);
       await inspect?.();
     } finally {
       gate.resolve();
     }
     await page.waitForFunction(boundMap, {id, width: 2048}, {timeout: 12000});
+    // A prewarmed preview can draw before the browser schedules the JPEG.
+    assert.ok(requested, 'Expected a request for ' + path);
     console.log(id, 'GPU preview → diffuse map', width, '→ 2048');
   };
 }

@@ -1,3 +1,4 @@
+import { planetPreview } from './planetPreview';
 import { flightEntry, riseLink, type FlightEntry } from '../../features/pilot/flightEntry';
 import {Descent} from '../../features/venus/descent';
 import {VenusLayer} from '../../features/venus/Venus';
@@ -37,7 +38,7 @@ import { TideLineup } from '../../features/pilot/TideLineup';
 import { VisitRig } from '../../features/visit/VisitRig';
 import type { Visit } from '../../features/visit/model';
 import { PrepareArrival, PrepareJupiter } from './PrepareJupiter';
-import { DeferTextures, usePlanetTexture } from '../../utils/textures';
+import { DeferTextures, usePlanetTexture, useTexturePath } from '../../utils/textures';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { MoonFrame } from '../../features/moonLab/scene';
 import { Canvas, events, useThree, useFrame } from '@react-three/fiber';
@@ -298,6 +299,18 @@ function SceneCanvas({ draft, framedPlanet, recorder, recordLabels, interior, ri
     const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
     fade.onfinish = remove;
   }
+  // Begin decoding the inline globe before the canvas mounts. Only a
+  // direct planet link starts here, never a flight from another scene.
+  const [landing] = useState(() => {
+    if (nav.level !== 'planet' || !planetPreview(nav.planetId) ||
+        location.pathname !== '/planets/' + nav.planetId || location.hash) return null;
+    // Social referrals still open on the planet. A shot, lesson or saved
+    // viewpoint supplies its own framing and should never inherit ours.
+    const keys = Array.from(new URLSearchParams(location.search).keys());
+    return keys.every(key => /^(utm_.*|fbclid|igsh|igshid|gclid)$/i.test(key)) ? nav : null;
+  });
+  const directPlanet = landing === nav ? landing.planetId : undefined;
+  useTexturePath(directPlanet ? planetPreview(directPlanet) : '');
   const [firstLight, setFirstLight] = useState(() => !!document.getElementById('root')?.hasAttribute('data-first-light'));
   const showLabels = requestedLabels && !covered && !poster && !opening;
   const deferring = !!(initialEntry && deferOrbitMaps && (covered || lineup || lunarLighting));
@@ -520,7 +533,7 @@ function SceneCanvas({ draft, framedPlanet, recorder, recordLabels, interior, ri
             recorder={recorder} labels={recordLabels} constellations={showConstellations}
           />
         ) : (
-          <CameraRig framedPlanet={framedPlanet} locate={earthPicker?.locate && !!earthPicker.site} meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
+          <CameraRig directPlanet={directPlanet} framedPlanet={framedPlanet} locate={earthPicker?.locate && !!earthPicker.site} meeting={meeting} skyTrip={mode==='orrery' && !moonFrame ? skyTrip : undefined} onWide={tides || quasiMoon ? undefined : onWide} nav={nav} planets={planets} orreryMissionId={orreryMission?.id} rubinFocus={quasiMoon ? { id: 'kamo-oalewa', view: quasiMoon.view === 'earth' ? 'follow' : 'orbit', fitRadius: 14, bodyRadius: .4 } : rubinFocus} cinematicShot={cinematicShot} />
         )}
 
         {/* Suspend the orbit pass while a local scene owns the frame. Remounting it on each return allocates new GPU targets. */}
