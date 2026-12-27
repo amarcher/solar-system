@@ -1798,3 +1798,11 @@ Use scripts/check-chapter-links.mjs on Vite with BASE_URL and again with TOUCH=1
 In Quest, look down and select Journey notes. Point at a picture for its title, then trigger or pinch to choose it. The gold ring marks the current stop and closes the notes. Back dismisses the current prompt first. When a destination needs full immersion, the room stays visible until the visitor selects the star. The arrow cancels. Notes disappear when the controls fade.
 
 With the scripted guide server running, use `XR_CHAPTERS=1 XR_GUIDE=$BASE_URL node scripts/check-headset.mjs "$BASE_URL"`. Repeat with HAND=1 for pinch or ROOM_GUIDE=1 XR_SPACE=1 to cancel then confirm Kraken Mare. Use XR_CHAPTERS=dance instead for the seven-picture layout and a round trip from resonance to Europa’s ocean. The stereo simulation checks both eyes. Physical reach, casting and sustained headset performance still need a wearer.
+
+### Look up at the rings from Uranus
+
+In Quest VR, select Uranus and the wind icon or ask Stella “Fly through the clouds of Uranus”. Look above the Sun for the arc of Epsilon. Start flying toward it and watch the strands rise. Turn away and ask “Where are the rings?” for the current direction. Saturn’s cloud flight can give directions to the outer edge of the A ring too.
+
+This staged arrival faces the equator from 30° south. The illustrated bands share the orbit view’s circularized [PDS ring radii](https://pds-rings.seti.org/uranus/uranus_tables.html). Their widths and brightness are exaggerated. The faint outer dust rings are omitted. Cloud height, lighting and speed are artistic. This sky does not show the current season.
+
+Run `WORLD=Uranus XR_CLOUD=1 XR_GUIDE=$BASE_URL node scripts/check-headset.mjs "$BASE_URL"` on the scripted guide server. Repeat with ROOM_GUIDE=1 XR_SPACE=1. The check projects Epsilon into each eye, reads pixel contrast and verifies Stella’s bearing after a head turn. Check headset clarity, thin-line shimmer and voice recognition with a wearer.
