@@ -1,3 +1,4 @@
+import { skyTurns } from '../voice/sightline';
 import { ringPhoto, ringPhotoRequest } from '../features/pilot/ringPhoto';
 import { flightCue } from '../features/dragonfly/scoutGuide';
 import { distanceReading, moonRuler, ringReading } from '../voice/diameterPair';
@@ -176,7 +177,7 @@ export interface ArControls {
   paceStatus:string;
   alignment:string;
   geometry:string;
-  sceneReading?: (question:string) => string | undefined;
+  sceneReading?: (question: string, sight?: import('../voice/sightline').Sightline) => string | undefined;
   align:(request:AlignmentRequest|'pause'|'play')=>string;
   compare: (mode:Exclude<OrbitMode,'all'>)=>boolean;
   /** Fly to a body, or back to the room view with null. False if the scene is not ready. */
@@ -274,7 +275,7 @@ function describeView(id: string | null, view: ArControls | null) {
     galileoContext(view.moonSite) +
     (view.moonSite === 'io' ? ' The lava and plume near the default plains launch are imagined. Look left of Jupiter at launch. Elsewhere the plume may be out of sight. The 72 km illustration uses enhanced color and 60× speed. Galileo measured roughly 75 km at Prometheus. '+plumeGuide(view.plumePaths)+' Offer “show me Galileo’s photo of the plume” to compare. Offer “show me Io flex” to explain the heat, then “back to my spot” to return in hover.' : '') +
     (view.ioOrigin ? ' Started at the coordinates of ' + view.ioOrigin.name + ' (' + view.ioOrigin.code + '). Juno measured infrared emission there.' : '') +
-    ' Offer “show me the original Hubble map” for Jupiter’s clouds. This is an artist’s impression with exaggerated terrain. The sky follows the accelerated model. Jupiter may be behind you or below the horizon. Offer “where is Jupiter?” or “which moons are above the horizon?” for the current viewpoint. Ask “What’s blocking the Sun?” about simulated eclipses. Face a disk and ask “What am I looking at?” to identify it by head direction. Say “go back to orbit” to leave.' +
+    ' Offer “show me the original Hubble map” for Jupiter’s clouds. This is an artist’s impression with exaggerated terrain. The sky follows the accelerated model. Jupiter may be behind you or below the horizon. Offer “where is Jupiter?” or “which moons are above the horizon?” for the current viewpoint. Ask “What’s blocking the Sun?” about simulated eclipses. Face a disk and ask “What am I looking at?” to identify it by head direction. After a match with no marker, offer “take me there” for orbital focus on the next request. Say “go back to orbit” to leave.' +
     (view.orbits === 'all' ? '' : ' The 4:2:1 cycle continues here on ' + view.orbits +
       ' orbits. The orbit map compares tidal gradients. The ground stays fixed. Hover stops travel. Pause holds the moons independently. ' +
       [view.alignment, view.paceStatus, view.geometry].filter(Boolean).join(' '));
@@ -363,6 +364,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
 
       if (activeCall.current !== token) return;
       const turn = createTurnGuard();
+      const nextSkyTurn = skyTurns();
       const suggestions = sceneSuggestions();
       const news = headsetNews(id => id === 'close-plumes'
         ? controls.current?.section instanceof Plumes && controls.current.back(true)
@@ -572,6 +574,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         onMessage: ({source,message}) => {
           if (source !== 'user' || activeCall.current !== token) return;
           const current = ++sequence;
+          const sight = nextSkyTurn();
           const request = (controls.current?.surface || controls.current?.moonSite) && /^(?:stella,? )?(?:please )?stop[.!]?$/i.test(message.trim())
             ? 'hover' : moonVisitRequest(message) ?? guideRequest(message, true);
           const hold = keepView(message);
@@ -987,10 +990,10 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           // browser's camera turn, leaving movement to the wearer.
           const question = here?.surface === 'kraken' && request === 'look-glint'
             ? 'Where is the reflection?' : message;
-          const reading=here?.sceneReading?.(question) ?? ioReadingAnswer(message,onIo,selected);
+          const reading=here?.sceneReading?.(question, sight) ?? ioReadingAnswer(message,onIo,selected);
           if(reading){
             turn.begin('stay');
-            conversation.current?.sendContextualUpdate('Answer in place. '+reading);
+            conversation.current?.sendContextualUpdate(sight.focused ? reading + ' Wait for arrival. No more navigation needed.' : 'Answer in place. '+reading);
             return;
           }
           const pair = request === 'resonance' && mutualPullRequest(message);

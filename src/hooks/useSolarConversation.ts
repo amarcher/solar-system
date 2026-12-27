@@ -1,3 +1,4 @@
+import { skyTurns } from '../voice/sightline';
 import { saveChapterRequest } from '../journey/bookmark';
 import { useJournal } from '../features/journal/useJournal';
 import {hint as descentHint} from '../features/venus/descent';
@@ -578,6 +579,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
     }
 
     const turn=createTurnGuard();
+    const nextSkyTurn = skyTurns();
     const suggestions=sceneSuggestions();
     let currentNews:Promise<string>|undefined;
     const scenes=createSceneTools(()=>sceneRef.current,()=>sceneHandlersRef.current);
@@ -654,6 +656,7 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
           // Only turn counts go to analytics. Never persist message text.
           if (m.source === 'user') {
             session.userTurns++;
+            const sight = nextSkyTurn();
             const state=sceneRef.current;
             currentNews=undefined;
             const draft = draftRequest(m.message ?? '', state.draft);
@@ -789,10 +792,10 @@ export function useSolarConversation({ newsBrief, lunar, scene, onNews, onNewsTu
               }
               return;
             }
-            const reading=m.message && (cue ?? state.sceneReading?.(m.message) ?? ioReadingAnswer(m.message,focus==='io',state.ioReading));
+            const reading=m.message && (cue ?? state.sceneReading?.(m.message, sight) ?? ioReadingAnswer(m.message,focus==='io',state.ioReading));
             if(reading){
               turn.begin('stay');
-              convRef.current?.sendContextualUpdate('Answer in place. '+reading);
+              convRef.current?.sendContextualUpdate(sight.focused ? reading + ' Wait for arrival. No more navigation needed.' : 'Answer in place. '+reading);
               return;
             }
             const follow=m.message && sceneHandlersRef.current.onNewsTurn?.(m.message);

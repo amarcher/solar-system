@@ -37,7 +37,7 @@ export interface SceneVoiceState {
   pointOrbit?: PointOrbit;
   canRestoreLaunch?: boolean;
   skyAction?: (message: string) => string | undefined;
-  sceneReading?: (question: string) => string | undefined;
+  sceneReading?: (question: string, sight?: import('./sightline').Sightline) => string | undefined;
   ioReading?: import('../features/pilot/ioHeat').IoSite;
   activeScene?: Expedition;
   discovery?: Expedition;

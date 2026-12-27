@@ -223,6 +223,14 @@ try {
     const later = await step(35);
     console.log('Released angle', later[id].angle);
     assert.ok(later[id].angle > 0.015, 'tracking lock or stopped clock');
+    assert.equal(await ask('Take me there'), '');
+    await p.locator('.pilot-panel').getByText(name, { exact: true }).waitFor({ timeout: 3000 });
+    const orbit = await step(80);
+    console.log('Orbital focus', name, orbit[id]);
+    assert.ok(orbit[id].angle < .01 && orbit[id].angle < orbit[id].size);
+    await p.keyboard.press('Escape');
+    await step(80);
+    assert.match(await ask('What am I looking at?'), /^From Europa when you asked/);
     assert.deepEqual(errors, []);
     await p.close();
   }

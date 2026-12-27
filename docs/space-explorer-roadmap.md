@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Follow a world Stella identified
+
+[Start on Europa during an Io transit](https://spaceexplorer.tech/?scene=io-transit). Face a disk and ask “What am I looking at?” Then say “Take me there” to focus that world in orbit even if it has moved. “Focus on that moon” uses the current center instead. Landing stays separate. The last match is scoped to one site and one conversation, valid for the next request within 30 seconds. Terrain markers keep priority. The feature covers the four Galilean surfaces in Explore and immersive VR. Room windows stay in place.
+
+Run `node scripts/check-europa-sky.mjs http://localhost:4500` for desktop and touch including Back. On the scripted voice server, use `EUROPA_SKY=1 SKY_FOLLOW=1 node scripts/check-guide.mjs http://localhost:4396` and set `SKY_FOLLOW=1` for the immersive Outer Worlds Europa chapter check. Recheck spoken follow-ups on a physical headset.
+
 ### Steadier stars over Europa
 
 [Look up from the ice](https://spaceexplorer.tech/planets/jupiter/moons/europa?scene=orbit&viewpoint=1,0.3,0.2,1,1,1,0.6,0,0,0.8,0.016,0.002,1). The shared flight star field draws a continuous light profile around each catalog direction. Width, contrast and color are tuned for display. The catalog and orbital overview exposure are unchanged.

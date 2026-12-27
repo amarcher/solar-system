@@ -1,3 +1,4 @@
+import type { Sightline } from '../../voice/sightline';
 import { MathUtils, Quaternion, Raycaster, type Scene, Vector3 } from 'three';
 
 export const galileans = ['io', 'europa', 'ganymede', 'callisto'] as const;
@@ -163,7 +164,7 @@ export class GalileanSky {
 
   // The center ray includes pitch, unlike our horizontal bearing. Resolve
   // overlapping silhouettes by the first sphere hit, including during transit.
-  private identify() {
+  private identify(hit?: (id: Body) => void) {
     const site = skyNames[this.site];
     if (!this.disks.jupiter.radius) return 'Wait for the descent to finish.';
     if (this.sight.dot(this.up) < 0)
@@ -207,6 +208,7 @@ export class GalileanSky {
     }
     if (target) {
       const reading = this.read(target)!;
+      hit?.(target);
       return prefix + skyNames[target] + ' was in your line of sight. ' + reading.text +
         (terrain?.visible ? '' : ' This uses the illustrated disks. Terrain can obscure them.');
     }
@@ -246,7 +248,31 @@ export class GalileanSky {
     return site + skyNames[blocker] + (strongest === 0 ? ' blocked' : ' partly blocked') +
       ' the Sun. The shadow uses the displayed disks and simulated orbits.';
   }
-  answer(question: string, marked: boolean | 'waypoint' = false) {
+  // Only a real center hit can nominate a destination. A near miss,
+  // a list of visible moons or a reading at a marked site cannot.
+  guide(question: string, turn: Sightline, scope: object, focus: (id: Body) => boolean) {
+    const text = question.toLowerCase().trim().replace(/[.!?]+$/, '')
+      .replace(/^(?:hey )?stella,? /, '').replace(/^(?:(?:can|could|would) (?:we|you) |please |let['’]s )/, '');
+    const follow = /^(?:(?:take|fly) (?:me|us) there|fly there|go there|focus on it|visit it)$/.test(text);
+    const direct = /^(?:focus on|fly to|go to|take (?:me|us) to|visit) (that moon|that planet|what (?:i['’]m|we['’]re) looking at)$/.exec(text);
+    if (!follow && !direct)
+      return this.answer(question, false, id => turn.remember(scope, id));
+
+    let target = turn.recall(scope);
+    if (direct) {
+      let hit: Body | undefined;
+      const reading = this.identify(id => { hit = id; });
+      if (!hit) return reading;
+      if (direct[1] === 'that moon' && hit === 'jupiter') return 'Jupiter is straight ahead. Center a moon first.';
+      if (direct[1] === 'that planet' && hit !== 'jupiter') return skyNames[hit] + ' is a moon. Center Jupiter first.';
+      target = hit;
+    }
+    if (!target) return 'Which world? Center it and ask “What am I looking at?”';
+    turn.focused = focus(target);
+    return turn.focused ? 'Focusing on ' + skyNames[target] + ' from orbit.' : 'Wait for the scene to settle.';
+  }
+
+  answer(question: string, marked: boolean | 'waypoint' = false, hit?: (id: Body) => void) {
     const text = question
       .toLowerCase()
       .replace(/[.,?!]/g, ' ')
@@ -257,7 +283,7 @@ export class GalileanSky {
     if (!marked && /^(?:what(?: is|['’]s) (?:blocking the sun|casting (?:that|the) shadow)|why (?:is it|did it (?:get|go)) (?:so )?dark|are we in (?:an eclipse|shadow)|is (?:there an eclipse|the sun (?:blocked|visible|up)))$/.test(text))
       return this.sunlight();
     if (!marked && /^(?:what (?:am i|are we) looking at|which (?:moon|planet) (?:is that|am i looking at|are we looking at)|what(?: is|['’]s) (?:that (?:moon|planet)|straight ahead|in the cent(?:er|re)))$/.test(text))
-      return this.identify();
+      return this.identify(hit);
     const prefix = marked === 'waypoint'
       ? 'From the marked spot at this moment in the model, '
       : marked ? 'From the marked spot in this model, '
