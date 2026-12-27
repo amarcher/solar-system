@@ -2,29 +2,33 @@ import { MathUtils, Vector3, Vector4 } from 'three';
 import { getMoonById } from '../data/moons';
 import { getPlanetById } from '../data/planets';
 import { galileans as ids } from '../features/pilot/galileanSky';
+import { JupiterMoonrise, jovianDaySeconds as day } from '../features/pilot/jupiterMoonrise';
 import { beats } from '../features/pilot/resonance';
 
 const radius = 71492;
 const spin = getPlanetById('jupiter')!.rotationPeriod;
-const day = 480;
+// The rotating sky measures longitude east of the prime meridian.
+const alignment = { east: { io: 66, europa: 53, ganymede: 136.5, callisto: 40 }, noon: .91 };
 
 const ioPeriod = getMoonById('io')!.orbitalPeriod;
 // Illustrative equatorial orbits in the rotating cloud frame (+Y north).
 // Inner longitudes obey Io - 3 Europa + 2 Ganymede = 180° throughout.
 // Use mean distances, not the compressed Explore orbits.
-const bodies = ids.map((id, i) => {
+const bodies = ids.map((id) => {
   const moon = getMoonById(id)!;
   const period = id === 'callisto' ? moon.orbitalPeriod : (ioPeriod * 4) / beats[id].turns;
   return {
     name: moon.name,
     distance: moon.distanceFromPlanet / radius,
     size: (14 * moon.diameter) / (2 * radius),
-    phase: MathUtils.degToRad([66, 53, 136.5, 40][i]),
+    phase: MathUtils.degToRad(alignment.east[id]),
     rate: (2 * Math.PI * (spin / (24 * period) - 1)) / day,
   };
 });
 
 export class JovianSky {
+  private readonly clock = { turn: 0 };
+  readonly orbit = new JupiterMoonrise(this.clock, alignment);
   readonly discs = bodies.map(() => new Vector4());
   readonly sunlight = new Vector4();
   readonly longitudes = new Vector4();
@@ -32,7 +36,8 @@ export class JovianSky {
 
   update(eye: Vector3, sun: Vector3, seconds: number) {
     // Hold Jupiter's solar longitude over the short staged visit.
-    const noon = -0.91 - (2 * Math.PI * seconds) / day;
+    this.clock.turn = (2 * Math.PI * seconds) / day;
+    const noon = -alignment.noon - this.clock.turn;
     sun.set(Math.sin(noon), 0, Math.cos(noon));
     for (let i = 0; i < bodies.length; i++) {
       const body = bodies[i];

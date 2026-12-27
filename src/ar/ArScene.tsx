@@ -1069,6 +1069,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // Keep selection on the stretched globe available for Juno data.
   // A saved surface pose is independent of that exaggerated mesh.
   const cycleMoon = virtual && rhythm && !active && !visiting && focusId && resonant(focusId) ? focusId : undefined;
+  // CloudFlightView owns time while visible. During an orbital detour it
+  // unmounts, so tick the saved hover before the planet and moons sample it.
+  const cloudOrbit = pickMoon && !clouds ? cloudOrigin : undefined;
+  useFrame(({ gl }, delta) => {
+    if (cloudOrbit && gl.xr.getSession()?.visibilityState === 'visible')
+      cloudOrbit.advance(delta);
+  }, -5);
   const landingMoon = pickMoon ?? cycleMoon;
   const launchSpot = overviewGravity && virtual && pin?.session===session ? pin?.spot : undefined;
   const savedSpot = landingMoon && pin?.session === session && pin?.spot.id === landingMoon ? pin.spot : undefined;
@@ -5465,7 +5472,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             roomLift={planet.id==='jupiter'?lift:undefined}
             roomPlumePaths={plumePaths.visible}
             roomSite={planet.id==='jupiter' ? visiting?.anchor.id : undefined}
-            roomFrame={returnFrame ?? (planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame : undefined)}
+            roomFrame={returnFrame ?? (planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame ?? cloudOrbit?.sky?.orbit ?? clouds?.sky?.orbit : undefined)}
             roomSun={planet.id==='jupiter' && (visiting || eclipse) ? moonSun : undefined}
             room={live}
             pointedIds={!focused || focused.id === planet.id ? pointed : undefined}

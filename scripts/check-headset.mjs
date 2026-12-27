@@ -925,22 +925,52 @@ try {
           });
           await p.waitForTimeout(300);
         }
+        const departure = await read();
         await pressMoon();
         const orbit = name=>p.waitForFunction(n=>!cloudMesh() && panels()['Back to Jupiter clouds'] && panels()['Visit '+n+' surface'],name);
         await orbit(name);
+        const orbitSample = () => p.evaluate(() => {
+          const angles = {};
+          scene.traverse(o => {
+            const id = o.userData.destination?.id;
+            if (!o.parent?.parent?.userData.satelliteId || !id) return;
+            const { x, z } = o.parent.position;
+            angles[id] = Math.atan2(-z, x);
+          });
+          return angles;
+        });
+        const start = await orbitSample();
         await p.waitForTimeout(3100);
+        const end = await orbitSample();
+        const sweep = id => {
+          const delta = end[id] - start[id];
+          return Math.atan2(Math.sin(delta), Math.cos(delta));
+        };
+        console.log('Orbital sweeps (radians)', start, end, sweep('io'), sweep('europa'));
+        assert.ok(sweep('amalthea') > sweep('io') && sweep('amalthea') < .05);
+        assert.ok(sweep('io') > 0 && sweep('io') < .02);
+        assert.ok(Math.abs(sweep('io') / sweep('europa') - 2) < .15);
         await capture('orbit-'+name);
         const back = async()=>{
           await say('Back to the clouds');
           await p.waitForFunction(()=>cloudMesh() && panels()['Start flying']);
           const result=await read();
           assert.deepEqual(result.eye,initial.eye);
-          assert.ok(result.clock>=initial.clock);
+          // At least part of the 3.1s spent in orbit must be reflected
+          // immediately on return. Allow for the slow-frame simulation cap.
+          assert.ok(result.clock > departure.clock + 1, JSON.stringify({departure,result}));
         };
         await back();
+        await say('Pause');
+        await context('Paused.');
+        const held = await read();
         await say('Focus on Ganymede');
         await orbit('Ganymede');
+        const still = await orbitSample();
+        await p.waitForTimeout(800);
+        assert.deepEqual(await orbitSample(), still);
         await back();
+        assert.equal((await read()).clock, held.clock);
         assert.deepEqual(guideErrors,[]);
         console.log('Sky selection and return, then Stella round trip passed',name);
         await browser.close();

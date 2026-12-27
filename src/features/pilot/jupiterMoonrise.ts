@@ -1,9 +1,9 @@
 import { MathUtils, Vector3, type Quaternion } from 'three';
 import { moonOrbitShape } from '../../astronomy/moonOrbitShape';
-import { getMoonById } from '../../data/moons';
+import { getMoonById, getMoonsByPlanet } from '../../data/moons';
 import { getPlanetById } from '../../data/planets';
 import { beats } from './resonance';
-import { galileans, skyNames, type Companion } from './galileanSky';
+import { galilean, galileans, skyNames, type Companion } from './galileanSky';
 import { SkyFrame } from './skyFrame';
 
 const planet = getPlanetById('jupiter')!;
@@ -13,11 +13,12 @@ const pole = new Vector3(0, 0, 1);
 
 // Mean longitudes relative to the observer on Explore's compressed tracks.
 // The three inner moons satisfy Io - 3 Europa + 2 Ganymede = 180 degrees.
+export const jovianDaySeconds = 480;
 const east = { io: 44, europa: 34, ganymede: 119, callisto: 12 };
-const tracks = galileans.map((id) => {
-  const moon = getMoonById(id)!;
+const tracks = getMoonsByPlanet('jupiter').map((moon) => {
+  const { id } = moon;
   const elements = moonOrbitShape(moon);
-  const days = id === 'callisto' ? moon.orbitalPeriod : (ioDays * 4) / beats[id].turns;
+  const days = !galilean(id) || id === 'callisto' ? moon.orbitalPeriod : (ioDays * 4) / beats[id].turns;
   return { id, elements, rate: planet.rotationPeriod / (24 * days) };
 });
 
@@ -25,9 +26,11 @@ const tracks = galileans.map((id) => {
 // Explore meshes, orbital planes, shadow casters and picking geometry.
 export class JupiterMoonrise extends SkyFrame {
   private readonly clock: { start?: number; turn: number };
-  constructor(clock: { start?: number; turn: number }) {
+  private readonly alignment: { east: Record<Companion, number>; noon: number };
+  constructor(clock: { start?: number; turn: number }, alignment = { east, noon: MathUtils.degToRad(65) }) {
     super();
     this.clock = clock;
+    this.alignment = alignment;
   }
   private phases = new Map<string, number>();
   private up = new Vector3();
@@ -81,18 +84,24 @@ export class JupiterMoonrise extends SkyFrame {
   }
 
   advance(delta: number) {
-    this.clock.turn += (Math.min(delta, 0.1) * 2 * Math.PI) / 480;
+    this.clock.turn += (Math.min(delta, 0.1) * 2 * Math.PI) / jovianDaySeconds;
   }
 
   override angle(key: string, current: number) {
     if (key === 'jupiter') {
       this.clock.start ??= current;
       if (!this.phases.size) {
-        const longitude = Math.PI - this.clock.start + MathUtils.degToRad(65);
+        const longitude = Math.PI - this.clock.start + this.alignment.noon;
         this.phases.set('jupiter-spin', longitude);
         for (const { id, elements } of tracks) {
+          // The smaller moons have no staged alignment. Keep their catalog
+          // starting anomalies and remove Explore's minimum speed here too.
+          if (!galilean(id)) {
+            this.phases.set(id, elements.mean);
+            continue;
+          }
           // Convert equatorial longitude into each moon's own orbital frame.
-          const a = longitude + MathUtils.degToRad(east[id]);
+          const a = longitude + MathUtils.degToRad(this.alignment.east[id]);
           const local = new Vector3(Math.cos(a), 0, -Math.sin(a))
             .applyAxisAngle(pole, MathUtils.degToRad(planet.axialTilt))
             .applyQuaternion(elements.frame.clone().invert());
