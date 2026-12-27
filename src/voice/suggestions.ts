@@ -122,7 +122,7 @@ export function sceneSuggestions() {
       if (last && /^(?:no|no thanks|not now|stay here|never mind|nevermind)$/.test(text))
         return { message: 'We can stay here.' };
       if (context && key) {
-        const idea = strangeSuggestion(text, context, valid ? last.pick?.world : undefined, !last);
+        const idea = strangeSuggestion(text, context, valid ? last.pick : undefined, !last);
         if (idea) {
           if (!idea.message) return { open: idea.target };
           const pick = { world: idea.world, target: idea.target };
