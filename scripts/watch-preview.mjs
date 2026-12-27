@@ -35,7 +35,8 @@ let analysis;
 try {
   // Closing the preview window must not destroy the last frames waiting to decode.
   analysis = await chromium.launch({ channel: 'chrome' });
-  const decoder = await analysis.newPage();
+  let decoder = await analysis.newPage();
+  let recoveries = 0;
   const page = await browser.newPage(
     test ? { viewport: { width: 1100, height: 680 }, deviceScaleFactor: 1.5 } : { viewport: null },
   );
@@ -144,39 +145,60 @@ try {
       }
     }
   }
+  function decode(batch) {
+    return decoder.evaluate(
+      async (images) => {
+        const ctx = new OffscreenCanvas(96, 54).getContext('2d', { willReadFrequently: true });
+        const out = [];
+        for (const data of images) {
+          const bytes = Uint8Array.fromBase64(data);
+          const image = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+          try {
+            ctx.drawImage(image, 0, 0, 96, 54);
+          } finally {
+            image.close();
+          }
+          const pixels = ctx.getImageData(10, 6, 76, 42).data;
+          const cells = new Uint8Array(8 * 6);
+          let sum = 0,
+            lit = 0;
+          for (let i = 0; i < pixels.length; i += 4) {
+            const level = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+            sum += level;
+            if (level > 24) {
+              lit++;
+              const index = i / 4;
+              cells[Math.floor(index / (76 * 7)) * 8 + Math.floor((index % 76) / 10)]++;
+            }
+          }
+          out.push({ mean: sum / (76 * 42), lit, cells: Array.from(cells) });
+        }
+        return out;
+      },
+      batch.map((f) => f.data),
+    );
+  }
   async function drain() {
     if (busy) return;
     busy = true;
     while (queue.length) {
       const batch = queue.splice(0, 12);
-      const readings = await decoder.evaluate(
-        async (images) => {
-          const ctx = new OffscreenCanvas(96, 54).getContext('2d', { willReadFrequently: true });
-          const out = [];
-          for (const data of images) {
-            const image = new Image();
-            image.src = 'data:image/jpeg;base64,' + data;
-            await image.decode();
-            ctx.drawImage(image, 0, 0, 96, 54);
-            const pixels = ctx.getImageData(10, 6, 76, 42).data;
-            const cells = new Uint8Array(8 * 6);
-            let sum = 0,
-              lit = 0;
-            for (let i = 0; i < pixels.length; i += 4) {
-              const level = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
-              sum += level;
-              if (level > 24) {
-                lit++;
-                const index = i / 4;
-                cells[Math.floor(index / (76 * 7)) * 8 + Math.floor((index % 76) / 10)]++;
-              }
-            }
-            out.push({ mean: sum / (76 * 42), lit, cells: Array.from(cells) });
-          }
-          return out;
-        },
-        batch.map((f) => f.data),
-      );
+      let readings;
+      try {
+        readings = await decode(batch);
+      } catch (error) {
+        // A decoder process can disappear mid-flight. Retry this same batch
+        // once, preserving ordering, history and pending markers in Node.
+        if (decoder.isClosed() || !analysis.isConnected() || /Target crashed/i.test(error.message)) {
+          await decoder.close().catch(() => {});
+          if (!analysis.isConnected()) analysis = await chromium.launch({ channel: 'chrome' });
+          decoder = await analysis.newPage();
+          readings = await decode(batch);
+          recoveries++;
+          mark('decoder-recovered');
+          console.log('Decoder recovered at frame', batch[0].frame);
+        } else throw error;
+      }
       for (const [i, f] of batch.entries()) {
         const prev = history.at(-1);
         Object.assign(f, readings[i]);
@@ -210,7 +232,11 @@ try {
     if (!busy)
       processing = drain().catch((e) => {
         failure = e;
-        void page.close();
+        if (test) void page.close();
+        else {
+          console.error('Capture stopped. The preview will stay open.', e);
+          void cdp.send('Page.stopScreencast').catch(() => {});
+        }
       });
   });
   await cdp.send('Page.startScreencast', {
@@ -232,8 +258,19 @@ try {
     assert.ok(count > 100 && history.at(-1).mean > 10);
     console.log('Playback', { count, dark, skipped });
     assert.equal(dark, 0);
+    // Lose the analysis target while saving a marker. The monitored page
+    // and its compositor session must stay alive across the retry.
+    const crashSession = await decoder.context().newCDPSession(decoder);
+    const crashed = decoder.waitForEvent('crash');
+    const lastFrame = count;
     await page.keyboard.press('F8');
+    void crashSession.send('Page.crash').catch(() => {});
+    await crashed;
     await page.waitForTimeout(1500);
+    assert.equal(recoveries, 1);
+    assert.ok(history.some((f) => f.frame === lastFrame + 1));
+    assert.ok(history.every((f, i) => !i || f.frame === history[i - 1].frame + 1));
+    assert.ok(!page.isClosed() && reports === 1);
     async function interrupt() {
       const style = await page.addStyleTag({ content: 'html {filter:brightness(0) !important}' });
       await page.waitForTimeout(180);
@@ -261,7 +298,7 @@ try {
   await processing;
   if (failure) throw failure;
   if (pending) await save();
-  console.log({ count, dark, skipped, reports });
+  console.log({ count, dark, skipped, reports, recoveries });
   if (test) {
     assert.equal(skipped, 0);
     assert.equal(dark, 2);

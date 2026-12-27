@@ -213,6 +213,8 @@ With the local preview running, use `BASE_URL='http://localhost:4331/?scene=krak
 
 Open the printed local `index.html` and step with the arrow keys. Each trace keeps up to 180 preceding and 24 following compositor samples, plus approximate input, visibility, resize and WebGL context events in `trace.json`. The displayed mean averages the brightest RGB channel of each pixel in the central crop. Lit counts how many of the 3,192 sampled pixels exceed 24 in any channel. The tool saves at most ten traces in a temporary folder. Screenshots include anything visible in the tab. Inspect before sharing. The tool uploads nothing.
 
+If the independent image decoder crashes, the monitor restarts it and retries the interrupted batch once. A persistent error stops capture while leaving the preview open. The isolated check crashes only its own decoder during F8 capture and verifies continuity.
+
 Use `node scripts/watch-preview.mjs --check` against the default Kraken Mare preview on port 4331 to test ascent, return, F8 and deliberate blackouts over Kraken Mare and the zoomed Tycho eclipse in an isolated browser. Chrome may omit frames, capture adds overhead, and request interception disables the browser cache. Dark space may trigger a false alarm. This tool samples browser output only. It cannot verify a headset display or TV cast.
 
 ### Skim the dunes on Titan
