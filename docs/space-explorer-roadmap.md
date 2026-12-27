@@ -697,7 +697,9 @@ With the production preview running, test the room handoff with `XR_FLIGHT_LINK=
 
 ### Io from the volcanic plains
 
-Open `/?scene=io-plains` or ask “Show me the plume on Io” on the web or in full VR. Look left of Jupiter at launch. Hover, ask “How high is that plume?” or “What powers that eruption?”, then “Show me Io flex”. Return to your spot or ask for Io’s measured hot spots.
+Open [Io’s volcanic plains](https://spaceexplorer.tech/?scene=io-plains) or ask “Show me the plume on Io” on the web or in full VR. Look left of Jupiter at launch. Hover, ask “How high is that plume?” or “What powers that eruption?”, then “Show me Io flex”. Return to your spot or ask for Io’s measured hot spots.
+
+Watch the lower edge of the view about five seconds into the flight. Dark patches of cooling crust separate the brighter seams. These are shaded details fixed to the illustrated terrain. They do not alter flight clearance or identify measured lava flows.
 
 On Io, choose the plume icon in More or ask “Show me Galileo’s photo of the plume”. Zoom to Prometheus and switch to Pillan using the arrow. Stella also understands “Show me the shadow”, “Show me Pillan”, “Show the full image” and “Back to Io”. The [original Galileo composite](assets/io-observations.md) is loaded on demand. The web flight holds during inspection. The headset returns in hover.
 
