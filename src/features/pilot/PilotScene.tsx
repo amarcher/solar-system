@@ -62,7 +62,7 @@ import { shadowChapter, shadowSide, shadowMaximum, shadowSpeed, shadowRun, runni
 import { useCoast } from './useCoast';
 import { coastReady, photographic } from './kraken';
 import { glance, isPassage, passages, type FlightControl } from './flightControls';
-import { forcingLabel, forcingBrief, forcingRequest, forcingReading, forcingNote } from './ioForcing';
+import { forcingLabel, forcingBrief, forcingExplanation, forcingRequest, forcingReading, forcingNote } from './ioForcing';
 import {flexRequest,holdFlex} from './flexMap';
 import {flexHint,ioInteriorRequest,ioInteriorBrief,ioInteriorNote,ioInteriorSource} from './ioInterior';
 import {portraitReading, type IoAnswer, ioObservation, ioSurfaceAnswer, ioNormal, brightest, brightnessRank, ioReadingAnswer, linkedSite,measurement,nextFainter,requestedSite,siteBrief,type IoSite} from './ioHeat';
@@ -1811,10 +1811,12 @@ function Flight({ host, saved }: FlightProps) {
     const observation = jupiterDisk?.command(question, () => { setCinema(false); close(); });
     if (observation) return observation;
     if(comparing || (place.level==='orbit' && place.planet==='jupiter')){
-      const forcing = insideIo && forcingRequest(question);
+      const forcing = comparing && !lineup && world === 'io' && forcingRequest(question, insideIo);
       if (forcing) {
         if (circular) return 'Restore eccentric orbits first. The circular comparison holds all three tracks round.';
+        if (forcing === 'explain') return forcingExplanation;
         if (forcing === 'read') return forcingReading(clock.ioForcing);
+        if (!insideIo) seeIo(true);
         clock.setForcing(forcing === 'on');
         close();
         return forcingBrief(forcing === 'off') + (paused ? ' Resume to see the change.' : '');

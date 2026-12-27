@@ -279,6 +279,18 @@ try {
       await wait('Circular comparison');
       await say('Close the cutaway');
       await p.waitForFunction(()=>!scenes.some(s=>s.getObjectByName('Io mantle')));
+      await say('Restore eccentric orbits');
+      await wait('Repeated moon-to-moon tugs');
+      await say('What if Europa and Ganymede stopped tugging on Io?');
+      await wait('Without the repeated tugs');
+      assert.ok(!await p.evaluate(()=>scenes.some(s=>s.getObjectByName('Io mantle'))));
+      await say('Show me what happens if Europa and Ganymede stop tugging on Io');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io original orbit')?.visible));
+      await say('Restore the tugs');
+      await wait('Resonant tugs on');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io original orbit')?.visible===false));
+      await say('Close the cutaway');
+      await p.waitForFunction(()=>!scenes.some(s=>s.getObjectByName('Io mantle')));
       await say('Open Io’s interior');
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Io mantle')));
       assert.deepEqual(errors,[]);

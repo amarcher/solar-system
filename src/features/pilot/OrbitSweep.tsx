@@ -1,8 +1,9 @@
 import { useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { DoubleSide, Vector3, type BufferGeometry, type PlaneGeometry } from 'three';
+import type { ResonanceClock } from './alignment';
+import { DoubleSide, MathUtils, type Mesh, type ShaderMaterial, Vector3, type BufferGeometry, type PlaneGeometry } from 'three';
 import { orbitRibbon, updateRibbon } from '../../sceneLayout/orbitRibbon';
-import { moonOrbitPoint, type MoonOrbitShape } from '../../astronomy/moonOrbitShape';
+import { moonOrbitPath, moonOrbitPoint, type MoonOrbitShape } from '../../astronomy/moonOrbitShape';
 import { laplace, sweepDuration, type ResonantMoon } from './resonance';
 import { useGuideInk, guideFragment, guideVertex, type Guides } from './resonanceGuides';
 
@@ -33,6 +34,34 @@ export function OrbitGuidePath({id, guides, orbit, points}: {
       <bufferAttribute attach="index" args={[shape.triangles, 1]} />
     </bufferGeometry>
     <shaderMaterial uniforms={uniforms} defines={{TRACK:1}} vertexShader={guideVertex}
+      fragmentShader={guideFragment} side={DoubleSide} forceSinglePass transparent depthWrite={false} />
+  </mesh>;
+}
+
+// Keep Io's original ellipse in the same planetary frame as the evolving
+// track. Gaps are in model space so the two eyes agree even near the limb.
+export function IoOriginalOrbit({ guides, orbit, original, radius, clock }: {
+  guides: Guides; orbit: Orbit; original: MoonOrbitShape; radius: number;
+  clock: Pick<ResonanceClock, 'ioForcing'>;
+}) {
+  const ribbon = useMemo(() => orbitRibbon(moonOrbitPath(original, radius)), [original, radius]);
+  const uniforms = useGuideInk(guides, 'split', 0);
+  const line = useRef<Mesh<BufferGeometry, ShaderMaterial>>(null);
+  useFrame(() => {
+    if (!line.current) return;
+    const change = 1 - orbit.current.value.eccentricity / original.eccentricity;
+    const fade = clock.ioForcing ? MathUtils.smoothstep(change, .12, .62) : 0;
+    line.current.visible = fade > 0;
+    line.current.material.uniforms.strength.value = .76 * fade;
+  }, -1.6);
+  return <mesh ref={line} name="Io original orbit" raycast={() => {}} frustumCulled={false}>
+    <bufferGeometry>
+      <bufferAttribute attach="attributes-position" args={[ribbon.positions, 3]} />
+      <bufferAttribute attach="attributes-heading" args={[ribbon.tangents, 3]} />
+      <bufferAttribute attach="attributes-side" args={[ribbon.sides, 1]} />
+      <bufferAttribute attach="index" args={[ribbon.triangles, 1]} />
+    </bufferGeometry>
+    <shaderMaterial uniforms={uniforms} defines={{TRACK:1, ORIGINAL:1}} vertexShader={guideVertex}
       fragmentShader={guideFragment} side={DoubleSide} forceSinglePass transparent depthWrite={false} />
   </mesh>;
 }

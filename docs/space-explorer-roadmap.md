@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Compare Io’s original and changing paths
+
+[Start at Io](https://spaceexplorer.tech/?scene=io-flex). Ask Stella “What if Europa and Ganymede stopped tugging on Io?” to hear the explanation in place. Say “Show me what happens without the tugs” to open the cutaway. If paused, resume. Follow the solid amber orbit against the dashed blue original as the gold pulses weaken. Say “Restore the tugs” to reverse the experiment. On screen and in XR the same switch is in the cutaway controls.
+
+This isolates one effect of resonance in the existing exaggerated model. The three moons keep the staged 4:2:1 rhythm. The change is accelerated, the gold traces flexing and closing the cutaway resets the comparison. The dated Orrery is unchanged.
+
+Run `BASE_URL=http://localhost:4411 node scripts/check-io-section.mjs` against a build. The test reads the WebGL program after resizing and exercises paused, shared and restored views. Run the scripted Stella and headset checks under Inside Io below.
+
 ### Return to a Juno measurement after seeing Io flex
 
 [Open Io’s infrared map](https://spaceexplorer.tech/?scene=io-heat). Ask Stella “Show me Loki Patera”, “Why is Io so hot?”, “Yes”, then “Back to the reading”. On screen, Back restores the marker too. In AR and VR, switch from the flex view to the infrared map to turn the model back to the site. The moons keep moving. The historical reading stays separate from the exaggerated deformation. A landing still takes an explicit request.

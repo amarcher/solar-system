@@ -96,3 +96,13 @@ it('round trips the current envelope and switch through room and web snapshots',
   expect(forcingRequest('Restore the resonant tugs')).toBe('on');
   expect(forcingRequest('Do not stop the tugs')).toBeUndefined();
 });
+
+it('opens the Io experiment only for a deliberate action from outside', () => {
+  expect(forcingRequest('Show me what happens if Europa and Ganymede stop tugging on Io.', false)).toBe('off');
+  expect(forcingRequest('Can we see what happens without the tugs?', false)).toBe('off');
+  expect(forcingRequest('What if Europa and Ganymede stopped tugging on Io?', false)).toBe('explain');
+  for (const question of ['What happens without the tugs?', 'Restore the tugs', 'How oval is the orbit?',
+    'Do not turn off the tugs', 'Show me what happens if Europa stops pulling on Io']) {
+    expect(forcingRequest(question, false)).toBeUndefined();
+  }
+});

@@ -1,5 +1,5 @@
 import { projectedStroke } from '../../sceneLayout/orbitRibbon';
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Color, Vector2, Vector3, Vector4 } from 'three';
 import { getMoonById } from '../../data/moons';
@@ -48,6 +48,12 @@ export type Guides = ReturnType<typeof resonanceGuides>;
 export function useGuideInk(guides: Guides, id: ResonantMoon | 'link' | 'split', strength: number) {
   const size = useThree(state => state.size);
   const gl = useThree(state => state.gl);
+  // Three retains the first uniform bindings. Resize in place so a
+  // resolution change cannot strand animation updates on a new object.
+  const viewport = useMemo(() => new Vector2(), []);
+  useLayoutEffect(() => {
+    viewport.set(size.width, size.height);
+  }, [viewport, size.width, size.height]);
   return useMemo(() => ({
     reveal: guides.reveal,
     preview: guides.preview,
@@ -55,15 +61,18 @@ export function useGuideInk(guides: Guides, id: ResonantMoon | 'link' | 'split',
     jupiter: { value: guides.jupiter },
     tint: { value: new Color(id === 'split' ? '#c7e4ff' : id === 'link' ? '#ffcc7a' : beats[id].color) },
     strength: { value: strength },
-    viewport: { value: new Vector2(size.width, size.height) },
+    viewport: { value: viewport },
     stereo: { value: gl.xr.isPresenting },
-  }), [guides, id, strength, size, gl]);
+  }), [guides, id, strength, viewport, gl]);
 }
 
 export const guideVertex = `
 ${projectedStroke}
 #ifdef TRACK
 attribute float side;
+#ifdef ORIGINAL
+varying vec2 radial;
+#endif
 #endif
 varying vec3 point;
 varying float across;
@@ -93,6 +102,9 @@ void main(){
   #endif
   #ifdef TRACK
     across=side;
+    #ifdef ORIGINAL
+      radial=position.xz;
+    #endif
   #endif
   #ifdef LINK
     across=uv.x*2.-1.;
@@ -121,6 +133,9 @@ varying float across;
 #ifdef SPLIT
 varying float alongLine;
 uniform float repeats;
+#endif
+#ifdef ORIGINAL
+varying vec2 radial;
 #endif
 uniform vec3 tint;
 uniform float strength;
@@ -180,7 +195,19 @@ void main(){
     #endif
   #endif
   #ifdef TRACK
-    fade*=exp(-6.2*across*across);
+    #ifdef ORIGINAL
+      // Angle in the orbit plane fixes each gap in space. Estimate the
+      // angular footprint without differentiating across atan's seam.
+      vec2 n=normalize(radial);
+      float cycles=384./6.28318530718;
+      float width=cycles*length(fwidth(n));
+      float dash=abs(fract(atan(n.y,n.x)*cycles)-.5);
+      float edge=clamp(width*.6,.012,.24);
+      float mask=1.-smoothstep(.27-edge,.27+edge,dash);
+      fade*=mix(mask,.54,smoothstep(.16,.5,width))*exp(-3.4*across*across);
+    #else
+      fade*=exp(-6.2*across*across);
+    #endif
   #endif
   #ifdef SWEEP
     float dotInk=0., bead=0.;
