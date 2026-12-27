@@ -123,8 +123,24 @@ const fields = {
 // Horizontal coordinates of the knots in marineTerrain, waveVertex and
 // XR_DUNES. Each axis is monotone. Snapping the inner knots can displace
 // them by at most one metre per axis, included in the bounds below.
-function reach(i: number, segments: number) {
+type Surface = 'waves' | 'bank' | 'dunes' | 'procedural';
+
+function reach(i: number, segments: number, surface?: Surface) {
+  // Match terrain and waveVertex in TitanLandscape. The browser uses
+  // denser grids and different spacing through the outer bands.
+  if (surface === 'waves' || surface === 'procedural') {
+    const q = i * 2 / segments;
+    return surface === 'waves' ? q * (10 + 790 * q * q) : q * (15 + 740 * q * q);
+  }
   const g = Math.abs(i);
+  if (surface === 'bank') {
+    const rim = Math.max(g - 144, 0) / 48;
+    return Math.sign(i) * (g * .25 + Math.max(g - 104, 0) * .75 + rim ** 3 * 638);
+  }
+  if (surface === 'dunes') {
+    const rim = Math.max(g - 120, 0) / 72;
+    return Math.sign(i) * (g * .125 + Math.max(g - 120, 0) * .375 + rim ** 2 * (235 + rim * 420));
+  }
   if (segments === 144) {
     const q = i / 72;
     return q * (10 + 790 * q * q);
@@ -147,7 +163,7 @@ interface Tile {
   bottom: number;
   local: boolean;
   padded: number;
-  indices: Uint16Array;
+  indices: Uint16Array | Uint32Array;
   slot: number;
   visible: boolean;
   next: boolean;
@@ -155,42 +171,44 @@ interface Tile {
 
 // Partition only the index list. Keep every vertex, cell diagonal and
 // normal in the shader's original coordinate system, with one draw per eye.
-function partition(geometry: BufferGeometry) {
+function partition(geometry: BufferGeometry, surface?: Surface) {
   const index = geometry.index;
-  if (!index || !(index.array instanceof Uint16Array)) return;
+  if (!index || !(index.array instanceof Uint16Array || index.array instanceof Uint32Array)) return;
   const n = Math.sqrt(index.count / 6);
-  if (n !== 128 && n !== 144 && n !== 192) return;
-  const size = 8;
+  if (surface ? n !== (surface === 'waves' ? 288 : 384) : n !== 128 && n !== 144 && n !== 192) return;
+  const size = surface ? 16 : 8;
   const tiles: Tile[] = [];
-  const data = new Uint16Array(index.count);
+  const data = index.array instanceof Uint32Array ? new Uint32Array(index.count) : new Uint16Array(index.count);
   let offset = 0;
+  const bounds = (row: number, col: number, shape?: Surface) => {
+    const top = reach(n / 2 - row, n, shape);
+    const bottom = reach(n / 2 - row - size, n, shape);
+    const left = reach(col - n / 2, n, shape);
+    const right = reach(col + size - n / 2, n, shape);
+    const x = (left + right) / 2, z = (top + bottom) / 2;
+    const radius = Math.hypot(right - left, top - bottom) / 2 + (n === 144 ? 0.01 : 1.5);
+    return {
+      x, z, radius,
+      halfX: (right - left) / 2 + 0.01,
+      halfZ: (top - bottom) / 2 + 0.01,
+      padded: radius + 0.04 + 0.035 * Math.hypot(x, z),
+    };
+  };
   for (let row = 0; row < n; row += size) {
-    const top = reach(n / 2 - row, n);
-    const bottom = reach(n / 2 - row - size, n);
     for (let col = 0; col < n; col += size) {
-      const left = reach(col - n / 2, n);
-      const right = reach(col + size - n / 2, n);
       const start = offset;
       for (let r = row; r < row + size; r++) {
         const first = (r * n + col) * 6;
         data.set(index.array.subarray(first, first + size * 6), offset);
         offset += size * 6;
       }
-      const x = (left + right) / 2,
-        z = (top + bottom) / 2;
-      const radius = Math.hypot(right - left, top - bottom) / 2 + (n === 144 ? 0.01 : 1.5);
       tiles.push({
-        x,
-        z,
-        radius,
-        halfX: (right - left) / 2 + 0.01,
-        halfZ: (top - bottom) / 2 + 0.01,
+        ...bounds(row, col, surface),
         top: n === 144 ? waveLimit : 45,
         bottom: n === 144 ? -waveLimit : -21,
         // marineTerrain uses only the spline through knot 64. Beyond that
         // the wider mip footprint needs the global decoded height bound.
         local: n === 192 && row >= 32 && row < 160 && col >= 32 && col < 160,
-        padded: radius + 0.04 + 0.035 * Math.hypot(x, z),
         indices: data.subarray(start, offset),
         slot: Infinity,
         visible: true,
@@ -238,7 +256,46 @@ function partition(geometry: BufferGeometry) {
     } else index.addUpdateRange(first * stride, (last + 1 - first) * stride);
     index.needsUpdate = true;
   };
-  return { pack, tiles, n };
+  // The browser shares a bed mesh between shore and dunes. Only its
+  // displacement changes, so keep the index data and existing draw slots.
+  const reshape = (shape: Surface) => {
+    let i = 0;
+    for (let row = 0; row < n; row += size)
+      for (let col = 0; col < n; col += size)
+        Object.assign(tiles[i++], bounds(row, col, shape));
+  };
+  return { pack, tiles, n, reshape };
+}
+
+// A single browser camera can move independently of the grid centre
+// during inspection. Reject by horizontal angle only, so even the tallest
+// ridge survives and a straight-down view naturally keeps the full grid.
+export function browserGrid() {
+  const eye = new Footprint();
+  let current: BufferGeometry | undefined;
+  let shape: Surface | undefined;
+  let cache: ReturnType<typeof partition>;
+  return (geometry: BufferGeometry | undefined, camera: PerspectiveCamera, x: number, z: number, surface: Surface) => {
+    if (!geometry) return;
+    if (current !== geometry) {
+      current = geometry;
+      cache = partition(geometry, surface);
+    } else if (shape !== surface) cache?.reshape(surface);
+    shape = surface;
+    if (!cache) return;
+    eye.update(camera);
+    const { tiles, pack } = cache;
+    let count = 0, extra = 0, missing = false;
+    for (const tile of tiles) {
+      const a = x + tile.x, b = z + tile.z;
+      tile.next = eye.includes(a, b, tile.padded);
+      if (tile.next) {
+        count++;
+        if (!tile.visible && eye.includes(a, b, tile.radius)) missing = true;
+      } else if (tile.visible) extra++;
+    }
+    if (missing || extra > tiles.length * .045 || (!count && extra)) pack(count);
+  };
 }
 
 export class TitanVisibility {
