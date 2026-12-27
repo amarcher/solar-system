@@ -50,3 +50,21 @@ it('gives Stella the eclipse viewpoint and distinguishes measured relief from il
     expect(brief).not.toContain('14 March 2025');
   }
 });
+
+it('offers the moon return ring only when the saved site can be shown', () => {
+  const pilot = {
+    place: { level: 'orbit' as const, planet: 'jupiter', moon: 'io', departure: [0, 0, 1] },
+    aim: { yaw: 0, pitch: 0, zoom: 1 },
+    canReturnToSite: true, cinema: false, instant: false, send: () => {},
+  };
+  const settings = { view: 'orbit' as const, paused: false, atEarthDistance: false, sunlight: true, pilot };
+  expect(describeFlight(settings)).toContain('Tap the ring to return');
+  for (const state of [{ cinema: true }, { landingPreview: [0, 1, 0] }, { ioHeat: true }, { insideIo: true }]) {
+    const brief = describeFlight({ ...settings, pilot: { ...pilot, ...state } });
+    expect(brief).not.toContain('Tap the ring');
+    expect(brief).toContain('take me back to my spot');
+  }
+  const fresh = describeFlight({ ...settings, pilot: { ...pilot, canReturnToSite: false } });
+  expect(fresh).not.toContain('Tap the ring');
+  expect(fresh).not.toContain('take me back to my spot');
+});

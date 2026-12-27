@@ -1,3 +1,4 @@
+import { resonant } from '../pilot/resonance';
 import { loadTerrain, rockyWorld, terrainReady } from '../pilot/rockyWorld';
 import { turnToSite } from '../pilot/ioHeat';
 import { EuropaSightline } from '../pilot/EuropaSightline';
@@ -20,7 +21,7 @@ import { shadowFrame } from '../pilot/saturnShadow';
 import { advanceFlight, orientFlight } from '../pilot/flight';
 import { solarFraming } from './solarFraming';
 import { SolarOrbitGuide } from './SolarOrbitGuide';
-import { canFrameOrbit, orbitContextZoom, wholeOrbitZoom, surfacePitch } from '../pilot/model';
+import { returnSite, canFrameOrbit, orbitContextZoom, wholeOrbitZoom, surfacePitch } from '../pilot/model';
 import { eyeHeight, groundHeight, toSite } from '../pilot/relief';
 import { bindInput } from '../pilot/input';
 import { createPicker, type Destination } from './picking';
@@ -241,7 +242,9 @@ export function VisitRig({
       if (site.amount <= 0) {
         const body = hit(x, y);
         const pin = returnPin.current;
-        if (pin?.visible && body?.kind === 'planet' && body.id === pilotRef.current?.place.planet) {
+        const place = pilotRef.current?.place;
+        if (pin?.visible && place?.departure && body && body.id === (place.moon ?? place.planet) &&
+            body.kind === (place.moon ? 'moon' : 'planet')) {
           const rect = el.getBoundingClientRect();
           const point = pin.position.clone().project(camera);
           const dx = x - rect.left - (point.x + 1) * rect.width / 2;
@@ -486,7 +489,7 @@ export function VisitRig({
     // Keep the same rotating approach frame until the descent has aligned
     // to the terrain. Panning still turns the camera away from the site.
     if (visit.view === 'orbit' || switchingPlanet || t === 1)
-      departureFrame.current = visit.pilot?.place.departure;
+      departureFrame.current = visit.moonId ? undefined : visit.pilot?.place.departure;
     const departure = departureFrame.current;
     const alongRings = visit.pilot?.ringPlane && overview > 0 && !system;
     const fit = alongRings ? overview * Math.max(0.7, 1 / aspect) : overview / wide;
@@ -620,6 +623,11 @@ export function VisitRig({
       }
       if (lunar) {
         const body = getMoonOrientation('moon') ?? scratch.identity;
+        if (pose?.siteTurn) {
+          turnToSite(pose, -Math.PI / 2, -.45, reduced ? 1 : dt);
+          a.pitch = pose.pitch;
+          a.yaw = pose.yaw;
+        }
         const latitude = MathUtils.clamp(-0.45 + a.pitch, -1.48, 1.48);
         normal
           .set(-Math.cos(latitude), Math.sin(latitude), 0)
@@ -751,9 +759,10 @@ export function VisitRig({
       orientFlight(cruise, radial, gaze);
       if (cruise.peak) pitch += cruise.slope;
     }
-    if (visit.pilot?.planetFootprint && t === 1 && !transfer.current && !returning) {
-      up.copy(radial).applyQuaternion(local.copy(rotationRef.current).invert()).normalize()
-        .toArray(visit.pilot.planetFootprint);
+    if (visit.pilot?.surfaceFootprint && t === 1 && !transfer.current && !returning) {
+      const frame = landing ? getMoonOrientation(moon.id) : rotationRef.current;
+      if (frame) up.copy(radial).applyQuaternion(local.copy(frame).invert()).normalize()
+        .toArray(visit.pilot.surfaceFootprint);
     }
     const time = timeRef.current;
     const observerSite = pose?.eclipse ? lenses[pose.eclipse].site : undefined;
@@ -973,16 +982,27 @@ export function VisitRig({
     if (returnPin.current) {
       const pin = returnPin.current;
       pin.visible = false;
-      if (departure && visit.view === 'orbit' && !visit.pilot?.cinema && !leg && t < .2 && context < .35) {
-        up.fromArray(departure).applyQuaternion(rotationRef.current);
-        pin.position.copy(center).addScaledVector(up, r);
+      const site = pilot && returnSite(pilot);
+      const id = pilot?.place.moon;
+      const frame = id ? getMoonOrientation(id) : rotationRef.current;
+      const origin = id ? satellite : center;
+      if (site && frame && origin && visit.view === 'orbit' && !leg && t < .2 && context < .35) {
+        const size = id && moon ? moonVisualRadius(moon.diameter) : r;
+        const scale = id && resonant(id) ? pilot.alignmentClock?.figures[id].stretch ?? 1 : 1;
+        // The tidal illustration stretches local X while conserving volume.
+        // Transform the point by the scale and the normal by its inverse.
+        const cross = 1 / Math.sqrt(scale);
+        up.fromArray(site);
+        pin.position.set(up.x * scale, up.y * cross, up.z * cross)
+          .applyQuaternion(frame).multiplyScalar(size).add(origin);
+        up.set(up.x / scale, up.y / cross, up.z / cross).normalize().applyQuaternion(frame);
         right.subVectors(camera.position, pin.position);
         const range = right.length();
         pin.visible = right.normalize().dot(up) > .12;
         // Lift along the sightline so the near limb cannot slice the ring.
-        pin.position.addScaledVector(right, r * .18);
-        const unit = 2 * (range - r*.18) * Math.tan(camera.fov * Math.PI / 360) / gl.domElement.clientHeight;
-        pin.scale.setScalar(Math.min(.18*r, unit*11)*(1-MathUtils.smoothstep(t,0,.2))*
+        pin.position.addScaledVector(right, size * .18);
+        const unit = 2 * (range - size*.18) * Math.tan(camera.fov * Math.PI / 360) / gl.domElement.clientHeight;
+        pin.scale.setScalar(Math.min(.18*size, unit*11)*(1-MathUtils.smoothstep(t,0,.2))*
           (1-MathUtils.smoothstep(context,0,.35)));
         pin.quaternion.copy(camera.quaternion);
       }
