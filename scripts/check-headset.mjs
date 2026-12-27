@@ -1,4 +1,4 @@
-import { delayJupiter } from './check-jupiter-preview.mjs';
+import { delayPlanet } from './hold-planet-map.mjs';
 import { checkTransitSite } from './check-transit-site.mjs';
 import { checkSpokenStops } from './check-spoken-stops.mjs';
 import { checkEclipseMaps } from './check-eclipse-maps.mjs';
@@ -8896,7 +8896,7 @@ try {
     await browser.close();
     process.exit(0);
   }
-  const checkJupiter = process.env.HOLD_JUPITER ? await delayJupiter(page) : undefined;
+  const checkJupiter = process.env.HOLD_JUPITER ? await delayPlanet(page, 'jupiter') : undefined;
   const flightLink = process.env.XR_FLIGHT_LINK;
   const ascentLink = !!process.env.XR_EUROPA_RISE;
   if (ascentLink) await page.addInitScript(()=>{ window.entrySky = []; });
