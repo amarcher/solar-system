@@ -74,6 +74,8 @@ export interface ArControls {
   diveEntry?:string;
   openChapter?:(link:import('../journey/chapterLink').ChapterLink)=>boolean;
   previewWorld?:(world:WindowWorld)=>boolean;
+  chapterChoice?: string;
+  chapterStrip?: boolean;
   journey?:import('../journey/useJourney').Journey;
   ringVisit?:RingVisit;
   canyonCommand?:(message:string)=>string|undefined;
@@ -205,6 +207,8 @@ function headsetLocation(view:ArControls) {
 
 function sceneDescription(id: string | null, view: ArControls | null) {
   if (view?.showingJourneys) return menuBrief;
+  if (view?.chapterChoice) return 'Still in passthrough. The visitor is considering ' + view.chapterChoice +
+    '. Only the visitor can select the star to enter space. The arrow returns to journey notes. Wait for arrival before describing the destination.';
   if (view?.preparingCoast) return 'Preparing Kraken Mare. Keep the current view until arrival is confirmed. Back cancels this request. Do not describe the shore yet.';
   if (view?.diameterPair) {
     const {a,b} = view.diameterPair;
@@ -214,6 +218,7 @@ function sceneDescription(id: string | null, view: ArControls | null) {
   }
   if (view?.diveEntry) return 'The underwater view is waiting in the room. Only the visitor can enter the ocean. Invite them to select “' + view.diveEntry + '”. Wait for the dive before describing the scene.';
   const context = describeView(id, view) +
+    (view?.chapterStrip ? ' Journey notes are open. Point to a picture for its title. Select a picture to choose a stop or the gold ring to close notes.' : '') +
     (view?.openJourneys?' Offer “show me the journeys” for a picture gallery without leaving the overview.':'') +
     (view?.previewWorld && !view.windowWorld?' Offer “open a window to Kraken Mare”, “open a window to Europa” or “open a window to Saturn’s rings” while keeping the room in sight.':'') + (!view?.windowWorld && view?.journey?.brief?' '+view.journey.brief:'');
   if (!view?.spaceOn) return context;

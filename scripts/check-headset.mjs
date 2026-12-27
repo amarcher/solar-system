@@ -209,7 +209,8 @@ try {
       : process.env.IO_SECTION ? '/ar?launch=app&link='+encodeURIComponent('/?scene=io-flex&section=io')
       : process.env.RAIN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/?scene=kraken&rain=1&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0')
       : process.env.RINGS_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn?rings=1')
-      : process.env.OCEAN_LINK ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
+      : process.env.XR_CHAPTERS==='dance' ? '/ar?launch=app&link='+encodeURIComponent('/?scene=resonance&journey=dance-of-moons')
+      : process.env.OCEAN_LINK || process.env.XR_CHAPTERS ? '/ar?launch=app&link='+encodeURIComponent('/planets/saturn/moons/enceladus?plumes=1&journey=ocean-worlds')
       : process.env.PLUME_LINK ? '/ar?launch=app&link=%2Fplanets%2Fsaturn%2Fmoons%2Fenceladus%3Fplumes%3D1'+(process.env.PLUME_PHOTO?'%26cassini%3DPIA11688':'') : process.env.XR_SPACE ? '/ar?launch=app' : process.env.HOLD_SOURCE ? '/ar?scene=io-flex&viewpoint=1,0,0,1,1,8,0,0,0' : process.env.MOON_ECLIPSE ? '/ar?scene=europa-eclipse' : lesson === 'craft' ? '/ar?scene=titan&part=rotors&viewpoint=1,0.28,0,1,3,6,12,9,18,0,0,0.62,0.34,1'
       : lesson === 'titan' ? '/ar?scene=kraken&coast=2&viewpoint=1,-0.32,-0.14,1,2,-1105,3.8,3.8,73.45,1,0'
       : lesson === 'site' ? '/ar?scene=io-heat&jiram=JRM207&lap=16&viewpoint=1,0,0,1,1,16,0,1,0'
@@ -479,7 +480,7 @@ try {
       }finally{console.log(await p.evaluate(()=>[Object.keys(panels()),window.messages?.slice(-2).map(s=>s.slice(0,155))]))}
       await browser.close();process.exit(0);
     }
-    if(process.env.XR_JOURNEY_GALLERY){
+    if(process.env.XR_JOURNEY_GALLERY || process.env.XR_CHAPTERS){
       await p.evaluate(()=>window.keepHeadsetScene=true);
       const titles=['Outer Worlds','The Ocean Worlds','The Life and Death of Rings',
         'The Dance of the Moons','Standing in the Shadow','The Impossible Worlds',
@@ -506,6 +507,14 @@ try {
         }
       };
       try{
+        if(process.env.XR_CHAPTERS){
+          const { checkHeadsetChapters }=await import('./check-headset-chapters.mjs');
+          await checkHeadsetChapters(p,pick,room,process.env.XR_CHAPTERS==='dance');
+          assert.deepEqual(guideErrors,[]);
+          console.log('Journey pictures',hand?'pinch':'controller',room?'room':'space');
+          await browser.close();
+          process.exit(0);
+        }
         await pick('Guided journeys');
         await p.waitForFunction(names=>names.every(n=>panels()[n]?.material.map.image.width===240),titles);
         const bounds=await p.evaluate(names=>eye.cameras.map(cam=>names.map(label=>

@@ -334,6 +334,7 @@ export function useJourney({
     act,
     command,
     needsSpace,
+    requiresSpace: (scene: Stop) => !!room && immersive.includes(scene),
     available,
     canPrepare,
     prepareJupiter,
