@@ -25,6 +25,40 @@ export const eruption = {
   spread: 114 / speed,
 };
 
+export const fountainSource = 'https://science.nasa.gov/photojournal/tvashtar-in-motion/';
+export const grainCount = 20000;
+export const stereoGrainCount = 8000;
+
+// One vec4 per grain: azimuth, total speed relative to the highest
+// launch, release phase and lateral speed relative to 114 m/s.
+export function fountainSeeds() {
+  // Interleave the streams so even the smaller stereo budget covers
+  // the entire fountain. Stratify ages along each arc to avoid popping.
+  const seeds = new Float32Array(grainCount * 4);
+  let seed = 173;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  // Golden angle between adjacent streams, golden ratio between
+  // successive releases. Angular width and relative speeds are artistic.
+  const streams = Array.from({ length: 160 }, (_, i) => ({
+    angle: (i * 2.39996323) % (2 * Math.PI),
+    speed: .985 + .015 * random() - .135 * random() ** 5,
+    lateral: .32 + 1.01 * random(),
+    phase: random(),
+  }));
+  for (let i = 0; i < seeds.length / 4; i++) {
+    const stream = streams[i % streams.length];
+    const fuzz = i % 7 < 2 ? .32 : .042;
+    seeds[4 * i] = stream.angle + (random() - .5) * fuzz * 2;
+    seeds[4 * i + 1] = stream.speed;
+    seeds[4 * i + 2] = (stream.phase + Math.floor(i / streams.length) * .61803399) % 1;
+    seeds[4 * i + 3] = stream.lateral + (random() - .5) * fuzz;
+  }
+  return seeds;
+}
+
 // Galileo PIA00703 gives approximate plume heights, not launch velocities.
 // Compare both at one invented vent, with equal horizontal speeds. A flat
 // tangent plane and constant g make this a flight model, not a deposit map.
@@ -43,7 +77,7 @@ export const plumeStory =
 export function plumeGuide(visible?: boolean) {
   return visible
     ? 'The gold Prometheus and blue Pillan paths show simulated grains at equal sideways speeds. Offer “hide plume paths”.'
-    : 'Offer “compare plume heights” to hover and trace two simulated paths.';
+    : 'Offer “compare plume heights” to hover and trace two simulated paths. New Horizons saw fountain-like strands at a different volcano, Tvashtar. The strands and colors here are illustrative.';
 }
 export function plumeRequest(message: string, active: boolean) {
   const q = message

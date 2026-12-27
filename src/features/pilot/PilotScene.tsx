@@ -12,7 +12,7 @@ import {sandStudy,sandNote} from '../dragonfly/washField';
 import {scoutFlight,scoutNote} from '../dragonfly/scout';
 import {useRotorDrive,rotorNote} from '../dragonfly/useRotorDrive';
 import { usePlumePaths } from './usePlumePaths';
-import { plumeStory } from './ioEruption';
+import { fountainSource, plumeStory } from './ioEruption';
 import { useLightning, lightningSource } from './lightning';
 import { useCloudSound } from './cloudSound';
 import { useTideSound } from './tideSound';
@@ -3053,7 +3053,8 @@ function Flight({ host, saved }: FlightProps) {
                   Illustrated lava and terrain. Imagined vent, enhanced color and 60× playback.
                   {paths.visible && <> {plumeStory} <a href={plumePhoto.source} target="_blank" rel="noreferrer">Galileo plume heights</a>.</>}
                   {' '}Plume height inspired by{' '}
-                  <a href="https://science.nasa.gov/image-article/apod-2002-june-22-io-the-prometheus-plume/" target="_blank" rel="noreferrer">Galileo at Prometheus</a>.
+                  <a href="https://science.nasa.gov/image-article/apod-2002-june-22-io-the-prometheus-plume/" target="_blank" rel="noreferrer">Galileo at Prometheus</a>. Strands inspired by the larger plume at{' '}
+                  <a href={fountainSource} target="_blank" rel="noreferrer">Tvashtar · New Horizons</a>.
                 </small>}
                 {(pass || abovePass) && (
                   <small className="pilot-note">

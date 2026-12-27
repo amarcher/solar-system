@@ -65,11 +65,19 @@ export function SystemSky() {
 
 // Explore flights and tabletop models share fixed ecliptic axes. Keep
 // stars and galaxy registered even before the dated ephemeris loads.
-export function FlightSky({ dimRef, headset = false }: { dimRef?: React.RefObject<number>; headset?: boolean }) {
+export function FlightSky({ dimRef, headset = false, brightSurface = false }: { brightSurface?: boolean; dimRef?: React.RefObject<number>; headset?: boolean }) {
+  // Keep the plume legible against the Milky Way. Ease the exposure
+  // separately from the headset transition into and out of passthrough.
+  const exposure = useRef(brightSurface ? .8 : 0);
+  const dim = useRef(0);
+  useFrame((_, dt) => {
+    exposure.current = MathUtils.damp(exposure.current, brightSurface ? .8 : 0, 5, dt);
+    dim.current = 1 - (1 - exposure.current) * (1 - (dimRef?.current ?? 0));
+  }, -0.1);
   return (
     <group name="Flight sky" rotation={[-23.44 * Math.PI / 180, 0, 0]}>
-      <MilkyWay dimRef={dimRef} opacity={headset ? 0.4 : 0.1} />
-      <RealisticStarField dimRef={dimRef} sizeScale={headset ? 1 : 1.7} />
+      <MilkyWay dimRef={dim} opacity={headset ? 0.4 : 0.1} />
+      <RealisticStarField dimRef={dim} sizeScale={headset ? 1 : 1.7} />
     </group>
   );
 }

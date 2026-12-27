@@ -6332,6 +6332,11 @@ try {
         if (plume) {
           await say('How high is that plume?');
           await context('Answer in place. Galileo saw a plume');
+          await say('Why does it look like a fountain?');
+          await context('a different volcano, Tvashtar');
+          await say('How long does a grain stay up?');
+          await context('seconds to watch');
+          if (process.env.FOUNTAIN_SHOT) await p.screenshot({path:process.env.FOUNTAIN_SHOT});
           await say('Compare plume heights');
           await p.waitForFunction(()=>messages.some(m=>m.includes('Two simulated grains')));
           await p.waitForFunction(()=>scene.getObjectByName('Pillan plume path')?.material.uniforms.elapsed.value>240);
