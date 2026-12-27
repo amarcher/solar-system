@@ -38,6 +38,7 @@ const vertexShader = /* glsl */ `
   uniform float uPixelRatio;
   uniform bool uSystem;
   varying float vSpan;
+  varying float vFalloff;
   varying vec3 vColor;
   varying float vBrightness;
   varying float vAltitude;
@@ -50,7 +51,13 @@ const vertexShader = /* glsl */ `
     gl_Position.z = gl_Position.w;
     // Cover several fragments even for faint points at device ratio 1.
     // A tightly clipped one-pixel sprite vanishes between pixel centres.
-    vSpan = uSystem ? ceil((4. + size * 2.) * uPixelRatio) : size * uPixelRatio;
+    // Give faint stars a minimum width in drawing-buffer pixels before
+    // the wide lens magnifies them. Keep 3.5 sigma on each side.
+    float width = (.16 + .38*brightness) * uPixelRatio;
+    float variance = width*width + .20;
+    vSpan = uSystem ? ceil((4. + size * 2.) * uPixelRatio) : ceil(7. * sqrt(variance));
+    // Half the Gaussian exponent for a radius in units of half a sprite.
+    vFalloff = -.0625 * vSpan * vSpan / variance;
     gl_PointSize = vSpan;
   }
 `;
@@ -61,6 +68,7 @@ const fragmentShader = /* glsl */ `
   uniform bool uHorizon;
   uniform bool uSystem;
   varying float vSpan;
+  varying float vFalloff;
   varying vec3 vColor;
   varying float vBrightness;
   varying float vAltitude;
@@ -68,7 +76,6 @@ const fragmentShader = /* glsl */ `
     if (uHorizon && vAltitude < 0.0) discard;
     float radius = length(gl_PointCoord - 0.5) * 2.0;
     if (radius >= 1.0) discard;
-    float softness = exp(-3.0 * radius * radius) * (1.0 - smoothstep(0.65, 1.0, radius));
     if (uSystem) {
       float r = .5 * radius * vSpan / uPixelRatio;
       float sigma = .39 + .61*vBrightness;
@@ -78,7 +85,12 @@ const fragmentShader = /* glsl */ `
       vec3 energy = (core*mix(vColor,vec3(1.),.32) + halo*.105*flux*vColor)*flux;
       gl_FragColor = vec4(energy*uOpacity, 1.);
     } else {
-      gl_FragColor = vec4(vColor, softness * vBrightness * uOpacity);
+      float flux = vBrightness * vBrightness * (.64 + 1.3 * vBrightness);
+      vec3 tint = mix(vColor, vec3(1.), .27);
+      // Additive blending multiplies RGB by alpha. Split the light
+      // between them so the star also fades at its edges in passthrough.
+      float light = sqrt(flux) * exp(vFalloff * radius * radius);
+      gl_FragColor = vec4(tint * light, min(1., light) * uOpacity);
     }
     #include <colorspace_fragment>
   }
