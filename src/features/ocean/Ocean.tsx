@@ -95,6 +95,17 @@ void main(){
    float aim=max(0.,forwardDepth/l);
    float core=pow(aim,16.);
    vec3 transmission=exp(-vec3(.075,.032,.013)*max(0.,l-2.));
+   if(ice){
+     // Embedded strata and fractures stay anchored in ice space in both eyes.
+     float level=p.y+.14*p.x+.06*p.z+.21*noise(p.xz*.64)+.05*m;
+     float bands=noise(vec2(level*9.,level*2.))-.5;
+     float frost=smoothstep(.45,1.42,m+.38*bands+.24*grain);
+     vec3 iceColor=mix(vec3(.065,.35,.57),vec3(.76,.95,1.),frost);
+     float scatter=.31+.69*light;
+     float depth=1.-.93*smoothstep(4.2,7.8,p.y);
+     float glint=pow(max(0.,dot(eye,normal)),24.);
+     lit=beam*depth*(iceColor*scatter*(2.6+bands+grain*.5+seam*1.3)+.45*glint);
+   }
    lit*=transmission*(.46+1.16*core+.55*pow(aim,4.));
    lit=lit/(1.+.52*lit);
    lit+=tint*(.12*core*(1.-exp(-.24*l)));

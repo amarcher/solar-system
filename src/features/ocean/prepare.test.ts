@@ -30,3 +30,20 @@ it.each(['enceladus', 'europa'] as const)(
     expect(oceanGeometry(body, data).result === restored.result).toBe(false);
   },
 );
+
+it('keeps Europa’s cleft above the probe with both lips framing a recessed roof', () => {
+  const { positions } = oceanData('europa');
+  const section = [];
+  let clearance = Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (y < -10) continue;
+    clearance = Math.min(clearance, y);
+    if (Math.abs(z + 7) < .13 && Math.abs(x) < 2) section.push({ x, y });
+  }
+  expect(clearance).toBeGreaterThan(1.5);
+  expect(Math.max(...section.filter(p => Math.abs(p.x) < .6).map(p => p.y))).toBeGreaterThan(7);
+  for (const side of [-1, 1]) {
+    expect(Math.min(...section.filter(p => p.x * side > .65).map(p => p.y))).toBeLessThan(5);
+  }
+});
