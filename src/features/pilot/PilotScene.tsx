@@ -74,6 +74,7 @@ import { JournalButton } from '../journal/access';
 import { CopyView } from './CopyView';
 import { eclipseFrame, europaEclipse } from './europaEclipse';
 import { MoonShadow, moonShadowRequest, shadowLabel, restoreLabel } from './moonShadow';
+import { JupiterMoonrise } from './jupiterMoonrise';
 import { SkyFrame } from './skyFrame';
 import { readView, viewLink } from './viewpoint';
 import { NearbyScenes } from './NearbyScenes';
@@ -167,6 +168,11 @@ function shadowArrival(): { place: Place; aim: Aim } {
 
 function planetArrival(planet: FlightPlanet, reduced: boolean, route?: ReturnType<typeof melasRoute>): { place: Place; aim: Aim } {
   const place: Place = { planet, level: 'sky' };
+  if (planet === 'jupiter') {
+    place.moonrise = { turn: 0 };
+    const aim = { ...neutral(), pitch: .16, yaw: .44 };
+    return { place, aim: reduced ? aim : { ...aim, cruise: { ...launch(planet), tilt: 1 } } };
+  }
   if (planet === 'mars') {
     const cruise = { ...launch(planet), throttle: route?.region === 'olympus' ? .4 : 1, height: .0005, clearance: .0005, moving: !reduced, tilt: 1 };
     return {
@@ -424,6 +430,7 @@ function Flight({ host, saved }: FlightProps) {
     }
   });
   const { place } = entry;
+  const cloudSky = useMemo(() => place.moonrise && new JupiterMoonrise(place.moonrise), [place.moonrise]);
   const surfaceFootprint = useMemo(() => {
     if (place.level === 'sky' && planetFlight(place.planet)) return [] as number[];
     if (place.level === 'surface' && !place.feature && !place.ioPass &&
@@ -899,6 +906,9 @@ function Flight({ host, saved }: FlightProps) {
       if (next.moon && !arrival)
         arrival = { ...neutral(), siteTurn: { normal, yaw: 0, pitch: 0, elapsed: 1 } };
     }
+    if (place.moonrise && place.level === 'sky' && next.level === 'orbit' && galilean(next.moon)) {
+      next = { ...next, moonrise: place.moonrise };
+    }
     const nextEntry = {
       fromSite, ...origin,
       step: entry.step + 1,
@@ -927,10 +937,15 @@ function Flight({ host, saved }: FlightProps) {
           setPlayedMoons(playedMoons);
         } });
       } else if (place.planet === 'jupiter' && next.planet === 'jupiter') {
+        // A detour should never restart travel on return. Preserve the
+        // exact flight orientation and the sky clock shared by both views.
+        const departure = next.moonrise && entry.aim.cruise
+          ? { ...entry, aim: { ...entry.aim, cruise: { ...entry.aim.cruise, moving: false, speed: 0 } } }
+          : entry;
         const originalSite = fromSite && next === place ? location.href : undefined;
         // Back restores the presentation (including a hidden outline) while
         // a shared orbital clock continues through the change of viewpoint.
-        stack.current.push({ entry, restore: () => {
+        stack.current.push({ entry: departure, restore: () => {
           if (originalSite && new URL(originalSite).searchParams.has('viewpoint'))
             history.replaceState(history.state, '', originalSite);
           if (nextEntry.fromReading) restoreReading(entry.aim, nextEntry.fromReading);
@@ -1823,6 +1838,22 @@ function Flight({ host, saved }: FlightProps) {
     return 'Hovering over Saturn’s northern clouds in a staged winter view. Offer “start flying” to cross the bright stripe.';
   }
   function sceneReading(question: string) {
+    if (cloudSky && !photo && !chart) {
+      const text = question.toLowerCase().trim().replace(/^(?:hey )?stella,? /, '').replace(/[?.!]+$/, '');
+      if (place.level === 'sky') {
+        const answer = cloudSky.reading(text);
+        if (answer) return answer;
+        const id = text.match(/^(?:focus on|fly to|go to|take me to) (io|europa|ganymede|callisto)$/)?.[1];
+        if (galilean(id)) {
+          send('go', { kind: 'moon', id, name: skyNames[id] });
+          return 'Focusing on ' + skyNames[id] + ' from orbit. Wait for arrival.';
+        }
+      } else if (/^(?:go )?back to (?:the |jupiter[’']?s? )?clouds$/.test(text)) {
+        close();
+        previousView();
+        return 'Returning to a hover at the same spot in Jupiter’s clouds.';
+      }
+    }
     if (saturnCloud) {
       const answer = opal.answer(question, place.ringShadow);
       if (answer) return answer;
@@ -2626,7 +2657,8 @@ function Flight({ host, saved }: FlightProps) {
     showNearby,
     closeChoices: panel === 'more' || panel === 'nearby' ? close : undefined,
     choosePreview: (panel === 'more' || panel === 'nearby') && choices.length ? choosePreview : undefined,
-    skyFrame: place.planet === 'jupiter' && !place.ioPass ? skyFrame : undefined,
+    cloudSky,
+    skyFrame: place.planet === 'jupiter' && !place.ioPass ? cloudSky ?? skyFrame : undefined,
     resumeSky: playedPaths || (europaPass || (!!saved?.phases && watchSky)) && !!galileanSky && !place.ioPass && !paused,
     stormGuide: cinema || photo || lineup ? undefined : stormGuide,
     photoBrief: chart ? reliefBrief(chart, 'browser') : opal.brief,
@@ -3255,6 +3287,7 @@ function Flight({ host, saved }: FlightProps) {
                       NASA · {current.name}
                     </a>
                     {world==='saturn' && <> · <a href="https://science.nasa.gov/photojournal/natures-canvas/" target="_blank" rel="noreferrer">Cassini · Ring shadows</a> · Shadow strength is illustrative.</>}
+                    {cloudSky && <> · The moonrise is staged. Moons are enlarged, distances compressed and a rotation lasts eight minutes. </>}
                     {world==='jupiter' && <> · <a href={lightningSource} target="_blank" rel="noreferrer">Juno lightning</a> · Glow location, color and timing are imagined.</>}
                   </small>
                 )}

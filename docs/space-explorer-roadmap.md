@@ -1764,3 +1764,11 @@ In VR point a controller or hand at a moon. A gold ring marks the target. Pull t
 Try “Focus on Europa” and “Back to the clouds”. The guide can also focus a named moon below the horizon. Direct selection checks cloud transmission at the disk center on press. A partially visible limb with a hidden center may not respond.
 
 Run the scripted XR cloud test above with `XR_CLOUD_MOON=1` to select Io and check cloud occlusion. Repeat with `HAND=1 ROOM_GUIDE=1 XR_SPACE=1` for a pinch on Europa after leaving the room. Both routes include a voice visit to Ganymede. Check the targeting margin and return comfort on hardware.
+
+### Jupiter moonrise on the web
+
+Open `/planets/jupiter?scene=orbit&clouds=1`. Select Io or Europa above the clouds. Use Back to hover where you left. Jupiter and the moons keep moving through the orbit visit. Try “Which moons are up?”, “Where is Ganymede?”, “Focus on Europa” and “Back to the clouds”.
+
+The default flight uses an illustrated starting alignment, enlarged moons and compressed Explore tracks. Jupiter rotates once per eight minutes at normal flight speed. Directions use the rendered positions and local horizon. Clouds may hide a moon. Explicit site picks, dated Orrery positions and the VR clock are independent.
+
+Run `CLOUD_MOONS=1 node scripts/check-guide.mjs http://localhost:4396` against the scripted guide preview. Check a portrait round trip as well. Europa should stay in frame as the camera rises and descends.

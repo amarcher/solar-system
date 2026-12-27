@@ -868,6 +868,42 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.CLOUD_MOONS) {
+    await p.goto('/planets/jupiter?scene=orbit&clouds=1',{waitUntil:'networkidle'});
+    await p.keyboard.press('v');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session && updates.some(m=>m.includes('Staged moonrise')));
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const wait=text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
+    const eye=()=>p.evaluate(()=>scenes.map(s=>s.getObjectByName('weather-jupiter')).find(Boolean).material.uniforms.eye.value.toArray());
+    const settled=()=>p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('weather-jupiter')?.material.uniforms.opacity.value>.99));
+    await settled();
+    await say('Hover');
+    await wait('Hovering in an illustrated atmosphere');
+    await p.waitForTimeout(400);
+    const spot=await eye();
+    await say('Which moons are up?');
+    await wait('At Jupiter’s cloud tops when you asked');
+    const report=await p.evaluate(()=>updates.at(-1));
+    console.log(report);
+    assert.match(report,/Io .*Europa .*Callisto/);
+    await say('Where is Ganymede?');
+    await wait('Ganymede is below the horizon');
+    await say('Focus on Europa');
+    await wait('orbital detour');
+    await p.waitForTimeout(2200);
+    await say('Back to the clouds');
+    await wait('Hovering in an illustrated atmosphere');
+    await settled();
+    await p.waitForTimeout(2400);
+    const returned=await eye();
+    const drift=Math.hypot(...returned.map((v,i)=>v-spot[i]));
+    console.log('Cloud hover drift',drift);
+    assert.ok(drift<.0001);
+    assert.deepEqual(errors,[]);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.COAST_CRAFT) {
     await p.goto('/?scene=kraken&rain=1',{waitUntil:'networkidle'});
     await p.keyboard.press('v');

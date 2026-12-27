@@ -128,6 +128,8 @@ export function VisitRig({
     fov: number;
     elapsed: number;
     source?: string;
+    cloudMoon?: string;
+    cloudRay?: Vector3;
     crossing?: { lastTurn: Quaternion; departureFocus: Vector3 };
   }>(null);
   const reduceMotion = useReducedMotion();
@@ -196,6 +198,7 @@ export function VisitRig({
   }, [rock, visit.view]);
   const flight = useRef(Number(visit.view !== 'orbit' && !rock));
   const active = useRef({
+    moonrise: visit.pilot?.place.moonrise,
     feature: visit.pilot?.place.feature,
     toHotSpot: !!visit.pilot?.place.ioOrigin,
     cruise: visit.pilot?.aim.cruise,
@@ -408,7 +411,10 @@ export function VisitRig({
       // Jupiter. Use the lifted transfer even when both ends are in orbit.
       const betweenMoons = visit.pilot?.alignmentClock && stage.view === 'orbit' &&
         visit.view === 'orbit' && stage.moonId && visit.moonId && stage.moonId !== visit.moonId;
+      const cloudMoon = stage.moonrise && stage.moonrise === visit.pilot?.place.moonrise
+        ? stage.moonId ?? visit.moonId : undefined;
       const direct =
+        !!cloudMoon ||
         betweenMoons ||
         guide.current > 0 ||
         refocus ||
@@ -421,6 +427,11 @@ export function VisitRig({
         direct && !reduced
           ? {
               source: sourceId,
+              cloudMoon,
+              cloudRay: cloudMoon && visit.view === 'orbit'
+                ? getMoonPosition(cloudMoon)?.clone().sub(camera.position).normalize()
+                    .applyQuaternion(camera.quaternion.clone().invert())
+                : undefined,
               crossing: betweenMoons ? {
                 lastTurn: camera.quaternion.clone(),
                 // Reconstruct the current sightline, even on a mid-flight retarget.
@@ -435,6 +446,7 @@ export function VisitRig({
           : null;
       if (switchingPlanet) scratch.site.set(0, 0, 0);
       if (direct) flight.current = Number(visit.view !== 'orbit');
+      stage.moonrise = visit.pilot?.place.moonrise;
       stage.feature = visit.pilot?.place.feature;
       stage.toHotSpot = !!visit.pilot?.place.ioOrigin;
       stage.system = system;
@@ -535,6 +547,9 @@ export function VisitRig({
     if (remembered) {
       site.copy(remembered.site);
       heading.copy(remembered.heading);
+    } else if (planetView?.moonrise) {
+      site.set(1, -.29, 0).normalize();
+      heading.set(0, 0, -1);
     } else if (planetView?.ringShadow) {
       const frame = shadowFrame(axis.clone().applyQuaternion(local.copy(rotationRef.current).invert()));
       site.set(0, 1, 0).applyQuaternion(frame);
@@ -575,7 +590,7 @@ export function VisitRig({
         track.fromNormal.copy(track.lastNormal);
         track.fromDistance = track.distance || radius;
         track.fromRatio = track.ratio;
-        track.elapsed = switchingPlanet || transfer.current?.crossing ? 1 : 0;
+        track.elapsed = switchingPlanet || transfer.current?.crossing || transfer.current?.cloudMoon ? 1 : 0;
       }
       track.elapsed += dt;
       const blend = reduced ? 1 : MathUtils.smootherstep(track.elapsed, 0, 0.72);
@@ -881,11 +896,30 @@ export function VisitRig({
       const lift = leg.crossing
         ? Math.min(3.4 * r, eye.distanceTo(camera.position) * 0.85)
         : Math.min(1.5 * r, eye.distanceTo(camera.position) * 0.48);
+      // Preserve the moon's bearing in the sky camera before lifting the
+      // eye. On return the sky has continued moving during the visit.
+      const subject = leg.cloudMoon && getMoonPosition(leg.cloudMoon);
+      if (subject) {
+        if (leg.cloudRay) gaze.copy(leg.cloudRay);
+        else gaze.subVectors(subject, camera.position).normalize()
+          .applyQuaternion(rotation.copy(camera.quaternion).invert());
+      }
       camera.position.lerp(eye, 1 - u).addScaledVector(north, mid * lift);
       right.subVectors(camera.position, center);
-      if (right.length() < 1.03 * r) camera.position.copy(center).add(right.setLength(1.03 * r));
+      const clearance = leg.cloudMoon ? 1.006 : 1.03;
+      if (right.length() < clearance * r) camera.position.copy(center).add(right.setLength(clearance * r));
       let turning = false;
-      if (leg.crossing) {
+      if (subject) {
+        // Ease the local ray toward screen center. Blending world-space
+        // orientations alone can swing the moon outside a narrow viewport.
+        const lock = MathUtils.smoothstep(visit.view === 'orbit' ? u : 1 - u, 0, .32);
+        rotation.setFromUnitVectors(gaze, right.set(0, 0, -1)).slerp(scratch.identity, 1 - lock);
+        gaze.applyQuaternion(rotation);
+        rotation.copy(leg.orientation).slerp(camera.quaternion, u);
+        gaze.applyQuaternion(rotation);
+        camera.quaternion.setFromUnitVectors(gaze, right.subVectors(subject, camera.position).normalize())
+          .multiply(rotation);
+      } else if (leg.crossing) {
         const { departureFocus, lastTurn } = leg.crossing;
         // Keep a continuous horizon over the pole. Looking straight at
         // Jupiter with a fixed up axis can flip the camera at zenith.
@@ -927,6 +961,8 @@ export function VisitRig({
       camera.near = 0.00004;
       if (u === 1 && !turning) transfer.current = null;
     } else transfer.current = null;
+    if (visit.view === 'sky' && t === 1 && !leg)
+      visit.pilot?.cloudSky?.observe(camera.position, radial, camera.quaternion, getMoonPosition);
     if (visit.pilot?.reportHorizon && landing && t === 1 && !leg) {
       const diskRadius = visit.pilot.jupiterDisk?.update(camera.position, center, r, dt, !!reduced) ?? r;
       const skyMeter = visit.pilot.galileanSky;
