@@ -117,7 +117,7 @@ import { earthSlide, stormScale } from '../features/pilot/stormScale';
 import { goldPair, clipperPair, opal, placePhoto, titanPhotoSite, adjacentPhoto, archive, landmark, nextHaumeaLayer, lokiPanel, detailSpan, panDetail, pointOut, photoView, type PhotoView } from './photoView';
 import { horizonSite, siteGeometry } from '../features/pilot/landingSky';
 import { OrbitPointers, orbitDuration, createOrbitGuide } from '../voice/orbitGuide';
-import { liftPhase, moonLift } from './moonLift';
+import { moonLift } from './moonLift';
 import { terrainMark, stepOnMoon, markedView, moonSite, moonSpot, saveMoonView, type MoonSpot } from './moonSite';
 import { diskLabel, useJupiterDisk } from '../features/pilot/jupiterDisk';
 import { GalileanSky, markedSkyQuestion, galilean, skyNames, type Companion } from '../features/pilot/galileanSky';
@@ -159,7 +159,7 @@ import {flexHint,ioInteriorBrief,ioInteriorRequest} from '../features/pilot/ioIn
 import { SurfaceTide } from './SurfaceTide';
 import { SurfaceOrbitMap, TideMap } from './TideMap';
 import { mapHint, mapRequest } from '../features/pilot/orbitInset';
-import {resonant} from '../features/pilot/resonance';
+import {liftPhase, resonant} from '../features/pilot/resonance';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { XROrigin, useXR, useXRStore } from '@react-three/xr';
@@ -1700,7 +1700,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const route=moonLift(spot,view,head,facing,center,rotation,BODY_BY_ID.get('jupiter')!.radius);
     if (!rhythm) {
       const offset=center.clone().sub(bodyPosition('jupiter'));
-      clock.restoreSnapshot(liftPhase(id,offset),undefined,.5);
+      clock.restoreSnapshot(liftPhase(id,offset,jupiterTilt),undefined,.5);
       if(!sharedSky?.paused && !reducedMotion) clock.release();
       setOrbits('eccentric');
     }
@@ -3282,7 +3282,17 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const target = request === 'io-flex' ? 'io' : request;
     // Use the normal ascent to save the current tracked pose, including
     // any travel since landing, before switching to the same moon's tides.
-    if (visiting && visiting.anchor.id === target && focusId === target) back();
+    if (visiting && visiting.anchor.id === target && focusId === target) {
+      const center = getMoonPosition(target);
+      if (!rhythm && center && resonant(target)) {
+        const offset = center.clone().sub(bodyPosition('jupiter'));
+        const phase = liftPhase(target, offset, jupiterTilt);
+        const held = clock.held;
+        clock.restoreSnapshot(phase, undefined, clock.pace());
+        if (!held) clock.release();
+      }
+      back();
+    }
     if (focusId !== target && !flyTo(BODY_BY_ID.get(target)!)) return false;
     setExhibit(undefined);
     setLanding(undefined);

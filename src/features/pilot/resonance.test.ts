@@ -1,10 +1,10 @@
-import { phaseAt, meanAtLongitude } from './orbitDrag';
+import { phaseAt } from './orbitDrag';
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { getMoonById } from '../../data/moons';
 import { moonOrbitShape, moonOrbitPoint } from '../../astronomy/moonOrbitShape';
 import { moonVisualRadius } from '../../utils/moonFraming';
-import { laplace, stretch, teachingOrbit, cycleSeconds, type ResonantMoon } from './resonance';
+import { meanAtLongitude, liftPhase, laplace, stretch, teachingOrbit, cycleSeconds, type ResonantMoon } from './resonance';
 
 it('keeps the Laplace angle at 180 degrees and separates the enlarged moons for a full cycle', () => {
   const ids: ResonantMoon[] = ['io', 'europa', 'ganymede'];
@@ -72,3 +72,25 @@ it.each(['io', 'europa', 'ganymede'] as const)(
     }
   },
 );
+
+for (const id of ['io', 'europa', 'ganymede'] as const) {
+  it('preserves ' + id + ' direction across both changes of orbital plane', () => {
+    const moon = getMoonById(id)!;
+    const ordinary = moonOrbitShape(moon);
+    const tilt = 3.13;
+    const model = teachingOrbit(ordinary, id, tilt);
+    const point = (orbit: typeof model, mean: number) =>
+      moonOrbitPoint(orbit, moon.orbitRadius, mean, new Vector3()).applyQuaternion(orbit.frame).normalize();
+    for (let i = 0; i < 64; ++i) {
+      const start = point(ordinary, i * Math.PI / 32);
+      const time = liftPhase(id, start, tilt);
+      const shown = point(model, laplace(id, time) - model.periapsis);
+      const local = shown.clone().applyQuaternion(ordinary.frame.clone().invert());
+      const back = point(ordinary, meanAtLongitude(Math.atan2(-local.z, local.x), ordinary.periapsis, ordinary.eccentricity));
+      // Small out-of-plane separation remains because only the lesson is coplanar.
+      expect(start.angleTo(shown)).toBeLessThan(.01);
+      expect(shown.angleTo(back)).toBeLessThan(.01);
+      expect(start.angleTo(back)).toBeLessThan(.0001);
+    }
+  });
+}

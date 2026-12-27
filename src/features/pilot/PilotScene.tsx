@@ -55,7 +55,8 @@ import { TitanMeter, titanSurfaceAnswer, type TitanAnswer } from './titanReading
 import { nearLander } from './titan';
 import {backToTitanMap, mapCommand, mapPlate, type MapView} from '../dragonfly/mission';
 import { TideGestures } from './TideGestures';
-import { resonant } from './resonance';
+import { liftPhase, resonant } from './resonance';
+import { getMoonPosition, getPlanetPosition } from '../../utils/planetPositions';
 import { EuropaRise, riseLabel, riseLink, riseRequest } from './europaRise';
 import { IoOrbitGuide } from './IoOrbitGuide';
 import { discoveries, finishedDiscoveries, nextDiscovery } from '../../voice/discovery';
@@ -1407,9 +1408,18 @@ function Flight({ host, saved }: FlightProps) {
     if (target) {
       setField(undefined);
       setCinema(false);
-      if (!comparing) {
+      if (!inCycle) {
+        const lifting = watchSky && world === target && !place.ioPass && !mutual;
+        if (lifting) {
+          const moon = getMoonPosition(target);
+          const parent = getPlanetPosition('jupiter');
+          if (moon && parent) {
+            const phase = liftPhase(target, moon.clone().sub(parent), planet.axialTilt);
+            clock.restoreSnapshot(phase, undefined, pace);
+          }
+        }
         clock.release();
-        setPaused(matchMedia('(prefers-reduced-motion: reduce)').matches);
+        setPaused((lifting && scenePaused) || reducedMotion);
         setCircular(false);
       }
       if (followsPull(pullPair, target)) setTides(true);

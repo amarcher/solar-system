@@ -3174,6 +3174,17 @@ try {
     await wait('Answer in place. Europa and Ganymede');
     await tool('explore_scene', { scene: 'io-flex' });
     assert.equal(await p.locator('.io-orbit-guide').count(), 0);
+    // Read the same world coordinates used for camera targets in the running scene.
+    await p.evaluate(async () => {
+      const { getMoonPosition, getPlanetPosition } = await import('/src/utils/planetPositions.ts');
+      window.ioTrack = [];
+      requestAnimationFrame(function sample(time) {
+        const io = getMoonPosition('io'), j = getPlanetPosition('jupiter');
+        if (io && j) ioTrack.push({ time, angle: Math.atan2(j.z - io.z, io.x - j.x) });
+        requestAnimationFrame(sample);
+      });
+    });
+    await p.waitForFunction(() => ioTrack.length >= 3);
     await say('Show me Io flex');
     await p.locator('.io-orbit-guide').waitFor();
     await wait('The previous viewpoint is saved');
@@ -3182,6 +3193,31 @@ try {
     await say('Take me back to my spot');
     await wait('Flying over Io');
     await p.locator('.io-orbit-guide').waitFor({state:'detached'});
+    await p.waitForTimeout(400);
+    const track = await p.evaluate(() => ioTrack);
+    const steps = track.slice(1).map(({angle, time}, i) => {
+      const delta = angle - track[i].angle;
+      const degrees = Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) * 180 / Math.PI;
+      // Allow for slow rendering and a one-frame delay in publishing the new visit.
+      assert.ok(degrees < 5 + .08 * (time - track[i].time), 'Io jumped ' + degrees + ' degrees');
+      return degrees;
+    });
+    assert.ok(steps.reduce((a,b) => a+b, 0) > 10, 'Io should keep moving during the trip');
+    console.log('Io round trip', steps.length, 'steps, largest change in degrees', Math.max(...steps));
+    await say('Pause');
+    await p.waitForTimeout(500);
+    const longitude = () => p.evaluate(() => ioTrack.at(-1).angle);
+    const held = await longitude();
+    await say('Show me Io flex');
+    await p.locator('.io-orbit-guide').waitFor();
+    await p.waitForTimeout(700);
+    const shift = (await longitude()) - held;
+    assert.ok(Math.abs(Math.atan2(Math.sin(shift), Math.cos(shift))) < .002, 'paused Io moved on ascent');
+    await say('Take me back to my spot');
+    await p.locator('.io-orbit-guide').waitFor({state:'detached'});
+    await p.waitForTimeout(700);
+    const drift = (await longitude()) - held;
+    assert.ok(Math.abs(Math.atan2(Math.sin(drift), Math.cos(drift))) < .002, 'paused Io moved on return');
     assert.deepEqual(errors, []);
     await browser.close();
     process.exit(0);
