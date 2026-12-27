@@ -16,7 +16,7 @@ import {
   Vector3,
 } from 'three';
 import type { Dawn } from './dawn';
-import { frames, polarSun, readPolar, size } from './polar';
+import { frames, polarSun, readPolar, size, threeDayTurn } from './polar';
 
 type Relief = ReturnType<typeof readPolar>;
 const cache = new Map<boolean, Relief>();
@@ -109,6 +109,8 @@ function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }
     [light, model.lunar],
   );
   const map = useRef<Group>(null),
+    arc = useRef<Group>(null),
+    path = useRef<Mesh>(null),
     disc = useRef<Mesh>(null),
     shader = useRef<ShaderMaterial>(null);
   useEffect(() => {
@@ -122,6 +124,13 @@ function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }
     const site = model.polar;
     if (!site) return;
     model.tick(dt);
+    if (arc.current) {
+      arc.current.visible = !!site.interval;
+      if (site.interval) {
+        arc.current.rotation.y = Math.PI / 2 - site.interval.start * Math.PI / 180;
+        path.current!.geometry.setDrawRange(0, 6 * Math.round(64 * site.interval.progress));
+      }
+    }
     const { east, up, south, frame } = polarSun(site.angle, model.lunar);
     const u = shader.current!.uniforms;
     u.frame.value = frame;
@@ -153,6 +162,18 @@ function Terrain({ data, model, xr }: { data: Relief; model: Dawn; xr: boolean }
         <ringGeometry args={[1.103, 1.106, 256]} />
         <meshBasicMaterial color="#efc584" transparent opacity={0.37} side={DoubleSide} depthWrite={false} />
       </mesh>
+      {model.lunar && (
+        <group ref={arc} name="Three days of sunlight" position-y={1.105 * Math.sin(Math.PI / 120)} visible={false}>
+          <mesh ref={path} rotation-x={Math.PI / 2}>
+            <ringGeometry args={[1.095, 1.114, 64, 1, 0, threeDayTurn * Math.PI / 180]} />
+            <meshBasicMaterial color="#ffc46b" side={DoubleSide} toneMapped={false} />
+          </mesh>
+          <mesh position-x={1.105} rotation-x={Math.PI / 2}>
+            <ringGeometry args={[0.023, 0.035, 32]} />
+            <meshBasicMaterial color="#ffe1af" side={DoubleSide} toneMapped={false} />
+          </mesh>
+        </group>
+      )}
       <mesh ref={disc} name="Polar Sun" frustumCulled={false}>
         <planeGeometry args={[0.46, 0.46]} />
         <shaderMaterial

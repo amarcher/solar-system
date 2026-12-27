@@ -2,7 +2,7 @@ import { ringPhoto, ringPhotoRequest } from '../features/pilot/ringPhoto';
 import { flightCue } from '../features/dragonfly/scoutGuide';
 import { distanceReading, moonRuler, ringReading } from '../voice/diameterPair';
 import {hint as descentHint} from '../features/venus/descent';
-import {hint as dawnHint} from '../features/mercury/dawn';
+import { Dawn, hint as dawnHint } from '../features/mercury/dawn';
 import { plates as plumePhotos } from '../features/plumes/photos';
 import { Plumes, hint as plumeHint } from '../features/plumes/model';
 import { plumeGuide } from '../features/pilot/ioEruption';
@@ -353,7 +353,9 @@ export function useArStella(controls: RefObject<ArControls | null>) {
         : id === 'plumes-limb' || id === 'plumes-jets' || id === 'plumes-model'
         ? controls.current?.openStudy('enceladus', id === 'plumes-model' ? undefined :
           'plumes=1&cassini=' + plumePhotos[id === 'plumes-jets' ? 'jets' : 'limb'].id) ?? false
-        : id === 'gaia' || id === 'sunsets' || id === 'solargraph'
+        : id === 'close-shackleton'
+        ? controls.current?.section instanceof Dawn && controls.current.section.lunar && controls.current.back(true)
+        : id === 'shackleton' || id === 'gaia' || id === 'sunsets' || id === 'solargraph'
         ? controls.current?.openStudy(id) ?? false
         : id === 'close-dragns'
         ? !!controls.current?.craftStatus && controls.current.back(true)

@@ -283,3 +283,19 @@ it('returns from Odyssey to the same news item without reloading the feed', asyn
   expect(await news.begin('Back to the story',false)).toContain(odysseyReport.link);
   expect(load).toHaveBeenCalledTimes(1);
 });
+
+it('keeps the lunar drone report available after visiting the illustrative pole', async () => {
+  const report = {
+    title: 'MoonFall lunar drones', excerpt: 'A mission in development.', published: '2026-12-23',
+    link: 'https://www.nasa.gov/missions/moonfall/nasas-moonfall-lunar-drones-taking-shape-at-jpl/',
+  };
+  const visit = vi.fn(() => true);
+  const news = headsetNews(visit, async () => [report]);
+  expect(await news.begin('Any news about Moon Fall?', false)).toContain('72 hours');
+  expect(await news.begin('How can they fly without air?', false)).toContain('six small rocket engines');
+  expect(await news.begin('Why three days?', false)).toContain('fixed solar arrays');
+  expect(await news.begin('Show me the south pole', false)).toContain('illustration');
+  expect(visit).toHaveBeenCalledWith('shackleton');
+  expect(await news.begin('Back to the report', false)).toContain(report.link);
+  expect(visit).toHaveBeenLastCalledWith('close-shackleton');
+});

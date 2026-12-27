@@ -263,7 +263,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.RADAR_VISIT || process.env.STRANGE || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.SELFIE || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.MOONFALL || process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.RADAR_VISIT || process.env.STRANGE || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.SELFIE || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3400,6 +3400,35 @@ try {
       console.log(room?'AR':'VR','Returned to Kraken Mare marker within the same session');
       await browser.close();
       process.exit(0);
+    }
+    if (process.env.MOONFALL) {
+      await p.waitForFunction(()=>window.guide);
+      await p.evaluate(()=>{window.initial=xr.getSession();window.call=guide;});
+      await p.clock.setFixedTime(new Date('2026-12-26T12:00Z'));
+      await p.route('**/api/astronomy-news',r=>r.fulfill({json:[{
+        title:'MoonFall lunar drones',published:'2026-12-23',
+        link:'https://www.nasa.gov/missions/moonfall/nasas-moonfall-lunar-drones-taking-shape-at-jpl/',
+        excerpt:'Three drones would explore the lunar south pole.',
+      }]}));
+      try {
+        await say('Any news about MoonFall?');
+        await context('72 hours');
+        await say('Why three days?');
+        await context('fixed solar arrays');
+        await say('Show me Shackleton crater');
+        await p.waitForFunction(()=>!!scene.getObjectByName('Lunar polar shadows'));
+        await say('Show me 72 hours of sunlight');
+        await p.waitForFunction(()=>scene.getObjectByName('Three days of sunlight')?.visible);
+        await context('Three Earth days later');
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+(room?'/room':'/space')+'.png'});
+        await say('Back to the story');
+        await context('72 hours');
+        await p.waitForFunction(()=>!scene.getObjectByName('Lunar polar shadows'));
+        assert.ok(await p.evaluate(()=>initial===xr.getSession()&&call===guide));
+        assert.deepEqual(guideErrors,[]);
+        console.log('MoonFall, polar arc and report return',room);
+      }catch(e){console.log(await p.evaluate(()=>messages.slice(-3)),guideErrors);throw e}
+      await browser.close();process.exit(0);
     }
     if (process.env.STRANGE) {
       await p.waitForFunction(() => window.guide);
