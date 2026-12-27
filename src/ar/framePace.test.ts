@@ -53,3 +53,12 @@ it('keeps refresh rates separate and reports delays shorter than 50 ms', () => {
   for (let i = 0; i < 359; i++) expect(meter.sample(1/72, true, 72)).toBeUndefined();
   expect(meter.sample(2/72, true, 72)).toContain('72 Hz, slowest 28 ms, 0 over 50 ms, 1 over 1.5 refresh intervals');
 });
+
+it('keeps a missing window visible as a gap without consuming a launch sample', () => {
+  const pace = framePace('Launch', 1);
+  pace.sample(.01, true, 90);
+  pace.sample(.1, true, 90);
+  expect(pace.sample(23.389, true, 90)).toBe('Launch XR callback gap 23389 ms');
+  for (let i = 0; i < 639; i++) expect(pace.sample(1 / 128, true, 90)).toBeUndefined();
+  expect(pace.sample(1 / 128, true, 90)).toContain('128 fps');
+});

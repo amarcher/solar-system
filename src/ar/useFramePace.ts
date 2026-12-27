@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useXR } from '@react-three/xr';
 import { note, openedAsApp } from './launch';
@@ -17,9 +17,17 @@ export function useFramePace(name: string, samples?: number) {
       document.removeEventListener('visibilitychange', meter.interrupt);
     };
   }, [meter, session]);
-  useFrame((_, delta) => {
-    if (!meter || !session) return;
-    const entry = meter.sample(delta, session.visibilityState === 'visible' && !document.hidden, session.frameRate);
+  const first = useRef<XRSession | null>(null);
+  useFrame((_, delta, frame) => {
+    // React can already have the session while the canvas still runs on
+    // window RAF. Don't charge the wait for XR's first callback to the GPU.
+    if (!meter || !session || frame?.session !== session) return;
+    const visible = session.visibilityState === 'visible' && !document.hidden;
+    if (visible && name === 'Launch' && first.current !== session) {
+      first.current = session;
+      note('first visible XR callback');
+    }
+    const entry = meter.sample(delta, visible, session.frameRate);
     if (entry) note(entry, 'pace');
   });
 }

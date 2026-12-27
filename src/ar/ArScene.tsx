@@ -11,6 +11,7 @@ import { LightPanel } from './LightPanel';
 import { auroraRequest, useAuroraStudy, goldGuide } from '../features/pilot/auroraStudy';
 import { DiameterDisplay, moonRuler } from '../voice/diameterPair';
 import { DiameterView } from '../components/scene/DiameterView';
+import { initialPose, SETTLE_FRAMES } from './initialPose';
 import { useFramePace } from './useFramePace';
 import {restoreStudy} from '../features/interior/studyLink';
 import {BlueDot,dotRequest,title as dotTitle} from '../features/dot/model';
@@ -223,14 +224,6 @@ const BAR_SLACK = { angle: 0.7, distance: 0.45 };
 const CURSOR_METERS = 0.03;
 /** The smallest tap area, in real metres across half its width. Mercury itself is half a centimetre. */
 const TAP_RADIUS_METERS = 0.045;
-/** Tracking needs a moment after a session starts before the head pose is trustworthy. */
-const SETTLE_FRAMES = 20;
-/**
- * An app opened from the headset's library starts its session while the headset
- * is still finding the viewer. Placing waits for a tracked head, but only this
- * many frames (about five seconds), in case a headset never reports one.
- */
-const TRACKING_PATIENCE_FRAMES = 360;
 /** Nearest and farthest distance drawn, in metres. Far planets seen from a small one are over 150 m away. */
 const CLIP_RANGE_METERS = [0.05, 500];
 /** The dark sky that hides the room while visiting a body, in metres. */
@@ -783,9 +776,7 @@ const createFlight = () => ({
   grabNow: createGrab(),
   grabView: createView(),
   placed: false,
-  frames: 0,
-  /** Frames spent waiting for the headset to find the viewer. */
-  waited: 0,
+  readyToPlace: initialPose(),
   provisional: null as null | { head: Vector3; forward: Vector3; frames: number },
   /** Where the Sun rests in the room view, in metres. */
   home: new Vector3(),
@@ -1263,8 +1254,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     skyOffset.identity();
     flight.placed = false;
     flight.awaitedId = null;
-    flight.frames = 0;
-    flight.waited = 0;
+    flight.readyToPlace = initialPose();
     flight.provisional = null;
     statusRef.current.placed = false;
     statusRef.current.tracked = false;
@@ -1993,11 +1983,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if (!gl.xr.isPresenting) return;
         const space = gl.xr.getReferenceSpace();
         const pose = space ? frame?.getViewerPose(space) : null;
-        const tracked = pose != null && !pose.emulatedPosition && session.visibilityState !== 'hidden';
+        const visible = session.visibilityState === 'visible';
+        const tracked = pose != null && !pose.emulatedPosition && visible;
         statusRef.current.tracked = tracked;
-        // Until the head is tracked its position is a guess, and the system would be left wherever that guess pointed.
-        if (!tracked && ++flight.waited < TRACKING_PATIENCE_FRAMES) { flight.frames = 0; return; }
-        if (++flight.frames < SETTLE_FRAMES) return;
+        // Only the room can realign a provisional anchor when tracking arrives.
+        if (!flight.readyToPlace(pose, visible, delta, !nativeVR)) return;
         // The renderer's aggregate camera can sit at one eye. Anchor
         // both the room and the controls to the viewer's central pose.
         if (pose) {

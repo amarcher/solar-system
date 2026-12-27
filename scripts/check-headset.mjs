@@ -7904,7 +7904,10 @@ try {
       const pose=XRFrame.prototype.getViewerPose;
       XRFrame.prototype.getViewerPose=function(space){
         const view=pose.call(this,space);
-        if(view && window.waitingForTracking) Object.defineProperty(view,'emulatedPosition',{value:true,configurable:true});
+        if(view && window.waitingForTracking) {
+          window.poseStart ??= performance.now();
+          Object.defineProperty(view,'emulatedPosition',{value:true,configurable:true});
+        }
         return view;
       };
     });
@@ -8130,7 +8133,15 @@ try {
     const log = () => page.evaluate(()=>localStorage.getItem('ar-launch-log-app'));
     const state = () => page.evaluate(()=>[window.starts,window.rates,window.draws,window.xr?.isPresenting,window.scene&&Object.keys(panels())]);
     try {
-      await page.waitForFunction(()=>window.xr?.isPresenting && window.eye.cameras?.length===2 && panels()['Loading the solar system…'] && panels().Leave);
+      // A screenshot on a software GPU can outlast the orientation grace
+      // period. Observe launch and release normal tracking in the same frame.
+      const loading = await page.waitForFunction(hold => {
+        if (!window.xr?.isPresenting || window.eye.cameras?.length !== 2 ||
+            !panels()['Loading the solar system…'] || !panels().Leave) return false;
+        window.waitingForTracking = hold;
+        return localStorage.getItem('ar-launch-log-app').split('---')[0];
+      }, Boolean(process.env.LATE_TRACKING));
+      assert.doesNotMatch(await loading.jsonValue(), /flying to the linked page/);
       await page.unroute(entryPattern,rejectEntry);
       assert.deepEqual(attempts,['','?retry=1']);
       assert.equal(new URL(page.url()).searchParams.get('link'),'/planets/saturn/moons/titan');
@@ -8138,11 +8149,14 @@ try {
       await page.evaluate(()=>navigator.xr.dispatchEvent(new Event('sessiongranted')));
       await page.waitForTimeout(250);
       await page.screenshot({path:'/tmp/installed-loading.jpg'});
-      console.log('Before tracking',await state());
-      assert.doesNotMatch((await log()).split('---')[0], /flying to the linked page/);
+      console.log('Launch',await state());
       assert.equal(await page.evaluate(()=>window.shellExits),0);
       if (process.env.LATE_TRACKING) {
         // A headset can start on a desk and acquire tracking much later.
+        if (process.env.POSE_SHOT) {
+          await page.waitForFunction(() => performance.now() - poseStart >= 4300);
+          await page.screenshot({path:process.env.POSE_SHOT});
+        }
         await page.waitForFunction(()=>panels().Titan && Math.abs(eye.parent.scale.x-.206/.35)<.001, null,{timeout:100000});
         const measure = async () => page.evaluate(() => {
           const center = scene.getObjectByName('Titan haze').getWorldPosition(scene.position.clone());
@@ -8153,6 +8167,11 @@ try {
           await page.waitForFunction(n=>draws>=n+48,start);
         };
         const initial = await measure();
+        const launch = (await log()).split('---')[0];
+        const callback = Number(launch.match(/(\d+) ms  first visible XR callback/)?.[1]);
+        const placement = Number(launch.match(/(\d+) ms  provisional room placement/)?.[1]);
+        console.log('Visible XR callback and provisional placement (ms)', callback, placement);
+        assert.ok(placement > callback && placement - callback < 4000, 'excessive orientation-only wait');
         await page.evaluate(()=>{
           device.position.x+=.55;
           device.position.y+=.25;
@@ -8194,7 +8213,6 @@ try {
         await browser.close();
         process.exit(0);
       }
-      await page.evaluate(()=>{window.waitingForTracking=false;});
       await page.waitForFunction(()=>!panels()['Loading the solar system…'] && scene.getObjectByName('target-earth') && panels().Leave);
       await page.waitForTimeout(300);
       const [starts,rates]=await state();
@@ -8222,10 +8240,10 @@ try {
       await page.waitForTimeout(400);
       assert.equal(await page.evaluate(()=>starts.length),1,'late grant restarted an ended launch');
       await page.goto('/ar?launch=app');
-      await page.waitForFunction(()=>window.xr?.isPresenting && panels()['Loading the solar system…'] && panels().Leave && draws>30);
+      await page.waitForFunction(()=>window.xr?.isPresenting && panels()['Loading the solar system…'] && panels().Leave && draws>2);
       await leaveWithController();
       await page.waitForFunction(()=>window.shellExits===1);
-      assert.doesNotMatch((await log()).split('---')[0],/placed in the room/);
+      assert.doesNotMatch((await log()).split('---')[0],/placed in the room|provisional room placement/);
       await page.goto('/ar?log');
       assert.match(await page.locator('pre').innerText(),/session ended/);
       assert.equal(await page.evaluate(()=>starts.length),0);
