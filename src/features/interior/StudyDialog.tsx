@@ -52,6 +52,8 @@ import {
   elements,
 } from '../mercury/dawn';
 import { rocks, terrainSource } from '../pilot/rockyWorld';
+import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
+import { oceanPath } from '../ocean/link';
 import { useOceanSound } from '../ocean/oceanSound';
 import { oceanQuestion } from '../../journey/europaOcean';
 import { Dive, sources, credit, probeNote, probeSource } from '../ocean/dive';
@@ -225,6 +227,7 @@ export function StudyDialog({
   const descent = model instanceof Descent ? model : undefined;
   const dawn = model instanceof Dawn ? model : undefined;
   const sea = model instanceof Dive ? model : undefined;
+  const headset = useHeadsetRoom();
   const oceanSound = useOceanSound(sea, talking || !!narrating);
   const toggle = () =>
     model instanceof BlueDot ||
@@ -397,6 +400,10 @@ export function StudyDialog({
           {year?.world==='earth' && year.data && !year.lunar && year.coast===undefined && button('moonPair',tideLabel,()=>year.moveMoon())}
           {year?.ringed && !year.lunar && year.coast===undefined && button('land','Stand beneath the rings',()=>year.stand())}
           {year?.world==='earth' && year.data && !year.lunar && button('earthRings',year.ringLabel,()=>year.setRings(!year.ringed))}
+          {sea && notes && <>
+            <CopyView key={sea.link.stop} label="Copy ocean link" link={() => new URL(oceanPath(sea.link), location.origin).href} />
+            {headset && button('headset', 'Open this dive in headset', () => location.assign(oceanPath(sea.link, true)))}
+          </>}
           {dawn?.polar && <CopyView link={()=>new URL(dawn.lunar?moonRoute+'?site=shackleton':'/planets/mercury?dawn=1&site=prokofiev',location.origin).href}/>}
           {dawn?.polar?.failed && <span role="alert">Terrain unavailable · Preview</span>}
           {(model instanceof BlueDot || model instanceof Passage || model instanceof Seasons) &&

@@ -42,6 +42,7 @@ import {Dawn,requestShackleton,title as sunriseTitle,requestIce,requestDawn,expl
 import {Sunrise} from '../features/mercury/Sunrise';
 import { oceanQuestion } from '../journey/europaOcean';
 import { useOceanSound } from '../features/ocean/oceanSound';
+import type { OceanStop } from '../features/ocean/link';
 import {Dive,credit,diveRequest,probeNote,probeRequest,type Sea} from '../features/ocean/dive';
 import {Ocean} from '../features/ocean/Ocean';
 import {Enceladus} from '../features/plumes/Enceladus';
@@ -877,7 +878,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const reducedMotion = useReducedMotion();
 
   // A visit belongs to the session it began in; starting or ending a session returns to the room.
-  const [visit, setVisit] = useState<{ id: string; session: typeof session } | null>(null);
+  const [visit, setVisit] = useState<{ id: string; session: typeof session; dive?: OceanStop } | null>(null);
   const focusId = visit && visit.session === session ? visit.id : null;
   type Lunar = {lift?:ReturnType<typeof moonLift>; liftHeld?:boolean; display?:MoonDisplay;session:typeof session; anchor: ReturnType<typeof moonSite>; moving:boolean; shared?: SharedSky; eclipse?:{frame: ReturnType<typeof eclipseVisit>['frame']; paused:boolean}; ioOrigin?: IoSite; marker?:Vector3; trail?:MoonSpot[]};
   type RingRoom = {ice:RingVisit;anchor:Vector3;yaw:number;departure?:{site:Landing;direction:Vector3}};
@@ -1323,7 +1324,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   };
 
   /** Fly to a body, or back to the room view when no body is given. */
-  const flyTo = (body: Body | null, instant = false) => {
+  const flyTo = (body: Body | null, instant = false, requestedDive?: OceanStop) => {
     const flight = flightRef.current;
     if (!flight.placed) return false;
     if (!body) setMoved(false);
@@ -1347,7 +1348,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(!focusId || !body || (body.id!=='jupiter' && !resonant(body.id)))setOrbits('all');
     if (body) setMoonsOf(body.parentId ?? body.id);
     setPin(undefined);
-    setVisit(body && { id: body.id, session });
+    setVisit(body && { id: body.id, session, dive: requestedDive });
     // A moon is only given a place once its planet's moons are drawn, a frame or two from now.
     // A linked surface or lesson owns the final heading and skips transit.
     // Install its target now so a late moon position cannot restart the flight.
@@ -1527,16 +1528,23 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if(site!=='equator')return model.brief();
     return 'Opening the double sunrise. Wait for the terrain.';
   };
-  const openOcean=(body:Sea, entering=false, probe=false)=>{
-    if(!virtual && !entering)return diveEntry
-      ? 'Only the visitor can enter. Select “'+diveEntry+'” or end the journey to explore elsewhere.'
-      : 'Choose Go to space first, then ask to dive again.';
+  const openOcean=(body:Sea, entering=false, stop:OceanStop='ice')=>{
+    if(!virtual && !entering) {
+      if (diveEntry) {
+        controls.show();
+        return 'Only the visitor can enter. Select “'+diveEntry+'” or go back.';
+      }
+      if (spaceOn || active || journey.active || !session) return 'Choose Go to space first, then ask to dive again.';
+      if (!flyTo(BODY_BY_ID.get(body)!,false,stop)) return;
+      controls.show(4.5);
+      return 'The moon is in the room. Only the visitor can enter the ocean. Invite them to select the star.';
+    }
     if(!session||!flyTo(BODY_BY_ID.get(body)!,true))return;
     holdTravel();takeTap();setHoveredId(null);
     const direction=heading();
     const yaw=Math.atan2(-direction.x,-direction.z);
     const model=new Dive(body,reducedMotion,true);
-    if(probe)model.showProbe();
+    model.arrive(stop);
     setExhibit({session,section:model,anchor:trackedHead().clone(),right:new Vector3(Math.cos(yaw),0,-Math.sin(yaw)),yaw});
     controls.show();
     return 'Opening '+model.title+'. Wait for arrival.';
@@ -3638,10 +3646,13 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   },[homeArrival,session]);
   // Shared dives start with the moon in the visitor's room. Only a
   // deliberate controller selection replaces the room with the ocean.
-  const pendingDive = !virtual && !active && !spaceOn && journey.active && !journey.paused &&
-    (focusId === 'europa' || focusId === 'enceladus') && journey.stop.scene === focusId + '-ocean'
+  const requestedDive = !journey.active && visit?.session === session ? visit?.dive : undefined;
+  const pendingDive = !virtual && !active && !spaceOn && !surface && !visiting &&
+    (focusId === 'europa' || focusId === 'enceladus') &&
+    (requestedDive || (journey.active && !journey.paused && journey.stop.scene === focusId + '-ocean'))
     ? focusId : undefined;
-  const diveEntry = pendingDive && ('Enter ' + (pendingDive === 'europa' ? 'Europa' : 'Enceladus') + ' ocean');
+  const diveEntry = pendingDive && (requestedDive === 'cryobot' ? 'Watch the cryobot'
+    : 'Enter ' + (pendingDive === 'europa' ? 'Europa' : 'Enceladus') + ' ocean');
   if(chapter && (!journey.ready || chapter!==journey.stop.scene))setChapter(undefined);
   const [previousFlash,rememberFlash]=useState(journey.flash);
   if(previousFlash!==journey.flash){
@@ -4459,8 +4470,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }
   else if (pendingDive && diveEntry && !browsing) {
     add('stella', diveEntry, () => {
-      if (openOcean(pendingDive, true)) toggleSpace();
-    });
+      if (session?.visibilityState !== 'visible') return;
+      if (openOcean(pendingDive, true, requestedDive)) toggleSpace();
+    },true,true);
   } else if (session && !nativeVR && !browsing && !portal && !book.visible)
     add('stella', 'Go to space', toggleSpace);
   if (waiting) {
@@ -4540,6 +4552,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         return true;
       },
       openChapter:link=>flightRef.current.placed && journey.openChapter(link),
+      openDive:({moon,stop})=>!!session && flightRef.current.placed && (!spaceOn || virtual) && !!openOcean(moon,false,stop),
       openStudy:(id,query)=>{
         // ArApp retries the link while the headset establishes its origin.
         if(!flightRef.current.placed || !session)return false;
@@ -4838,7 +4851,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         if(!active&&!browsing&&requestShackleton(question,focusId==='moon'))return openDawn('shackleton');
         if(!active&&!browsing&&requestIce(question,focusId==='mercury'))return openDawn('prokofiev');
         if(!active&&!browsing&&requestDawn(question,focusId==='mercury'))return openDawn();
-        if(probeRequest(question) && !browsing && (!active||globe) && dive?.body!=='europa')return openOcean('europa',false,true);
+        if(probeRequest(question) && !browsing && (!active||globe) && dive?.body!=='europa')return openOcean('europa',false,'cryobot');
         const ocean=diveRequest(question,focusId??undefined);
         if(ocean && !browsing && (!active||globe) && dive?.body!==ocean)return openOcean(ocean);
         if(globe)return globe.section.command(question,back);
