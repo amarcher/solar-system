@@ -1748,3 +1748,11 @@ Repeat with `OUTER_LINK='/planets/saturn/moons/enceladus?ocean=1&depth=floor'`. 
 On the sea, open More and choose the rotor, or ask Stella to inspect Dragonfly. “Show me Dragonfly’s drill” opens the sampling assembly directly. The parked vehicle is at a separate illustrated dune site. Back or “Back to my spot” returns to a hover at the saved sea coordinates. This is a scene change, not a continuous flight or a claim about the mission landing site.
 
 With a scripted local guide, run `COAST_CRAFT=1 node scripts/check-guide.mjs http://localhost:4396` and `COAST_CRAFT=1 TITAN_READINGS=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4396`. On Quest, repeat from a moving flyover and check the first model load, head orientation, voice recognition and return while casting.
+
+### Moonrise above Jupiter’s clouds in VR
+
+In full space, ask Stella to fly through Jupiter’s clouds. Look slightly up and right for Io. Ask “Which moons are up?” or “Where is Ganymede?” for directions relative to your current heading. Pause stops the sky along with the weather. Turning your head still works.
+
+The entry looks 68° east of north from 24° south. This illustrated sky uses circular equatorial orbits at catalog distances, with disk radii enlarged 14 times and one rotation every eight minutes. The inner three repeat the Explore resonance demonstration. Callisto keeps its own period. The shadow uses a softened cylinder. Angles refer to the geometric horizon and a bank can hide a moon above it. For calendar dates use the Orrery.
+
+Run `XR_CLOUD=1 XR_LIGHTNING=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4396` with the scripted guide, then repeat with `ROOM_GUIDE=1 XR_SPACE=1 XR_SOUND=1`. Check stereo sharpness, wind direction and sustained performance on a worn headset.

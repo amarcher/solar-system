@@ -15,7 +15,8 @@ import {
 import { jovianClouds } from '../features/pilot/jovianClouds';
 import { cloudLayers, cloudUniforms } from '../features/pilot/cloudLayers';
 import { ringFrames } from '../data/ringBands';
-import { useRingTexture } from '../utils/textures';
+import { moonSky } from './jovianSky';
+import { usePlanetTexture, useRingTexture } from '../utils/textures';
 import type { CloudFlight } from './cloudFlight';
 
 // Bound the volume pass independently of headset resolution. Each eye
@@ -27,6 +28,13 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
   const camera = new Camera();
   const { inner, outer, radius } = ringFrames.saturn;
   const uniforms = {
+    discs: { value: flight.sky?.discs },
+    sunlight: { value: flight.sky?.sunlight },
+    longitudes: { value: flight.sky?.longitudes },
+    ioMap: { value: null as Texture | null },
+    europaMap: { value: null as Texture | null },
+    ganymedeMap: { value: null as Texture | null },
+    callistoMap: { value: null as Texture | null },
     ringBands: { value: rings },
     ringWindow: { value: new Vector2(inner / radius, outer / radius) },
     eye: { value: flight.eye },
@@ -34,14 +42,18 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
     skyFrame: { value: flight.frame },
     ...cloudUniforms(flight.world),
     seconds: { value: 0 },
-    storm: { value: new Vector4(0,0,0,0) },
+    storm: { value: new Vector4(0, 0, 0, 0) },
     opacity: { value: 1 },
     localEye: { value: new Matrix4() },
     inverseLens: { value: new Matrix4() },
     radiance: { value: target.texture },
   };
   const shader = new ShaderMaterial({
-    defines: rings ? { TRACKED: 1, SATURN: 1 } : flight.world === 'neptune' ? { TRACKED: 1, NEPTUNE: 1 } : { TRACKED: 1 },
+    defines: rings
+      ? { TRACKED: 1, SATURN: 1 }
+      : flight.world === 'neptune'
+        ? { TRACKED: 1, NEPTUNE: 1 }
+        : { TRACKED: 1 },
     uniforms,
     depthTest: false,
     depthWrite: false,
@@ -77,6 +89,12 @@ function cloudPass(flight: CloudFlight, rings?: Texture) {
   return {
     render,
     uniforms,
+    maps(io: Texture | null, europa: Texture | null, ganymede: Texture | null, callisto: Texture | null) {
+      uniforms.ioMap.value = io;
+      uniforms.europaMap.value = europa;
+      uniforms.ganymedeMap.value = ganymede;
+      uniforms.callistoMap.value = callisto;
+    },
     dispose() {
       target.dispose();
       shader.dispose();
@@ -96,7 +114,14 @@ export function CloudFlightView({
   sound?: import('../features/pilot/cloudSound').CloudSound;
 }) {
   const rings = useRingTexture(flight.world === 'saturn' ? 'saturn' : '');
+  const io = usePlanetTexture(flight.sky ? 'io' : '', { maxWidth: 1024 });
+  const europa = usePlanetTexture(flight.sky ? 'europa' : '', { maxWidth: 1024 });
+  const ganymede = usePlanetTexture(flight.sky ? 'ganymede' : '', { maxWidth: 1024 });
+  const callisto = usePlanetTexture(flight.sky ? 'callisto' : '', { maxWidth: 1024 });
   const pass = useMemo(() => cloudPass(flight, rings), [flight, rings]);
+  useEffect(() => {
+    pass.maps(io, europa, ganymede, callisto);
+  }, [pass, io, europa, ganymede, callisto]);
   useEffect(() => () => pass.dispose(), [pass]);
   const head = useMemo(() => ({ rotation: new Matrix3(), pose: new Matrix4() }), []);
   useFrame(({ gl, camera }, dt) => {
@@ -107,7 +132,7 @@ export function CloudFlightView({
       head.rotation
         .setFromMatrix4(head.pose.makeRotationFromQuaternion(camera.quaternion))
         .premultiply(flight.frame);
-      lightning?.sample(pass.uniforms.storm.value,flight.eye,head.rotation,flight.seconds,flight.paused);
+      lightning?.sample(pass.uniforms.storm.value, flight.eye, head.rotation, flight.seconds, flight.paused);
       sound?.render(
         gl.xr.getSession()?.visibilityState !== 'visible',
         flight.world,
@@ -137,11 +162,13 @@ export function CloudFlightView({
         fragmentShader={`
         varying vec2 screen;
         uniform sampler2D radiance;
+        ${flight.sky ? moonSky : ''}
         void main(){
           vec2 d=vec2(.65)/vec2(textureSize(radiance,0));
           vec3 col=texture2D(radiance,screen).rgb*.28;
           col+=.18*(texture2D(radiance,screen+d).rgb+texture2D(radiance,screen-d).rgb
                  +texture2D(radiance,screen+vec2(d.x,-d.y)).rgb+texture2D(radiance,screen+vec2(-d.x,d.y)).rgb);
+          ${flight.sky ? 'col=paintMoons(col,screen,texture2D(radiance,screen).a);' : ''}
           gl_FragColor=vec4(col,1.);
           #include <colorspace_fragment>
         }

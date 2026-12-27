@@ -1,4 +1,5 @@
 import { MathUtils, Matrix4, Matrix3, Quaternion, Vector3 } from 'three';
+import { JovianSky } from './jovianSky';
 import { shadowSun, shadowFrame, shadowAltitude, ringShadowRequest } from '../features/pilot/saturnShadow';
 import { namedFlight, cloudRequest } from '../voice/guideRequests';
 import { cloudShadowAnswer, weather } from '../features/pilot/cloudWorld';
@@ -40,6 +41,7 @@ export function cloudAction(
 // Reference space stays level. Only the local planet frame is transported
 // around the sphere. Capture a course once so looking sideways never steers.
 export class CloudFlight {
+  readonly sky?: JovianSky;
   readonly frame = new Matrix3();
   readonly eye = new Vector3();
   readonly sun = new Vector3(-0.43, 0.78, 0.46).normalize();
@@ -65,11 +67,13 @@ export class CloudFlight {
     this.reduced = reduced;
     const yaw = Math.atan2(forward.x, -forward.z);
     // Face north from 30° south so the main rings clear the horizon.
-    const latitude = world === 'saturn' ? -Math.PI / 6 : 0;
+    // Look east and a little north into the rising arc of the moons.
+    if (world === 'jupiter') this.sky = new JovianSky();
+    const latitude = world === 'saturn' ? -Math.PI / 6 : this.sky ? MathUtils.degToRad(-24) : 0;
     if (world === 'saturn') this.sun.copy(shadowSun);
     this.turn
       .setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2 - latitude)
-      .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw));
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw - (this.sky ? MathUtils.degToRad(68) : 0)));
     this.advance(0);
   }
 
@@ -110,9 +114,19 @@ export class CloudFlight {
     }
     this.frame.setFromMatrix4(this.matrix.makeRotationFromQuaternion(this.turn));
     this.eye.set(0, 1 + this.height, 0).applyQuaternion(this.turn);
+    this.sky?.update(this.eye,this.sun,this.seconds);
   }
 
   get name() { return cloudNames[this.world]; }
+
+  moonReading(question: string, heading: Vector3) {
+    if (!this.sky) return;
+    const text = question.toLowerCase().trim().replace(/^(?:hey )?stella,? /, '').replace(/[?.!]+$/, '');
+    const named = text.match(/^where is (io|europa|ganymede|callisto)$/);
+    if (named || /^(?:(?:which|what) moons (?:can (?:i|we) see|are (?:up|visible|those|these|overhead|in the sky))|where are the moons|are (?:those|the) moons (?:to scale|real))$/.test(text)) {
+      return this.sky.reading(this.eye, heading.clone().applyMatrix3(this.frame), named?.[1]);
+    }
+  }
 
   ringReading(question: string) {
     const answer = cloudShadowAnswer(this.world, question);
@@ -137,7 +151,7 @@ export class CloudFlight {
             : ' Among the clouds.') +
       ' ' + weather[this.world].brief +
       site + ' This is an artist’s impression. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”.' +
-      (this.world === 'jupiter' ? ' Offer “show lightning” for an illustrated glow and “hide lightning” to clear it.'
+      (this.world === 'jupiter' ? ' The Galilean moons follow staged circular orbits with disks enlarged 14 times. Offer “Which moons are up?” for current directions. Offer “show lightning” for an illustrated glow and “hide lightning” to clear it.'
         : ' The distant Sun is drawn as a small glint enlarged for visibility.') +
       ' Face a direction before starting. Looking around never steers. The visitor can enable imagined wind with the speaker icon, or ask to mute it.' +
       (this.reduced ? ' Cloud drift is off for reduced motion.' : '')

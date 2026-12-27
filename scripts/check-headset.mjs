@@ -868,6 +868,20 @@ try {
       const capture = async id => {
         if(process.env.SHOTS)await p.screenshot({path:'/tmp/xr-'+(planet==='Jupiter'?'jove':planet)+'-'+(room?'room':'vr')+id+'.jpg',quality:95});
       };
+      if (planet === 'Jupiter') {
+        await p.waitForFunction(()=> {
+          const u=window.cloudMesh().material.uniforms;
+          return ['ioMap','europaMap','ganymedeMap','callistoMap'].every(k=>u[k]?.value?.image.width>0);
+        });
+        await say('Which moons are up?');
+        await context('Current moon directions');
+        const report=await p.evaluate(()=>messages.findLast(m=>m.includes('Current moon directions')));
+        console.log(report);
+        assert.match(report,/Io .*Europa .*Callisto .*enlarged 14 times/);
+        await say('Where is Ganymede?');
+        await context('Ganymede is below the horizon');
+        assert.deepEqual((await read()).eye, initial.eye);
+      }
       await capture('entry');
       if (planet === 'Saturn') {
         await say('What is that dark gap?');
@@ -916,7 +930,10 @@ try {
             return Math.sqrt(f.reduce((s,x)=>s+x*x,0)/f.length);
           })]);
         };
-        const start=await turnHead(0), turned=await turnHead(Math.PI);
+        // Face north, then south to put the zonal jet in opposite ears.
+        // Jupiter opens 68 degrees east of north toward the rising moons.
+        const north=planet==='Jupiter'?68*Math.PI/180:0;
+        const start=await turnHead(north), turned=await turnHead(north+Math.PI);
         console.log('Wind direction and stereo RMS',start,turned);
         const direction=planet==='Uranus' ? -1 : 1;
         assert.ok(direction*(start[1]-start[2])>0 && direction*(turned[1]-turned[2])<0);
