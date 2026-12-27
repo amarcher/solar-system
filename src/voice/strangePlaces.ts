@@ -46,9 +46,37 @@ function strangeRequest(text: string, previous?: StrangeWorld) {
 export function strangeSuggestion(
   text: string,
   context: { platform: 'ar' | 'vr' | 'screen'; current?: string },
-  previous: StrangeWorld | undefined,
+  pending: StrangePick | undefined,
   fresh: boolean,
 ) {
+  // Keep the subject of the last answer. Infrared images show escaping
+  // heat. Radio tracking measures the response to Jupiter's tide.
+  // https://www.jpl.nasa.gov/news/nasas-juno-mission-uncovers-heart-of-jovian-moons-volcanic-rage/
+  let previous = pending?.world;
+  const viewingFlex = context.current === 'io-flex';
+  const flex = pending?.target === 'io-flex';
+  const nextIoView = viewingFlex ? 'io-heat' as const : 'io-flex' as const;
+  const heatOffer = viewingFlex && pending?.target === 'io-heat';
+  if (flex || heatOffer || (fresh && viewingFlex)) {
+    const request = text.replace(/^(?:(?:can|could|would) (?:you|we|i) )?(?:please )?/, '');
+    if (heatOffer && /^(?:show me|show us|see)(?: where)?$/.test(request))
+      return { target: 'io-heat' as const };
+    if (/^(?:show me|show us|see) (?:where (?:that|the) heat (?:escapes|comes out)|(?:the |juno's )?(?:hot ?spots|heat map))$/.test(request))
+      return { target: 'io-heat' as const };
+    if (flex && /^(?:show (?:me|us)|see)(?: how| (?:that|the) (?:stretching|bending|flexing)| how (?:it|io) (?:works|bends|flexes))?$/.test(request))
+      return { target: 'io-flex' as const };
+    const question = strangeRequest(text, 'io');
+    if (question === 'explain' || (flex && question === 'inspect') || /^how did (?:juno|they|scientists) measure (?:that|it|the flexing)$/.test(text)) {
+      const gravity = 'Io’s gravity tugged on Juno as it flew past. Tiny shifts in Juno’s radio signal revealed how its speed changed. Scientists combined those clues with other observations to measure how much Io flexes.';
+      return {
+        world: 'io' as const,
+        target: nextIoView,
+        message: gravity + (viewingFlex
+          ? ' This model exaggerates the motion. Want to see where Juno detected heat escaping?'
+          : ' Want to see that bending exaggerated?'),
+      };
+    }
+  }
   // A fresh request for the measurements can also follow a manual landing.
   // Only infer a subject for evidence, never for generic assent or travel.
   if (fresh && /^show (?:me|us) the (?:evidence|data|measurements)$/.test(text)) {
@@ -62,7 +90,7 @@ export function strangeSuggestion(
     if (context.current === 'io-plains' || context.current === 'io-heat' || context.current === 'io-flex')
       previous = 'io';
   }
-  const namedIo = /^why is io (?:so )?hot$/.test(text);
+  const namedIo = /^(?:why is io (?:so )?hot|what (?:heats io|keeps io (?:so )?hot)|how does io (?:get|stay) (?:so )?hot)$/.test(text);
   const action = namedIo ? 'cause' : strangeRequest(text, previous);
   if (!action) return;
   let world = previous;
@@ -77,8 +105,9 @@ export function strangeSuggestion(
   // https://science.nasa.gov/jupiter/jupiter-moons/io/facts/
   if (action === 'cause' && world === 'io')
     return {
-      target: 'io-flex' as const, world,
-      message: 'Europa and Ganymede help keep Io’s orbit slightly oval. As Io moves closer to Jupiter and farther away, changing tides bend the rock and generate heat. Want to see the bending exaggerated?',
+      target: nextIoView, world,
+      message: 'Europa and Ganymede help keep Io’s orbit slightly oval. As Io moves closer to Jupiter and farther away, changing tides bend the rock and generate heat. ' +
+        (viewingFlex ? 'Want to see where Juno detected heat escaping?' : 'Want to see the bending exaggerated?'),
     };
   // https://science.nasa.gov/saturn/moons/titan/facts/
   const answer = action === 'explain' ? place.evidence : action === 'cause'

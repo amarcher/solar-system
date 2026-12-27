@@ -175,3 +175,30 @@ it('returns to Juno measurements only in the Io flex context', () => {
     expect(s.reply('Land here', io)).toBeUndefined();
   }
 });
+
+it.each(['screen', 'ar', 'vr'] as const)('connects Io’s heat to the right measurement in %s', platform => {
+  const s = sceneSuggestions();
+  const start = { platform, current: 'kraken' } as const;
+  const flex = { platform, current: 'io-flex', world: 'io' } as const;
+  expect(s.reply('Stella, what heats Io?', start)).toMatchObject({ preview: 'io-flex' });
+  expect(s.reply('How do scientists know that?', start)).toMatchObject({
+    preview: 'io-flex', message: expect.stringContaining('radio signal'),
+  });
+  expect(s.reply('Can you show me how?', start)).toEqual({ open: 'io-flex' });
+  expect(s.reply('How did Juno measure it?', flex)).toMatchObject({
+    preview: 'io-heat', message: expect.stringContaining('measure how much Io flexes'),
+  });
+  expect(s.reply('Yes', flex)).toEqual({ open: 'io-heat' });
+  expect(s.reply('Yes', flex)).toBeUndefined();
+  expect(s.reply('Show us where the heat escapes', flex)).toEqual({ open: 'io-heat' });
+  s.reply('What keeps Io hot?', start);
+  expect(s.reply('Show me the evidence', start)).toMatchObject({
+    preview: 'io-flex', message: expect.stringContaining('radio signal'),
+  });
+  expect(s.reply('Show me the heat map', start)).toEqual({ open: 'io-heat' });
+  s.reply('What keeps Io hot?', start, 0);
+  expect(s.reply('Show me how', start, 45001)).toBeUndefined();
+  s.reply('Why is Io hot?', start);
+  expect(s.reply('Show me how', { platform })).toBeUndefined();
+  expect(s.reply('Show me', { platform })).toBeUndefined();
+});
