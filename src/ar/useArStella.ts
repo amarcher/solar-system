@@ -158,6 +158,7 @@ export interface ArControls {
   observation?: {site:IoSite;visible:boolean};
   markSite: (site:IoSite)=>void;
   transit:string;
+  transitOnIce?:boolean;
   openPass:()=>boolean;
   setPassPaused:(paused:boolean)=>void;
   lineup:boolean;
@@ -286,7 +287,7 @@ function describeView(id: string | null, view: ArControls | null) {
   }
   if(view?.byVehicle)return '[VR · Titan] '+(view.scoutMotion ? '“Fly with Dragonfly” explicitly opts into a moving viewpoint for the scouting loop. ' : '')+(view.bedHint??'')+' Beside the parked Dragonfly on illustrated dunes. The printable model is roughly life-size. Offer “fly Dragonfly” to watch a scouting flight. Offer “step left” or “step right” for a stationary view from the next angle. Select the dish, rotors or skids to highlight them, repeat to clear. With nothing highlighted, select the body to return. You can always say “back to my spot”. Model adapted from NASA. The finish and placement are illustrative. Offer “test the sand” to watch imagined rotor wash below the hubs. ' + partBrief(view.component) + (view.rotorsOn ? (view.gentleWash ? ' Gentle airflow. Offer “more rotor wash”.' : ' Strong airflow. Offer “less rotor wash”.') + ' Offer “stop the rotors”.' : ' Offer “spin the rotors”.');
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
-    view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
+    view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn,view?.transitOnIce) +
       (view?.insideIo?' '+ioInteriorBrief+' '+(view.forcing ?? ''): id==='io' && !view?.surface?' '+ioInteriorHint:'')+
       (view?.surface==='kraken'?rainBrief(view.raining)+' Offer “inspect Dragonfly” to visit the separate dune site. Say “back to my spot” to return here.':'') +
       (view?.fromMap ? ' Say “back to the map” to restore the image and its zoom.' : '');
@@ -515,7 +516,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           return scene==='pause'?'Pausing the waves.':'Resuming the waves.';
         }
         if(scene==='io-transit')return controls.current?.openPass()
-          ? 'Staging the transit on the floating model. Wait for the Europa sightline update.' : UNSUPPORTED_REPLY;
+          ? 'Staging the transit. Wait for the Europa sightline update.' : UNSUPPORTED_REPLY;
         if(controls.current?.transit && (scene==='pause'||scene==='play')){
           controls.current.setPassPaused(scene==='pause');
           return scene==='pause'?'Holding the transit.':'Resuming the transit.';

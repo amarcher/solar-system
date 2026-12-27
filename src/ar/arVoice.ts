@@ -78,7 +78,7 @@ const SETTING = [
 ].join('\n');
 
 /** What the child is looking at right now, for the guide. */
-export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMode='all',alignment='',transit='',surface?:TitanSite,seaPaused=false,observation?:{site:IoSite;visible:boolean;arriving?:boolean},savedSite?:TitanSite,titanMotion:import('./titanSite').TitanMotion='ground',titanIR=false,ioFlex=false,spaceOn=false):string {
+export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMode='all',alignment='',transit='',surface?:TitanSite,seaPaused=false,observation?:{site:IoSite;visible:boolean;arriving?:boolean},savedSite?:TitanSite,titanMotion:import('./titanSite').TitanMotion='ground',titanIR=false,ioFlex=false,spaceOn=false,transitOnIce=false):string {
   const rhythm = orbits!=='all' && !!focusId && (focusId==='jupiter' || resonant(focusId));
   const controls = 'Offer “show me something I haven’t seen before” to skip stops visited since launch, “surprise me” to choose one scene or “show me nearby scenes” to reveal available icons. Point at an icon briefly to see its name. The exit arrow stays available. Select the three dots, look down, pinch or click in empty space, or say “show controls” to reveal extra actions. ';
   const motion={
@@ -104,8 +104,13 @@ export function arSceneContext(focusId:string|null,virtual=false,orbits:OrbitMod
     ? 'Back to my room restores passthrough. Stay on the spot.'
     : 'Only the headset Leave control exits VR. No passthrough.';
   const headset=controls+restore+(virtual?'[VR] A handheld-scale solar system floats against the stars. Point and select to focus. On a focused Galilean moon, select a point to mark it or use the up arrow to return to Jupiter. In the Juno view selection reads a hot spot. On other bodies select again to return. The viewer stays in place. '+exit+' Offer “land on Titan” for a stationary dunes view or “show me Kraken Mare” for the shore. Offer “show me Jupiter from Europa” or “fly over Io”, Ganymede or Callisto. These open in hover. Wait for “start flying” to move.':SETTING);
+  if (transit && focusId==='jupiter' && virtual && transitOnIce) return controls +
+    '[VR · Io transit] The visitor is on the ice on Europa, at the tip of the hidden gold cone. Look up toward Jupiter. ' +
+    transit + ' Io is the round foreground moon. The dark patch on the clouds is where a moon blocks sunlight. Use the current shadow report before identifying a patch. Contact is measured at the original site even if the visitor leans. ' +
+    'This is an illustration with enlarged bodies, compressed distances and accelerated time, not a dated event. Offer “back to the model” without resetting time, pause, resume or “pause at full transit” to replay. ' + exit;
   if (transit && focusId==='jupiter') return headset + ' Jupiter’s clouds use a historical map, with simulated lighting and illustrated fine wisps at high magnification.' +
     '\n[Io transit] The gold cone spans Jupiter’s disk from Europa. Blue follows the light blocked by Io when the shadow center hits Jupiter. The visitor sees Jupiter, Io and Europa from outside. The observer for these readings is on Europa, independent of the headset. Other bodies are hidden during this illustration. ' +
+    (virtual ? 'Offer “watch from Europa” to step to the tip of the cone without restarting. ' : 'Choose Go to space before watching from the ice. ') +
     'From the ice on Europa: ' + transit + ' Io orbits closer to Jupiter and overtakes Europa. ' +
     'Staged with enlarged bodies, compressed distances and accelerated time. No date prediction. ' +
     'Offer “pause at full transit” to replay until all of Io is in front of Jupiter from Europa, or pause, resume, replay the Io transit or go back to Jupiter. Do not claim the visitor has landed.';

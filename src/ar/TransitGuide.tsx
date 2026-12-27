@@ -27,9 +27,11 @@ const radius = getPlanetById('jupiter')!.visualRadius;
 export function TransitGuide({
   room,
   sunlight,
+  onIce,
   report,
 }: {
   sunlight: Vector3;
+  onIce: boolean;
   room: { radiusBoost: number };
   report: (state: string, full: boolean) => void;
 }) {
@@ -58,14 +60,13 @@ export function TransitGuide({
     }
     const contact = diskContact(near.subVectors(io, eye), far.subVectors(jupiter, eye), ioRadius, size);
     const ioShadow = shadowReport(hit, jupiter, eye);
-    const companion = shadowCenter(europa, jupiter, sunlight, size, scratch.hit)
-      ? ' Europa also casts a larger shadow on Jupiter in this model.'
-      : '';
-    const state = contact + ' ' + ioShadow + companion;
+    const europaHit = shadowCenter(europa, jupiter, sunlight, size, scratch.hit) ? scratch.hit : null;
+    const state = contact + ' ' + ioShadow + ' ' + shadowReport(europaHit, jupiter, eye, 'Europa');
     if (last.current !== state) {
       last.current = state;
       report(state, contact === fullTransit);
     }
   }, -0.75);
-  return <EuropaSightline sightline={sightline} shadow={shadow} />;
+  // Continue measuring the same rays while looking through the cone.
+  return <group visible={!onIce}><EuropaSightline sightline={sightline} shadow={shadow} /></group>;
 }
