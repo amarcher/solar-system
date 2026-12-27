@@ -11,6 +11,7 @@ import { LightPanel } from './LightPanel';
 import { auroraRequest, useAuroraStudy, goldGuide } from '../features/pilot/auroraStudy';
 import { DiameterDisplay, moonRuler } from '../voice/diameterPair';
 import { DiameterView } from '../components/scene/DiameterView';
+import { stageRoomMap } from '../utils/roomTexture';
 import { initialPose, SETTLE_FRAMES } from './initialPose';
 import { useFramePace } from './useFramePace';
 import {restoreStudy} from '../features/interior/studyLink';
@@ -1987,7 +1988,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         const tracked = pose != null && !pose.emulatedPosition && visible;
         statusRef.current.tracked = tracked;
         // Only the room can realign a provisional anchor when tracking arrives.
-        if (!flight.readyToPlace(pose, visible, delta, !nativeVR)) return;
+        if (!flight.readyToPlace(pose, visible, delta, !nativeVR)) {
+          if (visible && frame?.session === session) stageRoomMap(gl);
+          return;
+        }
         // The renderer's aggregate camera can sit at one eye. Anchor
         // both the room and the controls to the viewer's central pose.
         if (pose) {

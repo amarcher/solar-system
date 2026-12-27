@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Texture } from 'three';
-import { loadWebMap, loadRoomMap, prepareRoomMap, disposeMap } from './roomTexture';
+import { queueRoomMap, stageRoomMap, loadWebMap, loadRoomMap, prepareRoomMap, disposeMap } from './roomTexture';
 const url = 'https://cdn.example.org/textures/2k/earth_diffuse.jpg';
 function startingMap(width = 2048) {
   const t = new Texture();
@@ -89,7 +89,7 @@ it('leaves unflipped images alone and releases only its own bitmap', () => {
   expect(bitmap.close).toHaveBeenCalledOnce();
 });
 
-it.each(['/textures/skybox/galaxy_milky_way_2k.jpg', '/textures/skybox/galaxy_milky_way_4k.jpg',
+it.each([url, '/textures/2k/earth_clouds.jpg', '/textures/skybox/galaxy_milky_way_2k.jpg', '/textures/skybox/galaxy_milky_way_4k.jpg',
   '/textures/hubble/jupiter-2019.png'])('decodes %s once and keeps ownership until eviction', async path => {
   const data = new Blob(['map']);
   const bitmap = { close: vi.fn() };
@@ -145,4 +145,20 @@ it('keeps the HTML image fallback for unsupported bitmaps without retrying a fai
   expect((await loadWebMap('clouds.png',fallback)).flipY).toBe(true);
   await expect(loadWebMap('missing.png',fallback)).rejects.toThrow('unavailable');
   expect(fallback).toHaveBeenCalledOnce();
+});
+
+it('stages one map per call, skipping duplicates, evictions and other textures', () => {
+  const gl = { initTexture: vi.fn() };
+  const first = startingMap(), second = startingMap(), gone = startingMap();
+  queueRoomMap(gone, url);
+  disposeMap(gone);
+  queueRoomMap(startingMap(), '/news/earth_diffuse.jpg');
+  queueRoomMap(first, url);
+  queueRoomMap(first, url);
+  queueRoomMap(second, '/textures/2k/earth_clouds.jpg');
+  stageRoomMap(gl);
+  expect(gl.initTexture.mock.calls).toEqual([[first]]);
+  stageRoomMap(gl);
+  stageRoomMap(gl);
+  expect(gl.initTexture.mock.calls).toEqual([[first], [second]]);
 });

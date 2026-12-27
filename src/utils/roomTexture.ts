@@ -1,4 +1,4 @@
-import { Texture } from 'three';
+import { Texture, type WebGLRenderer } from 'three';
 
 // Opaque equirectangular maps in the opening tabletop.
 const roomMap =
@@ -34,7 +34,7 @@ export async function loadWebMap(url: string, fallback: () => Promise<Texture>) 
 }
 
 export async function loadRoomMap(url: string, fallback: () => Promise<Texture>) {
-  if (flightMap.test(url) && typeof createImageBitmap === 'function') {
+  if ((roomMap.test(url) || flightMap.test(url)) && typeof createImageBitmap === 'function') {
     try {
       const response = await fetch(url);
       if (response.ok) {
@@ -73,7 +73,23 @@ export function prepareRoomMap(texture: Texture, url: string) {
   }
 }
 
+// Use the tracking wait to stage one decoded tabletop map per stereo frame.
+// Three reuses these uploads. Late arrivals still draw via the normal path.
+const pending = new Set<Texture>();
+
+export function queueRoomMap(texture: Texture, url: string) {
+  if (roomMap.test(url)) pending.add(texture);
+}
+
+export function stageRoomMap(gl: Pick<WebGLRenderer, 'initTexture'>) {
+  const texture = pending.values().next().value;
+  if (!texture) return;
+  pending.delete(texture);
+  gl.initTexture(texture);
+}
+
 export function disposeMap(texture: Texture) {
+  pending.delete(texture);
   texture.dispose();
   owned.get(texture)?.close();
   owned.delete(texture);

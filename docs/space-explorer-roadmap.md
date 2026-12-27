@@ -787,9 +787,9 @@ At one second in an emulated level headset, the old Saturn center was about 2.12
 
 ### Headset map uploads
 
-The opening tabletop draws eleven 2K JPEGs together. Profiling the first stereo draw isolated a burst of synchronous WebGL uploads. The room page now stages those maps at original resolution with the vertical flip applied just once. Other devices can use the original image path if transfer is unavailable. The texture cache releases each bitmap on eviction. No changes to photographs, terrain, the web entry or the source JPEGs.
+The room decodes the eleven 2K tabletop JPEGs with createImageBitmap and stages one available texture per visible XR frame while awaiting placement. It never waits for downloads. Late maps still upload on demand. The canvas and original image fallbacks preserve orientation, and texture cache eviction removes pending uploads and releases owned bitmaps.
 
-Run `TRIALS=3 BASE_URL=http://localhost:4326 node scripts/check-room-maps.mjs` against a production preview. The paired runs disable and enable transfers, hold the pose, compare the two-eye pixels and measure gaps between browser draws. On the development machine the longest interval fell from 236–250 ms to 75–92 ms. The largest difference across the three stereo pairs was one channel step. These are Chrome results with simulated poses. The Quest launch log reports five-second windows. Check actual device response, memory and sustained behavior separately.
+Run `TRIALS=3 BASE_URL=http://localhost:4326 node scripts/check-room-maps.mjs` against a production preview. It compares stereo pixels at fixed pose and logs 2K uploads between stereo draws. Set ROOM_SHOT to save the final bitmap-path capture. In three paired local runs the peak dropped from eleven uploads per frame to one. Longest intervals on the original image fallback fell from 234–260 ms to 101–103 ms. On the bitmap path they stayed around 90 ms. Check device pacing separately.
 
 For the Milky Way and Hubble Jupiter maps the room uses asynchronous bitmap decode directly from the source files. A Quest 3 probe with the same renderer and warmed image data measured 34 ms and 124 ms respectively for synchronous HTML uploads, versus 1 ms and 6 ms after asynchronous decode. These are individual API calls. Loading, decoding and first scene setup still take time.
 
