@@ -47,6 +47,7 @@ export class CloudFlight {
   private readonly axis = new Vector3();
   private readonly step = new Quaternion();
   private shadowVisit = false;
+  get onShadowRoute() { return this.shadowVisit; }
   private speed = 0;
   moving = false;
   paused = false;
@@ -122,7 +123,7 @@ export class CloudFlight {
 
   brief() {
     const site = this.world !== 'saturn' ? '' : this.shadowVisit
-      ? ' You arrived above the northern clouds. Look slightly down for a bright stripe between shadows. Fly on your arrival heading to cross it.'
+      ? ' You arrived above the northern clouds. Look slightly down for a bright stripe between shadows. Fly on your arrival heading to cross it. Offer “show me Cassini’s photo” to see the observation.'
       : ' You arrived facing the equator from 30 degrees south. Offer “show me the ring shadows” for a stationary view from the other hemisphere.';
     return (
       '[VR · ' + this.name + ' clouds] ' +

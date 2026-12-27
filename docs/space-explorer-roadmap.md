@@ -1630,3 +1630,11 @@ Run the guide and headset checks with `ODYSSEY=1` on the scripted Stella server.
 Select [Mars](https://spaceexplorer.tech/planets/mars), open the scene gallery and choose Gale Crater from orbit. Tap a detail, use the wheel or spread two fingers, then drag the photograph. Tap again to see all three strips. The arrow keys step between landmarks, plus and minus zoom, and Home restores the whole image. The rover thumbnail opens Curiosity. Back restores the custom framing and then returns to Mars. Starting from NASA news keeps the original report as the return destination.
 
 Check desktop and touch with `node scripts/check-odyssey-navigation.mjs http://localhost:4331`. Check both headset galleries with `ODYSSEY=1 node scripts/check-headset.mjs http://localhost:4331`. In XR select a point or use Mount Sharp, drag the enlarged photo, and use Full image to reset. XR uses the existing fixed magnification.
+
+### Check the ring shadows against Cassini
+
+During the [Saturn crossing](https://spaceexplorer.tech/planets/saturn?scene=orbit&clouds=1&shot=ring-shadow), ask “How do we know?” or “Show me Cassini’s photo”. The photo icon is in More on the web and in the VR cloud controls. Ask “Find Mimas” or use the lens, then “Back to flight”. The illustrated winter flight demonstrates the lighting effect. Its location and time are independent of the photograph.
+
+[PIA06142, Nature’s Canvas](https://science.nasa.gov/photojournal/natures-canvas/) is the original 1010 × 899 RGB composite from 7 November 2004, credited to NASA/JPL/Space Science Institute. The bright stripe near Mimas is sunlight through the Cassini Division. The right end is overexposed. The broad dark band below is the B ring’s shadow. The Mimas crop points to image pixels only.
+
+The ring-shadow flight check covers photo entry and return in hover and in motion. The scripted guide and XR cloud checks above exercise the same observation and return. The stereo harness does not establish physical headset performance or microphone recognition.

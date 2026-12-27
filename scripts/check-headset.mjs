@@ -951,6 +951,15 @@ try {
         await p.waitForTimeout(900);
         assert.deepEqual((await read()).eye, shadow.eye);
         await capture('shadow');
+        await say('Show me Cassini’s photo');
+        await context('Cassini’s RGB composite');
+        await say('Find Mimas');
+        await context('Close-up of Mimas');
+        await p.waitForTimeout(600);
+        await capture('mimas');
+        await say('Back to flight');
+        await context('above the northern clouds');
+        assert.deepEqual((await read()).eye, shadow.eye);
         await say('Show controls');
         await p.waitForTimeout(350);
         await say('Start flying');

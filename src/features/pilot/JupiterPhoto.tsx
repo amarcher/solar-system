@@ -192,7 +192,7 @@ export function JupiterPhoto({
               clipPath: loki ? `inset(${(y-1/6)*100}% ${(5/6-x)*100}% ${(5/6-y)*100}% ${(x-1/6)*100}%)` : inset ? view === 'pillan'
                 ? 'inset(17.3% 7.8% 52% 67.6%)'
                 : 'inset(54% 4.8% 21% 64.7%)' : undefined,
-              transition: plate === apollo && !reduced && view !== 'detail'
+              transition: (plate === apollo || plate?.instrument === 'iss') && !reduced && view !== 'detail'
                 ? 'width .55s ease-in-out, left .55s ease-in-out, top .55s ease-in-out' : undefined,
               width: width * pose.z,
               left: center.x - x * width * pose.z,
@@ -218,7 +218,7 @@ export function JupiterPhoto({
           () => choose(comparing ? 'spot' : 'earth'))}
         {!failed &&
           (view === 'full'
-            ? control(plate === apollo ? 'Find Neil Armstrong' : plate ? 'Zoom in' : 'Great Red Spot', 'lens', () => choose('spot'))
+            ? control(plate === apollo ? 'Find Neil Armstrong' : plate?.instrument === 'iss' ? 'Find Mimas' : plate ? 'Zoom in' : 'Great Red Spot', 'lens', () => choose('spot'))
             : control(plate ? 'Full image' : 'Whole map', 'up', () => choose('full')))}
         {voice && control(talking ? 'End conversation' : 'Talk to Stella', 'voice', voice)}
       </header>

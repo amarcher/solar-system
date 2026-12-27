@@ -1,3 +1,4 @@
+import { ringPhoto, ringPhotoRequest } from '../features/pilot/ringPhoto';
 import { flightCue } from '../features/dragonfly/scoutGuide';
 import { distanceReading, moonRuler, ringReading } from '../voice/diameterPair';
 import {hint as descentHint} from '../features/venus/descent';
@@ -583,6 +584,15 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           if(liftReply){
             turn.begin('stay');
             conversation.current?.sendContextualUpdate(liftReply);
+            return;
+          }
+          if (here?.clouds?.world === 'saturn' && ringPhotoRequest(message, false, here.clouds.onShadowRoute) && here.showPhoto(ringPhoto.code)) {
+            turn.begin('atlas');
+            return;
+          }
+          if (here?.photo?.image === ringPhoto && ringPhotoRequest(message, true) === 'close') {
+            turn.begin('atlas');
+            here.back();
             return;
           }
           const weather = cloudAction(message, !!here?.clouds, here?.clouds?.world ?? here?.focusId());

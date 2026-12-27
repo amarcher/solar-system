@@ -1277,6 +1277,12 @@ try {
     await context('Staged northern winter');
     await say('What is that bright stripe?');
     await context('Cassini photographed');
+    await say('How do we know?');
+    await context('Cassini’s RGB composite');
+    await say('Find Mimas');
+    await context('Close-up of Mimas');
+    await say('Back to flight');
+    await p.locator('.jupiter-photo').waitFor({state:'detached'});
     await say('Start flying');
     await context('Flying in an illustrated atmosphere');
     await say('Go back');
