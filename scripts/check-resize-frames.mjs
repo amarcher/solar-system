@@ -34,6 +34,13 @@ try {
         else cb(t);
       });
   });
+  // Keep this a headset-capable launch preview. A screen-only visitor
+  // now gets the destination image and a link to the live web scene.
+  if (xrPreview) await page.addInitScript(() => {
+    const xr = new EventTarget();
+    xr.isSessionSupported = async mode => mode === 'immersive-vr';
+    Object.defineProperty(navigator, 'xr', { value: xr });
+  });
   await page.goto(xrPreview ? '/ar?scene=kraken' : '/?scene=kraken');
   const canvas = page.locator(selector).first();
   await canvas.waitFor();

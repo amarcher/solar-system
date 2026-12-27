@@ -2,6 +2,12 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Open a headset scene on a phone or laptop
+
+Try [Kraken Mare](https://spaceexplorer.tech/ar?scene=kraken) or [Rise from Europa](https://spaceexplorer.tech/ar?scene=resonance&rise=europa). A screen-only browser shows a representative view captured in the app. Choose Explore here to enter the live web scene. Saved views restore their own position in the live scene. The headset icon explains how to use the same link in VR. A headset browser still offers the supported immersive modes. The installed app keeps its early launch path.
+
+Use `BASE_URL=http://localhost:4498 node scripts/check-browser-arrival.mjs` on a production preview, then repeat with `WEBKIT=1`. Check the paused rainy flight, a saved Europa sky, keyboard, touch and Back. Run `node scripts/check-room-entry.mjs http://localhost:4498` to check both immersive choices, no unsolicited session and the installed startup in stereo.
+
 ### Keep headset flight in step with the display
 
 Immersive travel, Titan’s surface flight, sea and Dragonfly use the XR frame’s predicted display time when available. The first frame after a gap of at least five seconds holds position. Shorter steps are capped at 50 ms to match the terrain integrator. Performance logs still measure actual callback intervals. This smooths simulated motion when callbacks arrive unevenly. It cannot supply a missing frame or identify a black frame.
