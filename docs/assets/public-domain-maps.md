@@ -6,6 +6,10 @@ Resolved on 2026-09-28. This supersedes the open questions in [legacy-moon-prove
 
 The Moon has since moved from Solar System Scope to the [NASA CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) by Ernie Wright (USRA), NASA SVS and the LRO instrument teams. Store [LROC color](<https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_2k.jpg>) unchanged as `public/textures/2k/lro_moon_diffuse.jpg`. Download the [LOLA 16 pixels per degree elevation grid](<https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/ldem_16_uint.tif>) outside the repo and run `node scripts/assets/lunar-slopes.mjs /path/to/ldem_16_uint.tif` from the repo root. The script checks the source SHA-256 and writes a gzip-compressed 2048 × 1024 RGBA8 tangent normal field, south row first. The inventory test checks the decoded bytes and orientation. The renderer exaggerates the horizontal components by 2.5×.
 
+## Jupiter during slow loads
+
+The 512 × 256 WebP in `src/components/scene/jupiter-preview.webp` is a resized and recompressed copy of [Solar System Scope’s Jupiter map](https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original 2048 × 1024 JPEG stays unchanged. The separate Hubble layer still uses its own map.
+
 ## How origins were identified
 
 For each bundled file, candidate originals were downloaded and compared: sha256 first, then the mean absolute difference (MAD) per channel at 256×128 Lanczos, testing longitude rolls, left-right mirroring and vertical flips. A MAD under about 1 on the 0–255 scale is a downscale of the same image.
