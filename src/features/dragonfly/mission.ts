@@ -103,7 +103,7 @@ export function mapBrief(view: MapView) {
     return (
       'Cassini radar mosaic of Titan’s north, 2004–2013, NASA/JPL-Caltech/ASI/USGS. False color. Blue and black mark liquid, yellow and white show land. ' +
       (view === 'polar'
-        ? 'North pole at center. Kraken Mare is the sprawling sea lower right. Offer “zoom in”.'
+        ? 'North pole at center. Kraken Mare is the sprawling sea lower right. Offer “zoom in” or “take me there” for an imagined coast.'
         : 'Centered on ' +
           seas[view] +
           '. ' +
@@ -215,6 +215,7 @@ export function mapCommand(
   if (isRadar(view) || view === 'survey' || view === 'aerial' || view === 'coast' || view === 'glint' || view === 'vims') {
     if (/^(?:zoom in|get closer)$/.test(text))
       return view === 'vims' ? 'glint' : view === 'polar' ? 'kraken' : view === 'kraken' ? 'coast' : view;
+    if ((view === 'polar' || view === 'kraken') && /^(?:take (?:me|us) there|let's go there|go there|visit that sea)(?: please)?$/.test(text)) return 'flyover';
     if (/^(?:fly over (?:kraken mare|the sea)|start (?:the )?flyover)$/.test(text)) return 'flyover';
     if (/^(?:go back|back|zoom out|pull back)$/.test(text)) return 'back';
     if (/^(?:close (?:the )?(?:map|image|photo)|exit|return to (?:the )?flight)$/.test(text)) return 'close';

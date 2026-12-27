@@ -15,7 +15,8 @@ function initial(): MapView | undefined {
     return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'aerial' : 'survey';
   if (url.searchParams.get('observation') === 'aerial' && !url.searchParams.has('atlas')) return 'aerial';
   if (url.searchParams.get('observation') === 'coast' && !url.searchParams.has('atlas')) return 'coast';
-  if (url.searchParams.get('observation') === 'cassini' && !url.searchParams.has('atlas')) return 'polar';
+  if (url.searchParams.get('observation') === 'cassini' && !url.searchParams.has('atlas'))
+    return history.state?.radarCrop === 'kraken' ? 'kraken' : 'polar';
   if (url.searchParams.get('observation') === 'dragonfly' && !url.searchParams.has('atlas')) {
     const saved = history.state?.dragonflyCrop;
     return isSelk(saved) || saved === 'selk' || saved === 'region' ? saved : 'titan';
@@ -111,8 +112,9 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
       return 'Adjusted the view within its zoom limits. ' + describe(view === 'survey' ? 'aerial' : view);
     }
     if (next === 'flyover') {
+      if (view && (loaded?.plate !== mapPlate(view) || loaded.status !== 'ready')) return describe(view);
       flyover();
-      return 'Returning to the illustrated Kraken Mare scene.';
+      return 'Opening the illustrated Kraken Mare scene. Wait for the view to update.';
     }
     if (next === 'land') {
       land();

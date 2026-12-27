@@ -2411,6 +2411,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       shadowReplay.show('space');controls.show();return true;
     }
     if(year?.leaveExperiment()){controls.show();return true;}
+    if (portal?.world === 'kraken' && portal.site.fromMap) return restoreMap(portal.site.fromMap);
     if (globe || ice || portal || clouds) {
       setExhibit(undefined);
       controls.show();
@@ -3095,11 +3096,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   // Always within reach, wherever the viewer has flown or turned. Stella and leaving only make sense in a headset.
   const canPreview=!!session && !nativeVR && !spaceOn && (!active || !!portal) && (!rhythm || focusId==='jupiter') && !pass && !eclipse;
+  // Room visitors can look through the radar map without enabling VR.
+  // Limit the exception to the matching photo and a ready, reachable sea.
+  const radarWindow = !!session && !nativeVR && !spaceOn && display &&
+    'instrument' in display.photo.image && display.photo.image.instrument === 'radar' &&
+    titanPhotoSite(display.photo) === 'kraken' ? display : undefined;
   const previewWorld=(world:WindowWorld, guided: RouteId | undefined = portal?.guided)=>{
     // Only Outer Worlds follows the whole carousel. Browsing away from
     // another shared chapter leaves its guide behind.
     if (portal && world !== portal.world && guided !== 'outer-worlds') guided = undefined;
-    if(!canPreview || !flightRef.current.placed)return false;
+    if (!(canPreview || (world === 'kraken' && radarWindow)) || !flightRef.current.placed) return false;
     if(world===portal?.world){
       if(waiting)setExhibit(waiting.previous);
       if (guided !== portal.guided) setExhibit({...portal,guided});
@@ -3116,7 +3122,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       const anchor=titanAnchor('kraken',head,facing);
       const eye=head.clone().applyQuaternion(anchor.turn).add(anchor.position);
       const window=new ShoreWindow(eye);
-      setExhibit({...pose,world,window,site:{session,site:'kraken',anchor,clock:{value:0},paused:reducedMotion,window}});
+      const fromMap = radarWindow ? { display: radarWindow } : undefined;
+      setExhibit({...pose,world,window,site:{session,site:'kraken',anchor,clock:{value:0},paused:reducedMotion,window,fromMap}});
     }else{
       setSkyWanted(true);
       if(world==='rings'){
@@ -3991,6 +3998,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (photo.image===clipperPair) add('orbit','Earth flyby',()=>showPhoto('clipper-flyby'));
     const otherSea = photo.marker && (photo.feature === 'Punga Mare' || photo.feature === 'Ligeia Mare');
     const site = virtual && !otherSea && titanPhotoSite(photo);
+    if (radarWindow) add('window', 'Window to Kraken Mare', () => previewWorld('kraken'));
     if (site) add(site === 'titan' ? 'land' : 'waves',
       site === 'titan' ? 'Visit illustrated dunes' : 'Hover over Kraken Mare', visitMap);
     const cassini = 'instrument' in photo.image;
@@ -4499,7 +4507,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       clouds,cloudCommand,
       skyJourney:ascent && focusId ? ascentDescription(ascent,skyTitle(focusId)) : undefined,
       journey,diveEntry,ringVisit:portal?undefined:ice?.ice,
-      previewWorld:canPreview?previewWorld:undefined, windowWorld:portal?.world, guidedWindow:portal?.guided ? routes[portal.guided].title : undefined,
+      previewWorld:canPreview || radarWindow ? previewWorld : undefined, windowWorld:portal?.world, guidedWindow:portal?.guided ? routes[portal.guided].title : undefined,
       diameterPair:sizePair,
       showDiameters:pair=>{
         if (!flightRef.current.placed || !pointOrbit) return false;

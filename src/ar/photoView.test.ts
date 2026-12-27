@@ -469,3 +469,15 @@ it('keeps Curiosity’s selfie separate from the Mastcam panorama and other worl
   expect(pointOut(view, 'Find the crater rim')!.detail?.x).toBeGreaterThan(.6);
   expect(pointOut(view, 'Don’t show the wheel')).toBeUndefined();
 });
+
+it('never routes another sea or an unready plate to Kraken Mare', () => {
+  const radar = ready('polar');
+  expect(photoVisitRequest(radar, 'Take me there')).toBe('kraken');
+  expect(photoVisitRequest({ ...radar, status: 'loading' }, 'Take me there')).toBeUndefined();
+  for (const name of ['Ligeia Mare', 'Punga Mare']) {
+    const selected = pointOut(radar, 'Find ' + name)!;
+    expect(selected.feature).toBe(name);
+    expect(photoVisitRequest(selected, 'Take me there')).toBeUndefined();
+    expect(titanPhotoSite(selected)).toBeUndefined();
+  }
+});

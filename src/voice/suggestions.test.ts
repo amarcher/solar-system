@@ -150,3 +150,17 @@ it('uses the visible landscape for a fresh evidence request after arrival', () =
   expect(s.reply('Show me the measurements', { platform: 'vr', current: 'io-plains' })).toEqual({ open: 'io-heat' });
   expect(s.reply('Show me the data', { platform: 'screen', current: 'europa' })).toBeUndefined();
 });
+
+it('resolves another pick after arrival without storing an unconfirmed destination', () => {
+  const s = sceneSuggestions();
+  const io = { platform: 'screen', current: 'io-plains' } as const;
+  s.reply('What is the weirdest place?', { platform: 'screen' });
+  expect(s.reply('Take me there', { platform: 'screen' })).toEqual({ open: 'kraken' });
+  expect(s.reply('Yes', titan)).toBeUndefined();
+  expect(s.reply('Another one?', titan)).toMatchObject({ preview: 'io-plains' });
+  expect(s.reply('Yes', titan)).toEqual({ open: 'io-plains' });
+  expect(s.reply('Another one?', io)).toMatchObject({ preview: 'kraken' });
+  s.clear();
+  expect(s.reply('Another one?', { platform: 'screen', current: 'europa' })).toBeUndefined();
+  expect(s.reply('Another one?', { platform: 'ar', current: 'io-heat' })).toMatchObject({ preview: 'polar' });
+});
