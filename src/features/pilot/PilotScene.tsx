@@ -1,3 +1,4 @@
+import { ringPhoto, ringPhotoLabel } from './ringPhoto';
 import { useProjector } from './useProjector';
 import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from './tideSites';
 import { callistoRequest } from './callistoLap';
@@ -729,7 +730,8 @@ function Flight({ host, saved }: FlightProps) {
   const readingSite = showingHeat ? selected?.hotSpot : undefined;
   const atAuroras = place.level==='orbit' && world==='ganymede' && !comparing;
   const spacecraft = onIo ? plumePhoto : ioPhoto(readingSite?.code);
-  const opal = useJupiterPhoto(place.level !== 'system' && place.planet === 'jupiter', false, close, atAuroras ? auroraPhoto : spacecraft,
+  const saturnCloud = cloudFlight && world === 'saturn';
+  const opal = useJupiterPhoto(saturnCloud || (place.level !== 'system' && place.planet === 'jupiter'), false, close, saturnCloud ? ringPhoto : atAuroras ? auroraPhoto : spacecraft,
     host.start === 'europa' && new URLSearchParams(location.search).get('compare') === 'red-spot',
     host.start === 'europa' && new URLSearchParams(location.search).get('wind') === '1');
   const photo = opal.dialog;
@@ -1780,6 +1782,10 @@ function Flight({ host, saved }: FlightProps) {
     return 'Hovering over Saturn’s northern clouds in a staged winter view. Offer “start flying” to cross the bright stripe.';
   }
   function sceneReading(question: string) {
+    if (saturnCloud) {
+      const answer = opal.answer(question, place.ringShadow);
+      if (answer) return answer;
+    }
     if (canVisitShadow && ringShadowRequest(question)) return visitShadow();
     if ((pass || abovePass) && transitStopRequest(question)) return replayToContact();
     const light=aurora.answer(question);
@@ -2912,6 +2918,7 @@ function Flight({ host, saved }: FlightProps) {
                   const result = lookSun();
                   if (!entry.aim.sunAboveHorizon) { setMessage(result); setPanel('voice'); }
                 })}
+                {saturnCloud && button('photo', ringPhotoLabel, () => opal.show('full', ringPhoto))}
                 {canVisitShadow && button('ringShadow', place.ringShadow ? 'Return to ring shadows' : 'Visit ring shadows', visitShadow)}
                 {cloudFlight && button(windSound.icon, windSound.label, windSound.cycle, windSound.enabled)}
                 {titan && entry.aim.mare && button('rain',shower.enabled?'Stop the rain':'Make it rain',()=>setRain(!shower.enabled),shower.enabled)}

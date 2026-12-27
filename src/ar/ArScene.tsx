@@ -1,3 +1,4 @@
+import { ringPhoto, ringPhotoLabel } from '../features/pilot/ringPhoto';
 import { selfie, selfieCommand } from '../features/curiosity/selfie';
 import { angleHint, orbitAngleRequest, frameOrbits } from './resonanceAngle';
 import { earthset, earthsetSpots } from '../data/earthset';
@@ -3724,6 +3725,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add(clouds.moving?'hover':'fly',clouds.moving?'Hover':'Start flying',()=>cloudCommand(clouds.moving?'hover':'fly'));
     const high = clouds.target > .024;
     add(high?'land':'climb',high?'Descend into clouds':'Rise above clouds',()=>cloudCommand(high?'low':'high'));
+    if (clouds.world === 'saturn') add('photo',ringPhotoLabel,()=>showPhoto(ringPhoto.code));
     if (clouds.world === 'jupiter') add('lightning',lightning.label,lightning.toggle,!!lightning.storm);
     add(windSound.icon,windSound.label,windSound.cycle,windSound.enabled);
     if (!reducedMotion) motion(clouds.paused,()=>cloudCommand(clouds.paused?'resume':'pause'));
@@ -3991,7 +3993,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     add('replay','Replay flyby',()=>{photo.flyby!.command('replay');changePhoto({...photo});});
   } else if (photo) {
     const approach = 'instrument' in photo.image && photo.image.instrument === 'disr-descent' ? photo.image : undefined;
-    add('back', approach && photo.detail ? 'Back to mosaic' : approach?.id === 'huygens-low' ? 'Back to upper mosaic' : photo.roverOrigin ? (photo.roverOrigin.id === 'odyssey' ? 'Back to Odyssey' : 'Back to selfie') : photo.pebbles?'Back to photo':photo.descentOrigin?'Back to descent mosaic':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
+    add('back', photo.image === ringPhoto ? 'Back to flight' : approach && photo.detail ? 'Back to mosaic' : approach?.id === 'huygens-low' ? 'Back to upper mosaic' : photo.roverOrigin ? (photo.roverOrigin.id === 'odyssey' ? 'Back to Odyssey' : 'Back to selfie') : photo.pebbles?'Back to photo':photo.descentOrigin?'Back to descent mosaic':(display?.spot || moon) ? 'Back to surface' : 'Back to model', back);
     if (atHuygens && photo.status==='ready' && !photo.pebbles && !photo.detail)
       add('up','Show Huygens descent',()=>showPhoto('huygens-descent'));
     if('instrument' in photo.image && photo.image.instrument==='disr' && photo.status==='ready')
@@ -4090,7 +4092,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       });
     } else if (approach) {
       if (photo.status === 'ready') add('land',approach.action,()=>showPhoto(approach.next));
-    } else if ('instrument' in photo.image && (photo.image.instrument === 'stis' || photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
+    } else if ('instrument' in photo.image && (photo.image.instrument === 'iss' || photo.image.instrument === 'stis' || photo.image.instrument === 'io' || photo.image.instrument === 'channels')) {
       if ((photo.image === plumePhoto || photo.image === ioPhoto('JRM207')) && photo.detail) {
         const other = photo.image === plumePhoto
           ? photo.detail.y > .5 ? 'Prometheus' : 'Pillan'
@@ -4100,7 +4102,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           if (next) changePhoto(next);
         });
       }
-      if (!photo.detail && photo.status === 'ready') add('lens', 'Zoom in', () => {
+      if (!photo.detail && photo.status === 'ready') add('lens', photo.image === ringPhoto ? 'Find Mimas' : 'Zoom in', () => {
         const next = pointOut(photo, 'Zoom in');
         if (next) changePhoto(next);
       });
