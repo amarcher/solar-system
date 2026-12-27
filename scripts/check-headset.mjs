@@ -8156,6 +8156,50 @@ try {
         return session;
       };
     });
+    if (process.env.SURVEY_LINK) {
+      const mode = process.env.SURVEY_LINK;
+      const lift = mode === 'aerial' ? 1 : 0;
+      const address = '/?observation=' + mode + '&routeMs=16000&utm_source=ig';
+      if (process.env.SURVEY_ROOM) {
+        await page.goto(address);
+        await page.getByRole('button',{name:'Open this route in headset'}).click();
+        await page.waitForURL(url => url.pathname === '/ar' && url.search === '?observation=' + mode + '&routeMs=16000');
+        await page.getByRole('button',{name:'In my room'}).click();
+      } else {
+        await page.goto('/ar?launch=app&link=' + encodeURIComponent(address));
+      }
+      await page.waitForFunction(lift => {
+        const gl = window.scene?.getObjectByName('Kraken relief')?.material.uniforms;
+        return window.xr?.isPresenting && gl?.showPath.value && gl.lift.value === lift && gl.paused.value;
+      }, lift);
+      const point = () => page.evaluate(() =>
+        scene.getObjectByName('Kraken relief').material.uniforms.marker.value.toArray());
+      const start = await point();
+      assert.ok(Math.abs(start[0] - (1847-1476)/768) < .001);
+      assert.ok(Math.abs(start[1] - (1-(1765-1351)/768)) < .001);
+      await page.waitForTimeout(700);
+      assert.deepEqual(await point(), start);
+      if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+mode+'-xr.png'});
+      await pressController('Kraken relief',0,[(start[0]-.5)*1.36,(start[1]-.5)*1.36,0]);
+      await page.waitForTimeout(1200);
+      assert.ok((await point())[1] > start[1]);
+      await page.evaluate(() => xr.getSession().end());
+      const back = page.locator('.ar-page__route');
+      await back.waitFor();
+      const path = await back.getAttribute('href');
+      assert.match(path, /^\/?\?observation=aerial&routeMs=\d+$/);
+      assert.ok(Number(new URL(path, base).searchParams.get('routeMs')) > 16000);
+      assert.deepEqual(errors, []);
+      if (process.env.SURVEY_ROOM) {
+        await back.click();
+        await page.locator('[data-view=aerial] canvas').waitFor();
+        await page.getByRole('button',{name:'Copy coastal route link'}).waitFor();
+        assert.equal(new URL(page.url()).search, new URL(path,base).search);
+      }
+      console.log('Quest link, stationary marker, resume and return',mode,start,path);
+      await browser.close();
+      process.exit(0);
+    }
     if (process.env.LUNAR_LINK) {
       await page.goto('/ar?launch=app&link='+encodeURIComponent('/planets/earth/moons/moon?observation=orion-flyby'));
       await page.waitForFunction(()=>window.xr?.isPresenting && !!scene.getObjectByName('Orion window'));

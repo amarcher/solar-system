@@ -6,7 +6,7 @@ const aspect = 2746 / 2687;
 const kraken = { x: .69, y: .66, zoom: 5 };
 type Crop = typeof kraken & { routeSeconds?: number };
 export type CoastMemory = { pose: Crop; seek: (seconds: number) => void; zoom: (scale: number) => void };
-export type CoastControl = { handle: RefObject<CoastMemory | null>; initial?: Crop };
+export type CoastControl = { handle: RefObject<CoastMemory | null>; initial?: Crop; revision: number };
 type Point = { x: number; y: number };
 function contact(points: Map<number, Point>) {
   const [a, b] = points.values();
@@ -17,7 +17,7 @@ function bound(value: number, span: number) {
   return Math.max(edge, Math.min(1-edge, value));
 }
 
-export function Coast({report, memory, aerial, guiding, hold, resume, fallback}: {resume: () => void; guiding: boolean; hold: () => void; aerial: boolean; fallback: () => void; memory: CoastControl; report: (status: 'ready' | 'failed') => void}) {
+export function Coast({report, memory, aerial, guiding, hold, resume, fallback, routeReady}: {routeReady: (active: boolean) => void; resume: () => void; guiding: boolean; hold: () => void; aerial: boolean; fallback: () => void; memory: CoastControl; report: (status: 'ready' | 'failed') => void}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const [decoded, loaded] = useState(false);
@@ -27,6 +27,10 @@ export function Coast({report, memory, aerial, guiding, hold, resume, fallback}:
   const [size, resize] = useState({w: 0, h: 0});
   const [pose, set] = useState(memory.initial ?? (guiding ? surveyStart : kraken));
   const [onRoute, markRoute] = useState(guiding || memory.initial?.routeSeconds !== undefined);
+  useEffect(() => {
+    routeReady(onRoute);
+    return () => routeReady(false);
+  }, [onRoute, routeReady]);
   const elapsed = useRef(memory.initial?.routeSeconds ?? 0);
   const [preview, previewTime] = useState<number>();
   const scrub = useRef<{ id: number; seconds: number; play?: Point } | null>(null);

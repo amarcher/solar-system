@@ -284,12 +284,27 @@
   pointer-events: none;
 }
 .dragonfly-map[data-coast][data-resting] .dragonfly-map__coast { cursor: none; }
+.dragonfly-map[data-coast] header .pilot-copy {
+  position: absolute;
+  inset: calc(100% + 4px) 16px auto;
+  width: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 12px;
+  pointer-events: auto;
+  background: #101724;
+  border: 1px solid #ffd58d;
+  color: white;
+  border-radius: 12px;
+}
+.dragonfly-map[data-coast][data-resting]:has(.pilot-copy:focus) header {
+  opacity: 1;
+}
 /* Preserve the microphone stop action throughout a voice session. */
 .dragonfly-map[data-coast][data-talking][data-resting]:not(:has(:is(button,a):focus-visible)) header {
   opacity: 1;
   background: none;
 }
-.dragonfly-map[data-coast][data-talking][data-resting]:not(:has(:is(button,a):focus-visible)) header > :not(:last-child) {
+.dragonfly-map[data-coast][data-talking][data-resting]:not(:has(:is(button,a):focus-visible)) header > :not(:last-child, .pilot-copy) {
   opacity: 0;
 }
 .dragonfly-map[data-coast][data-talking][data-resting]:not(:has(:is(button,a):focus-visible)) header button:last-child {

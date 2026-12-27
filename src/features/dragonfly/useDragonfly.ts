@@ -1,3 +1,4 @@
+import { surveyCrop } from './surveyLink';
 import { surveyDuration, surveyRequest } from './survey';
 import { descentPhoto, type DescentId } from './descent';
 import { isSelk, selkAnswer, selkRadar } from './selk';
@@ -26,7 +27,8 @@ function initial(): MapView | undefined {
 export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: MapView) => void) {
   const handle = useRef<CoastMemory>(null);
   const plateImage = useRef<HTMLImageElement>(null);
-  const [crop, remember] = useState<CoastMemory['pose']>();
+  const [crop, remember] = useState<CoastMemory['pose'] | undefined>(() => surveyCrop(location.pathname + location.search));
+  const [revision, reload] = useReducer((n: number) => n + 1, 0);
   const [{view, origin}, choose] = useReducer(
     (previous: {view?: MapView; origin?: DescentId}, next: MapView | undefined) => ({
       view: next,
@@ -49,6 +51,10 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
   useEffect(() => {
     const restore = () => {
       const next = initial();
+      if (next === 'coast' || next === 'aerial' || next === 'survey') {
+        remember(surveyCrop(location.pathname + location.search));
+        reload();
+      }
       if (!next) report(undefined);
       choose(next);
     };
@@ -59,6 +65,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     remember(undefined);
     const url = new URL(location.href);
     if (['vid-flumina', 'huygens-descent', 'huygens', 'dragonfly', 'cassini', 'sunglint', 'coast', 'aerial', 'survey'].includes(url.searchParams.get('observation') ?? '')) {
+      if (['coast', 'aerial'].includes(url.searchParams.get('observation')!)) url.searchParams.delete('routeMs');
       url.searchParams.delete('observation');
       history.replaceState(history.state, '', url);
     }
@@ -97,6 +104,12 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     if (view) descend(view);
   }
   function follow(message: string) {
+    if (view && mapPlate(view) === 'coast' && /^(?:how (?:do|can) i (?:share|send)|(?:can (?:i|you) )?(?:share|copy)) (?:this|the) (?:route|flight|view|link|spot)[?.!]?$/i.test(message.trim())) {
+      const seconds = handle.current?.pose.routeSeconds;
+      return seconds !== undefined && seconds >= 0
+        ? 'Stay here. The visitor can tap the chain icon to copy this point on the Kraken Mare route. The link opens paused. Only the visitor can copy it.'
+        : 'Stay here. Say “follow the coastline” to start the illustrated route. Then tap the chain icon to copy a paused point.';
+    }
     if (view && returnToReport(message) && leaveStoryMap()) return history.state?.cassiniStory ? 'Returning to the archived Cassini report.' : 'Returning to the archived Dragonfly report.';
     if (view === 'glint' || view === 'vims') {
       const evidence = glintAnswer(message);
@@ -174,7 +187,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
     ready: !!view && loaded?.plate === mapPlate(view) && loaded.status === "ready",
     displayed, descending, origin,
     plateImage,
-    coastMemory: {handle, initial: crop},
+    coastMemory: {handle, initial: crop, revision},
     view,
     choose,
     close,

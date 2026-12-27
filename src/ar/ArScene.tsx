@@ -98,6 +98,7 @@ import { eclipseVisit } from './eclipseVisit';
 import { SurfaceSun } from './EuropaEclipse';
 import { MelasFlightView } from './MelasFlightView';
 import { MelasFlight, suggestedCrossing, canyonRequest, type CanyonAction } from './melasFlight';
+import { surveyPath } from '../features/dragonfly/surveyLink';
 import { melasLink, melasPair } from './melasModel';
 import { useJezero } from '../features/curiosity/jezero';
 import { marsCommand } from '../features/curiosity/mars';
@@ -925,6 +926,16 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       onRoute(href ? { href, label: 'Fly this route · Mars' } : undefined);
     }
   }, [session, photo?.relief, onRoute]);
+  // Read the mutable clock on exit so even a drag in the last frame
+  // returns to the point the visitor was actually looking at.
+  useLayoutEffect(() => {
+    const coast = photo?.coast;
+    if (!session || !coast?.route || photo?.status !== 'ready') return;
+    return () => {
+      const href = surveyPath({ mode: coast.mode === 'coast' ? 'coast' : 'aerial', seconds: coast.clock.value });
+      if (href) onRoute({ href, label: 'Continue over Kraken Mare' });
+    };
+  }, [session, photo?.coast, photo?.status, onRoute]);
   const changePhoto = (view: PhotoView) => {
     if (display) setExhibit({...display, photo:view});
   };
@@ -3362,7 +3373,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     else photo.flyby.play();
     changePhoto({...photo});
   }
-  function showPhoto(id: string, fromReport = false) {
+  function showPhoto(id: string, fromReport = false, routeSeconds?: number) {
     if (!session || !flightRef.current.placed) return false;
     const encounter = id==='clipper-flyby';
     const lunar = id==='orion-flyby';
@@ -3393,6 +3404,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         view.status = photo.status;
       }
     }
+    if (view.coast && routeSeconds !== undefined) view.coast = seekCoast(view.coast, routeSeconds);
     holdTravel();
     takeTap();
     const previous = portal ? undefined : active && 'photo' in active ? active.previous : active;
