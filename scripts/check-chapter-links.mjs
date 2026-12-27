@@ -29,6 +29,13 @@ try {
     const nav = p.getByRole('navigation',{name:route+' journey'});
     await click(nav.getByRole('button',{name:'About this stop · '+title,exact:true}));
     assert.equal(await nav.locator('[data-here]').evaluate(el=>Array.from(el.parentNode.children).indexOf(el)),index);
+    const strip = nav.locator('.journey__chapters');
+    const buttons = strip.getByRole('button');
+    const itinerary = links.filter(s => s.route === route);
+    assert.equal(await buttons.count(), itinerary.length);
+    assert.equal(await buttons.nth(index).getAttribute('aria-current'), 'step');
+    await strip.locator('img').evaluateAll(images => Promise.all(images.map(image=>image.decode())));
+    assert.ok(await strip.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await click(nav.getByRole('button',{name:'Copy chapter link'}));
     assert.equal(await p.evaluate(()=>window.copiedChapter),new URL(path,baseURL).href);
     if (mobile && path.includes('scene=io-flex')) {
@@ -42,6 +49,11 @@ try {
         assert.ok(notes.y>=orbit.y+orbit.height && notes.x>=0 && notes.x+notes.width<=width);
       }
       await p.setViewportSize({width:390,height:844});
+    }
+    if (index === 0) {
+      await click(buttons.last());
+      await nav.getByRole('button',{name:'About this stop · '+itinerary.at(-1).title,exact:true}).waitFor();
+      assert.equal(await strip.count(), 0);
     }
     assert.deepEqual(errors,[]);
   }

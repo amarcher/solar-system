@@ -1,3 +1,4 @@
+import { checkSpokenStops } from './check-spoken-stops.mjs';
 import { checkNamedHeadlines } from './check-named-headlines.mjs';
 import { journeyVoice } from './journey-voice.mjs';
 import { checkNewsTool } from './check-news-tool.mjs';
@@ -691,6 +692,7 @@ try {
     const wait=async text=>p.waitForFunction(text=>updates.at(-1)?.includes(text),text);
     try{
       await say('Start the Ocean Worlds');
+      if (process.env.CHAPTERS) await checkSpokenStops(p, say, wait);
       for(let i=1;i<=5;i++){
         await wait('[The Ocean Worlds '+i+' of 5]');
         console.log('Stella Ocean Worlds',i);

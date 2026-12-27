@@ -1,3 +1,4 @@
+import { chapterRequest } from './chapters';
 import { europaOceanIntent, oceanLesson } from './europaOcean';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Sunlight, sunlightRequest, solarLine, sunlightSource } from './sunlight';
@@ -161,7 +162,7 @@ export function useJourney({
         (needsSpace ? id==='standing-in-shadow' ? ' Only the visitor can choose Enter Tycho for the crater.' : ' The next stop is immersive. Select Go to space before advancing.' : '') +
         ' Answer questions in place. Wait for “' +
         (last ? 'end journey' : 'next stop') +
-        '”, “previous stop” or “pause journey”. Do not move automatically.'
+        '”, “previous stop” or “pause journey”. You can also offer “list the stops” or “jump to stop three”. Do not move automatically.'
       : title +
         ' bookmark at ' +
         stopTitle +
@@ -193,7 +194,14 @@ export function useJourney({
     setFlash(show ? new Sunlight(stop.scene, reduced) : undefined);
     return show ? solarLine(reduced) : 'Light comparison closed. Stay on this planet.';
   }
-  function act(action: Action) {
+  function act(action: Action | number) {
+    const jump = typeof action === 'number';
+    if (jump) {
+      if (!active || !stops[action]) return 'No such stop. Stay here.';
+      if (place.paused) return 'Journey paused. Offer “resume journey”.';
+      if (!ready) return 'Wait for the current stop or offer “resume journey” on a detour.';
+      if (action === index && !sideTrip) return 'Already at this stop. Keep the current view and clock.';
+    }
     if (action === 'demonstrate') {
       if (canFlash) return light(!flash);
       if (!ready || !demo || !actionId) return 'No demonstration ready here. Stay with the visitor.';
@@ -222,11 +230,11 @@ export function useJourney({
       setPlace({ ...place, paused: true });
       return 'Guide paused. Leave the scene and its clock alone. Say “resume journey” to rejoin.';
     }
-    const nextId = startingRoute(action) ?? id;
+    const nextId = jump ? id : startingRoute(action) ?? id;
     if (!exploring && exhibit && nextId !== id) return 'Close this observation before starting another journey.';
     if (!exploring && inSky && nextId !== id) return 'Leave the sky before starting a different journey.';
     const route = routes[nextId];
-    const next = destination(index, action, route.chapters.length);
+    const next = jump ? action : destination(index, action, route.chapters.length);
     if (next < 0) {
       setPlace({ id, index: -1, paused: false, session });
       return title + ' ended. Stay here for independent exploration.';
@@ -240,7 +248,7 @@ export function useJourney({
     if (room && route.chapters[next].scene==='shadow-tycho') {
       if (!available) return 'Return to exploration first. No journey movement made.';
       if (here!=='shadow-space') visit('shadow-space');
-      if (action==='resume') joinChapter({id:nextId,index:next});
+      if (action==='resume' || jump) joinChapter({id:nextId,index:next});
       return 'Only the visitor can enter Tycho. Select the Enter Tycho star to continue.';
     }
     if (room && immersive.includes(route.chapters[next].scene))
@@ -255,7 +263,7 @@ export function useJourney({
     // Blend the outgoing screen into the live chapter. The Titan crossing
     // already flies through the haze. Never snapshot an immersive XR view.
     if (!session && !reduced && present && nextId === id &&
-        (action === 'next' || action === 'previous') &&
+        (jump || action === 'next' || action === 'previous') &&
         dissolveChapters(stop.scene, target.scene) && document.startViewTransition &&
         typeof ViewTransition !== 'undefined' && 'types' in ViewTransition.prototype) {
       // Set the type after capture. Only the outgoing frame becomes an
@@ -293,6 +301,10 @@ export function useJourney({
       if (request === 'play') return light(true);
       if (request === 'hide' && flash) return light(false);
       if (request === 'read' && flash) return flash.report();
+    }
+    if (active) {
+      const chapter = chapterRequest(message, stops, index);
+      if (chapter !== undefined) return typeof chapter === 'number' ? act(chapter) : chapter;
     }
     const action = journeyRequest(message, active);
     if (action) return act(action);
