@@ -24,6 +24,7 @@ function initial(): MapView | undefined {
 }
 export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: MapView) => void) {
   const handle = useRef<CoastMemory>(null);
+  const plateImage = useRef<HTMLImageElement>(null);
   const [crop, remember] = useState<CoastMemory['pose']>();
   const [{view, origin}, choose] = useReducer(
     (previous: {view?: MapView; origin?: DescentId}, next: MapView | undefined) => ({
@@ -162,6 +163,7 @@ export function useDragonfly(descend: (view: MapView) => void, visitSea: (view: 
   return {
     ready: !!view && loaded?.plate === mapPlate(view) && loaded.status === "ready",
     displayed, descending, origin,
+    plateImage,
     coastMemory: {handle, initial: crop},
     view,
     choose,
