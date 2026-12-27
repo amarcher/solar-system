@@ -1844,3 +1844,11 @@ Open [the crossing on the ice](https://spaceexplorer.tech/?scene=io-transit) or 
 Without voice, use the replay-and-pause icon under More to hold Io fully in front of Jupiter. Use the same icon again while held to replay to the two shadows. Both stops use geometry from the observing site. The staging holds the Sun’s direction steady over the crossing, exaggerates sizes and speeds, and starts Ganymede clear of the two shadows. It makes no prediction for a particular date. Turning away or moving from the site can change what is in view.
 
 Run `PAIR=1 BASE_URL=http://localhost:4469 node scripts/check-io-pass.mjs` and repeat with `REDUCED=1` for touch. This removes the two shadow casters in turn from one paused frame and measures which pixels brighten. With the scripted guide, run `IO_CONTACT=1 node scripts/check-guide.mjs http://localhost:4396` and the VR and room checks above.
+
+### Follow a shadow back to its moon
+
+From the [ice](https://spaceexplorer.tech/?scene=io-transit), ask “Show me both shadows”. Tap either dark spot on Jupiter. The view pulls back with the selected path brighter. The narrow blue path goes to Io, the wide one to Europa. The gold cone shows the observer’s view of Jupiter. Use Back or ↓ to return. The selection preserves a pause or ongoing motion. During playback a path disappears when its center ray misses the planet, even while the edge can still graze it. Cinema hides the guides.
+
+In the [Quest model](https://spaceexplorer.tech/ar?scene=io-transit), say “Watch from Europa” in VR, then “Show me both shadows” and “Trace both shadows”. The last request returns to the model at the same instant. The headset can also turn the model with “Show the orbits from above”. The tilt changes the model, never the tracking pose. Picking an individual shadow on the ice is a web mouse and touch interaction.
+
+The PAIR checks above tap the two measured pixel centroids and verify the correct light path, exact return and hidden guides. The IO_CONTACT headset checks measure the endpoints and widths against both rendered spheres and check that both footprints face both eyes from the starting pose.

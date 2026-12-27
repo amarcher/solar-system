@@ -126,13 +126,44 @@ export async function checkTransitSite(p, { room, say, select, context, at, stop
   assert.ok(pair.gaps.every((gap) => gap > 0));
   console.log('Held after Io cleared Jupiter', pair.gaps);
   if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-pair-' + room + '.png' });
-  await say('Show controls');
-  const exit = room ? 'Back to my room' : 'Back to transit model';
-  await p.waitForFunction((n) => !!panels()[n] || !!panels()['More controls'], exit);
-  if (!(await p.evaluate((n) => !!panels()[n], exit))) await select('More controls');
-  await select(exit);
+  if (room) {
+    await say('Show controls');
+    const exit = 'Back to my room';
+    await p.waitForFunction((n) => !!panels()[n] || !!panels()['More controls'], exit);
+    if (!(await p.evaluate((n) => !!panels()[n], exit))) await select('More controls');
+    await select(exit);
+  } else await say('Trace both shadows');
   await p.waitForFunction(
     () => !!scene.getObjectByName('target-io') && !scene.getObjectByName('surface-tiles-europa'),
   );
   assert.notDeepEqual(await at(), stopped);
+  await p.waitForTimeout(800);
+  const paths = await p.evaluate(() => {
+    const sun = scene.getObjectByName('Transit sunlight').position;
+    const bodies = {};
+    scene.traverseVisible((m) => {
+      const id = m.userData.destination?.id;
+      if (m.geometry?.type !== 'SphereGeometry' || !['io', 'europa', 'jupiter'].includes(id)) return;
+      bodies[id] = { pos: m.getWorldPosition(sun.clone()), radius: m.geometry.parameters.radius * m.getWorldScale(sun.clone()).x };
+    });
+    return ['Io', 'Europa'].map((name) => {
+      const path = scene.getObjectByName(name + ' shadow path');
+      const start = path.localToWorld(sun.clone().set(0, .5, 0));
+      const end = path.localToWorld(sun.clone().set(0, -.5, 0));
+      const moon = bodies[name.toLowerCase()];
+      return {
+        visible: path.visible && path.parent.visible,
+        facing: eye.cameras.map((c) => end.clone().sub(bodies.jupiter.pos).normalize()
+          .dot(sun.clone().setFromMatrixPosition(c.matrixWorld).sub(end).normalize())),
+        origin: start.distanceTo(moon.pos),
+        surface: Math.abs(end.distanceTo(bodies.jupiter.pos) - bodies.jupiter.radius),
+        direction: start.sub(end).normalize().distanceTo(sun),
+        size: Math.abs(path.scale.x - moon.radius),
+      };
+    });
+  });
+  console.log('Two shadow paths', paths);
+  if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-trace-' + room + '.png' });
+  for (const path of paths)
+    assert.ok(path.visible && path.facing.every((v) => v > 0) && Math.max(path.origin, path.surface, path.direction, path.size) < 1e-5);
 }

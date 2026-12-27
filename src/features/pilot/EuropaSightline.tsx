@@ -3,9 +3,11 @@ import type { ShadowMesh, SightlineMesh } from './ioTransit';
 export function EuropaSightline({
   sightline,
   shadow,
+  europaShadow,
 }: {
   sightline: RefObject<SightlineMesh | null>;
-  shadow?: RefObject<ShadowMesh | null>;
+  shadow: RefObject<ShadowMesh | null>;
+  europaShadow: RefObject<ShadowMesh | null>;
 }) {
   return (
     <>
@@ -13,13 +15,18 @@ export function EuropaSightline({
         <coneGeometry args={[1, 1, 96, 1, true]} />
         <GuideMaterial />
       </mesh>
-      {shadow && (
-        <mesh ref={shadow} name="Io shadow path" visible={false} raycast={() => {}}>
-          <cylinderGeometry args={[1, 1, 1, 48, 1, true]} />
-          <GuideMaterial shadow />
-        </mesh>
-      )}
+      <ShadowPath path={shadow} name="Io" />
+      <ShadowPath path={europaShadow} name="Europa" />
     </>
+  );
+}
+
+function ShadowPath({ path, name }: { path: RefObject<ShadowMesh | null>; name: string }) {
+  return (
+    <mesh ref={path} name={name + ' shadow path'} visible={false} raycast={() => {}}>
+      <cylinderGeometry args={[1, 1, 1, 48, 1, true]} />
+      <GuideMaterial shadow />
+    </mesh>
   );
 }
 

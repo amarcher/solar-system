@@ -1153,6 +1153,7 @@ function Flight({ host, saved }: FlightProps) {
       if (intent === 'back') opal.close();
       return;
     }
+    if (pass && intent === 'go' && target?.caster) intent = 'up';
     if (intent === 'go' && target?.feature === 'return-site' && place.departure && entry.fromSite) {
       siteView('return-site');
       return;
@@ -1287,6 +1288,7 @@ function Flight({ host, saved }: FlightProps) {
         else if (place.level === 'surface' || place.level === 'sky') {
           const next = pullBack(place);
           if (place.melas) { next.melas = true; next.olympus = place.olympus; }
+          if (pass && target?.caster) next.trace = target.caster;
           if (pass || mutual) next.observerOffset = europaObserver(entry.aim.cruise);
           move(next, undefined, !dated && !entry.aim.sunrise);
         } else if (place.level !== 'system') move(pullBack(place));

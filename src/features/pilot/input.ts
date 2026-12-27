@@ -84,7 +84,7 @@ export function bindInput(
   el.parentElement?.appendChild(marker);
   let idleTimer = 0;
   function mark(px: number, py: number, hit?: Destination) {
-    marker.classList.toggle('pilot-marker--part', !!hit?.craftPart);
+    marker.classList.toggle('pilot-marker--part', !!hit?.craftPart || !!hit?.caster);
     clearTimeout(idleTimer);
     idleTimer = window.setTimeout(() => {
       marker.hidden = true;

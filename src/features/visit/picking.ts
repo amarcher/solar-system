@@ -2,12 +2,13 @@ import { galilean } from '../pilot/galileanSky';
 import { pickIoSite, type IoSite } from '../pilot/ioHeat';
 import { hitsTycho } from '../pilot/tycho';
 import { sourcePoint } from './lens';
-import { Points, Mesh, Raycaster, Vector2, type Camera, type Scene } from 'three';
+import { Points, Mesh, Raycaster, Vector2, type Camera, type Scene, type Vector3 } from 'three';
 
 export interface Destination {
   kind: 'planet' | 'moon' | 'sun';
   id: string;
   name: string;
+  caster?: import('../pilot/ioTransit').Caster;
   groundPoint?: number[];
   site?: number[];
   hotSpot?: IoSite;
@@ -23,7 +24,7 @@ export function createPicker(scene: Scene, camera: Camera, el: HTMLCanvasElement
   const bodies: Mesh[] = [];
   const ground: Mesh[] = [];
   const local = new Vector2();
-  return (x: number, y: number): Destination | undefined => {
+  return (x: number, y: number, shadowAt?: (point: Vector3) => Destination['caster']): Destination | undefined => {
     const rect = el.getBoundingClientRect();
     point.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
     // Avoid exact sphere vertices where both adjacent triangles can miss
@@ -52,6 +53,10 @@ export function createPicker(scene: Scene, camera: Camera, el: HTMLCanvasElement
     const hit = ray.intersectObjects(bodies, false)[0];
     if (!hit) return;
     const body = hit.object.userData.destination;
+    if (body.id === 'jupiter' && shadowAt) {
+      const caster = shadowAt(hit.point);
+      if (caster) return { ...body, caster };
+    }
     if (body.id === 'io') {
       const map = hit.object.children.find((child) => child instanceof Points && child.userData.ioHeat);
       if (map instanceof Points && map.visible) {

@@ -46,7 +46,7 @@ import { vertex, beams, glow } from '../../components/scene/SolarLight';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { Planet } from '../../types/celestialBody';
 import { getMoonById } from '../../data/moons';
-import { transitReading, placeShadow, shadowCenter, type ShadowMesh, diskContact, transitRadius, placeSightline, type SightlineMesh } from '../pilot/ioTransit';
+import { castsOn, transitReading, transitRadii, traceShadow, type ShadowMesh, diskContact, transitRadius, placeSightline, type SightlineMesh } from '../pilot/ioTransit';
 import { galilean } from '../pilot/galileanSky';
 import { horizonBand } from '../pilot/expedition';
 import { europaObserver } from '../pilot/flight';
@@ -138,6 +138,7 @@ export function VisitRig({
   const reduced = composing || !!visit.pilot?.rise || reduceMotion || visit.pilot?.instant;
   const crater = useRef<Mesh>(null);
   const shadowPath = useRef<ShadowMesh>(null);
+  const europaPath = useRef<ShadowMesh>(null);
   const siteOffset = visit.pilot?.place.observerOffset;
   const eclipseSite = visit.pilot?.place.feature === 'europa-eclipse';
   const iceFlight = eclipseSite ? visit.pilot?.aim.cruise : undefined;
@@ -216,6 +217,7 @@ export function VisitRig({
     () => ({
       site: new Vector3(),
       shadowHit: new Vector3(),
+      europaHit: new Vector3(),
       observer: new Vector3(),
       heading: new Vector3(),
       local: new Quaternion(),
@@ -241,12 +243,23 @@ export function VisitRig({
     const touch = el.style.touchAction;
     el.style.setProperty('touch-action', 'none');
     const hit = createPicker(scene, camera, el);
+    const shadowAt = (point: Vector3) => {
+      const source = getPlanetPosition('sun'), center = getPlanetPosition('jupiter');
+      if (!source || !center) return;
+      const light = source.clone().sub(center).normalize();
+      if (point.clone().sub(center).dot(light) <= 0) return;
+      for (const id of ['io', 'europa'] as const) {
+        const caster = getMoonPosition(id);
+        if (caster && castsOn(point, caster, light, transitRadii[id])) return id;
+      }
+    };
     const pick = (x: number, y: number): Destination | undefined => {
       const site = titan.current;
       if (site.amount <= 0) {
-        const body = hit(x, y);
-        const pin = returnPin.current;
         const place = pilotRef.current?.place;
+        const trace = place?.feature === 'io-transit' && place.level === 'surface';
+        const body = hit(x, y, trace ? shadowAt : undefined);
+        const pin = returnPin.current;
         if (pin?.visible && place?.departure && body && body.id === (place.moon ?? place.planet) &&
             body.kind === (place.moon ? 'moon' : 'planet')) {
           const rect = el.getBoundingClientRect();
@@ -611,11 +624,12 @@ export function VisitRig({
         normal.copy(axis).applyAxisAngle(north, a.yaw - 1.01)
           .multiplyScalar(Math.cos(latitude)).addScaledVector(north, Math.sin(latitude));
       } else if (overhead) {
-        // Local -X points to Jupiter. Rise over the Europa–Io line so
-        // the two moons separate on screen while the orbits keep moving.
-        const latitude = MathUtils.clamp(1.12 + a.pitch, -1.4, 1.4);
+        // Look back toward the sunlit side so the paths end on visible
+        // cloud bands. Stack the moons along the long axis in portrait.
+        const portrait = aspect < .8;
+        const latitude = MathUtils.clamp((portrait ? 1.12 : .74) + a.pitch, -1.4, 1.4);
         normal.set(0, Math.sin(latitude), Math.cos(latitude))
-          .applyAxisAngle(north, a.yaw + (aspect < .8 ? Math.PI / 2 : 0))
+          .applyAxisAngle(north, a.yaw + (portrait ? Math.PI / 2 : .84))
           .applyQuaternion(getMoonOrientation('europa') ?? scratch.identity);
       } else if (target && visit.moonId && !lunar) {
         const body = getMoonOrientation(visit.moonId);
@@ -1009,20 +1023,22 @@ export function VisitRig({
         placeSightline(cone, observer, center, r, visit.pilot.cinema ? 0 : 1 - MathUtils.smoothstep(t, 0, .35));
       }
     } else observer.copy(camera.position);
-    const path = shadowPath.current;
+    const path = shadowPath.current, secondPath = europaPath.current;
     if (path) path.visible = false;
+    if (secondPath) secondPath.visible = false;
     const pilot = visit.pilot;
     if (pilot && (path || pilot.reportCrossing) && (offsetFromEuropa || (landing && t === 1)) && !leg) {
-      const io = getMoonPosition('io');
-      if (io) {
-        const radius = transitRadius(getMoonById('io')!.diameter);
-        const hit = shadowCenter(io, center, axis, r, scratch.shadowHit) ? scratch.shadowHit : null;
-        if (path && hit && cone?.visible)
-          placeShadow(path, io, hit, center, axis, radius, cone.material.uniforms.fade.value);
-        const europa = getMoonPosition('europa');
-        if (pilot.reportCrossing && europa) {
-          const contact = diskContact(right.subVectors(io, observer), up.subVectors(center, observer), radius, r);
-          const { status, stop } = transitReading(contact, hit, europa, center, observer, axis, r);
+      const io = getMoonPosition('io'), europa = getMoonPosition('europa');
+      if (io && europa) {
+        const fade = cone?.visible ? cone.material.uniforms.fade.value : 0;
+        const trace = pilot.place.trace;
+        const hit = traceShadow(path, io, scratch.shadowHit, center, axis, r, 'io',
+          fade * (trace === 'io' ? 2.8 : trace ? .52 : 1.4));
+        const second = traceShadow(secondPath, europa, scratch.europaHit, center, axis, r, 'europa',
+          fade * (trace === 'europa' ? 2.1 : trace ? .42 : 1));
+        if (pilot.reportCrossing) {
+          const contact = diskContact(right.subVectors(io, observer), up.subVectors(center, observer), transitRadii.io, r);
+          const { status, stop } = transitReading(contact, hit, second, center, observer);
           if (pilot.ioCrossing !== status) pilot.reportCrossing(status, stop);
         }
       }
@@ -1260,7 +1276,7 @@ export function VisitRig({
           <EclipseGuide flight={flight} offset={eclipseOffset} radius={moonVisualRadius(getMoonById('io')!.diameter)} />
         </group>
       ) : siteOffset && (
-        <EuropaSightline sightline={sightline} shadow={shadowPath} />
+        <EuropaSightline sightline={sightline} shadow={shadowPath} europaShadow={europaPath} />
       )}
       {planet.id === 'saturn' && <TitanLandscape onLandscapeDrawn={onLandscapeDrawn} drive={visit.pilot?.drive} crossing={crossing} sound={crossing ? undefined : visit.pilot?.titanSound} view={titan} shower={visit.pilot?.shower} clock={visit.pilot?.seaClock} />}
       {prototype && (
