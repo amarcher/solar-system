@@ -1,3 +1,4 @@
+import { shadowPath } from './saturnShadow';
 import { readForcing } from './ioForcing';
 import { readSource } from './tideSource';
 import { followsPull, readPull, type PullPair } from './pullGuide';
@@ -52,6 +53,7 @@ type View = MoonDisplay & {
 // Coordinates are local simulation metres and angles. Build a clean URL
 // without copying the source page's query, visitor location or session.
 export function viewLink(origin: string, place: Place, view: View) {
+  if (place.ringShadow) return new URL(shadowPath, origin).href;
   const { aim, phase } = view;
   const url = new URL('/', origin);
   const yaw = Math.atan2(Math.sin(aim.yaw), Math.cos(aim.yaw));

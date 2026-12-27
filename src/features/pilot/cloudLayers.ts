@@ -232,6 +232,11 @@ void main(){
    sky*=mix(vec3(1.),mix(fill,vec3(1.),.25),smoothstep(.04,.24,-h));
    #endif
    rgb=mix(sky,baseColor*light*(.70+.45*wisps+fine*(.135*tuft+.035*lace)),exp(-hi*5.8)*smoothstep(.0003,.0025,hi)*smoothstep(.025,.12,-h));
+   #ifdef SATURN
+   // At grazing incidence the finite cloud march resolves isolated tips.
+   // Let the shadowed banks and intervening mist converge on the same sky.
+   rgb=mix(rgb,haze,smoothstep(.055,.164,hi));
+   #endif
   }
   alpha=mix(alpha,1.,smoothstep(.025,.09,-h));
   }
