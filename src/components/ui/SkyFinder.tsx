@@ -1,3 +1,6 @@
+import { CopyView } from '../../features/pilot/CopyView';
+import { DEFAULT_OBSERVER } from '../../astronomy/types';
+import { formatObserver } from '../../astronomy/earthSite';
 import { pairLabel } from '../../astronomy/moonPair';
 import { nextBelt } from '../../astronomy/twilight';
 import type { SkyLift, LiftAction } from '../../sceneLayout/skyLift';
@@ -56,7 +59,7 @@ export function SkyFinder({
   showLaunch,
 }: SkyFinderProps & { open: boolean; close: () => void; showLaunch: boolean }) {
   const [notice, setNotice] = useState('');
-  const { displayTime, observer, engineReady } = useAstronomy();
+  const { displayTime, observer, engineReady, rate } = useAstronomy();
 
   const { up, down } = useMemo(() => {
     const bodies: SkyBody[] = [];
@@ -137,6 +140,15 @@ export function SkyFinder({
         {target && showLaunch && (
           <div className="sky-finder__launch">
           {!shadow.kind&&action('up','Rise above Earth',icons.climb)}
+          {shadow.kind === 'twins' && target.id === 'jupiter' && (
+            <button type="button" className="sky-finder__chip" onClick={shadow.playTwins}
+              aria-label={rate ? 'Pause shadow crossing' : 'Play shadow crossing'}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill={rate ? 'none' : 'currentColor'}
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={rate ? icons.pause : icons.play} />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
             className="sky-finder__chip"
@@ -282,6 +294,9 @@ export function SkyFinder({
               {!shadow.active && 'Two shadows'}
             </button>
           )}
+          {shadow.share && (
+            <CopyView className="sky-finder__chip" label="Copy two-shadow link" link={() => shadow.share?.href} />
+          )}
           {shadow.kind === 'lunar' && (
             <button className="sky-finder__chip" type="button" aria-label="Watch from Tycho"
               onClick={() => { close(); shadow.visitTycho(); }}>
@@ -305,6 +320,14 @@ export function SkyFinder({
               Restore time
             </button>
           )}
+        </div>
+      )}
+      {shadow.share && (
+        <div className="sky-finder__below">
+          Link · {shadow.share.site === DEFAULT_OBSERVER ? 'Greenwich' : formatObserver(shadow.share.site)} ·{' '}
+          <time dateTime={shadow.share.center.toISOString()}>
+            {shadow.share.center.toISOString().slice(0,16).replace('T',' ')} UTC
+          </time>
         </div>
       )}
       {meteor && (

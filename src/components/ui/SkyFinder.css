@@ -193,3 +193,13 @@
 .sky-finder__shower > div + div { margin-top: 6px; }
 .sky-finder__shower strong { font-size: 15px; color: #ffda9c; }
 .sky-finder__shower a { color: #adceff; text-underline-offset: 3px; }
+
+.sky-finder__actions .pilot-copy {
+  box-sizing: border-box;
+  width: 100%;
+  background: #0d1623;
+  border: 1px solid #cbe0ff40;
+  border-radius: 8px;
+  color: inherit;
+  padding: 10px;
+}
