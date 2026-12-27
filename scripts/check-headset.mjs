@@ -941,6 +941,23 @@ try {
       await say('Rise above the clouds');
       await p.waitForFunction(()=>window.cloudMesh().material.uniforms.eye.value.length()>1.029);
       await capture('high');
+      if (planet === 'Saturn') {
+        await say('Show me the ring shadows');
+        await context('above the northern clouds');
+        await p.waitForFunction(()=>cloudMesh().material.uniforms.eye.value.y > .45);
+        const shadow = await read();
+        await say('What is that bright stripe?');
+        await context('Cassini photographed');
+        await p.waitForTimeout(900);
+        assert.deepEqual((await read()).eye, shadow.eye);
+        await capture('shadow');
+        await say('Show controls');
+        await p.waitForTimeout(350);
+        await say('Start flying');
+        await context('Flying on a fixed bearing');
+        await p.waitForFunction(y => cloudMesh().material.uniforms.eye.value.y < y - .002, shadow.eye[1]);
+        await say('Hover');
+      }
       await say('Descend');
       await p.waitForFunction(()=>window.cloudMesh().material.uniforms.eye.value.length()<1.014);
       await say('Pause');

@@ -16,6 +16,19 @@ varying vec3 offset;
 #ifdef SATURN
 uniform sampler2D ringBands;
 uniform vec2 ringWindow;
+// Follow direct sunlight from the actual bank to the equatorial plane.
+// The ring map's alpha is illustrative. An explicit mip integrates fine
+// ringlets even in divergent ray-march branches without blurring the gap.
+float ringTransmission(vec3 bank){
+ float elevation=abs(sun.y);
+ if(bank.y*sun.y>=0. || elevation<.002)return 1.;
+ vec3 hit=bank-sun*(bank.y/sun.y);
+ float u=(length(hit)-ringWindow.x)/(ringWindow.y-ringWindow.x);
+ if(u<0. || u>1.)return 1.;
+ float density=textureLod(ringBands,vec2(u,.5),4.).a;
+ float direct=smoothstep(.0,.10,dot(normalize(bank),sun))*smoothstep(.002,.035,elevation);
+ return 1.-direct*(1.-pow(max(.001,1.-density),1./max(.32,elevation)));
+}
 // Intersect the equator in planet radii. The nearby cloud field uses
 // exaggerated eye separation, but the rings are effectively at infinity.
 vec3 ringSky(vec3 sky,vec3 ray,float h){
@@ -130,6 +143,11 @@ void main(){
  alpha=1.;
  #endif
  vec3 rgb=haze;
+ #ifdef SATURN
+ float overhead=ringTransmission(origin);
+ float bankLight=overhead;
+ float bankDistance=.04;
+ #endif
  #ifdef NEPTUNE
  float deckDistance=.22;
  float sunlight=1.;
@@ -203,6 +221,16 @@ void main(){
    #endif
    vec3 baseColor=mix(deep,highCloud,crest);
    vec3 light=vec3(.075,.097,.18)+day*mix(vec3(1.39,1.51,1.68),vec3(1.65,1.38,1.14),gold.r)*(.15+.87*lit)+gold*dusk*(.08+.63*lit);
+   #ifdef SATURN
+   bankDistance=hi;
+   bankLight=ringTransmission(origin+dir*hi);
+   // A cool diffuse fill remains even beneath the dense B ring.
+   vec3 fill=mix(vec3(.115,.17,.3),vec3(1.),bankLight);
+   light*=fill;
+   // Haze between the eye and the cloud also sits in the shadow.
+   // Fade toward the horizon so the far sky remains continuous.
+   sky*=mix(vec3(1.),mix(fill,vec3(1.),.25),smoothstep(.04,.24,-h));
+   #endif
    rgb=mix(sky,baseColor*light*(.70+.45*wisps+fine*(.135*tuft+.035*lace)),exp(-hi*5.8)*smoothstep(.0003,.0025,hi)*smoothstep(.025,.12,-h));
   }
   alpha=mix(alpha,1.,smoothstep(.025,.09,-h));
@@ -233,6 +261,11 @@ void main(){
      #endif
      vec3 tint=mix(deep,highCloud,smoothstep(.002,.012,z));
      vec3 value=tint*(vec3(.09,.11,.21)+day*(.31+lit)+gold*dusk*(.27+lit));
+     #ifdef SATURN
+     // Approximate the short vapour path without a texture lookup per step.
+     float incident=mix(overhead,bankLight,smoothstep(0.,max(.001,bankDistance),t));
+     value*=mix(vec3(.22,.29,.44),vec3(1.),incident);
+     #endif
      float absorb=density*.215;
      scatterColor+=visibility*absorb*value;
      visibility*=1.-absorb;

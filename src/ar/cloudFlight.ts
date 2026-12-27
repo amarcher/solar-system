@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Matrix3, Quaternion, Vector3 } from 'three';
 import { namedFlight, cloudRequest } from '../voice/guideRequests';
-import { weather } from '../features/pilot/cloudWorld';
+import { cloudShadowAnswer, weather } from '../features/pilot/cloudWorld';
 
 export const cloudNames = { jupiter: 'Jupiter', saturn: 'Saturn', neptune: 'Neptune', uranus: 'Uranus' } as const;
 type FlightWorld = keyof typeof cloudNames;
@@ -8,7 +8,7 @@ export function hasCloudFlight(id?: string | null): id is FlightWorld {
   return !!id && Object.hasOwn(cloudNames, id);
 }
 
-export type CloudAction = FlightWorld | 'fly' | 'hover' | 'high' | 'low' | 'back' | 'pause' | 'resume';
+export type CloudAction = FlightWorld | 'shadow' | 'fly' | 'hover' | 'high' | 'low' | 'back' | 'pause' | 'resume';
 
 export function cloudAction(
   message: string,
@@ -25,6 +25,7 @@ export function cloudAction(
     .replace(/[.!?]+$/, '')
     .replace(/^(?:hey )?stella,? /, '')
     .replace(/^please /, '');
+  if (focus === 'saturn' && /^(?:show me|take me (?:to|under)|visit) (?:the |saturn['’]s )?ring shadows?$/.test(text)) return 'shadow';
   if (/^(?:start flying|fly|fly forward|keep flying)$/.test(text)) return 'fly';
   if (/^(?:stop|hover|stop flying|hold position)$/.test(text)) return 'hover';
   if (/^(?:go higher|fly higher|rise|rise above the clouds|climb)$/.test(text)) return 'high';
@@ -44,6 +45,7 @@ export class CloudFlight {
   private readonly turn = new Quaternion();
   private readonly axis = new Vector3();
   private readonly step = new Quaternion();
+  private shadowVisit = false;
   private speed = 0;
   moving = false;
   paused = false;
@@ -70,7 +72,20 @@ export class CloudFlight {
   }
 
   command(action: Exclude<CloudAction, FlightWorld | 'back'>, forward: Vector3) {
-    if (action === 'fly') {
+    if (action === 'shadow') {
+      if (this.world !== 'saturn') return false;
+      // Face diagonally toward the equator from the winter side on the subsolar meridian.
+      // The nearby A-ring shadow gives way to the sunlit Division ahead.
+      const yaw = Math.atan2(forward.x, -forward.z);
+      this.turn.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(this.sun.x, this.sun.z))
+        .multiply(this.step.setFromAxisAngle(new Vector3(1, 0, 0), MathUtils.degToRad(90 - 28.9)))
+        .multiply(this.step.setFromAxisAngle(new Vector3(0, 1, 0), yaw + Math.PI + .94));
+      this.shadowVisit = true;
+      this.moving = false;
+      this.speed = 0;
+      this.height = this.target = .031;
+      this.advance(0);
+    } else if (action === 'fly') {
       if (this.moving || Math.hypot(forward.x, forward.z) < 0.1) return false;
       this.axis.set(forward.z, 0, -forward.x).normalize();
       this.moving = true;
@@ -103,11 +118,16 @@ export class CloudFlight {
   get name() { return cloudNames[this.world]; }
 
   ringReading(question: string) {
+    const answer = cloudShadowAnswer(this.world, question);
+    if (answer) return answer;
     if (this.world !== 'saturn' || !/\b(rings?|gap|dark lane|division|cassini)\b/i.test(question)) return;
     return 'The dark lane between the bright B ring and the outer A ring is the Cassini Division. It contains narrow rings too. The rings circle Saturn’s equator, so their arc changes as you fly. We use measured ring radii with artistic brightness and simulated lighting.';
   }
 
   brief() {
+    const site = this.world !== 'saturn' ? '' : this.shadowVisit
+      ? ' You arrived above the northern clouds. Look slightly down for a bright stripe between shadows. Fly on your arrival heading to cross it.'
+      : ' You arrived facing the equator from 30 degrees south. Offer “show me the ring shadows” for a stationary view from the other hemisphere.';
     return (
       '[VR · ' + this.name + ' clouds] ' +
       (this.paused ? 'Paused.' : this.moving ? 'Flying on a fixed bearing.' : 'Hovering.') +
@@ -119,7 +139,7 @@ export class CloudFlight {
             ? ' Above the main cloud banks.'
             : ' Among the clouds.') +
       ' ' + weather[this.world].brief +
-      (this.world === 'saturn' ? ' You arrived facing the equator from 30 degrees south. Ask about the dark lane between the rings.' : '') + ' This is an artist’s impression. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”.' +
+      site + ' This is an artist’s impression. Heights, colors, light and speed are illustrative. There is no solid landing surface. Offer “start flying”, “hover”, “rise above the clouds”, “descend” or “go back”.' +
       (this.world === 'jupiter' ? ' Offer “show lightning” for an illustrated glow and “hide lightning” to clear it.'
         : ' The distant Sun is drawn as a small glint enlarged for visibility.') +
       ' Face a direction before starting. Looking around never steers. The visitor can enable imagined wind with the speaker icon, or ask to mute it.' +

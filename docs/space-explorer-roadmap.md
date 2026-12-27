@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Fly through Saturn’s ring shadows
+
+[Enter the clouds](https://spaceexplorer.tech/planets/saturn?scene=orbit&clouds=1). Watch the changing light beneath the rings as the planet turns. In the web flight, visibility depends on the time in the accelerated Explore simulation, latitude and direction. In VR, ask Stella “Fly through Saturn’s clouds”, then “Show me the ring shadows”. Look slightly down, ask “What is that bright stripe?”, then face the arrival heading and say “Start flying”. This optional jump starts in a hover at 28.9° north. The Sun stays fixed in the headset model.
+
+[Cassini saw a bright stripe through the Cassini Division](https://science.nasa.gov/photojournal/natures-canvas/). In the model the direct ray from a cloud bank intersects the same equatorial band map as the visible rings. The band opacity, diffuse light, cloud heights and speed are artistic. Thin vapour uses interpolated illumination. This is an illustration, not a reconstruction of the spacecraft photograph.
+
+Run `BASE_URL=http://localhost:4414 WORLD=Saturn node scripts/check-cloud-flight.mjs`, repeat with `TOUCH=1`, then use the stereo check under Beneath Saturn’s rings in VR. The browser check compares the same bank with the shadow sampler in and out of reach, on both sides of the ring plane. The stereo check uses scripted speech to visit the northern hemisphere, ask about the stripe and fly onward.
+
 ### Fly through the haze on Titan
 
 [Land beside Dragonfly](https://spaceexplorer.tech/?scene=titan). Press F to fly over the dunes and L to land again. Look across the low ground toward the Sun. Patches of light stay on the same slopes as you move. Pale streaks in the sand give a sense of speed close to the ground.
@@ -1115,7 +1123,7 @@ Run the wind unit tests, `scripts/check-jupiter-winds.mjs`, `scripts/check-jupit
 
 In space, focus Saturn and choose the wind icon under More, or ask Stella “Fly through Saturn’s clouds”. The visit opens in a stationary hover at 30° south facing the equator. Ask “What is that dark gap?” to identify the Cassini Division. Start flying to see the arc rise as you approach the equator. Turn toward the Sun without steering, hover to choose another course, or go back to Saturn. Entering space from a room still requires the visitor’s choice.
 
-Both eyes intersect the planet’s equatorial plane using the same [PDS ring radii](https://pds-rings.seti.org/saturn/saturn_rings_table.html) and band texture as the orbital model. Saturn is spherical here. Cloud shapes, lighting, opacity, atmospheric extinction, speed and illustrated sound are artistic. The Sun has a fixed direction and the ring shadow on the clouds is omitted.
+Both eyes intersect the planet’s equatorial plane using the same [PDS ring radii](https://pds-rings.seti.org/saturn/saturn_rings_table.html) and band texture as the orbital model. Saturn is spherical here. Cloud shapes, lighting, opacity, atmospheric extinction, speed and illustrated sound are artistic. The Sun has a fixed direction. Ask for the ring shadows to move to the opposite hemisphere.
 
 For the stereo and scripted guide checks use `XR_CLOUD=1 WORLD=Saturn XR_GUIDE=http://localhost:4324 node scripts/check-headset.mjs http://localhost:4324` with the guide test server. Add `ROOM_GUIDE=1 XR_SOUND=1` to check room consent and wind. These runs simulate the headset and voice transport.
 
