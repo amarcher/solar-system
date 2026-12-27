@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Fly through the haze on Titan
+
+[Land beside Dragonfly](https://spaceexplorer.tech/?scene=titan). Press F to fly over the dunes and L to land again. Look across the low ground toward the Sun. Patches of light stay on the same slopes as you move. Pale streaks in the sand give a sense of speed close to the ground.
+
+The site, cloud gaps and shallow haze are an artist’s interpretation. Web and headset views share the lighting model. The headset uses simpler sand detail. Kraken Mare keeps its own atmosphere.
+
+Run `BASE_URL=http://localhost:4412 node scripts/check-dune-flight.mjs` against a production preview. It checks both landings, dark frames, terrain clearance, haze at shallow angles and alignment of the light in the air and on the ground.
+
 ### Compare Io’s original and changing paths
 
 [Start at Io](https://spaceexplorer.tech/?scene=io-flex). Ask Stella “What if Europa and Ganymede stopped tugging on Io?” to hear the explanation in place. Say “Show me what happens without the tugs” to open the cutaway. If paused, resume. Follow the solid amber orbit against the dashed blue original as the gold pulses weaken. Say “Restore the tugs” to reverse the experiment. On screen and in XR the same switch is in the cutaway controls.
