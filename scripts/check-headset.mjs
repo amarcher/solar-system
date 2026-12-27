@@ -1176,7 +1176,11 @@ try {
           await context('[VR · Uranus clouds] Hovering');
           await p.waitForFunction(()=>!window.cloudMesh() && scene.getObjectByName('Uranus cloud flight')?.material.uniforms.seconds.value>.3);
           await say('Go back to Uranus');
-          await p.waitForFunction(()=>!scene.getObjectByName('Uranus cloud flight') && panels()['Visit Uranus clouds']);
+          await p.waitForFunction(()=>!scene.getObjectByName('Uranus cloud flight') && panels()['A year on Uranus']);
+          // The live microphone takes a dock slot. The wind icon can be in More.
+          if (await p.evaluate(()=>!panels()['Visit Uranus clouds'])) await select('More controls');
+          await select('Visit Uranus clouds');
+          await p.waitForFunction(()=>!!scene.getObjectByName('Uranus cloud flight'));
         }
       }
       assert.deepEqual(guideErrors,[]);

@@ -1801,7 +1801,7 @@ With the scripted guide server running, use `XR_CHAPTERS=1 XR_GUIDE=$BASE_URL no
 
 ### Look up at the rings from Uranus
 
-In Quest VR, select Uranus and the wind icon or ask Stella “Fly through the clouds of Uranus”. Look above the Sun for the arc of Epsilon. Start flying toward it and watch the strands rise. Turn away and ask “Where are the rings?” for the current direction. Saturn’s cloud flight can give directions to the outer edge of the A ring too.
+In Quest VR, select Uranus and the wind icon (under More if needed) or ask Stella “Fly through the clouds of Uranus”. Look above the Sun for the arc of Epsilon. Start flying toward it and watch the strands rise. Turn away and ask “Where are the rings?” for the current direction. Saturn’s cloud flight can give directions to the outer edge of the A ring too.
 
 This staged arrival faces the equator from 30° south. The illustrated bands share the orbit view’s circularized [PDS ring radii](https://pds-rings.seti.org/uranus/uranus_tables.html). Their widths and brightness are exaggerated. The faint outer dust rings are omitted. Cloud height, lighting and speed are artistic. This sky does not show the current season.
 
