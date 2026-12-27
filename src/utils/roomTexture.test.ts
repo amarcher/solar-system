@@ -89,7 +89,9 @@ it('leaves unflipped images alone and releases only its own bitmap', () => {
   expect(bitmap.close).toHaveBeenCalledOnce();
 });
 
-it.each([url, '/textures/2k/earth_clouds.jpg', '/textures/skybox/galaxy_milky_way_2k.jpg', '/textures/skybox/galaxy_milky_way_4k.jpg',
+it.each([url, '/textures/2k/earth_clouds.jpg',
+  ...['titan', 'mimas', 'enceladus', 'dione', 'rhea', 'tethys', 'iapetus', 'hyperion', 'europa', 'lro_moon']
+    .map(name => '/textures/2k/' + name + '_diffuse.jpg'), '/textures/skybox/galaxy_milky_way_2k.jpg', '/textures/skybox/galaxy_milky_way_4k.jpg',
   '/textures/hubble/jupiter-2019.png'])('decodes %s once and keeps ownership until eviction', async path => {
   const data = new Blob(['map']);
   const bitmap = { close: vi.fn() };
@@ -117,7 +119,7 @@ it('keeps the original loader on decode failure and skips unrelated maps', async
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('image')));
   vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(Error('decode failed')));
   expect(await loadRoomMap(path, fallback)).toBe(t);
-  expect(await loadRoomMap('/textures/2k/lro_moon_diffuse.jpg', fallback)).toBe(t);
+  expect(await loadRoomMap('/textures/2k/other.jpg', fallback)).toBe(t);
   vi.stubGlobal('createImageBitmap', undefined);
   expect(await loadRoomMap(path, fallback)).toBe(t);
   expect(fetch).toHaveBeenCalledOnce();

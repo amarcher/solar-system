@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 const baseURL = process.env.BASE_URL || 'http://localhost:4326';
+const titan = process.env.ROOM_TITAN === '1';
 const runtime = await readFile(new URL('../node_modules/iwer/build/iwer.min.js', import.meta.url), 'utf8');
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -63,14 +64,18 @@ try {
         new URL(r.request().url()).origin === new URL(baseURL).origin ? r.continue() : r.abort(),
       );
       await page.addInitScript({ content: runtime + '\n;(' + install.toString() + ')(' + fallback + ')' });
-      await page.goto('/ar?launch=app');
+      await page.goto('/ar?launch=app' + (titan ? '&link=%2Fplanets%2Fsaturn%2Fmoons%2Ftitan' : ''));
       await page.waitForFunction(() => stats.frames.length > 90);
+      // The fixed pose culls some of Saturn's moons. Require additional
+      // uploads beyond the eleven tabletop maps and check every upload path.
+      if (titan) await page.waitForFunction(() => stats.bitmaps + stats.originals > 11 &&
+        localStorage.getItem('ar-launch-log-app')?.includes('flying to the linked page: titan'));
       await page.waitForTimeout(5100);
       const { frames, bitmaps, originals, uploads, batches } = await page.evaluate(() => stats);
       const longest = Math.max(...frames.slice(1).map((t, i) => t - frames[i]));
       assert.deepEqual(errors, []);
       assert.ok(
-        fallback ? originals >= 11 && bitmaps === 0 : bitmaps >= 11,
+        fallback ? originals >= 11 && bitmaps === 0 : bitmaps >= 11 && originals === 0,
         JSON.stringify({ bitmaps, originals }),
       );
       const shot = await page.screenshot(process.env.ROOM_SHOT && !fallback ? { path: process.env.ROOM_SHOT } : {});
