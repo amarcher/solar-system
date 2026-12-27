@@ -1,3 +1,4 @@
+import { skyTurns, type Sightline } from '../../voice/sightline';
 import { ringPhoto, ringPhotoLabel } from './ringPhoto';
 import { useProjector } from './useProjector';
 import { tideArrival, tideNormal, tideSiteRequest, type TideSite } from './tideSites';
@@ -628,6 +629,8 @@ function Flight({ host, saved }: FlightProps) {
     ? { kind: 'moon', id: 'io', name: 'Io', hotSpot: sharedSite } : undefined);
   const geology = place.level === 'surface' && selected && selected.id === place.moon ? terrainExample(selected.id) : undefined;
   const [suggestions] = useState(sceneSuggestions);
+  const [nextSkyTurn] = useState(skyTurns);
+  const skyScope = useMemo(() => ({ step: entry.step }), [entry.step]);
   const [message, setMessage] = useState<string | IoAnswer | TitanAnswer | {scene: Nearby; answer: string}>('');
   const [listening, setListening] = useState(false);
   const speech = useRef<Speech | null>(null);
@@ -1880,7 +1883,7 @@ function Flight({ host, saved }: FlightProps) {
     close();
     return 'Hovering over Saturn’s northern clouds in a staged winter view. Offer “start flying” to cross the bright stripe.';
   }
-  function sceneReading(question: string) {
+  function sceneReading(question: string, sight?: Sightline) {
     if (entry.fromCloudPull && /^(?:go )?back to (?:the |jupiter[’']?s? )?clouds[.!?]*$/i.test(question.trim())) {
       close();
       previousView();
@@ -2126,7 +2129,12 @@ function Flight({ host, saved }: FlightProps) {
         advanceHop(arrival, arrival.hop.duration);
         return waypointSky(galileanSky, arrival, query);
       }
-      const local = galileanSky.answer(question);
+      const local = sight && !waypoint && !photo && !chart
+        ? galileanSky.guide(question, sight, skyScope, id => {
+            send('go', { kind: id === 'jupiter' ? 'planet' : 'moon', id, name: skyNames[id] });
+            return true;
+          })
+        : galileanSky.answer(question);
       if (local) return local;
     }
     if (inCycle) return clock.answer(question, world, paused, resonantSky ? 'surface' : 'orbit', cinema ? undefined : pullPair);
@@ -2158,6 +2166,7 @@ function Flight({ host, saved }: FlightProps) {
     return 'Opening the illustrated flight at ' + planet + '. Wait for the new viewpoint before describing motion.';
   }
   function command(text: string) {
+    const sight = nextSkyTurn();
     if (ringView?.wantsPan(text)) {
       const result = lookRings();
       if (!ringView.visible) setMessage(result);
@@ -2214,7 +2223,7 @@ function Flight({ host, saved }: FlightProps) {
       close();
       return;
     }
-    const answer=surfaceAnswer(text) ?? sceneReading(text) ?? ioReadingAnswer(text,world==='io',showingHeat?selected?.hotSpot:undefined);
+    const answer=surfaceAnswer(text) ?? sceneReading(text, sight) ?? ioReadingAnswer(text,world==='io',showingHeat?selected?.hotSpot:undefined);
     if (answer && lineup && sizeRequest(text)) { close(); return; }
     if(answer){setMessage(answer);return;}
     if(locateHeat(text))return;
@@ -2733,7 +2742,7 @@ function Flight({ host, saved }: FlightProps) {
     resumeSky: playedPaths || (europaPass || (!!saved?.phases && watchSky)) && !!galileanSky && !place.ioPass && !paused,
     stormGuide: cinema || photo || lineup ? undefined : stormGuide,
     photoBrief: chart ? reliefBrief(chart, 'browser') : opal.brief,
-    sceneReading: (question: string) => surfaceAnswer(question)?.answer ?? sceneReading(question),
+    sceneReading: (question: string, sight?: Sightline) => surfaceAnswer(question)?.answer ?? sceneReading(question, sight),
     markHorizon: choosingSite ? markHorizon : undefined,
     jupiterDisk,
     galileanSky: watchSky || aboveEclipse ? galileanSky : undefined,

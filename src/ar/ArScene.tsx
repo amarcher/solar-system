@@ -4947,7 +4947,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           return riseFromMoon()?'Opening the floating 4:2:1 model from your site. Wait for the scene update.':'Wait for the landing to settle.';
         }
       },
-      sceneReading: question => {
+      sceneReading: (question, sight) => {
         if(lift)return;
         const request = pass && transitRequest(question);
         if (pass && request === 'shadows') return transitShadows(pass.status);
@@ -5254,7 +5254,10 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
               destination.quaternion.clone().multiply(camera.quaternion),preview);
           }
           if (preview) return sky.answer(preview,true);
-          return sky.answer(question) ?? (rhythm ? clock.answer(question, site, reducedMotion, 'surface') : undefined);
+          const reading = sight && moon && !moon.marker
+            ? sky.guide(question, sight, moon.anchor, id => flyTo(BODY_BY_ID.get(id)!))
+            : sky.answer(question);
+          return reading ?? (rhythm ? clock.answer(question, site, reducedMotion, 'surface') : undefined);
         }
         if (surface) return titanReading(question, () => {
           const a = surface.anchor;

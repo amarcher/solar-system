@@ -1793,7 +1793,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           openIce(showPan(message),showBreakup(message));
           if(showBreakup(message))return 'Opening the ice moon experiment.';
           return 'Opening the A ring at the Encke Gap. Wait for the view to load.';
-        } : !news.reader && !news.atlas && !dragonfly.brief ? (flight?.pilot.sceneReading ? message=>tryLandscape(message)??flight.pilot.sceneReading?.(message):undefined) ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
+        } : !news.reader && !news.atlas && !dragonfly.brief ? (flight?.pilot.sceneReading ? (message,sight)=>tryLandscape(message)??flight.pilot.sceneReading?.(message,sight):undefined) ?? (canExplore || storm || (mode === 'orrery' && nav.level === 'moon' && nav.planetId === 'jupiter') ? readJupiter : undefined) : undefined,
       flightWorld: flight && flight.pilot.place.level !== 'system'
         ? flight.pilot.place.moon ?? flight.pilot.place.planet : undefined,
       eclipseBrief:meetings.double&&atJupiter?doubleBrief(displayTime.getTime(),rate===0):undefined,

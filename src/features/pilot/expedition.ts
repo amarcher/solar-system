@@ -226,7 +226,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
       ' the local horizontal plane. This is a geometric estimate. Terrain and camera direction affect visibility. ' +
       'Do not claim it is in frame. Synchronous rotation keeps the same side facing the parent in this model. ' +
       'Flying around the moon changes the local horizon.' +
-      (galilean(name) ? ' Ask “What am I looking at?” to check the disk at the center of the view. Ask “What’s blocking the Sun?” to check for an eclipse at this site. Mutual shadows use enlarged disks and compressed distances.' : '') +
+      (galilean(name) ? ' Ask “What am I looking at?” to check the disk at the center of the view. After a match, offer “take me there” for orbital focus on the next request. Ask “What’s blocking the Sun?” to check for an eclipse at this site. Mutual shadows use enlarged disks and compressed distances.' : '') +
       (pilot.horizon === 'entirely below' ? '' : ' Offer “look at ' + parent + '” to turn in place.');
   }
   if (name === 'titan' && aim.mare)

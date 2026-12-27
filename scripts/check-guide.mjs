@@ -3770,6 +3770,16 @@ try {
     await say('What am I looking at?');
     await wait('From Europa when you asked, Io was in your line of sight');
     assert.match(await tool('navigate_to_moon', {name:'Io'}), /no change|stay|answer/i);
+    if(process.env.SKY_FOLLOW){
+      await say('Take me there');
+      await wait('Focusing on Io from orbit.');
+      await wait('[Immersive Explore] orbit at io');
+      assert.match(await tool('navigate_to_moon', {name:'Io'}), /no change|stay|answer/i);
+      console.log('Stella left Europa for Io orbit on the follow-up');
+      assert.deepEqual(errors, []);
+      await browser.close();
+      process.exit(0);
+    }
     await say('Which moons are above the horizon?');
     await wait('Ridges and camera direction');
     await say('Look at Jupiter');

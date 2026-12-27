@@ -106,7 +106,7 @@ export type Pilot = {
   closeChoices?: () => void;
   stormGuide?: import('./stormGuide').StormGuide;
   photoBrief?: string;
-  sceneReading?: (question: string) => string | undefined;
+  sceneReading?: (question: string, sight?: import('../../voice/sightline').Sightline) => string | undefined;
   shower?: import('./titanRain').Shower;
   seaClock?: { value: number };
   canReturnToSite?: boolean;

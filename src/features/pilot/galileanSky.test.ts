@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { skyTurns } from '../../voice/sightline';
 import { Group, Mesh, PlaneGeometry, Quaternion, Scene, Vector3 } from 'three';
 import { guideRequest } from '../../voice/guideRequests';
 import { GalileanSky, markedSkyQuestion } from './galileanSky';
@@ -155,4 +156,49 @@ it('attributes a moving eclipse to the foreground body and distinguishes nightti
   expect(sky.answer('Why did it get dark?')).toContain('Jupiter blocked');
   sky.frame(origin, up, new Quaternion(), relative(0, 5, -5), 1, undefined, sun.negate());
   expect(ask()).toContain('below the local horizon');
+});
+
+it('follows the identified disk once even after it moves, but uses live aim for direct requests', () => {
+  const sky = new GalileanSky('europa');
+  const aim = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 4);
+  sky.frame(origin, up, aim, relative(0, 10, -10), 2);
+  sky.record('io', relative(0, 5, -5), 0.3);
+  const next = skyTurns(), scope = {};
+  const focus = vi.fn(() => true);
+  const say = (question: string) => sky.guide(question, next(), scope, focus);
+  expect(say('What am I looking at?')).toContain('Io was');
+  expect(focus).not.toHaveBeenCalled();
+  sky.record('io', relative(2, 5, -5), 0.3);
+  expect(say('Stella, take me there!')).toContain('Io from orbit');
+  expect(say('Take me there')).toContain('Which world');
+  expect(say('Focus on that moon')).toContain('Center a moon');
+  expect(say('Focus on that planet')).toContain('Jupiter from orbit');
+  expect(focus.mock.calls).toEqual([['io'], ['jupiter']]);
+});
+
+it('drops a stale answer, a near miss or a reference from another site', () => {
+  const sky = new GalileanSky('io');
+  const next = skyTurns(), scope = {};
+  const focus = vi.fn(() => true);
+  const say = (question: string, site = scope) => sky.guide(question, next(), site, focus);
+  sky.frame(origin, up, new Quaternion(), relative(0, 3, -10), 1);
+  sky.record('europa', relative(0.5, 0, -10), 0.2);
+  expect(say('What am I looking at?')).toContain('nearest edge');
+  say('Go there');
+  sky.record('europa', relative(0, 0, -10), 0.2);
+  expect(say('What am I looking at?')).toContain('Europa was');
+  say('Take me there', {});
+  say('What am I looking at?');
+  say('Do not take me there');
+  say('Go there');
+  const now = vi.spyOn(performance, 'now');
+  try {
+    now.mockReturnValue(0);
+    say('What am I looking at?');
+    now.mockReturnValue(30000);
+    say('Go there');
+  } finally {
+    now.mockRestore();
+  }
+  expect(focus).not.toHaveBeenCalled();
 });

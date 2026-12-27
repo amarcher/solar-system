@@ -2952,6 +2952,25 @@ try {
           });
           await p.waitForTimeout(1400);
           const before=await sizes();
+          if(process.env.SKY_FOLLOW){
+            await p.evaluate(()=>{
+              const globe=scene.getObjectByName('planet-axis-jupiter');
+              const center=eye.parent.worldToLocal(globe.getWorldPosition(scene.position.clone()));
+              const v=center.sub(scene.position.clone().copy(device.position)).normalize();
+              const q=scene.quaternion.clone().setFromUnitVectors(scene.position.clone().set(0,0,-1),v);
+              device.quaternion.set(...q.toArray());
+            });
+            await p.waitForTimeout(500);
+            await say('What am I looking at?');
+            await context('Jupiter was in your line of sight');
+            await say('Take me there');
+            await context('Focusing on Jupiter from orbit.');
+            await p.waitForFunction(()=>panels().Jupiter && panels()['Fly home']);
+            assert.deepEqual(guideErrors,[]);
+            console.log('Immersive Jupiter focus from Europa passed');
+            await browser.close();
+            process.exit(0);
+          }
           await say('Show me this step');
           await p.waitForTimeout(1600);
           const natural=await sizes();
