@@ -937,7 +937,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   const leavingShore=ringVisit && !ringVisit.ready ? departure : undefined;
   if(departure && !leavingShore)setDeparture(undefined);
   const openIce = (pan=false,study=false,chapter?:RingStop) => {
-    const view = new RingVisit(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const view = new RingVisit(matchMedia('(prefers-reduced-motion: reduce)').matches, 'screen');
     if(!reducedMotion && flight?.pilot.activeScene==='kraken'){
       view.fromShore();
       setDeparture(flight);

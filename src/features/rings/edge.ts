@@ -1,4 +1,4 @@
-import { compareBrief, compareTime, contactBrief, contactSeconds, contactSource } from './contact';
+import { iceSource, compareBrief, compareTime, contactBrief, contactSeconds, contactSource } from './contact';
 import { RingSun, shadowCredit } from './ringSun';
 import { RingRain, showRain } from './rain';
 import { Breakup, breakupHint, showBreakup } from './breakup';
@@ -193,6 +193,21 @@ export class RingVisit {
     }
     this.change?.();
   }
+  // The screen lens continues where descent ends. Keep the headset
+  // projection untouched and leave room for both comparison paths.
+  lens = 1;
+  private lensTarget = 1;
+  private get canMagnify() {
+    return this.display === 'screen' && !this.diagram && this.approach === 1 &&
+      this.target === 0 && this.height === 0 && !this.comparingBounce;
+  }
+  frameIce(delta: number, scale: number) {
+    if (this.canMagnify && (delta < 0 || this.lensTarget > 1)) {
+      this.lensTarget = Math.max(1, Math.min(3, this.lensTarget * scale));
+      return;
+    }
+    this.adjustHeight(delta);
+  }
   adjustHeight(delta: number) {
     const old = this.target;
     this.target = Math.min(24, Math.max(0, old + delta));
@@ -278,6 +293,7 @@ export class RingVisit {
       edgeBrief + ' ' + this.sun.status(this.paused) + ' Offer “' + this.sun.label + '”. ' + shadowCredit +
       (this.fallback ? ' The fallback cloud bands are an artist’s approximation while the map is unavailable.' : '') +
       (this.target === 0 ? ' Ring plane selected.' : ' Above the ring selected.') + this.contactStatus +
+      (this.canMagnify ? ' Say “zoom in” to inspect the ice or “zoom out” to restore the wide view.' : '') +
       (this.paused ? ' Drift paused.' : ' Drift playing.') +
       (this.reduced ? '' : ' Say “replay approach” to see the flight again.') +
       ' Offer “show me Pan”, “descend”, “rise”, “pause”, “resume” or “back to Saturn”.'
@@ -285,7 +301,9 @@ export class RingVisit {
   }
   change?: () => void;
   readonly reduced: boolean;
-  constructor(reduced: boolean) {
+  private readonly display: 'screen' | 'headset';
+  constructor(reduced: boolean, display: 'screen' | 'headset' = 'headset') {
+    this.display = display;
     this.reduced = reduced;
     this.paused = reduced;
   }
@@ -328,6 +346,10 @@ export class RingVisit {
       }
       if (this.pan) this.panTime += step;
     }
+    if (!this.canMagnify) this.lensTarget = 1;
+    const immediate = reduced || this.diagram || this.comparingBounce || this.approach < 1;
+    this.lens += (this.lensTarget - this.lens) * (immediate ? 1 : 1 - Math.exp(-step * 13));
+    if (Math.abs(this.lens - this.lensTarget) < .001) this.lens = this.lensTarget;
     this.strength += (Number(this.gravity) - this.strength) * (reduced ? 1 : 1 - Math.exp(-step * 8));
     if (Math.abs(this.strength - Number(this.gravity)) < 0.001) this.strength = Number(this.gravity);
     this.height +=
@@ -512,6 +534,13 @@ export class RingVisit {
     }
     if(/^(?:why (?:did (?:the ice|it) (?:go|turn) dark|is (?:the ice|it) (?:so )?dark)|where (?:is|did) the sun(?: go)?|what causes (?:this|the) (?:shadow|eclipse))$/.test(q))
       return this.sun.status(this.paused)+' As the ice orbits, Saturn can come between it and the Sun. That cuts off direct sunlight. '+shadowCredit;
+    if (!this.diagram && /^(?:why (?:is the ice|are (?:the|those) pieces) (?:blue|so blue)|are (?:the|those) (?:cracks|fractures|chips) real|what (?:are|is) (?:the|those|that) (?:white lines|cracks|ice made of))$/.test(request))
+      return 'Saturn’s rings contain ice, rock and dust. We imagined these chips and the cracks inside them. The blue tint helps you see through the frost. The cracks are there before the pieces touch. ' + iceSource;
+    if (this.canMagnify && /^(?:zoom in(?: on (?:the )?ice)?|zoom out|reset (?:the )?lens)$/.test(request)) {
+      this.lensTarget = request.startsWith('zoom in') ? Math.min(3, this.lensTarget * 1.8) : 1;
+      return this.lensTarget === 1 ? 'Restoring the wide view in the ring plane.' :
+        'Magnifying the ice. Look for pale fractures under the frost. The cracks are illustrated.';
+    }
     if (/^(?:what happened|why did they bounce|do (?:they|the (?:ice|particles|rings)) collide|how (?:do|did) they collide)$/.test(request))
       return contactBrief + ' ' + contactSource + this.contactStatus;
     const sample = /^(?:(?:show me|pause|go to|take me to) )?(?:two|2) seconds (before|after) (?:the )?(?:contact|impact|collision)$/.exec(request);

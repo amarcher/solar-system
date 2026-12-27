@@ -1704,3 +1704,11 @@ Start over the [Narrows](https://spaceexplorer.tech/?scene=kraken&coast=2&viewpo
 On request Stella checks both legs of a mirror reflection at mean sea level against the illustrated coast. She uses the shader’s solar direction and the current eye position. A bank can obscure the liquid, a ridge can shade it, or the reflection point can lie on land. This estimates a light path, not pixel visibility. Wave slopes, cloud, mist, shoreline details and stereo rendering can change the appearance. No surveyed location is implied.
 
 Run the web and headset checks with TITAN_READINGS=1 on the scripted server. GLINT_SHOTS on the web accepts an existing output directory. Confirm the head turn, timing and recognition with a wearer before claiming live headset verification.
+
+### Ice at arm’s length in the Encke Gap
+
+Open [the collision](https://spaceexplorer.tech/planets/saturn?rings=1&collision=1). In the ring plane, scroll inward, spread two fingers or use + to magnify the ice up to 3×. Reverse to widen before rising. Arrow Up returns above the ring. Ask Stella to pause at contact, zoom in on the ice, or explain whether those cracks are real. The elastic comparison restores the wide view. XR keeps the tracked field of view.
+
+The illustrated shards have cut faces around fixed impact poles. A short refracted path samples internal fractures beneath the frost. Both eyes use the same object coordinates. The cracks predate the demonstration. Their shapes and color are artistic choices. There is no full optical transmission or fracture simulation. The simplified collision and its timescale are unchanged.
+
+Run the ring ice, RING_SHADOW and XR_RING_ICE checks above. Repeat XR_RING_ICE with ROOM_GUIDE=1. Use the same paused instant for visual comparisons. Inspect for sparkle, discomfort and frame pacing on a physical headset.

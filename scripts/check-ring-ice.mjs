@@ -54,6 +54,7 @@ try {
               light: mesh.material.uniforms.sunlight.value,
               sun: mesh.material.uniforms.sun.value.toArray(),
               yaw: cam.rotation.y,
+              fov: cam.fov,
             };
         };
       });
@@ -170,6 +171,36 @@ try {
     await p.waitForFunction(()=>window.ring?.contact===0 && ring.height===0);
     await p.waitForTimeout(300);
     assert.equal(await p.evaluate(()=>ring.contact),0);
+    const wide = await p.evaluate(()=>ring.fov);
+    if (touch) {
+      const client = await p.context().newCDPSession(p);
+      const pinch = (type, d) => client.send('Input.dispatchTouchEvent', {
+        type, touchPoints: d ? [195-d,195+d].map((x,id)=>({x,y:420,id})) : [],
+      });
+      await pinch('touchStart', 60);
+      await pinch('touchMove', 105);
+      await pinch('touchEnd');
+    } else {
+      await p.mouse.move(540, 340);
+      await p.mouse.wheel(0,-370);
+    }
+    await p.waitForFunction(w => ring.fov < w * .8, wide);
+    assert.equal(await p.evaluate(()=>ring.contact),0);
+    await snap('detail');
+    if (!touch) {
+      const detail = await p.evaluate(()=>ring.fov);
+      await press('About the ring ice');
+      await p.locator('.ice-view aside').hover();
+      await p.mouse.wheel(0, 270);
+      await p.waitForFunction(()=>document.querySelector('.ice-view aside').scrollTop>0);
+      assert.equal(await p.evaluate(()=>ring.fov),detail);
+      await press('About the ring ice');
+    }
+    await p.keyboard.press('-');
+    await p.waitForFunction(w => ring.fov > w * .65, wide);
+    await press('Compare with an elastic bounce');
+    await p.waitForFunction(w=>ring.elastic && ring.fov >= w, wide);
+    await press('Hide elastic bounce');
     await press('Replay ice collision');
     await p.waitForFunction(()=>ring.contact < -2);
     await p.goto(new URL('/planets/saturn?rings=1&collision=1&bounce=elastic',base).href);

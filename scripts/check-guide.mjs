@@ -391,6 +391,14 @@ try {
       await wait('cuts off direct sunlight');
       await say('Restore sunlight');
       await wait('The nearby ice is in sunlight');
+      await say('Pause at contact');
+      await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('A ring ice')?.parent.position.y===0));
+      await say('Are those cracks real?');
+      await wait('imagined these chips');
+      await say('Zoom in on the ice');
+      await wait('Magnifying the ice');
+      await say('Zoom out');
+      await wait('Restoring the wide view');
       await say('Two seconds before impact');
       await wait('Gold measures the gap');
       await say('Pause at contact');
