@@ -152,6 +152,7 @@ import { useTideSound, tideMusic, tideHint } from '../features/pilot/tideSound';
 import { useTitanSound } from '../features/pilot/titanSound';
 import { TitanGround, PrepareTitan } from '../features/pilot/TitanLandscape';
 import { circleDragonfly, followScout, enterTitan, pointDune, stepToDune, stepToDragonfly, titanSpot, type Saved, advanceTitan, steerTitan, titanAnchor, type TitanAction, type TitanSite } from './titanSite';
+import { transitRequest, transitShadows, transitSite } from './transitSite';
 import { transitFrame } from './transitSunlight';
 import { TransitGuide } from './TransitGuide';
 import { transitRadius } from '../features/pilot/ioTransit';
@@ -1007,7 +1008,15 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   const lift = visiting?.lift;
   const aurora = useAuroraStudy(focusId==='ganymede' && !visiting && !rhythm);
   const canLift = !!visiting && !portal && !visiting.eclipse && resonant(visiting.anchor.id);
-  const onMoon = !!visiting;
+  const passCounter = useRef(0);
+  const [passState,setPass] = useState<{
+    id: number; session: typeof session; bearing: Vector3; sunlight: Vector3;
+    paused: boolean; stopAtFull: boolean; status: string; site?: ReturnType<typeof transitSite>;
+  }>();
+  const pass = focusId === 'jupiter' && !rhythm && passState?.session === session ? passState : undefined;
+  const passSite = virtual && !active ? pass?.site : undefined;
+  const lunarAnchor = visiting?.anchor ?? passSite;
+  const onMoon = !!lunarAnchor;
   const scene = useThree(state=>state.scene);
   useLayoutEffect(() => {
     if (!onMoon) return;
@@ -1150,7 +1159,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   // Give the stereo landscape a sustainable budget. Keep the room's
   // higher refresh rate outside Titan and Europa and restore it on return.
   const titanVisible = !!ground && !signal;
-  const europaVisible = visiting?.anchor.id === 'europa';
+  const europaVisible = lunarAnchor?.id === 'europa';
   const landscape = titanVisible || europaVisible;
   useEffect(() => {
     if (!landscape || !session?.supportedFrameRates?.includes(72) || !session.updateTargetFrameRate) return;
@@ -1166,7 +1175,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     ? (ground.site === 'titan' ? 'Titan dunes ' : 'Kraken Mare ') +
       (portal ? 'window' : chase ? 'follow' : drive.flight ? 'scout' : ground.anchor.motion) +
       (ground.shower?.enabled ? ' rain' : '')
-    : europaVisible ? 'Europa ' + (portal ? 'window' : visiting.moving ? 'flight' : 'hover') : '');
+    : europaVisible ? 'Europa ' + (portal ? 'window' : passSite ? 'transit' : visiting?.moving ? 'flight' : 'hover') : '');
   const titanSite = surface?.anchor;
   const titanClock = surface?.clock;
   const raining=surface?.shower?.enabled;
@@ -1209,9 +1218,6 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   const [table,setTable]=useState<{session:typeof session; frame:ReturnType<typeof eclipseVisit>['frame']; offset:Vector3; paused:boolean}>();
   const eclipse = session && !virtual && table?.session===session && focusId==='europa' && !rhythm ? table : undefined;
-  const passCounter = useRef(0);
-  const [passState,setPass] = useState<{id:number; bearing:Vector3; sunlight:Vector3; paused:boolean; stopAtFull:boolean; status:string}>();
-  const pass = focusId === 'jupiter' && !rhythm ? passState : undefined;
   const transit = pass ? (pass.paused ? 'Paused. ' : 'Playing. ') + pass.status : '';
   const [clock]=useState(()=>new ResonanceClock());
   useEffect(() => clock.keepTidePair(activeTidePair), [clock, activeTidePair]);
@@ -1908,9 +1914,24 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     const flight = flightRef.current;
     const right = flight.barRight.clone().applyQuaternion(flight.now.turn.clone().invert());
     setOrbits('all');
-    setPass({id:++passCounter.current,...transitFrame(right),stopAtFull,paused:!stopAtFull && reducedMotion,status:'Preparing the alignment.'});
+    setPass({id:++passCounter.current,session,site:passSite,...transitFrame(right),stopAtFull,paused:!stopAtFull && reducedMotion,status:'Preparing the alignment.'});
     return true;
   };
+  function transitView(onIce: boolean) {
+    if (!pass || !session || active) return;
+    if (onIce && !virtual) {
+      controls.show(3);
+      return spaceOn ? 'Return to the marked spot before watching from the ice.'
+        : 'Choose Go to space first, then ask to watch from Europa. Keep the room model.';
+    }
+    if (onIce !== !!passSite) {
+      const site = onIce ? transitSite(trackedHead(), heading()) : undefined;
+      setPass(prev => prev?.id === pass.id ? { ...prev, site } : prev);
+      controls.show(3);
+    }
+    return onIce ? 'Watching the same transit from the ice on Europa. Look up toward Jupiter.'
+      : 'Viewing the same transit from outside. The gold cone starts at the viewing site.';
+  }
   const openPass = () => stagePass(false);
   const setPassPaused = (paused:boolean) => setPass(prev=>prev && {...prev,paused,stopAtFull:false});
 
@@ -1979,6 +2000,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // A hidden flight must never resume when space is selected again.
     setLanding(undefined);
     setLunar(undefined);
+    if (pass?.site) setPass(prev => prev && {...prev,site:undefined});
     setSpace(null);
     setPicker(undefined);
     controls.show();
@@ -2269,12 +2291,12 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       else realSky.current.quaternion.copy(view.turn).multiply(skyOffset);
     }
     live.scale = ground && !signal ? 1 : view.scale;
-    if (visiting) {
-      const id = visiting.anchor.id;
+    if (lunarAnchor) {
+      const id = lunarAnchor.id;
       const rotation = getMoonOrientation(id);
       const center = getMoonPosition(id);
       if (rotation && center) {
-        if(lift){
+        if(lift && visiting){
           const jupiter=bodyPosition('jupiter');
           const dt=visiting.liftHeld || session?.visibilityState!=='visible' ? 0 : delta;
           live.scale=lift.update(origin.current,center,rotation,jupiter,dt,reducedMotion);
@@ -2296,7 +2318,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
           }
         }else{
           if(ambient.current)ambient.current.intensity=.24;
-          live.scale = visiting.anchor.update(origin.current,center,rotation,BODY_BY_ID.get(id)!.radius,delta);
+          live.scale = lunarAnchor.update(origin.current,center,rotation,BODY_BY_ID.get(id)!.radius,delta);
           realSky.current?.quaternion.copy(origin.current.quaternion).invert();
         }
       }
@@ -2330,7 +2352,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // Looking steeply down, at the buttons themselves, gives no reliable heading; leave them be.
     // A level gaze can still mean a controller is aiming at the microphone.
     const aimingMic = !!aimedControl && 'mic' in aimedControl && aimedControl.mic === true;
-    controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!visiting || !!clouds, byVehicle, aimingMic);
+    controls.update(forward.y, delta, reducedMotion, !!session, !!surface || !!lunarAnchor || !!clouds, byVehicle, aimingMic);
     if (book.visible && controls.opacity < .03) book.close();
     if (chapter && (controls.opacity < .03 || session?.visibilityState !== 'visible')) setChapter(undefined);
     if (picker && (!compact || controls.opacity < .03)) setPicker(undefined);
@@ -2371,7 +2393,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       // The star dome can fade to passthrough. Solid terrain cannot, so
       // leave a surface on the first step out of the existing safe spot.
       const away = strayed > SAFE_SPOT.radius - (space.away ? .05 : 0);
-      if (away && (localSite || moon || ice || clouds || (display?.previous && 'clouds' in display.previous))) {
+      if (away && (localSite || moon || passSite || ice || clouds || (display?.previous && 'clouds' in display.previous))) {
         flight.space = 0;
         returnToRoom();
       } else if (away !== space.away) setSpace({session, away});
@@ -2387,7 +2409,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     spaceDim.current = 1 - immersion;
     // A ring on the floor marks the spot, and stays lit to show the way back to it.
     if (spot.current && spotMaterial.current) {
-      spot.current.visible = year?.coast===undefined && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !clouds && !ice && !surface && !visiting && flight.space > 0.002;
+      spot.current.visible = year?.coast===undefined && !lookout && !descent && !dawn && !shadowReplay?.crater && !dive && !clouds && !ice && !surface && !lunarAnchor && flight.space > 0.002;
       spot.current.position.set(flight.spot.x, 0.01, flight.spot.z);
       spotMaterial.current.opacity = flight.space * 0.6;
     }
@@ -2395,8 +2417,8 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     // A headset measures the clip range in metres. On a flat screen three.js
     // ignores the origin's scale for the view, so the range is in scene units.
     const unit = session ? 1 : view.scale;
-    const near = visiting ? .16 : CLIP_RANGE_METERS[0] * unit;
-    const far = (dawn||descent||shadowReplay?.crater)&&virtual?210000:dive?140:plumes && virtual ? 72000 : visiting ? 250 / live.scale : CLIP_RANGE_METERS[1] * unit;
+    const near = lunarAnchor ? .16 : CLIP_RANGE_METERS[0] * unit;
+    const far = (dawn||descent||shadowReplay?.crater)&&virtual?210000:dive?140:plumes && virtual ? 72000 : lunarAnchor ? 250 / live.scale : CLIP_RANGE_METERS[1] * unit;
     if ('near' in viewer && (viewer.near !== near || viewer.far !== far)) {
       viewer.near = near;
       viewer.far = far;
@@ -2423,7 +2445,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
   }, [cue]);
   const pointed = chartOpen ? cue ?? (hoveredId ? [hoveredId] : []) : [];
   const family = focused ? focused.parentId ?? focused.id : null;
-  const tappable = sizePair || ascent || eclipse || lineup || visiting || surface || active ? [] : family ? [...(pass && focused ? [focused] : BODIES), ...MOON_BODIES
+  const tappable = sizePair || ascent || eclipse || lineup || lunarAnchor || surface || active ? [] : family ? [...(pass && focused ? [focused] : BODIES), ...MOON_BODIES
     .filter(moon => moon.parentId === family && (!rhythm || resonant(moon.id)) && (!pass || moon.id==='io' || moon.id==='europa'))
     .map(moon => pass && moon.id === 'io'
       ? {...moon, radius: transitRadius(moons.find(m=>m.id==='io')!.diameter)}
@@ -2547,6 +2569,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     if (surface?.fromMap) return restoreMap(surface.fromMap);
     if (surface) { setLanding({...surface, saved:true}); controls.show(3); return true; }
     if (eclipse) return flyTo(BODY_BY_ID.get('europa')!);
+    if (passSite) { transitView(false); return true; }
     if (pass) { setPass(undefined); return true; }
     if (lineup) { setComparison(undefined); controls.show(); return true; }
     if (fromRow) return compareTides();
@@ -3031,7 +3054,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   // After the view has been worked out for this frame.
   useFrame(({ gl }) => {
-    if (session?.visibilityState !== 'visible' || photo || (surface && !signal)) return;
+    if (session?.visibilityState !== 'visible' || passSite || photo || (surface && !signal)) return;
     if (visiting) {
       // Only a press on the map can turn the clock. Never send a surface
       // gesture to the room manipulation code or move the tracked origin.
@@ -4444,7 +4467,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       add('waves', 'Kraken Mare', () => land('kraken'));
     if (!lineup && !pass && (focused || moved)) add('home', focused ? 'Fly home' : 'Put it back', () => flyTo(null));
     if (pass) {
-      add('back', 'All moons', () => setPass(undefined));
+      if (passSite) add('up', 'Back to transit model', back);
+      else {
+        add('back', 'All moons', back);
+        if (virtual) add('land', 'Watch from Europa', () => transitView(true));
+      }
       add('replay', 'Replay', openPass);
       add('transitStop', 'Replay and pause at full transit', () => stagePass(true), pass.stopAtFull);
       motion(pass.paused, () => setPassPaused(!pass.paused));
@@ -4859,6 +4886,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       seaPaused:surface?.paused, raining:surface?.shower?.enabled,
       land: (site, passage) => land(site, false, passage),
       pauseSea,
+      transitOnIce:!!passSite,
       transit:signal?"":transit,
       openPass,
       setPassPaused,
@@ -4893,6 +4921,9 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
       },
       sceneReading: question => {
         if(lift)return;
+        const request = pass && transitRequest(question);
+        if (pass && request === 'shadows') return transitShadows(pass.status);
+        if (request) return transitView(request === 'ice');
         if (pass && transitStopRequest(question) && stagePass(true)) return transitCue;
         if (!active && !browsing && !surface && !visiting) {
           const light=aurora.answer(question);
@@ -5252,7 +5283,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
 
   useEffect(() => {
     onFocusChange(focusId);
-  }, [readingJourney,enterStop,canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,surfaceMap,mapSite,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,ioDrive,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
+  }, [readingJourney,enterStop,canyon,canyon?.moving,canyon?.arrived,jezero.state,callisto,overviewGravity,tideSound.volume,countable,signal,aurora.compare,showingJourneys,waiting,lift,canLift,riseEntry,risePin,launchSpot,canMap,hideTideMap,sizePair,ascent,reducedMotion,windGrid,surfaceMap,mapSite,jupiterDisk?.tideVisible,jupiterDisk?.natural,journey.flash,journey.brief,component,drive.running,drive.gentle,drive.bedHint,drive.flight,scoutHeld,miniatureSound.enabled,titanSound.enabled,lineup,gravity,acceleration,tidalView,tides,tideSource,ioFlex,insideIo,ioDrive,active,craftStatus,modelStatus,selectable,focusId, displayedIR, visibleOrbits, alignment, pace, gesture, transit, passSite, virtual, spaceOn, eclipse, visiting, linkedPin, markedSpot, surface, saved, observation, onFocusChange]);
 
   const jupiterPaused = sharedSky ? sharedSky.paused
     : eclipse ? !!active || eclipse.paused
@@ -5497,11 +5528,11 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {aperture && <RoomWindow placement={aperture} entering={!portal} onEntered={()=>setEntry(undefined)}/>}
         {/* A nearby ridge can cover both rows, including Leave, after returning
             from a photo. Keep only the requested toolbar above the terrain. */}
-        <group renderOrder={aperture || visiting || readingJourney ? 1001 : 0}>
+        <group renderOrder={aperture || lunarAnchor || readingJourney ? 1001 : 0}>
         {[primary,secondary].map((row, level) => row.map((action, index) => (
           <BarButton
             key={action.label}
-            aboveTerrain={!!visiting || readingJourney}
+            aboveTerrain={!!lunarAnchor || readingJourney}
             hintBelow={readingJourney || (!level && !!secondary.length)}
             action={{...action, press: () => { controls.show(); action.press(); }}}
             place={panel => {
@@ -5560,7 +5591,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         </group>}
         <group visible={!lineup}>
         {/* Brighter than the flat-screen app: in a lit room an unlit night side reads as a black hole. */}
-        <ambientLight ref={ambient} intensity={eclipse ? .75 : visiting ? .24 : pass ? 0.95 : 0.7} />
+        <ambientLight ref={ambient} intensity={eclipse ? .75 : lunarAnchor ? .24 : pass ? 0.95 : 0.7} />
         {eclipse ? <EclipseGuide offset={eclipse.offset} axis={moonSun} radius={BODY_BY_ID.get('io')!.radius}/> : visiting ? <SurfaceSun eye={moonEye} axis={moonSun}/> : pass
           ? <directionalLight name="Transit sunlight" position={pass.sunlight} intensity={3.5} color="#fff8ee" />
           : <pointLight position={[0, 0, 0]} intensity={1.0} color="#fff8ee" decay={0} />}
@@ -5568,7 +5599,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
         {/* The bodies bring hit areas of their own from the flat-screen app, some larger than the
             tap targets below and so in front of them. Here the tap targets alone take input. */}
         <group pointerEvents="none">
-        {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight}
+        {pass && <TransitGuide key={pass.id} room={live} sunlight={pass.sunlight} onIce={!!passSite}
           report={(status, full) => setPass(prev => {
             if (prev?.id !== pass.id) return prev;
             if (full && prev.stopAtFull) return {...prev, status, paused:true, stopAtFull:false};
@@ -5585,7 +5616,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
             roomDisk={jupiterDisk}
             roomLift={planet.id==='jupiter'?lift:undefined}
             roomPlumePaths={plumePaths.visible}
-            roomSite={planet.id==='jupiter' ? visiting?.anchor.id : undefined}
+            roomSite={planet.id==='jupiter' ? lunarAnchor?.id : undefined}
             roomFrame={returnFrame ?? (planet.id==='jupiter' ? visiting?.eclipse?.frame ?? eclipse?.frame ?? cloudOrbit?.sky?.orbit ?? clouds?.sky?.orbit : undefined)}
             roomSun={planet.id==='jupiter' && (visiting || eclipse) ? moonSun : undefined}
             room={live}

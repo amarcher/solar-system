@@ -199,7 +199,10 @@ export function PlanetOrbit({ tideSound, roomAurora, insideIo, stormGuide, point
   const major = useMemo(() => [...moons].sort((a,b) => b.diameter-a.diameter).slice(0,4), [moons]);
   const illuminated = (!!visit?.pilot || !!roomPass || !!roomSite || !!roomSun) && showMoons;
   // Materials retain their compiled uniform references while the cast of moons changes.
-  const ice = useMemo(() => roomSite === 'europa' ? iceVolume() : undefined, [roomSite]);
+  // Keep the light and its caster uniforms alive through both transit
+  // perspectives. Only the surface material uploads this small noise field.
+  const usesIce = roomSite === 'europa' || !!roomPass;
+  const ice = useMemo(() => usesIce ? iceVolume() : undefined, [usesIce]);
   useEffect(() => () => ice?.dispose(), [ice]);
   const lighting = useMemo(() => illuminated ? localLight(planet, ice) : undefined, [illuminated, planet, ice]);
   // The scripted crossing uses only the four sky-guide moons. Random

@@ -1,3 +1,4 @@
+import { checkTransitSite } from './check-transit-site.mjs';
 import { checkSpokenStops } from './check-spoken-stops.mjs';
 import { checkEclipseMaps } from './check-eclipse-maps.mjs';
 import { checkTitanFlight, checkTitanVisibility, checkKrakenTurn } from './check-titan-visibility.mjs';
@@ -65,6 +66,7 @@ function install(vrOnly) {
         window.entrySky.push(stars);
       }
       window.eye = cam;
+      window.ioSource ??= m => gl.properties.get(m.material).uniforms?.localMoons?.value?.find(v=>v.w>0&&v.w<.06)?.toArray();
       window.xr = gl.xr;
       window.jupiterClouds = () => {
         const globe = s.getObjectByName('planet-axis-jupiter')?.children.find(
@@ -4382,9 +4384,7 @@ try {
         await p.waitForTimeout(800);
         assert.deepEqual(await at(),stopped);
         if(process.env.SHOTS)await p.screenshot({path:'/tmp/io-held-'+(room?'room':'vr')+'.png'});
-        await say('Resume');
-        await p.waitForTimeout(700);
-        assert.notDeepEqual(await at(),stopped);
+        await checkTransitSite(p,{room,say,select,context,at,stopped,alignment});
         assert.deepEqual(guideErrors,[]);
         console.log(room?'Room':'VR','Io link, full transit and resume passed');
       } catch(error) {

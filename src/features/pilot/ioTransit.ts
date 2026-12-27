@@ -62,11 +62,11 @@ export function shadowCenter(io: Vector3, center: Vector3, sun: Vector3, radius:
   return true;
 }
 
-export function shadowReport(hit: Vector3 | null, center: Vector3, observer: Vector3) {
-  if (!hit) return 'The center of Io’s shadow misses Jupiter.';
+export function shadowReport(hit: Vector3 | null, center: Vector3, observer: Vector3, moon: 'Io' | 'Europa' = 'Io') {
+  if (!hit) return `The center of ${moon}’s shadow misses Jupiter.`;
   const facing = right.subVectors(hit, center).dot(observer) > right.dot(hit);
   return (
-    'The center of Io’s shadow falls on Jupiter’s ' +
+    `The center of ${moon}’s shadow falls on Jupiter’s ` +
     (facing ? 'observer-facing hemisphere.' : 'far hemisphere.')
   );
 }

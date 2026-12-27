@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+
+// Start on the external model, held just inside Jupiter's limb.
+export async function checkTransitSite(p, { room, say, select, context, at, stopped, alignment }) {
+  await say('Watch from Europa');
+  if (room) {
+    await context('Choose Go to space');
+    assert.ok(!(await p.evaluate(() => !!scene.getObjectByName('surface-tiles-europa'))));
+    await say('Show controls');
+    await p.waitForFunction(() => panels()['Go to space'] || panels()['More controls']);
+    if (!(await p.evaluate(() => panels()['Go to space']))) await select('More controls');
+    await select('Go to space');
+    await context('Go to space active');
+    await say('Show controls');
+    if (!(await p.evaluate(() => panels()['Watch from Europa']))) await select('More controls');
+    await select('Watch from Europa');
+  }
+  await context('[VR · Io transit]');
+  await p.waitForFunction(
+    () => scene.getObjectByName('surface-tiles-europa')?.children.length && eye.parent.scale.x < 0.001,
+  );
+  await p.waitForTimeout(900);
+  if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-ice-' + room + '.png' });
+  const measure = () =>
+    p.evaluate(() => {
+      const cone = scene.getObjectByName('Europa sightline');
+      const tip = cone.localToWorld(scene.position.clone().set(0, 0.5, 0));
+      const eyes = eye.cameras.map((c) => scene.position.clone().setFromMatrixPosition(c.matrixWorld));
+      const center = eyes[0].clone().lerp(eyes[1], 0.5);
+      const disks = {};
+      scene.traverseVisible((m) => {
+        const id = m.userData.destination?.id;
+        if (m.geometry?.type !== 'SphereGeometry' || !['io', 'jupiter'].includes(id)) return;
+        disks[id] = {
+          mesh: m,
+          pos: m.getWorldPosition(tip.clone()),
+          r: m.geometry.parameters.radius * m.getWorldScale(tip.clone()).x,
+        };
+      });
+      const gaps = eyes.map((e) => {
+        const a = disks.io.pos.clone().sub(e),
+          b = disks.jupiter.pos.clone().sub(e);
+        return a.angleTo(b) + Math.asin(disks.io.r / a.length()) - Math.asin(disks.jupiter.r / b.length());
+      });
+      return {
+        offset: center.distanceTo(tip) / eye.parent.scale.x,
+        gaps,
+        visible: cone.parent.visible,
+        io: disks.io.pos.toArray(),
+        blocker: ioSource(disks.jupiter.mesh),
+      };
+    });
+  const first = await measure();
+  console.log('On ice', first);
+  assert.ok(first.gaps.every((n) => Math.abs(n - alignment.gap) < 0.0001));
+
+  assert.ok(first.offset < 0.01 && !first.visible && first.gaps.every((n) => n < 0));
+  const ice = await p.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const after = scene.onAfterRender;
+        scene.onAfterRender = function (renderer, ...args) {
+          scene.onAfterRender = after;
+          after.call(this, renderer, ...args);
+          const gl = renderer.getContext();
+          resolve(
+            eye.cameras.map(({ viewport: { x, y, z: w, w: h } }) => {
+              // The ice at the foot of the frame must have relief. A
+              // mounted tile group can still be culled in the shared frustum.
+              const pixels = new Uint8Array(128 * 96 * 4);
+              gl.readPixels(
+                x + Math.floor(w * 0.16),
+                y + Math.floor(h * 0.12),
+                128,
+                96,
+                gl.RGBA,
+                gl.UNSIGNED_BYTE,
+                pixels,
+              );
+              let contrast = 0;
+              for (let i = 1; i < pixels.length - 16; i += 4)
+                contrast += Math.abs(pixels[i] - pixels[i + 16]);
+              return contrast / (128 * 96);
+            }),
+          );
+        };
+      }),
+  );
+  console.log('Stereo ice contrast', ice);
+  assert.ok(ice.every((n) => n > 1));
+  await say('Why are there two shadows?');
+  await context('A shadow follows the sunlight');
+  const reply = await p.evaluate(() => messages.at(-1));
+  assert.match(reply, /Io’s shadow falls on Jupiter’s observer-facing hemisphere/);
+  assert.match(reply, /Europa’s shadow (?:falls|misses)/);
+  await p.evaluate(() => device.quaternion.set(-0.28, 0, 0, Math.sqrt(1 - 0.28 * 0.28)));
+  await p.waitForTimeout(700);
+  if (process.env.SHOTS) await p.screenshot({ path: '/tmp/io-ground-' + room + '.png' });
+  await p.evaluate(() => device.quaternion.set(0, 0, 0, 1));
+  await say('Back to the model');
+  await p.waitForFunction(
+    () => !!scene.getObjectByName('target-io') && !scene.getObjectByName('surface-tiles-europa'),
+  );
+  await p.waitForTimeout(450);
+  assert.deepEqual(await at(), stopped);
+  await say('Resume');
+  await p.waitForTimeout(700);
+  assert.notDeepEqual(await at(), stopped);
+  await say('Watch the transit from Europa');
+  await p.waitForFunction(
+    () => scene.getObjectByName('surface-tiles-europa')?.children.length && eye.parent.scale.x < 0.001,
+  );
+  const a = await measure();
+  await p.waitForTimeout(1000);
+  const b = await measure();
+  console.log('Moving Io', a.io, b.io, b.blocker);
+  assert.notDeepEqual(a.io, b.io);
+  assert.ok(b.io.every((v, i) => Math.abs(v - b.blocker[i]) < 1e-5));
+  await say('Show controls');
+  const exit = room ? 'Back to my room' : 'Back to transit model';
+  await p.waitForFunction((n) => !!panels()[n] || !!panels()['More controls'], exit);
+  if (!(await p.evaluate((n) => !!panels()[n], exit))) await select('More controls');
+  await select(exit);
+  await p.waitForFunction(
+    () => !!scene.getObjectByName('target-io') && !scene.getObjectByName('surface-tiles-europa'),
+  );
+  assert.notDeepEqual(await at(), stopped);
+}
