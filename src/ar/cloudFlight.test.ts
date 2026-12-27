@@ -195,3 +195,21 @@ it('picks the closest visible moon by angular distance with a small aiming margi
   sky.sunlight.x=0;
   expect(sky.pick(center,center)).toBe(1);
 });
+
+it('converts rotating sky longitudes to the same inertial motion in orbit', () => {
+  const flight = new CloudFlight(new Vector3(), east, false);
+  const sky = flight.sky!;
+  const angles = () => {
+    sky.orbit.angle('jupiter', 1);
+    const spin = sky.orbit.angle('jupiter-spin', 0);
+    return ['io', 'europa', 'ganymede', 'callisto'].map((id, i) =>
+      sky.orbit.angle(id, 0) - spin - sky.longitudes.getComponent(i));
+  };
+  const initial = angles();
+  tick(flight);
+  angles().forEach((offset, i) => expect(offset).toBeCloseTo(initial[i], 10));
+  flight.command('pause', east);
+  const frozen = sky.orbit.angle('amalthea', 0);
+  tick(flight);
+  expect(sky.orbit.angle('amalthea', 1)).toBe(frozen);
+});

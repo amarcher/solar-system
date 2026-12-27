@@ -1759,7 +1759,7 @@ Run `XR_CLOUD=1 XR_LIGHTNING=1 XR_GUIDE=http://localhost:4396 node scripts/check
 
 ### Select a moon from Jupiter’s cloud tops
 
-In VR point a controller or hand at a moon. A gold ring marks the target. Pull the trigger or pinch to focus in orbit. The surface remains a separate choice. Back from that orbit returns to the saved cloud flight in a hover. The staged sky is held while away. The orbital view uses its own clock and scale.
+In VR point a controller or hand at a moon. A gold ring marks the target. Pull the trigger or pinch to focus in orbit. The surface remains a separate choice. Back from that orbit returns to the saved cloud flight in a hover. The cloud flight and orbital close-up share one eight-minute rotation. Pause holds both. The close-up switches to compressed Explore tracks and inclined orbits, so the apparent separations change.
 
 Try “Focus on Europa” and “Back to the clouds”. The guide can also focus a named moon below the horizon. Direct selection checks cloud transmission at the disk center on press. A partially visible limb with a hidden center may not respond.
 
@@ -1769,6 +1769,6 @@ Run the scripted XR cloud test above with `XR_CLOUD_MOON=1` to select Io and che
 
 Open `/planets/jupiter?scene=orbit&clouds=1`. Select Io or Europa above the clouds. Use Back to hover where you left. Jupiter and the moons keep moving through the orbit visit. Try “Which moons are up?”, “Where is Ganymede?”, “Focus on Europa” and “Back to the clouds”.
 
-The default flight uses an illustrated starting alignment, enlarged moons and compressed Explore tracks. Jupiter rotates once per eight minutes at normal flight speed. Directions use the rendered positions and local horizon. Clouds may hide a moon. Explicit site picks, dated Orrery positions and the VR clock are independent.
+The default flight uses an illustrated starting alignment, enlarged moons and compressed Explore tracks. Jupiter rotates once per eight minutes at normal flight speed. Directions use the rendered positions and local horizon. Clouds may hide a moon. Explicit site picks and dated Orrery positions are independent. VR starts from a different staged alignment.
 
 Run `CLOUD_MOONS=1 node scripts/check-guide.mjs http://localhost:4396` against the scripted guide preview. Check a portrait round trip as well. Europa should stay in frame as the camera rises and descends.
