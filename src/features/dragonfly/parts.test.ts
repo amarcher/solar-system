@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { assemblyPart, craftReading } from './parts';
+import { assemblyPart, coastHardware, craftReading } from './parts';
 
 it('selects printed components and leaves the fuselage clear', () => {
   expect(assemblyPart(2, 0.09)).toBe('skids');
@@ -62,4 +62,18 @@ it('distinguishes a ground survey from a physical sample', () => {
   expect(select).toHaveBeenCalledWith('dragns');
   expect(craftReading('Show me the drill', 'dragns', select)).toContain('molecules');
   expect(select).toHaveBeenLastCalledWith('skids');
+});
+
+it('only takes a sea visitor to the dunes on a hardware command', () => {
+  const frame = vi.fn();
+  expect(coastHardware('How big is it?')).toBe(false);
+  for (const question of ['How does Dragonfly collect a sample?', 'How many rotors are there?']) {
+    expect(coastHardware(question)).toBe(true);
+    craftReading(question, undefined, undefined, frame);
+  }
+  expect(frame).not.toHaveBeenCalled();
+  const request = 'Show me Dragonfly’s drill';
+  expect(coastHardware(request)).toBe(true);
+  craftReading(request, undefined, undefined, frame);
+  expect(frame).toHaveBeenCalledOnce();
 });

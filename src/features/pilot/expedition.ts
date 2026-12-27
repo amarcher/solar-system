@@ -225,7 +225,7 @@ export function describeFlight({ pilot, paused, eclipseStatus, skyDate }: Flight
   }
   if (name === 'titan' && aim.mare)
     scene +=
-      ' — Kraken Mare, Titan’s largest northern sea. Methane and ethane are liquid here. The coastline, low mist and wave amplitudes are an artist’s impression. Evidence for waves is indirect. This is separate from the Dragonfly dune exploration. Offer “show me Cassini radar” to see the real seas, “show me Cassini’s glint” for near infrared, or “look at the reflection” to turn toward the simulated glint without steering. ' +
+      ' — Kraken Mare, Titan’s largest northern sea. Methane and ethane are liquid here. The coastline, low mist and wave amplitudes are an artist’s impression. Evidence for waves is indirect. Offer “inspect Dragonfly” to visit the separate dune site, then “back to my spot” to return here. Offer “show me Cassini radar” to see the real seas, “show me Cassini’s glint” for near infrared, or “look at the reflection” to turn toward the simulated glint without steering. ' +
       (aim.cruise?.moving ? 'Flying. ' : 'Hovering. ') +
       (photographic ? 'More shows four coastal previews. Hold or hover to preview, tap to jump or ask “show me the narrows”. Headland, basin and islands also work. These are invented landmarks along a repeating 4.096 km route. ' : '') +
       coastContext(aim)+rainBrief(pilot.shower?.enabled);

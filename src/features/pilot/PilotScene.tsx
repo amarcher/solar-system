@@ -33,7 +33,7 @@ import { useHeadsetRoom } from '../../hooks/useHeadsetRoom';
 import { rainAnswer, rainSource, drySky, wetSky, weatherChange } from './titanRain';
 import { compareMist, fogSource, hazeSource } from './titanMist';
 import { TideProfile } from './TideProfile';
-import { craftReading, hardware, detectorNote, sampleNote, type CraftPart } from '../dragonfly/parts';
+import { coastHardware, craftReading, hardware, detectorNote, sampleNote, type CraftPart } from '../dragonfly/parts';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { inspectFrom, showPart } from '../dragonfly/inspection';
 import { newsQuery, newsTopic } from '../../voice/newsTopic';
@@ -177,7 +177,7 @@ function planetArrival(planet: FlightPlanet, reduced: boolean, route?: ReturnTyp
   }
   return { place, aim: reduced ? neutral() : { ...neutral(), cruise: launch(planet) } };
 }
-type Entry = { fromReading?: IoSite; fromMap?: MapOrigin; fromSite?: boolean; place: Place; aim: Aim; step: number };
+type Entry = { coast?: { aim: Aim; paused: boolean }; fromReading?: IoSite; fromMap?: MapOrigin; fromSite?: boolean; place: Place; aim: Aim; step: number };
 // A staged Explore alignment, independent of the dated Orrery.
 const ringPlane = new URLSearchParams(location.search).get('shot') === 'ring-plane';
 const iceShot =
@@ -1001,6 +1001,11 @@ function Flight({ host, saved }: FlightProps) {
   }
   function returnToDunes() {
     close();
+    if (entry.coast) {
+      setPaused(entry.coast.paused);
+      setEntry({ ...entry, aim: entry.coast.aim, coast: undefined });
+      return 'Returning to your spot at Kraken Mare without starting flight.';
+    }
     setEntry({ ...entry, aim: { ...entry.aim, dragonfly: undefined } });
     return 'Returning to the same view on Titan.';
   }
@@ -1049,6 +1054,20 @@ function Flight({ host, saved }: FlightProps) {
   }
   function enterInspection(part?: CraftPart) {
     if (entry.aim.dragonfly) return 'Already inspecting Dragonfly.';
+    if (titan && entry.aim.mare) {
+      const aim = duneApproach(true);
+      const inspection = inspectFrom(aim);
+      if (!inspection) return 'The parked model is unavailable.';
+      aim.dragonfly = part ? showPart(inspection, part) : inspection;
+      // A visit is a detour. Keep the live weather and the previous site
+      // stack, but do not restart a flight when the visitor returns.
+      const coast = { ...entry.aim, course: undefined, shoreRun: undefined };
+      if (coast.cruise) coast.cruise = { ...coast.cruise, moving: false, speed: 0 };
+      takeAim(coast, place);
+      close();
+      setEntry({ ...entry, aim, coast: { aim: coast, paused: scenePaused } });
+      return 'Inspecting Dragonfly at the separate illustrated dune site. Wait for the model. Say “back to my spot” to return to Kraken Mare.';
+    }
     if (overDunes && entry.aim.descent) return 'Still descending. Ask again after touchdown.';
     const inspection = overDunes && inspectFrom(entry.aim);
     if (inspection && !modelReady) return 'Dragonfly is not visible yet.';
@@ -1989,6 +2008,10 @@ function Flight({ host, saved }: FlightProps) {
         return request === 'off' ? 'Gravity guide hidden.' : pullExplanation(request, acceleration);
       }
     }
+    if (titan && entry.aim.mare && coastHardware(question)) {
+      const answer = craftReading(question, undefined, undefined, enterInspection);
+      if (answer) return answer;
+    }
     if (overDunes) {
       const spin=drive.command(question);
       if(spin)return spin;
@@ -2892,6 +2915,7 @@ function Flight({ host, saved }: FlightProps) {
                 {jupiterDisk && button('tidal',jupiterDisk.tideLabel,()=>{jupiterDisk.toggleTide();close();},jupiterDisk.tideVisible)}
                 {jupiterDisk && button('angular',diskLabel,()=>{jupiterDisk.toggle(); close();},jupiterDisk.natural)}
                 {world==='mars' && button('radar',place.olympus?'Olympus Mons route map':'Melas Chasma route map',()=>openMelas())}
+                {titan && entry.aim.mare && button('rotor', 'Inspect Dragonfly', inspectDragonfly)}
                 {overDunes &&
                   modelReady &&
                   !entry.aim.dragonfly &&

@@ -274,7 +274,7 @@ function describeView(id: string | null, view: ArControls | null) {
   const scene = arSceneContext(id, view?.virtual, view?.orbits, view?.alignment, view?.transit,
     view?.surface, view?.seaPaused, view?.observation, view?.savedSite,view?.titanMotion,view?.titanIR,view?.ioFlex,view?.spaceOn) +
       (view?.insideIo?' '+ioInteriorBrief+' '+(view.forcing ?? ''): id==='io' && !view?.surface?' '+ioInteriorHint:'')+
-      (view?.surface==='kraken'?rainBrief(view.raining):'') +
+      (view?.surface==='kraken'?rainBrief(view.raining)+' Offer “inspect Dragonfly” to visit the separate dune site. Say “back to my spot” to return here.':'') +
       (view?.fromMap ? ' Say “back to the map” to restore the image and its zoom.' : '');
   if (view?.duneMarker) return scene + ' Dune marked. Select the landing icon or say “land there” to step to it. Say “cancel marker” to stay.';
 
@@ -463,7 +463,7 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           if(controls.current?.craftStatus==='ready')return 'Already inspecting Dragonfly.';
           if(controls.current?.byVehicle)return 'Already beside Dragonfly.';
           const view=controls.current;
-          if(view?.inspectDragonfly())return view.surface?'Stepping closer on the dunes.':'Opening the Dragonfly miniature.';
+          if(view?.inspectDragonfly())return view.surface==='kraken'?'Opening Dragonfly at the separate dune site. Say “back to my spot” to return to Kraken Mare.':view.surface?'Stepping closer on the dunes.':'Opening the Dragonfly miniature.';
           return 'Focus Titan on the floating model or stand near Dragonfly on the dunes in VR first.';
         }
         if (scene==='orbit') return controls.current?.orbitTitan()

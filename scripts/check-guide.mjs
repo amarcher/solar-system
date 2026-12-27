@@ -868,6 +868,46 @@ try {
     await browser.close();
     process.exit(0);
   }
+  if (process.env.COAST_CRAFT) {
+    await p.goto('/?scene=kraken&rain=1',{waitUntil:'networkidle'});
+    await p.keyboard.press('v');
+    await p.getByRole('button',{name:'Talk to Stella',exact:true}).first().click();
+    await p.waitForFunction(()=>window.session && updates.some(m=>m.includes('Kraken Mare')));
+    const say=message=>p.evaluate(message=>session.onMessage({source:'user',message}),message);
+    const shot=async label=>{
+      await p.waitForTimeout(750);
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'-'+label+'.png'});
+    };
+    const coastPosition=async()=>{
+      await p.waitForFunction(()=>scenes.some(s=>{
+        const u=s.getObjectByName('Dragonfly LV')?.material.uniforms;
+        return u?.mare.value && u.rain.value>0;
+      }));
+      return p.evaluate(()=>scenes.map(s=>s.getObjectByName('Dragonfly LV')).find(Boolean).material.uniforms.gridCenter.value.toArray());
+    };
+    await say('Show me the narrows');
+    await shot('coast');
+    await say('Inspect Dragonfly');
+    await shot('inspect');
+    const reply=await p.evaluate(()=>updates.at(-1));
+    console.log(reply.slice(0,150));
+    assert.ok(reply.includes('Inspecting Dragonfly'));
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Dragonfly LV')?.material.uniforms.parked.value===1));
+    await say('Back to my spot');
+    await p.waitForFunction(()=>updates.at(-1)?.includes('Kraken Mare'));
+    await shot('back');
+    const spot=await coastPosition();
+    await say("Show me Dragonfly’s drill");
+    await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Dragonfly LV')?.material.uniforms.craftFocus.value===3));
+    await shot('drill');
+    await say('Back to my spot');
+    await p.waitForFunction(()=>updates.at(-1)?.includes('Kraken Mare'));
+    assert.deepEqual(await coastPosition(),spot);
+    assert.deepEqual(errors,[]);
+    console.log('Coast inspection, drill and return passed',spot);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.DRAGNS) {
     const link = 'https://science.nasa.gov/directorates/smd/nasas-dragonfly-gears-up-to-probe-titan-element-by-element/';
     await p.clock.setFixedTime(new Date('2026-12-21T12:00Z'));
