@@ -756,7 +756,8 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     if (fromJuno) url.searchParams.delete('story');
     const fromLandingMap = next === 'titan' && history.state?.dragonflyStory && url.searchParams.get('observation') === 'dragonfly';
     const fromGlint = next === 'kraken' && history.state?.cassiniStory && url.searchParams.get('observation') === 'sunglint';
-    if (fromLandingMap || fromGlint) url.searchParams.delete('observation');
+    const fromRadar = next === 'kraken' && url.searchParams.get('observation') === 'cassini';
+    if (fromLandingMap || fromGlint || fromRadar) url.searchParams.delete('observation');
     url.searchParams.set('scene',scene);
     if (next === 'inside-io') url.searchParams.set('section', 'io');
     else url.searchParams.delete('section');
@@ -770,7 +771,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
     else url.searchParams.delete('pull');
     if (stop) url.searchParams.set('alignment', stop);
     else url.searchParams.delete('alignment');
-    history.pushState({...history.state,fromExplorer:true,detectorStory:next==='dragns',dragonflyStory:!!fromLandingMap,cassiniStory:!!fromGlint,junoStory:fromJuno},'',url);
+    history.pushState({...history.state,fromExplorer:true,detectorStory:next==='dragns',dragonflyStory:!!fromLandingMap,cassiniStory:!!fromGlint,fromRadar,junoStory:fromJuno},'',url);
     setFactsFor(null);setToolbarOpen(false);setFlight(null);setExpedition(scene);
   }, [canExplore]);
   const openIoSite = (message: string) => {
@@ -833,7 +834,7 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   // Keep the radar crop through lazy pilot startup, just as we keep
   // the ocean visible during the handoff to Europa's tide camera.
   const [departingMap, setDepartingMap] = useState<MapView>();
-  const holdingMap = departingMap && expedition === 'titan' && !flight;
+  const holdingMap = departingMap && (expedition === 'titan' || expedition === 'kraken') && !flight;
   if (departingMap && !holdingMap) setDepartingMap(undefined);
   const dragonfly = useDragonfly(view => {
     if (flight?.pilot.visitTitanMap && expedition !== 'eclipse') flight.pilot.visitTitanMap(view);
@@ -844,7 +845,17 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
   }, view => {
     if (flight?.pilot.aim.mare) return;
     if (flight?.pilot.visitTitanMap && expedition !== 'eclipse') flight.pilot.visitTitanMap(view);
-    else startFlight('kraken');
+    else {
+      // A map opened from the overview has no PilotScene to keep its
+      // return point. Let browser Back and Stella restore the same crop.
+      if (!flight && canExplore && (view === 'polar' || view === 'kraken')) {
+        const url = new URL(location.href);
+        url.searchParams.set('observation', 'cassini');
+        history.replaceState({...history.state, radarCrop: view}, '', url);
+        setDepartingMap(view);
+      }
+      startFlight('kraken');
+    }
   });
   const visibleMap = dragonfly.displayed ?? (holdingMap ? departingMap : undefined);
   // Resolve current planet/moon from nav state
@@ -1592,9 +1603,9 @@ function App({ lab, setLab }: { lab: number | null; setLab: (time: number | null
           const evidence=junoEvidence(message);
           if (evidence) return evidence;
         }
-        if (flight && !flight.pilot.returnToMap && (history.state?.dragonflyStory || history.state?.cassiniStory) && history.state?.fromExplorer && backToTitanMap(message)) {
+        if (flight && !flight.pilot.returnToMap && (history.state?.dragonflyStory || history.state?.cassiniStory || history.state?.fromRadar) && history.state?.fromExplorer && backToTitanMap(message)) {
           history.back();
-          return history.state?.cassiniStory ? 'Returning to the Cassini image.' : 'Returning to the NASA landing map.';
+          return history.state?.cassiniStory || history.state?.fromRadar ? 'Returning to the Cassini image.' : 'Returning to the NASA landing map.';
         }
         if (flight?.pilot.returnToMap && backToTitanMap(message)) {
           flight.pilot.returnToMap();

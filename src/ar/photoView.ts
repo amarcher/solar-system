@@ -561,6 +561,7 @@ export function landmarkOffset(uv: number, span: number) {
 // never supplies a landing coordinate, even when the image is enlarged.
 export function titanPhotoSite(view: PhotoView) {
   if (!('instrument' in view.image) || view.status !== 'ready') return;
+  if (view.marker && (view.feature === 'Punga Mare' || view.feature === 'Ligeia Mare')) return;
   if (view.image === apollo || view.image === earthset || view.image === haumea || view.image === selfie || view.image === odyssey || view.relief || view.rover || view.divider || view.player || view.image.instrument === 'stis' || view.image.instrument === 'io' || view.image.instrument === 'opal' || view.image.instrument === 'disr' || view.image.instrument === 'disr-descent' || view.image.instrument === 'channels') return;
   return view.image.instrument === 'landing' || view.image.instrument === 'selk-radar' ? 'titan' : 'kraken';
 }
@@ -568,6 +569,7 @@ export function titanPhotoSite(view: PhotoView) {
 export function photoVisitRequest(view: PhotoView, message: string) {
   const site = titanPhotoSite(view);
   if (!site) return;
-  const command = mapCommand(message, site === 'titan' ? 'region' : 'kraken');
+  const radar = 'instrument' in view.image && view.image.instrument === 'radar';
+  const command = mapCommand(message, site === 'titan' ? 'region' : radar ? 'kraken' : 'vims');
   if (command === 'land' || command === 'flyover') return site;
 }

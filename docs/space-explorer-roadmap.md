@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Step from Cassini radar into Kraken Mare
+
+[Open the northern seas](https://spaceexplorer.tech/?observation=cassini). Zoom to Kraken Mare and choose the flight arrow. Browser Back restores the crop. With Stella, say “Show me Cassini radar”, “Find Kraken Mare”, “Take me there”, then “Back to the map”. The full polar view defaults to Kraken Mare. A marker on Ligeia or Punga does not stand in for Kraken Mare. The coast is an imagined scene with no exact location on the mosaic.
+
+In room mode, the window icon or “Take me there” opens a view through to the moving sea. Close it to restore the marker. Selecting the star enters the scene. In VR the visit starts in a stationary hover. From Kraken Mare ask “Another one?” to hear about Io without changing scenes. From Io’s volcanic plains the same request offers Titan.
+
+Use `STRANGE=1 node scripts/check-guide.mjs http://localhost:4396` for the web conversation and return from orbit. Use `RADAR_VISIT=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs` and repeat with `ROOM_GUIDE=1` to check the marker, window, entry and return. These tests simulate voice and headset poses. Physical passthrough and live speech still need testing.
+
 ### Ask Stella for the strangest place in the solar system
 
 Ask “What’s the strangest place in the solar system?” from the opening view. Try “How do we know?” and “Yes” for Cassini radar, or “Take me there” for the illustrated Kraken Mare. At [Kraken Mare](https://spaceexplorer.tech/?scene=kraken), try the same question to hear about Io. “Show me the evidence” opens Juno’s hot spot map. “Why is Io so hot?” offers the exaggerated tide model. In a surface scene you can press V and type instead. The suggestion expires after 45 seconds or a change of scene. Room mode offers the map instead of asking for a landing.

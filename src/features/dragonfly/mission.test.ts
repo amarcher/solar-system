@@ -122,3 +122,11 @@ it('keeps Selk radar requests explicit outside the mosaic and reversible inside'
   expect(mapCommand('Back to the landing map', 'dunes')).toBe('selk');
   expect(mapBrief('dunes')).toContain('echo strength');
 });
+
+it('limits relative travel to the north polar map and its Kraken crop', () => {
+  expect(mapCommand('Stella, take me there!', 'polar')).toBe('flyover');
+  expect(mapCommand('Can you take us there?', 'kraken')).toBe('flyover');
+  for (const view of ['punga', 'ligeia', 'coast', 'survey', 'selk', 'vims', undefined] as const)
+    expect(mapCommand('Take me there', view)).toBeUndefined();
+  expect(mapCommand('Do not take me there', 'kraken')).toBeUndefined();
+});

@@ -263,7 +263,7 @@ try {
     }
     if (audio) {
       await p.evaluate(() => device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
-    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.STRANGE || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.SELFIE || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
+    } else if (process.env.SHADOW_JOURNEY || process.env.XR_EARLY_COAST || process.env.XR_LUNAR || process.env.LUNAR_TIDE || process.env.DISR || process.env.IO_CONTACT || process.env.PLUME_STORY || process.env.GAIA || process.env.SUNSETS || process.env.XR_CLOUD || process.env.XR_JOURNEY || process.env.XR_RING_ICE || process.env.XR_SPACE || process.env.DRAGNS || process.env.NEWS_TOOL || process.env.RADAR_VISIT || process.env.STRANGE || process.env.UNSEEN || process.env.DIRECT_TIDE || process.env.GLINT_STORY || process.env.JUNO_STORY || process.env.DRAGON_STORY || process.env.MELAS || lesson === 'craft' || process.env.HOLD_SOURCE || process.env.APOLLO || process.env.LUNAR_GALLERY || process.env.SELFIE || process.env.ODYSSEY || process.env.EARTHSET || process.env.HAUMEA || process.env.ROVER || process.env.BENNU || process.env.CLIPPER || process.env.ESCAPADE || process.env.TERRA || process.env.EARTH_VIEW || process.env.RING_LIGHT || process.env.CORONAGRAPH || process.env.OPAL || process.env.IO_DESCENT || process.env.PULL_TRANSITION || process.env.XR_START || process.env.XR_NEARBY || process.env.WORLD_PEEK || process.env.ROMAN_VIEWS || process.env.HEADLINES || process.env.NEWS_DATES || process.env.LINEUP || process.env.TIDAL_VIEWS || process.env.CASSINI || process.env.ARCHIVE || process.env.PHOTOS || process.env.CYCLE_SITE || process.env.MOON_ECLIPSE || process.env.MOON_STEP || process.env.MOON_SITE || process.env.TITAN_READINGS || process.env.PACE || process.env.VOYAGER || process.env.DUNE_SITE || process.env.DRAGONFLY || process.env.JIRAM || process.env.MINIATURE) {
       await p.evaluate(()=>device.quaternion.set(-Math.sin(.25),0,0,Math.cos(.25)));
       await p.waitForTimeout(500);
       await p.evaluate(()=>device.quaternion.set(0,0,0,1));
@@ -3305,6 +3305,54 @@ try {
       assert.ok(await p.evaluate(() => xr.isPresenting && eye.cameras.length === 2));
       assert.deepEqual(guideErrors, []);
       console.log(room ? 'AR' : 'VR', 'Spoken selection kept the stereo scene active');
+      await browser.close();
+      process.exit(0);
+    }
+    if (process.env.RADAR_VISIT) {
+      await p.waitForFunction(()=>window.guide);
+      await p.evaluate(()=>{window.initial=xr.getSession();window.call=guide;});
+      await say('What is the strangest place in the solar system?');
+      await context('My pick is Titan');
+      await say('How do we know?');
+      await context('Cassini sent radar');
+      await say('Yes');
+      await context('PIA17655');
+      await say('Find Kraken Mare');
+      await context('gold ring marks Kraken Mare');
+      await p.waitForTimeout(650);
+      const shot=async label=>{
+        if(process.env.SHOTS)await p.screenshot({path:'/tmp/radar-'+label+'-'+(room?'ar':'vr')+'.png'});
+      };
+      await shot('before');
+      await p.evaluate(()=>{messages.length=0});
+      await say('Take me there');
+      await context(room?'circular window':'Hovering at Kraken Mare');
+      await p.waitForTimeout(1700);
+      await shot('visit');
+      assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+      await say(room?'Close the window':'Back to the map');
+      await context('gold ring marks Kraken Mare');
+      await p.waitForTimeout(650);
+      await shot('after');
+      assert.deepEqual(guideErrors,[]);
+      if (room) {
+        await select('Window to Kraken Mare');
+        await p.waitForFunction(()=>!!panels()['Enter Kraken Mare']);
+        await select('Enter Kraken Mare');
+        await context('rocky bank of Kraken Mare');
+        await p.waitForTimeout(1600);
+        await shot('enter');
+        await p.evaluate(()=>{messages.length=0});
+        await say('Back to the map');
+        await context('gold ring marks Kraken Mare');
+      }
+      await say('Find Ligeia Mare');
+      await context('gold ring marks Ligeia Mare');
+      await p.waitForTimeout(500);
+      assert.ok(await p.evaluate(()=>!panels()['Window to Kraken Mare'] && !panels()['Hover over Kraken Mare']));
+      assert.ok(await p.evaluate(()=>initial===xr.getSession() && call===guide));
+      assert.deepEqual(guideErrors,[]);
+      console.log(room?'AR':'VR','Returned to Kraken Mare marker within the same session');
       await browser.close();
       process.exit(0);
     }

@@ -32,7 +32,7 @@ function strangeRequest(text: string, previous?: StrangeWorld) {
   if (visit.test(text) && (named || /^(?:something|somewhere) (?:strange|weird|unusual)$/.test(subject)))
     return 'visit';
   if (!previous) return;
-  if (/^(?:something else|another idea|another suggestion|what else|any other ideas|another one|what about another one)$/.test(text))
+  if (/^(?:something else|another idea|another suggestion|what else|any other ideas|another one|what about another one|another strange (?:place|world|moon))$/.test(text))
     return 'another';
   if (/^(?:how do (?:we|you|scientists) know(?: that)?|is that real|what(?:'s| is) the evidence)$/.test(text))
     return 'explain';
@@ -54,6 +54,13 @@ export function strangeSuggestion(
   if (fresh && /^show (?:me|us) the (?:evidence|data|measurements)$/.test(text)) {
     if (context.current === 'kraken') return { target: strangePlaces.titan.observation };
     if (context.current === 'io-plains') return { target: strangePlaces.io.observation };
+  }
+  // Arrival consumes the offer. Resolve only a specific request for another
+  // pick from the visible stop. A bare yes must never cause a second trip.
+  if (fresh && /^(?:another one|what about another one|another strange (?:place|world|moon))$/.test(text)) {
+    if (context.current === 'kraken') previous = 'titan';
+    if (context.current === 'io-plains' || context.current === 'io-heat' || context.current === 'io-flex')
+      previous = 'io';
   }
   const namedIo = /^why is io (?:so )?hot$/.test(text);
   const action = namedIo ? 'cause' : strangeRequest(text, previous);

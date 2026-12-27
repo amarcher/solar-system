@@ -225,6 +225,8 @@ function describeView(id: string | null, view: ArControls | null) {
   if (view?.ringVisit) return view.ringVisit.brief();
   if (view?.rock) return view.rock.brief() + ' Select Bennu to approach Nightingale. Select again for the whole asteroid. Drag to rotate and spread two hands to magnify.';
   if (view?.photo) {
+    if (view.previewWorld && !view.virtual && titanPhotoSite(view.photo) === 'kraken')
+      return photoBrief(view.photo, false) + ' Offer “take me there” to open a window onto an imagined Kraken Mare in the room. Closing it restores the map.';
     const site = view.virtual && titanPhotoSite(view.photo);
     return photoBrief(view.photo,view.virtual) + (view.jezero ? ' ' + view.jezero.brief : '') + (view.photo.earth && view.photo.status === 'ready'
       ? windBrief(view.photo.winds, view.windGrid, view.reducedWinds) : '') + (site === 'titan'
@@ -391,6 +393,8 @@ export function useArStella(controls: RefObject<ArControls | null>) {
           || scene === 'europa' || scene === 'jupiter-horizon' || (scene && isFlyover(scene));
         if (surfaceRequest && !view?.virtual) {
           if (!view) return 'The scene is loading. Wait for the model.';
+          if (scene === 'kraken' && view.photo && view.previewWorld?.('kraken'))
+            return 'Opening a window to Kraken Mare in the room. Wait for confirmation. Only the visitor can enter.';
           if(view.diveEntry) {
             view.requestControls('show');
             return 'The star enters the shared ocean only. End the journey before choosing a different destination.';
