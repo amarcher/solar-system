@@ -1,5 +1,5 @@
 import { Vector2 } from 'three';
-import { surveyDuration } from '../features/dragonfly/survey';
+import { pickSurvey, surveyDuration, surveyPose } from '../features/dragonfly/survey';
 import { coastSource, radarSource, vimsSource, seas } from '../features/dragonfly/mission';
 
 // These are instrument plates, not tangent-plane sky exposures.
@@ -10,6 +10,21 @@ export function coastView(mode: CoastMode, previous?: CoastView): CoastView {
   return { mode, route: mode === 'survey' || !!previous?.route,
     clock: previous && !replay ? previous.clock : {value:0} };
 }
+// The relief plane covers a 768-pixel crop, with UV origin at lower left.
+export const reliefCrop = { x: 1476, y: 1351, size: 768 };
+export function onReliefMarker(uv: Vector2, seconds: number) {
+  const { x, y, size } = reliefCrop;
+  const pose = surveyPose(seconds);
+  return Math.hypot(x + uv.x * size - pose.x * 2746, y + (1 - uv.y) * size - pose.y * 2687) <= 22;
+}
+export function reliefTime(uv: Vector2, dragging = false) {
+  const { x, y, size } = reliefCrop;
+  return pickSurvey(x + uv.x * size, y + (1 - uv.y) * size, dragging ? Infinity : 28);
+}
+export function seekCoast(coast: CoastView, seconds: number): CoastView {
+  return { mode: coast.mode === 'coast' ? 'coast' : 'aerial', route: true, clock: {value: seconds} };
+}
+
 export const cassini = {
   coast: {
     instrument: 'coast', label: 'Kraken Mare · Radar',

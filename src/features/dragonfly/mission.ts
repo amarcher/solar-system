@@ -86,11 +86,11 @@ export function mapBrief(view: MapView) {
       : 'Offer “compare the pebbles”. ' + (view === 'huygens'
         ? 'Offer “zoom in” for the pebbles.' : 'Enlarged foreground. Offer “zoom out”.')) + ' Source ' + huygens.source;
   if (view === 'survey')
-    return 'Following an illustrative high-altitude route across Kraken Mare. Cassini radar colors guide the broad shoreline. The light, terrain, flight speed and route are invented. Offer “pause here” to hold or “show the radar” to see the route on Cassini’s mosaic.';
+    return 'Following an illustrative high-altitude route across Kraken Mare. Cassini radar colors guide the broad shoreline. The light, terrain, flight speed and route are invented. Offer “jump to the middle” to pause halfway or “show the radar” to see the route on Cassini’s mosaic.';
   if (view === 'aerial')
     return 'Artist’s aerial view of northern Titan. The broad shoreline is estimated from the colors of Cassini radar mosaic PIA17655. Haze, sunlight, topography and fine details are imagined. The visitor can pan, so do not identify the current bay. Offer “follow the coastline” to fly across Kraken Mare, “show the radar” for the same center or “fly over Kraken Mare” for a separate invented low flight.';
   if (view === 'coast')
-    return 'Unlabeled Cassini radar mosaic of Titan’s north, NASA PIA17655. Dark blue or black marks liquid, brown marks land. False color. The visitor can pan and pinch, so do not assume which coast is centered. Say “tilt the map” for an illustrated perspective or “show the labels” to return to Kraken Mare. The illustrated flyover has no measured location on this map.';
+    return 'Unlabeled Cassini radar mosaic of Titan’s north, NASA PIA17655. Dark blue or black marks liquid, brown marks land. False color. The visitor can pan and pinch, so do not assume which coast is centered. Say “jump to the middle” to mark the illustrated route. Drag the gold dot to choose a point and say “resume” to fly from there. Say “tilt the map” for an illustrated perspective or “show the labels” to return to Kraken Mare. The illustrated flyover has no measured location on this map.';
   if (view === 'vims' || view === 'glint')
     return (
       'Cassini near-infrared mosaic, August 21, 2014, NASA PIA18432. ' +

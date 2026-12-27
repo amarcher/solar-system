@@ -4600,6 +4600,11 @@ try {
       await say('Show me the original radar');
       await wait('Unlabeled Cassini radar');
       await p.locator('.dragonfly-map__coast canvas').waitFor({state:'detached'});
+      await say('Jump to the middle');
+      const routeY = () => p.evaluate(() => document.querySelector('.dragonfly-map__coast svg g')?.transform.baseVal[0].matrix.f);
+      await p.waitForFunction(() => Math.abs(document.querySelector('.dragonfly-map__coast svg g')?.transform.baseVal[0].matrix.f - 1765) < .01);
+      await p.waitForTimeout(550);
+      assert.ok(Math.abs(await routeY()-1765) < .01);
       await say('Show the labels');
       await wait('Centered on Kraken Mare');
       await say('Show me Cassini’s glint');

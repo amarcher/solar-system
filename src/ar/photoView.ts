@@ -34,7 +34,8 @@ import { Vector3, Vector2 } from 'three';
 import { ROMAN_GALACTIC_CENTER } from "../data/romanGalacticCenter";
 import { orionDivider, orionPair, orionOffer, orionComparison, Plate, globules, northern, supernova, mosaicFor } from '../features/atlas/mosaics';
 import { archiveRequest as telescopeRequest, adjacentPhoto as adjacentTelescope } from '../features/atlas/targets';
-import { cassini, coastView, pinpoint } from './cassini';
+import { surveyRequest } from '../features/dragonfly/survey';
+import { cassini, coastView, pinpoint, seekCoast } from './cassini';
 export { archive } from '../features/atlas/targets';
 import { anchorInFront } from './arPlacement';
 
@@ -297,6 +298,7 @@ export function photoBrief(view: PhotoView, immersive=false) {
       view.coast.mode === 'coast' ? 'Cassini radar crop of Kraken Mare.' : 'Kraken Mare relief model. The coast is estimated from radar colors. All heights and lighting are imagined.',
       view.coast.mode === 'survey' ? 'A marker follows an illustrative route. Offer “pause here” or “show the radar”.' :
         'Tap the map to switch between radar and relief. Offer “follow the coast” or “back”.',
+      view.coast.route ? 'Select or drag the gold route to pause at a point. Say “resume” to continue.' : 'Say “jump to the middle” to mark the route.',
       image.credit, image.source,
     ].join(' ');
     const radar = image.instrument === 'radar';
@@ -335,6 +337,10 @@ export function photoBrief(view: PhotoView, immersive=false) {
 // origin is at the lower left. Each of these landmarks fits a 3× crop.
 export function pointOut(view: PhotoView, message: string): PhotoView | undefined {
   if (view.status !== 'ready') return;
+  if (view.coast) {
+    const seconds = surveyRequest(message);
+    if (seconds !== undefined) return { ...view, coast: seekCoast(view.coast, seconds), credits: false };
+  }
   const text = message.trim().toLowerCase().replace(/^stella,? /, '').replace(/[.?!]+$/, '');
   if (view.image === apollo) {
     const action = apolloCommand(message, true);

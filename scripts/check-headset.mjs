@@ -6468,10 +6468,39 @@ try {
       await p.waitForTimeout(1400);
       assert.deepEqual(await relief(),[0,...held.slice(1)]);
       await p.screenshot({path:'/tmp/plate-'+(room?'ar':'vr')+'.jpg',quality:95});
-      await say('Resume');
+      // Move along the actual radar track with a controller, without
+      // toggling the relief or accidentally resuming playback.
+      const aimRoute = (x, y) => p.evaluate(([x,y]) => aimAt('Kraken relief',0,false,.22,[
+        ((x-1476)/768-.5)*1.36, (.5-(y-1351)/768)*1.36, 0,
+      ]), [x,y]);
+      await aimRoute(1886,1954);
+      await p.waitForTimeout(240);
+      await p.evaluate(()=>trigger(1));
+      await p.waitForTimeout(200);
+      for (const point of [[1906,1895],[1886,1825],[1847,1765],[1864,1692],[1854,1610]]) {
+        await aimRoute(...point);
+        await p.waitForTimeout(120);
+      }
+      await p.evaluate(()=>trigger(0));
+      await p.waitForTimeout(350);
+      const moved = await relief();
+      console.log('Kraken after drag', moved);
+      assert.equal(moved[0],0);
+      assert.ok(Math.abs(moved[2] - (1-(1610-1351)/768)) < .025);
+      await p.screenshot({path:'/tmp/seek-'+(room?'ar':'vr')+'.jpg',quality:95});
+      await say('Jump to the middle');
+      await p.waitForFunction(()=>Math.abs(scene.getObjectByName('Kraken relief').material.uniforms.marker.value.y - (1-(1765-1351)/768)) < .001);
+      const middle = await relief();
+      await p.waitForTimeout(400);
+      assert.deepEqual(await relief(), middle);
+      await aimRoute(1847,1765);
+      await p.waitForTimeout(250);
+      await p.evaluate(()=>trigger(1));
+      await p.waitForTimeout(130);
+      await p.evaluate(()=>trigger(0));
       await context('A marker follows');
       await p.waitForTimeout(900);
-      assert.ok((await relief())[2]>held[2]);
+      assert.ok((await relief())[2]>middle[2]);
       console.log('Kraken route',start,held,await relief());
       await say('Show me Kraken Mare on the map');
       await context('gold ring marks Kraken Mare');

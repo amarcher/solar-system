@@ -2,6 +2,14 @@
 
 **Go anywhere. Ask anything. See for yourself.**
 
+### Choose where to resume over Kraken Mare
+
+[Start the coastal flight](https://spaceexplorer.tech/?observation=survey), then use Back or Escape to see the route on Cassini radar. Drag the gold marker or pick a spot on the line. Tap the marker to fly from there. With radar focused, Page Up and Page Down step by two seconds. Space resumes. Free panning and zooming leave the route. In VR or room view, follow the coast on the relief map, then use the same gold marker on the relief or radar. Ask Stella “Jump to the middle”, “Go to 12 seconds” or “Resume”.
+
+The route is a 32-second illustration on the [PIA17655 mosaic](https://science.nasa.gov/resource/titans-north-unannotated/). The path is separate from the imagined low flight. The initial chart is an observation. The heights, lighting and route are illustrative.
+
+Run `BASE_URL=http://localhost:4481 node scripts/check-coast.mjs` and `BASE_URL=http://localhost:4481 node scripts/check-survey.mjs` on a build. For scripted Stella use `RADAR=1 node scripts/check-guide.mjs http://localhost:4396` and `CASSINI=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4481`. Repeat with `ROOM_GUIDE=1` for simulated passthrough.
+
 ### Find the star shaping the wings of S106
 
 [Open the story](https://spaceexplorer.tech/?story=s106) or [go straight to the photograph](https://spaceexplorer.tech/?atlas=s106&image=hubble). Choose the picture or ask Stella “Show me the image.” Choose ◎ to visit the waist, the right wing and the wide view. Try “Find the young star” and “Show me the right wing.” In the headset, ask for “the Hubble image of S106” or browse Telescope photos between the Large Magellanic Cloud and Roman’s Orion. Use the detail button for each stop and select the enlarged photo to pull back.

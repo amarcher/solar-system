@@ -155,7 +155,7 @@ export function DragonflyMap({
           return;
         }
         if (pending) return;
-        if (aerial && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+        if (coast && ready && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
           if (!e.repeat) toggleRoute();
         }
@@ -247,7 +247,7 @@ export function DragonflyMap({
               onError={()=>{setFailed(true);report('failed')}} />
           </button>
         ) : coast ? (
-          <Coast aerial={aerial} guiding={guiding} hold={() => choose('aerial')} fallback={() => choose('coast')} memory={coastMemory} report={status => {
+          <Coast resume={() => choose('survey')} aerial={aerial} guiding={guiding} hold={() => choose('aerial')} fallback={() => choose('coast')} memory={coastMemory} report={status => {
             setReady(status === 'ready');
             setFailed(status === 'failed');
             report(status);

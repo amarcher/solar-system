@@ -89,12 +89,39 @@ try {
     const stage=await p.locator('.dragonfly-map__coast').boundingBox();
     assert.ok(Math.abs(marker.y+marker.height/2-stage.y-stage.height/2)<1);
     assert.deepEqual(await img.boundingBox(),paused);
-    await press('Tilt into illustrated aerial view');
-    await press('Follow Kraken Mare coastline');
+    // Drag the route without translating the chart, then tap the
+    // marker to resume at the newly centered point.
+    const cx = stage.x + stage.width / 2, cy = stage.y + stage.height / 2;
+    const cdp = await p.context().newCDPSession(p);
+    const finger = (type, y) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: y === undefined ? [] : [{x:cx, y, id:1}],
+    });
+    if (touch) {
+      await finger('touchStart', cy);
+      for (let i = 1; i <= 10; i++) await finger('touchMove', cy - i*15);
+    } else {
+      await p.mouse.move(cx,cy);
+      await p.mouse.down();
+      await p.mouse.move(cx,cy-150,{steps:10});
+    }
+    assert.deepEqual(await img.boundingBox(),paused);
+    const pin = p.locator('.dragonfly-map__coast circle');
+    assert.ok((await pin.boundingBox()).y < cy - 70);
+    if (touch) await finger('touchEnd');
+    else await p.mouse.up();
+    await p.waitForTimeout(600);
+    const selected = await img.boundingBox();
+    const selectedPin = await pin.boundingBox();
+    assert.ok(Math.abs(selectedPin.y + selectedPin.height/2 - cy) < 1);
+    if (process.env.SHOTS) await p.screenshot({path:'/tmp/route-'+touch+'.png'});
+    if (touch) await p.touchscreen.tap(cx,cy);
+    else await p.mouse.click(cx,cy);
+    await p.locator('[data-view=survey] canvas').waitFor();
     await p.waitForTimeout(600);
     const resumed=await img.boundingBox();
     const center=box=>(stage.y+stage.height/2-box.y)/box.height*2687;
-    const delta=center(paused)-center(resumed);
+    assert.ok(center(paused)-center(selected) > 24);
+    const delta=center(selected)-center(resumed);
     console.log('Returned from low flight, resumed survey by',delta,'radar pixels');
     assert.ok(delta>1 && delta<22);
     assert.deepEqual(errors,[]);
