@@ -1,4 +1,6 @@
 import { useEffectEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CopyView } from '../pilot/CopyView';
+import { surveyPath } from './surveyLink';
 import { isSelk, selkDetails, selkRadar } from './selk';
 import { descentPhoto } from './descent';
 import { icons } from '../pilot/icons';
@@ -8,6 +10,7 @@ import { canyons, huygens, coastSource, isRadar, radarSource, vimsSource, seas, 
 import './map.css';
 export function DragonflyMap({
   guide,
+  headsetRoom,
   descending,
   origin,
   pending,
@@ -24,6 +27,7 @@ export function DragonflyMap({
   report,
 }: {
   guide?: React.ReactNode;
+  headsetRoom: boolean;
   descending: boolean;
   origin?: string;
   pending?: boolean;
@@ -65,8 +69,13 @@ export function DragonflyMap({
       </svg>
     </button>
   );
+  const [routeReady, setRouteReady] = useState(false);
   const guiding = view === 'survey';
   const aerial = view === 'aerial' || guiding;
+  const currentPath = () => {
+    const seconds = coastMemory.handle.current?.pose.routeSeconds;
+    if (seconds !== undefined) return surveyPath({mode: aerial ? 'aerial' : 'coast', seconds});
+  };
   const toggleRoute = () => choose(guiding ? 'aerial' : 'survey');
   const coast = view === 'coast' || aerial;
   // Reveal on intentional input without changing the camera crop. Keep
@@ -193,6 +202,18 @@ export function DragonflyMap({
                   ? 'Selk Crater'
                   : 'Ahmakiq Undae'}
         </strong>
+        {coast && ready && routeReady && (
+          <>
+            <CopyView className="dragonfly-map__icon" label="Copy coastal route link" link={() => {
+              const path = currentPath();
+              return path && new URL(path, location.origin).href;
+            }} />
+            {headsetRoom && control('headset', 'Open this route in headset', () => {
+              const path = currentPath();
+              if (path) location.assign('/ar' + path.slice(1));
+            })}
+          </>
+        )}
         {voice && control('voice', talking ? 'End conversation' : 'Talk to Stella', voice)}
       </header>
       <div className="dragonfly-map__stage" inert={pending}>
@@ -247,7 +268,7 @@ export function DragonflyMap({
               onError={()=>{setFailed(true);report('failed')}} />
           </button>
         ) : coast ? (
-          <Coast resume={() => choose('survey')} aerial={aerial} guiding={guiding} hold={() => choose('aerial')} fallback={() => choose('coast')} memory={coastMemory} report={status => {
+          <Coast key={coastMemory.revision} routeReady={setRouteReady} resume={() => choose('survey')} aerial={aerial} guiding={guiding} hold={() => choose('aerial')} fallback={() => choose('coast')} memory={coastMemory} report={status => {
             setReady(status === 'ready');
             setFailed(status === 'failed');
             report(status);

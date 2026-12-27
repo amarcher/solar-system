@@ -4605,6 +4605,9 @@ try {
       await p.waitForFunction(() => Math.abs(document.querySelector('.dragonfly-map__coast svg g')?.transform.baseVal[0].matrix.f - 1765) < .01);
       await p.waitForTimeout(550);
       assert.ok(Math.abs(await routeY()-1765) < .01);
+      await say('How do I share this route?');
+      await wait('chain icon');
+      assert.ok(Math.abs(await routeY()-1765) < .01);
       await say('Show the labels');
       await wait('Centered on Kraken Mare');
       await say('Show me Cassini’s glint');

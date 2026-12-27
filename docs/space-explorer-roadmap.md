@@ -6,6 +6,10 @@
 
 [Start the coastal flight](https://spaceexplorer.tech/?observation=survey), then use Back or Escape to see the route on Cassini radar. Drag the gold marker or pick a spot on the line. Tap the marker to fly from there. With radar focused, Page Up and Page Down step by two seconds. Space resumes. Free panning and zooming leave the route. In VR or room view, follow the coast on the relief map, then use the same gold marker on the relief or radar. Ask Stella “Jump to the middle”, “Go to 12 seconds” or “Resume”.
 
+Use the chain icon to share a paused point. Try the midpoint on [radar](https://spaceexplorer.tech/?observation=coast&routeMs=16000) or [illustrated relief](https://spaceexplorer.tech/?observation=aerial&routeMs=16000). On a compatible headset, the headset icon takes that point into VR or room view. The link saves only the layer and route time.
+
+Run `BASE_URL=http://localhost:4483 node scripts/check-survey-link.mjs` and `XR_BOOT=1 SURVEY_LINK=coast node scripts/check-headset.mjs http://localhost:4483`. Repeat with `SURVEY_LINK=aerial` for relief or add `SURVEY_ROOM=1` for the headset browser handoff.
+
 The route is a 32-second illustration on the [PIA17655 mosaic](https://science.nasa.gov/resource/titans-north-unannotated/). The path is separate from the imagined low flight. The initial chart is an observation. The heights, lighting and route are illustrative.
 
 Run `BASE_URL=http://localhost:4481 node scripts/check-coast.mjs` and `BASE_URL=http://localhost:4481 node scripts/check-survey.mjs` on a build. For scripted Stella use `RADAR=1 node scripts/check-guide.mjs http://localhost:4396` and `CASSINI=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4481`. Repeat with `ROOM_GUIDE=1` for simulated passthrough.

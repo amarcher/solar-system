@@ -86,7 +86,7 @@ export interface ArControls {
   visitMap: () => boolean;
   fromMap: boolean;
   locatePhoto: (message: string) => boolean;
-  showPhoto: (id: string, fromReport?: boolean) => boolean;
+  showPhoto: (id: string, fromReport?: boolean, routeSeconds?: number) => boolean;
   section?:import('./jovianApproach').JovianApproach|import('./lunarShadow').LunarShadow|StarDance|Sunsets|import('../features/interior/jupiter').JupiterSection|Plumes|import('../features/ocean/dive').Dive|import('../features/mercury/dawn').Dawn|import('../features/venus/descent').Descent|import('./observatory').Observatory|import('../features/seasons/model').Seasons|import('../features/neptune/passage').Passage|import('../features/dot/model').BlueDot;
   rock?:Bennu;
   openBennu:(site?:boolean)=>boolean;
