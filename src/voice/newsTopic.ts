@@ -36,6 +36,7 @@ const subjects = [
   'Large Magellanic Cloud',
   'Fornax A',
   'NGC 1365',
+  'S106',
   'Abell 3128',
   'Orion',
   'Milky Way',
@@ -62,6 +63,11 @@ const aliases: Record<string, string> = {
   'artemis two': 'Artemis II',
   'voyager one': 'Voyager 1',
   'voyager two': 'Voyager 2',
+  's 106': 'S106',
+  'snow angel': 'S106',
+  'celestial snow angel': 'S106',
+  'sh 2-106': 'S106',
+  'sharpless 2-106': 'S106',
   'ngc1365': 'NGC 1365',
   'great barred spiral galaxy': 'NGC 1365',
   lmc: 'Large Magellanic Cloud',
@@ -185,6 +191,7 @@ export function newsTool(
 }
 
 const terms: Record<string, RegExp> = {
+  S106: /\b(?:s ?106|sh(?:arpless)? ?2-106|celestial snow angel)\b/i,
   Moon: /\bthe moon\b/i,
   sunsets: /\b(?:sunsets?|solstices?)\b/i,
   Sun: /\b(?:sun|sunspots?|solar (?:flare|storm|wind|corona)\w*)\b/i,

@@ -8,7 +8,7 @@
 
 The [2011 Hubble view](assets/s106.md) is a separate observation of the region featured by NASA in December 2026. The guide points out regions in the image, with no simulated depth.
 
-Run `node scripts/check-photo-browser.mjs http://localhost:4478` and `ARCHIVE=1 node scripts/check-headset.mjs http://localhost:4478` against a built preview. While the December 25 item is in the feed, run `S106=1 node scripts/check-guide.mjs http://localhost:4396` against the scripted Stella server.
+Run `node scripts/check-photo-browser.mjs http://localhost:4478` and `ARCHIVE=1 node scripts/check-headset.mjs http://localhost:4478` against a built preview. While the December 25 item is in the feed, run `S106=1 node scripts/check-guide.mjs http://localhost:4396` against the scripted Stella server. For stereo use `S106=1 XR_GUIDE=http://localhost:4396 node scripts/check-headset.mjs http://localhost:4478` and repeat with `ROOM_GUIDE=1`.
 
 ### Fly through Saturn’s ring shadows
 
