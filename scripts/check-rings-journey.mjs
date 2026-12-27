@@ -76,7 +76,43 @@ try {
           await p.waitForFunction(() => document.querySelector('.ice-view input')?.value === '180');
         if (i === 1) await p.waitForFunction(() => !!find('Inner fragment'));
         if (i === 2) await p.waitForFunction(() => find('Inner wake')?.material.uniforms.pull.value === 0);
-        if (i === 3) await p.waitForFunction(() => find('A ring ice')?.parent.position.y === 0);
+        if (i === 3) {
+          await p.waitForFunction(() => find('A ring ice')?.parent.position.y === 0);
+          await press('Freeze at impact');
+          const sample = async t => {
+            await p.waitForFunction(value => find('Colliding ice 0').material.uniforms.elapsed.value === value, t);
+            // The elapsed getter changes synchronously. Wait for the renderer
+            // to submit the corresponding positions and gauge to the GPU.
+            await p.evaluate(() => {
+              window.sampleDrawn = false;
+              const mesh = find('Colliding ice 0');
+              const previous = mesh.onAfterRender;
+              mesh.onAfterRender = function (...args) {
+                previous.apply(this,args);
+                window.sampleDrawn = true;
+                this.onAfterRender = previous;
+              };
+            });
+            await p.waitForFunction(() => window.sampleDrawn);
+            return p.evaluate(() => {
+              const gauge = find('Rebound distances');
+              const [a,b,c,d] = gauge.material.uniforms.spans.value.toArray();
+              return { gold: b-a, blue: d-c, visible: gauge.visible, drift: find('A ring ice').material.uniforms.elapsed.value };
+            });
+          };
+          const contact = await sample(0);
+          await press('Compare the rebounds');
+          const after = await sample(2);
+          assert.ok(after.visible && Math.abs(after.gold/after.blue - .45) < 1e-6);
+          await shot('rebound');
+          await press('Two seconds before impact');
+          const before = await sample(-2);
+          assert.ok(before.visible && Math.abs(before.gold - after.blue) < 1e-6 && !before.blue);
+          assert.equal(before.drift, contact.drift);
+          await press('Freeze at impact');
+          assert.ok(Math.abs((await sample(0)).gold) < 1e-6);
+          console.log('Matched gaps',before,after);
+        }
         if (i === 4) await p.waitForFunction(() => find('Charged grains')?.visible);
         if (i === 1) await watchGeometry('Ice moon fragments');
         await shot(i);

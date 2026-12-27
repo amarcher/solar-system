@@ -3511,7 +3511,7 @@ export function ArScene({ moonLink, linkedCoast, eclipseLink, titan, lesson, con
     titanView:virtual && surface ? {
       raining, approaching:surface.anchor.motion==='landing', nearby:selectable, drive:byVehicle?drive:undefined,
     }:undefined,
-    panView:ice?.ice.pan ? ice.ice : undefined,
+    ringView:ice?.ice,
     insideIo, tideSource, moonClock:rhythm ? clock : undefined, circular:visibleOrbits==='circular',
     previewChapter: canPreview ? previewChapter : undefined,
     planetReady: scene=>scene==='home-'+flightRef.current.targetId && flightRef.current.elapsed>=FLIGHT_SECONDS,

@@ -1,5 +1,6 @@
 import { panSource, ringPhotos, plateReading, type PanPlate } from '../features/rings/pan';
 import type { RingVisit } from '../features/rings/edge';
+import { compareTime, contactSource } from '../features/rings/contact';
 import { rainSource } from '../features/rings/rain';
 
 const cassini = 'https://science.nasa.gov/mission/cassini/faq/';
@@ -55,6 +56,7 @@ export function isRingStop(scene?: string | null): scene is RingStop {
   return ringChapters.some((stop) => stop.scene === scene);
 }
 export function visitRing(view: RingVisit, scene: RingStop) {
+  view.leaveEncounter();
   if (scene === 'ring-rain') {
     view.openRain(false);
     return;
@@ -89,7 +91,33 @@ export function wakeCue(gravity: boolean, plate?: PanPlate) {
     line: gravity ? shepherd.line : shepherd.discovery,
   };
 }
+// The two snapshots change only the staged pair. Keep the rest of the
+// field fixed so the gap can be compared against the same background.
+export function encounterCue(view: Pick<RingVisit, 'target' | 'contactTime' | 'paused' | 'comparingBounce'>) {
+  const t = view.contactTime;
+  if (view.target !== 0 || t === undefined) return;
+  const source = contactSource;
+  if (view.paused && t === 0) return {
+    source, action: 'iceAfter' as const,
+    line: 'The two pieces are touching. Two seconds from now, will they be as far apart as they were two seconds ago?',
+  };
+  if (view.paused && view.comparingBounce && t === compareTime) return {
+    source, action: 'iceBefore' as const,
+    line: 'Two seconds later. Blue shows a perfect bounce. The gold gap is only 45 percent as wide. We used the average rebound from a lab experiment with ice spheres. Real bounces vary.',
+  };
+  if (view.paused && view.comparingBounce && t === -compareTime) return {
+    source, action: 'iceImpact' as const,
+    line: 'Two seconds before contact. Remember the width of the gold line. It measures the gap along the direction of the impact. Now freeze the instant the ice touches.',
+  };
+  return {
+    source, action: 'iceImpact' as const,
+    line: 'Each piece follows its own orbit. Look toward Saturn. We staged a collision between two pieces of ice. Freeze the instant they touch.',
+  };
+}
 export function ringDemo(view: RingVisit, demo: string) {
+  if (demo === 'iceImpact') return view.inspectEncounter(0);
+  if (demo === 'iceBefore') return view.inspectEncounter(-1);
+  if (demo === 'iceAfter') return view.inspectEncounter(1);
   if (demo === 'modelPan' && view.plate) {
     view.photograph(false);
     return view.brief();
