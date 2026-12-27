@@ -23,7 +23,8 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { prepareCoast } from './useCoast';
 import { coastline, photographic, width, length as coastLength } from './kraken';
 import { TextureLoader, ImageBitmapLoader, Texture, DataTexture, RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
-import { createPortal, useFrame, useThree } from '@react-three/fiber';
+import { TitanGridGeometry } from './titanGrid';
+import { createPortal, extend, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import {
   Scene,
@@ -1715,6 +1716,8 @@ function Dragonfly({
     </mesh>
   );
 }
+const TitanGrid = extend(TitanGridGeometry);
+
 function TitanMeshes({
   uniforms,
   rocks,
@@ -1759,7 +1762,7 @@ function TitanMeshes({
         />
       </mesh>
       <mesh ref={bed} raycast={ignoreRaycast} renderOrder={overlay?-14:-1} frustumCulled={false}>
-        <planeGeometry args={dunes ? [1, 1, 128, 128] : stereoSea ? [1,1,192,192] : [1, 1, 384, 384]} />
+        <TitanGrid args={[dunes ? 128 : stereoSea ? 192 : 384]} />
         <shaderMaterial
           uniforms={uniforms}
           key={dunes ? 'dunes' : 'terrain'}
@@ -1773,7 +1776,7 @@ function TitanMeshes({
       {(!native || mare) && (
         <group ref={wet}>
           <mesh ref={water} raycast={ignoreRaycast} frustumCulled={false} renderOrder={overlay?-11:stereoSea?-2:1}>
-            <planeGeometry args={stereoSea ? [1,1,144,144] : [1, 1, 288, 288]} />
+            <TitanGrid args={[stereoSea ? 144 : 288]} />
             <shaderMaterial
               uniforms={uniforms}
               defines={sea?.water.defines ?? {}}

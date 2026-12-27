@@ -749,6 +749,12 @@ Run `BEFORE_URL=http://localhost:4331 BASE_URL=http://localhost:4384 RUNS=6 node
 
 The reported black flash is still unconfirmed. A separate Chrome compositor check on main found the center illuminated in 845 Kraken Mare samples through automatic quality reduction (2040 to 1360 drawing pixels wide). Retest the specific device, scene and action when known. Callback duration alone cannot identify a blank frame.
 
+### Titan terrain construction
+
+TitanGridGeometry builds position and triangle buffers directly for the web and headset. The terrain and water shaders derive normals and texture coordinates in world space. Keep indices unique per mesh for view-dependent culling. Tests compare every position component and index to Three’s unit plane across all five resolutions.
+
+Run `BASE_URL=http://localhost:4426 FRAMES=/tmp/kraken-flight node scripts/check-kraken.mjs` on a production preview to capture web playback. Use `TITAN_ONLY=1 STONE_VISIBILITY=1 TITAN_FRAMES=1 TITAN_TURNS=1 node scripts/check-headset.mjs http://localhost:4426` for stereo visibility, turns and sustained horizon sampling.
+
 ## Quest arrival performance
 
 On the USB Quest 3, a repeat Titan landing spent 142 ms rendering its first frame. Synchronous shader log reads took 10–15 ms each. The first visit once stalled for 1.83 s. The trace explains the repeat hitch, and the longer outlier still needs cold-start testing. Production XR skips diagnostic reads. The session prepares the dune, stone, sky and Dragonfly programs one per frame alongside the Kraken programs. No hidden terrain pass or delay before landing.

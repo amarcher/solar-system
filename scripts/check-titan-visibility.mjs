@@ -19,9 +19,9 @@ export async function checkTitanVisibility(page, site) {
         });
         original.dispose();
       }
-      if (g?.type === 'PlaneGeometry' && [128, 144, 192].includes(g.parameters.widthSegments)) {
+      if (g?.type === 'TitanGridGeometry' && [128, 144, 192].includes(g.parameters.widthSegments)) {
         const size = g.parameters.widthSegments;
-        const original = new g.constructor(1, 1, size, size);
+        const original = new g.constructor(size);
         grids.push({
           g,
           size,
