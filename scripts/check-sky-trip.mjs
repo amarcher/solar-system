@@ -182,9 +182,10 @@ try {
         const read = () => page.evaluate(() => earthView);
         const before = await read();
         await press(finderButton);
-        await press(button('Replay 2026 meteor shower'));
+        await press(button('Preview a meteor shower'));
         await page.waitForFunction(() => earthView.radiant && Math.hypot(...earthView.radiant.slice(0, 2)) < 0.02);
-        await page.getByText(/2026 replay · Simulated streaks/).waitFor();
+        await page.getByText(/Quadrantids · 2027-01-04 .* UTC · Simulated streaks/).waitFor();
+        await shot('meteor');
         const from = await read();
         await page.waitForTimeout(650);
         const to = await read();
@@ -192,6 +193,8 @@ try {
         if (touch) assert.equal(to.meteor, 0);
         else assert.ok(to.meteor > from.meteor + 0.25);
         await press(finderButton);
+        await page.getByRole('link',{name:'IMO calendar'}).waitFor();
+        await shot('meteor-info');
         await page.evaluate(()=>{ window.outgoingMoon=[]; });
         await page.waitForFunction(()=>window.outgoingMoon.length>=2);
         await press(button('Stop meteors and restore sky'));

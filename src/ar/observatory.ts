@@ -1,5 +1,5 @@
 import { nextPair, noPair, pairAnswer, pairRequest, pairLabel, type MoonPair } from '../astronomy/moonPair';
-import { meteorRequest, meteorNight, meteorBrief, noMeteors, meteorNote, type MeteorNight } from '../astronomy/meteors';
+import { meteorRequest, meteorNight, meteorBrief, meteorPlan, noMeteors, noUpcoming, meteorNote, type MeteorAction, type MeteorNight } from '../astronomy/meteors';
 import { beltBearing, beltRequest, beltStory, nextBelt, noBelt } from '../astronomy/twilight';
 import { Vector3 } from 'three';
 import { getHorizontalPosition, nextDarkSky, preload } from '../astronomy/AstronomyService';
@@ -82,11 +82,12 @@ export class Observatory {
     this.refresh();
     return 'Returned to the original sky and clock.';
   }
-  playMeteors(request: 'Perseids' | 'Geminids' | 'either' | 'stop') {
+  playMeteors(request: Exclude<MeteorAction, 'explain'>) {
+    if (request === 'when') return meteorPlan(meteorNight('next', this.site));
     if (request === 'stop') return this.meteor ? this.restoreSky() : undefined;
     if (this.pair) return 'Say “restore my sky” before starting a meteor replay.';
-    const night = request === 'either' ? this.suggestedNight : meteorNight(request, this.site);
-    if (!night) return noMeteors;
+    const night = meteorNight(request, this.site);
+    if (!night) return request === 'next' ? noUpcoming : noMeteors;
     this.rememberSky();
     this.pair = undefined;
     this.pairNotice = undefined;
@@ -162,7 +163,7 @@ export class Observatory {
   async start(now = new Date()) {
     try {
       await preload();
-      this.suggestedNight = meteorNight('either', this.site);
+      this.suggestedNight = meteorNight('either', this.site, +now);
       const dusk = nextDarkSky(now, this.site);
       this.running = !dusk;
       this.anchor = now.getTime();
@@ -289,7 +290,7 @@ export class Observatory {
       (this.meteor
         ? ' ' + meteorBrief(this.meteor)
         : this.canReplay
-          ? ' Offer “show me a meteor shower” for an illustrated replay near a 2026 maximum.'
+          ? ' Offer “When is the next meteor shower?” for a selected viewing hour here, then “Show me the next meteor shower” only on request.'
           : '') +
       ' Up now: ' +
       this.up

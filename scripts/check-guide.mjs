@@ -1584,7 +1584,11 @@ try {
       process.exit(0);
     }
     if (process.env.METEORS) {
-      await check('Show me the Perseids', /Perseids replay/);
+      await check('When is the next meteor shower?', /Quadrantids .*2027-01-04.*Moon.*sky is unchanged/);
+      assert.ok(await p.evaluate(()=>!scenes.some(s=>s.getObjectByName('Meteor shower'))));
+      await check('Show me the next meteor shower', /Quadrantids preview at 2027-01-04/);
+      await check('Stop the meteors', /original sky/);
+      await check('Replay the 2026 Perseids', /Perseids replay/);
       await p.waitForFunction(()=>scenes.some(s=>s.getObjectByName('Meteor shower')?.material.uniforms.seconds.value>.25));
       await check('Are these real?', /illustrative/);
       await check('Save this sky', /Saving the current sky/);
