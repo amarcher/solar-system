@@ -1,4 +1,4 @@
-import { delayJupiter } from './check-jupiter-preview.mjs';
+import { delayPlanet, observePlanets } from './hold-planet-map.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
@@ -82,13 +82,8 @@ try {
         await page.waitForTimeout(530);
       return route.continue();
     });
-    const checkJupiter = scene === 'late-maps' ? await delayJupiter(page) : undefined;
-    if (checkJupiter) await page.addInitScript(() => {
-      window.__THREE_DEVTOOLS__ = new EventTarget();
-      window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
-        if (detail.isScene) (window.jovianScenes ??= []).push(detail);
-      });
-    });
+    const checkJupiter = scene === 'late-maps' ? await delayPlanet(page, 'jupiter') : undefined;
+    if (checkJupiter) await page.addInitScript(observePlanets);
     await page.goto(path, {
       waitUntil: 'domcontentloaded',
     });

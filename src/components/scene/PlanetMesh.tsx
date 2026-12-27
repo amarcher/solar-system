@@ -12,9 +12,6 @@ import { earthLight } from './earthLight';
 import { earthNightMap } from '../../data/textureManifest';
 import { bandAtRadius } from '../../data/ringBands';
 import { RingPointer, traceBand, ringLight, ringShadow, type RingLight } from './ringShadow';
-// Solar System Scope 2k_jupiter (CC BY 4.0, see textureManifest).
-// cwebp -resize 512 256 -q 72 public/textures/2k/jupiter_diffuse.jpg -o src/components/scene/jupiter-preview.webp
-import jupiterPreview from './jupiter-preview.webp?inline';
 import { useJupiterClouds } from './useJupiterClouds';
 import { MoonSizing, GlobeSizing, LabelLayout, leaderStyle } from './labelLayout';
 import { cloudWorld } from '../../features/pilot/cloudWorld';
@@ -34,6 +31,13 @@ import { celestialRotationMatrix } from '../../astronomy/celestialCoordinates';
 import { useGraphicsQuality } from '../../performance/useGraphicsQuality';
 import { useLabelBelow } from './useLabelBelow';
 import './SceneLabels.css';
+
+// Solar System Scope, CC BY 4.0. See scripts/assets/planet-previews.sh.
+// Inline the compressed bytes so a stalled network cannot block the preview.
+// useTexturePath still skips decoding and uploading covered planets.
+const previews = import.meta.glob<string>('./planetPreviews/*.webp', {
+  query: '?inline', import: 'default', eager: true,
+});
 
 interface PlanetMeshProps {
   melas?: boolean;
@@ -106,9 +110,8 @@ export function PlanetMesh({ lightning, cloudFlight, cloudSound, cruising, olymp
   // In the IAU convention Pluto's positive pole also encodes that reversal.
   const spinSign=useRealRotation && planet.id!=='pluto' && planet.rotationPeriod<0 ? -1 : 1;
   const surface = usePlanetTexture(planet.id, { detail: teachingPhases, maxWidth: settings.bodyWidth });
-  // Keep the preview out of MoonOpening's readiness check. The arrival
-  // still waits for the real map, but a timeout can reveal cloud bands.
-  const preview = useTexturePath(planet.id === 'jupiter' && !surface ? jupiterPreview : '');
+  // Only rendered globes use previews. Arrival checks still wait for the full map.
+  const preview = useTexturePath(surface ? '' : previews[`./planetPreviews/${planet.id}.webp`] ?? '');
   const diffuseMap = surface ?? preview;
   const jupiter = planet.id === 'jupiter' && showMoons && settings.bodyWidth >= 2048;
   const base = useJupiterClouds(jupiter, meshRef, paused, useRealRotation ? timeRef : undefined, stormGuide, lighting);

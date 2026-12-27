@@ -695,11 +695,11 @@ In VR, look around before choosing Start flying. In the room, the moon turns to 
 
 With the production preview running, test the room handoff with `XR_FLIGHT_LINK=io-plains XR_LESSON=ar XR_HANDOFF=1 node scripts/check-headset.mjs http://localhost:4326`. Use `XR_LESSON=vr` without `XR_HANDOFF` to test direct entry, flight and return to the web.
 
-### Jupiter on a slow connection
+### Planet globes on a slow connection
 
-After the arrival image fades, the live Jupiter globe can show a 512-pixel [preview](assets/public-domain-maps.md#jupiter-during-slow-loads) until its 2048-pixel map arrives. The Hubble layer loads independently. The preview does not mark the full map ready.
+All eight planet globes can use [small previews](assets/public-domain-maps.md#planet-previews-during-slow-loads) while their 2048-pixel maps load. Try [Earth](https://spaceexplorer.tech/planets/earth) or [Mars](https://spaceexplorer.tech/planets/mars) and zoom in immediately. The Hubble layer loads independently. The preview does not mark the full map ready.
 
-Run `BASE_URL=http://localhost:4489 node scripts/check-titan-first-frame.mjs` for delayed and missing maps. For simulated stereo use `HOLD_JUPITER=1 XR_FLIGHT_LINK=io-plains XR_LESSON=vr node scripts/check-headset.mjs http://localhost:4489` and repeat with `XR_FLIGHT_LINK=europa`.
+Run `BASE_URL=http://localhost:4489 node scripts/check-planet-previews.mjs` to hold each planet map while zooming, then verify its full texture on the GPU. Run `BASE_URL=http://localhost:4489 node scripts/check-titan-first-frame.mjs` for delayed and missing maps. For simulated stereo use `HOLD_JUPITER=1 XR_FLIGHT_LINK=io-plains XR_LESSON=vr node scripts/check-headset.mjs http://localhost:4489` and repeat with `XR_FLIGHT_LINK=europa`.
 
 ### Io from the volcanic plains
 
